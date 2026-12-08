@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
 	"github.com/molecule-dev/molecule/go/bonds/aidecisions/llm"
@@ -78,6 +80,50 @@ func TestLLMDecisionsNamedProviderAndProbabilities(t *testing.T) {
 	}
 }
 
+func TestLLMDecisionModelOutputAndDirectProvider(t *testing.T) {
+	want := `{"text":"}\"{","nested":{"amount":42}}`
+	for _, fixture := range []struct{ input, object string }{
+		{"Answer: " + want + ` notes {}`, want},
+		{"Prose {}\n```JSON\n" + want + "\n```", want},
+		{"incomplete {", ""},
+		{"no JSON object", ""},
+	} {
+		if object, ok := llm.ExtractJSONObject(fixture.input); object != fixture.object || ok != (fixture.object != "") {
+			t.Fatal("extracting the first balanced object changed")
+		}
+	}
+	const nestedState = `{"list":[{"labels":[["go-nested"]]}]}`
+	var reply = `{"valid":{"probability":null}}`
+	temperature := .22
+	provider := llm.New(llm.Config{Model: "go-default-model", Temperature: &temperature,
+		Chat: chatFunc(func(_ context.Context, request ai.Chat, emit ai.Emit) error {
+			if request.Model != "go-default-model" || request.Temperature == nil || *request.Temperature != .22 ||
+				len(request.Messages) != 2 || request.Messages[1].Text == nil || !strings.Contains(*request.Messages[1].Text, nestedState) {
+				t.Error("direct provider lost compact state, model, or explicit temperature")
+			}
+			if err := emit(ai.Event{Type: "text", Content: reply}); err != nil {
+				return err
+			}
+			return emit(ai.Event{Type: "done"})
+		})})
+	temperature = 1 // configuration is copied independently of caller changes
+	state := json.RawMessage("{\n  \"list\": [\n {\"labels\": [[\"go-nested\"]]}\n ]\n}")
+	input := aidecisions.Input{State: state, Questions: map[string]aidecisions.Question{"valid": aidecisions.YesNo("Is this a fixture?", "", "")}}
+	result, err := provider.Decide(t.Context(), input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if answer, ok := result.Answers["valid"].(aidecisions.YesNoAnswer); !ok || answer.Probability != 0 || answer.Answer || answer.Confidence != 1 {
+		t.Fatal("defined zero probability was lost")
+	}
+	for _, invalid := range []string{`{"valid":{}}`, `{"valid":`, "output with no JSON"} {
+		reply = invalid
+		if _, err := provider.Decide(t.Context(), input); !errors.Is(err, aidecisions.ErrResponse) {
+			t.Fatal("unusable model output did not return the typed contract error")
+		}
+	}
+}
+
 func TestMoleculeHostedDecisionProtocolAndLimits(t *testing.T) {
 	var calls atomic.Int32
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -90,14 +136,20 @@ func TestMoleculeHostedDecisionProtocolAndLimits(t *testing.T) {
 			t.Error("hosted decisions request shape changed")
 		}
 		w.Header().Set("Content-Type", "application/json")
-		if calls.Add(1) > 1 {
+		switch calls.Add(1) {
+		case 2:
 			w.WriteHeader(http.StatusTooManyRequests)
 			fmt.Fprint(w, `{"errorKey":"hostedServices.error.rateLimited","error":"private hosted detail"}`)
+			return
+		case 3:
+			w.WriteHeader(http.StatusPaymentRequired)
+			fmt.Fprint(w, `{"errorKey":"broker.error.budgetExceeded","error":"private hosted detail"}`)
 			return
 		}
 		fmt.Fprint(w, `{"model":"go-broker","usage":{"inputTokens":21,"outputTokens":9},"answers":{`+
 			`"department":{"type":"choice","choice":"billing","probabilities":{"billing":0.7,"technical":0.3}},`+
-			`"urgency":{"type":"score","probabilities":[0.11,0.22,0.67]},"__proto__":{"type":"yesNo","probability":0.95}}}`)
+			`"urgency":{"type":"score","level":2,"score":1.3,"probabilities":[0.11,0.22,0.67]},`+
+			`"__proto__":{"type":"yesNo","probability":0.95,"answer":true,"confidence":0.81,"lowConfidence":false}}}`)
 	}))
 	defer server.Close()
 	provider, err := molecule.New(molecule.Config{APIKey: "go-fixture-key", ServicesURL: server.URL + "/api/v1/services"})
@@ -110,6 +162,10 @@ func TestMoleculeHostedDecisionProtocolAndLimits(t *testing.T) {
 	if err != nil || result.Model != "go-broker" || result.Usage == nil || result.Usage.InputTokens != 21 || len(result.Answers) != 3 {
 		t.Fatalf("hosted decision response changed: %v", err)
 	}
+	verdict, ok := result.Answers["__proto__"].(aidecisions.YesNoAnswer)
+	if !ok || !verdict.Answer || verdict.Confidence != .81 || verdict.LowConfidence == nil || *verdict.LowConfidence {
+		t.Fatal("hosted decision lost its explicit answer or confidence")
+	}
 	large := input
 	large.State = aidecisions.TextState(strings.Repeat("a", molecule.MaxStateChars+1))
 	var failure *hostedwire.ServiceError
@@ -119,6 +175,43 @@ func TestMoleculeHostedDecisionProtocolAndLimits(t *testing.T) {
 	if _, err = provider.Decide(t.Context(), input); !errors.As(err, &failure) || failure.Status != http.StatusTooManyRequests ||
 		failure.Key != "hostedServices.error.rateLimited" || strings.Contains(err.Error(), "private") || calls.Load() != 2 {
 		t.Fatal("hosted decision refused request returned an unsafe or incorrect error")
+	}
+	var public *molecule.ServiceError
+	if _, err = provider.Decide(t.Context(), input); !errors.As(err, &public) || public.Status != http.StatusPaymentRequired ||
+		public.ErrorKey != "broker.error.budgetExceeded" || !strings.Contains(public.Error(), "allowance") || strings.Contains(public.Error(), "private") {
+		t.Fatal("allowance refusal lost its typed status, stable key, or guidance")
+	}
+	if _, err = molecule.New(molecule.Config{APIKey: "go-fixture-key", ServicesURL: "http://example.com/api/v1/services"}); err == nil {
+		t.Fatal("public cleartext services URL was accepted")
+	}
+	t.Setenv("MOLECULE_API_KEY", "")
+	provider, err = molecule.New(molecule.Config{ServicesURL: server.URL + "/api/v1/services"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err = provider.Decide(t.Context(), input); !errors.As(err, &public) || public.Status != http.StatusUnauthorized || calls.Load() != 3 {
+		t.Fatal("missing API key reached the upstream service")
+	}
+}
+
+func TestMoleculeHostedDecisionCancellation(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		_, _ = io.Copy(io.Discard, request.Body)
+		select {
+		case <-request.Context().Done():
+		case <-time.After(time.Second):
+			t.Error("upstream context was not canceled")
+		}
+	}))
+	defer server.Close()
+	provider, err := molecule.New(molecule.Config{APIKey: "go-fixture-key", ServicesURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 50*time.Millisecond)
+	defer cancel()
+	if _, err := provider.Decide(ctx, testQuestions(t, false)); !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatal("cancellation did not preserve the caller's deadline")
 	}
 }
 

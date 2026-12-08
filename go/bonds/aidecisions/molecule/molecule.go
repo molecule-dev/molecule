@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"strconv"
 	"strings"
@@ -29,6 +30,37 @@ type Config = hostedwire.Config
 
 type Provider struct{ service hostedwire.Client }
 
+// ServiceError reports a hosted refusal with a stable key and operator guidance.
+type ServiceError struct {
+	Status   int
+	ErrorKey string
+	cause    *hostedwire.ServiceError
+}
+
+func (e *ServiceError) Error() string {
+	failure := hostedwire.ServiceError{Status: e.Status, Key: e.ErrorKey}
+	message := failure.Error()
+	switch e.Status {
+	case http.StatusUnauthorized:
+		message += ". Configure a molecule.dev project key with the broker or broker:ai-decisions scope."
+	case http.StatusPaymentRequired:
+		message += ". The included allowance is exhausted. Enable usage billing or bond another AI decisions provider."
+	case http.StatusRequestEntityTooLarge:
+		message += ". The state, questions or images exceed the hosted limits."
+	case http.StatusTooManyRequests:
+		message += ". Slow down and retry."
+	case http.StatusServiceUnavailable:
+		message += ". The hosted service is paused. Retry after the service is available."
+	}
+	return message
+}
+
+func (e *ServiceError) Unwrap() error { return e.cause }
+
+func refused(cause *hostedwire.ServiceError) *ServiceError {
+	return &ServiceError{Status: cause.Status, ErrorKey: cause.Key, cause: cause}
+}
+
 var _ aidecisions.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
@@ -47,11 +79,11 @@ func (*Provider) String() string     { return "Molecule hosted AI decisions prov
 func (p *Provider) GoString() string { return p.String() }
 
 func invalid() error {
-	return &hostedwire.ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput"}
+	return refused(&hostedwire.ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput"})
 }
 
 func tooLarge() error {
-	return &hostedwire.ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"}
+	return refused(&hostedwire.ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"})
 }
 
 func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecisions.Result, error) {
@@ -86,6 +118,10 @@ func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecis
 		Answers map[string]json.RawMessage `json:"answers"`
 	}](ctx, p.service, "/ai-decisions/decide", input)
 	if err != nil {
+		var failure *hostedwire.ServiceError
+		if errors.As(err, &failure) {
+			return aidecisions.Result{}, refused(failure)
+		}
 		return aidecisions.Result{}, err
 	}
 	result := aidecisions.Result{Answers: make(map[string]aidecisions.Answer, len(input.Questions)), Model: wire.Model, Usage: wire.Usage}
@@ -105,6 +141,10 @@ func answer(question aidecisions.Question, raw json.RawMessage, floor *float64) 
 		Choice        string           `json:"choice"`
 		Probability   *float64         `json:"probability"`
 		Score         *float64         `json:"score"`
+		Level         *int             `json:"level"`
+		Answer        *bool            `json:"answer"`
+		Confidence    *float64         `json:"confidence"`
+		LowConfidence *bool            `json:"lowConfidence"`
 	}
 	if json.Unmarshal(raw, &data) != nil || data.Kind != question.Kind() {
 		return nil, aidecisions.ErrResponse
@@ -125,5 +165,44 @@ func answer(question aidecisions.Question, raw json.RawMessage, floor *float64) 
 			result.Probabilities[strconv.Itoa(i)] = value
 		}
 	}
-	return systemone.Normalize(question, &result, floor)
+	normalized, err := systemone.Normalize(question, &result, floor)
+	if err != nil {
+		return nil, err
+	}
+	if data.Confidence != nil && (*data.Confidence < 0 || *data.Confidence > 1) {
+		return nil, aidecisions.ErrResponse
+	}
+	applyConfidence := func(base *aidecisions.AnswerBase) {
+		if data.Confidence != nil {
+			base.Confidence = *data.Confidence
+			if floor != nil && data.LowConfidence == nil {
+				low := base.Confidence < *floor
+				base.LowConfidence = &low
+			}
+		}
+		if data.LowConfidence != nil {
+			base.LowConfidence = data.LowConfidence
+		}
+	}
+	switch value := normalized.(type) {
+	case aidecisions.ChoiceAnswer:
+		applyConfidence(&value.AnswerBase)
+		return value, nil
+	case aidecisions.ScoreAnswer:
+		if data.Level != nil {
+			if *data.Level < 0 || *data.Level >= len(value.Probabilities) {
+				return nil, aidecisions.ErrResponse
+			}
+			value.Level = *data.Level
+		}
+		applyConfidence(&value.AnswerBase)
+		return value, nil
+	case aidecisions.YesNoAnswer:
+		if data.Answer != nil {
+			value.Answer = *data.Answer
+		}
+		applyConfidence(&value.AnswerBase)
+		return value, nil
+	}
+	return nil, aidecisions.ErrResponse
 }

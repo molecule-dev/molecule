@@ -10,6 +10,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -48,11 +49,55 @@ func New(config Config) *Provider {
 
 func (*Provider) Name() string { return "llm" }
 
+var jsonFence = regexp.MustCompile("(?i)```(?:json)?\\s*([\\s\\S]*?)```")
+
+// ExtractJSONObject finds the first balanced object in a fenced or plain reply.
+func ExtractJSONObject(raw string) (string, bool) {
+	if fence := jsonFence.FindStringSubmatch(raw); len(fence) == 2 && fence[1] != "" {
+		raw = fence[1]
+	}
+	start := strings.IndexByte(raw, '{')
+	if start < 0 {
+		return "", false
+	}
+	var depth int
+	var quoted, escaped bool
+	for position := start; position < len(raw); position++ {
+		c := raw[position]
+		if quoted {
+			switch {
+			case escaped:
+				escaped = false
+			case c == '\\':
+				escaped = true
+			case c == '"':
+				quoted = false
+			}
+			continue
+		}
+		switch c {
+		case '"':
+			quoted = true
+		case '{':
+			depth++
+		case '}':
+			depth--
+			if depth == 0 {
+				return raw[start : position+1], true
+			}
+		}
+	}
+	return "", false
+}
+
 func (p *Provider) Decide(ctx context.Context, input aidecisions.Input) (aidecisions.Result, error) {
 	if err := input.Validate(); err != nil {
 		return aidecisions.Result{}, err
 	}
 	if len(input.State) > 1<<20 || len(input.Questions) > 256 || len(input.Images) > 8 {
+		return aidecisions.Result{}, aidecisions.ErrInput
+	}
+	if p.temperature != nil && (math.IsNaN(*p.temperature) || math.IsInf(*p.temperature, 0)) {
 		return aidecisions.Result{}, aidecisions.ErrInput
 	}
 	provider, err := p.source.Resolve("")
@@ -77,9 +122,10 @@ Respond with one JSON object mapping every question id to its answer object.`
 	}
 	var answers map[string]*struct {
 		Probabilities any
-		Probability   any
+		Probability   json.RawMessage
 	}
-	if err = aicompose.Object(text, &answers); err != nil {
+	object, ok := ExtractJSONObject(text)
+	if !ok || json.Unmarshal([]byte(object), &answers) != nil {
 		return aidecisions.Result{}, aidecisions.ErrResponse
 	}
 	result := aidecisions.Result{Answers: make(map[string]aidecisions.Answer, len(input.Questions))}
@@ -179,11 +225,12 @@ func number(raw any) float64 {
 	return max(0, min(1, value))
 }
 
-func distribution(question aidecisions.Question, probabilities, probability any) *systemone.Distribution {
+func distribution(question aidecisions.Question, probabilities any, probability json.RawMessage) *systemone.Distribution {
 	result := &systemone.Distribution{}
 	if question.Kind() == aidecisions.KindYesNo {
-		if probability != nil {
-			value := number(probability)
+		var parsed any
+		if json.Unmarshal(probability, &parsed) == nil {
+			value := number(parsed)
 			result.Noul = &value
 		}
 		return result
