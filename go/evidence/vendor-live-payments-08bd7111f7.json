@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "08bd7111f7953c549a3e39a45d18f24949ce46d4",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T16:06:16Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/payments/stripe/stripe_test.go",
+      "case": "TestStripeSandboxLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/stripe/subscription_live_test.go",
+      "case": "TestStripeSandboxPlanChangeAndCancellation",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/payments/stripe/stripe_test.go",
+      "case": "TestStripeSavedCardSandbox",
+      "status": "passed"
+    }
+  ]
+}
