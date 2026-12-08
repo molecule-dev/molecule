@@ -15490,7 +15490,9 @@
     "status": "partial",
     "implementation": [
       "go/utilities/audiorender/render.go",
-      "go/utilities/audiorender/jobs.go"
+      "go/utilities/audiorender/jobs.go",
+      "go/utilities/audiorender/http.go",
+      "go/utilities/audiorender/browser_js.go"
     ],
     "checks": [
       {
@@ -15509,6 +15511,29 @@
         "path": "go/utilities/audiorender/render_test.go",
         "case": "TestAudioQueuedWorkerAndCancellation",
         "receipt": "go/evidence/local-live-audio-worker-0dde608ef7.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/http_test.go",
+        "case": "TestAudioHTTPJobsLive",
+        "receipt": "go/evidence/local-live-audio-routes-608b799709.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioQueuedWorkerAndCancellation",
+        "receipt": "go/evidence/local-live-audio-routes-608b799709.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioRenderFFmpegFormatsAndTimeline",
+        "receipt": "go/evidence/local-live-audio-routes-608b799709.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/audio-render"
       }
     ]
   },
