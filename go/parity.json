@@ -3694,7 +3694,7 @@
           "mode": "local-live",
           "path": "go/infrastructure/defaultbonds/standard_test.go",
           "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
-          "receipt": "go/evidence/local-live-standard-bonds-c13158dc2f.json"
+          "receipt": "go/evidence/local-live-express-middleware-26f467fc32.json"
         }
       ],
       "implementation": [
@@ -9645,12 +9645,35 @@
           "mode": "contract",
           "path": "go/app/middleware_bonds_test.go",
           "case": "TestDefaultHTTPMiddlewareBonds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/body_express_test.go",
+          "case": "TestExpressJSONEncodingAndVerify"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/body_express_test.go",
+          "case": "TestExpressFormAndMultipartWireContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/http-middleware"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+          "receipt": "go/evidence/local-live-express-middleware-26f467fc32.json"
         }
       ],
       "implementation": [
         "go/middleware/httpmiddleware/http.go",
         "go/middleware/httpmiddleware/body.go",
-        "go/middleware/httpmiddleware/upload.go"
+        "go/middleware/httpmiddleware/upload.go",
+        "go/middleware/httpmiddleware/browser_js.go",
+        "go/middleware/httpmiddleware/body_express.go"
       ]
     },
     "@molecule/api-middleware-body-parser-hono": {
@@ -10120,11 +10143,28 @@
           "mode": "contract",
           "path": "go/app/middleware_bonds_test.go",
           "case": "TestDefaultHTTPMiddlewareBonds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/cookies_express_test.go",
+          "case": "TestExpressCookieWireRotationAndFallbacks"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/http-middleware"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+          "receipt": "go/evidence/local-live-express-middleware-26f467fc32.json"
         }
       ],
       "implementation": [
         "go/middleware/httpmiddleware/http.go",
-        "go/middleware/httpmiddleware/cookies.go"
+        "go/middleware/httpmiddleware/cookies.go",
+        "go/middleware/httpmiddleware/browser_js.go"
       ]
     },
     "@molecule/api-middleware-cookie-parser-hono": {
@@ -10205,7 +10245,7 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -10227,11 +10267,34 @@
           "mode": "contract",
           "path": "go/app/middleware_bonds_test.go",
           "case": "TestDefaultHTTPMiddlewareBonds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoCORSHeadersAndDefaultAllowlist"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestExpressCORSFactoryNodeWire"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/http-middleware"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+          "receipt": "go/evidence/local-live-express-middleware-26f467fc32.json"
         }
       ],
       "implementation": [
         "go/middleware/httpmiddleware/http.go",
-        "go/middleware/httpmiddleware/cors.go"
+        "go/middleware/httpmiddleware/cors.go",
+        "go/middleware/httpmiddleware/browser_js.go",
+        "go/middleware/httpmiddleware/cors_hono.go"
       ]
     },
     "@molecule/api-middleware-cors-hono": {
