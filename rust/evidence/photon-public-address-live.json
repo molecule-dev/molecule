@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "case": "photon_live_locates_public_landmark",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T03:43:12Z",
+  "runtimeCommit": "28da809a11d789f0e229c1745b4bd3b4a9827011",
+  "sourceTree": "1194144745f3ec5072e915065be687b8163d1352",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-geolocation-open",
+    "--test",
+    "open_geolocation_contract",
+    "live_locates_public",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "one keyless public geocoding request",
+    "query": "Tallinn Town Hall, Tallinn, Estonia",
+    "expectedCountry": "EE",
+    "writes": 0
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
