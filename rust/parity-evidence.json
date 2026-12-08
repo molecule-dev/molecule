@@ -1365,7 +1365,8 @@
     "implementation": [
       "rust/crates/speech-whistle/src/lib.rs",
       "rust/crates/speech-whistle/src/wav.rs",
-      "rust/crates/speech-whistle/src/worker.mjs"
+      "rust/crates/speech-whistle/src/worker.mjs",
+      "rust/crates/speech-whistle/src/realtime.rs"
     ],
     "checks": [
       {
@@ -1377,6 +1378,11 @@
         "case": "stereo_pcm_mixes_channels_and_resamples_with_fractional_positions",
         "mode": "contract",
         "path": "rust/crates/speech-whistle/src/wav.rs"
+      },
+      {
+        "case": "whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts",
+        "mode": "contract",
+        "path": "rust/crates/speech-whistle/tests/whistle_contract.rs"
       }
     ]
   },

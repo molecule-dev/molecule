@@ -1,18 +1,20 @@
 use std::{io::Cursor, path::PathBuf, process::Command, time::Duration};
 
+use futures_util::{StreamExt, stream};
 use hound::{SampleFormat, WavSpec, WavWriter};
 use molecule_api::ai_speech::{
-    SpeechProvider, SpeechRecording, TimestampGranularity, TranscribeParams,
+    AudioStream, SpeechProvider, SpeechRecording, TimestampGranularity, TranscribeParams,
 };
-use molecule_api_ai_speech_whistle::{Config, Whistle};
+use molecule_api_ai_speech_whistle::{Config, StreamOptions, TranscriptionEvent, Whistle};
 
-#[tokio::test]
-#[ignore = "requires pinned Cactus engine, weights, Node, and FFmpeg with flite"]
-async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
-    let setting = |key| PathBuf::from(std::env::var_os(key).unwrap());
-    let assets = setting("MOLECULE_TEST_WHISTLE_ASSETS");
-    let provider = Whistle::new(Config {
-        node: setting("MOLECULE_TEST_WHISTLE_NODE"),
+fn path(key: &str) -> PathBuf {
+    PathBuf::from(std::env::var_os(key).unwrap())
+}
+
+fn engine() -> Whistle {
+    let assets = path("MOLECULE_TEST_WHISTLE_ASSETS");
+    Whistle::new(Config {
+        node: path("MOLECULE_TEST_WHISTLE_NODE"),
         glue: assets.join("needle.js"),
         wasm: assets.join("needle.wasm"),
         weights: assets.join("whistle.cact"),
@@ -20,8 +22,11 @@ async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
         keywords: None,
         deadline: Duration::from_secs(45),
     })
-    .unwrap();
-    let audio = Command::new(setting("MOLECULE_TEST_FFMPEG"))
+    .unwrap()
+}
+
+fn speech() -> Vec<u8> {
+    let audio = Command::new(path("MOLECULE_TEST_FFMPEG"))
         .args([
             "-hide_banner",
             "-loglevel",
@@ -41,6 +46,14 @@ async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
         .output()
         .unwrap();
     assert!(audio.status.success());
+    audio.stdout
+}
+
+#[tokio::test]
+#[ignore = "requires pinned Cactus engine, weights, Node, and FFmpeg with flite"]
+async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
+    let provider = engine();
+    let pcm = speech();
     let mut bytes = Vec::new();
     let mut wav = WavWriter::new(
         Cursor::new(&mut bytes),
@@ -52,7 +65,7 @@ async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
         },
     )
     .unwrap();
-    for sample in audio.stdout.chunks_exact(2) {
+    for sample in pcm.chunks_exact(2) {
         wav.write_sample(i16::from_le_bytes([sample[0], sample[1]]))
             .unwrap();
     }
@@ -89,4 +102,48 @@ async fn whistle_live_transcribes_synthetic_speech_with_word_timestamps() {
             .all(|words| words[0].start <= words[1].start)
     );
     assert!(words.iter().all(|word| word.start <= word.end));
+}
+
+#[tokio::test]
+#[ignore = "requires pinned Cactus engine, weights, Node, and FFmpeg with flite"]
+async fn whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts() {
+    let provider = engine();
+    let mut stalled = provider
+        .transcribe_stream(Box::pin(stream::pending()), StreamOptions::default())
+        .unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_millis(30), stalled.next())
+            .await
+            .is_err()
+    );
+    let mut samples = speech();
+    samples.push(0x42);
+    let frames = samples
+        .chunks(1233)
+        .map(|frame| Ok(frame.to_vec()))
+        .collect::<Vec<_>>();
+    let audio: AudioStream = Box::pin(stream::iter(frames));
+    let settings = StreamOptions {
+        language: Some("en-US".into()),
+        ..StreamOptions::default()
+    };
+    let mut events = provider.transcribe_stream(audio, settings).unwrap();
+    let mut delta = Vec::new();
+    let mut last_partial = None;
+    let mut final_text = None;
+    while let Some(event) = events.next().await {
+        assert!(final_text.is_none());
+        match event.unwrap() {
+            TranscriptionEvent::Delta { text } => delta.push(text),
+            TranscriptionEvent::Partial { text } => {
+                assert_ne!(last_partial, Some(text.clone()));
+                last_partial = Some(text);
+            }
+            TranscriptionEvent::Final { text } => final_text = Some(text),
+        }
+    }
+    let text = final_text.unwrap();
+    assert_eq!(text, delta.join(" "));
+    assert!(text.to_lowercase().contains("speech recognition test"));
+    drop(stalled);
 }

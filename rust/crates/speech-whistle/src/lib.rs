@@ -1,10 +1,14 @@
 //! Whistle speech recognition using an explicitly installed Cactus WASM model.
 
+mod realtime;
 mod wav;
+
+pub use realtime::{StreamOptions, TranscriptionEvent, TranscriptionStream};
 
 use std::{
     path::{Path, PathBuf},
     process::Stdio,
+    sync::Arc,
     time::Duration,
 };
 
@@ -42,9 +46,10 @@ pub struct Config {
 }
 
 /// Transcription provider reading uncompressed WAV and emitting timed text.
+#[derive(Clone)]
 pub struct Whistle {
-    config: Config,
-    engine: Semaphore,
+    config: Arc<Config>,
+    engine: Arc<Semaphore>,
 }
 
 impl Whistle {
@@ -60,8 +65,8 @@ impl Whistle {
             language(config.language.as_deref()).map_err(|_| HttpError::InvalidConfiguration)?;
         keywords(config.keywords.as_deref()).map_err(|_| HttpError::InvalidConfiguration)?;
         Ok(Self {
-            config,
-            engine: Semaphore::new(1),
+            config: Arc::new(config),
+            engine: Arc::new(Semaphore::new(1)),
         })
     }
 
@@ -73,8 +78,8 @@ impl Whistle {
         }
         Self::new(Config {
             node: node.as_ref().into(),
-            glue: path("WHISTLE_ENGINE_PATH")?,
-            wasm: path("WHISTLE_WASM_PATH")?,
+            glue: path("NEEDLE_ENGINE_PATH")?,
+            wasm: path("NEEDLE_WASM_PATH")?,
             weights: path("NEEDLE_WHISTLE_WEIGHTS")?,
             language: None,
             keywords: None,
@@ -82,8 +87,7 @@ impl Whistle {
         })
     }
 
-    async fn run(&self, samples: Vec<f32>, header: Options<'_>) -> Result<Vec<Window>, HttpError> {
-        let header = serde_json::to_vec(&header).map_err(|_| HttpError::InvalidRequest)?;
+    fn command(&self, mode: &str) -> Command {
         let args: [&std::ffi::OsStr; 3] =
             [&self.config.glue, &self.config.wasm, &self.config.weights]
                 .map(|path| path.as_os_str());
@@ -96,12 +100,19 @@ impl Whistle {
                 "--",
             ])
             .args(args)
+            .arg(mode)
             .env_clear()
             .env("LANG", "C")
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::null())
             .kill_on_drop(true);
+        command
+    }
+
+    async fn run(&self, samples: Vec<f32>, header: Options<'_>) -> Result<Vec<Window>, HttpError> {
+        let header = serde_json::to_vec(&header).map_err(|_| HttpError::InvalidRequest)?;
+        let mut command = self.command("batch");
         timeout(self.config.deadline, async {
             let _engine = self
                 .engine

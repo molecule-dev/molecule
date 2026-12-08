@@ -154,10 +154,16 @@ impl Pcm {
     }
 
     pub fn finish(self, out: &mut Vec<u8>) -> Result<(), HttpError> {
-        let mut next = self.next;
         if self.carry.is_some() {
             return Err(HttpError::InvalidRequest);
         }
+        self.finish_complete_samples(out);
+        Ok(())
+    }
+
+    /// Flush completed frames when the stream contract drops an incomplete final sample.
+    pub fn finish_complete_samples(self, out: &mut Vec<u8>) {
+        let mut next = self.next;
         if let Some(previous) = self.previous {
             let end = self.samples * u64::from(SAMPLE_RATE);
             while next < end {
@@ -165,6 +171,5 @@ impl Pcm {
                 next += self.input_rate;
             }
         }
-        Ok(())
     }
 }
