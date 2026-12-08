@@ -3176,12 +3176,12 @@
     ]
   },
   "@molecule/api-qr-code": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/qr_code.py"],
     "checks": [
       {
         "path": "python/tests/test_qr_code.py",
-        "case": "margin and size, JavaScript numeric query parsing, color formats, route decoding and validation, content headers, SVG including small decimal serialization, data URLs, and byte-mode matrix and PNG scanline equivalence including fractional dimensions and margins against the published TypeScript package",
+        "case": "margin and size, JavaScript numeric query parsing, color formats, route decoding and validation, content headers, SVG including small decimal serialization, data URLs, and 39 fixture comparisons of byte-mode matrices, SVG, data URLs and decoded PNG scanlines including all correction levels, Unicode, fractional sizes, margins and larger versions against the published TypeScript package",
         "mode": "contract"
       }
     ]

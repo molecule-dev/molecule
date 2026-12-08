@@ -4,6 +4,7 @@ import asyncio
 import base64
 import json
 import os
+import random
 import shutil
 import struct
 import subprocess
@@ -157,6 +158,29 @@ async def test_qr_reproduces_published_typescript_matrix_svg_and_png_pixels():
         ("fractional quiet margin", {"size": 69, "margin": 1.1, "format": "png"}),
         ("natural fractional size", {"size": 3.5, "margin": 1.3, "format": "png"}),
     ]
+    samples = random.Random(1729)
+    alphabet = "ABCDEFGHIJKLMNOPQ3456789:;,!/abcé中😀"
+    cases.extend(
+        (
+            "".join(samples.choices(alphabet, k=length)),
+            {
+                "errorCorrection": correction,
+                "format": "png" if length % 2 else "svg",
+                "margin": margin,
+                "size": size,
+            },
+        )
+        for correction in ("L", "M", "Q", "H")
+        for length, margin, size in (
+            (1, 0, 128),
+            (16, 2, 16),
+            (33, 4, 40),
+            (96, 3, 72),
+            (201, 1.5, 65.5),
+            (320, 5, 98),
+            (585, 2, 74),
+        )
+    )
     script = """
 import {buildMatrix, generateQrCode} from '@molecule/api-qr-code'
 const inputs = JSON.parse(process.argv[1]);
