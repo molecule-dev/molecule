@@ -2107,6 +2107,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-7634178a.json",
+        "case": "Exact local Chromium on backend deb693ed and CLI 7634178a passed nine checks across three live configurations and all six generated Playwright cases, with zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-local-48788aae.json",
         "case": "Exact local Chromium on backend 350052c3 and CLI 48788aae. SQLite and both PostgreSQL configurations passed nine browser and CLI checks, all six scaffold cases and exact lockfile checks through the database swaps.",
         "mode": "browser-e2e"
@@ -3392,9 +3397,9 @@
     "checks": [{"path": "python/tests/test_wallet_pass.py", "case": "Byte-identical unsigned ZIP with UTF-8 paths, byte-identical Apple manifest and detached CMS verified with OpenSSL, encrypted RSA keys, byte-identical Google Wallet signatures across eight pass types, safe response filenames, opaque errors, and redirects", "mode": "contract"}]
   },
   "@molecule/api-openapi": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/openapi.py"],
-    "checks": [{"path": "python/tests/test_openapi.py", "case": "OpenAPI 3.1 document and normalized route paths, Pydantic-to-JSON Schema conversion, local reference and union validation, structured request issues, and GET and HEAD response behavior", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_openapi.py", "case": "Original TypeScript and Python produce the same OpenAPI 3.1 document, normalized resource paths, escaped local references, structured JSON Schema validation, typed Zod and Pydantic query results, and GET, HEAD and unsupported-method wire responses", "mode": "contract"}]
   },
   "@molecule/api-database-pglite": {
     "status": "partial",

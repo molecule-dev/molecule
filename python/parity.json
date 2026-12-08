@@ -7804,11 +7804,11 @@
       "source": "packages/api/utilities/openapi",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_openapi.py",
-          "case": "OpenAPI 3.1 document and normalized route paths, Pydantic-to-JSON Schema conversion, local reference and union validation, structured request issues, and GET and HEAD response behavior",
+          "case": "Original TypeScript and Python produce the same OpenAPI 3.1 document, normalized resource paths, escaped local references, structured JSON Schema validation, typed Zod and Pydantic query results, and GET, HEAD and unsupported-method wire responses",
           "mode": "contract"
         }
       ],
@@ -11043,6 +11043,11 @@
         {
           "path": "python/evidence/browser-e2e-hosted-ba873c6f.json",
           "case": "Checksum-verified GitHub Actions Chromium on backend 853fc10d and CLI merge add08bbc from draft head ba873c6f. Nine checks and six scaffold cases passed in three live configurations with zero browser errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-local-7634178a.json",
+          "case": "Exact local Chromium on backend deb693ed and CLI 7634178a passed nine checks across three live configurations and all six generated Playwright cases, with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
         },
         {

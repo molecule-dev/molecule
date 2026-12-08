@@ -1,6 +1,10 @@
 """Document assembly, typed request validation, and wire handler semantics."""
 
 import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
 
 import pytest
 from pydantic import BaseModel, Field
@@ -168,3 +172,106 @@ def test_openapi_handler_preserves_get_head_and_method_error():
     response = Response()
     handler({"method": "post"}, response)
     assert response.status_code == 405 and response.headers["Allow"] == "GET, HEAD"
+
+
+def test_openapi_document_validation_and_wire_responses_match_typescript():
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_OPENAPI_JS_DIR")
+    if node is None or not fixture or not Path(fixture, "dist/index.js").is_file():
+        pytest.skip("The exact TypeScript OpenAPI package and pinned Zod are required")
+    ref = "#/components/schemas/a~1b~0c"
+    spec = {
+        "info": {"title": "Inventory", "version": "1.0"},
+        "servers": [{"url": "https://inventory.example.test"}],
+        "tags": [{"name": "Inventory"}],
+        "components": {"schemas": {"a/b~c": {
+            "type": "object",
+            "properties": {
+                "label": {"type": "string", "minLength": 2},
+                "active": {"const": True},
+            },
+            "required": ["label", "active"],
+            "additionalProperties": False,
+        }}},
+        "paths": {"/items/:id": {"get": {"responses": {"200": {"description": "OK"}}}}},
+    }
+    route = {
+        "method": "patch", "path": "/items/:id", "tags": ["Inventory"],
+        "operationId": "updateItem", "security": [],
+        "request": {
+            "params": {
+                "type": "object", "properties": {"id": {"type": "string"}}, "required": ["id"],
+            },
+            "body": {"$ref": ref},
+        },
+        "response": {"204": None},
+    }
+    payloads = [
+        {"params": {"id": "item"}, "body": {"label": "✅", "active": True}},
+        {"params": {"id": "item"}, "body": {"label": "🌱", "active": True}},
+        {"params": {}, "body": {"label": "a", "active": 1, "extra": True}},
+        {"params": {"id": "item"}},
+    ]
+    document = define_openapi(spec)
+    operation = route_to_operation(route)
+    assert add_route_to_doc(document, route, operation) is document
+    annotate_operation(route, operation, document)
+    handler = create_openapi_handler(document, pretty=True)
+    outcomes = []
+    for method in ("GET", "HEAD", "POST"):
+        response = Response()
+        handler({"method": method}, response)
+        outcomes.append([response.status_code, response.headers, response.body])
+    assert get_operation_source(operation)["root"] is document
+    typed_route = {**route, "request": {"query": Query}}
+    typed_operation = annotate_operation(typed_route, route_to_operation(typed_route))
+    valid_typed = validate_request(typed_operation, {"query": {"quantity": "2"}})
+    invalid_typed = validate_request(typed_operation, {"query": {"quantity": 0}})
+    assert not invalid_typed["success"]
+    script = r"""
+        import {readFileSync} from 'node:fs';
+        import { z } from 'zod';
+        import {
+          addRouteToDoc, annotateOperation, createOpenApiHandler, defineOpenApi,
+          getOperationSource, resolveRef, routeToOperation, validateRequest, zodToJsonSchema,
+        } from './dist/index.js';
+        const {spec, route, payloads, ref} = JSON.parse(readFileSync(0, 'utf8'));
+        const document = defineOpenApi(spec);
+        const operation = routeToOperation(route);
+        if (addRouteToDoc(document, route, operation) !== document) throw Error('Expected the original document');
+        annotateOperation(route, operation, document);
+        if (getOperationSource(operation).root !== document) throw Error('Expected attached source');
+        const handler = createOpenApiHandler(document, {pretty: true});
+        const outcomes = [];
+        for (const method of ['GET', 'HEAD', 'POST']) {
+          const headers = {};
+          const response = { setHeader(key, value) { headers[key] = value; }, end(body) { this.body = body; } };
+          handler({method}, response);
+          outcomes.push([response.statusCode, headers, response.body ?? null]);
+        }
+        const converted = zodToJsonSchema(z.object({ label: z.string() }));
+        if (converted.$schema !== undefined || converted.properties.label.type !== 'string') throw Error('Zod schema not converted');
+        const typedRoute = {...route, request: {query: z.object({quantity: z.coerce.number().int().min(1)})}};
+        const typedOperation = annotateOperation(typedRoute, routeToOperation(typedRoute));
+        const validTyped = validateRequest(typedOperation, {query: {quantity: '2'}});
+        const invalidTyped = validateRequest(typedOperation, {query: {quantity: 0}});
+        if (invalidTyped.success) throw Error('The typed request must reject a low quantity');
+        process.stdout.write(JSON.stringify({
+          document, operation, outcomes, resolved: resolveRef(document, ref),
+          validation: payloads.map(payload => validateRequest(operation, payload)),
+          validTyped, invalidPaths: invalidTyped.errors.map(issue => [issue.in, issue.path]),
+        }));
+    """
+    result = subprocess.run(
+        [node, "--input-type=module", "-e", script], cwd=fixture,
+        input=json.dumps({"spec": spec, "route": route, "payloads": payloads, "ref": ref}),
+        env={}, capture_output=True, text=True, timeout=15, check=False,
+    )
+    assert result.returncode == 0, "The original OpenAPI fixture did not complete"
+    assert json.loads(result.stdout) == {
+        "document": document, "operation": operation, "outcomes": outcomes,
+        "resolved": resolve_ref(document, ref),
+        "validation": [validate_request(operation, payload) for payload in payloads],
+        "validTyped": valid_typed,
+        "invalidPaths": [[issue["in"], issue["path"]] for issue in invalid_typed["errors"]],
+    }
