@@ -6885,7 +6885,8 @@
       {
         "case": "d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes",
         "mode": "local-live",
-        "path": "rust/crates/project-archive-d1/tests/d1_archive_contract.rs"
+        "path": "rust/crates/project-archive-d1/tests/d1_archive_contract.rs",
+        "receipt": "rust/evidence/hosted-d1-and-postgres-rooms.json"
       }
     ],
     "implementation": [
@@ -7293,7 +7294,8 @@
       {
         "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
         "mode": "local-live",
-        "path": "rust/crates/realtime/tests/rooms_contract.rs"
+        "path": "rust/crates/realtime/tests/rooms_contract.rs",
+        "receipt": "rust/evidence/hosted-d1-and-postgres-rooms.json"
       }
     ],
     "implementation": [
