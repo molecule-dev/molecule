@@ -1696,6 +1696,12 @@
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsVendorsLive/axiom",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAnalyticsVendorsLive/axiom",
+        "receipt": "go/evidence/vendor-live-analytics-3e60b202fe.json"
       }
     ]
   },
@@ -1733,13 +1739,25 @@
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsVendorsLive/mixpanel",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAnalyticsVendorsLive/mixpanel",
+        "receipt": "go/evidence/vendor-live-analytics-3e60b202fe.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestMixpanelConfigurationAndDirectClient"
       }
     ]
   },
   "@molecule/api-analytics-posthog": {
     "status": "partial",
     "implementation": [
-      "go/bonds/analytics/posthog/posthog.go"
+      "go/bonds/analytics/posthog/posthog.go",
+      "go/bonds/analytics/posthog/batch.go"
     ],
     "checks": [
       {
@@ -1752,6 +1770,22 @@
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsVendorsLive/posthog",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAnalyticsVendorsLive/posthog",
+        "receipt": "go/evidence/vendor-live-analytics-3e60b202fe.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestPostHogBatchLifecycle"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestPostHogEnvironmentAndTimer"
       }
     ]
   },
