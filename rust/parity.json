@@ -12456,6 +12456,13 @@
           "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
           "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
+        },
+        {
+          "case": "Published-client TOTP login on both scaffold shapes and databases verifies the challenge, replay error and revocation of the active bearer after logout",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48080624850/job/147527376390",
+          "runtimeCommit": "af3bfe0f0a2f2ad4d30620d25ea80b575c1fbf68",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
@@ -13867,6 +13874,13 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "Published-client TOTP login on both scaffold shapes and databases verifies the challenge, replay error and revocation of the active bearer after logout",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48080624850/job/147527376390",
+          "runtimeCommit": "af3bfe0f0a2f2ad4d30620d25ea80b575c1fbf68",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
@@ -13901,6 +13915,13 @@
           "case": "postgres_auth_contract",
           "mode": "local-live",
           "path": "rust/crates/auth/tests/auth_contract.rs"
+        },
+        {
+          "case": "Published-client TOTP login on both scaffold shapes and databases verifies the challenge, replay error and revocation of the active bearer after logout",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48080624850/job/147527376390",
+          "runtimeCommit": "af3bfe0f0a2f2ad4d30620d25ea80b575c1fbf68",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/scripts/verify-rust-backend.mjs"
         }
       ],
       "implementation": [
