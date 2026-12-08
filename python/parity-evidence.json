@@ -4352,12 +4352,12 @@
     ]
   },
   "@molecule/api-search-postgres": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/postgresql_search.py"],
     "checks": [
       {
         "path": "python/tests/test_postgresql_search.py",
-        "case": "live PostgreSQL full-text lifecycle, migration of an existing index, concurrent setup, typed sorts, facets, punctuation-safe query text, highlights, suggestions and per-document batch outcomes",
+        "case": "Live PostgreSQL full-text migration and concurrent schema setup. The original PostgreSQL driver and Python use the same index and agree on typed sorts, facets, escaped highlights, browse and suggestion results, and cross-runtime writes and deletion. Native tests cover punctuation-safe queries and per-document batch outcomes.",
         "mode": "local-live"
       }
     ]
