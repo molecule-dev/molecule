@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "3dede53f3cea0ef1b4c450c8895307993e9cb9ba",
+  "services": {
+    "python-pptx": {
+      "version": "1.0.2",
+      "cases": [
+        {
+          "case": "pptx_live_reader_opens_the_export_and_recognizes_notes_chart_and_media",
+          "path": "rust/crates/export-pptx/tests/pptx_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "An independent PowerPoint reader opened the Rust-generated deck and recognized its layout, ordered shapes, embedded image, chart data, speaker notes and author metadata."
+}
