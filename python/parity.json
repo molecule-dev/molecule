@@ -11038,6 +11038,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/cli-contracts-isolated-replay-9f5c7485.json",
+          "case": "The exact local c409a0e9 and 9f5c7485 pair passed an isolated archive, model-hosting, and infrastructure replay after the full local attempt ran out of disk space. The exact hosted job passed all contracts.",
+          "mode": "local-live"
+        },
+        {
           "path": "python/evidence/cli-contracts-local-8a745fb5.json",
           "case": "Exact public registry, scaffold, bond injection, swap and check with live services and the unchanged Molecule client for the 308-Verified checkpoint",
           "mode": "client-e2e"
