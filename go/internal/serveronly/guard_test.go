@@ -21,6 +21,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai", "core/ai"}, {"payments", "core/payments"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"event-type", "resources/eventtype"},
+		{"status-page", "resources/statuspage"},
 	} {
 		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}

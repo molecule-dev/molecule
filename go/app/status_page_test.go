@@ -1,7 +1,9 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"strings"
@@ -42,8 +44,16 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 	const incidents = home + "/incidents"
 	access := custom.New(custom.Config{})
 	sink := &capturedAnalytics{events: make(chan analytics.Event, 16)}
+	claimActors := make(map[string]statuspage.AdminClaims)
+	resolveClaims := func(_ context.Context, actor string) (statuspage.AdminClaims, error) {
+		if claims, ok := claimActors[actor]; ok {
+			return claims, nil
+		}
+		return statuspage.AdminClaims{}, errors.New("test claims service unavailable")
+	}
 	f := newResourceFixture(t, Config{Database: pool, Permissions: access, Analytics: sink,
-		Resources: []Resource{ResourceUser, ResourceStatusPage}})
+		StatusPageAdminClaims: resolveClaims,
+		Resources:             []Resource{ResourceUser, ResourceStatusPage}})
 	t.Cleanup(func() { _ = f.runtime.Close() })
 	admin, id := f.signup("go-status-admin")
 	outsider, _ := f.signup("go-status-outsider")
@@ -170,5 +180,16 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 		case <-time.After(5 * time.Second):
 			t.Fatal("status analytics event was not delivered")
 		}
+	}
+	f.call(403, "POST", catalog, outsider, `{"name":"go-injected","url":"https://example.com/go-injected","isAdmin":true,"roles":["admin"]}`)
+	for i, claims := range []statuspage.AdminClaims{
+		{IsAdmin: true}, {Role: "admin"}, {Roles: []string{"support", "admin"}},
+		{Permissions: []string{"admin"}}, {Permissions: []string{statuspage.AdminPermission}},
+	} {
+		slug := fmt.Sprintf("go-status-claims-%d", i)
+		token, actor := f.signup(slug)
+		claimActors[actor] = claims
+		created := service(f.call(201, "POST", catalog, token, fmt.Sprintf(`{"name":%q,"url":%q}`, slug, "https://example.com/"+slug)).Body.Bytes())
+		f.call(200, "DELETE", catalog+"/"+created.ID, token, "")
 	}
 }

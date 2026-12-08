@@ -235,6 +235,8 @@ type Config struct {
 	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
 	RealtimeSetup func(*realtime.Service) error
 	Permissions   permissions.Provider
+	// StatusPageAdminClaims resolves optional trusted claims for status page administration.
+	StatusPageAdminClaims statuspage.AdminClaimsResolver
 	// ResourceAccess configures explicit read and write policies for polymorphic parents.
 	ResourceAccess map[string]resource.AccessPolicy
 	// ShareOwners authorizes only callers who can administer the specified parent.
@@ -1040,7 +1042,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		h.subscribers = subscriber.New(transactionalStore, cfg.Permissions, clock)
 	}
 	if resources[ResourceStatusPage] {
-		h.statusPage = statuspage.New(dataStore, cfg.Database, cfg.Permissions, clock)
+		h.statusPage = statuspage.New(dataStore, cfg.Database, cfg.Permissions, clock).WithAdminClaims(cfg.StatusPageAdminClaims)
 	}
 	if resources[ResourceVersionHistory] {
 		h.versions = versionhistory.New(dataStore, cfg.VersionOwners, clock)

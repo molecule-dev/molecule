@@ -23,6 +23,23 @@ var (
 	ErrInvalid         = errors.New("status page: invalid fields")
 )
 
+const (
+	PermissionAction   = "manage"
+	PermissionResource = "status"
+	AdminPermission    = PermissionResource + ":" + PermissionAction
+)
+
+// AdminClaims are the application's trusted claims for an authenticated actor.
+type AdminClaims struct {
+	IsAdmin     bool
+	Role        string
+	Roles       []string
+	Permissions []string
+}
+
+// AdminClaimsResolver reads server-controlled claims for an authenticated user ID.
+type AdminClaimsResolver func(context.Context, string) (AdminClaims, error)
+
 type Service struct {
 	ID             string  `json:"id"`
 	Name           string  `json:"name"`
@@ -121,6 +138,7 @@ type Page struct {
 	db     database.Pool
 	access permissions.Provider
 	clock  func() time.Time
+	claims AdminClaimsResolver
 }
 
 func New(store database.DataStore, pool database.Pool, access permissions.Provider, clock func() time.Time) *Page {
@@ -130,14 +148,31 @@ func New(store database.DataStore, pool database.Pool, access permissions.Provid
 	return &Page{store: store, db: pool, access: access, clock: clock}
 }
 
+// WithAdminClaims returns a page that accepts a trusted claims source as well as permission grants.
+func (p *Page) WithAdminClaims(resolver AdminClaimsResolver) *Page {
+	configured := *p
+	configured.claims = resolver
+	return &configured
+}
+
 // Editor is scoped to an approved status-page administrator.
 type Editor struct{ page *Page }
 
 func (p *Page) Editor(ctx context.Context, actor string) (*Editor, error) {
-	if !permissions.UserAllowed(ctx, p.access, actor, "manage", "status") {
+	if actor == "" {
 		return nil, ErrForbidden
 	}
-	return &Editor{page: p}, nil
+	if p.claims != nil {
+		claims, err := p.claims(ctx, actor)
+		if err == nil && (claims.IsAdmin || claims.Role == "admin" || slices.Contains(claims.Roles, "admin") ||
+			slices.Contains(claims.Permissions, "admin") || slices.Contains(claims.Permissions, AdminPermission)) {
+			return &Editor{page: p}, nil
+		}
+	}
+	if permissions.UserAllowed(ctx, p.access, actor, PermissionAction, PermissionResource) {
+		return &Editor{page: p}, nil
+	}
+	return nil, ErrForbidden
 }
 
 func (p *Page) ListServices(ctx context.Context) ([]Summary, error) {
