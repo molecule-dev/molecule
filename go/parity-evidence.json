@@ -4315,12 +4315,13 @@
     ]
   },
   "@molecule/api-deploy-target-s3": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/deploytarget/s3/config.go",
       "go/bonds/deploytarget/s3/deploy.go",
       "go/bonds/deploytarget/s3/files.go",
-      "go/bonds/deploytarget/s3/objects.go"
+      "go/bonds/deploytarget/s3/objects.go",
+      "go/bonds/deploytarget/s3/browser_js.go"
     ],
     "checks": [
       {
@@ -4350,6 +4351,27 @@
         "path": "go/bonds/deploytarget/s3/deploy_test.go",
         "case": "TestMinIODeployTargetLive",
         "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestStorageClientTimeoutsAndCredentialRedaction"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestAssetPathAndContentTypeContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/deploy-target-s3"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestMinIODeployTargetLive",
+        "receipt": "go/evidence/local-live-deploytarget-248157cfed.json"
       }
     ]
   },
