@@ -1939,6 +1939,19 @@
       }
     ]
   },
+  "@molecule/api-canvas-render": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/canvasrender/canvas.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/canvasrender/canvas_test.go",
+        "case": "TestCanvasSVGShapesAndScopedImageResolution"
+      }
+    ]
+  },
   "@molecule/api-calendar": {
     "status": "partial",
     "implementation": [

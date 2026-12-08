@@ -3426,9 +3426,17 @@
       "source": "packages/api/utilities/canvas-render",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasSVGShapesAndScopedImageResolution"
+        }
+      ],
+      "implementation": [
+        "go/utilities/canvasrender/canvas.go"
+      ]
     },
     "@molecule/api-channel": {
       "group": "core",
