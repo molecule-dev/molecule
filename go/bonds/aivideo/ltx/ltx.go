@@ -40,21 +40,19 @@ func Models() []string                      { return slices.Clone(models) }
 func CameraMotions() []aivideo.CameraMotion { return slices.Clone(motions) }
 
 func RegisterSecrets(service *secrets.Service) error {
-	optional := false
-	return service.Register(
-		secrets.Definition{Key: apiKeyEnv, Description: "LTX developer console API key", HelpURL: "https://console.ltx.video"},
-		secrets.Definition{Key: "LTX_MODEL", Description: "LTX model ID", HelpURL: "https://docs.ltx.io/models", Required: &optional},
-		secrets.Definition{Key: "LTX_BASE_URL", Description: "LTX API base URL", HelpURL: "https://docs.ltx.io", Required: &optional},
-	)
+	if service == nil {
+		return badInput()
+	}
+	return service.Register(SecretDefinitions()...)
 }
 
 type Config struct {
-	APIKey          string
-	BaseURL         string
+	APIKey          string `json:"-"`
+	BaseURL         string `json:"-"`
 	DefaultModel    string
 	Timeout         time.Duration
-	Client          httpclient.Client
-	UploadTransport http.RoundTripper
+	Client          httpclient.Client `json:"-"`
+	UploadTransport http.RoundTripper `json:"-"`
 }
 
 func (Config) String() string     { return "LTX video generation configuration" }
@@ -65,7 +63,11 @@ type Provider struct{ config Config }
 var _ aivideo.Provider = (*Provider)(nil)
 
 // New resolves settings on each operation, including secrets loaded after startup.
-func New(config Config) *Provider    { return &Provider{config} }
+func New(config Config) *Provider { return &Provider{config} }
+
+// Default resolves the environment when used.
+func Default() *Provider { return New(Config{}) }
+
 func (*Provider) Name() string       { return "ltx" }
 func (*Provider) String() string     { return "LTX video generation provider" }
 func (p *Provider) GoString() string { return p.String() }

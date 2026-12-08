@@ -55,7 +55,7 @@ func TestLTXVideoSubmitAndPoll(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	provider := New(Config{})
+	provider := Default()
 	t.Setenv(apiKeyEnv, fixture)
 	t.Setenv("LTX_BASE_URL", server.URL+"/")
 	t.Setenv("LTX_MODEL", DefaultModel)
@@ -75,6 +75,30 @@ func TestLTXVideoSubmitAndPoll(t *testing.T) {
 	}
 	if requests.Load() != 2 {
 		t.Fatalf("invalid handles made authenticated requests: %d", requests.Load())
+	}
+}
+
+func TestLTXConfigRedactsPrivateSettings(t *testing.T) {
+	config := Config{APIKey: "go-synthetic-key", BaseURL: "https://go-private.example.test", DefaultModel: DefaultModel}
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rendered := range []string{string(encoded), fmt.Sprintf("%+v %#v", config, config), fmt.Sprintf("%+v %#v", New(config), New(config))} {
+		if strings.Contains(rendered, config.APIKey) || strings.Contains(rendered, config.BaseURL) {
+			t.Fatal("provider configuration exposed private settings")
+		}
+	}
+	defs := SecretDefinitions()
+	if len(defs) != 3 || defs[0].Key != apiKeyEnv || defs[0].Required == nil || !*defs[0].Required ||
+		defs[1].Key != "LTX_MODEL" || defs[1].Required == nil || *defs[1].Required || defs[1].Example != DefaultModel ||
+		defs[2].Key != "LTX_BASE_URL" || defs[2].Example != DefaultBaseURL {
+		t.Fatal("LTX secret definitions did not identify the required configuration")
+	}
+	list := Models()
+	list[0] = "go-mutated"
+	if len(Models()) != 4 || len(CameraMotions()) != 8 || Models()[0] == "go-mutated" {
+		t.Fatal("public model specifications are incomplete or have shared mutable state")
 	}
 }
 
