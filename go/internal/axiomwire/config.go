@@ -28,6 +28,10 @@ type Config struct {
 	Client                        httpclient.Client
 }
 
+func (Config) String() string { return "Axiom ingest configuration" }
+
+func (c Config) GoString() string { return c.String() }
+
 const DefaultAPIURL = "https://api.axiom.co"
 
 var pathEscape = strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")

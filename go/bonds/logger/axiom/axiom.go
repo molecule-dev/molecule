@@ -5,7 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"maps"
 	"os"
+	"reflect"
+	"slices"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/logger/console"
@@ -29,12 +34,16 @@ type Config struct {
 	Fields          FieldsMode
 	Inner           logger.Logger
 	SuppressConsole bool
+	DisableIngest   bool
 	Clock           func() time.Time
 }
 
 type Provider struct {
-	queue  *axiomwire.Ingester
-	config Config
+	queue   *axiomwire.Ingester
+	inner   logger.Logger
+	minimum logger.Level
+	fields  FieldsMode
+	clock   func() time.Time
 }
 
 var _ logger.Logger = (*Provider)(nil)
@@ -67,32 +76,40 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
-	queue, err := axiomwire.New(cfg.IngestConfig)
-	if err != nil {
-		return nil, err
+	provider := &Provider{inner: cfg.Inner, minimum: cfg.Minimum, fields: cfg.Fields, clock: cfg.Clock}
+	if !cfg.DisableIngest {
+		queue, err := axiomwire.New(cfg.IngestConfig)
+		if err != nil {
+			return nil, err
+		}
+		provider.queue = queue
 	}
-	return &Provider{queue, cfg}, nil
+	return provider, nil
 }
 
-func (p *Provider) Enabled() bool { return p.queue != nil }
+func (*Provider) String() string { return "Axiom logger" }
+
+func (p *Provider) GoString() string { return p.String() }
+
+func (p *Provider) Enabled() bool { return p != nil && p.queue != nil }
 
 func (p *Provider) Log(ctx context.Context, level logger.Level, message string, fields ...logger.Field) {
-	if p.config.Inner != nil {
-		p.config.Inner.Log(ctx, level, message, fields...)
+	if p.inner != nil {
+		p.inner.Log(ctx, level, message, fields...)
 	}
-	if !p.Enabled() || level < p.config.Minimum || level >= logger.Silent {
+	if !p.Enabled() || level < p.minimum || level >= logger.Silent {
 		return
 	}
-	payload := analytics.Properties{"_time": p.config.Clock().UTC().Format("2006-01-02T15:04:05.000Z"), "kind": "log", "level": levelName(level), "message": message}
+	payload := analytics.Properties{"_time": p.clock().UTC().Format("2006-01-02T15:04:05.000Z"), "kind": "log", "level": levelName(level), "message": message}
 	if len(fields) != 0 {
 		properties := make(map[string]any, len(fields))
 		for _, field := range fields {
 			properties[field.Key] = field.Value
 		}
-		if p.config.Fields == ObjectFields {
+		if p.fields == ObjectFields {
 			payload["fields"] = properties
 		} else {
-			data, err := json.Marshal(properties)
+			data, err := axiomwire.SafeStringify(properties)
 			if err != nil {
 				data = []byte("{}")
 			}
@@ -100,6 +117,52 @@ func (p *Provider) Log(ctx context.Context, level logger.Level, message string, 
 		}
 	}
 	p.queue.Enqueue(payload)
+}
+
+// SplitLogArgs maps unstructured log arguments to the Axiom message and field shape.
+func SplitLogArgs(args ...any) (string, map[string]any) {
+	var words []string
+	var logErrors []error
+	var extra []any
+	fields := make(map[string]any)
+	for _, argument := range args {
+		switch value := argument.(type) {
+		case error:
+			if reflected := reflect.ValueOf(value); reflected.Kind() != reflect.Pointer || !reflected.IsNil() {
+				logErrors = append(logErrors, value)
+			}
+		case string, bool, json.Number, int, int8, int16, int32, int64, uint, uint8, uint16, uint32, uint64, float32, float64:
+			words = append(words, fmt.Sprint(value))
+		case map[string]any:
+			maps.Copy(fields, value)
+		case analytics.Properties:
+			maps.Copy(fields, value)
+		default:
+			extra = append(extra, value)
+		}
+	}
+	if len(logErrors) == 1 {
+		fields["error"] = logErrors[0]
+		if len(words) == 0 {
+			words = append(words, logErrors[0].Error())
+		}
+	} else if len(logErrors) > 1 {
+		fields["errors"] = logErrors
+	}
+	if len(extra) > 0 {
+		fields["args"] = extra
+	}
+	return strings.Join(words, " "), fields
+}
+
+// LogArgs adapts mixed arguments to the typed Go Logger contract.
+func (p *Provider) LogArgs(ctx context.Context, level logger.Level, args ...any) {
+	message, properties := SplitLogArgs(args...)
+	fields := make([]logger.Field, 0, len(properties))
+	for _, key := range slices.Sorted(maps.Keys(properties)) {
+		fields = append(fields, logger.Field{Key: key, Value: properties[key]})
+	}
+	p.Log(ctx, level, message, fields...)
 }
 
 func (p *Provider) Flush(ctx context.Context) error {

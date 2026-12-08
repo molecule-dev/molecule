@@ -27,6 +27,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"sms-capture", "bonds/sms/capture"}, {"push-capture", "bonds/pushnotifications/capture"},
 		{"channel-capture", "bonds/channel/capture"}, {"webhook-capture", "bonds/webhook/capture"},
 		{"logger-console", "bonds/logger/console"},
+		{"logger-axiom", "bonds/logger/axiom"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"feed", "utilities/feed"},
 		{"ci-github-actions", "ci/githubactions"},
@@ -81,6 +82,9 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// Go initializes the test kit's server-only providers before the test kit.
 					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only") ||
 						strings.Contains(string(output), "molecule emails-capture is server-only")
+				}
+				if name == "logger-axiom" {
+					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
 				if err == nil || !guarded {
 					t.Fatal("browser import was not rejected by the server guard")

@@ -5,7 +5,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -14,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/logger"
 )
 
@@ -103,6 +106,85 @@ func TestAxiomDisabledLogger(t *testing.T) {
 	provider.Log(t.Context(), logger.Info, "go-local")
 	if len(inner.lines) != 1 || provider.Flush(t.Context()) != nil || provider.Shutdown(t.Context()) != nil {
 		t.Fatal("disabled sink interfered with local logging")
+	}
+}
+
+type fixtureError struct{}
+
+func (fixtureError) Error() string      { return "go-record failure" }
+func (fixtureError) StackTrace() string { return "go-log source" }
+func (fixtureError) Unwrap() error      { return errors.New("go-dependency failure") }
+
+func TestAxiomMixedLogArgumentsAndSafeFields(t *testing.T) {
+	for _, mode := range []FieldsMode{JSONFields, ObjectFields} {
+		t.Run(string(mode), func(t *testing.T) {
+			received := make(chan map[string]any, 1)
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				var payload map[string]any
+				if err := json.NewDecoder(r.Body).Decode(&payload); err != nil {
+					t.Error("Axiom received an invalid log entry")
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				received <- payload
+				_, _ = fmt.Fprint(w, `{"ingested":1,"failed":0}`)
+			}))
+			t.Cleanup(server.Close)
+			const session = "go-axiom-fixture-opaque"
+			cfg := Config{IngestConfig: IngestConfig{Token: session, Dataset: "go-structured-logs", Endpoint: server.URL,
+				FlushInterval: time.Hour}, SuppressConsole: true, Fields: mode}
+			provider, err := New(cfg)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if strings.Contains(fmt.Sprintf("%+v %#v %+v %#v", cfg, cfg, provider, provider), session) {
+				t.Fatal("formatting an Axiom logger exposed its authorization setting")
+			}
+			cycle := map[string]any{}
+			cycle["self"] = cycle
+			provider.LogArgs(t.Context(), logger.Warn, "go-request", 42, true,
+				map[string]any{"go-retries": 2}, analytics.Properties{"go-retries": 3, "go-circular": cycle, "go-large": big.NewInt(1 << 62)},
+				fixtureError{}, []string{"go-extra"})
+			if err := provider.Shutdown(t.Context()); err != nil || provider.Stats().Sent != 1 {
+				t.Fatal("Axiom failed to drain the structured event")
+			}
+			log := <-received
+			if log["message"] != "go-request 42 true" {
+				t.Fatal("mixed scalar arguments did not become one message")
+			}
+			var fields map[string]any
+			if mode == JSONFields {
+				encoded, _ := log["fields"].(string)
+				if err := json.Unmarshal([]byte(encoded), &fields); err != nil {
+					t.Fatal("Axiom JSON fields were lost or left unsafe for ingestion")
+				}
+			} else {
+				fields, _ = log["fields"].(map[string]any)
+			}
+			failure, _ := fields["error"].(map[string]any)
+			cause, _ := failure["cause"].(map[string]any)
+			circular, _ := fields["go-circular"].(map[string]any)
+			args, _ := fields["args"].([]any)
+			if failure["name"] != "Error" || failure["message"] != "go-record failure" || failure["stack"] != "go-log source" ||
+				cause["message"] != "go-dependency failure" || fields["go-retries"] != 3.0 || fields["go-large"] != "4611686018427387904" ||
+				circular["self"] != "[Circular]" || len(args) != 1 {
+				t.Fatalf("Axiom %s mode did not preserve structured fields", mode)
+			}
+		})
+	}
+	single := errors.New("go single failure")
+	other := errors.New("go other failure")
+	if message, fields := SplitLogArgs(single); message != "go single failure" || fields["error"] != single {
+		t.Fatal("error-only log message could not be rendered")
+	}
+	if message, fields := SplitLogArgs(single, other); message != "" || len(fields["errors"].([]error)) != 2 {
+		t.Fatal("multiple errors lost their separate entries")
+	}
+	t.Setenv("AXIOM_TOKEN", "go-axiom-environment-fixture")
+	t.Setenv("AXIOM_DATASET", "go-disabled-logs")
+	provider, err := New(Config{DisableIngest: true, SuppressConsole: true})
+	if err != nil || provider.Enabled() || provider.Shutdown(t.Context()) != nil {
+		t.Fatal("explicit ingest disable did not override environment configuration")
 	}
 }
 

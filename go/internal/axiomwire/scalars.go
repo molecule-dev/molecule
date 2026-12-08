@@ -92,6 +92,11 @@ func normalize(value reflect.Value, seen map[objectIdentity]bool, depth int) any
 		return field.String()
 	case error:
 		result := map[string]any{"name": "Error", "message": field.Error()}
+		if traced, ok := field.(interface{ StackTrace() string }); ok {
+			if stack := traced.StackTrace(); stack != "" {
+				result["stack"] = stack
+			}
+		}
 		if cause := errors.Unwrap(field); cause != nil {
 			result["cause"] = normalize(reflect.ValueOf(cause), seen, depth+1)
 		}
