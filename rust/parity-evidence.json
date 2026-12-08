@@ -4855,7 +4855,7 @@
         "case": "stripe_live_rust_setup_intent_idempotence_and_cleanup",
         "mode": "vendor-live",
         "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
-        "receipt": "rust/evidence/stripe-live.json"
+        "receipt": "rust/evidence/stripe-setup-intent-verified-live.json"
       },
       {
         "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
