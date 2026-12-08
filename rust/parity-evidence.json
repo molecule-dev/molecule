@@ -8725,5 +8725,26 @@
       "rust/crates/resource-template/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-share": {
+    "checks": [
+      {
+        "case": "sqlite_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "contract",
+        "path": "rust/crates/resource-share/tests/share_contract.rs"
+      },
+      {
+        "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "local-live",
+        "path": "rust/crates/resource-share/tests/share_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/resource-share/src/model.rs",
+      "rust/crates/resource-share/src/routes.rs",
+      "rust/crates/resource-share/src/store.rs",
+      "rust/crates/resource-share/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }
