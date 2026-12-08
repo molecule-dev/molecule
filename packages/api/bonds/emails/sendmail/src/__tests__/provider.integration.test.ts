@@ -1,5 +1,5 @@
 /**
- * REAL-DEPENDENCY integration tests — no mocks, the actual nodemailer.
+ * Integration tests with the real Nodemailer transport and a captured analytics hook.
  *
  * The unit suite (`sendmail.test.ts`) mocks nodemailer, so it can only validate
  * OUR assumptions about nodemailer — not nodemailer. That gap shipped a real
@@ -23,6 +23,12 @@ import { join } from 'node:path'
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { EmailMessage, EmailSendResult } from '@molecule/api-emails'
+
+const failure = vi.hoisted(() => vi.fn())
+vi.mock('@molecule/api-analytics', async (importOriginal) => ({
+  ...(await importOriginal<Record<string, unknown>>()),
+  trackBondFailure: failure,
+}))
 
 /** Scratch dir holding the stub binaries + captured output. */
 const dir = mkdtempSync(join(tmpdir(), 'sendmail-bond-test-'))
@@ -74,6 +80,7 @@ describe('@molecule/api-emails-sendmail × REAL nodemailer', () => {
   const savedEnv = new Map(ENV_KEYS.map((key) => [key, process.env[key]]))
 
   beforeEach(() => {
+    failure.mockClear()
     for (const key of ENV_KEYS) delete process.env[key]
   })
 
@@ -139,14 +146,12 @@ describe('@molecule/api-emails-sendmail × REAL nodemailer', () => {
       },
     )
     expect((caught as { code?: string }).code).toBe('ENOENT')
-    expect((caught as Error).message).toContain(missingPath)
+    expect((caught as Error).message).toBe('Sendmail could not be started (ENOENT).')
   })
 
   it('records a compile failure once through the provider and both raw send forms', async () => {
     const sendMail = await importProviderWithBinary(okStubPath)
     const { transport } = await import('../transport.js')
-    const analytics = await import('@molecule/api-analytics')
-    const failure = vi.spyOn(analytics, 'trackBondFailure')
     const error = new Error('test compile plugin failed')
     const message = { from: 'a@x.example', to: 'b@y.example', subject: 'S', text: 'sample' }
     transport.use('compile', (_mail, done) => done(error))
@@ -155,41 +160,32 @@ describe('@molecule/api-emails-sendmail × REAL nodemailer', () => {
       operation: 'send',
       error: { name: 'SendmailError' },
     }
-    try {
-      await expect(sendMail(message)).rejects.toBe(error)
-      expect(failure).toHaveBeenCalledExactlyOnceWith(expected)
-      failure.mockClear()
-      await expect(transport.sendMail(message)).rejects.toBe(error)
-      expect(failure).toHaveBeenCalledExactlyOnceWith(expected)
-      failure.mockClear()
-      await expect(
-        new Promise((resolve) => {
-          expect(transport.sendMail(message, (error) => resolve(error))).toBeUndefined()
-        }),
-      ).resolves.toBe(error)
-      expect(failure).toHaveBeenCalledExactlyOnceWith(expected)
-    } finally {
-      failure.mockRestore()
-    }
+    await expect(sendMail(message)).rejects.toThrow('Sendmail could not queue the message.')
+    expect(failure).toHaveBeenCalledExactlyOnceWith(expected)
+    failure.mockClear()
+    await expect(transport.sendMail(message)).rejects.toThrow(
+      'Sendmail could not queue the message.',
+    )
+    expect(failure).toHaveBeenCalledExactlyOnceWith(expected)
+    failure.mockClear()
+    await expect(
+      new Promise((resolve) => {
+        expect(transport.sendMail(message, (error) => resolve(error))).toBeUndefined()
+      }),
+    ).resolves.toMatchObject({ message: 'Sendmail could not queue the message.' })
+    expect(failure).toHaveBeenCalledExactlyOnceWith(expected)
   })
 
   it('FAILURE DISAMBIGUATION: a binary that exits non-zero fails with the exit code, not ENOENT', async () => {
     const sendMail = await importProviderWithBinary(failStubPath)
-    const analytics = await import('@molecule/api-analytics')
-    const failure = vi.spyOn(analytics, 'trackBondFailure')
-
-    try {
-      await expect(
-        sendMail({ from: 'a@x.example', to: 'b@y.example', subject: 'S', text: 'hi' }),
-      ).rejects.toThrow(/Sendmail exited with code 1/u)
-      expect(failure).toHaveBeenCalledExactlyOnceWith({
-        bond: 'emails-sendmail',
-        operation: 'send',
-        error: { name: 'SendmailError' },
-      })
-    } finally {
-      failure.mockRestore()
-    }
+    await expect(
+      sendMail({ from: 'a@x.example', to: 'b@y.example', subject: 'S', text: 'hi' }),
+    ).rejects.toThrow(/Sendmail exited with status 1/u)
+    expect(failure).toHaveBeenCalledExactlyOnceWith({
+      bond: 'emails-sendmail',
+      operation: 'send',
+      error: { name: 'SendmailError' },
+    })
   })
 
   it('FAILURE DISAMBIGUATION: envelope addresses starting with "-" are rejected up front (argument-injection guard)', async () => {
@@ -199,7 +195,7 @@ describe('@molecule/api-emails-sendmail × REAL nodemailer', () => {
 
     await expect(
       sendMail({ from: 'a@x.example', to: '-evil@example.com', subject: 'S', text: 'hi' }),
-    ).rejects.toThrow(/Invalid envelope addresses/u)
+    ).rejects.toThrow('Sendmail requires valid envelope addresses.')
     expect(existsSync(join(dir, 'no-such-sendmail'))).toBe(false)
   })
 })

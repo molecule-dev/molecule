@@ -100,7 +100,7 @@ describe('Sendmail Email Provider', () => {
         text: 'Test body',
       }
 
-      await expect(sendMail(message)).rejects.toThrow('Sendmail command failed')
+      await expect(sendMail(message)).rejects.toThrow('Sendmail could not queue the message.')
     })
 
     it('should handle multiple recipients', async () => {

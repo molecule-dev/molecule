@@ -4227,11 +4227,11 @@
         "@molecule/api-bond",
         "@molecule/api-emails"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_email_transports.py",
-          "case": "TypeScript Nodemailer comparison through a local sendmail-compatible executable, separate envelope and MIME payload, blind copy privacy, both body formats, attachments, and credential-safe failure analytics",
+          "case": "The pinned Nodemailer transport and Python deliver the same parsed MIME, envelope, and acceptance to a local sendmail executable. Tests verify Bcc privacy, named recipients, attachments, incomplete delivery, invalid envelope rejection, and safe failures and analytics.",
           "mode": "contract"
         }
       ],

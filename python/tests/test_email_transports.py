@@ -628,3 +628,20 @@ async def test_sendmail_uses_argument_vector_and_omits_bcc_from_mime(tmp_path):
             },
         }
     ]
+
+
+async def test_sendmail_rejects_invalid_envelopes_and_incomplete_delivery(tmp_path):
+    private_path = tmp_path / uuid4().hex / "sendmail"
+    provider = SendmailEmail(path=str(private_path))
+    with pytest.raises(ValueError, match="requires valid envelope addresses"):
+        await provider.send_mail(replace(_message(), to="-option@example.test"))
+    with pytest.raises(RuntimeError, match="could not be started \\(ENOENT\\)") as missing:
+        await provider.send_mail(_message())
+    assert str(private_path) not in str(missing.value)
+
+    private_path.parent.mkdir()
+    private_path.write_text(f"#!{sys.executable}\nraise SystemExit(0)\n", encoding="utf-8")
+    private_path.chmod(0o700)
+    message = replace(_message(), attachments=(Attachment("bulk.txt", b"x" * (2**20)),))
+    with pytest.raises(RuntimeError, match="exited before the message was written"):
+        await provider.send_mail(message)

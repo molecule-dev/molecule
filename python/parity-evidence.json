@@ -5789,9 +5789,9 @@
     "checks": [{"path": "python/tests/test_email_transports.py", "case": "Mailgun Basic authentication, sandbox test mode and sandbox refusal compatibility, multipart recipients, inline and attached bytes, and receipt handling", "mode": "stub-server"}]
   },
   "@molecule/api-emails-sendmail": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/sendmail_email.py", "python/src/molecule_api/bonds/email_wire.py"],
-    "checks": [{"path": "python/tests/test_email_transports.py", "case": "TypeScript Nodemailer comparison through a local sendmail-compatible executable, separate envelope and MIME payload, blind copy privacy, both body formats, attachments, and credential-safe failure analytics", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_email_transports.py", "case": "The pinned Nodemailer transport and Python deliver the same parsed MIME, envelope, and acceptance to a local sendmail executable. Tests verify Bcc privacy, named recipients, attachments, incomplete delivery, invalid envelope rejection, and safe failures and analytics.", "mode": "contract"}]
   },
   "@molecule/api-emails-ses": {
     "status": "verified",
