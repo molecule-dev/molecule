@@ -1,13 +1,88 @@
-use std::sync::Arc;
+use std::{error::Error as _, sync::Arc};
 
 use molecule_api::{
-    bond::Registry,
+    bond::{MissingBond, Registry},
+    i18n::{I18N, TranslateOptions, Translator, Values},
     templating::{
-        RenderOptions, TEMPLATING, TemplateData, TemplateError, TemplateProvider, provider,
+        RenderOptions, TEMPLATING, TemplateClient, TemplateClientError, TemplateConfig,
+        TemplateData, TemplateError, TemplateProvider, provider,
     },
 };
 use molecule_api_templating_providers::{Templates, ValidationLevel};
 use serde_json::{Value, json};
+
+#[test]
+fn template_client_localizes_missing_configuration_and_resolves_the_current_provider() {
+    struct FixtureLocale;
+    impl Translator for FixtureLocale {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("rust-{key}")
+        }
+    }
+
+    let registry = Registry::default();
+    let client = TemplateClient::new(&registry);
+    assert!(!client.has_provider());
+    let absent = client.compile("rust-template").unwrap_err();
+    assert_eq!(
+        absent.to_string(),
+        "Template provider not configured. Call setProvider() first."
+    );
+    assert!(
+        absent
+            .source()
+            .unwrap()
+            .downcast_ref::<MissingBond>()
+            .is_some()
+    );
+
+    registry.bond(I18N, Arc::new(FixtureLocale));
+    assert_eq!(
+        client
+            .register_partial("rust-line", "template")
+            .unwrap_err()
+            .to_string(),
+        "rust-templating.error.noProvider"
+    );
+    client.set_provider(Arc::new(Templates::handlebars(true)));
+    assert!(client.has_provider());
+    client
+        .register_helper("label", Arc::new(|_| "rust-live".to_owned()))
+        .unwrap();
+    client.register_partial("line", "{{label name}}").unwrap();
+    let source = "{{> line}} {{name}}";
+    let compiled = client.compile(source).unwrap();
+    let data = TemplateData::from_iter([("name".to_owned(), json!("<fixture>"))]);
+    assert_eq!(
+        client.render_compiled(&compiled, &data).unwrap(),
+        "rust-live &lt;fixture&gt;"
+    );
+    assert_eq!(
+        client
+            .render(source, &data, &RenderOptions::default())
+            .unwrap(),
+        "rust-live &lt;fixture&gt;"
+    );
+
+    client.set_provider(Arc::new(Templates::handlebars(false)));
+    assert!(matches!(
+        client.render_compiled(&compiled, &data),
+        Err(TemplateClientError::Provider(
+            TemplateError::MismatchedProvider
+        ))
+    ));
+    assert_eq!(
+        client
+            .render("{{name}}", &data, &RenderOptions::default())
+            .unwrap(),
+        "<fixture>"
+    );
+    assert!(!TemplateClient::new(&Registry::default()).has_provider());
+
+    let config = json!({"templateDir":"rust-templates","fileExtension":".hbs"});
+    let decoded = serde_json::from_value::<TemplateConfig>(config.clone()).unwrap();
+    assert_eq!(serde_json::to_value(decoded).unwrap(), config);
+}
 
 #[test]
 fn handlebars_scopes_helpers_partials_and_provider_compiled_templates() {

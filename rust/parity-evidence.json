@@ -10986,6 +10986,11 @@
   "@molecule/api-templating": {
     "checks": [
       {
+        "case": "template_client_localizes_missing_configuration_and_resolves_the_current_provider",
+        "mode": "contract",
+        "path": "rust/crates/templating/tests/templating_contract.rs"
+      },
+      {
         "case": "handlebars_scopes_helpers_partials_and_provider_compiled_templates",
         "mode": "contract",
         "path": "rust/crates/templating/tests/templating_contract.rs"
@@ -11004,7 +11009,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/templating.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-templating-handlebars": {
     "checks": [

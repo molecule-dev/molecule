@@ -1,10 +1,14 @@
 //! Named template providers with typed rendering options and opaque compiled templates.
 
-use std::{any::Any, collections::BTreeMap, fmt, sync::Arc};
+use std::{any::Any, collections::BTreeMap, fmt, path::PathBuf, sync::Arc};
 
+use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::bond::{Category, MissingBond, Registry};
+use crate::{
+    bond::{Category, MissingBond, Registry},
+    i18n::{TranslateOptions, translate},
+};
 
 pub const TEMPLATING: Category<dyn TemplateProvider> = Category::new("templating");
 
@@ -16,6 +20,18 @@ pub struct RenderOptions {
     pub escape: Option<bool>,
     pub helpers: BTreeMap<String, TemplateHelper>,
     pub partials: BTreeMap<String, String>,
+}
+
+/// Shared configuration keys for applications that load templates from disk.
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TemplateConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub escape: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub template_dir: Option<PathBuf>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub file_extension: Option<String>,
 }
 
 pub struct CompiledTemplate {
@@ -95,4 +111,115 @@ pub fn provider(
     registry: &Registry,
 ) -> std::result::Result<Arc<dyn TemplateProvider>, MissingBond> {
     registry.require(TEMPLATING)
+}
+
+#[derive(Debug)]
+pub enum TemplateClientError {
+    MissingProvider {
+        message: String,
+        source: MissingBond,
+    },
+    Provider(TemplateError),
+}
+
+impl fmt::Display for TemplateClientError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingProvider { message, .. } => formatter.write_str(message),
+            Self::Provider(error) => fmt::Display::fmt(error, formatter),
+        }
+    }
+}
+
+impl std::error::Error for TemplateClientError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::MissingProvider { source, .. } => Some(source),
+            Self::Provider(error) => Some(error),
+        }
+    }
+}
+
+/// Template operations use the active provider from one application's registry.
+pub struct TemplateClient<'a>(&'a Registry);
+
+impl<'a> TemplateClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn TemplateProvider>) {
+        self.0.bond(TEMPLATING, provider);
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.get(TEMPLATING).is_some()
+    }
+
+    pub fn provider(&self) -> std::result::Result<Arc<dyn TemplateProvider>, TemplateClientError> {
+        provider(self.0).map_err(|source| TemplateClientError::MissingProvider {
+            message: translate(
+                self.0,
+                "templating.error.noProvider",
+                None,
+                TranslateOptions {
+                    default_value: Some(
+                        "Template provider not configured. Call setProvider() first.",
+                    ),
+                    ..TranslateOptions::default()
+                },
+            ),
+            source,
+        })
+    }
+
+    pub fn render(
+        &self,
+        source: &str,
+        data: &TemplateData,
+        options: &RenderOptions,
+    ) -> std::result::Result<String, TemplateClientError> {
+        self.provider()?
+            .render(source, data, options)
+            .map_err(TemplateClientError::Provider)
+    }
+
+    pub fn compile(
+        &self,
+        source: &str,
+    ) -> std::result::Result<CompiledTemplate, TemplateClientError> {
+        self.provider()?
+            .compile(source)
+            .map_err(TemplateClientError::Provider)
+    }
+
+    pub fn render_compiled(
+        &self,
+        template: &CompiledTemplate,
+        data: &TemplateData,
+    ) -> std::result::Result<String, TemplateClientError> {
+        self.provider()?
+            .render_compiled(template, data)
+            .map_err(TemplateClientError::Provider)
+    }
+
+    pub fn register_helper(
+        &self,
+        name: &str,
+        helper: TemplateHelper,
+    ) -> std::result::Result<(), TemplateClientError> {
+        self.provider()?
+            .register_helper(name, helper)
+            .map_err(TemplateClientError::Provider)
+    }
+
+    pub fn register_partial(
+        &self,
+        name: &str,
+        source: &str,
+    ) -> std::result::Result<(), TemplateClientError> {
+        self.provider()?
+            .register_partial(name, source)
+            .map_err(TemplateClientError::Provider)
+    }
 }
