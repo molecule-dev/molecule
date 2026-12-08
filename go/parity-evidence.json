@@ -3389,6 +3389,29 @@
       }
     ]
   },
+  "@molecule/api-http-relay": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/http/relay/relay.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/relay/relay_test.go",
+        "case": "TestRelayHTTPAndVendorStatusContract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/relay/relay_test.go",
+        "case": "TestRelayRedirectKeepsScopeAcrossMultipleHops"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/relay/relay_test.go",
+        "case": "TestRelayRefusalProtocolAndCredentialBoundaries"
+      }
+    ]
+  },
   "@molecule/api-http": {
     "status": "partial",
     "implementation": [

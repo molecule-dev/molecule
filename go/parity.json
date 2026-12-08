@@ -6018,9 +6018,27 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/http/relay/relay_test.go",
+          "case": "TestRelayHTTPAndVendorStatusContract"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/http/relay/relay_test.go",
+          "case": "TestRelayRedirectKeepsScopeAcrossMultipleHops"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/http/relay/relay_test.go",
+          "case": "TestRelayRefusalProtocolAndCredentialBoundaries"
+        }
+      ],
+      "implementation": [
+        "go/bonds/http/relay/relay.go"
+      ]
     },
     "@molecule/api-i18n": {
       "group": "core",
