@@ -1,20 +1,23 @@
 """Compose configuration contracts and an optional disposable local stack."""
 
+import asyncio
 import json
 import os
 import socket
 from collections.abc import Sequence
 from contextlib import ExitStack
 from pathlib import Path
+from uuid import uuid4
 
 import httpx
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.docker_compose_staging import (
+    ApiDeploymentArtifactOptions,
     DockerComposeStaging,
     container_status,
     fallback_port,
+    generate_api_deployment_artifacts,
     is_container_healthy,
     parse_compose_version,
 )
@@ -87,6 +90,10 @@ async def test_compose_contract(tmp_path):
     assert "PRIVATE_SETTING='quoted\\'$value'" in settings.read_text()
     assert "quoted" not in (stage / "Dockerfile.app").read_text()
     assert "uv sync --locked" in (stage / "Dockerfile.api").read_text()
+    nginx = (stage / "nginx.conf").read_text()
+    assert 'add_header Cache-Control "no-cache"' in nginx
+    assert 'add_header Cache-Control "public, max-age=31536000, immutable"' in nginx
+    assert "proxy_pass http://api:4000;" in nginx and "proxy_buffering off;" in nginx
     assert generated["services"]["app"]["build"]["args"]["VITE_API_URL"] == "/api"
     assert (
         generated["services"]["app"]["build"]["args"]["VITE_FEATURE"]
@@ -110,6 +117,116 @@ async def test_compose_contract(tmp_path):
         await provider.up({**env, "slug": "../outside"}, config)
     await provider.down(env, config)
     assert not settings.exists() and await provider.list(config) == []
+
+
+def test_python_deployment_artifacts_validate_runtime_layout():
+    files = generate_api_deployment_artifacts(
+        ApiDeploymentArtifactOptions(
+            runtime_directory="api",
+            runtime_paths=("api/app.py", "web/dist", "api/app.py"),
+            build_command=("python", "-c", "print('ready')"),
+            runtime_command=("uvicorn", "app:app", "--port", "5000"),
+            build_packages=("libpq-dev", "git"),
+            runtime_packages=("libpq5",),
+            port=5000,
+        )
+    )
+    assert set(files) == {"Dockerfile", ".dockerignore", ".molecule/deploy/build.sh"}
+    dockerfile, build = files["Dockerfile"], files[".molecule/deploy/build.sh"]
+    assert build in dockerfile and "uv sync --locked --no-dev --project api" in build
+    assert "git make g++ libpq-dev" in build
+    assert dockerfile.count('"/srv/api/api/app.py"') == 2
+    assert 'CMD ["uvicorn", "app:app", "--port", "5000"]' in dockerfile
+    assert "USER 10001:10001\nWORKDIR /srv/api/api\nEXPOSE 5000" in dockerfile
+    assert "**/.keys" in files[".dockerignore"] and "**/.venv" in files[".dockerignore"]
+    for options in (
+        ApiDeploymentArtifactOptions(runtime_paths=("../outside",)),
+        ApiDeploymentArtifactOptions(runtime_paths=(".",)),
+        ApiDeploymentArtifactOptions(runtime_command=("",)),
+        ApiDeploymentArtifactOptions(build_command=("sh", "line\nbreak")),
+        ApiDeploymentArtifactOptions(python_image="python\nRUN other"),
+        ApiDeploymentArtifactOptions(runtime_packages=("bad package",)),
+        ApiDeploymentArtifactOptions(port=0),
+    ):
+        with pytest.raises(ValueError):
+            generate_api_deployment_artifacts(options)
+
+
+@pytest.mark.skipif(
+    os.getenv("MOLECULE_TEST_BUILD_PYTHON_ARTIFACT") != "1",
+    reason="Requires native Docker BuildKit and the pinned Python and uv images",
+)
+async def test_live_generated_python_api_image(tmp_path):
+    context = tmp_path / "context"
+    context.mkdir()
+    api = context / "api"
+    api.mkdir()
+    (api / "pyproject.toml").write_text(
+        '[project]\nname = "staging-artifact-fixture"\nversion = "0.0.0"\n'
+        'requires-python = ">=3.12,<3.13"\n'
+        'dependencies = ["fastapi==0.165.2", "uvicorn==0.55.0"]\n'
+    )
+    (api / "app.py").write_text(
+        "from os import getuid\nfrom fastapi import FastAPI\napp = FastAPI()\n"
+        '@app.get("/health/ready")\ndef ready():\n'
+        '    return {"ready": True, "uid": getuid()}\n'
+    )
+    locked = await run_command(["uv", "lock", "--python", "3.12"], cwd=api, timeout=60)
+    assert locked.code == 0, "The fixture dependency lock must resolve"
+    for relative, content in generate_api_deployment_artifacts(
+        ApiDeploymentArtifactOptions(
+            runtime_directory="api", runtime_paths=("api/app.py",)
+        )
+    ).items():
+        file = context / relative
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text(content)
+    image = f"molecule-python-artifact-{uuid4().hex[:12]}"
+    build_args = ["docker", "build", "--progress", "plain", "--tag", image]
+    if (build_ca := os.getenv("CODEX_PROXY_CERT")) and Path(build_ca).is_file():
+        build_args.extend(["--secret", f"id=molecule-build-ca,src={build_ca}"])
+    try:
+        build = await run_command(
+            [*build_args, "."],
+            cwd=context,
+            timeout=360,
+        )
+        (tmp_path / "build.log").write_text(build.stdout + build.stderr)
+        assert build.code == 0, (
+            "The generated Python Dockerfile must build with the fixture lock"
+        )
+        started = await run_command(
+            [
+                "docker",
+                "run",
+                "--detach",
+                "--name",
+                image,
+                "-p",
+                "127.0.0.1::4000",
+                image,
+            ],
+            timeout=30,
+        )
+        assert started.code == 0, "The generated Python image must start"
+        binding = await run_command(["docker", "port", image, "4000/tcp"], timeout=10)
+        assert binding.code == 0 and binding.stdout.startswith("127.0.0.1:")
+        target = f"http://{binding.stdout.strip()}/health/ready"
+        async with httpx.AsyncClient(trust_env=False, timeout=2) as client:
+            async with asyncio.timeout(20):
+                while True:
+                    try:
+                        reply = await client.get(target)
+                        break
+                    except httpx.TransportError:
+                        await asyncio.sleep(0.2)
+        assert reply.status_code == 200 and reply.json() == {
+            "ready": True,
+            "uid": 10001,
+        }
+    finally:
+        await run_command(["docker", "container", "rm", "-f", image], timeout=30)
+        await run_command(["docker", "image", "rm", image], timeout=30)
 
 
 @pytest.mark.skipif(

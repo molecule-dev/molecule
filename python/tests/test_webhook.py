@@ -3,6 +3,7 @@
 import asyncio
 import hmac
 import json
+import os
 import socket
 from collections.abc import Mapping
 from uuid import uuid4
@@ -10,7 +11,6 @@ from uuid import uuid4
 import httpcore
 import httpx
 import pytest
-
 from molecule_api.activity import Activity
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.capture_webhook import WebhookCapture
@@ -60,6 +60,134 @@ async def receiver():
     url = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}/events"
     async with server:
         yield url, requests, statuses
+
+
+@pytest.mark.parametrize("queued", [False, True])
+async def test_original_webhook_signature_and_delivery_receipts(
+    queued, receiver, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_EXPRESS_SERVER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original webhook dependencies are required")
+    url, requests, statuses = receiver
+    signing_input = uuid4().hex
+    event = "fixture.posted"
+    payload = {
+        "10": 1e21,
+        "2": 1e-6,
+        "whole": 1.0,
+        "rounded": 2**53 + 1,
+        "utf16": "\ud800",
+        "emoji": "🙂",
+    }
+    options = {
+        "secret": signing_input,
+        "retryCount": 1,
+        "headers": {"x-fixture": "yes"},
+    }
+    original = await run_original_provider(
+        f"bonds/webhook/{'queue' if queued else 'http'}",
+        """
+        const {createHmac} = await import('node:crypto');
+        const {setTimeout:wait} = await import('node:timers/promises');
+        const exchanges = [];
+        const outcomes = [503, 200, 200];
+        globalThis.fetch = async (_url, init) => {
+          const headers = new Headers(init.headers);
+          exchanges.push({
+            body: init.body, event:headers.get('x-webhook-event'), extra:headers.get('x-fixture'),
+            signed:headers.get('x-fixture-signature') === createHmac('sha256', data.options.secret).update(init.body).digest('hex'),
+            manual:init.redirect === 'manual',
+          });
+          return new Response(null, {status:outcomes.shift()});
+        };
+        const hook = provider.createProvider({
+          maxRetries:5, retryCount:2, retryDelay:0, baseDelay:0, concurrency:1,
+          signatureHeader:'x-fixture-signature',
+        });
+        const registration = await hook.register('https://receiver.example.test/events', [data.event], data.options);
+        const single = async receipt => {
+          for (let attempt=0; attempt<100; attempt++) {
+            const final = (await hook.getDeliveryLog(registration.id)).find(item=>item.id===receipt.deliveryId);
+            if (final) return [final.status,final.success];
+            await wait(5);
+          }
+          throw new Error('The local fixture did not record its delivery');
+        };
+        const unrelated = await hook.dispatch('ignored', {});
+        const [first] = await hook.dispatch(data.event,data.payload);
+        const final = await single(first);
+        const retry = await hook.retry(first.deliveryId);
+        const retried = await single(retry);
+        const before = (await hook.list()).length;
+        await hook.unregister(registration.id);
+        console.log(JSON.stringify({
+          exchanges, unrelated, first:[first.status,first.success], final,
+          retry:[retry.status,retry.success], retried, before, after:(await hook.list()).length,
+        }));
+        """,
+        {"options": options, "event": event, "payload": payload},
+        fixtures=(fixture,),
+    )
+    for status in (503, 200, 200):
+        statuses.put_nowait(status)
+    transport = StubTransport()
+    binding = (
+        QueuedWebhooks(
+            base_delay=0,
+            concurrency=1,
+            signature_header="x-fixture-signature",
+            transport=transport,
+        )
+        if queued
+        else HttpWebhooks(
+            retry_delay=0, signature_header="x-fixture-signature", transport=transport
+        )
+    )
+    try:
+        registered = await binding.register(url, [event], options)
+
+        async def final(receipt):
+            if isinstance(binding, QueuedWebhooks):
+                await asyncio.wait_for(binding.drain(), 2)
+            delivery = next(
+                item
+                for item in await binding.get_delivery_log(registered.id)
+                if item.id == receipt["deliveryId"]
+            )
+            return [delivery.status, delivery.success]
+
+        unrelated = await binding.dispatch("ignored", {})
+        [first] = await binding.dispatch(event, payload)
+        result = await final(first)
+        retry = await binding.retry(first["deliveryId"])
+        retried = await final(retry)
+        before = len(await binding.list())
+        await binding.unregister(registered.id)
+        assert {
+            "exchanges": [
+                {
+                    "body": body.decode(),
+                    "event": headers["x-webhook-event"],
+                    "extra": headers["x-fixture"],
+                    "manual": True,
+                    "signed": hmac.compare_digest(
+                        headers["x-fixture-signature"],
+                        hmac.new(signing_input.encode(), body, "sha256").hexdigest(),
+                    ),
+                }
+                for headers, body in requests
+            ],
+            "unrelated": unrelated,
+            "first": [first["status"], first["success"]],
+            "final": result,
+            "retry": [retry["status"], retry["success"]],
+            "retried": retried,
+            "before": before,
+            "after": len(await binding.list()),
+        } == original
+    finally:
+        await binding.close()
 
 
 @pytest.mark.asyncio
@@ -186,6 +314,38 @@ async def test_queued_webhook_acceptance_and_real_final_status(receiver):
         assert good.success and good.id == retry["deliveryId"] and old == failure
     finally:
         await provider.close()
+
+
+async def test_queued_unregistration_stops_pending_retries():
+    in_flight = asyncio.Event()
+    response_ready = asyncio.Event()
+    calls = []
+
+    class RemovedTransport:
+        async def post(self, _url, _body, _headers, _timeout):
+            calls.append("first")
+            in_flight.set()
+            await response_ready.wait()
+            return 503
+
+        async def close(self):
+            pass
+
+    binding = QueuedWebhooks(base_delay=0, concurrency=1, transport=RemovedTransport())
+    try:
+        hook = await binding.register(
+            "https://receiver.example.test/events", ["fixture"]
+        )
+        [receipt] = await binding.dispatch("fixture", {})
+        await asyncio.wait_for(in_flight.wait(), 2)
+        await binding.unregister(hook.id)
+        response_ready.set()
+        await asyncio.wait_for(binding.drain(), 2)
+        [final] = await binding.get_delivery_log(hook.id)
+        assert final.id == receipt["deliveryId"]
+        assert final.status == 0 and not final.success and calls == ["first"]
+    finally:
+        await binding.close()
 
 
 @pytest.mark.asyncio

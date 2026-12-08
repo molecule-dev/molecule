@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import hmac
-import json
 import logging
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field, replace
@@ -13,6 +12,7 @@ from typing import Protocol
 from uuid import uuid4
 
 from molecule_api.bonds.webhook_transport import PublicWebhookTransport
+from molecule_api.js_values import js_json_stringify
 from molecule_api.webhook import (
     DeliveryResult,
     Pagination,
@@ -114,7 +114,7 @@ class DeliveryStore:
 
     async def unregister(self, webhook_id: str) -> None:
         if self.registrations.pop(webhook_id, None) is None:
-            raise LookupError(f"Webhook {webhook_id!r} does not exist.")
+            raise LookupError(f'Webhook "{webhook_id}" does not exist.')
 
     async def list(self) -> list[WebhookRegistration]:
         return [entry.public for entry in self.registrations.values()]
@@ -145,11 +145,11 @@ class DeliveryStore:
     def previous(self, delivery_id: str) -> tuple[Recorded, Registered]:
         original = self.deliveries.get(delivery_id)
         if original is None:
-            raise LookupError(f"Delivery {delivery_id!r} does not exist.")
+            raise LookupError(f'Delivery "{delivery_id}" does not exist.')
         registration = self.registrations.get(original.delivery.webhook_id)
         if registration is None:
             raise LookupError(
-                f"Webhook {original.delivery.webhook_id!r} no longer exists."
+                f'Webhook "{original.delivery.webhook_id}" no longer exists.'
             )
         return original, registration
 
@@ -159,12 +159,7 @@ class DeliveryStore:
         status = 0
         started = monotonic()
         try:
-            body = json.dumps(
-                delivery.payload,
-                ensure_ascii=False,
-                allow_nan=False,
-                separators=(",", ":"),
-            ).encode()
+            body = js_json_stringify(delivery.payload).encode()
             signature = hmac.new(
                 registration.public.secret.encode(), body, "sha256"
             ).hexdigest()

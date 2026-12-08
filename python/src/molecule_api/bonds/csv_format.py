@@ -4,7 +4,7 @@ import re
 from collections.abc import Iterator, Mapping, Sequence
 from xml.sax.saxutils import escape
 
-from molecule_api.js_values import js_string
+from molecule_api.js_values import js_object_keys, js_string
 
 _NUMERIC_STRING = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 _XML_ESCAPES = {'"': "&quot;"}
@@ -94,21 +94,7 @@ def _text(value: object) -> str:
 
 
 def _headers(row: Mapping[str, object], columns: Sequence[str] | None) -> Sequence[str]:
-    if columns is not None:
-        return columns
-    indices, named = [], []
-    for key in row:
-        if (
-            key.isascii()
-            and key.isdecimal()
-            and len(key) <= 10
-            and key == str(int(key))
-            and int(key) < 2**32 - 1
-        ):
-            indices.append(key)
-        else:
-            named.append(key)
-    return [*sorted(indices, key=int), *named]
+    return js_object_keys(row) if columns is None else columns
 
 
 def _field(value: object, delimiter: str) -> str:

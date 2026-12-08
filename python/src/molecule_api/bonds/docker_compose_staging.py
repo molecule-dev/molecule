@@ -9,6 +9,7 @@ from collections.abc import Awaitable, Callable, Mapping, Sequence
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
+from shlex import quote
 from tempfile import NamedTemporaryFile
 from typing import Any
 
@@ -26,21 +27,32 @@ from molecule_api.staging import (
 _STAGE = Path(".molecule/staging")
 _SLUG = re.compile(r"[a-z0-9][a-z0-9-]{0,62}")
 _KEY = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_IMAGE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._:/@-]*")
+_CONTEXT_PATH = re.compile(r"[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)*")
+_APT_PACKAGE = re.compile(r"[a-z0-9][a-z0-9+.-]*")
 _REQUIRED_COMPOSE_VERSION = (2, 24)
 NODE_DEPLOYMENT_IMAGE = "node:22.23.4-trixie-slim"
 PYTHON_DEPLOYMENT_IMAGE = "python:3.12.14-slim"
 _UV_IMAGE = "ghcr.io/astral-sh/uv:0.13.9"
 _DOCKERIGNORE = """.git
+**/.git
 .molecule
 .env
 .env.*
 **/.env
 **/.env.*
+!**/.env.example
+.keys
+**/.keys
 node_modules
 **/node_modules
 .venv
+**/.venv
+**/coverage
+**/test-results
 **/__pycache__
 **/*.pyc
+*.log
 """
 
 
@@ -92,23 +104,139 @@ def is_container_healthy(container: Mapping[str, Any] | None) -> bool:
     return health == "healthy" if health else container.get("State") == "running"
 
 
-def generate_api_dockerfile() -> str:
-    return f"""FROM {_UV_IMAGE} AS uv
-FROM {PYTHON_DEPLOYMENT_IMAGE}
-WORKDIR /srv/api
-ENV UV_LINK_MODE=copy PYTHONUNBUFFERED=1
-COPY --from=uv /uv /usr/local/bin/uv
-RUN apt-get update && apt-get install -y --no-install-recommends git ca-certificates && rm -rf /var/lib/apt/lists/*
-COPY pyproject.toml uv.lock ./
-RUN uv sync --locked --no-dev --no-install-project
-COPY . .
-EXPOSE 4000
-CMD ["uv", "run", "--locked", "--no-dev", "uvicorn", "app:app", "--host", "0.0.0.0", "--port", "4000"]
+@dataclass(frozen=True)
+class ApiDeploymentArtifactOptions:
+    """Explicit deployment facts for a standalone or workspace-root build."""
+
+    python_image: str = PYTHON_DEPLOYMENT_IMAGE
+    build_command: Sequence[str] | None = None
+    runtime_command: Sequence[str] | None = None
+    runtime_paths: Sequence[str] | None = None
+    runtime_directory: str = "."
+    build_packages: Sequence[str] = ()
+    runtime_packages: Sequence[str] = ()
+    port: int = 4000
+
+
+def _context_path(path: str) -> str:
+    if (
+        not isinstance(path, str)
+        or not _CONTEXT_PATH.fullmatch(path)
+        or ".." in path.split("/")
+    ):
+        raise ValueError(
+            "Artifact paths must be relative paths without traversal or substitutions"
+        )
+    return path
+
+
+def _command(argv: Sequence[str]) -> tuple[str, ...]:
+    if (
+        isinstance(argv, (str, bytes))
+        or not argv
+        or not argv[0]
+        or any(
+            not isinstance(arg, str) or any(char in arg for char in "\0\r\n")
+            for arg in argv
+        )
+    ):
+        raise ValueError(
+            "Commands must be nonempty arrays of single-line string arguments"
+        )
+    return tuple(argv)
+
+
+def _apt_install(defaults: Sequence[str], extra: Sequence[str]) -> str:
+    if isinstance(extra, (str, bytes)) or any(
+        not isinstance(name, str) or not _APT_PACKAGE.fullmatch(name) for name in extra
+    ):
+        raise ValueError("System packages must be arrays of Debian package names")
+    packages = " ".join(quote(name) for name in dict.fromkeys((*defaults, *extra)))
+    return (
+        "apt-get update\n"
+        f"apt-get install -y --no-install-recommends {packages}\n"
+        "rm -rf /var/lib/apt/lists/*"
+    )
+
+
+def generate_api_deployment_artifacts(
+    options: ApiDeploymentArtifactOptions | None = None,
+) -> dict[str, str]:
+    """Render the locked, non-root Python build and its paired ignore file."""
+    options = options or ApiDeploymentArtifactOptions()
+    if not isinstance(options.python_image, str) or not _IMAGE.fullmatch(
+        options.python_image
+    ):
+        raise ValueError("python_image must be one Debian/apt-based image reference")
+    port = _compose_port(options.port)
+    directory = _context_path(options.runtime_directory)
+    root = "/srv/api"
+    working_directory = root if directory == "." else f"{root}/{directory}"
+    runtime = (
+        _command(options.runtime_command)
+        if options.runtime_command is not None
+        else ("uvicorn", "app:app", "--host", "0.0.0.0", "--port", str(port))
+    )
+    if options.runtime_paths is None:
+        copies = f'COPY --from=build --chown=10001:10001 ["{root}/", "{root}/"]'
+    else:
+        if isinstance(options.runtime_paths, (str, bytes)) or not options.runtime_paths:
+            raise ValueError("runtime_paths must name built output")
+        paths = tuple(dict.fromkeys(map(_context_path, options.runtime_paths)))
+        if "." in paths:
+            raise ValueError("Name runtime output paths explicitly")
+        copies = "\n".join(
+            f"COPY --from=build --chown=10001:10001 {json.dumps([f'{root}/{path}', f'{root}/{path}'])}"
+            for path in (".venv", *paths)
+        )
+    prerequisites = _apt_install(
+        ("ca-certificates", "git", "make", "g++"), options.build_packages
+    )
+    runtime_prerequisites = _apt_install(
+        ("ca-certificates",), options.runtime_packages
+    ).replace("\n", " && ")
+    sync_target = f" --project {quote(directory)}" if directory != "." else ""
+    build_script = f"""#!/bin/sh
+set -eu
+{prerequisites}
+if [ -f /run/secrets/molecule-build-ca ]; then
+  trust_bundle=$(mktemp)
+  trap 'rm -f "$trust_bundle"' EXIT
+  cat /etc/ssl/certs/ca-certificates.crt /run/secrets/molecule-build-ca > "$trust_bundle"
+  export SSL_CERT_FILE="$trust_bundle"
+fi
+uv sync --locked --no-dev{sync_target} --system-certs
 """
+    if options.build_command is not None:
+        build_script += " ".join(map(quote, _command(options.build_command))) + "\n"
+    return {
+        "Dockerfile": f"""# syntax=docker/dockerfile:1
+FROM {_UV_IMAGE} AS uv
+FROM {options.python_image} AS build
+WORKDIR {root}
+ENV UV_LINK_MODE=copy UV_PROJECT_ENVIRONMENT={root}/.venv
+COPY --from=uv /uv /usr/local/bin/uv
+COPY . .
+RUN --mount=type=secret,id=molecule-build-ca <<'MOLECULE_BUILD'
+{build_script}MOLECULE_BUILD
+
+FROM {options.python_image} AS runtime
+WORKDIR {root}
+RUN {runtime_prerequisites} && install -d -o 10001 -g 10001 {root} {working_directory}
+ENV PATH={root}/.venv/bin:$PATH PYTHONUNBUFFERED=1 NODE_ENV=production PORT={port}
+{copies}
+USER 10001:10001
+WORKDIR {working_directory}
+EXPOSE {port}
+CMD {json.dumps(runtime)}
+""",
+        ".molecule/deploy/build.sh": build_script,
+        ".dockerignore": _DOCKERIGNORE,
+    }
 
 
-def generate_api_deployment_artifacts() -> dict[str, str]:
-    return {"Dockerfile": generate_api_dockerfile(), ".dockerignore": _DOCKERIGNORE}
+def generate_api_dockerfile(options: ApiDeploymentArtifactOptions | None = None) -> str:
+    return generate_api_deployment_artifacts(options)["Dockerfile"]
 
 
 def generate_app_dockerfile(env_vars: Mapping[str, str] | None = None) -> str:
@@ -134,17 +262,32 @@ EXPOSE 80
 
 
 def generate_nginx_conf() -> str:
-    return """server {
+    return """map $http_upgrade $molecule_proxy_connection {
+  default upgrade;
+  '' close;
+}
+
+server {
   listen 80;
+  server_name localhost;
   root /usr/share/nginx/html;
   index index.html;
   location /api/ {
     proxy_pass http://api:4000;
+    proxy_http_version 1.1;
     proxy_set_header Host $http_host;
     proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header Upgrade $http_upgrade;
+    proxy_set_header Connection $molecule_proxy_connection;
+    proxy_buffering off;
   }
   location / {
+    add_header Cache-Control "no-cache";
     try_files $uri $uri/ /index.html;
+  }
+  location ~ ^/(assets|_app/immutable)/ {
+    add_header Cache-Control "public, max-age=31536000, immutable";
+    try_files $uri =404;
   }
 }
 """

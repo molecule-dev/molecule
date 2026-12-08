@@ -97,11 +97,11 @@ class QueuedWebhooks(DeliveryStore):
         delivery = await self.attempt(registration, item, item.id)
         delay = min(self._base_delay, self._max_delay)
         for _ in range(registration.retries):
-            if delivery.success or item.webhook_id not in self.registrations:
+            if delivery.success:
                 break
             await asyncio.sleep(delay)
             if item.webhook_id not in self.registrations:
-                break
+                return item
             delivery = await self.attempt(registration, item, item.id)
             delay = min(delay * 2, self._max_delay)
         return delivery

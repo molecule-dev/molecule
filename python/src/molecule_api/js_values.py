@@ -1,8 +1,10 @@
 """Value coercion for data shared with JavaScript contracts."""
 
+import json
 import re
+from collections.abc import Mapping
 from decimal import Decimal
-from math import isnan
+from math import isfinite, isnan
 
 UNDEFINED = object()
 JS_SPACE_CLASS = (
@@ -14,6 +16,7 @@ _NUMBER_LITERAL = re.compile(
     r"[+-]?(?:Infinity|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"
 )
 _BASE_LITERAL = re.compile(r"0(?:x[0-9a-f]+|b[01]+|o[0-7]+)", re.IGNORECASE)
+_SURROGATE = re.compile(r"[\ud800-\udfff]")
 
 
 def js_optional_decimal_prefix(value: str) -> int | None:
@@ -68,7 +71,6 @@ def js_string(value: object) -> str:
     return "[object Object]"
 
 
-
 def js_number(value: object) -> float:
     """Coerce a JSON-compatible value using JavaScript Number semantics."""
     if value is None:
@@ -91,3 +93,49 @@ def js_number(value: object) -> float:
         except OverflowError:
             return float("inf")
     return float("nan")
+
+
+def js_object_keys(value: Mapping[str, object]) -> list[str]:
+    """Enumerate object keys in the order used by JavaScript."""
+    indices, named = [], []
+    for key in value:
+        if (
+            key.isascii()
+            and key.isdecimal()
+            and len(key) <= 10
+            and key == str(int(key))
+            and int(key) < 2**32 - 1
+        ):
+            indices.append(key)
+        else:
+            named.append(key)
+    return [*sorted(indices, key=int), *named]
+
+
+def js_json_stringify(value: object) -> str:
+    """Render JSON-compatible data with JavaScript's wire and numeric spelling."""
+    if value is None or isinstance(value, bool):
+        return js_string(value)
+    if isinstance(value, str):
+        if _SURROGATE.search(value):
+            value = value.encode("utf-16-le", "surrogatepass").decode(
+                "utf-16-le", "surrogatepass"
+            )
+        return _SURROGATE.sub(
+            lambda match: f"\\u{ord(match[0]):04x}",
+            json.dumps(value, ensure_ascii=False),
+        )
+    if isinstance(value, int) and abs(value) <= 2**53:
+        return str(value)
+    if isinstance(value, (int, float)):
+        number = js_number(value)
+        return js_string(number) if isfinite(number) else "null"
+    if isinstance(value, (tuple, list)):
+        return "[" + ",".join(map(js_json_stringify, value)) + "]"
+    if isinstance(value, Mapping) and all(isinstance(key, str) for key in value):
+        fields = (
+            f"{js_json_stringify(key)}:{js_json_stringify(value[key])}"
+            for key in js_object_keys(value)
+        )
+        return "{" + ",".join(fields) + "}"
+    raise TypeError(f"Unsupported JSON value type {type(value).__name__}")
