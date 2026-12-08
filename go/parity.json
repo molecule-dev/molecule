@@ -5283,13 +5283,20 @@
           "path": "go/infrastructure/defaultbonds/portable_test.go",
           "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
           "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/migrations_test.go",
+          "case": "TestSQLitePostgreSQLDDLTranslationLive",
+          "receipt": "go/evidence/local-live-sqlite-ddl-14d9b98eb4.json"
         }
       ],
       "implementation": [
         "go/bonds/database/sqlite/sqlite.go",
         "go/bonds/database/sqlite/bind.go",
         "go/bonds/database/internal/sqlstore/store.go",
-        "go/bonds/database/sqlite/migrate.go"
+        "go/bonds/database/sqlite/migrate.go",
+        "go/bonds/database/sqlite/ddl.go"
       ]
     },
     "@molecule/api-deploy-rollout": {
