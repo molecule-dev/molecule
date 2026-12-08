@@ -545,6 +545,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err = bond.Register(registry, jwt.Category, tokens); err != nil {
 		return nil, err
 	}
+	if source, ok := tokens.(jwt.ClaimsProviderSource); ok {
+		if err = bond.Register(registry, jwt.ClaimsCategory, source.ClaimsProvider()); err != nil {
+			return nil, err
+		}
+	}
 	passwords := cfg.Passwords
 	if passwords == nil {
 		passwords = bcrypt.Provider{}

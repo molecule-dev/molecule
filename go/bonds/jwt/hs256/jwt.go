@@ -8,21 +8,35 @@ import (
 
 	library "github.com/golang-jwt/jwt/v5"
 
+	"github.com/molecule-dev/molecule/go/bonds/jwt/jsonwebtoken"
 	"github.com/molecule-dev/molecule/go/core/jwt"
 )
 
 // Provider signs and validates tokens with a dedicated HMAC key.
-type Provider struct{ key []byte }
+type Provider struct {
+	key    []byte
+	claims jwt.ClaimsProvider
+}
 
 var _ jwt.Provider = (*Provider)(nil)
+var _ jwt.ClaimsProviderSource = (*Provider)(nil)
 
 // New checks the key and returns a JWT provider.
 func New(secret string) (*Provider, error) {
 	if len(secret) < 32 || strings.TrimSpace(secret) != secret {
 		return nil, errors.New("jwt: secret must be at least 32 bytes with no surrounding whitespace")
 	}
-	return &Provider{key: []byte(secret)}, nil
+	key := []byte(secret)
+	claims, err := jsonwebtoken.New(jsonwebtoken.Config{Algorithm: jwt.HS256, SigningKey: key})
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{key: key, claims: claims}, nil
 }
+
+func (Provider) String() string                        { return "HS256 session provider" }
+func (p Provider) GoString() string                    { return p.String() }
+func (p *Provider) ClaimsProvider() jwt.ClaimsProvider { return p.claims }
 
 type wireClaims struct {
 	UserID   string `json:"userId"`
