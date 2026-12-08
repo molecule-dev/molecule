@@ -170,9 +170,12 @@ async def parse_resource_input[T: BaseModel](
     validation_key: str,
     message: str,
     report_fields: bool = False,
+    empty_as_object: bool = False,
 ) -> T:
     """Validate input after authentication and return its resource error envelope."""
     body = await request.body()
+    if empty_as_object and (not body or body.strip() == b"null"):
+        body = b"{}"
     try:
         return model.model_validate_json(body)
     except ValidationError as error:

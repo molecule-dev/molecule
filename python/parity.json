@@ -3502,8 +3502,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-f104ac53.json",
-          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
+          "path": "python/evidence/browser-e2e-local-00006a2f.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 00006a2f backend and 14659070 CLI",
           "mode": "browser-e2e"
         },
         {
@@ -3583,8 +3583,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-f104ac53.json",
-          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
+          "path": "python/evidence/browser-e2e-local-00006a2f.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 00006a2f backend and 14659070 CLI",
           "mode": "browser-e2e"
         },
         {
@@ -4977,7 +4977,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "default and bonded client operations, methods, headers and query encoding; original TypeScript comparison for UTF-8 text, custom HTTP status reasons, fallback on invalid JSON and blob response options, and inferred string body content type",
+          "case": "default and bonded client operations, methods, headers, JavaScript numeric query encoding, and refusals for credentials in URLs or GET and HEAD request bodies; original TypeScript comparison for UTF-8 text, custom HTTP status reasons, fallback on invalid JSON and blob response options, and inferred string body content type",
           "mode": "stub-server"
         }
       ],
@@ -5016,7 +5016,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "strict JSON, UTF-8 and byte-order marks, binary responses, success reason phrases, redacted HTTP errors, request timeouts, and caller-controlled abort signals",
+          "case": "original TypeScript loopback comparison for query encoding, header casing, body serialization, UTF-8, binary and empty responses, HTTP errors and disallowed request shapes, plus native JSON validation, redaction and caller-controlled timeouts",
           "mode": "stub-server"
         }
       ],
@@ -9239,8 +9239,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-f104ac53.json",
-          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
+          "path": "python/evidence/browser-e2e-local-00006a2f.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 00006a2f backend and 14659070 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10039,11 +10039,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_templates.py",
-          "case": "all six authenticated template routes, snapshot substitution, owned or public visibility, atomic versions, and scalar JSON on SQLite and PostgreSQL",
+          "case": "direct original TypeScript substitution comparison for JavaScript numeric formatting, whitespace, defaults, unresolved and required variables and nested snapshots, plus native lookup and instantiation",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_templates.py",
+          "case": "all six authenticated template routes and their operation-specific error keys, owned or public visibility, filters and pagination, optional instantiation input, UTF-16 field limits, atomic versions and scalar JSON on SQLite and PostgreSQL",
           "mode": "local-live"
         }
       ],
@@ -10138,8 +10143,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-f104ac53.json",
-          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
+          "path": "python/evidence/browser-e2e-local-00006a2f.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 00006a2f backend and 14659070 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10674,8 +10679,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-f104ac53.json",
-          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
+          "path": "python/evidence/browser-e2e-local-00006a2f.json",
+          "case": "Local Chromium UI and generated Playwright tests with the 00006a2f backend and 14659070 CLI",
           "mode": "browser-e2e"
         }
       ],

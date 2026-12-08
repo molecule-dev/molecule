@@ -4,6 +4,9 @@ from decimal import Decimal
 from math import isnan
 
 UNDEFINED = object()
+JS_SPACE_CLASS = (
+    "\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+)
 
 
 def js_string(value: object) -> str:

@@ -4,34 +4,64 @@ import json
 import re
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, Any, NotRequired, TypedDict
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
+from pydantic import (
+    AfterValidator,
+    BaseModel,
+    ConfigDict,
+    Field,
+    StringConstraints,
+    field_validator,
+)
 
 from molecule_api.database import Database, Row, identifier
 from molecule_api.http import (
     ApiError,
     json_response,
     parse_resource_input,
+    resource_operation,
     resource_pagination,
 )
+from molecule_api.js_values import JS_SPACE_CLASS, js_string
 from molecule_api.session import Sessions, resource_id
+from molecule_api.validation import validate_utf16_limit
 
 _TABLE = '"resource-templates"'
 _JSON = frozenset({"snapshot", "variables", "tags"})
-_VARIABLE = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z_0-9]*)\s*\}\}")
+_VARIABLE = re.compile(
+    rf"\{{\{{[{JS_SPACE_CLASS}]*([A-Za-z_][A-Za-z_0-9]*)[{JS_SPACE_CLASS}]*\}}\}}"
+)
 
 type Scalar = str | int | float | bool | None
 type VariableValues = Mapping[str, Scalar]
-Name = Annotated[str, StringConstraints(min_length=1, max_length=255)]
+Name = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=255),
+    AfterValidator(partial(validate_utf16_limit, maximum=255)),
+]
 Slug = Annotated[
     str,
     StringConstraints(min_length=1, max_length=255, pattern=r"^[a-z0-9][a-z0-9_-]*$"),
 ]
-Tag = Annotated[str, StringConstraints(min_length=1, max_length=64)]
-Description = Annotated[str, StringConstraints(max_length=2048)]
+Tag = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=64),
+    AfterValidator(partial(validate_utf16_limit, maximum=64)),
+]
+Description = Annotated[
+    str,
+    StringConstraints(max_length=2048),
+    AfterValidator(partial(validate_utf16_limit, maximum=2048)),
+]
+VariableDescription = Annotated[
+    str,
+    StringConstraints(max_length=512),
+    AfterValidator(partial(validate_utf16_limit, maximum=512)),
+]
 VariableName = Annotated[
     str,
     StringConstraints(min_length=1, max_length=64, pattern=r"^[A-Za-z_][A-Za-z_0-9]*$"),
@@ -56,7 +86,7 @@ class VariableInput(BaseModel):
     name: VariableName
     defaultValue: Scalar = None
     required: bool = False
-    description: Annotated[str, StringConstraints(max_length=512)] = ""
+    description: VariableDescription = ""
 
 
 class CreateTemplateInput(BaseModel):
@@ -105,11 +135,7 @@ def substitute_string(
                 unresolved.append(name)
             return match[0]
         supplied = variables[name]
-        if isinstance(supplied, bool):
-            return "true" if supplied else "false"
-        if type(supplied) is float and supplied.is_integer():
-            return str(int(supplied))
-        return "" if supplied is None else str(supplied)
+        return "" if supplied is None else js_string(supplied)
 
     return _VARIABLE.sub(replace, value)
 
@@ -160,7 +186,7 @@ def instantiate_template(
 
 
 def _not_found() -> ApiError:
-    return ApiError(404, "template.error.notFound", "Template not found.")
+    return ApiError(404, "template.error.notFound", "Template not found")
 
 
 def can_view_template(template: Row, user_id: str | None) -> bool:
@@ -211,7 +237,7 @@ class Templates:
             raise ApiError(
                 409,
                 "template.error.conflict",
-                "Template with that slug already exists.",
+                "Template with that slug already exists",
             )
         return self._row(rows.rows[0])
 
@@ -227,6 +253,16 @@ class Templates:
             [resource_type, slug],
         )
         return self._row(result.rows[0]) if result.rows else None
+
+    async def instantiate_by_id(
+        self, template_id: str, variables: VariableValues | None = None
+    ) -> InstantiateResult | None:
+        template = await self.get(template_id)
+        if template is None:
+            return None
+        return instantiate_template(
+            template["snapshot"], template["variables"], variables or {}
+        )
 
     async def update(
         self, template_id: str, owner: str, fields: Mapping[str, object]
@@ -341,9 +377,12 @@ class TemplateRoutes:
             CreateTemplateInput,
             validation_key="template.error.validationFailed",
             message="Invalid template.",
+            report_fields=True,
         )
-        return json_response(
-            await self.templates.create(
+        with resource_operation(
+            "template.error.createFailed", "Failed to create template"
+        ):
+            created = await self.templates.create(
                 owner=session.user_id,
                 fields=data.model_dump(exclude_unset=True)
                 | {
@@ -352,9 +391,8 @@ class TemplateRoutes:
                     ],
                     "tags": data.tags,
                 },
-            ),
-            201,
-        )
+            )
+        return json_response(created, 201)
 
     async def list(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
@@ -375,22 +413,26 @@ class TemplateRoutes:
         page = resource_pagination(request, default_limit=50)
         if creator_query is not None and creator is None:
             return json_response({"data": [], "total": 0, **page})
-        rows = await self.templates.list_templates(
-            viewer=session.user_id,
-            resource_type=query.get("resourceType") or None,
-            creator=creator,
-            public_only=query.get("publicOnly") in ("true", "1"),
-            tags=tags,
-            **page,
-        )
+        with resource_operation(
+            "template.error.listFailed", "Failed to list templates"
+        ):
+            rows = await self.templates.list_templates(
+                viewer=session.user_id,
+                resource_type=query.get("resourceType") or None,
+                creator=creator,
+                public_only=query.get("publicOnly") in ("true", "1"),
+                tags=tags,
+                **page,
+            )
         return json_response(rows)
 
     async def read(self, id: str, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
-        template = await self._get(id)
-        if not can_view_template(template, session.user_id):
-            raise _not_found()
-        return json_response(template)
+        with resource_operation("template.error.readFailed", "Failed to read template"):
+            template = await self._get(id)
+            if not can_view_template(template, session.user_id):
+                raise _not_found()
+            return json_response(template)
 
     async def update(self, id: str, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
@@ -399,29 +441,42 @@ class TemplateRoutes:
             UpdateTemplateInput,
             validation_key="template.error.validationFailed",
             message="Invalid template update.",
+            report_fields=True,
         )
-        template = await self._get(id)
-        if not can_edit_template(template, session.user_id):
-            raise ApiError(
-                403, "template.error.forbidden", "Template belongs to another user."
+        with resource_operation(
+            "template.error.updateFailed", "Failed to update template"
+        ):
+            template = await self._get(id)
+            if not can_edit_template(template, session.user_id):
+                raise ApiError(
+                    403,
+                    "template.error.forbidden",
+                    "You do not have permission to modify this template",
+                )
+            updated = await self.templates.update(
+                str(template["id"]),
+                session.user_id,
+                patch.model_dump(exclude_unset=True),
             )
-        updated = await self.templates.update(
-            str(template["id"]), session.user_id, patch.model_dump(exclude_unset=True)
-        )
-        if updated is None:
-            raise _not_found()
-        return json_response(updated)
+            if updated is None:
+                raise _not_found()
+            return json_response(updated)
 
     async def delete(self, id: str, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
-        template = await self._get(id)
-        if not can_edit_template(template, session.user_id):
-            raise ApiError(
-                403, "template.error.forbidden", "Template belongs to another user."
-            )
-        if not await self.templates.delete(str(template["id"]), session.user_id):
-            raise _not_found()
-        return Response(status_code=204)
+        with resource_operation(
+            "template.error.deleteFailed", "Failed to delete template"
+        ):
+            template = await self._get(id)
+            if not can_edit_template(template, session.user_id):
+                raise ApiError(
+                    403,
+                    "template.error.forbidden",
+                    "You do not have permission to modify this template",
+                )
+            if not await self.templates.delete(str(template["id"]), session.user_id):
+                raise _not_found()
+            return Response(status_code=204)
 
     async def instantiate(self, id: str, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
@@ -430,12 +485,17 @@ class TemplateRoutes:
             InstantiateInput,
             validation_key="template.error.validationFailed",
             message="Invalid template variables.",
+            report_fields=True,
+            empty_as_object=True,
         )
-        template = await self._get(id)
-        if not can_view_template(template, session.user_id):
-            raise _not_found()
-        return json_response(
-            instantiate_template(
-                template["snapshot"], template["variables"], data.variables
+        with resource_operation(
+            "template.error.instantiateFailed", "Failed to instantiate template"
+        ):
+            template = await self._get(id)
+            if not can_view_template(template, session.user_id):
+                raise _not_found()
+            return json_response(
+                instantiate_template(
+                    template["snapshot"], template["variables"], data.variables
+                )
             )
-        )

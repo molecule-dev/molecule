@@ -202,6 +202,99 @@ async def test_fetch_bond_content_negotiation_and_structured_errors(origin):
     assert credential not in repr(denied.value.response)
 
 
+async def test_fetch_requests_match_typescript_on_loopback(origin):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/http/fetch/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript fetch bond are required")
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        const { fetchClient } = await import(process.argv[1]);
+        const baseURL = process.argv[2];
+        const [query, put, empty, binary, text] = await Promise.all([
+          fetchClient.get('/items?existing=3', {
+            baseURL, params: { count: 7.0, small: 1e-7, q: ' ~*', active: false },
+          }),
+          fetchClient.put('/items', { name: '例' }, {
+            baseURL, headers: { 'content-type': 'application/custom' },
+          }),
+          fetchClient.get('/empty', { baseURL }),
+          fetchClient.get('/binary', { baseURL, responseType: 'blob' }),
+          fetchClient.get('/charset', { baseURL, responseType: 'text' }),
+        ]);
+        const denied = await fetchClient.get('/denied', { baseURL }).catch(error =>
+          [error.message, error.response.status, error.response.data]);
+        const rejected = await Promise.all([
+          fetchClient.request('/items', { baseURL, body: 'fixture' }),
+          fetchClient.request('/items', { baseURL, method: 'HEAD', body: 'fixture' }),
+          fetchClient.request(baseURL.replace('://', '://fixture:test@') + '/items'),
+        ].map(result => result.then(() => false, () => true)));
+        console.log(JSON.stringify({
+          query: [query.request.url, query.data], put: put.data, empty: empty.data,
+          binary: Array.from(new Uint8Array(await binary.data.arrayBuffer())),
+          text: [text.statusText, text.data], denied, rejected,
+        }));
+        """,
+        source.as_uri(),
+        origin,
+        env={"NO_PROXY": "127.0.0.1"},
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, diagnostic = await asyncio.wait_for(process.communicate(), 12)
+    assert process.returncode == 0, diagnostic.decode()
+
+    client = FetchHttp()
+    query = await client.get(
+        "/items?existing=3",
+        {
+            "baseURL": origin,
+            "params": {"count": 7.0, "small": 1e-7, "q": " ~*", "active": False},
+        },
+    )
+    put = await client.put(
+        "/items",
+        {"name": "例"},
+        {"baseURL": origin, "headers": {"content-type": "application/custom"}},
+    )
+    empty = await client.get("/empty", {"baseURL": origin})
+    binary = await client.get("/binary", {"baseURL": origin, "responseType": "blob"})
+    text = await client.get("/charset", {"baseURL": origin, "responseType": "text"})
+    with pytest.raises(HttpError) as denied:
+        await client.get("/denied", {"baseURL": origin})
+
+    rejected = []
+    for address, options in (
+        ("/items", {"baseURL": origin, "body": "fixture"}),
+        ("/items", {"baseURL": origin, "method": "HEAD", "body": "fixture"}),
+        (origin.replace("://", "://fixture:test@") + "/items", {}),
+    ):
+        with pytest.raises(HttpError) as invalid:
+            await client.request(address, options)
+        assert "fixture" not in repr(invalid.value.request)
+        rejected.append(invalid.value.code == "REQUEST_FAILED")
+
+    assert {
+        "query": [query["request"]["url"], query["data"]],
+        "put": put["data"],
+        "empty": empty["data"],
+        "binary": list(binary["data"]),
+        "text": [text["statusText"], text["data"]],
+        "denied": [
+            str(denied.value),
+            denied.value.response["status"],
+            denied.value.response["data"],
+        ],
+        "rejected": rejected,
+    } == json.loads(output)
+
+
 async def test_http_timeout_and_abort_cancel_pending_io():
     started = asyncio.Event()
     finished = asyncio.Event()

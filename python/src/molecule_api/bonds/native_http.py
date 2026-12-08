@@ -17,6 +17,7 @@ from molecule_api.http_client import (
     HttpResponse,
     QueryValue,
 )
+from molecule_api.js_values import js_string
 
 _UNSET = object()
 _REDACTED = "[REDACTED]"
@@ -32,9 +33,7 @@ _SENSITIVE_HEADERS = {
 
 def _query_string(params: Mapping[str, QueryValue], *, form_encoded: bool) -> str:
     values = {
-        key: str(value).lower() if isinstance(value, bool) else str(value)
-        for key, value in params.items()
-        if value is not None
+        key: js_string(value) for key, value in params.items() if value is not None
     }
     if form_encoded:
         return urlencode(values, quote_via=quote_plus, safe="*").replace("~", "%7E")
@@ -80,6 +79,7 @@ class NativeHttp:
     """Default HTTP client available when an application has no custom bond."""
 
     _caller_signal_owns_deadline = False
+    _allow_non_fetch_requests = False
 
     def __init__(
         self,
@@ -224,6 +224,18 @@ class NativeHttp:
         body: bytes | str | None,
         options: HttpRequest,
     ) -> httpx.Response:
+        if not self._allow_non_fetch_requests:
+            error = None
+            if body is not None and method in {"GET", "HEAD"}:
+                error = f"{method} requests cannot include a body."
+            elif httpx.URL(url).userinfo:
+                error = "The request URL cannot include credentials."
+            if error:
+                raise HttpError(
+                    error,
+                    sanitize_request(self._request_info(options, url)),
+                    code="REQUEST_FAILED",
+                )
         return await self._send_direct(
             method, url, headers, body, follow_redirects=True
         )

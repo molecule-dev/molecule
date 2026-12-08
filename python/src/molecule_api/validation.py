@@ -6,11 +6,12 @@ from typing import Literal
 
 from pydantic import TypeAdapter, ValidationError
 
-_JS_SPACE = (
-    "\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
+from molecule_api.js_values import JS_SPACE_CLASS
+
+_EMAIL = re.compile(
+    rf"[^{JS_SPACE_CLASS}@]+@[^{JS_SPACE_CLASS}@]+\.[^{JS_SPACE_CLASS}@]+"
 )
-_EMAIL = re.compile(rf"[^{_JS_SPACE}@]+@[^{_JS_SPACE}@]+\.[^{_JS_SPACE}@]+")
-_LOCAL_CHAR = rf'[^<>()\[\]\\.,;:{_JS_SPACE}@"]'
+_LOCAL_CHAR = rf'[^<>()\[\]\\.,;:{JS_SPACE_CLASS}@"]'
 _STRICT_EMAIL = re.compile(
     rf'(?:(?:{_LOCAL_CHAR}+(?:\.{_LOCAL_CHAR}+)*)|(?:"[^\r\n\u2028\u2029]+"))@'
     rf"(?:\[?[0-9]{{1,3}}(?:\.[0-9]{{1,3}}){{3}}\]?|(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{{2,}})"

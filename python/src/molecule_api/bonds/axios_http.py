@@ -36,6 +36,8 @@ def _register[T](interceptors: list[T], interceptor: T) -> Callable[[], None]:
 class AxiosHttp(FetchHttp):
     """Provide an isolated, configurable HTTP client with Axios-style hooks."""
 
+    _allow_non_fetch_requests = True
+
     def __init__(
         self,
         defaults: HttpRequestOptions | None = None,
