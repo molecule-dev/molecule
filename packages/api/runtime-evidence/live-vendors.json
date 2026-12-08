@@ -1,0 +1,241 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "revision": "b68401615c9ce129a6606ca86951c2698721413a",
+  "sourceRevision": "2d199094aebb953daf21e404a7e6442277ac6476",
+  "runtime": "node",
+  "liveVendorChecksPassed": 33,
+  "localDeployTargetChecksPassed": 1,
+  "runs": [
+    {
+      "revision": "b68401615c9ce129a6606ca86951c2698721413a",
+      "runtime": "node",
+      "command": "node scripts/test-hono-live-vendors.mjs",
+      "passed": 31,
+      "failed": 3,
+      "results": [
+        {
+          "vendor": "anthropic",
+          "operation": "list models",
+          "result": "passed"
+        },
+        {
+          "vendor": "alpha-vantage",
+          "operation": "quote",
+          "result": "passed"
+        },
+        {
+          "vendor": "axiom",
+          "operation": "list datasets",
+          "result": "passed"
+        },
+        {
+          "vendor": "brave-search",
+          "operation": "search",
+          "result": "passed"
+        },
+        {
+          "vendor": "coinmarketcap",
+          "operation": "quote",
+          "result": "passed"
+        },
+        {
+          "vendor": "daily",
+          "operation": "list rooms",
+          "result": "passed"
+        },
+        {
+          "vendor": "dashscope",
+          "operation": "list models in the configured region",
+          "result": "access-rejected",
+          "status": 401,
+          "error": "Error"
+        },
+        {
+          "vendor": "deepl",
+          "operation": "usage",
+          "result": "passed"
+        },
+        {
+          "vendor": "deepseek",
+          "operation": "list models",
+          "result": "passed"
+        },
+        {
+          "vendor": "discord",
+          "operation": "get bot identity",
+          "result": "passed"
+        },
+        {
+          "vendor": "doppler",
+          "operation": "credential identity",
+          "result": "passed"
+        },
+        {
+          "vendor": "e2b",
+          "operation": "list sandboxes",
+          "result": "passed"
+        },
+        {
+          "vendor": "elevenlabs",
+          "operation": "user subscription",
+          "result": "passed"
+        },
+        {
+          "vendor": "google-translate",
+          "operation": "translate test phrase",
+          "result": "passed"
+        },
+        {
+          "vendor": "google-ai",
+          "operation": "list models",
+          "result": "passed"
+        },
+        {
+          "vendor": "google-maps",
+          "operation": "geocode a public landmark",
+          "result": "access-rejected",
+          "code": "REQUEST_DENIED",
+          "error": "Error"
+        },
+        {
+          "vendor": "livekit",
+          "operation": "list rooms",
+          "result": "passed"
+        },
+        {
+          "vendor": "mapbox",
+          "operation": "read a public style with token",
+          "result": "passed"
+        },
+        {
+          "vendor": "mailgun",
+          "operation": "read configured domain",
+          "result": "passed"
+        },
+        {
+          "vendor": "minimax",
+          "operation": "generate a short response",
+          "result": "passed"
+        },
+        {
+          "vendor": "mixpanel",
+          "operation": "project configuration",
+          "result": "failed",
+          "status": 404,
+          "error": "Error"
+        },
+        {
+          "vendor": "moonshot",
+          "operation": "list models",
+          "result": "passed"
+        },
+        {
+          "vendor": "openai",
+          "operation": "generate an embedding",
+          "result": "passed"
+        },
+        {
+          "vendor": "openweather",
+          "operation": "weather lookup",
+          "result": "passed"
+        },
+        {
+          "vendor": "polygon",
+          "operation": "read previous market close",
+          "result": "passed"
+        },
+        {
+          "vendor": "posthog",
+          "operation": "project credential lookup",
+          "result": "passed"
+        },
+        {
+          "vendor": "resend",
+          "operation": "list domains",
+          "result": "credential-unavailable"
+        },
+        {
+          "vendor": "shippo",
+          "operation": "list carrier accounts",
+          "result": "passed"
+        },
+        {
+          "vendor": "sendgrid",
+          "operation": "list credential scopes",
+          "result": "passed"
+        },
+        {
+          "vendor": "stripe",
+          "operation": "read balance",
+          "result": "passed"
+        },
+        {
+          "vendor": "twilio",
+          "operation": "authenticated lookup for a generated message ID",
+          "result": "passed"
+        },
+        {
+          "vendor": "slack",
+          "operation": "auth.test",
+          "result": "passed"
+        },
+        {
+          "vendor": "telegram",
+          "operation": "get bot identity",
+          "result": "passed"
+        },
+        {
+          "vendor": "xai",
+          "operation": "list models",
+          "result": "passed"
+        },
+        {
+          "vendor": "zhipu",
+          "operation": "generate a short response",
+          "result": "passed"
+        }
+      ],
+      "network": "Configured Cloud egress proxy for Fetch requests"
+    },
+    {
+      "revision": "b68401615c9ce129a6606ca86951c2698721413a",
+      "runtime": "node",
+      "command": "node scripts/test-hono-live-vendors.mjs --aws",
+      "passed": 3,
+      "failed": 0,
+      "results": [
+        {
+          "vendor": "aws-s3",
+          "operation": "put, read, and delete an isolated object",
+          "result": "passed"
+        },
+        {
+          "vendor": "aws-s3-deploy",
+          "operation": "put, read, and delete an isolated object",
+          "result": "passed"
+        },
+        {
+          "vendor": "aws-sqs",
+          "operation": "create, send, receive, acknowledge, and delete an isolated queue",
+          "result": "passed"
+        }
+      ],
+      "scope": "Isolated AWS S3 objects and SQS queue; the configured S3 deploy credential used an isolated bucket in local Docker MinIO on its mapped port"
+    }
+  ],
+  "requiresFixture": [
+    {
+      "integration": "OAuth authorization-code flows",
+      "reason": "Requires consent and a registered callback for an authorized test identity"
+    },
+    {
+      "integration": "Apple receipt validation",
+      "reason": "Requires a sandbox purchase receipt"
+    },
+    {
+      "integration": "Slack incoming webhook",
+      "reason": "Requires a dedicated test destination for a live message"
+    }
+  ]
+}

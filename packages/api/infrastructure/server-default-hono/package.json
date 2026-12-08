@@ -1,0 +1,61 @@
+{
+  "name": "@molecule/api-server-default-hono",
+  "version": "1.0.0",
+  "description": "Hono Fetch server and adapter for Molecule resource handlers.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "server",
+    "default",
+    "hono"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "hono": "4.13.23"
+  },
+  "peerDependencies": {
+    "@molecule/api-error-tracking": "^1.0.4",
+    "@molecule/api-logger": "^1.0.3",
+    "@molecule/api-middleware-body-parser": "^1.2.0",
+    "@molecule/api-middleware-cookie-parser": "^1.0.3",
+    "@molecule/api-middleware-cookie-parser-hono": "^1.0.0",
+    "@molecule/api-middleware-cors": "^1.0.3",
+    "@molecule/api-resource": "^1.6.0"
+  },
+  "devDependencies": {
+    "@molecule/api-error-tracking": "1.0.4",
+    "@molecule/api-logger": "1.0.3",
+    "@molecule/api-middleware-body-parser": "1.2.0",
+    "@molecule/api-middleware-cookie-parser": "1.0.3",
+    "@molecule/api-middleware-cookie-parser-hono": "1.0.0",
+    "@molecule/api-middleware-cors": "1.1.0",
+    "@molecule/api-resource": "1.6.0",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/infrastructure/server-default-hono"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-server-default-hono",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

@@ -1,5 +1,11 @@
 # @molecule/api-resource-readings
 
+## 1.1.0
+
+### Minor Changes
+
+- Support Fetch-native resource mounting and asynchronous session signing while preserving the Express entry points. Add Hono middleware and Web Crypto bonds for native API hosts.
+
 ## 1.0.10
 
 ### Patch Changes

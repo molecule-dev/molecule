@@ -36,43 +36,6 @@ let config: RateLimitOptions = {
   max: DEFAULT_MAX,
 }
 
-/** Cleanup interval handle. */
-let cleanupTimer: ReturnType<typeof setInterval> | null = null
-
-/**
- * Starts the periodic cleanup of expired buckets.
- * Runs every `windowMs` to prevent unbounded memory growth.
- */
-const startCleanup = (): void => {
-  stopCleanup()
-  cleanupTimer = setInterval(
-    () => {
-      const now = Date.now()
-      for (const [key, bucket] of store) {
-        if (now - bucket.windowStart >= config.windowMs) {
-          store.delete(key)
-        }
-      }
-    },
-    Math.min(config.windowMs, 2_147_483_647),
-  )
-
-  // Allow the process to exit even if the timer is still running
-  if (cleanupTimer && typeof cleanupTimer === 'object' && 'unref' in cleanupTimer) {
-    cleanupTimer.unref()
-  }
-}
-
-/**
- * Stops the periodic cleanup timer.
- */
-const stopCleanup = (): void => {
-  if (cleanupTimer !== null) {
-    clearInterval(cleanupTimer)
-    cleanupTimer = null
-  }
-}
-
 /**
  * Resolves the full key including any configured prefix.
  *
@@ -105,7 +68,7 @@ const getBucket = (
   if (existing) store.delete(fullKey)
   if (store.size >= MAX_BUCKETS) {
     // New buckets are inserted in window-start order. Reclaim expired space
-    // even if the periodic cleanup callback has not had a chance to run.
+    // on demand so the bounded store needs no background timer.
     for (const [key, oldest] of store) {
       if (now - oldest.windowStart < windowMs) {
         return { consumed: max, windowStart: oldest.windowStart }
@@ -229,11 +192,6 @@ export const provider: RateLimitProvider = {
         'Rate limit windowMs must be a positive safe integer and max a nonnegative safe integer',
       )
     }
-    const windowChanged = next.windowMs !== config.windowMs
     config = next
-    if (windowChanged) startCleanup()
   },
 }
-
-// Start cleanup on module load
-startCleanup()

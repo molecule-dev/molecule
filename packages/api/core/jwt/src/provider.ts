@@ -10,6 +10,7 @@
 import { bond, expectBond, getLogger, isBonded, require as bondRequire } from '@molecule/api-bond'
 
 import { JWT_PRIVATE_KEY, JWT_PUBLIC_KEY } from './keys.js'
+import { bindLegacyOperations } from './session.js'
 import type {
   JSONObject,
   JwtAlgorithm,
@@ -190,3 +191,6 @@ export const verify = (
  */
 export const decode = (token: string, options?: JwtDecodeOptions): string | JwtPayload | null =>
   getProvider().decode(token, options)
+
+// Keep the legacy synchronous authorization API available after wiring this entry.
+bindLegacyOperations({ sign, verify, decode })

@@ -268,7 +268,7 @@ export const create = ({ name, tableName, schema = propsSchema }: types.HandlerR
       )
 
       if (deviceId) {
-        const accessToken = authorization.set(req, res, { userId: id, deviceId })
+        const accessToken = await authorization.setAsync(req, res, { userId: id, deviceId })
         analytics
           .track({ name: 'user.signup', userId: id, properties: { method: 'password' } })
           .catch((error) => {
