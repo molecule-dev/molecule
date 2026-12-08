@@ -3181,6 +3181,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-conversation"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "futures-util",
+ "http-body-util",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-project",
+ "molecule-api-rate-limit",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-ai-decisions-providers"
 version = "0.1.0"
 dependencies = [

@@ -8814,5 +8814,27 @@
       "rust/crates/firmware/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-ai-conversation": {
+    "checks": [
+      {
+        "case": "sqlite_conversation_scopes_history_and_orders_sse_turns",
+        "mode": "contract",
+        "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
+      },
+      {
+        "case": "postgres_conversation_scopes_history_and_orders_sse_turns",
+        "mode": "local-live",
+        "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-conversation/src/model.rs",
+      "rust/crates/ai-conversation/src/routes.rs",
+      "rust/crates/ai-conversation/src/store.rs",
+      "rust/crates/ai-conversation/src/stream.rs",
+      "rust/crates/ai-conversation/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }
