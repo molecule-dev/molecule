@@ -5544,6 +5544,42 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-realtime": {
+    "checks": [
+      {
+        "case": "websocket_same_port_enforces_guards_presence_and_room_only_message_dispatch",
+        "mode": "contract",
+        "path": "rust/crates/realtime/tests/ws_contract.rs"
+      },
+      {
+        "case": "websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_limits",
+        "mode": "contract",
+        "path": "rust/crates/realtime/tests/ws_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/realtime/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-realtime-ws": {
+    "checks": [
+      {
+        "case": "websocket_same_port_enforces_guards_presence_and_room_only_message_dispatch",
+        "mode": "contract",
+        "path": "rust/crates/realtime/tests/ws_contract.rs"
+      },
+      {
+        "case": "websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_limits",
+        "mode": "contract",
+        "path": "rust/crates/realtime/tests/ws_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/realtime/src/ws.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-reputation": {
     "checks": [
       {
