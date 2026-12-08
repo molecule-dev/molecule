@@ -4504,7 +4504,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -4541,11 +4541,81 @@
           "path": "go/bonds/database/conformance/store_test.go",
           "case": "TestPostgreSQLDataStore",
           "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPostgreSQLConformance",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestPostgreSQLDataStore",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/migrations_test.go",
+          "case": "TestPostgreSQLLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/registry_test.go",
+          "case": "TestPostgreSQLRegistryDatabaseContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestSQLiteDataStore",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/migrations_test.go",
+          "case": "TestSQLiteLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/registry_test.go",
+          "case": "TestSQLiteRegistryDatabaseContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
         }
       ],
       "implementation": [
         "go/core/database/database.go",
-        "go/core/database/store.go"
+        "go/core/database/store.go",
+        "go/core/database/provider.go",
+        "go/core/database/transaction.go",
+        "go/core/database/migrator.go",
+        "go/core/database/compatibility.go"
       ]
     },
     "@molecule/api-database-d1": {
@@ -4891,11 +4961,42 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/51b45392c9ca63f780c19b80c202b797f092f4c2/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-51b45392c9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPostgreSQLConformance",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestPostgreSQLDataStore",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/migrations_test.go",
+          "case": "TestPostgreSQLLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/registry_test.go",
+          "case": "TestPostgreSQLRegistryDatabaseContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
         }
       ],
       "implementation": [
         "go/bonds/database/postgresql/postgresql.go",
-        "go/bonds/database/internal/sqlstore/store.go"
+        "go/bonds/database/internal/sqlstore/store.go",
+        "go/bonds/database/postgresql/migrate.go"
       ]
     },
     "@molecule/api-database-remote": {
@@ -5146,12 +5247,49 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/51b45392c9ca63f780c19b80c202b797f092f4c2/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-51b45392c9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/store_test.go",
+          "case": "TestSQLiteDataStore",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/migrations_test.go",
+          "case": "TestSQLiteLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/registry_test.go",
+          "case": "TestSQLiteRegistryDatabaseContract",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
+          "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
         }
       ],
       "implementation": [
         "go/bonds/database/sqlite/sqlite.go",
         "go/bonds/database/sqlite/bind.go",
-        "go/bonds/database/internal/sqlstore/store.go"
+        "go/bonds/database/internal/sqlstore/store.go",
+        "go/bonds/database/sqlite/migrate.go"
       ]
     },
     "@molecule/api-deploy-rollout": {
