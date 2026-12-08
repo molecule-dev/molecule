@@ -11,6 +11,8 @@ from molecule_api.bonds.env_config import EnvConfig
 from molecule_api.bonds.memory_cache import MemoryCache
 from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.i18n import I18n, interpolate
+from molecule_api.locales import translations
 from molecule_api.project import from_environment
 from molecule_api.rate_limit import RateLimitProvider, RateLimitResult
 from molecule_api.server import DEVICE, USER, create_app
@@ -288,10 +290,21 @@ def test_auth_limits_account_attempts_and_reports_scoped_budget():
 def test_generated_projects_bond_optional_configuration_and_cache():
     config = EnvConfig({"MOLECULE_TEST": "available"})
     memory = MemoryCache()
+    locale = I18n(BondRegistry())
+    messages = translations("@molecule/api-locales-config", "es")
+    locale.add_translations("es", messages)
+    locale.set_locale("es")
     app = from_environment(
-        SQLitePool(":memory:"), (), providers={"config": config, "cache": memory}
+        SQLitePool(":memory:"),
+        (),
+        providers={"config": config, "cache": memory, "i18n": locale.get_provider()},
     )
     with TestClient(app) as client:
         assert client.get("/health/ready").status_code == 200
         assert app.state.bonds.require("config") is config
         assert app.state.bonds.require("cache") is memory
+        with pytest.raises(KeyError) as missing:
+            config.get_required("MISSING")
+        assert missing.value.args[0] == interpolate(
+            messages["config.error.required"], {"key": "MISSING"}
+        )

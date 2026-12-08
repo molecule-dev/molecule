@@ -21,6 +21,7 @@ from molecule_api.cors import Cors
 from molecule_api.database import Database, DataStore
 from molecule_api.database_provider import Databases
 from molecule_api.emails import Emails, EmailTransport
+from molecule_api.i18n import I18n
 from molecule_api.jwt import Jwt
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.device_service import DeviceService
@@ -50,7 +51,10 @@ def setup_default_hono_bonds(
     registry = BondRegistry() if bonds is None else bonds
     registry.bond(
         "config",
-        EnvConfig({key: value for key, value in env.items() if value is not None}),
+        EnvConfig(
+            {key: value for key, value in env.items() if value is not None},
+            locale=I18n(registry),
+        ),
     )
     if pool is not None and store is not None:
         databases = Databases(registry)

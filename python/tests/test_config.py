@@ -10,6 +10,8 @@ import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.env_config import EnvConfig
 from molecule_api.config import Config, ConfigRule
+from molecule_api.i18n import I18n, interpolate
+from molecule_api.locales import translations
 
 
 def test_environment_config_facade_and_type_coercion():
@@ -66,6 +68,31 @@ def test_config_validation_accumulates_errors_without_secret_values():
     assert config.validate([ConfigRule("NUMBER", type="number", minimum=50)]).valid
 
 
+def test_environment_configuration_localizes_errors_through_its_registry():
+    locale = I18n(BondRegistry())
+    messages = translations("@molecule/api-locales-config", "es")
+    locale.add_translations("es", messages)
+    locale.set_locale("es")
+    supplied = {"EMPTY": "", "UNDEFINED": None, "NUMBER": "invalid"}
+    provider = EnvConfig(supplied, locale=locale)
+
+    assert not provider.has("UNDEFINED")
+    assert provider.get("UNDEFINED", "fallback") == "fallback"
+    assert provider.has("EMPTY") and provider.get_required("EMPTY") == ""
+    assert provider.get_all() == supplied
+    with pytest.raises(KeyError) as missing:
+        provider.get_required("UNDEFINED")
+    assert missing.value.args[0] == interpolate(
+        messages["config.error.required"], {"key": "UNDEFINED"}
+    )
+    report = provider.validate([ConfigRule("NUMBER", type="number")])
+    assert report.errors[0].message == interpolate(
+        messages["config.error.mustBeNumber"], {"key": "NUMBER"}
+    )
+    provider.set("UNDEFINED", None)
+    assert provider.has("UNDEFINED") and provider.get("UNDEFINED") == "null"
+
+
 def test_environment_binding_stringification_and_validation_match_typescript():
     node = shutil.which("node")
     source = (
@@ -120,6 +147,7 @@ def test_environment_binding_stringification_and_validation_match_typescript():
             source.as_uri(),
         ],
         input=json.dumps({"supplied": supplied, "schema": schema}),
+        env={},
         text=True,
         capture_output=True,
         check=True,

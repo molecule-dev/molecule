@@ -3077,7 +3077,7 @@
       "evidence": [
         {
           "path": "python/tests/test_config.py",
-          "case": "original TypeScript comparison for explicit environments, snapshots, boolean, number, array and object coercion, defaults and validation messages, with separate checks for omission of private input values",
+          "case": "original TypeScript comparison for explicit environments, snapshots, boolean, number, array and object coercion, defaults and validation messages, plus undefined bindings, application-scoped localization, and omission of private input values",
           "mode": "contract"
         }
       ],
@@ -3507,7 +3507,7 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-b6910109.json",
+          "path": "python/evidence/local-python-suite-26cd9491.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -3588,7 +3588,7 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-b6910109.json",
+          "path": "python/evidence/local-python-suite-26cd9491.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }

@@ -30,6 +30,7 @@ from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.bonds.workflow_database import DatabaseWorkflow
+from molecule_api.config import ConfigLocaleAware
 from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import Cors, CorsOptions, create_cors
 from molecule_api.database import DataStore
@@ -40,7 +41,7 @@ from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
 from molecule_api.error_tracking import ErrorRequest, ErrorTracking
 from molecule_api.http import ApiError, ResourceOperationFailure, json_response
-from molecule_api.i18n import I18nProvider
+from molecule_api.i18n import I18n, I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
 from molecule_api.leaderboard import Leaderboard
 from molecule_api.logger import Logs
@@ -258,6 +259,9 @@ def create_app(
     database = databases.get_pool()
     app_logs = Logs(bonds)
     app_errors = ErrorTracking(bonds)
+    config = bonds.get("config")
+    if isinstance(config, ConfigLocaleAware):
+        config.set_default_config_locale(I18n(bonds))
     for role in ("password", "rate-limit", "email"):
         provider = bonds.get(role)
         if isinstance(provider, AnalyticsAware):
@@ -1044,7 +1048,8 @@ def create_app(
             projects = Projects(store)
             bonds.bond("project", projects)
             app.include_router(
-                ProjectRoutes(projects, sessions, Analytics(bonds)).router(), prefix="/api"
+                ProjectRoutes(projects, sessions, Analytics(bonds)).router(),
+                prefix="/api",
             )
         if EVENT_TYPE in selected:
             events = EventTypes(store)

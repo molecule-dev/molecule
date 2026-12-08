@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Literal, Protocol, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.i18n import I18n
 
 _NUMBER_WHITESPACE = "\t\n\v\f\r \u00a0\u1680\u2000\u2001\u2002\u2003\u2004\u2005\u2006\u2007\u2008\u2009\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 _NUMBER_DECIMAL = re.compile(
@@ -57,6 +58,11 @@ class ConfigProvider(Protocol):
     def get_required(self, key: str) -> Any: ...
     def get_all(self) -> Mapping[str, Any]: ...
     def has(self, key: str) -> bool: ...
+
+
+@runtime_checkable
+class ConfigLocaleAware(Protocol):
+    def set_default_config_locale(self, locale: I18n) -> None: ...
 
 
 def parse_config_number(value: str) -> float | None:
