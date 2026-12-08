@@ -3224,6 +3224,12 @@
         "mode": "contract",
         "path": "go/utilities/gitworkspace/workspace_test.go",
         "case": "TestLiveDetachedUnbornAndExcludedRepositories"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/gitworkspace/workspace_test.go",
+        "case": "TestLivePolyrepoReconstruction",
+        "receipt": "go/evidence/local-live-git-workspace-5a0637e23f.json"
       }
     ]
   },
