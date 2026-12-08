@@ -13638,9 +13638,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/videomeetings/zoom/zoom_test.go",
+          "case": "TestZoomMeetingLifecycleAndOAuthCache"
+        }
+      ],
+      "implementation": [
+        "go/core/videomeetings/meetings.go"
+      ]
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -13650,9 +13658,23 @@
         "@molecule/api-secrets",
         "@molecule/api-video-meetings"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/videomeetings/zoom/zoom_test.go",
+          "case": "TestZoomMeetingLifecycleAndOAuthCache"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/videomeetings/zoom/zoom_test.go",
+          "case": "TestZoomUserTokenResolverSkipsAccountCredentials"
+        }
+      ],
+      "implementation": [
+        "go/bonds/videomeetings/zoom/zoom.go",
+        "go/bonds/videomeetings/zoom/wire.go"
+      ]
     },
     "@molecule/api-video-render": {
       "group": "utilities",

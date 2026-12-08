@@ -9957,5 +9957,37 @@
         "receipt": "go/evidence/local-live-portable-http-082e290ed1.json"
       }
     ]
+  },
+  "@molecule/api-video-meetings": {
+    "status": "verified",
+    "implementation": [
+      "go/core/videomeetings/meetings.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/videomeetings/zoom/zoom_test.go",
+        "case": "TestZoomMeetingLifecycleAndOAuthCache"
+      }
+    ]
+  },
+  "@molecule/api-video-meetings-zoom": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/videomeetings/zoom/zoom.go",
+      "go/bonds/videomeetings/zoom/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/videomeetings/zoom/zoom_test.go",
+        "case": "TestZoomMeetingLifecycleAndOAuthCache"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/videomeetings/zoom/zoom_test.go",
+        "case": "TestZoomUserTokenResolverSkipsAccountCredentials"
+      }
+    ]
   }
 }
