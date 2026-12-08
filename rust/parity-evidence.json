@@ -4787,10 +4787,22 @@
         "case": "capture_reuses_only_open_checkout_and_preserves_owner_isolation",
         "mode": "contract",
         "path": "rust/crates/payments-capture/tests/capture_contract.rs"
+      },
+      {
+        "case": "capture_exchanges_signed_events_with_the_original_typescript_bond",
+        "mode": "contract",
+        "path": "rust/crates/payments-capture/tests/webhook_contract.rs"
+      },
+      {
+        "case": "capture_refuses_unsigned_old_changed_and_nondocument_deliveries",
+        "mode": "contract",
+        "path": "rust/crates/payments-capture/tests/webhook_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/payments-capture/src/lib.rs"
+      "rust/crates/payments-capture/src/lib.rs",
+      "rust/crates/payments-capture/src/webhook.rs",
+      "rust/crates/molecule-api/src/payments/webhook_signature.rs"
     ],
     "status": "partial"
   },

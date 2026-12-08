@@ -13,8 +13,10 @@ use crate::http::HttpError;
 
 mod plan;
 mod redirect;
+mod webhook_signature;
 pub use plan::{Capabilities, PLANS, Plan, PlanAlias, PlanPeriod, PlanService};
 pub use redirect::{AppOrigin, CheckoutRedirects, DEFAULT_PLAN_UPDATED_PATH, InvalidRedirect};
+pub use webhook_signature::{sign_stripe_signature, verify_stripe_signature};
 
 /// Application category for named payment providers.
 pub const PAYMENTS: Category<dyn PaymentProvider> = Category::new("payments");

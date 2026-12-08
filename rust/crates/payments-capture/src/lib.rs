@@ -1,9 +1,12 @@
 //! An isolated, network-free payment provider for development and conformance tests.
 
+mod webhook;
+
 use std::{
     collections::BTreeMap,
     num::NonZeroU32,
     sync::{Arc, Mutex, MutexGuard},
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -13,8 +16,13 @@ use molecule_api::payments::{
     PaymentError, PaymentProvider, PortalSession, SubscriptionChange, SubscriptionStatus,
     UpdatedSubscription, VerifiedSubscription,
 };
+use molecule_api::secrets::SecretValue;
 use serde_json::json;
 use uuid::Uuid;
+
+pub use webhook::{
+    SignedWebhook, WebhookDelivery, WebhookEvent, WebhookSource, WebhookSubscription,
+};
 
 const REUSE_WINDOW: TimeDelta = TimeDelta::minutes(5);
 const SESSION_PLACEHOLDER: &str = "{CHECKOUT_SESSION_ID}";
@@ -43,6 +51,8 @@ pub struct Config {
     pub strict_catalog: bool,
     pub auto_complete_checkout: bool,
     pub clock: Arc<dyn Fn() -> DateTime<Utc> + Send + Sync>,
+    pub webhook_secret: Option<SecretValue>,
+    pub webhook_tolerance: Duration,
 }
 
 impl Config {
@@ -54,6 +64,8 @@ impl Config {
             strict_catalog: false,
             auto_complete_checkout: true,
             clock: Arc::new(Utc::now),
+            webhook_secret: None,
+            webhook_tolerance: Duration::from_secs(300),
         }
     }
 }
@@ -129,6 +141,7 @@ struct State {
     checkouts: Vec<Checkout>,
     subscriptions: Vec<Subscription>,
     refunds: Vec<Refund>,
+    webhook_deliveries: Vec<WebhookDelivery>,
 }
 
 impl State {
