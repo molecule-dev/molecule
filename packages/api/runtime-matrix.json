@@ -6019,6 +6019,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "url"
+        ],
         "globals": [
           "Buffer"
         ],
@@ -6026,7 +6029,9 @@
           "@molecule/api-uptime"
         ],
         "externalImports": [
+          "@napi-rs/canvas",
           "pdf-lib",
+          "pdfjs-dist",
           "puppeteer"
         ]
       }

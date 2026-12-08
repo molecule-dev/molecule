@@ -20,6 +20,7 @@ import type {
 } from '@molecule/api-pdf'
 
 import { guardPage } from './egress.js'
+import { rasterizePDF } from './rasterize.js'
 import type { PuppeteerPDFConfig } from './types.js'
 
 /**
@@ -306,61 +307,7 @@ export const createProvider = (config?: PuppeteerPDFConfig): PDFProvider => {
     },
 
     async toImages(pdf: Buffer, options?: RenderOptions): Promise<Buffer[]> {
-      const doc = await PDFDocument.load(pdf)
-      const totalPages = doc.getPageCount()
-      const pageNumbers = options?.pages ?? Array.from({ length: totalPages }, (_, i) => i + 1)
-      const format = options?.format ?? 'png'
-      const dpi = options?.dpi ?? 150
-      const quality = options?.quality ?? 80
-      const scale = dpi / 96
-
-      const browser = await getBrowser()
-      const images: Buffer[] = []
-
-      for (const pageNum of pageNumbers) {
-        if (pageNum < 1 || pageNum > totalPages) continue
-
-        const singleDoc = await PDFDocument.create()
-        const [copiedPage] = await singleDoc.copyPages(doc, [pageNum - 1])
-        singleDoc.addPage(copiedPage)
-        const singleBytes = await singleDoc.save()
-        const base64Pdf = Buffer.from(singleBytes).toString('base64')
-
-        const { width, height } = copiedPage.getSize()
-        const pixelWidth = Math.round(width * scale)
-        const pixelHeight = Math.round(height * scale)
-
-        const page = await browser.newPage()
-        try {
-          await page.setViewport({ width: pixelWidth, height: pixelHeight, deviceScaleFactor: 1 })
-
-          const html = `<!DOCTYPE html>
-<html><head><style>
-  * { margin: 0; padding: 0; }
-  body { width: ${pixelWidth}px; height: ${pixelHeight}px; overflow: hidden; }
-  embed { width: 100%; height: 100%; }
-</style></head><body>
-  <embed src="data:application/pdf;base64,${base64Pdf}" type="application/pdf" width="${pixelWidth}" height="${pixelHeight}" />
-</body></html>`
-
-          await page.setContent(html, { waitUntil: 'load', timeout })
-
-          const screenshot = await page.screenshot({
-            type: format === 'jpeg' ? 'jpeg' : 'png',
-            quality: format === 'jpeg' ? quality : undefined,
-            clip: { x: 0, y: 0, width: pixelWidth, height: pixelHeight },
-          })
-          images.push(Buffer.from(screenshot))
-        } finally {
-          await page.close()
-        }
-      }
-
-      if (!reuseBrowser) {
-        await browser.close()
-      }
-
-      return images
+      return rasterizePDF(pdf, options)
     },
   }
 }

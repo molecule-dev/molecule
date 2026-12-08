@@ -341,10 +341,11 @@ async def test_chromium_pdf_matches_original_output_contract(run_original_provid
         const page = await subject.fromTemplate(
           data.html, data.variables, {...data.options, pageRanges: '2'},
         );
-        const sizes = (await subject.toImages(bytes, data.raster))
-          .map(bytes => [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]);
+        const images = (await subject.toImages(bytes, data.raster)).map(image=>image.toString('base64'));
+        const jpeg = await subject.toImages(bytes,{...data.raster,format:'jpeg',quality:85,pages:[1]});
         process.stdout.write(JSON.stringify({
-          full: bytes.toString('base64'), page: page.toString('base64'), sizes,
+          full: bytes.toString('base64'), page: page.toString('base64'), images,
+          jpeg:jpeg[0].toString('base64'),
         }));
         """,
         {
@@ -380,12 +381,28 @@ async def test_chromium_pdf_matches_original_output_contract(run_original_provid
                 )
         assert "Script included" in reader(document).pages[0].extract_text()
         output = await provider.to_images(document, raster)
-        sizes = []
-        for item in output:
-            with image.open(BytesIO(item)) as rendered:
-                sizes.append(list(rendered.size))
+        assert len(output) == len(reference["images"]) == 2
+        for encoded, actual in zip(reference["images"], output, strict=True):
+            with (
+                image.open(BytesIO(base64.b64decode(encoded))) as expected,
+                image.open(BytesIO(actual)) as rendered,
+            ):
+                assert rendered.size == expected.size
+                assert len(expected.getcolors(100_000)) > 1
                 assert len(rendered.getcolors(100_000)) > 1
-        assert sizes == reference["sizes"]
+                assert expected.convert("RGB").getpixel((10, 40)) == rendered.convert(
+                    "RGB"
+                ).getpixel((10, 40))
+        [jpeg] = await provider.to_images(
+            document, {**raster, "format": "jpeg", "quality": 85, "pages": [1]}
+        )
+        with (
+            image.open(BytesIO(base64.b64decode(reference["jpeg"]))) as expected,
+            image.open(BytesIO(jpeg)) as actual,
+        ):
+            assert expected.format == actual.format == "JPEG"
+            assert expected.size == actual.size
+            assert len(expected.getcolors(100_000)) > 1
     finally:
         await provider.close()
 

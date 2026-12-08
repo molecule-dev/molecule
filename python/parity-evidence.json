@@ -411,11 +411,11 @@
     "checks": [{"path": "python/tests/test_pdf_providers.py", "case": "programmatic PDF layout, headers and lists, escaped template interpolation, page formats and dimensions, metadata, ordered merge and per-page text watermark", "mode": "contract"}, {"path": "python/tests/test_pdf_providers.py", "case": "Original PDFKit and ReportLab output preserves literal angle brackets and entities from templates, page dimensions within 0.01 PDF points, ordered merge, visible watermark text, page count, and external document metadata.", "mode": "contract"}]
   },
   "@molecule/api-pdf-puppeteer": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/chromium_pdf.py", "python/src/molecule_api/bonds/chromium.py", "python/src/molecule_api/bonds/pdf_document.py", "python/src/molecule_api/bonds/public_network.py"],
     "checks": [
       {"path": "python/tests/test_pdf_providers.py", "case": "real Chromium pagination, escaped templates, browser resource policy with a controlled HTTP receiver, and real PDFium selected-page rasterization", "mode": "local-live"},
-      {"path": "python/tests/test_pdf_providers.py", "case": "Identical original Puppeteer and Python printed text, page sizes, page ranges, scripts and raster dimensions and selection. PDFium preserves document content where headless Puppeteer produces a blank PDF-viewer surface.", "mode": "local-live"}
+      {"path": "python/tests/test_pdf_providers.py", "case": "Original Chromium and Python match printed text, page sizes, page ranges, script handling, and selected PNG and JPEG pages, including dimensions, caller order, and measured page colors from PDF.js and PDFium.", "mode": "local-live"}
     ]
   },
   "@molecule/api-pdf-molecule": {
