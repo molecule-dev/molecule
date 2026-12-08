@@ -107,6 +107,11 @@ pub enum InboundError {
     UnsupportedReply,
     InvalidReply,
     Delivery(EmailError),
+    UpstreamUnavailable,
+    UpstreamStatus {
+        status: u16,
+        retry_after_seconds: Option<u64>,
+    },
 }
 
 impl InboundError {
@@ -119,6 +124,9 @@ impl InboundError {
             Self::UnsupportedReply => "emailsInbound.error.unsupportedReply",
             Self::InvalidReply => "emailsInbound.error.invalidReply",
             Self::Delivery(_) => "emailsInbound.error.replyDelivery",
+            Self::UpstreamUnavailable | Self::UpstreamStatus { .. } => {
+                "emailsInbound.error.upstreamUnavailable"
+            }
         }
     }
 }

@@ -3630,6 +3630,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-email-inbound-agentmail"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "hmac 0.12.1",
+ "http",
+ "indexmap",
+ "molecule-api",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-email-inbound-mailgun"
 version = "0.1.0"
 dependencies = [

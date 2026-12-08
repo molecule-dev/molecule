@@ -3573,7 +3573,28 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "case": "agentmail_checks_raw_signature_freshness_and_inbox_scope",
+          "path": "rust/crates/email-inbound-agentmail/tests/agentmail_contract.rs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "agentmail_hydrates_body_and_attachments_without_forwarding_bearer_and_replies",
+          "path": "rust/crates/email-inbound-agentmail/tests/agentmail_contract.rs"
+        },
+        {
+          "mode": "stub-server",
+          "case": "agentmail_retains_upstream_rate_limit_status_and_delay",
+          "path": "rust/crates/email-inbound-agentmail/tests/agentmail_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email-inbound-agentmail/src/lib.rs",
+        "rust/crates/email-inbound-agentmail/src/api.rs"
+      ]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
