@@ -1,0 +1,197 @@
+use std::{
+    fs,
+    num::{NonZeroU64, NonZeroUsize},
+    path::{Path, PathBuf},
+    sync::Arc,
+    time::Duration,
+};
+
+use molecule_api::{
+    bond::Registry,
+    process_lifecycle::{PROCESS_LIFECYCLE, ProcessLifecycle},
+    uploads::{FileStream, Upload, UploadError, UploadProvider},
+};
+use molecule_api_process_lifecycle::{Lifecycle, Options};
+use molecule_api_uploads_filesystem::Filesystem;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+#[tokio::test]
+async fn disk_storage_preserves_files_and_refuses_unsafe_or_over_limit_inputs() {
+    let scratch = TestDirectory::new();
+    let root = scratch.0.join("rust-uploads");
+    let files = Filesystem::open(&root, limit()).await.unwrap();
+    assert_eq!(files.upload_path(), fs::canonicalize(&root).unwrap());
+    assert_eq!(fs::read(root.join(".gitignore")).unwrap(), b"*\n");
+
+    let payload = b"rust fixture payload";
+    let mut request = upload(Box::pin(&payload[..]));
+    request.filename = Some("🦀".repeat(1000));
+    let uploaded = files.upload(request).await.unwrap();
+    assert!(uploaded.uploaded);
+    assert!(Uuid::parse_str(&uploaded.id).is_ok());
+    assert_eq!(uploaded.filename.encode_utf16().count(), 1022);
+    assert_eq!(uploaded.fieldname, "rust-file");
+    assert_eq!(uploaded.mimetype, "text/plain");
+    assert_eq!(uploaded.size, payload.len() as u64);
+    assert_eq!(files.size(&uploaded.id).await.unwrap(), Some(uploaded.size));
+    assert_eq!(fs::read(root.join(&uploaded.id)).unwrap(), payload);
+
+    let reopened = Filesystem::open(&root, limit()).await.unwrap();
+    let mut stream = reopened.get_file(&uploaded.id).await.unwrap().unwrap();
+    let mut data = Vec::new();
+    stream.read_to_end(&mut data).await.unwrap();
+    assert_eq!(data, payload);
+    drop(stream);
+
+    let overflow = [0u8; 33];
+    let too_large = files
+        .upload(upload(Box::pin(std::io::Cursor::new(overflow))))
+        .await;
+    assert_eq!(too_large.unwrap_err(), UploadError::TooLarge);
+    let mut public = upload(Box::pin(&payload[..]));
+    public.mime_type = "IMAGE/SVG+XML; charset=utf-8".into();
+    assert_eq!(
+        files.upload(public).await.unwrap_err(),
+        UploadError::RefusedType
+    );
+    let mut privileged = upload(Box::pin(&payload[..]));
+    privileged.mime_type = "image/svg+xml".into();
+    privileged.allow_active_types = true;
+    let active = files.upload(privileged).await.unwrap();
+    assert_eq!(active.mimetype, "image/svg+xml");
+    files.delete_file(&active.id).await.unwrap();
+
+    for id in [".gitignore", "../rust-private", "rust-unsupported", ""] {
+        assert!(files.get_file(id).await.unwrap().is_none());
+        files.delete_file(id).await.unwrap();
+    }
+    let directory = Uuid::new_v4().to_string();
+    fs::create_dir(root.join(&directory)).unwrap();
+    assert!(reopened.get_file(&directory).await.unwrap().is_none());
+    files.delete_file(&directory).await.unwrap();
+    assert!(root.join(&directory).is_dir());
+    #[cfg(unix)]
+    {
+        let outside = scratch.0.join("rust-private");
+        fs::write(&outside, b"only local fixture").unwrap();
+        let symlink = Uuid::new_v4().to_string();
+        std::os::unix::fs::symlink(&outside, root.join(&symlink)).unwrap();
+        assert!(reopened.get_file(&symlink).await.unwrap().is_none());
+        files.delete_file(&symlink).await.unwrap();
+        assert!(root.join(&symlink).is_symlink());
+    }
+
+    files.delete_file(&uploaded.id).await.unwrap();
+    files.delete_file(&uploaded.id).await.unwrap();
+    assert!(files.get_file(&uploaded.id).await.unwrap().is_none());
+    assert_eq!(fs::read(root.join(".gitignore")).unwrap(), b"*\n");
+    assert!(!has_staging(&root));
+}
+
+#[tokio::test]
+async fn disk_storage_removes_cancelled_and_dropped_writes_and_reports_readiness() {
+    let scratch = TestDirectory::new();
+    let path = scratch.0.join("rust-uploads");
+    let files = Filesystem::open(&path, limit()).await.unwrap();
+    let registry = Registry::default();
+    assert!(files.register_readiness(&registry).is_none());
+    let lifecycle = Arc::new(Lifecycle::new(Options {
+        consecutive_ready_passes: NonZeroUsize::new(1).unwrap(),
+        ..Options::default()
+    }));
+    registry.bond(PROCESS_LIFECYCLE, lifecycle.clone());
+    let _storage_check = files.register_readiness(&registry).unwrap();
+    lifecycle.run_warmup().await;
+    lifecycle.mark_ready();
+    let report = lifecycle.readiness().await;
+    let check = report
+        .checks
+        .iter()
+        .find(|check| check.name == "storage")
+        .unwrap();
+    assert!(report.ready && check.ok && !check.critical);
+
+    let (mut source, input) = tokio::io::duplex(8);
+    let request = upload(Box::pin(input));
+    let cancel = request.cancel.clone();
+    let storage = files.clone();
+    let task = tokio::spawn(async move { storage.upload(request).await });
+    source.write_all(b"rust").await.unwrap();
+    await_staging(&path, true).await;
+    cancel.cancel();
+    assert_eq!(task.await.unwrap().unwrap_err(), UploadError::Aborted);
+    await_staging(&path, false).await;
+
+    let (_source, input) = tokio::io::duplex(8);
+    let storage = files.clone();
+    let task = tokio::spawn(async move { storage.upload(upload(Box::pin(input))).await });
+    await_staging(&path, true).await;
+    task.abort();
+    assert!(task.await.unwrap_err().is_cancelled());
+    await_staging(&path, false).await;
+    assert_eq!(fs::read_dir(&path).unwrap().count(), 1);
+
+    let retired = scratch.0.join("rust-retired");
+    fs::rename(&path, &retired).unwrap();
+    let report = lifecycle.readiness().await;
+    let check = report
+        .checks
+        .iter()
+        .find(|check| check.name == "storage")
+        .unwrap();
+    assert!(report.ready && !check.ok && !check.critical);
+}
+
+fn upload(stream: FileStream) -> Upload {
+    Upload {
+        stream,
+        fieldname: "rust-file".into(),
+        filename: Some("rust.txt".into()),
+        encoding: "7bit".into(),
+        mime_type: "text/plain".into(),
+        allow_active_types: false,
+        cancel: CancellationToken::new(),
+    }
+}
+
+fn has_staging(path: &Path) -> bool {
+    fs::read_dir(path).unwrap().any(|entry| {
+        entry
+            .unwrap()
+            .file_name()
+            .to_string_lossy()
+            .starts_with(".rust-upload-")
+    })
+}
+
+async fn await_staging(path: &Path, expected: bool) {
+    tokio::time::timeout(Duration::from_secs(2), async {
+        while has_staging(path) != expected {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+}
+
+fn limit() -> NonZeroU64 {
+    NonZeroU64::new(32).unwrap()
+}
+
+struct TestDirectory(PathBuf);
+
+impl TestDirectory {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("rust-filesystem-{}", Uuid::new_v4()));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for TestDirectory {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}

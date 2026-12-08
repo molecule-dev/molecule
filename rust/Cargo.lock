@@ -5124,6 +5124,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-uploads-filesystem"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "libc",
+ "molecule-api",
+ "molecule-api-process-lifecycle-axum",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-upstream-balancer-default"
 version = "0.1.0"
 dependencies = [

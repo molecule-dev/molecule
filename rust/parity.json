@@ -11565,7 +11565,22 @@
         "@molecule/api-i18n",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "disk_storage_preserves_files_and_refuses_unsafe_or_over_limit_inputs",
+          "mode": "contract",
+          "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs"
+        },
+        {
+          "case": "disk_storage_removes_cancelled_and_dropped_writes_and_reports_readiness",
+          "mode": "contract",
+          "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/uploads-filesystem/src/lib.rs"
+      ]
     },
     "@molecule/api-uploads-mirror": {
       "group": "bonds",
