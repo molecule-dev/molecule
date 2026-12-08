@@ -36,9 +36,9 @@ var (
 )
 
 type File struct {
-	Path        string
-	Body        []byte
-	ContentType string
+	Path        string `json:"path"`
+	Body        []byte `json:"body"`
+	ContentType string `json:"contentType,omitempty"`
 }
 
 type Routing struct {
@@ -47,14 +47,18 @@ type Routing struct {
 }
 
 type Request struct {
-	SiteID, ReleaseID string
-	Files             []File
-	Routing           Routing
-	Env               map[string]string
-	Log               func(string) error
-	OnPhase           func(Phase) error
-	IsCancelled       func() bool
+	SiteID      string             `json:"siteId"`
+	ReleaseID   string             `json:"releaseId"`
+	Files       []File             `json:"files,omitempty"`
+	Routing     Routing            `json:"routing"`
+	Env         map[string]string  `json:"env,omitempty"`
+	Log         func(string) error `json:"-"`
+	OnPhase     func(Phase) error  `json:"-"`
+	IsCancelled func() bool        `json:"-"`
 }
+
+func (Request) String() string     { return "Deployment request" }
+func (r Request) GoString() string { return r.String() }
 
 type Origin struct {
 	Kind         string `json:"kind"`
@@ -89,7 +93,9 @@ type Manifest struct {
 	Files       map[string]ManifestEntry `json:"files"`
 }
 
-type RemoveOptions struct{ KeepReleaseIDs []string }
+type RemoveOptions struct {
+	KeepReleaseIDs []string `json:"keepReleaseIds,omitempty"`
+}
 
 type Provider interface {
 	Name() string

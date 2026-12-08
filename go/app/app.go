@@ -28,6 +28,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/channel"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/deploytarget"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/emailsinbound"
 	"github.com/molecule-dev/molecule/go/core/emailtemplates"
@@ -219,6 +220,8 @@ type Config struct {
 	// VideoRooms and Webhooks supply the room and delivery services for custom routes.
 	VideoRooms videorooms.Provider
 	Webhooks   webhook.Provider
+	// DeployTargets selects explicitly named release publishers for this app.
+	DeployTargets map[string]deploytarget.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime realtime.Publisher
 	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
@@ -694,6 +697,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.Webhooks != nil {
 		if err = webhook.SetProvider(registry, cfg.Webhooks); err != nil {
+			return nil, err
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.DeployTargets)) {
+		if err = deploytarget.SetProvider(registry, name, cfg.DeployTargets[name]); err != nil {
 			return nil, err
 		}
 	}

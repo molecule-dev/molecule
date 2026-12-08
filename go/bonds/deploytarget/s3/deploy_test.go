@@ -24,6 +24,7 @@ import (
 
 	uploads "github.com/molecule-dev/molecule/go/bonds/uploads/s3"
 	"github.com/molecule-dev/molecule/go/core/deploytarget"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const testPrefix = "go-deploy/"
@@ -280,9 +281,25 @@ func TestMinIODeployTargetLive(t *testing.T) {
 	if _, err = client.CreateBucket(ctx, &native.CreateBucketInput{Bucket: aws.String(bucket)}); err != nil {
 		t.Fatalf("could not create isolated MinIO deploy bucket (%T)", err)
 	}
-	provider, err := New(ctx, Config{Bucket: bucket, PublicBaseURL: strings.TrimRight(endpoint, "/") + "/" + bucket, Prefix: testPrefix, Client: client})
+	backend, err := New(ctx, Config{Bucket: bucket, PublicBaseURL: strings.TrimRight(endpoint, "/") + "/" + bucket, Prefix: testPrefix, Client: client})
 	if err != nil {
 		t.Fatal("could not configure isolated MinIO deploy target")
+	}
+	var registry, separate bond.Registry
+	const target = "go-minio"
+	if _, err := deploytarget.RequireProvider(&registry, target); !errors.Is(err, deploytarget.ErrProvider) {
+		t.Fatal("missing deploy target did not return the typed configuration error")
+	}
+	if err := deploytarget.SetProvider(&registry, target, backend); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := deploytarget.RequireProvider(&registry, target)
+	if err != nil || provider.Hosts() != deploytarget.StaticFiles || !deploytarget.HasProvider(&registry, target) || deploytarget.HasProvider(&separate, target) {
+		t.Fatal("deployment target did not stay scoped to its named application bond")
+	}
+	providers, err := deploytarget.ListProviders(&registry)
+	if err != nil || len(providers) != 1 || providers[target] != backend {
+		t.Fatal("deployment target was not returned by the registry listing")
 	}
 	defer func() {
 		clean, cancel := context.WithTimeout(context.Background(), 20*time.Second)
@@ -333,7 +350,7 @@ func TestMinIODeployTargetLive(t *testing.T) {
 	if _, err := provider.Deploy(ctx, cancellable); !errors.Is(err, deploytarget.ErrCancelled) {
 		t.Fatal("MinIO publish ignored explicit cooperative cancellation")
 	}
-	if keys, err := provider.list(ctx, "go-deploy/go-site/go-cancel/"); err != nil || len(keys) != 0 {
+	if keys, err := backend.list(ctx, "go-deploy/go-site/go-cancel/"); err != nil || len(keys) != 0 {
 		t.Fatal("MinIO cancelled deploy left release objects")
 	}
 	if _, err := provider.Deploy(ctx, sample("go-b")); err != nil {
@@ -342,7 +359,7 @@ func TestMinIODeployTargetLive(t *testing.T) {
 	if err := provider.Remove(ctx, "go-site", deploytarget.RemoveOptions{KeepReleaseIDs: []string{"go-a"}}); err != nil {
 		t.Fatal("MinIO release collection failed")
 	}
-	remaining, err := provider.list(ctx, "go-deploy/go-site/")
+	remaining, err := backend.list(ctx, "go-deploy/go-site/")
 	if err != nil || len(remaining) != 3 {
 		t.Fatal("MinIO release collection left incomplete or extra objects")
 	}
