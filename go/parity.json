@@ -3152,12 +3152,35 @@
           "mode": "contract",
           "path": "go/ai/workflowengine/engine_test.go",
           "case": "TestPortableSafeConditionSyntax"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestWorkflowTemplateBudgetStopsBeforeActionsAndIO"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-workflow-engine"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestWorkflowOpenAILive",
+          "receipt": "go/evidence/vendor-live-openai-workflow-6aaade65b5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestWorkflowRoundTripWithScopedHTTPAndAI",
+          "receipt": "go/evidence/local-live-workflow-http-6aaade65b5.json"
         }
       ],
       "implementation": [
         "go/ai/workflowengine/condition.go",
         "go/ai/workflowengine/definition.go",
-        "go/ai/workflowengine/engine.go"
+        "go/ai/workflowengine/engine.go",
+        "go/ai/workflowengine/browser_js.go"
       ]
     },
     "@molecule/api-ai-xai": {
