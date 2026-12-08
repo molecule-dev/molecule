@@ -14208,13 +14208,23 @@
           "mode": "local-live",
           "path": "go/app/event_types_test.go",
           "case": "TestSQLiteEventTypeHTTP",
-          "receipt": "go/evidence/local-live-event-types-dd114f047b.json"
+          "receipt": "go/evidence/local-live-event-type-18947e4308.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/event_types_test.go",
           "case": "TestPostgreSQLEventTypeHTTP",
-          "receipt": "go/evidence/local-live-event-types-dd114f047b.json"
+          "receipt": "go/evidence/local-live-event-type-18947e4308.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/eventtype/validation_test.go",
+          "case": "TestTypeScriptValidationContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/event-type"
         },
         {
           "mode": "client-e2e",
@@ -14231,6 +14241,8 @@
         "go/resources/eventtype/types.go",
         "go/resources/eventtype/eventtype.go",
         "go/resources/eventtype/rules.go",
+        "go/resources/eventtype/validation.go",
+        "go/resources/eventtype/browser_js.go",
         "go/app/event_types.go"
       ]
     },
