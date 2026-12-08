@@ -20,7 +20,7 @@ func deviceError(w http.ResponseWriter, status int, suffix, message string) {
 
 func (h handlers) devicePushPublicKey(w http.ResponseWriter, r *http.Request) {
 	const message = "Push notifications are not configured on this server."
-	provider, ok := bond.Get[pushnotifications.Provider](h.registry, pushnotifications.Category)
+	provider, ok := pushnotifications.GetProvider(h.registry)
 	if !ok {
 		deviceError(w, http.StatusNotFound, "pushNotConfigured", message)
 		return

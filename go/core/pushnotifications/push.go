@@ -86,9 +86,9 @@ func Gone(err error) bool {
 }
 
 type BatchResult struct {
-	Subscription Subscription
-	Result       *Result
-	Error        error
+	Subscription Subscription `json:"subscription"`
+	Result       *Result      `json:"result,omitempty"`
+	Error        error        `json:"error,omitempty"`
 }
 
 type VAPIDKeys struct {
@@ -118,6 +118,9 @@ type PublicKeyFetcher interface {
 }
 
 func FetchPublicKey(ctx context.Context, provider Provider) (string, error) {
+	if provider == nil {
+		return "", ErrUnbonded
+	}
 	if fetched, ok := provider.(PublicKeyFetcher); ok {
 		return fetched.FetchPublicKey(ctx)
 	}
@@ -165,14 +168,10 @@ func SendMany(ctx context.Context, provider Sender, subscriptions []Subscription
 		workers.Go(func() {
 			for index := range jobs {
 				subscription := subscriptions[index]
-				out := BatchResult{Subscription: subscription, Error: ctx.Err()}
-				if out.Error == nil {
-					result, err := provider.Send(ctx, subscription, payload, options)
-					if err == nil {
-						out.Result = &result
-					} else {
-						out.Error = err
-					}
+				result, err := send(ctx, provider, subscription, payload, options)
+				out := BatchResult{Subscription: subscription, Error: err}
+				if err == nil {
+					out.Result = &result
 				}
 				results[index] = out
 			}
