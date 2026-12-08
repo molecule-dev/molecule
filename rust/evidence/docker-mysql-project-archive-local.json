@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "f9489d6a2d64bc25cbc9d4a5a84bef399f90a66a",
+  "services": {
+    "MySQL": {
+      "dockerImage": "mysql:8.4",
+      "serverVersion": "8.4.13",
+      "clientVersion": "8.4.13",
+      "cases": [
+        {
+          "case": "mysql_archive_live_preserves_binary_rows_keys_and_stored_programs",
+          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The live contract created and removed a disposable rust-archive database on Molecule Cloud. Native mysqldump and mysql preserved binary data, foreign keys, triggers, a stored procedure, and a disabled event. The contract also covered rejected archive records."
+}
