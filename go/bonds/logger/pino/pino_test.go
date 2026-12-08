@@ -118,3 +118,21 @@ func TestPinoMixedArgumentsPreserveContextAndError(t *testing.T) {
 		t.Fatal("an empty argument list produced a Pino record")
 	}
 }
+
+func TestPinoContextOnlyRecordsPreserveOptionalMessage(t *testing.T) {
+	var sink bytes.Buffer
+	provider, err := New(Options{Destination: &sink})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider.LogArgs(t.Context(), logger.Info, map[string]any{"scope": "go-context"})
+	provider.LogArgs(t.Context(), logger.Info, map[string]any{"msg": "go-context-message", "scope": "go-context"})
+	provider.Log(t.Context(), logger.Info, "", logger.Field{Key: "msg", Value: "go-overwrite"})
+	results := json.NewDecoder(&sink)
+	for _, expected := range []string{"", `"go-context-message"`, `""`} {
+		var result map[string]json.RawMessage
+		if err := results.Decode(&result); err != nil || string(result["msg"]) != expected {
+			t.Fatal("context-only logging did not preserve Pino's optional message field")
+		}
+	}
+}

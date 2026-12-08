@@ -3,6 +3,7 @@ package pino
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"os"
@@ -116,6 +117,10 @@ func (p *Provider) LogArgs(ctx context.Context, level logger.Level, args ...any)
 		}
 	}
 	if fields, message, ok := contextFields(args[0]); ok {
+		if len(args) == 1 && message == "" {
+			p.log(level, nil, fields)
+			return
+		}
 		if len(args) > 1 {
 			message = structured.ConsoleArguments(args[1:]...)
 		}
@@ -126,6 +131,10 @@ func (p *Provider) LogArgs(ctx context.Context, level logger.Level, args ...any)
 }
 
 func (p *Provider) Log(_ context.Context, level logger.Level, message string, fields ...logger.Field) {
+	p.log(level, &message, fields)
+}
+
+func (p *Provider) log(level logger.Level, message *string, fields []logger.Field) {
 	shared := p.shared
 	if !logger.Enabled(level, shared.minimum) {
 		return
@@ -136,7 +145,13 @@ func (p *Provider) Log(_ context.Context, level logger.Level, message string, fi
 	if shared.pretty {
 		delete(record, "pid")
 		delete(record, "hostname")
-		pretty := fmt.Sprintf("[%s] %s: %s", now.Format("15:04:05"), level.String(), message)
+		text := ""
+		if message != nil {
+			text = *message
+		} else if json.Unmarshal(record["msg"], &text) == nil {
+			delete(record, "msg")
+		}
+		pretty := fmt.Sprintf("[%s] %s: %s", now.Format("15:04:05"), level.String(), text)
 		if len(record) > 0 {
 			pretty += " " + string(structured.Encode(record))
 		}
@@ -147,7 +162,9 @@ func (p *Provider) Log(_ context.Context, level logger.Level, message string, fi
 		record["time"] = structured.Encode(now.UnixMilli())
 		record["pid"] = structured.Encode(shared.pid)
 		record["hostname"] = structured.Encode(shared.host)
-		record["msg"] = structured.Encode(message)
+		if message != nil {
+			record["msg"] = structured.Encode(*message)
+		}
 		if shared.name != "" {
 			record["name"] = structured.Encode(shared.name)
 		}

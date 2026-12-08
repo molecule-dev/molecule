@@ -8,9 +8,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +29,9 @@ type Transport struct {
 	Client   *http.Client
 }
 
+func (Transport) String() string     { return "Winston transport configuration" }
+func (t Transport) GoString() string { return t.String() }
+
 type Options struct {
 	Minimum    *logger.Level
 	Format     string
@@ -35,6 +40,9 @@ type Options struct {
 	OnError    func(error)
 	Color      bool
 }
+
+func (Options) String() string     { return "Winston logger configuration" }
+func (o Options) GoString() string { return o.String() }
 
 type destination struct {
 	minimum logger.Level
@@ -101,16 +109,20 @@ func newDestination(config Transport, parent logger.Level) (destination, error) 
 		result.writer, result.closer = file, file
 	case "http":
 		endpoint, err := url.Parse(config.Endpoint)
-		if err != nil || endpoint.Host == "" || endpoint.User != nil || endpoint.Fragment != "" ||
+		if err != nil || endpoint.Hostname() == "" || endpoint.User != nil || endpoint.Fragment != "" || endpoint.Opaque != "" ||
 			(endpoint.Scheme != "http" && endpoint.Scheme != "https") {
 			return destination{}, fmt.Errorf("winston: HTTP transport requires an HTTP or HTTPS endpoint")
 		}
-		result.url, result.client = endpoint, config.Client
-		if result.client == nil {
-			result.client = &http.Client{
-				CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
-			}
+		ip := net.ParseIP(endpoint.Hostname())
+		if endpoint.Scheme == "http" && !strings.EqualFold(endpoint.Hostname(), "localhost") && (ip == nil || !ip.IsLoopback()) {
+			return destination{}, errors.New("winston: HTTP transport requires HTTPS outside loopback")
 		}
+		var client http.Client
+		if config.Client != nil {
+			client = *config.Client
+		}
+		client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+		result.url, result.client = endpoint, &client
 	case "stream":
 		if config.Writer == nil {
 			return destination{}, fmt.Errorf("winston: stream transport requires a writer")
@@ -137,19 +149,27 @@ func (d destination) write(ctx context.Context, json, line []byte) error {
 	defer cancel()
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, d.url.String(), bytes.NewReader(json))
 	if err != nil {
-		return err
+		return errors.New("winston: could not construct HTTP transport request")
 	}
 	request.Header.Set("Content-Type", "application/json")
 	response, err := d.client.Do(request)
 	if err != nil {
-		return err
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("winston: HTTP transport request failed")
 	}
 	defer response.Body.Close()
 	if response.StatusCode < 200 || response.StatusCode >= 300 {
 		return fmt.Errorf("winston: HTTP transport returned status %d", response.StatusCode)
 	}
-	_, err = io.Copy(io.Discard, io.LimitReader(response.Body, 4096))
-	return err
+	if _, err := io.Copy(io.Discard, io.LimitReader(response.Body, 4096)); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return errors.New("winston: HTTP transport response failed")
+	}
+	return nil
 }
 
 // LogArgs preserves Winston's error and context-object patterns.

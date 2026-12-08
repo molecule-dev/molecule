@@ -4,11 +4,13 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -82,6 +84,49 @@ func TestWinstonLiveTransportsAndErrorShape(t *testing.T) {
 	provider.Log(ctx, logger.Error, "go-after-close")
 	if strings.Contains(output.String(), "go-after-close") {
 		t.Fatal("closed logger wrote to a retired transport")
+	}
+}
+
+type winstonRoundTripper func(*http.Request) (*http.Response, error)
+
+func (f winstonRoundTripper) RoundTrip(request *http.Request) (*http.Response, error) {
+	return f(request)
+}
+
+func TestWinstonHTTPTransportConfinementAndErrorRedaction(t *testing.T) {
+	const credential = "go-fixture-winston-token"
+	var redirected atomic.Int32
+	neighbor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer neighbor.Close()
+	initial := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		http.Redirect(w, request, neighbor.URL, http.StatusTemporaryRedirect)
+	}))
+	defer initial.Close()
+	if _, err := New(Options{Transports: []Transport{{Type: "http", Endpoint: "http://go-log.example.com/"}}}); err == nil {
+		t.Fatal("logger would send application records over public cleartext")
+	}
+	config := []Transport{
+		{Type: "http", Endpoint: initial.URL + "/?token=" + credential, Client: &http.Client{}},
+		{Type: "http", Endpoint: initial.URL + "/?token=" + credential, Client: &http.Client{Transport: winstonRoundTripper(
+			func(*http.Request) (*http.Response, error) {
+				return nil, fmt.Errorf("upstream returned %s", credential)
+			},
+		)}},
+	}
+	var failures []error
+	options := Options{Transports: config, OnError: func(err error) { failures = append(failures, err) }}
+	provider, err := New(options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = provider.Close() })
+	provider.Log(t.Context(), logger.Info, "go-private-log-entry")
+	if redirected.Load() != 0 || len(failures) != 2 || !strings.Contains(failures[0].Error(), "307") ||
+		strings.Contains(fmt.Sprintf("%+v %#v %v", options, config[0], failures), credential) {
+		t.Fatal("a log delivery or its diagnostics disclosed private transport details")
 	}
 }
 
