@@ -8746,5 +8746,31 @@
       "rust/crates/resource-share/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-wiki-page": {
+    "checks": [
+      {
+        "case": "sqlite_wiki_enforces_space_access_and_acyclic_hierarchy",
+        "mode": "contract",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      },
+      {
+        "case": "sqlite_wiki_delete_preserves_legacy_foreign_space_children",
+        "mode": "contract",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      },
+      {
+        "case": "postgres_wiki_enforces_space_access_and_acyclic_hierarchy",
+        "mode": "local-live",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/wiki-page/src/model.rs",
+      "rust/crates/wiki-page/src/routes.rs",
+      "rust/crates/wiki-page/src/store.rs",
+      "rust/crates/wiki-page/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }

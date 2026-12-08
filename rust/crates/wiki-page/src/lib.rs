@@ -1,0 +1,9 @@
+//! Space-scoped wiki pages and transactional hierarchy edits.
+
+mod model;
+mod routes;
+mod store;
+
+pub use model::{Breadcrumb, Create, Filter, Page, Space, Update};
+pub use routes::WikiRoutes;
+pub use store::{WikiError, WikiPages};

@@ -5728,6 +5728,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-wiki-page"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-search",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-workflow-database"
 version = "0.1.0"
 dependencies = [

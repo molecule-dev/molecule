@@ -10992,7 +10992,30 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_wiki_enforces_space_access_and_acyclic_hierarchy",
+          "mode": "contract",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+        },
+        {
+          "case": "sqlite_wiki_delete_preserves_legacy_foreign_space_children",
+          "mode": "contract",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+        },
+        {
+          "case": "postgres_wiki_enforces_space_access_and_acyclic_hierarchy",
+          "mode": "local-live",
+          "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/wiki-page/src/model.rs",
+        "rust/crates/wiki-page/src/routes.rs",
+        "rust/crates/wiki-page/src/store.rs",
+        "rust/crates/wiki-page/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-workspace": {
       "group": "resources",
