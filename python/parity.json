@@ -3512,6 +3512,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-81bde012.json",
+          "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/local-python-suite-c1367503.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
@@ -3600,6 +3605,11 @@
         {
           "path": "python/evidence/browser-e2e-local-c1367503.json",
           "case": "Local Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-81bde012.json",
+          "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
           "mode": "browser-e2e"
         },
         {
@@ -9267,6 +9277,11 @@
           "path": "python/evidence/browser-e2e-local-c1367503.json",
           "case": "Local Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
           "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-81bde012.json",
+          "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
@@ -10181,6 +10196,11 @@
           "path": "python/evidence/browser-e2e-local-c1367503.json",
           "case": "Local Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
           "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-81bde012.json",
+          "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
@@ -10721,6 +10741,11 @@
         {
           "path": "python/evidence/browser-e2e-local-c1367503.json",
           "case": "Local Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-81bde012.json",
+          "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact c1367503 backend and 81bde012 CLI pair",
           "mode": "browser-e2e"
         }
       ],
