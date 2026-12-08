@@ -1285,6 +1285,31 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-workflow-engine": {
+    "checks": [
+      {
+        "case": "workflow_conditions_support_data_access_and_reject_unsupported_syntax",
+        "mode": "contract",
+        "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
+      },
+      {
+        "case": "workflow_runs_trigger_typed_action_allowlisted_http_and_explicit_ai_steps",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
+      },
+      {
+        "case": "workflow_traces_skips_out_of_scope_requests_and_missing_providers",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-workflow-engine/tests/workflow_engine_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-workflow-engine/src/lib.rs",
+      "rust/crates/ai-workflow-engine/src/evaluator.rs",
+      "rust/crates/ai-workflow-engine/src/network.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-xai": {
     "checks": [
       {

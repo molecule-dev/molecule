@@ -3717,6 +3717,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-workflow-engine"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-amadeus"
 version = "0.1.0"
 dependencies = [
