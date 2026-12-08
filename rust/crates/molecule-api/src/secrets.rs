@@ -132,9 +132,16 @@ impl Default for Definitions {
             definition.default = Some(SecretValue::new(value));
             registry.register(definition);
         }
-        let mut definition = Definition::required("APP_URL", "Public URL of the application");
-        definition.required = false;
-        registry.register(definition);
+        for (key, description) in [
+            ("APP_URL", "Public URL of the application"),
+            ("APP_ORIGIN", "Application origin URL"),
+            ("SITE_ORIGIN", "Marketing site origin URL"),
+            ("APP_URL_SCHEME", "Custom URL scheme for mobile apps"),
+        ] {
+            let mut definition = Definition::required(key, description);
+            definition.required = false;
+            registry.register(definition);
+        }
         registry
     }
 }

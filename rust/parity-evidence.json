@@ -6039,12 +6039,18 @@
         "case": "cors_factory_does_not_apply_headers_when_the_origin_predicate_fails",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/cors_contract.rs"
+      },
+      {
+        "case": "cors_configuration_describes_optional_browser_and_desktop_origins",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cors_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/middleware/cors.rs"
+      "rust/crates/molecule-api/src/middleware/cors.rs",
+      "rust/crates/molecule-api/src/secrets.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-middleware-cors-express": {
     "checks": [

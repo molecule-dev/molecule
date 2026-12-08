@@ -18,7 +18,9 @@ use molecule_api::{
     bond::Registry,
     middleware::cors::{
         AxumCors, CORS_FACTORY, Cors, CorsError, CorsOptions, OriginRule, Origins, apply,
+        create_cors,
     },
+    secrets::Definitions,
 };
 use regex_lite::Regex;
 use serde_json::{Value, json};
@@ -127,11 +129,14 @@ async fn hono_default_cors_policy_matches_portable_origin_and_header_configurati
 #[tokio::test]
 async fn cors_factory_configures_methods_header_policy_and_preflight_continuation() {
     let registry = Registry::default();
-    assert!(registry.get(CORS_FACTORY).is_none());
+    assert!(matches!(
+        create_cors(&registry, CorsOptions::default()),
+        Err(CorsError::MissingFactory)
+    ));
     registry.bond(CORS_FACTORY, Arc::new(AxumCors));
-    let factory = registry.require(CORS_FACTORY).unwrap();
-    let policy = factory
-        .create(CorsOptions {
+    let policy = create_cors(
+        &registry,
+        CorsOptions {
             origins: Origins::AllowList(vec![
                 OriginRule::Exact("https://rust-app.example.test".to_owned()),
                 OriginRule::Pattern(Regex::new(r"^https://rust-[a-z]+\.example\.test$").unwrap()),
@@ -143,8 +148,9 @@ async fn cors_factory_configures_methods_header_policy_and_preflight_continuatio
             max_age: Some(Duration::from_secs(123)),
             preflight_continue: true,
             options_success_status: StatusCode::NO_CONTENT,
-        })
-        .unwrap();
+        },
+    )
+    .unwrap();
     let router = Router::new()
         .route(
             "/rust",
@@ -201,6 +207,21 @@ async fn cors_factory_configures_methods_header_policy_and_preflight_continuatio
                 "x-rust-response"
             );
         }
+    }
+}
+
+#[test]
+fn cors_configuration_describes_optional_browser_and_desktop_origins() {
+    let definitions = Definitions::default();
+    for (key, description) in [
+        ("APP_ORIGIN", "Application origin URL"),
+        ("SITE_ORIGIN", "Marketing site origin URL"),
+        ("APP_URL_SCHEME", "Custom URL scheme for mobile apps"),
+    ] {
+        let metadata = definitions.get(key).unwrap();
+        assert_eq!(metadata.description, description);
+        assert!(!metadata.required);
+        assert!(metadata.default.is_none());
     }
 }
 

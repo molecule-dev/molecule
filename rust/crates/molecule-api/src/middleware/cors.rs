@@ -9,7 +9,7 @@ use axum::response::{IntoResponse, Response};
 use regex_lite::Regex;
 use url::Url;
 
-use crate::bond::Category;
+use crate::bond::{Category, Registry};
 
 pub const CORS: Category<Cors> = Category::new("middleware:cors");
 pub const CORS_FACTORY: Category<dyn CorsFactory> = Category::new("middleware:cors:factory");
@@ -69,6 +69,7 @@ impl Default for CorsOptions {
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum CorsError {
+    MissingFactory,
     UnrestrictedCredentials,
     InvalidOptionsStatus,
     OriginCheckFailed,
@@ -77,6 +78,7 @@ pub enum CorsError {
 impl fmt::Display for CorsError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
+            Self::MissingFactory => "No CORS factory is bonded.",
             Self::UnrestrictedCredentials => {
                 "An unrestricted CORS policy cannot allow credentials."
             }
@@ -90,6 +92,14 @@ impl Error for CorsError {}
 
 pub trait CorsFactory: Send + Sync {
     fn create(&self, options: CorsOptions) -> Result<Cors, CorsError>;
+}
+
+/// Create a validated CORS policy through the application's bonded factory.
+pub fn create_cors(registry: &Registry, options: CorsOptions) -> Result<Cors, CorsError> {
+    registry
+        .get(CORS_FACTORY)
+        .ok_or(CorsError::MissingFactory)?
+        .create(options)
 }
 
 pub struct AxumCors;
