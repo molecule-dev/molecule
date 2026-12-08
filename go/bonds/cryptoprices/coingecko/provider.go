@@ -9,6 +9,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/cryptoprices"
@@ -24,20 +25,32 @@ type Config struct {
 	Clock           func() time.Time
 }
 
+func (Config) String() string     { return "CoinGecko provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Provider struct {
 	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
 
+func (Provider) String() string     { return "CoinGecko crypto prices provider" }
+func (p Provider) GoString() string { return p.String() }
+
 var _ cryptoprices.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("COINGECKO_API_KEY")
-	}
+	environmentURL := strings.TrimRight(os.Getenv("COINGECKO_BASE_URL"), "/")
 	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("COINGECKO_BASE_URL")
+		config.BaseURL = environmentURL
+	}
+	if config.APIKey == "" {
+		endpoint, err := url.Parse(config.BaseURL)
+		trusted := config.BaseURL == "" || strings.TrimRight(config.BaseURL, "/") == environmentURL ||
+			err == nil && endpoint.Scheme == "https" && strings.EqualFold(endpoint.Hostname(), "pro-api.coingecko.com")
+		if trusted {
+			config.APIKey = os.Getenv("COINGECKO_API_KEY")
+		}
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://api.coingecko.com/api/v3"
@@ -120,7 +133,7 @@ func (p *Provider) Historical(ctx context.Context, id string, days int, currency
 	if days <= 0 {
 		return nil, cryptoprices.ErrWindow
 	}
-	type chart struct{ Prices [][]float64 }
+	type chart struct{ Prices [][]*float64 }
 	query := url.Values{"vs_currency": {marketwire.Currency(currency)}, "days": {strconv.Itoa(days)}}
 	data, err := read[chart](ctx, p, "/coins/"+url.PathEscape(id)+"/market_chart", query)
 	if err != nil {
@@ -128,8 +141,8 @@ func (p *Provider) Historical(ctx context.Context, id string, days int, currency
 	}
 	result := make([]cryptoprices.Point, 0, len(data.Prices))
 	for _, point := range data.Prices {
-		if len(point) == 2 {
-			result = append(result, cryptoprices.Point{Time: time.UnixMilli(int64(point[0])).UTC(), Price: point[1]})
+		if len(point) == 2 && point[0] != nil && point[1] != nil {
+			result = append(result, cryptoprices.Point{Time: time.UnixMilli(int64(*point[0])).UTC(), Price: *point[1]})
 		}
 	}
 	slices.SortStableFunc(result, func(a, b cryptoprices.Point) int { return a.Time.Compare(b.Time) })

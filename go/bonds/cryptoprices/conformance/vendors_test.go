@@ -2,10 +2,13 @@ package conformance_test
 
 import (
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -42,7 +45,7 @@ func TestCoinGeckoWire(t *testing.T) {
 			if params.Get("days") != "2" || params.Get("vs_currency") != "usd" {
 				t.Error("CoinGecko historical parameters did not round-trip")
 			}
-			_, _ = w.Write([]byte(`{"prices":[[1735776000000,123],[1735689600000,120],[1735689600000]]}`))
+			_, _ = w.Write([]byte(`{"prices":[[1735776000000,123],[1735689600000,120],[1735689600000],[null,120],[1735689600000,null]]}`))
 		case "/api/v3/coins/bitcoin":
 			if params.Get("market_data") != "true" || params.Get("tickers") != "false" {
 				t.Error("CoinGecko stats selected the wrong fields")
@@ -87,6 +90,18 @@ func TestCoinMarketCapWire(t *testing.T) {
 			}
 			_, _ = w.Write([]byte(`{"data":[` + row + `]}`))
 		case "/v1/cryptocurrency/quotes/latest":
+			switch params.Get("symbol") {
+			case "LIMITED":
+				w.Header().Set("Retry-After", "Thu, 02 Jan 2025 00:00:04 GMT")
+				w.WriteHeader(http.StatusTooManyRequests)
+				return
+			case "MALFORMED":
+				_, _ = w.Write([]byte(`{"status":{"error_code":0}}`))
+				return
+			case "UNKNOWN":
+				_, _ = w.Write([]byte(`{"data":{}}`))
+				return
+			}
 			if params.Get("symbol") == "BTC" {
 				_, _ = w.Write([]byte(`{"data":{"BTC":[` + row + `]}}`))
 				return
@@ -115,6 +130,16 @@ func TestCoinMarketCapWire(t *testing.T) {
 	contract(t, provider, "1")
 	if quote, err := provider.Quote(t.Context(), "btc", "USD"); err != nil || quote.Price != 123 || quote.ID != "btc" {
 		t.Fatalf("CoinMarketCap alternate symbol response failed: %v", err)
+	}
+	var rate *cryptoprices.RateLimitError
+	if _, err = provider.Quote(t.Context(), "limited", ""); !errors.As(err, &rate) || rate.RetryAfter == nil || *rate.RetryAfter != 4*time.Second {
+		t.Fatal("CoinMarketCap lost its rate limit retry date")
+	}
+	if _, err := provider.Quote(t.Context(), "malformed", ""); !errors.Is(err, cryptoprices.ErrUpstream) {
+		t.Fatal("CoinMarketCap accepted a malformed success response")
+	}
+	if _, err := provider.Quote(t.Context(), "unknown", ""); !errors.Is(err, cryptoprices.ErrNoPrice) {
+		t.Fatal("CoinMarketCap lost the missing-coin result")
 	}
 }
 
@@ -148,22 +173,21 @@ func TestCryptoVendorsLive(t *testing.T) {
 	}
 	for _, fixture := range []struct {
 		name, binding, id string
-		configure         func(string) (cryptoprices.Provider, error)
+		configure         func() (cryptoprices.Provider, error)
 	}{
-		{"coingecko", "COINGECKO_API_KEY", "bitcoin", func(key string) (cryptoprices.Provider, error) {
-			return coingecko.New(coingecko.Config{APIKey: key})
+		{"coingecko", "COINGECKO_API_KEY", "bitcoin", func() (cryptoprices.Provider, error) {
+			return coingecko.New(coingecko.Config{})
 		}},
-		{"coinmarketcap", "COINMARKETCAP_API_KEY", "1", func(key string) (cryptoprices.Provider, error) {
-			return coinmarketcap.New(coinmarketcap.Config{APIKey: key})
+		{"coinmarketcap", "COINMARKETCAP_API_KEY", "1", func() (cryptoprices.Provider, error) {
+			return coinmarketcap.New(coinmarketcap.Config{})
 		}},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			t.Parallel()
-			key := os.Getenv(fixture.binding)
-			if key == "" && fixture.name != "coingecko" {
+			if os.Getenv(fixture.binding) == "" && fixture.name != "coingecko" {
 				t.Skip("credential binding is absent")
 			}
-			provider, err := fixture.configure(key)
+			provider, err := fixture.configure()
 			if err != nil {
 				t.Fatal("configured endpoint rejected")
 			}
@@ -171,6 +195,72 @@ func TestCryptoVendorsLive(t *testing.T) {
 			if err != nil || quote.ID != fixture.id || quote.Price <= 0 || quote.AsOf.IsZero() {
 				t.Fatalf("live BTC quote failed: %v", err)
 			}
+			rows, err := provider.List(t.Context(), cryptoprices.ListOptions{Limit: 1})
+			if err != nil || len(rows) != 1 || rows[0].ID == "" || rows[0].Price <= 0 {
+				t.Fatal("live top-market listing did not conform to its requested size and shape")
+			}
 		})
+	}
+}
+
+func TestCryptoCredentialScope(t *testing.T) {
+	const token = "go-fixture-crypto-key"
+	t.Setenv("COINGECKO_API_KEY", token)
+	t.Setenv("COINMARKETCAP_API_KEY", token)
+	t.Setenv("COINGECKO_BASE_URL", "")
+	t.Setenv("COINMARKETCAP_BASE_URL", "")
+	var requests, authenticated atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		switch r.URL.Path {
+		case "/simple/price":
+			if r.Header.Get("X-Cg-Pro-Api-Key") == token {
+				authenticated.Add(1)
+			}
+			_, _ = w.Write([]byte(`{"bitcoin":{"usd":123}}`))
+		case "/cryptocurrency/quotes/latest":
+			if r.Header.Get("X-CMC_PRO_API_KEY") != token {
+				t.Error("the environment-selected CoinMarketCap endpoint missed the synthetic credential")
+			}
+			authenticated.Add(1)
+			_, _ = w.Write([]byte(`{"data":{"1":{"quote":{"USD":{"price":123}}}}}`))
+		default:
+			t.Error("unexpected crypto endpoint")
+		}
+	}))
+	defer server.Close()
+	gecko, err := coingecko.New(coingecko.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := gecko.Quote(t.Context(), "bitcoin", ""); err != nil || requests.Load() != 1 || authenticated.Load() != 0 {
+		t.Fatal("anonymous CoinGecko probe forwarded an environment credential")
+	}
+	cmc, err := coinmarketcap.New(coinmarketcap.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := cmc.Quote(t.Context(), "1", ""); !errors.Is(err, cryptoprices.ErrMissingKey) || requests.Load() != 1 {
+		t.Fatal("CoinMarketCap forwarded an environment credential to an explicitly different endpoint")
+	}
+	t.Setenv("COINGECKO_BASE_URL", server.URL+"/")
+	t.Setenv("COINMARKETCAP_BASE_URL", server.URL+"/")
+	gecko, geckoErr := coingecko.New(coingecko.Config{})
+	cmc, cmcErr := coinmarketcap.New(coinmarketcap.Config{})
+	if geckoErr != nil || cmcErr != nil {
+		t.Fatal("environment-selected crypto endpoints were rejected")
+	}
+	if _, err := gecko.Quote(t.Context(), "bitcoin", ""); err != nil {
+		t.Fatal("configured CoinGecko endpoint missed its credential")
+	}
+	if _, err := cmc.Quote(t.Context(), "1", ""); err != nil || authenticated.Load() != 2 || requests.Load() != 3 {
+		t.Fatal("environment-selected endpoints did not use their scoped credentials")
+	}
+	if strings.Contains(fmt.Sprintf("%+v %#v %#v %#v", coingecko.Config{APIKey: token}, gecko, coinmarketcap.Config{APIKey: token}, cmc), token) {
+		t.Fatal("crypto provider diagnostics exposed a credential")
+	}
+	definitions := coinmarketcap.SecretDefinitions()
+	if len(definitions) != 1 || definitions[0].Key != "COINMARKETCAP_API_KEY" || definitions[0].Required == nil || !*definitions[0].Required {
+		t.Fatal("CoinMarketCap did not declare its required credential")
 	}
 }

@@ -30,23 +30,34 @@ type Config struct {
 	Clock           func() time.Time
 }
 
+func (Config) String() string     { return "CoinMarketCap provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Provider struct {
 	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
 
+func (Provider) String() string     { return "CoinMarketCap crypto prices provider" }
+func (p Provider) GoString() string { return p.String() }
+
 var _ cryptoprices.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("COINMARKETCAP_API_KEY")
-	}
+	environmentURL := strings.TrimRight(os.Getenv("COINMARKETCAP_BASE_URL"), "/")
 	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("COINMARKETCAP_BASE_URL")
+		config.BaseURL = environmentURL
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://pro-api.coinmarketcap.com/v1"
+	}
+	if config.APIKey == "" {
+		endpoint, err := url.Parse(config.BaseURL)
+		if err == nil && (strings.TrimRight(config.BaseURL, "/") == environmentURL ||
+			endpoint.Scheme == "https" && strings.EqualFold(endpoint.Hostname(), "pro-api.coinmarketcap.com")) {
+			config.APIKey = os.Getenv("COINMARKETCAP_API_KEY")
+		}
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now
@@ -66,7 +77,7 @@ func read[T any](ctx context.Context, p *Provider, path string, params url.Value
 	header := make(http.Header)
 	header.Set("X-CMC_PRO_API_KEY", p.key)
 	type envelope struct {
-		Data   T
+		Data   *T
 		Status struct {
 			Code int `json:"error_code"`
 		}
@@ -78,10 +89,10 @@ func read[T any](ctx context.Context, p *Provider, path string, params url.Value
 	if err != nil {
 		return zero, err
 	}
-	if value.Status.Code != 0 {
+	if value.Status.Code != 0 || value.Data == nil {
 		return zero, cryptoprices.ErrUpstream
 	}
-	return value.Data, nil
+	return *value.Data, nil
 }
 
 type quote struct {
