@@ -11344,7 +11344,18 @@
         "@molecule/api-secrets",
         "@molecule/api-shipping"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "easypost_quotes_buys_refunds_and_tracks_without_crossing_the_configured_origin",
+          "mode": "stub-server",
+          "path": "rust/crates/shipping/tests/easypost_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/shipping/src/easypost.rs",
+        "rust/crates/shipping/src/wire.rs"
+      ]
     },
     "@molecule/api-shipping-shippo": {
       "group": "bonds",

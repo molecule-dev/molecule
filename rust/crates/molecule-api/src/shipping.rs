@@ -174,6 +174,8 @@ pub struct TrackingStatus {
 pub enum ShippingError {
     MissingApiKey,
     MissingParcel,
+    TooManyParcels,
+    InvalidParcel,
     MissingRateId,
     RejectedTransaction,
     Transport(HttpError),
@@ -190,6 +192,12 @@ impl fmt::Display for ShippingError {
         match self {
             Self::MissingApiKey => out.write_str("Shipping provider API key is missing."),
             Self::MissingParcel => out.write_str("createShipment requires at least one parcel."),
+            Self::TooManyParcels => {
+                out.write_str("This shipping provider requires one parcel per shipment.")
+            }
+            Self::InvalidParcel => {
+                out.write_str("Parcel dimensions and weight must be finite and positive.")
+            }
             Self::MissingRateId => {
                 out.write_str("createLabel requires rate.rateId from a prior getRates() call.")
             }

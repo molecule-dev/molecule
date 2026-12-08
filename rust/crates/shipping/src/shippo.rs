@@ -1,19 +1,21 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
+use chrono::DateTime;
 use http::{Method, header};
 use molecule_api::{
     http::HttpError,
     shipping::{
         DeliveryEstimate, DistanceUnit, MassUnit, MonetaryAmount, Parcel, Shipment, ShipmentQuote,
-        ShippingAddress, ShippingError, ShippingLabel, ShippingProvider, ShippingRate,
-        TrackingEvent, TrackingStatus, TrackingStatusCode,
+        ShippingError, ShippingLabel, ShippingProvider, ShippingRate, TrackingEvent,
+        TrackingStatus, TrackingStatusCode,
     },
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, body, json, send};
 use serde::{Deserialize, Serialize, de::IgnoredAny};
 use url::Url;
+
+use crate::wire::{Address, Location, date};
 
 const CARRIERS: &[&str] = &[
     "usps",
@@ -194,43 +196,6 @@ struct QuoteRequest<'a> {
 }
 
 #[derive(Serialize)]
-struct Address<'a> {
-    #[serde(skip_serializing_if = "Option::is_none")]
-    name: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    company: Option<&'a str>,
-    street1: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    street2: Option<&'a str>,
-    city: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    state: Option<&'a str>,
-    zip: &'a str,
-    country: &'a str,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    phone: Option<&'a str>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    email: Option<&'a str>,
-}
-
-impl<'a> From<&'a ShippingAddress> for Address<'a> {
-    fn from(address: &'a ShippingAddress) -> Self {
-        Self {
-            name: address.name.as_deref(),
-            company: address.company.as_deref(),
-            street1: &address.street1,
-            street2: address.street2.as_deref(),
-            city: &address.city,
-            state: address.state.as_deref(),
-            zip: &address.postal_code,
-            country: &address.country,
-            phone: address.phone.as_deref(),
-            email: address.email.as_deref(),
-        }
-    }
-}
-
-#[derive(Serialize)]
 struct ParcelWire {
     length: String,
     width: String,
@@ -336,13 +301,6 @@ struct EventWire {
     location: Option<Location>,
 }
 
-#[derive(Deserialize)]
-struct Location {
-    city: Option<String>,
-    state: Option<String>,
-    country: Option<String>,
-}
-
 impl TryFrom<TrackResponse> for TrackingStatus {
     type Error = ShippingError;
 
@@ -376,14 +334,7 @@ impl TryFrom<EventWire> for TrackingEvent {
     type Error = ShippingError;
 
     fn try_from(entry: EventWire) -> Result<Self, Self::Error> {
-        let location = entry.location.and_then(|location| {
-            let parts = [location.city, location.state, location.country]
-                .into_iter()
-                .flatten()
-                .filter(|part| !part.is_empty())
-                .collect::<Vec<_>>();
-            (!parts.is_empty()).then(|| parts.join(", "))
-        });
+        let location = entry.location.and_then(Location::into_label);
         Ok(Self {
             timestamp: date(entry.status_date.as_deref())?.unwrap_or(DateTime::UNIX_EPOCH),
             status: status(entry.status.as_deref()),
@@ -404,21 +355,4 @@ fn status(value: Option<&str>) -> TrackingStatusCode {
         "FAILURE" | "CANCELLED" | "ERROR" => TrackingStatusCode::Failure,
         _ => TrackingStatusCode::Unknown,
     }
-}
-
-fn date(value: Option<&str>) -> Result<Option<DateTime<Utc>>, ShippingError> {
-    let Some(value) = value.filter(|value| !value.is_empty()) else {
-        return Ok(None);
-    };
-    if let Ok(date) = DateTime::parse_from_rfc3339(value) {
-        return Ok(Some(date.to_utc()));
-    }
-    if let Ok(date) = NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f") {
-        return Ok(Some(date.and_utc()));
-    }
-    NaiveDate::parse_from_str(value, "%Y-%m-%d")
-        .ok()
-        .and_then(|date| date.and_hms_opt(0, 0, 0))
-        .map(|date| Some(date.and_utc()))
-        .ok_or_else(|| HttpError::InvalidResponse.into())
 }
