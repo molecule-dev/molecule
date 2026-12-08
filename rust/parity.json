@@ -10730,7 +10730,30 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "substitution_preserves_unknown_tokens_and_bounds_expansion",
+          "mode": "contract",
+          "path": "rust/crates/resource-template/tests/template_contract.rs"
+        },
+        {
+          "case": "sqlite_templates_isolate_visibility_and_version_changes",
+          "mode": "contract",
+          "path": "rust/crates/resource-template/tests/template_contract.rs"
+        },
+        {
+          "case": "postgres_templates_isolate_visibility_and_version_changes",
+          "mode": "local-live",
+          "path": "rust/crates/resource-template/tests/template_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/resource-template/src/model.rs",
+        "rust/crates/resource-template/src/routes.rs",
+        "rust/crates/resource-template/src/store.rs",
+        "rust/crates/resource-template/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-thread": {
       "group": "resources",

@@ -5032,6 +5032,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-resource-template"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "tokio",
+ "tower",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-review"
 version = "0.1.0"
 dependencies = [
