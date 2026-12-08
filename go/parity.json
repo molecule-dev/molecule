@@ -11051,6 +11051,23 @@
           "path": "go/testing/mockserver/server_test.go",
           "case": "TestLoadFixtureDirectoryOverHTTP",
           "receipt": "go/evidence/local-live-mockserver-c0f417ec4b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/testing/mockserver/server_test.go",
+          "case": "TestFixtureServerStatesOverHTTP",
+          "receipt": "go/evidence/local-live-mock-response-states-3941b4c19b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/testing/mockserver/server_test.go",
+          "case": "TestLoadFixtureDirectoryOverHTTP",
+          "receipt": "go/evidence/local-live-mock-response-states-3941b4c19b.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/testing/mockserver/server_test.go",
+          "case": "TestFixtureResponseStateUtilities"
         }
       ],
       "implementation": [
@@ -11061,7 +11078,8 @@
         "go/testing/mockserver/seed.go",
         "go/testing/mockserver/schema.go",
         "go/testing/mockserver/semantic.go",
-        "go/testing/mockserver/semantic_pools.go"
+        "go/testing/mockserver/semantic_pools.go",
+        "go/testing/mockserver/states.go"
       ]
     },
     "@molecule/api-model-hosting": {
