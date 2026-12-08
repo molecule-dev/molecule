@@ -4223,12 +4223,14 @@
     ]
   },
   "@molecule/api-entitlements": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/entitlements/registry.go",
       "go/core/entitlements/cache.go",
       "go/core/entitlements/middleware.go",
-      "go/app/entitlements.go"
+      "go/app/entitlements.go",
+      "go/core/entitlements/provider.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -4251,6 +4253,18 @@
         "path": "go/app/user_billing_test.go",
         "case": "TestPostgreSQLUserBillingHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestSQLiteUserBillingHTTP",
+        "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_billing_test.go",
+        "case": "TestPostgreSQLUserBillingHTTP",
+        "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
       }
     ]
   },
@@ -5026,7 +5040,7 @@
     ]
   },
   "@molecule/api-leaderboard": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/leaderboard/leaderboard.go",
       "go/utilities/leaderboard/store.go",
@@ -5048,6 +5062,23 @@
         "path": "go/utilities/leaderboard/leaderboard_test.go",
         "case": "TestPostgreSQLLeaderboardStore",
         "receipt": "go/evidence/local-live-reputation-leaderboard-508dde7d24.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/leaderboard/leaderboard_test.go",
+        "case": "TestSQLiteLeaderboardStore",
+        "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/leaderboard/leaderboard_test.go",
+        "case": "TestPostgreSQLLeaderboardStore",
+        "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/leaderboard/leaderboard_test.go",
+        "case": "TestLeaderboardStoredWindowShape"
       }
     ]
   },
@@ -12021,7 +12052,7 @@
     ]
   },
   "@molecule/api-staging": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/staging/staging.go"
     ],
@@ -12030,6 +12061,12 @@
         "mode": "contract",
         "path": "go/utilities/stagingstate/state_test.go",
         "case": "TestStagingSlugContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestLiveDockerComposeConfig",
+        "receipt": "go/evidence/local-live-staging-ab667ab6f5.json"
       }
     ]
   },
@@ -12057,6 +12094,12 @@
         "path": "go/staging/dockercompose/driver_test.go",
         "case": "TestLiveDockerComposeConfig",
         "receipt": "go/evidence/local-live-staging-compose-016304e4b5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestLiveDockerComposeConfig",
+        "receipt": "go/evidence/local-live-staging-ab667ab6f5.json"
       }
     ]
   },

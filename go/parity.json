@@ -6422,7 +6422,7 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -6444,13 +6444,27 @@
           "path": "go/app/user_billing_test.go",
           "case": "TestPostgreSQLUserBillingHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestSQLiteUserBillingHTTP",
+          "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/user_billing_test.go",
+          "case": "TestPostgreSQLUserBillingHTTP",
+          "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
         }
       ],
       "implementation": [
         "go/core/entitlements/registry.go",
         "go/core/entitlements/cache.go",
         "go/core/entitlements/middleware.go",
-        "go/app/entitlements.go"
+        "go/app/entitlements.go",
+        "go/core/entitlements/provider.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-equity-prices": {
@@ -8039,7 +8053,7 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -8056,6 +8070,23 @@
           "path": "go/utilities/leaderboard/leaderboard_test.go",
           "case": "TestPostgreSQLLeaderboardStore",
           "receipt": "go/evidence/local-live-reputation-leaderboard-508dde7d24.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/leaderboard/leaderboard_test.go",
+          "case": "TestSQLiteLeaderboardStore",
+          "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/leaderboard/leaderboard_test.go",
+          "case": "TestPostgreSQLLeaderboardStore",
+          "receipt": "go/evidence/local-live-entitlements-leaderboard-e197dcb541.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/leaderboard/leaderboard_test.go",
+          "case": "TestLeaderboardStoredWindowShape"
         }
       ],
       "implementation": [
@@ -16727,12 +16758,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/utilities/stagingstate/state_test.go",
           "case": "TestStagingSlugContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-ab667ab6f5.json"
         }
       ],
       "implementation": [
@@ -16763,6 +16800,12 @@
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestLiveDockerComposeConfig",
           "receipt": "go/evidence/local-live-staging-compose-016304e4b5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-ab667ab6f5.json"
         }
       ],
       "implementation": [
