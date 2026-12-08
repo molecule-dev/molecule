@@ -1489,7 +1489,28 @@
         "@molecule/api-ai",
         "@molecule/api-ai-speech"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "llm_speech_sends_audio_and_produces_labelled_segments_without_acoustic_timestamps",
+          "mode": "contract",
+          "path": "rust/crates/speech-llm/tests/speech_llm_contract.rs"
+        },
+        {
+          "case": "llm_speech_refuses_timed_formats_and_handles_keyed_model_failures",
+          "mode": "contract",
+          "path": "rust/crates/speech-llm/tests/speech_llm_contract.rs"
+        },
+        {
+          "case": "gemini_live_llm_speech_transcribes_a_synthetic_recording",
+          "mode": "vendor-live",
+          "path": "rust/crates/speech-llm/tests/speech_llm_contract.rs",
+          "receipt": "rust/evidence/gemini-llm-speech-synthetic-live.json"
+        }
+      ],
+      "implementation": [
+        "rust/crates/speech-llm/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-speech-molecule": {
       "group": "bonds",
