@@ -5,9 +5,11 @@ import logging
 import os
 import re
 from asyncio import Event
-from collections.abc import Iterator, Mapping, Sequence
-from contextlib import suppress
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+from contextlib import aclosing, suppress
+from functools import cached_property
 from random import randrange
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -26,6 +28,7 @@ from molecule_api.ai import (
 )
 from molecule_api.bonds.chat_completions import (
     ChatStream,
+    _count,
     chat_body,
     chat_usage,
     nonstream_chat,
@@ -37,6 +40,12 @@ from molecule_api.bonds.openai_compatible import (
     OpenAICompatible,
     _bounded_body,
     _notify,
+)
+from molecule_api.bonds.openai_responses import (
+    ResponsesStream,
+    nonstream_responses,
+    responses_body,
+    responses_usage,
 )
 from molecule_api.config import parse_config_number
 from molecule_api.secrets import SecretDefinition
@@ -101,6 +110,8 @@ class HostedChatCompletions(OpenAICompatible):
         )
         if not path.startswith("/") or path.startswith("//"):
             raise ValueError("Use an absolute request path for the model provider.")
+        self._base_url = base.rstrip("/")
+        self._timeout_ms = timeout_ms
         self._model_map = dict(model_map or {})
         self._supports_server_tools = supports_server_tools
         super().__init__(
@@ -179,6 +190,49 @@ class AlibabaAI(HostedChatCompletions):
         SecretDefinition("DASHSCOPE_API_KEY", "Alibaba DashScope API key."),
     )
 
+    @cached_property
+    def _native_responses(self) -> "_AlibabaResponses":
+        return _AlibabaResponses(
+            api_key=self._key,
+            endpoint=f"{self._base_url}/v1/responses",
+            default_model=self._model,
+            max_tokens=self._max_tokens,
+            timeout_ms=self._timeout_ms,
+            on_rate_limit=self._on_limit,
+            required_key=self.environments[0],
+            use_responses=True,
+        )
+
+    async def chat(self, params: ChatParams) -> AsyncIterator[ChatEvent]:
+        if params.get("serverTools") and self._supports_server_tools:
+            if _is_alibaba_native_host(self._base_url):
+                model = params.get("model", self._model)
+                events = self._native_responses.chat(
+                    {
+                        **params,
+                        "model": self._model_map.get(model, model),
+                    }
+                )
+            else:
+                logging.getLogger(__name__).warning(
+                    "Alibaba server tools require a Model Studio endpoint."
+                )
+                chat_params = params.copy()
+                chat_params.pop("serverTools")
+                events = super().chat(chat_params)
+        else:
+            events = super().chat(params)
+        async with aclosing(events):
+            async for event in events:
+                yield event
+
+    async def close(self) -> None:
+        try:
+            if "_native_responses" in self.__dict__:
+                await self._native_responses.close()
+        finally:
+            await super().close()
+
     def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
         body = super()._body(params, model, stream)
         if "thinking" in params:
@@ -192,6 +246,101 @@ class AlibabaAI(HostedChatCompletions):
                 enable_thinking=False, chat_template_kwargs={"enable_thinking": False}
             )
         return body
+
+    def _nonstream(
+        self, packet: Mapping[str, object], metadata: ProviderResponseMeta, model: str
+    ) -> Iterator[ChatEvent]:
+        return nonstream_chat(packet, metadata, usage_parser=_alibaba_chat_usage)
+
+    def _stream_state(self, metadata: ProviderResponseMeta, model: str) -> ChatStream:
+        return ChatStream(metadata, usage_parser=_alibaba_chat_usage)
+
+
+def _alibaba_chat_usage(usage: Mapping[str, object]) -> TokenUsage:
+    normalized = chat_usage(usage)
+    details = object_fields(usage.get("prompt_tokens_details"))
+    created = details.get("cache_creation_input_tokens")
+    written = _count(
+        created if type(created) is int else details.get("cache_write_tokens")
+    )
+    if written:
+        normalized["inputTokens"] = max(0, normalized["inputTokens"] - written)
+        normalized["cacheCreationInputTokens"] = written
+    return normalized
+
+
+_ALIBABA_REPLAY_PREFIX = "alibaba-responses-items:v1:"
+_ALIBABA_MODEL_STUDIO_HOSTS = {
+    "dashscope.aliyuncs.com",
+    "cn-hongkong.dashscope.aliyuncs.com",
+    "dashscope-intl.aliyuncs.com",
+    "dashscope-us.aliyuncs.com",
+}
+
+
+def _is_alibaba_native_host(url: str) -> bool:
+    hostname = (urlsplit(url).hostname or "").removesuffix(".")
+    return hostname in _ALIBABA_MODEL_STUDIO_HOSTS or hostname.endswith(
+        ".maas.aliyuncs.com"
+    )
+
+
+def _alibaba_responses_usage(
+    data: Mapping[str, object], counted_searches: int
+) -> TokenUsage:
+    usage = object_fields(data.get("usage"))
+    tools = object_fields(data.get("tool_usage"))
+    search_requests = object_fields(tools.get("web_search")).get("num_requests")
+    if type(search_requests) is not int:
+        legacy_tools = object_fields(usage.get("x_tools"))
+        legacy_count = object_fields(legacy_tools.get("web_search")).get("count")
+        search_requests = (
+            legacy_count if type(legacy_count) is int else counted_searches
+        )
+    return responses_usage(usage, _count(search_requests))
+
+
+class _AlibabaResponses(OpenAICompatible):
+    name = "alibaba"
+
+    def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
+        request = responses_body(
+            params,
+            model,
+            params.get("maxTokens", self._max_tokens),
+            stream=stream,
+            replay_prefix=_ALIBABA_REPLAY_PREFIX,
+        )
+        request.pop("include", None)
+        request.pop("previous_response_id", None)
+        if not stream:
+            request.pop("stream", None)
+        if user := request.pop("safety_identifier", None):
+            request["user"] = user
+        return request
+
+    def _nonstream(
+        self, packet: Mapping[str, object], metadata: ProviderResponseMeta, model: str
+    ) -> Iterator[ChatEvent]:
+        return nonstream_responses(
+            packet,
+            metadata,
+            model,
+            usage=_alibaba_responses_usage,
+            replay_prefix=_ALIBABA_REPLAY_PREFIX,
+            provider_name="Alibaba",
+        )
+
+    def _stream_state(
+        self, metadata: ProviderResponseMeta, model: str
+    ) -> ResponsesStream:
+        return ResponsesStream(
+            metadata,
+            model,
+            usage=_alibaba_responses_usage,
+            replay_prefix=_ALIBABA_REPLAY_PREFIX,
+            provider_name="Alibaba",
+        )
 
 
 class MiniMaxAI(HostedChatCompletions):

@@ -5,6 +5,7 @@ import hmac
 import json
 import re
 from collections.abc import Callable, Sequence
+from dataclasses import dataclass, field
 from typing import Protocol, TypedDict, cast, runtime_checkable
 from urllib.parse import unquote
 
@@ -27,6 +28,16 @@ class CookieParseOptions(TypedDict, total=False):
 @runtime_checkable
 class CookieParserProvider(Protocol):
     def parse(self, header: str) -> Cookies: ...
+
+
+@dataclass(frozen=True)
+class CookieSigningKey:
+    material: bytes = field(repr=False)
+
+
+@runtime_checkable
+class CookieSigningProvider(Protocol):
+    def get_signing_key(self) -> CookieSigningKey | None: ...
 
 
 type CookieParserFactory = Callable[
@@ -130,6 +141,8 @@ class CookieParserMiddleware:
                 state["cookies"], state["signed_cookies"] = self.parser.parse(
                     "; ".join(headers.getlist("cookie"))
                 )
+                if isinstance(self.parser, CookieSigningProvider):
+                    state["cookie_key"] = self.parser.get_signing_key()
         await self.app(scope, receive, send)
 
 

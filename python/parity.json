@@ -501,13 +501,19 @@
       "evidence": [
         {
           "path": "python/tests/test_vendor_ai.py",
-          "case": "DashScope routing, system prompt cache hint, thinking budget and forced-tool compatibility, mapped model identifiers and streamed usage",
+          "case": "DashScope Chat Completions and official-only Responses routing, cache writes, authoritative search counts, thinking, and model-scoped tool replay",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_vendor_ai.py",
+          "case": "Exact TypeScript HTTP request and normalized token accounting comparison in streamed and nonstreamed Chat Completions and Responses calls to a local receiver",
+          "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/vendor_ai.py",
-        "python/src/molecule_api/bonds/openai_compatible.py"
+        "python/src/molecule_api/bonds/openai_compatible.py",
+        "python/src/molecule_api/bonds/openai_responses.py"
       ]
     },
     "@molecule/api-ai-anthropic": {
@@ -3480,12 +3486,12 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
-          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
+          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
+          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-b91bfcef.json",
+          "path": "python/evidence/local-python-suite-eed4e7e4.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -3556,12 +3562,12 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
-          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
+          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
+          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-b91bfcef.json",
+          "path": "python/evidence/local-python-suite-eed4e7e4.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -6657,11 +6663,11 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_hono_backend.py",
-          "case": "Rotating signed JSON cookie parser, canonical HMAC, validation and response serialization compared byte-for-byte with the TypeScript source",
+          "case": "Rotating signed JSON cookie parser, canonical HMAC validation, current signing key in ASGI request state and exact TypeScript parser and response serialization comparisons",
           "mode": "contract"
         }
       ],
@@ -9188,8 +9194,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
-          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
+          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
+          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10085,8 +10091,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
-          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
+          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
+          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10621,8 +10627,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
-          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
+          "path": "python/evidence/browser-e2e-local-eed4e7e4.json",
+          "case": "Local Chromium UI and generated Playwright tests with the eed4e7e4 backend and 9a18ad1b CLI",
           "mode": "browser-e2e"
         }
       ],

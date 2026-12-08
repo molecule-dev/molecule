@@ -1,7 +1,7 @@
 """OpenAI Responses API requests and stream events."""
 
 import json
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 
 from molecule_api.ai import (
     ChatEvent,
@@ -23,17 +23,20 @@ from molecule_api.bonds.chat_completions import (
 
 _REPLAY_PREFIX = "openai-responses-items:v1:"
 _REPLAY_ITEMS = ("reasoning", "web_search_call")
+type ResponseUsage = Callable[[Mapping[str, object], int], TokenUsage]
 
 
-def _replayed(signature: str | None, model: str) -> list[Mapping[str, object]]:
+def _replayed(
+    signature: str | None, model: str, replay_prefix: str
+) -> list[Mapping[str, object]]:
     if (
         not signature
-        or not signature.startswith(_REPLAY_PREFIX)
+        or not signature.startswith(replay_prefix)
         or len(signature) > 1_000_000
     ):
         return []
     try:
-        envelope = object_fields(json.loads(signature[len(_REPLAY_PREFIX) :]))
+        envelope = object_fields(json.loads(signature[len(replay_prefix) :]))
     except (ValueError, RecursionError):
         return []
     same_model = envelope.get("model") == model
@@ -46,15 +49,13 @@ def _replayed(signature: str | None, model: str) -> list[Mapping[str, object]]:
 
 
 def responses_input(
-    messages: Sequence[ChatMessage], model: str
+    messages: Sequence[ChatMessage], model: str, replay_prefix: str = _REPLAY_PREFIX
 ) -> list[Mapping[str, object]]:
     output: list[Mapping[str, object]] = []
     for message in messages:
         role, content = message["role"], message["content"]
-        if isinstance(content, str) or role == "system":
-            output.append(
-                {"role": role, "content": content if isinstance(content, str) else ""}
-            )
+        if isinstance(content, str):
+            output.append({"role": role, "content": content})
             continue
         parts: list[dict[str, object]] = []
         text_type = "output_text" if role == "assistant" else "input_text"
@@ -64,7 +65,9 @@ def responses_input(
                 parts = []
             match item["type"]:
                 case "tool_use":
-                    output.extend(_replayed(item.get("signature"), model))
+                    output.extend(
+                        _replayed(item.get("signature"), model, replay_prefix)
+                    )
                     output.append(
                         {
                             "type": "function_call",
@@ -103,7 +106,12 @@ def responses_input(
 
 
 def responses_body(
-    params: ChatParams, model: str, max_tokens: int, *, stream: bool
+    params: ChatParams,
+    model: str,
+    max_tokens: int,
+    *,
+    stream: bool,
+    replay_prefix: str = _REPLAY_PREFIX,
 ) -> dict[str, object]:
     body = dict(params.get("extraBody", {}))
     for key in (
@@ -117,7 +125,7 @@ def responses_body(
         body.pop(key, None)
     body.update(
         model=model,
-        input=responses_input(params["messages"], model),
+        input=responses_input(params["messages"], model, replay_prefix),
         max_output_tokens=max_tokens,
         stream=stream,
         store=False,
@@ -177,8 +185,9 @@ def responses_usage(value: Mapping[str, object], searches: int = 0) -> TokenUsag
 
 
 class _Replay:
-    def __init__(self, model: str) -> None:
+    def __init__(self, model: str, prefix: str) -> None:
         self._model = model
+        self._prefix = prefix
         self._items: list[Mapping[str, object]] = []
 
     def add(self, item: Mapping[str, object]) -> None:
@@ -193,23 +202,33 @@ class _Replay:
             "input": tool_input(item.get("arguments")),
         }
         if self._items:
-            call["signature"] = _REPLAY_PREFIX + _json(
+            call["signature"] = self._prefix + _json(
                 {"model": self._model, "items": self._items}
             )
             self._items.clear()
         return call
 
 
+def _default_response_usage(data: Mapping[str, object], searches: int) -> TokenUsage:
+    return responses_usage(object_fields(data.get("usage")), searches)
+
+
 def nonstream_responses(
-    data: Mapping[str, object], metadata: ProviderResponseMeta, model: str
+    data: Mapping[str, object],
+    metadata: ProviderResponseMeta,
+    model: str,
+    *,
+    usage: ResponseUsage = _default_response_usage,
+    replay_prefix: str = _REPLAY_PREFIX,
+    provider_name: str = "OpenAI",
 ) -> Iterator[ChatEvent]:
     update_meta(metadata, data)
-    replay = _Replay(model)
+    replay = _Replay(model, replay_prefix)
     searches = 0
     if data.get("status") == "failed" or data.get("error"):
         yield {
             "type": "error",
-            "message": "OpenAI returned a failed response.",
+            "message": f"{provider_name} returned a failed response.",
             "errorKey": "ai.error.apiError",
         }
         return
@@ -225,18 +244,37 @@ def nonstream_responses(
                     yield {"type": "text", "content": text}
         elif kind == "function_call":
             yield replay.tool(item)
+        elif kind == "reasoning":
+            for part in objects(item.get("summary")):
+                text = part.get("text")
+                if (
+                    part.get("type") == "summary_text"
+                    and isinstance(text, str)
+                    and text
+                ):
+                    yield {"type": "thinking", "content": text}
     yield {
         "type": "done",
-        "usage": responses_usage(object_fields(data.get("usage")), searches),
+        "usage": usage(data, searches),
         "provider": metadata.copy(),
     }
 
 
 class ResponsesStream:
-    def __init__(self, metadata: ProviderResponseMeta, model: str) -> None:
+    def __init__(
+        self,
+        metadata: ProviderResponseMeta,
+        model: str,
+        *,
+        usage: ResponseUsage = _default_response_usage,
+        replay_prefix: str = _REPLAY_PREFIX,
+        provider_name: str = "OpenAI",
+    ) -> None:
         self._metadata = metadata
-        self._usage = responses_usage({})
-        self._replay = _Replay(model)
+        self._parse_usage = usage
+        self._usage = usage({}, 0)
+        self._replay = _Replay(model, replay_prefix)
+        self._provider_name = provider_name
         self._tools: dict[str, str] = {}
         self._searches: set[str] = set()
         self.complete = False
@@ -247,17 +285,20 @@ class ResponsesStream:
         item = object_fields(packet.get("item"))
         kind = packet.get("type")
         output_id = str(item.get("id") or packet.get("output_index") or "")
-        if kind == "response.output_text.delta":
+        if kind in ("response.output_text.delta", "response.reasoning_text.delta"):
             delta = packet.get("delta")
             if isinstance(delta, str) and delta:
-                yield {"type": "text", "content": delta}
+                event_type = (
+                    "text" if kind == "response.output_text.delta" else "thinking"
+                )
+                yield {"type": event_type, "content": delta}
         elif kind in ("response.output_item.added", "response.output_item.done"):
             item_type = item.get("type")
             if item_type == "web_search_call" and output_id not in self._searches:
                 self._searches.add(output_id)
                 yield {
                     "type": "usage",
-                    "usage": responses_usage({}, len(self._searches)),
+                    "usage": self._parse_usage({}, len(self._searches)),
                 }
             if kind == "response.output_item.done":
                 if item_type == "function_call":
@@ -289,14 +330,14 @@ class ResponsesStream:
                 item.get("type") == "web_search_call"
                 for item in objects(envelope.get("output"))
             )
-            self._usage = responses_usage(
-                object_fields(envelope.get("usage")), max(searches, len(self._searches))
+            self._usage = self._parse_usage(
+                envelope, max(searches, len(self._searches))
             )
             self.complete = True
         elif kind in ("response.failed", "error"):
             yield {
                 "type": "error",
-                "message": "OpenAI reported a streaming error.",
+                "message": f"{self._provider_name} reported a streaming error.",
                 "errorKey": "ai.error.apiError",
             }
 

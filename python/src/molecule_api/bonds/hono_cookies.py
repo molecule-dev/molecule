@@ -4,7 +4,7 @@ import hmac
 import os
 import re
 from collections.abc import Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from email.utils import format_datetime
 from math import floor
@@ -14,6 +14,7 @@ from molecule_api.cookie_parser import (
     CookieParseOptions,
     CookieParser,
     CookieSecrets,
+    CookieSigningKey,
     _decode,
     cookie_mac,
 )
@@ -51,16 +52,15 @@ class HonoCookieParser(CookieParser):
     def from_environment(cls) -> "HonoCookieParser":
         return cls(os.getenv("SESSION_SECRET"))
 
+    def get_signing_key(self) -> CookieSigningKey | None:
+        """Use the current key to sign new cookies while accepting historical keys."""
+        return CookieSigningKey(self._keys[0]) if self._keys else None
+
 
 def create_hono_cookie_parser(
     secret: CookieSecrets, options: CookieParseOptions
 ) -> HonoCookieParser:
     return HonoCookieParser(secret, **options)
-
-
-@dataclass(frozen=True)
-class CookieSigningKey:
-    material: bytes = field(repr=False)
 
 
 async def import_cookie_key(secret: str) -> CookieSigningKey:

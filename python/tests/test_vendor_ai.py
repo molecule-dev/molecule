@@ -2,15 +2,18 @@
 
 import json
 import os
-from asyncio import Event, get_running_loop
+import shutil
+import subprocess
+from asyncio import Event, get_running_loop, to_thread
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from threading import Thread
 from time import sleep
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bonds.vendor_ai import (
     AlibabaAI,
     DeepSeekAI,
@@ -35,6 +38,9 @@ def vendor_receiver():
             calls.append(
                 (self.path, self.headers.get("Authorization") == f"Bearer {key}", body)
             )
+            if self.path.endswith("/v1/responses"):
+                self.model_studio_response(body)
+                return
             usage = {
                 "prompt_tokens": 10,
                 "completion_tokens": 4,
@@ -44,6 +50,8 @@ def vendor_receiver():
                 usage.update(prompt_cache_hit_tokens=0, prompt_cache_miss_tokens=10)
                 usage["server_tool_use"] = {"tool_search": 2}
             scenario = body.get("fixture")
+            if scenario == "alibaba-explicit-cache":
+                usage["prompt_tokens_details"].update(body["fixtureUsage"])
             status = body.get("fixtureStatus")
             if scenario == "credit-and-load" and len(calls) <= 3:
                 status = (402, 503, 402)[len(calls) - 1]
@@ -139,6 +147,58 @@ def vendor_receiver():
                         "usage": usage,
                     }
                 )
+                media = "application/json"
+            self.send_response(200)
+            self.send_header("Content-Type", media)
+            self.end_headers()
+            self.wfile.write(body.encode())
+
+        def model_studio_response(self, request):
+            reasoning = {
+                "id": "reasoning-1",
+                "type": "reasoning",
+                "summary": [{"type": "summary_text", "text": "Fixture reasoning"}],
+            }
+            search = {"id": "search-1", "type": "web_search_call"}
+            function = {
+                "id": "tool-1",
+                "type": "function_call",
+                "call_id": "fixture-call",
+                "name": "lookup",
+                "arguments": '{"query":"fixture"}',
+            }
+            response = {
+                "id": "response-fixture",
+                "status": "completed",
+                "output": [reasoning, search, function],
+                "usage": {
+                    "input_tokens": 12,
+                    "input_tokens_details": {
+                        "cached_tokens": 2,
+                        "cache_write_tokens": 3,
+                    },
+                    "output_tokens": 4,
+                    "x_tools": {"web_search": {"count": 99}},
+                },
+                "tool_usage": {"web_search": {"num_requests": 2}},
+            }
+            if request.get("stream"):
+                frames = [
+                    {
+                        "type": "response.reasoning_text.delta",
+                        "delta": "Fixture reasoning",
+                    },
+                    {"type": "response.output_item.done", "item": reasoning},
+                    {"type": "response.output_item.added", "item": search},
+                    {"type": "response.output_item.done", "item": search},
+                    {"type": "response.output_item.added", "item": function},
+                    {"type": "response.output_item.done", "item": function},
+                    {"type": "response.completed", "response": response},
+                ]
+                body = "".join(f"data:{json.dumps(frame)}\n\n" for frame in frames)
+                media = "text/event-stream"
+            else:
+                body = json.dumps(response)
                 media = "application/json"
             self.send_response(200)
             self.send_header("Content-Type", media)
@@ -253,6 +313,8 @@ async def test_vendor_chat_stream_and_native_fields(
             assert request["messages"][0]["content"][0]["cache_control"] == {
                 "type": "ephemeral"
             }
+        if factory is AlibabaAI:
+            assert len(request["tools"]) == 1
         if factory in (DeepSeekAI, MoonshotAI):
             assert request["messages"][1]["reasoning_content"] == "Recorded context"
         if factory is DeepSeekAI:
@@ -281,6 +343,225 @@ async def test_vendor_chat_stream_and_native_fields(
         assert events[-1]["provider"]["responseId"] == "vendor-reply"
     finally:
         await provider.close()
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize(
+    ("details", "written"),
+    [
+        ({"cache_creation_input_tokens": 3, "cache_write_tokens": 3}, 3),
+        ({"cache_write_tokens": 4}, 4),
+        ({"cache_creation_input_tokens": 0, "cache_write_tokens": 4}, 0),
+        ({"cache_creation_input_tokens": 20}, 20),
+    ],
+)
+async def test_alibaba_explicit_cache_is_metered_once(
+    vendor_receiver, stream, details, written
+):
+    origin, key, _ = vendor_receiver
+    provider = AlibabaAI(api_key=key, base_url=origin)
+    try:
+        events = [
+            event
+            async for event in provider.chat(
+                {
+                    "stream": stream,
+                    "messages": [{"role": "user", "content": "Fixture"}],
+                    "extraBody": {
+                        "fixture": "alibaba-explicit-cache",
+                        "fixtureUsage": details,
+                    },
+                }
+            )
+        ]
+        usage = events[-1]["usage"]
+        assert usage["inputTokens"] == max(0, 8 - written)
+        assert usage["outputTokens"] == 4 and usage["cacheReadInputTokens"] == 2
+        assert usage.get("cacheCreationInputTokens", 0) == written
+    finally:
+        await provider.close()
+
+
+@pytest.mark.parametrize("stream", [True, False])
+async def test_alibaba_model_studio_tools_use_responses_and_replay(
+    vendor_receiver, monkeypatch, stream
+):
+    origin, key, calls = vendor_receiver
+    monkeypatch.setattr(
+        "molecule_api.bonds.vendor_ai._is_alibaba_native_host", lambda _: True
+    )
+    provider = AlibabaAI(
+        api_key=key, base_url=origin, model_map={"canonical": "remote"}
+    )
+    params = {
+        "stream": stream,
+        "model": "canonical",
+        "endUserId": "fixture-identity",
+        "system": "Fixture instructions",
+        "messages": [{"role": "user", "content": "Use search and lookup."}],
+        "serverTools": [{"type": "web_search", "name": "search"}],
+        "tools": [
+            {
+                "name": "lookup",
+                "description": "Fixture",
+                "parameters": {},
+                "execute": _noop,
+            }
+        ],
+        "toolChoice": {"type": "tool", "name": "lookup"},
+    }
+    try:
+        answer = [event async for event in provider.chat(params)]
+        path, authenticated, request = calls[-1]
+        assert path == "/v1/responses" and authenticated
+        assert request["model"] == "remote" and request["user"] == "fixture-identity"
+        assert (
+            request["instructions"] == "Fixture instructions"
+            and request["store"] is False
+        )
+        assert request["tools"][-1] == {"type": "web_search"}
+        assert request["tool_choice"] == {"type": "function", "name": "lookup"}
+        assert ("stream" in request) is stream
+        assert "include" not in request and "previous_response_id" not in request
+        assert {"type": "thinking", "content": "Fixture reasoning"} in answer
+        assert answer[-1]["usage"] == {
+            "inputTokens": 7,
+            "outputTokens": 4,
+            "cacheReadInputTokens": 2,
+            "cacheCreationInputTokens": 3,
+            "webSearchRequests": 2,
+        }
+        call = next(event for event in answer if event["type"] == "tool_use")
+        assert call["signature"].startswith("alibaba-responses-items:v1:")
+        for model, expected in (
+            ("canonical", ["reasoning", "web_search_call"]),
+            ("other", ["web_search_call"]),
+        ):
+            followup = {
+                **params,
+                "model": model,
+                "messages": [
+                    {"role": "assistant", "content": [call]},
+                    {
+                        "role": "user",
+                        "content": [
+                            {
+                                "type": "tool_result",
+                                "tool_use_id": call["id"],
+                                "content": "Found",
+                            },
+                        ],
+                    },
+                ],
+            }
+            assert [event async for event in provider.chat(followup)][-1][
+                "type"
+            ] == "done"
+            assert [item["type"] for item in calls[-1][2]["input"]] == [
+                *expected,
+                "function_call",
+                "function_call_output",
+            ]
+    finally:
+        await provider.close()
+
+
+def test_alibaba_native_hosts_reject_lookalike_domains():
+    from molecule_api.bonds.vendor_ai import _is_alibaba_native_host
+
+    assert _is_alibaba_native_host("https://dashscope-us.aliyuncs.com./compatible-mode")
+    assert _is_alibaba_native_host(
+        "https://workspace.us.maas.aliyuncs.com/compatible-mode"
+    )
+    assert not _is_alibaba_native_host("https://dashscope-us.aliyuncs.com.invalid")
+    assert not _is_alibaba_native_host("http://127.0.0.1:8080/service")
+
+
+async def test_alibaba_wire_and_metering_match_the_typescript_source(
+    vendor_receiver, monkeypatch
+):
+    oracle = os.getenv("MOLECULE_TEST_ALIBABA_JS_DIR")
+    if not oracle:
+        pytest.skip("Pinned Alibaba TypeScript dependencies are unavailable")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/ai/alibaba/src"
+    origin, key, calls = vendor_receiver
+    monkeypatch.setattr(
+        "molecule_api.bonds.vendor_ai._is_alibaba_native_host", lambda _: True
+    )
+    provider = AlibabaAI(api_key=key, base_url=origin)
+    scenarios = [
+        {
+            "stream": stream,
+            "messages": [{"role": "user", "content": "Fixture"}],
+            **(
+                {"serverTools": [{"type": "web_search", "name": "search"}]}
+                if responses
+                else {
+                    "extraBody": {
+                        "fixture": "alibaba-explicit-cache",
+                        "fixtureUsage": {
+                            "cache_creation_input_tokens": 3,
+                            "cache_write_tokens": 3,
+                        },
+                    }
+                }
+            ),
+        }
+        for responses in (False, True)
+        for stream in (False, True)
+    ]
+    try:
+        local = [
+            [event async for event in provider.chat(params)][-1]["usage"]
+            for params in scenarios
+        ]
+    finally:
+        await provider.close()
+    local_requests = list(calls)
+    calls.clear()
+    with TemporaryDirectory(dir=oracle) as temporary:
+        target = Path(temporary)
+        for name in ("provider", "responses", "secrets", "utilities"):
+            shutil.copyfile(source / f"{name}.ts", target / f"{name}.ts")
+        result = await to_thread(
+            subprocess.run,
+            [
+                "node",
+                "--experimental-transform-types",
+                "--input-type=module",
+                "-e",
+                """
+                import { readFileSync } from 'node:fs';
+                import { registerHooks } from 'node:module';
+                import { pathToFileURL } from 'node:url';
+                const { origin, apiKey, scenarios } = JSON.parse(readFileSync(0, 'utf8'));
+                registerHooks({ resolve(specifier, context, next) {
+                  return next(specifier.startsWith('./') && specifier.endsWith('.js') &&
+                    context.parentURL?.startsWith(pathToFileURL(process.cwd() + '/').href)
+                    ? specifier.slice(0, -3) + '.ts' : specifier, context);
+                }});
+                const { createProvider } = await import(pathToFileURL(process.cwd() + '/provider.ts'));
+                const nativeFetch = globalThis.fetch;
+                globalThis.fetch = (url, config) => nativeFetch(origin + new URL(url).pathname, config);
+                const provider = createProvider({ apiKey, baseUrl: 'https://dashscope-us.aliyuncs.com' });
+                const result = [];
+                for (const params of scenarios) {
+                  for await (const event of provider.chat(params)) {
+                    if (event.type === 'done') result.push(event.usage);
+                  }
+                }
+                console.log(JSON.stringify(result));
+                """,
+            ],
+            cwd=target,
+            input=json.dumps({"origin": origin, "apiKey": key, "scenarios": scenarios}),
+            check=True,
+            capture_output=True,
+            timeout=20,
+            text=True,
+        )
+    assert local == json.loads(result.stdout.splitlines()[-1])
+    assert local_requests == calls
 
 
 async def test_vendor_non_reasoning_and_key_requirements(vendor_receiver, monkeypatch):

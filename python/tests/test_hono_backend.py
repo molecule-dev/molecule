@@ -3,15 +3,16 @@
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 from datetime import UTC, datetime
 from pathlib import Path
-from tempfile import NamedTemporaryFile
+from tempfile import TemporaryDirectory
 from uuid import uuid4
 
 import httpx
 import pytest
-from fastapi import APIRouter, FastAPI, Request
+from fastapi import APIRouter, FastAPI, Request, Response
 from molecule_api.body_parser import JsonParserOptions
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import HonoBodyParser
@@ -23,6 +24,7 @@ from molecule_api.bonds.hono_cookies import (
     serialize_cookie,
     verify_cookie,
 )
+from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import CorsOptions
 from molecule_api.database import DataStore
 from molecule_api.hono_project import create_hono_server, setup_default_hono_bonds
@@ -162,19 +164,57 @@ async def test_hono_cookie_round_trip_and_rejection():
     assert not await verify_cookie(value + "x", signature, key)
     with pytest.raises(ValueError, match="name"):
         await serialize_cookie("fixture\r\n", "value", CookieOptions())
+    expired = await serialize_cookie("fixture", "value", CookieOptions(max_age=-1))
+    assert "; Max-Age=-1; Path=/; Expires=" in expired
+
+
+async def test_hono_requests_can_sign_responses_with_the_current_key():
+    current, previous = uuid4().hex, uuid4().hex
+    bonds = setup_default_hono_bonds({"JWT_HMAC_SECRET": uuid4().hex})
+    CookieParsers(bonds).set_cookie_parser(HonoCookieParser([current, previous]))
+
+    def mount(router: APIRouter) -> None:
+        @router.get("/cookies")
+        async def cookies(request: Request) -> Response:
+            assert request.state.signed_cookies == {"prior": "fixture"}
+            header = await serialize_cookie(
+                "current",
+                "fixture",
+                CookieOptions(signed=True),
+                request.state.cookie_key,
+            )
+            return Response(headers={"Set-Cookie": header})
+
+    previous_header = await serialize_cookie(
+        "prior",
+        "fixture",
+        CookieOptions(signed=True),
+        await import_cookie_key(previous),
+    )
+    app = await create_hono_server(bonds, mount=mount)
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://fixture.test"
+    ) as client:
+        response = await client.get(
+            "/api/cookies", headers={"cookie": previous_header.split(";", 1)[0]}
+        )
+    header = response.headers["set-cookie"].split(";", 1)[0]
+    assert HonoCookieParser(current).parse(header)[1] == {"current": "fixture"}
+    assert HonoCookieParser(previous).parse(header)[1] == {"current": False}
 
 
 async def test_hono_cookie_serialization_matches_the_typescript_bond():
     oracle = os.getenv("MOLECULE_TEST_SCRYPT_JS_DIR")
     if not oracle:
         pytest.skip("The pinned TypeScript cookie dependency is unavailable")
-    source = ROOT / "packages/api/bonds/middleware/cookie-parser-hono/src/serialize.ts"
+    source = ROOT / "packages/api/bonds/middleware/cookie-parser-hono/src"
     secret = uuid4().hex
     value = "café /! fixture"
     key = await import_cookie_key(secret)
-    with NamedTemporaryFile(dir=oracle, suffix=".ts") as ts_file:
-        ts_file.write(source.read_bytes())
-        ts_file.flush()
+    with TemporaryDirectory(dir=oracle) as temporary:
+        target = Path(temporary)
+        for name in ("provider", "serialize"):
+            shutil.copyfile(source / f"{name}.ts", target / f"{name}.ts")
         result = await asyncio.to_thread(
             subprocess.run,
             [
@@ -183,19 +223,30 @@ async def test_hono_cookie_serialization_matches_the_typescript_bond():
                 "-e",
                 """
                 import {readFileSync} from 'node:fs';
+                import {registerHooks} from 'node:module';
                 import {pathToFileURL} from 'node:url';
+                registerHooks({resolve(specifier, context, next) {
+                  return next(specifier === './serialize.js' ? './serialize.ts' : specifier, context);
+                }});
                 const {importCookieKey, serializeCookie} =
-                  await import(pathToFileURL(process.argv[1]).href);
+                  await import(pathToFileURL(process.cwd() + '/serialize.ts').href);
+                const {cookieParserFactory} =
+                  await import(pathToFileURL(process.cwd() + '/provider.ts').href);
                 const {secret, value} = JSON.parse(readFileSync(0, 'utf8'));
                 const key = await importCookieKey(secret);
                 const options = {signed: true, path: '/api', domain: 'fixture.test',
                   secure: true, httpOnly: true, partitioned: true, priority: 'high',
                   sameSite: 'lax', expires: new Date('2030-01-01T00:00:00Z')};
-                console.log(await serializeCookie('fixture-id', value, options, key));
+                const header = await serializeCookie('fixture-id', value, options, key);
+                const cookie = header.split(';')[0];
+                const wire = 'quote="fixture"; malformed=%AA; ' + cookie + '; fixture-id=alternate';
+                const request = {headers: {cookie: wire}};
+                await cookieParserFactory([secret, 'unused'])(request, undefined, () => {});
+                const again = await serializeCookie('fixture-id', value, options, request.cookieKey);
+                console.log(JSON.stringify({header, wire, again, plain: request.cookies, signed: request.signedCookies}));
                 """,
-                ts_file.name,
             ],
-            cwd=oracle,
+            cwd=target,
             input=json.dumps({"secret": secret, "value": value}),
             check=True,
             capture_output=True,
@@ -213,7 +264,11 @@ async def test_hono_cookie_serialization_matches_the_typescript_bond():
         same_site="lax",
         expires=datetime(2030, 1, 1, tzinfo=UTC),
     )
+    compared = json.loads(result.stdout)
     assert (
         await serialize_cookie("fixture-id", value, options, key)
-        == result.stdout.strip()
+        == compared["header"]
+        == compared["again"]
     )
+    plain, signed = HonoCookieParser([secret, "unused"]).parse(compared["wire"])
+    assert plain == compared["plain"] and signed == compared["signed"]
