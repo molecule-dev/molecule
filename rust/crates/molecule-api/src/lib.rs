@@ -66,6 +66,7 @@ pub mod process_lifecycle;
 pub mod project_archive;
 pub mod push;
 pub mod queue;
+pub mod rag;
 pub mod rate_limit;
 pub mod reporting;
 pub mod resource;

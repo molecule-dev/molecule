@@ -6,28 +6,13 @@ use std::num::NonZeroUsize;
 use molecule_api::bond::{MissingBond, Registry};
 use molecule_api::embeddings::{EMBEDDINGS, Options};
 use molecule_api::http::HttpError;
+pub use molecule_api::rag::{Document, Indexed as IndexResult, Source as SearchHit};
 use molecule_api::vector::{Collection, Filter, Metric, Query, Record, VECTOR_STORE, VectorError};
-use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct Document {
-    pub id: String,
-    pub text: String,
-    #[serde(default, skip_serializing_if = "Map::is_empty")]
-    pub metadata: Map<String, Value>,
-}
 
 pub struct IndexDocuments {
     pub collection: String,
     pub documents: Vec<Document>,
     pub model: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize)]
-pub struct IndexResult {
-    pub indexed: usize,
-    pub dimension: usize,
 }
 
 pub struct SearchParams {
@@ -37,16 +22,6 @@ pub struct SearchParams {
     pub filter: Vec<Filter>,
     pub min_score: Option<f64>,
     pub model: Option<String>,
-}
-
-#[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct SearchHit {
-    pub id: String,
-    pub score: f64,
-    #[serde(default, skip_serializing_if = "Map::is_empty")]
-    pub metadata: Map<String, Value>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub content: Option<String>,
 }
 
 #[derive(Debug)]

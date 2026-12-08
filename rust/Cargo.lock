@@ -3577,6 +3577,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-rag-llm"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "molecule-api",
+ "molecule-api-utilities",
+ "molecule-api-vector",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "molecule-api-ai-speech-elevenlabs"
 version = "0.1.0"
 dependencies = [

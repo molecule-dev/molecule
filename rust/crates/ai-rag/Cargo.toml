@@ -1,0 +1,22 @@
+[package]
+name = "molecule-api-ai-rag-llm"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+futures-util.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-utilities = { path = "../utilities", version = "=0.1.0" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+
+[dev-dependencies]
+molecule-api-vector = { path = "../vector", version = "=0.1.0" }
+tokio-util.workspace = true
+
+[lints]
+workspace = true

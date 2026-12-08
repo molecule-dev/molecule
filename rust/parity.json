@@ -1273,7 +1273,17 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "rag_named_registry_and_grounded_generation_use_only_ranked_documents",
+          "mode": "contract",
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/rag.rs"
+      ]
     },
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
@@ -1285,7 +1295,18 @@
         "@molecule/api-i18n",
         "@molecule/api-semantic-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "rag_named_registry_and_grounded_generation_use_only_ranked_documents",
+          "mode": "contract",
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-rag/src/lib.rs",
+        "rust/crates/ai-rag/src/generation.rs"
+      ]
     },
     "@molecule/api-ai-rag-qa": {
       "group": "ai",
@@ -1299,7 +1320,23 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "rag_chunks_respect_overlap_paragraphs_and_unicode_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+        },
+        {
+          "case": "rag_qa_indexes_document_chunks_retrieves_ranking_and_declines_after_delete",
+          "mode": "contract",
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-rag/src/qa.rs",
+        "rust/crates/ai-rag/src/generation.rs"
+      ]
     },
     "@molecule/api-ai-speech": {
       "group": "core",
