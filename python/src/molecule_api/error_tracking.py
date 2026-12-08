@@ -4,6 +4,8 @@ import logging
 from collections.abc import Mapping, Sequence
 from typing import Literal, Protocol, TypedDict, runtime_checkable
 
+from starlette.types import ASGIApp
+
 from molecule_api.bond import BondRegistry
 
 BOND_TYPE = "error-tracking"
@@ -43,6 +45,11 @@ class ErrorTrackingProvider(Protocol):
         level: ErrorLevel = "info",
         context: ErrorContext | None = None,
     ) -> str | None: ...
+
+
+@runtime_checkable
+class ErrorTrackingMiddlewareProvider(Protocol):
+    def wrap(self, app: ASGIApp) -> ASGIApp: ...
 
 
 class ErrorTracking:

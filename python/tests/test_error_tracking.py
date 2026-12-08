@@ -1,14 +1,17 @@
 """Verify optional error tracking and the Sentry envelope wire contract."""
 
 import asyncio
+import gzip
 import json
 import os
 from dataclasses import dataclass, field
 from io import StringIO
 from uuid import UUID, uuid4
+from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
+from fastapi import Response
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.console_error_tracking import ConsoleErrorTracking
@@ -131,16 +134,36 @@ async def sentry_stub(monkeypatch):
         try:
             lines = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             method, path, _ = lines[0].split(" ", 2)
-            headers = dict(line.split(": ", 1) for line in lines[1:] if line)
-            payload = await reader.readexactly(int(headers["Content-Length"]))
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in lines[1:] if line)
+            }
+            if "content-length" in headers:
+                payload = await reader.readexactly(int(headers["content-length"]))
+            else:
+                chunks = []
+                while size := int((await reader.readline()).strip(), 16):
+                    chunks.append(await reader.readexactly(size))
+                    await reader.readexactly(2)
+                payload = b"".join(chunks)
+            if headers.get("content-encoding") == "gzip":
+                payload = gzip.decompress(payload)
             envelope, item, event = payload.splitlines()
+            target = urlsplit(path)
+            parsed_envelope = json.loads(envelope)
+            dsn = parsed_envelope.pop("dsn", "")
+            authenticated = (
+                f"sentry_key={token}" in headers.get("x-sentry-auth", "")
+                or parse_qs(target.query).get("sentry_key") == [token]
+                or urlsplit(dsn).username == token
+            )
             events.put_nowait(
                 (
                     method,
-                    path,
-                    f"sentry_key={token}" in headers["X-Sentry-Auth"],
-                    headers["Content-Type"],
-                    json.loads(envelope),
+                    target.path,
+                    authenticated,
+                    headers.get("content-type", "application/x-sentry-envelope"),
+                    parsed_envelope,
                     json.loads(item),
                     json.loads(event),
                     len(event),
@@ -246,6 +269,61 @@ async def test_sentry_unconfigured_and_bounded_flush(sentry_stub):
     assert first["event_id"] == second["event_id"]
 
 
+async def test_sentry_traces_link_events_and_keep_route_values_private(
+    sentry_stub, monkeypatch
+):
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+    provider = SentryErrorTracking(sentry_stub.dsn)
+    app = from_environment(
+        SQLitePool(":memory:"), [], providers={"error-tracking": provider}
+    )
+    tracker = ErrorTracking(app.state.bonds)
+
+    @app.get("/trace/{item}")
+    async def trace_route(item: str):
+        tracker.capture_message("A known operation")
+        return Response(status_code=201)
+
+    trace_id, span = "1" * 32, "2" * 16
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
+        first = await client.get(
+            f"/trace/{sentry_stub.token}?access_token={sentry_stub.token}",
+            headers={"sentry-trace": f"{trace_id}-{span}-1"},
+        )
+        assert first.status_code == 201
+        assert (
+            await client.get(
+                "/trace/unsampled", headers={"sentry-trace": f"{trace_id}-{span}-0"}
+            )
+        ).status_code == 201
+        assert await tracker.flush()
+
+    first_event, transaction, second_event = [
+        sentry_stub.events.get_nowait() for _ in range(3)
+    ]
+    assert sentry_stub.events.empty()
+    assert [item[-3]["type"] for item in (first_event, transaction, second_event)] == [
+        "event",
+        "transaction",
+        "event",
+    ]
+    assert "contexts" not in second_event[-2]
+    event_trace = first_event[-2]["contexts"]["trace"]
+    recorded = transaction[-2]
+    assert recorded["contexts"]["trace"] == {**event_trace, "status": "ok"}
+    assert event_trace["trace_id"] == trace_id and event_trace["parent_span_id"] == span
+    assert recorded["transaction"] == "GET /trace/{item}"
+    assert recorded["start_timestamp"] <= recorded["timestamp"]
+    assert recorded["tags"] == {"http.status_code": "201"}
+    if sentry_stub.token in json.dumps(recorded):
+        raise AssertionError("Sentry tracing exposed a request credential")
+
+
 async def test_sentry_live_when_configured():
     if not os.getenv("SENTRY_DSN"):
         pytest.skip("SENTRY_DSN is required for live Sentry verification")
@@ -257,3 +335,84 @@ async def test_sentry_live_when_configured():
         assert await provider.flush(5000)
     finally:
         await provider.close()
+
+
+async def test_sentry_events_and_transactions_match_original_sdk(
+    sentry_stub, monkeypatch, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_SENTRY_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Sentry Node SDK fixture is required")
+    original = await run_original_provider(
+        "bonds/error-tracking/sentry",
+        """
+        process.env.SENTRY_ENVIRONMENT = 'parity';
+        process.env.SENTRY_DSN = data.dsn;
+        process.env.SENTRY_TRACES_SAMPLE_RATE = '1';
+        const Sentry = await import('@sentry/node');
+        provider.provider.setUser({id:'fixture-user'});
+        let eventId;
+        Sentry.startSpan({name:'GET /trace/{item}',op:'http.server',forceTransaction:true}, () => {
+          eventId = provider.provider.captureMessage('Fixture operation','warning',{tags:{source:'route'}});
+        });
+        const flushed = await provider.provider.flush(5000);
+        await Sentry.close(300);
+        console.log(JSON.stringify({flushed,eventId}));
+        """,
+        {"dsn": sentry_stub.dsn},
+        fixtures=(fixture,),
+    )
+    assert original["flushed"] and len(original["eventId"]) == 32
+
+    def captured():
+        packets = [sentry_stub.events.get_nowait() for _ in range(2)]
+        result = {}
+        for method, path, authenticated, _, _, item, event, _ in packets:
+            assert (method, path, authenticated) == (
+                "POST",
+                "/sentry/api/42/envelope/",
+                True,
+            )
+            result[item["type"]] = event
+        assert set(result) == {"event", "transaction"}
+        return result
+
+    reference = captured()
+    monkeypatch.setenv("SENTRY_TRACES_SAMPLE_RATE", "1")
+    provider = SentryErrorTracking(sentry_stub.dsn)
+    app = from_environment(
+        SQLitePool(":memory:"), [], providers={"error-tracking": provider}
+    )
+    tracker = ErrorTracking(app.state.bonds)
+
+    @app.get("/trace/{item}")
+    async def capture(item: str):
+        tracker.set_user({"id": "fixture-user"})
+        tracker.capture_message(
+            "Fixture operation", "warning", {"tags": {"source": "route"}}
+        )
+        return {"ok": True}
+
+    async with (
+        app.router.lifespan_context(app),
+        httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://test"
+        ) as client,
+    ):
+        assert (await client.get("/trace/matched")).status_code == 200
+        assert await tracker.flush()
+    native = captured()
+    assert sentry_stub.events.empty()
+    for events in (reference, native):
+        event, transaction = events["event"], events["transaction"]
+        assert (
+            event["contexts"]["trace"]["trace_id"]
+            == transaction["contexts"]["trace"]["trace_id"]
+        )
+        assert transaction["contexts"]["trace"]["op"] == "http.server"
+        assert transaction["start_timestamp"] <= transaction["timestamp"]
+    for field in ("message", "level", "user", "environment", "tags"):
+        assert native["event"][field] == reference["event"][field]
+    assert (
+        native["transaction"]["transaction"] == reference["transaction"]["transaction"]
+    )

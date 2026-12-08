@@ -51,6 +51,7 @@ from molecule_api.server import (
     close_bond,
     create_app,
     health_response,
+    install_error_tracking_middleware,
     lifecycle_live_response,
     lifecycle_ready_response,
 )
@@ -129,6 +130,7 @@ def _standalone_app(
                     await lifecycle.run_drain_hooks()
 
     app = FastAPI(lifespan=lifespan, openapi_url=None)
+    install_error_tracking_middleware(app, ErrorTracking(bonds))
     if isinstance(provider, ASGIRealtimeProvider):
         provider.mount(app)
     app.get("/health")(_health)

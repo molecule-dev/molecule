@@ -21,7 +21,8 @@ class _DefaultInner(Enum):
     CONSOLE = auto()
 
 
-def _split_log(args: tuple[object, ...]) -> tuple[str, dict[str, object]]:
+def split_log_args(args: tuple[object, ...]) -> tuple[str, dict[str, object]]:
+    """Return the Axiom message and structured fields without credential values."""
     words = []
     fields = {}
     errors = []
@@ -37,11 +38,14 @@ def _split_log(args: tuple[object, ...]) -> tuple[str, dict[str, object]]:
             extra.append(arg)
     if len(errors) == 1:
         fields["error"] = errors[0]
+        if not words and isinstance(errors[0], dict):
+            words.append(str(errors[0]["type"]))
     elif errors:
         fields["errors"] = errors
     if extra:
         fields["args"] = extra
-    return " ".join(words), fields
+    sanitized = safe_value(fields)
+    return " ".join(words), sanitized if isinstance(sanitized, dict) else {}
 
 
 class AxiomLogger(FilteredLogger):
@@ -74,10 +78,10 @@ class AxiomLogger(FilteredLogger):
             getattr(self._inner, level)(*args)
         if not self.enabled or LEVELS[level] < self._minimum:
             return
-        message, fields = _split_log(args)
+        message, fields = split_log_args(args)
         event: dict[str, object] = {"kind": "log", "level": level, "message": message}
         if fields:
-            data = safe_value(fields)
+            data: object = fields
             if self._fields_mode == "json":
                 try:
                     data = encode_payload(data).decode()
@@ -88,6 +92,9 @@ class AxiomLogger(FilteredLogger):
 
     async def flush(self) -> None:
         await self._ingest.flush()
+
+    def stats(self) -> dict[str, int]:
+        return self._ingest.stats()
 
     async def shutdown(self, *, deadline_ms: int = 5000) -> None:
         await self._ingest.shutdown(deadline_ms=deadline_ms)

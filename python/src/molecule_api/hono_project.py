@@ -28,7 +28,7 @@ from molecule_api.jwt import Jwt
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.device_service import DeviceService
 from molecule_api.secrets import Secrets
-from molecule_api.server import create_app, health_response
+from molecule_api.server import create_app, health_response, install_error_tracking_middleware
 from molecule_api.session import AuthOptions
 
 
@@ -125,6 +125,7 @@ async def create_hono_server(
     else:
         backend = FastAPI(openapi_url=None)
         backend.add_middleware(body.wrap)
+        install_error_tracking_middleware(backend, ErrorTracking(bonds))
         backend.middleware("http")(portable_response)
         backend.get("/health")(_health)
         backend.state.bonds = bonds

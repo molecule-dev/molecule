@@ -42,7 +42,7 @@ from molecule_api.emails import EmailTransport
 from molecule_api.emails_inbound import InboundEmailBondsAware
 from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
-from molecule_api.error_tracking import ErrorRequest, ErrorTracking
+from molecule_api.error_tracking import ErrorRequest, ErrorTracking, ErrorTrackingMiddlewareProvider
 from molecule_api.http import (
     ApiError,
     ResourceOperationFailure,
@@ -253,6 +253,12 @@ def health_response() -> Response:
         datetime.now(UTC).isoformat(timespec="milliseconds").replace("+00:00", "Z")
     )
     return json_response({"status": "ok", "timestamp": timestamp})
+
+
+def install_error_tracking_middleware(app: FastAPI, tracker: ErrorTracking) -> None:
+    provider = tracker.get_optional_provider()
+    if isinstance(provider, ErrorTrackingMiddlewareProvider):
+        app.add_middleware(provider.wrap)
 
 
 async def lifecycle_live_response(lifecycle: ProcessLifecycleProvider) -> Response:
@@ -706,6 +712,7 @@ def create_app(
         app.add_middleware(
             create_analytics_middleware(bonds, request_analytics, analytics_tasks)
         )
+    install_error_tracking_middleware(app, app_errors)
     if lifecycle is not None and lifecycle_mode == "internal":
         app.add_middleware(LifecycleMiddleware, provider=lifecycle)
 

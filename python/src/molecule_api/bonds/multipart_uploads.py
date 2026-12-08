@@ -4,7 +4,6 @@ import asyncio
 from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 
 from fastapi import Request
-from python_multipart.exceptions import MultipartParseError
 from starlette.datastructures import FormData, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
@@ -145,7 +144,7 @@ class _LimitedMultipartParser(MultiPartParser):
     async def parse(self) -> FormData:
         try:
             return await super().parse()
-        except (ApiError, ClientDisconnect, MultipartParseError):
+        except (ApiError, ClientDisconnect, ValueError):
             for file in self._files_to_close_on_error:
                 file.close()
             raise
@@ -181,7 +180,7 @@ async def receive_multipart(
                 request, 413, "payloadTooLarge", "The request is too large."
             ) from None
         raise _failure(request, 400, "badRequest", "Bad request.") from None
-    except (ClientDisconnect, MultipartParseError):
+    except (ClientDisconnect, ValueError):
         raise _failure(request, 400, "badRequest", "Bad request.") from None
     fields = {}
     files: list[UploadedFile] = []

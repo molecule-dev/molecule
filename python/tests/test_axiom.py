@@ -20,7 +20,7 @@ from molecule_api.bonds.axiom_ingest import (
     axiom_ingest_url,
     retry_after_seconds,
 )
-from molecule_api.bonds.axiom_logger import AxiomLogger
+from molecule_api.bonds.axiom_logger import AxiomLogger, split_log_args
 from molecule_api.bonds.console_logger import ConsoleLogger
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.logger import Logs
@@ -261,7 +261,9 @@ async def test_axiom_analytics_wire_format_matches_original_typescript(axiom_rec
         / "packages/api/bonds/analytics/axiom/src/provider.ts"
     )
     if node is None or not source.is_file():
-        pytest.skip("Node and the original TypeScript Axiom analytics provider are required")
+        pytest.skip(
+            "Node and the original TypeScript Axiom analytics provider are required"
+        )
 
     token, origin = axiom_receiver.token, axiom_receiver.origin
     requests, outcomes = axiom_receiver.requests, axiom_receiver.outcomes
@@ -556,6 +558,22 @@ async def test_axiom_unconfigured_and_url_helpers(monkeypatch):
     assert retry_after_seconds("0.5") == 0.5 and retry_after_seconds("120") == 60
     assert retry_after_seconds("Sun, 06 Nov 1994 08:49:37 GMT") == 0
     assert retry_after_seconds("no delay") is None
+    output = StringIO()
+    logger = AxiomLogger(inner=ConsoleLogger(stream=output))
+    logger.info("Local message", False)
+    await logger.flush()
+    assert not logger.enabled and "Local message false" in output.getvalue()
+    assert logger.stats() == {"queued": 0, "sent": 0, "dropped": 0, "pending": 0}
+    await logger.shutdown()
+
+
+def test_axiom_log_splitting_keeps_error_types_and_protects_private_fields():
+    credential = uuid4().hex
+    message, fields = split_log_args(
+        (RuntimeError(credential), {"accessToken": credential})
+    )
+    assert message == "RuntimeError"
+    assert fields == {"error": {"type": "RuntimeError"}, "accessToken": "[redacted]"}
 
 
 async def test_axiom_live_when_configured():
@@ -570,6 +588,24 @@ async def test_axiom_live_when_configured():
         await provider.track(
             {"name": "python.parity.verify", "properties": {"synthetic": True}}
         )
+        await provider.flush()
+        assert provider.stats()["sent"] == 1
+    finally:
+        await provider.close()
+
+
+async def test_axiom_logger_live_when_configured():
+    if not os.getenv("AXIOM_TOKEN") or not os.getenv("AXIOM_DATASET"):
+        pytest.skip(
+            "AXIOM_TOKEN and AXIOM_DATASET are required for live Axiom logger verification"
+        )
+    provider = AxiomLogger(
+        AxiomOptions(max_retries=1),
+        inner=None,
+        identity={"service": "molecule-python-conformance"},
+    )
+    try:
+        provider.info("Molecule Python logger verification", {"synthetic": True})
         await provider.flush()
         assert provider.stats()["sent"] == 1
     finally:

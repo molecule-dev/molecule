@@ -2173,6 +2173,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-29fe7e2f.json",
+        "case": "Checksum-verified hosted Chromium at backend 0a1ee610 and mlcl draft head 29fe7e2f. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
         "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
@@ -5586,12 +5591,12 @@
     ]
   },
   "@molecule/api-logger-axiom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/axiom_logger.py", "python/src/molecule_api/bonds/axiom_ingest.py"],
     "checks": [
       {
         "path": "python/tests/test_axiom.py",
-        "case": "original TypeScript NDJSON comparison for logger level gates, primitive formatting, merged fields, both serialization modes and transport headers, with separate sync-thread and credential-redaction checks",
+        "case": "Original Axiom logger NDJSON comparison for inner and mirror gates, primitive formatting, merged fields, both serialization modes and transport headers. Native checks cover exception redaction, disabled delivery, worker-thread ingest and graceful shutdown.",
         "mode": "stub-server"
       }
     ]
@@ -5641,12 +5646,12 @@
     ]
   },
   "@molecule/api-error-tracking-sentry": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/sentry_error_tracking.py", "python/src/molecule_api/bonds/error_tracking_context.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_error_tracking.py",
-        "case": "authenticated envelope ingestion with ids, environment, severity, user and exceptions, redacted request context, missing configuration, bounded flushing, and shutdown delivery. Sentry SDK tracing is outside this implementation.",
+        "case": "Pinned Sentry SDK and Python receiver comparison for authenticated error and transaction envelopes with matching route names, traces, severity and mapped users. Native checks cover sampling and inherited decisions, private route values, disabled configuration, bounded flushing and shutdown delivery.",
         "mode": "stub-server"
       }
     ]
