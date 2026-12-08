@@ -34,9 +34,23 @@ func (p *Provider) Stream(ctx context.Context, audio <-chan []byte, input aispee
 	if emit == nil {
 		return ErrInput
 	}
+	update := p.update
+	if input.Diarize != nil {
+		options := map[string]any{"type": "session.update"}
+		if len(update) != 0 && json.Unmarshal(update, &options) != nil {
+			return ErrInput
+		}
+		options["diarization"] = *input.Diarize
+		var err error
+		update, err = json.Marshal(options)
+		if err != nil {
+			return ErrInput
+		}
+	}
 	err := speechrealtime.Run(ctx, audio, input.SampleRate, speechrealtime.Config{
 		URL: p.baseURL + "/v1/audio/transcriptions/realtime", Headers: p.headers(), HTTPClient: p.socketClient,
-		FinalTimeout: p.finalTimeout, BlockBytes: frameBytes, Start: p.waitReady,
+		FinalTimeout: p.finalTimeout, BlockBytes: frameBytes,
+		Start: func(ctx context.Context, socket *websocket.Conn) error { return waitReady(ctx, socket, update) },
 		SendBlock: func(ctx context.Context, socket *websocket.Conn, data []byte) error {
 			return speechrealtime.Write(ctx, socket, websocket.MessageBinary, data)
 		},
@@ -77,7 +91,7 @@ func (p *Provider) Stream(ctx context.Context, audio <-chan []byte, input aispee
 	return err
 }
 
-func (p *Provider) waitReady(ctx context.Context, socket *websocket.Conn) error {
+func waitReady(ctx context.Context, socket *websocket.Conn, update []byte) error {
 	for {
 		kind, data, err := socket.Read(ctx)
 		if err != nil {
@@ -94,8 +108,8 @@ func (p *Provider) waitReady(ctx context.Context, socket *websocket.Conn) error 
 			return &Error{}
 		}
 		if event.Type == "session.created" {
-			if len(p.update) != 0 {
-				return speechrealtime.Write(ctx, socket, websocket.MessageText, p.update)
+			if len(update) != 0 {
+				return speechrealtime.Write(ctx, socket, websocket.MessageText, update)
 			}
 			return nil
 		}

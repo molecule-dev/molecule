@@ -4,11 +4,18 @@ package aivideo
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "ai-video-generation"
+
+type Config struct {
+	APIKey       string
+	DefaultModel string
+	BaseURL      string
+}
 
 var (
 	ErrProvider = errors.New("AI video: configure a video generation provider")
@@ -114,10 +121,7 @@ func SetProvider(registry *bond.Registry, provider Provider) error {
 }
 
 func GetProvider(registry *bond.Registry) (Provider, bool) {
-	if registry == nil {
-		return nil, false
-	}
-	return bond.Get[Provider](registry, Category)
+	return bond.GetSingleton[Provider](registry, Category)
 }
 
 func HasProvider(registry *bond.Registry) bool {
@@ -126,8 +130,9 @@ func HasProvider(registry *bond.Registry) bool {
 }
 
 func RequireProvider(registry *bond.Registry) (Provider, error) {
-	if provider, exists := GetProvider(registry); exists {
-		return provider, nil
+	provider, err := bond.RequireSingleton[Provider](registry, Category)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrProvider, err)
 	}
-	return nil, ErrProvider
+	return provider, nil
 }

@@ -20,6 +20,8 @@ import (
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/ai"
+	"github.com/molecule-dev/molecule/go/core/aispeech"
+	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
@@ -186,6 +188,8 @@ type Config struct {
 	Embeddings   embeddings.Provider
 	Translation  translation.Provider
 	VectorStore  vectorstore.Provider
+	Speech       aispeech.Provider
+	Video        aivideo.Provider
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -388,12 +392,17 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		provider any
 	}{
 		{ai.Category, cfg.ChatProvider}, {embeddings.Category, cfg.Embeddings},
-		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore},
+		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
 	} {
 		if entry.provider != nil {
 			if err = bond.Register(registry, entry.category, entry.provider); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if cfg.Speech != nil {
+		if err = aispeech.SetProvider(registry, cfg.Speech); err != nil {
+			return nil, err
 		}
 	}
 	if cfg.Encryption != nil {

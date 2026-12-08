@@ -3,10 +3,18 @@ package aispeech
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"io"
 )
 
 const Category = "ai-speech"
+
+type Config struct {
+	APIKey, BaseURL, DefaultModel    string
+	DefaultTTSModel, DefaultSTTModel string
+	DefaultVoice, DefaultVoiceID     string
+}
 
 type Synthesis struct {
 	Input          string
@@ -107,6 +115,7 @@ type Transcriber interface {
 
 type Diarization struct {
 	Audio       []byte
+	Filename    string
 	MaxSpeakers int
 }
 
@@ -126,12 +135,14 @@ type StreamOptions struct {
 	Language   string
 	Model      string
 	Prompt     string
+	Diarize    *bool
 }
 
 type StreamEvent struct {
-	Type  string `json:"type"`
-	Text  string `json:"text"`
-	Words []Word `json:"words,omitempty"`
+	Type    string `json:"type"`
+	Text    string `json:"text"`
+	Words   []Word `json:"words,omitempty"`
+	Message string `json:"message,omitempty"`
 }
 
 const (
@@ -139,7 +150,35 @@ const (
 	FinalTranscript   = "final"
 	TranscriptDelta   = "delta"
 	TranscriptTurnEnd = "turn-end"
+	TranscriptError   = "error"
 )
+
+func (event StreamEvent) MarshalJSON() ([]byte, error) {
+	switch event.Type {
+	case TranscriptTurnEnd:
+		return json.Marshal(struct {
+			Type string `json:"type"`
+		}{event.Type})
+	case TranscriptError:
+		return json.Marshal(struct {
+			Type    string `json:"type"`
+			Message string `json:"message"`
+		}{event.Type, event.Message})
+	case PartialTranscript, TranscriptDelta:
+		return json.Marshal(struct {
+			Type string `json:"type"`
+			Text string `json:"text"`
+		}{event.Type, event.Text})
+	case FinalTranscript:
+		return json.Marshal(struct {
+			Type  string `json:"type"`
+			Text  string `json:"text"`
+			Words []Word `json:"words,omitempty"`
+		}{event.Type, event.Text, event.Words})
+	default:
+		return nil, errors.New("speech: unknown transcription event type")
+	}
+}
 
 type StreamingTranscriber interface {
 	// Stream receives PCM16 little-endian mono chunks until the caller closes audio.

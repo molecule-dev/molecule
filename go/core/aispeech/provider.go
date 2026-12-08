@@ -2,6 +2,7 @@ package aispeech
 
 import (
 	"errors"
+	"fmt"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
@@ -37,7 +38,7 @@ func GetProvider(registry *bond.Registry) (Provider, bool) {
 	if registry == nil {
 		return nil, false
 	}
-	provider, found := bond.Get[Provider](registry, Category)
+	provider, found := bond.GetSingleton[Provider](registry, Category)
 	if !found || !supported(provider) {
 		return nil, false
 	}
@@ -50,8 +51,12 @@ func HasProvider(registry *bond.Registry) bool {
 }
 
 func RequireProvider(registry *bond.Registry) (Provider, error) {
-	if provider, ok := GetProvider(registry); ok {
-		return provider, nil
+	provider, err := bond.RequireSingleton[Provider](registry, Category)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrNotConfigured, err)
 	}
-	return nil, ErrNotConfigured
+	if !supported(provider) {
+		return nil, ErrCapability
+	}
+	return provider, nil
 }

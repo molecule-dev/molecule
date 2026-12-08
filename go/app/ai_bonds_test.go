@@ -10,10 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	openaispeech "github.com/molecule-dev/molecule/go/bonds/aispeech/openai"
+	"github.com/molecule-dev/molecule/go/bonds/aivideo/minimax"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/embeddings/openai"
 	"github.com/molecule-dev/molecule/go/bonds/translation/google"
 	"github.com/molecule-dev/molecule/go/bonds/vectorstore/memory"
+	"github.com/molecule-dev/molecule/go/core/aispeech"
+	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
@@ -124,5 +128,46 @@ func TestAppAIProviderBonds(t *testing.T) {
 	if embeddings.SetProvider(isolated, embedder) != nil || translation.SetProvider(isolated, translator) != nil || vectorstore.SetProvider(isolated, vectors) != nil ||
 		!embeddings.HasProvider(isolated) || !translation.HasProvider(isolated) || !vectorstore.HasProvider(isolated) {
 		t.Fatal("explicit typed accessors did not register defaults on an independent registry")
+	}
+}
+
+type speechNameWithoutCapability string
+
+func (name speechNameWithoutCapability) Name() string { return string(name) }
+
+func TestAppSpeechAndVideoBonds(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-media-bonds.sqlite"))
+	if err != nil {
+		t.Fatal("could not create the media bond application database")
+	}
+	defer pool.Close()
+	config := Config{Database: pool, JWTSecret: strings.Repeat("a", 40), Resources: []Resource{},
+		RequiredSingletons: []string{aispeech.Category, aivideo.Category}, Speech: speechNameWithoutCapability("go-invalid")}
+	if runtime, err := New(t.Context(), config); runtime != nil || !errors.Is(err, aispeech.ErrCapability) {
+		t.Fatal("application accepted a speech provider with no supported operations")
+	}
+	speech, err := openaispeech.New(openaispeech.Config{APIKey: "go-bonded-speech-key", BaseURL: "http://127.0.0.1:1"})
+	if err != nil {
+		t.Fatal("could not initialize the isolated speech contract fixture")
+	}
+	video := minimax.New(minimax.Config{APIKey: "go-bonded-video-key", BaseURL: "http://127.0.0.1:1"})
+	config.Speech, config.Video = speech, video
+	runtime, err := New(t.Context(), config)
+	if err != nil {
+		t.Fatal("application failed startup with the required typed media bonds")
+	}
+	activeSpeech, err := aispeech.RequireProvider(runtime.Registry())
+	if err != nil || activeSpeech != speech || !aispeech.HasProvider(runtime.Registry()) {
+		t.Fatal("app lost its configured speech provider")
+	}
+	if _, ok := activeSpeech.(aispeech.Transcriber); !ok {
+		t.Fatal("typed speech provider did not retain its transcription capability")
+	}
+	activeVideo, err := aivideo.RequireProvider(runtime.Registry())
+	if err != nil || activeVideo != video || !aivideo.HasProvider(runtime.Registry()) {
+		t.Fatal("app lost its configured video provider")
+	}
+	if _, ok := activeVideo.(aivideo.Upscaler); ok {
+		t.Fatal("video provider advertised an unsupported capability")
 	}
 }

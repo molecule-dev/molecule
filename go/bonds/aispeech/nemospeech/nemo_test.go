@@ -147,7 +147,7 @@ func TestNeMoStreamingWaitsForSessionAndFinal(t *testing.T) {
 		_, _, _ = conn.Read(ctx)
 	}))
 	defer server.Close()
-	p, err := New(Config{BaseURL: server.URL, APIKey: fixture, FinalTimeout: 2 * time.Second, SessionUpdate: map[string]any{"diarization": true}})
+	p, err := New(Config{BaseURL: server.URL, APIKey: fixture, FinalTimeout: 2 * time.Second, SessionUpdate: map[string]any{"diarization": false}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -156,7 +156,8 @@ func TestNeMoStreamingWaitsForSessionAndFinal(t *testing.T) {
 	audio <- []byte{0, 208, 7}
 	close(audio)
 	var events []aispeech.StreamEvent
-	err = p.Stream(t.Context(), audio, aispeech.StreamOptions{SampleRate: 8000}, func(out aispeech.StreamEvent) error {
+	diarize := true
+	err = p.Stream(t.Context(), audio, aispeech.StreamOptions{SampleRate: 8000, Diarize: &diarize}, func(out aispeech.StreamEvent) error {
 		events = append(events, out)
 		return nil
 	})
