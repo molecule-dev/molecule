@@ -8,11 +8,34 @@ import (
 	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/core/pushnotifications"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
 func deviceError(w http.ResponseWriter, status int, suffix, message string) {
 	httpmiddleware.WriteError(w, status, "device.error."+suffix, message)
+}
+
+func (h handlers) devicePushPublicKey(w http.ResponseWriter, r *http.Request) {
+	const message = "Push notifications are not configured on this server."
+	provider, ok := bond.Get[pushnotifications.Provider](h.registry, pushnotifications.Category)
+	if !ok {
+		deviceError(w, http.StatusNotFound, "pushNotConfigured", message)
+		return
+	}
+	publicKey, err := pushnotifications.FetchPublicKey(r.Context(), provider)
+	if err != nil {
+		if log, ok := bond.Get[logger.Logger](h.registry, logger.Category); ok {
+			log.Log(r.Context(), logger.Error, "Device push provider could not fetch its public key")
+		}
+	}
+	if err != nil || publicKey == "" {
+		deviceError(w, http.StatusServiceUnavailable, "pushNotConfigured", message)
+		return
+	}
+	httpmiddleware.WriteJSON(w, http.StatusOK, object{"publicKey": publicKey})
 }
 
 func (h handlers) listDevices(w http.ResponseWriter, r *http.Request, session identity) {

@@ -97,6 +97,9 @@ func httpContract(t *testing.T, pool database.Pool) {
 
 	call("GET", "/health/live", "", "", 200)
 	call("GET", "/health/ready", "", "", 200)
+	if result := call("GET", "/api/devices/push/public-key", "", "", 404); result.body["errorKey"] != "device.error.pushNotConfigured" {
+		t.Fatal("device push route did not report a missing provider")
+	}
 	call("POST", "/api/users", "", `{"username":"go-first","password":"case-example-1"}{}`, 400)
 	first := call("POST", "/api/users", "", `{"username":"go-first","email":"go-first@example.test","password":"case-example-1","deviceName":"go-device"}`, 201)
 	firstToken, _ := first.body["accessToken"].(string)

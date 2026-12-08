@@ -34,6 +34,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/core/permissions"
+	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -177,6 +178,8 @@ type Config struct {
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
 	NotificationCenter notificationcenter.Provider
+	// PushNotifications supplies the optional public browser subscription key.
+	PushNotifications pushnotifications.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime    realtime.Publisher
 	Permissions permissions.Provider
@@ -534,6 +537,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	if cfg.PushNotifications != nil {
+		if err = bond.Register(registry, pushnotifications.Category, cfg.PushNotifications); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.Analytics != nil {
 		if err = bond.Register(registry, analytics.Category, cfg.Analytics); err != nil {
 			return nil, err
@@ -601,7 +609,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	h := handlers{
-		store: s, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
+		store: s, registry: registry, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
 		passwords: passwords, secondFactor: twoFactor, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
@@ -940,6 +948,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 }
 
 type handlers struct {
+	registry                *bond.Registry
 	store                   store
 	auth                    sessions
 	clock                   func() time.Time
@@ -1027,6 +1036,7 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 		}
 	}
 	if resources[ResourceDevice] {
+		r.Get("/devices/push/public-key", h.devicePushPublicKey)
 		r.Get("/devices", h.auth.require(h.listDevices))
 		r.Get("/devices/{id}", h.auth.require(h.readDevice))
 		r.Patch("/devices/{id}", h.auth.require(h.updateDevice))

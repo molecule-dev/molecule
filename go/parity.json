@@ -9234,6 +9234,11 @@
           "path": "go/app/notifications_test.go",
           "case": "TestPostgreSQLNotificationsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-notifications-preferences"
         }
       ],
       "implementation": [
@@ -11870,6 +11875,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/5c6ebe25d8826b413e96e584176c9108d3ae4371/scripts/verify-go-backend.mjs",
           "case": "Signed-in and public Reputation checks using the unchanged client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-reputation"
         }
       ],
       "implementation": [
@@ -11928,6 +11938,11 @@
           "path": "go/app/activity_feed_test.go",
           "case": "TestPostgreSQLActivityFeedHTTP",
           "receipt": "go/evidence/local-live-activity-c3d7691530.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-activity-feed"
         }
       ],
       "implementation": [
@@ -11974,6 +11989,11 @@
           "path": "go/app/addresses_test.go",
           "case": "TestPostgreSQLAddressHTTP",
           "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-address"
         }
       ],
       "implementation": [
@@ -12031,6 +12051,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
           "case": "Scaffolded AI Conversation contract with the published client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-ai-conversation"
         }
       ],
       "implementation": [
@@ -12082,6 +12107,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/9d25a76120ac40872999d7a504054cefabaa4bed/scripts/verify-go-backend.mjs",
           "case": "Authenticated AI catalog scaffold on SQLite and PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-ai-models"
         }
       ],
       "implementation": [
@@ -12154,6 +12184,11 @@
           "path": "go/app/articles_test.go",
           "case": "TestPostgreSQLArticlesHTTP",
           "receipt": "go/evidence/local-live-articles-ca45287693.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-article"
         }
       ],
       "implementation": [
@@ -12203,6 +12238,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/ecf70ad8644ac0d6cc91d0a45539d84e134b4616/scripts/verify-go-backend.mjs",
           "case": "Opt-in Booking contract using authenticated unchanged-client sessions in all four scaffolds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-booking"
         }
       ],
       "implementation": [
@@ -12251,6 +12291,11 @@
           "path": "go/app/app_test.go",
           "case": "TestSQLiteHTTPContract",
           "receipt": "go/evidence/local-live-bookmark-contract-4ecdc622e1.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-bookmark"
         }
       ],
       "implementation": [
@@ -12282,6 +12327,11 @@
           "path": "go/app/cart_test.go",
           "case": "TestPostgreSQLCartHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-cart"
         }
       ],
       "implementation": [
@@ -12311,6 +12361,11 @@
           "path": "go/app/comments_test.go",
           "case": "TestPostgreSQLCommentsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-comment"
         }
       ],
       "implementation": [
@@ -12382,6 +12437,16 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
           "case": "Listing current device and session revocation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-device"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/device_push_test.go",
+          "case": "TestDevicePushPublicKey"
         }
       ],
       "implementation": [
@@ -12445,6 +12510,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/ecf70ad8644ac0d6cc91d0a45539d84e134b4616/scripts/verify-go-backend.mjs",
           "case": "Opt-in Event Type contract using authenticated unchanged-client sessions in all four scaffolds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-event-type"
         }
       ],
       "implementation": [
@@ -12476,6 +12546,11 @@
           "path": "go/app/feature_flags_test.go",
           "case": "TestPostgreSQLFeatureFlagHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-feature-flag"
         }
       ],
       "implementation": [
@@ -12519,6 +12594,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
           "case": "Scaffolded Firmware contract with the published client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-firmware"
         }
       ],
       "implementation": [
@@ -12556,6 +12636,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
           "case": "Opt-in Follow injection, public followers, and authenticated following and membership on four scaffolds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-follow"
         }
       ],
       "implementation": [
@@ -12586,6 +12671,11 @@
           "path": "go/app/forum_threads_test.go",
           "case": "TestPostgreSQLForumThreadsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-forum-thread"
         }
       ],
       "implementation": [
@@ -12630,6 +12720,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/d5a294b427f6ed9d6a4f1f21a9bc486d351f9558/scripts/verify-go-backend.mjs",
           "case": "Published client-authenticated Grade contract on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-grade"
         }
       ],
       "implementation": [
@@ -12662,6 +12757,11 @@
           "path": "go/app/inventory_test.go",
           "case": "TestPostgreSQLInventoryHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-inventory"
         }
       ],
       "implementation": [
@@ -12702,6 +12802,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
           "case": "Scaffolded Invoice contract with the published client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-invoice"
         }
       ],
       "implementation": [
@@ -12746,6 +12851,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/d5a294b427f6ed9d6a4f1f21a9bc486d351f9558/scripts/verify-go-backend.mjs",
           "case": "Published client-authenticated Journal Entry contract on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-journal-entry"
         }
       ],
       "implementation": [
@@ -12789,6 +12899,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
           "case": "Scaffolded Medication contract with the published client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-medication"
         }
       ],
       "implementation": [
@@ -12826,6 +12941,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/ecf70ad8644ac0d6cc91d0a45539d84e134b4616/scripts/verify-go-backend.mjs",
           "case": "Opt-in Meeting contract using authenticated unchanged-client sessions in all four scaffolds"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-meeting"
         }
       ],
       "implementation": [
@@ -12860,6 +12980,11 @@
           "path": "go/app/direct_messages_test.go",
           "case": "TestPostgreSQLDirectMessagesHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-message"
         }
       ],
       "implementation": [
@@ -12887,6 +13012,11 @@
           "path": "go/app/notifications_test.go",
           "case": "TestPostgreSQLNotificationsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-notification"
         }
       ],
       "implementation": [
@@ -12915,6 +13045,11 @@
           "path": "go/app/orders_test.go",
           "case": "TestPostgreSQLOrdersHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-order"
         }
       ],
       "implementation": [
@@ -12995,6 +13130,11 @@
           "mode": "contract",
           "path": "go/app/payment_methods_test.go",
           "case": "TestPaymentMethodsSetupWithoutProvider"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-payment-method"
         }
       ],
       "implementation": [
@@ -13027,6 +13167,11 @@
           "path": "go/app/products_test.go",
           "case": "TestPostgreSQLProductsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-product"
         }
       ],
       "implementation": [
@@ -13059,6 +13204,11 @@
           "path": "go/app/projects_test.go",
           "case": "TestPostgreSQLProjectsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-project"
         }
       ],
       "implementation": [
@@ -13101,6 +13251,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/d5a294b427f6ed9d6a4f1f21a9bc486d351f9558/scripts/verify-go-backend.mjs",
           "case": "Published client-authenticated Property contract on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-property"
         }
       ],
       "implementation": [
@@ -13132,6 +13287,11 @@
           "path": "go/app/reactions_test.go",
           "case": "TestPostgreSQLReactionsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-reaction"
         }
       ],
       "implementation": [
@@ -13171,6 +13331,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/d5a294b427f6ed9d6a4f1f21a9bc486d351f9558/scripts/verify-go-backend.mjs",
           "case": "Published client-authenticated Readings contract on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-readings"
         }
       ],
       "implementation": [
@@ -13214,6 +13379,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/ea8931e6c9a4394754fdcd5f2a5f2f6c272dc24d/scripts/verify-go-backend.mjs",
           "case": "Unchanged-client Review authorization, lifecycle and helpful voting on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-review"
         }
       ],
       "implementation": [
@@ -13256,6 +13426,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/d5a294b427f6ed9d6a4f1f21a9bc486d351f9558/scripts/verify-go-backend.mjs",
           "case": "Published client-authenticated Room Type contract on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-room-type"
         }
       ],
       "implementation": [
@@ -13296,6 +13471,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
           "case": "Scaffolded Share contract with the published client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-share"
         }
       ],
       "implementation": [
@@ -13330,6 +13510,11 @@
           "path": "go/app/status_page_test.go",
           "case": "TestPostgreSQLStatusPageHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-status-page"
         }
       ],
       "implementation": [
@@ -13360,6 +13545,11 @@
           "path": "go/app/subscribers_test.go",
           "case": "TestPostgreSQLSubscribersHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-subscriber"
         }
       ],
       "implementation": [
@@ -13392,6 +13582,11 @@
           "path": "go/app/tags_test.go",
           "case": "TestPostgreSQLTagsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-tag"
         }
       ],
       "implementation": [
@@ -13421,6 +13616,11 @@
           "path": "go/app/tasks_test.go",
           "case": "TestPostgreSQLTasksHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-task"
         }
       ],
       "implementation": [
@@ -13461,6 +13661,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/c411e12314e4666ebac64eed2f9c9a8732f86637/scripts/verify-go-backend.mjs",
           "case": "Scaffolded Template contract with the published client on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-template"
         }
       ],
       "implementation": [
@@ -13493,6 +13698,11 @@
           "path": "go/app/threads_test.go",
           "case": "TestPostgreSQLThreadsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-thread"
         }
       ],
       "implementation": [
@@ -13868,6 +14078,11 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/878dfe1b4f222e1bb303475341a8fae491f48ba0/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-878dfe1b4f.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-user"
         }
       ],
       "implementation": [
@@ -13905,6 +14120,11 @@
           "path": "go/app/version_history_test.go",
           "case": "TestPostgreSQLVersionHistoryHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-version-history"
         }
       ],
       "implementation": [
@@ -13947,6 +14167,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/ca6cccddc2b3c575f4517be2450c6451d8ea06dd/scripts/verify-go-backend.mjs",
           "case": "Generated Wiki page authorization and service-seeded CRUD on SQLite and PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-wiki-page"
         }
       ],
       "implementation": [
@@ -13993,6 +14218,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/9faca0127acafbfd662e92eccc67213604717418/scripts/verify-go-backend.mjs",
           "case": "Workspace slugs, membership and email-bound invitation lifecycle on PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-workspace"
         }
       ],
       "implementation": [
@@ -14989,6 +15219,11 @@
           "mode": "client-e2e",
           "url": "https://github.com/molecule-dev/mlcl/blob/ca6cccddc2b3c575f4517be2450c6451d8ea06dd/scripts/verify-go-backend.mjs",
           "case": "Published client authentication and generated Streak clock and freeze behavior on SQLite and PostgreSQL"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-streak"
         }
       ],
       "implementation": [
@@ -15156,6 +15391,11 @@
           "path": "go/app/trash_test.go",
           "case": "TestPostgreSQLTrashHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-trash"
         }
       ],
       "implementation": [

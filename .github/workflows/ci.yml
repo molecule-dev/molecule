@@ -57,6 +57,7 @@ jobs:
           node go/scripts/sync-ai-models.mjs --check
           node go/scripts/sync-email-templates.mjs --check
           node go/scripts/sync-api-contracts.mjs --check
+          node go/scripts/sync-resource-routes.mjs --check
 
   go-contract:
     runs-on: ubuntu-latest
