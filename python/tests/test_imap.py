@@ -1,6 +1,7 @@
 """IMAP client behavior against a local wire fixture and optional local mail service."""
 
 import asyncio
+import imaplib
 import json
 import os
 import smtplib
@@ -403,3 +404,196 @@ async def test_local_imap_and_smtp_service():
         )
     finally:
         await client.disconnect()
+
+
+async def _original_imap(fixture, config, token, archive, action):
+    script = r"""
+        import { readFileSync } from 'node:fs';
+        import { connectImap } from './dist/index.js';
+        const { config, token, archive, action } = JSON.parse(readFileSync(0, 'utf8'));
+        let client;
+        try {
+          client = await connectImap(config);
+          const options = { folder: 'INBOX', search: token };
+          const messages = await client.listMessages(options);
+          const uid = messages[0]?.uid;
+          let result;
+          if (action === 'move') {
+            await client.markUnread(uid);
+            await client.moveMessage(uid, archive);
+            result = {
+              inbox: await client.listMessages(options),
+              archive: await client.listMessages({ ...options, folder: archive }),
+            };
+          } else {
+            const full = await client.fetchMessage(uid);
+            full.attachments = full.attachments.map((entry) => ({
+              ...entry, content: Array.from(entry.content),
+            }));
+            result = {
+              folder: (await client.listFolders()).find((folder) => folder.path === archive),
+              messages,
+              page: await client.listMessages({ ...options, offset: 1, limit: 1 }),
+              beyondEnd: await client.listMessages({ ...options, offset: messages.length + 1 }),
+              full,
+            };
+          }
+          await client.disconnect();
+          await client.disconnect();
+          console.log(JSON.stringify(result));
+        } catch (error) {
+          process.stderr.write(JSON.stringify({ name: error.name, code: error.code }));
+          process.exitCode = 1;
+        } finally {
+          await client?.disconnect();
+        }
+    """
+    run = await asyncio.to_thread(
+        subprocess.run,
+        ["node", "--input-type=module", "-e", script],
+        cwd=fixture,
+        input=json.dumps(
+            {"config": config, "token": token, "archive": archive, "action": action}
+        ),
+        capture_output=True,
+        text=True,
+        timeout=20,
+    )
+    if run.returncode:
+        diagnostics = {}
+        try:
+            diagnostics = json.loads(run.stderr)
+        except json.JSONDecodeError:
+            pass
+        diagnostic_codes = {
+            "ImapError", "ProtocolError", "auth-failed", "connection-failed",
+            "folder-not-found", "message-not-found", "protocol-error",
+        }
+        safe = [
+            value for value in diagnostics.values()
+            if isinstance(value, str) and value in diagnostic_codes
+        ]
+        pytest.fail(f"Original IMAP operation failed ({run.returncode}, {safe})")
+    return json.loads(run.stdout)
+
+
+@pytest.mark.skipif(
+    not (os.getenv("MOLECULE_TEST_IMAP_PORT") and os.getenv("MOLECULE_TEST_IMAP_JS_DIR")),
+    reason="The live test requires local GreenMail and the original IMAP package",
+)
+async def test_original_imap_matches_greenmail_service():
+    token = uuid4().hex
+    archive = "MoleculeParityArchive"
+    config = {
+        "host": "127.0.0.1",
+        "port": int(os.environ["MOLECULE_TEST_IMAP_PORT"]),
+        "secure": False,
+        "auth": {"user": "fixture", "pass": "fixture-password"},
+    }
+
+    def setup():
+        with imaplib.IMAP4(config["host"], config["port"], timeout=5) as mail:
+            mail.login(config["auth"]["user"], config["auth"]["pass"])
+            if mail.status(archive, "(MESSAGES)")[0] != "OK":
+                outcome, _ = mail.create(archive)
+                if outcome != "OK":
+                    assert mail.status(archive, "(MESSAGES)")[0] == "OK"
+            assert mail.subscribe(archive)[0] == "OK"
+        with smtplib.SMTP(
+            config["host"], int(os.environ["MOLECULE_TEST_IMAP_SMTP_PORT"]), timeout=5
+        ) as smtp:
+            for index in range(2):
+                message = EmailMessage()
+                message["From"] = "Sender <sender@example.org>"
+                message["To"] = "fixture@example.org"
+                message["Cc"] = "Reader <reader@example.org>"
+                message["Subject"] = f"IMAP parity {token} {index}"
+                message["Date"] = "Tue, 08 Dec 2026 07:00:00 +0000"
+                message["X-Parity-Trace"] = "first"
+                message["X-Parity-Trace"] = "second"
+                message.set_content("Delivered to both runtimes")
+                message.add_alternative("<p>Delivered to both runtimes</p>", subtype="html")
+                message.add_attachment(
+                    b"\x00\x01\xff",
+                    maintype="application",
+                    subtype="octet-stream",
+                    filename="parity.bin",
+                )
+                smtp.send_message(message, to_addrs=["fixture@example.org"])
+
+    def cleanup():
+        with imaplib.IMAP4(config["host"], config["port"], timeout=5) as mail:
+            mail.login(config["auth"]["user"], config["auth"]["pass"])
+            # GreenMail can disconnect during mailbox deletion. Reuse the
+            # fixture folder and expunge only messages created by this test.
+            for name in ("INBOX", archive):
+                assert mail.select(name)[0] == "OK"
+                outcome, entries = mail.uid("search", None, "TEXT", token)
+                assert outcome == "OK"
+                for uid in entries[0].split():
+                    assert mail.uid("store", uid, "+FLAGS.SILENT", r"(\Deleted)")[0] == "OK"
+                    assert mail.uid("expunge", uid)[0] == "OK"
+
+    options = {"folder": "INBOX", "search": token}
+    fixture = os.environ["MOLECULE_TEST_IMAP_JS_DIR"]
+    await asyncio.to_thread(setup)
+    try:
+        client = await connect_imap(config)
+        try:
+            messages = await client.list_messages(options)
+            assert len(messages) == 2 and all(row["hasAttachments"] for row in messages)
+            assert messages[0]["uid"] > messages[1]["uid"]
+            uid = messages[0]["uid"]
+            folder = next(
+                row for row in await client.list_folders() if row["path"] == archive
+            )
+            assert folder["subscribed"]
+            full = await client.fetch_message(uid)
+            assert full["headers"]["x-parity-trace"] == ["first", "second"]
+            assert full["attachments"][0]["content"] == b"\x00\x01\xff"
+            assert full["text"].strip() == "Delivered to both runtimes"
+            assert full["html"].strip() == "<p>Delivered to both runtimes</p>"
+            await client.mark_read(uid)
+
+            original = await _original_imap(fixture, config, token, archive, "inspect")
+            assert original["folder"] == folder
+            assert (
+                original["beyondEnd"]
+                == await client.list_messages({**options, "offset": 3})
+                == []
+            )
+            current = await client.list_messages(options)
+            for row in current:
+                row["date"] = (
+                    row["date"].isoformat(timespec="milliseconds").replace("+00:00", "Z")
+                )
+                row["flags"].sort()
+            for row in original["messages"]:
+                row["flags"].sort()
+            assert original["messages"] == current
+            assert original["page"] == current[1:]
+            assert "\\Seen" in current[0]["flags"]
+
+            full["date"] = (
+                full["date"].isoformat(timespec="milliseconds").replace("+00:00", "Z")
+            )
+            full["attachments"][0]["content"] = list(full["attachments"][0]["content"])
+            expected = original["full"]
+            for part in ("text", "html"):
+                full[part] = full[part].replace("\r\n", "\n").rstrip("\n")
+                expected[part] = expected[part].replace("\r\n", "\n").rstrip("\n")
+            assert expected == full
+
+            moved = await _original_imap(fixture, config, token, archive, "move")
+            assert [row["uid"] for row in moved["inbox"]] == [messages[1]["uid"]]
+            archived = await client.list_messages({**options, "folder": archive})
+            assert len(archived) == 1
+            assert archived[0]["uid"] == moved["archive"][0]["uid"]
+            assert "\\Seen" not in archived[0]["flags"]
+            assert archived[0]["subject"] == messages[0]["subject"]
+            await client.delete_message(archived[0]["uid"])
+            assert await client.list_messages({**options, "folder": archive}) == []
+        finally:
+            await client.disconnect()
+    finally:
+        await asyncio.to_thread(cleanup)

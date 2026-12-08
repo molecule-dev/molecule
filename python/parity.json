@@ -5410,7 +5410,7 @@
       "source": "packages/api/utilities/imap",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_imap.py",
@@ -5419,7 +5419,7 @@
         },
         {
           "path": "python/tests/test_imap.py",
-          "case": "SMTP delivery followed by IMAP authentication, discovery, MIME retrieval, and flag persistence on local GreenMail",
+          "case": "Original ImapFlow and Python authenticate against live GreenMail and consume the same SMTP messages. Folder discovery and subscriptions, UID pagination and past-end offsets, MIME content and repeated headers, flag changes and moves between clients, and targeted expunge agree.",
           "mode": "local-live"
         }
       ],
