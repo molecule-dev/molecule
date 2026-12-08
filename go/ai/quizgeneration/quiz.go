@@ -111,13 +111,17 @@ func (g *Generator) GenerateQuiz(ctx context.Context, request Generation) (Quiz,
 	if err != nil {
 		return out, err
 	}
-	var answer Quiz
+	var answer struct {
+		Questions     []json.RawMessage `json:"questions"`
+		SourceSummary json.RawMessage   `json:"source_summary"`
+	}
 	if aicompose.Object(raw, &answer) != nil {
 		return out, nil
 	}
 	seen := make(map[string]bool, min(request.Count, len(answer.Questions)))
-	for _, question := range answer.Questions {
-		if !validQuestion(question) || !slices.Contains(request.Types, question.Type) || seen[question.ID] {
+	for _, raw := range answer.Questions {
+		var question Question
+		if json.Unmarshal(raw, &question) != nil || !validQuestion(question) || !slices.Contains(request.Types, question.Type) || seen[question.ID] {
 			continue
 		}
 		seen[question.ID] = true
@@ -126,8 +130,9 @@ func (g *Generator) GenerateQuiz(ctx context.Context, request Generation) (Quiz,
 			break
 		}
 	}
-	if len(out.Questions) > 0 && len(answer.SourceSummary) <= 4000 {
-		out.SourceSummary = answer.SourceSummary
+	var summary string
+	if len(out.Questions) > 0 && json.Unmarshal(answer.SourceSummary, &summary) == nil && len(summary) <= 4000 {
+		out.SourceSummary = summary
 	}
 	return out, nil
 }
@@ -161,23 +166,27 @@ func (g *Generator) GradeResponses(ctx context.Context, quiz Quiz, responses []R
 	if err != nil {
 		return out, err
 	}
-	var candidate []struct {
-		Response
-		Correct  bool     `json:"correct"`
-		Score    *float64 `json:"score"`
-		Feedback string   `json:"feedback"`
-	}
-	if aicompose.Array(raw, &candidate) != nil {
+	var candidates []json.RawMessage
+	if aicompose.Array(raw, &candidates) != nil {
 		return out, nil
 	}
 	byID := make(map[string]GradedResponse, len(responses))
-	for _, grade := range candidate {
-		id := grade.Response.QuestionID
-		text, exists := submitted[id]
-		if !exists || grade.Score == nil || *grade.Score < 0 || *grade.Score > 1 || byID[id].QuestionID != "" {
+	for _, raw := range candidates {
+		var grade struct {
+			Response
+			Correct  *bool    `json:"correct"`
+			Score    *float64 `json:"score"`
+			Feedback string   `json:"feedback"`
+		}
+		if json.Unmarshal(raw, &grade) != nil || grade.Correct == nil || grade.Score == nil || *grade.Score < 0 || *grade.Score > 1 {
 			continue
 		}
-		value := GradedResponse{Response: Response{QuestionID: id, Submitted: text}, Correct: grade.Correct, Score: *grade.Score}
+		id := grade.Response.QuestionID
+		text, exists := submitted[id]
+		if !exists || byID[id].QuestionID != "" {
+			continue
+		}
+		value := GradedResponse{Response: Response{QuestionID: id, Submitted: text}, Correct: *grade.Correct, Score: *grade.Score}
 		question := questions[id]
 		if question.Type == MultipleChoice || question.Type == TrueFalse {
 			value.Correct = strings.EqualFold(strings.TrimSpace(text), strings.TrimSpace(question.Answer))
@@ -186,7 +195,7 @@ func (g *Generator) GradeResponses(ctx context.Context, quiz Quiz, responses []R
 				value.Score = 1
 			}
 		}
-		if len(grade.Feedback) <= 4000 && grade.Correct == value.Correct && *grade.Score == value.Score {
+		if len(grade.Feedback) <= 4000 && *grade.Correct == value.Correct && *grade.Score == value.Score {
 			value.Feedback = grade.Feedback
 		}
 		byID[id] = value
@@ -206,6 +215,9 @@ func (g *Generator) GradeResponses(ctx context.Context, quiz Quiz, responses []R
 }
 
 func (g *Generator) call(ctx context.Context, model, system string, input any) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	body, err := json.Marshal(input)
 	if err != nil || len(body) > 256<<10 {
 		return "", ErrInput
