@@ -3379,7 +3379,7 @@
         "@molecule/api-database",
         "@molecule/api-database-sqlite"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_database_d1.py",
@@ -3389,6 +3389,11 @@
         {
           "path": "python/evidence/local-d1-workers.json",
           "case": "Live Wrangler Workers binding through default bond registration, atomic rollback, SQLite capabilities and shared DataStore operations",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-d1-node-interchange.json",
+          "case": "The original Node provider and Python share a live local Workers D1 database, including atomic batch rollback, cross-runtime reads and writes, and generated resource UUIDs.",
           "mode": "local-live"
         },
         {
@@ -3412,11 +3417,16 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_database_duckdb.py",
-          "case": "real embedded database, binding and RETURNING, rollback and lease ownership, file-ledger and conditional index migrations, read-only files, and authenticated ASGI sessions",
+          "case": "real DuckDB 2.0, binding and RETURNING, raw JSON text and typed DataStore JSON, large integer preservation, shared file leases and rollback, file-ledger and conditional index migrations, read-only files, and authenticated ASGI sessions",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-duckdb-node-interchange.json",
+          "case": "Both runtimes opened the same DuckDB 2.0 database file, read each other's committed rows, and confirmed rolled-back rows were absent.",
           "mode": "local-live"
         }
       ],
@@ -3435,11 +3445,11 @@
         "@molecule/api-database-duckdb",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_database_duckdb.py",
-          "case": "hosted connection string and lazy token resolution at the native driver boundary, shared query contract, and errors that omit connection parameters",
+          "case": "Original Node and Python use the same hosted connection options, lazily read the configured token, emit a tagged missing-configuration error, and run the shared DuckDB query contract against an authenticated native-driver fixture with error redaction.",
           "mode": "contract"
         }
       ],
@@ -3458,7 +3468,7 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_database_mysql.py",
@@ -3467,7 +3477,12 @@
         },
         {
           "path": "python/tests/test_database_mysql.py",
-          "case": "real MySQL 8.4 lazy default bond, bounded leases, closed-pool reopen, database provisioning, serialized named migrations and guarded columns, replay prevention and retry, returned rows and upsert, typed Boolean, JSON and datetime fields, nested savepoints, constraints and redacted failures, and unchanged session routes",
+          "case": "real MySQL 8.4 lazy default bond, bounded leases, session state cleanup, closed-pool reopen, database provisioning, serialized named migrations and guarded columns, replay prevention and retry, returned rows and upsert, typed Boolean, JSON and datetime fields, nested savepoints, constraints and redacted failures, and unchanged session routes",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-mysql-node-interchange.json",
+          "case": "Original Node and Python clients share one live MySQL database and agree on marker parsing, rollback, row counts, JSON, booleans, and field metadata.",
           "mode": "local-live"
         }
       ],
@@ -3670,7 +3685,7 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_database_remote.py",
@@ -3679,7 +3694,7 @@
         },
         {
           "path": "python/tests/test_database_remote.py",
-          "case": "local PostgreSQL and MySQL target pinning, table and foreign-key inspection, native bind parameters, row caps, and engine-backed read-only behavior",
+          "case": "the original Node provider and Python match on live SQLite, PostgreSQL and MySQL schema and foreign-key inspection, native parameters, row caps and engine-specific counts, read-only failures, and disconnected state",
           "mode": "local-live"
         }
       ],
@@ -11142,6 +11157,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-120b5f00.json",
+          "case": "Checksum-verified hosted Chromium at Molecule 32331ca5 and mlcl draft head 120b5f00. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-dd2012c0.json",
           "case": "Checksum-verified hosted Chromium at backend 3c58c0bf and mlcl draft head dd2012c0. All nine browser and CLI checks and six generated Playwright cases passed across the three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11596,6 +11616,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-8cd47dd8.json",
           "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-32331ca5.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.",
           "mode": "local-live"
         }
       ],

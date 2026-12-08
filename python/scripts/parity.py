@@ -518,19 +518,23 @@ def validate_live_receipt(relative: str, mode: str) -> None:
         ):
             raise ValueError(f"Invalid Typesense verification data: {relative}")
     elif receipt.get("service") == "wrangler-d1":
+        canonical_operations = [
+            "numbered-parameters",
+            "atomic-batch-commit-and-rollback",
+            "unique-partial-index",
+            "cascading-delete-count",
+            "bonded-store-crud",
+        ]
         if (
             receipt.keys() != common | {"service", "serviceVersion", "miniflareVersion"}
             or mode != "local-live"
             or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
             or not re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-z0-9.]+)?", receipt["miniflareVersion"])
             or case != "test_live_workers_d1_binding_rolls_back_the_entire_batch"
-            or operations != [
-                "numbered-parameters",
-                "atomic-batch-commit-and-rollback",
-                "unique-partial-index",
-                "cascading-delete-count",
-                "bonded-store-crud",
-            ]
+            or operations not in (
+                canonical_operations,
+                canonical_operations + ["node-python-read-write", "generated-uuid"],
+            )
         ):
             raise ValueError(f"Invalid Wrangler D1 verification data: {relative}")
     elif receipt.get("service") == "pglite":
@@ -549,6 +553,25 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid PGlite verification data: {relative}")
+    elif receipt.get("service") in {"duckdb", "mysql"}:
+        expected_case, expected_operations = {
+            "duckdb": (
+                "test_duckdb_matches_original_queries_and_reopens_same_file",
+                ["node-write", "python-reopen-and-write", "node-reopen-and-read", "rollback", "typed-json-and-integer-results"],
+            ),
+            "mysql": (
+                "test_live_mysql_shares_typed_rows_and_transactions_with_original",
+                ["node-python-read-write", "parameter-binding", "rollback", "typed-column-metadata"],
+            ),
+        }[receipt["service"]]
+        if (
+            receipt.keys() != common | {"service", "serviceVersion"}
+            or mode != "local-live"
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
+            or case != expected_case
+            or operations != expected_operations
+        ):
+            raise ValueError(f"Invalid database interchange verification data: {relative}")
     elif receipt.get("service") == "garage-s3":
         expected = {
             "test_s3_live_streams_to_a_local_compatible_service": [

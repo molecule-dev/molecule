@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "28fff305650322e0779864127143f91e00c3e2fc",
+  "test": "python/tests/test_database_d1.py::test_live_workers_d1_binding_rolls_back_the_entire_batch",
+  "result": "passed",
+  "service": "wrangler-d1",
+  "serviceVersion": "4.171.1",
+  "operations": [
+    "numbered-parameters",
+    "atomic-batch-commit-and-rollback",
+    "unique-partial-index",
+    "cascading-delete-count",
+    "bonded-store-crud",
+    "node-python-read-write",
+    "generated-uuid"
+  ],
+  "miniflareVersion": "5.20261203.0-beta"
+}

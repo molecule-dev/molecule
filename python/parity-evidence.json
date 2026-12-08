@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2162,6 +2162,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-120b5f00.json",
+        "case": "Checksum-verified hosted Chromium at Molecule 32331ca5 and mlcl draft head 120b5f00. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-dd2012c0.json",
         "case": "Checksum-verified hosted Chromium at backend 3c58c0bf and mlcl draft head dd2012c0. All nine browser and CLI checks and six generated Playwright cases passed across the three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
@@ -3494,7 +3499,7 @@
     ]
   },
   "@molecule/api-database-remote": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/database_remote.py",
       "python/src/molecule_api/bonds/remote_target.py",
@@ -3503,11 +3508,11 @@
     ],
     "checks": [
       {"path": "python/tests/test_database_remote.py", "case": "allowlisted SQLite file paths, typed read-only failures, connection cleanup, query caps, and SQLite query interruption", "mode": "contract"},
-      {"path": "python/tests/test_database_remote.py", "case": "local PostgreSQL and MySQL target pinning, table and foreign-key inspection, native bind parameters, row caps, and engine-backed read-only behavior", "mode": "local-live"}
+      {"path": "python/tests/test_database_remote.py", "case": "the original Node provider and Python match on live SQLite, PostgreSQL and MySQL schema and foreign-key inspection, native parameters, row caps and engine-specific counts, read-only failures, and disconnected state", "mode": "local-live"}
     ]
   },
   "@molecule/api-database-mysql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/mysql.py",
       "python/src/molecule_api/bonds/mysql_ddl.py",
@@ -3518,33 +3523,38 @@
     ],
     "checks": [
       {"path": "python/tests/test_database_mysql.py", "case": "parameter quoting, portable DDL and JSON defaults, preserved foreign-key actions, and unsupported unique partial index checks", "mode": "contract"},
-      {"path": "python/tests/test_database_mysql.py", "case": "real MySQL 8.4 lazy default bond, bounded leases, closed-pool reopen, database provisioning, serialized named migrations and guarded columns, replay prevention and retry, returned rows and upsert, typed Boolean, JSON and datetime fields, nested savepoints, constraints and redacted failures, and unchanged session routes", "mode": "local-live"}
+      {"path": "python/tests/test_database_mysql.py", "case": "real MySQL 8.4 lazy default bond, bounded leases, session state cleanup, closed-pool reopen, database provisioning, serialized named migrations and guarded columns, replay prevention and retry, returned rows and upsert, typed Boolean, JSON and datetime fields, nested savepoints, constraints and redacted failures, and unchanged session routes", "mode": "local-live"},
+      {"path": "python/evidence/local-mysql-node-interchange.json", "case": "Original Node and Python clients share one live MySQL database and agree on marker parsing, rollback, row counts, JSON, booleans, and field metadata.", "mode": "local-live"}
     ]
   },
   "@molecule/api-database-d1": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/d1.py", "python/src/molecule_api/default_bonds.py"],
     "checks": [
       {"path": "python/tests/test_database_d1.py", "case": "Worker-compatible prepared statements, atomic batches, numbered and ordinal parameters, safe driver failure metadata, JSON and timestamp wire values, and explicit interactive transaction refusal", "mode": "contract"},
       {"path": "python/evidence/local-d1-workers.json", "case": "Live Wrangler Workers binding through default bond registration, atomic rollback, SQLite capabilities and shared DataStore operations", "mode": "local-live"},
+      {"path": "python/evidence/local-d1-node-interchange.json", "case": "The original Node provider and Python share a live local Workers D1 database, including atomic batch rollback, cross-runtime reads and writes, and generated resource UUIDs.", "mode": "local-live"},
       {"path": "python/tests/test_database_d1.py", "case": "Cloudflare REST endpoint encoding, authorization, single-statement envelopes and error redaction, and externally prepared schema checks", "mode": "stub-server"}
     ]
   },
   "@molecule/api-database-duckdb": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/duckdb.py",
       "python/src/molecule_api/bonds/sqlite.py"
     ],
-    "checks": [{"path": "python/tests/test_database_duckdb.py", "case": "real embedded database, binding and RETURNING, rollback and lease ownership, file-ledger and conditional index migrations, read-only files, and authenticated ASGI sessions", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/tests/test_database_duckdb.py", "case": "real DuckDB 2.0, binding and RETURNING, raw JSON text and typed DataStore JSON, large integer preservation, shared file leases and rollback, file-ledger and conditional index migrations, read-only files, and authenticated ASGI sessions", "mode": "local-live"},
+      {"path": "python/evidence/local-duckdb-node-interchange.json", "case": "Both runtimes opened the same DuckDB 2.0 database file, read each other's committed rows, and confirmed rolled-back rows were absent.", "mode": "local-live"}
+    ]
   },
   "@molecule/api-database-motherduck": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/motherduck.py",
       "python/src/molecule_api/bonds/duckdb.py"
     ],
-    "checks": [{"path": "python/tests/test_database_duckdb.py", "case": "hosted connection string and lazy token resolution at the native driver boundary, shared query contract, and errors that omit connection parameters", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_database_duckdb.py", "case": "Original Node and Python use the same hosted connection options, lazily read the configured token, emit a tagged missing-configuration error, and run the shared DuckDB query contract against an authenticated native-driver fixture with error redaction.", "mode": "contract"}]
   },
   "@molecule/api-workflow": {
     "status": "verified",
