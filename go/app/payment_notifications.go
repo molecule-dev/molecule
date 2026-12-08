@@ -2,7 +2,6 @@ package app
 
 import (
 	"context"
-	"errors"
 	"io"
 	"net/http"
 	"time"
@@ -34,8 +33,7 @@ func (h handlers) userPaymentNotification(w http.ResponseWriter, r *http.Request
 	}
 	now, ctx := h.clock(), r.Context()
 	notice, err := provider.VerifyNotification(ctx, r.Header, payload, now)
-	if errors.Is(err, payments.ErrProviderConfig) {
-		httpmiddleware.WriteError(w, 503, billingConfigKey, "Payment provider is not configured.")
+	if writeBillingConfiguration(w, err, "Payment provider is not configured.") {
 		return
 	}
 	if err != nil || notice.ID != "" && (!resourcewire.ReferenceSegment(notice.ID) ||

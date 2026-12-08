@@ -24,7 +24,6 @@ var billingProviderName = regexp.MustCompile(`^[a-z][a-z0-9-]{0,62}$`)
 var errBillingOwnership = errors.New("app: subscription belongs to a different account")
 
 const planRequiredKey = "user.error.planKeyRequired"
-const billingConfigKey = "config.notConfigured"
 
 // userBilling adds the optional plan routes to the existing owner-authenticated users resource.
 type userBilling struct {
@@ -356,11 +355,12 @@ func (h handlers) applyVerifiedPlan(ctx context.Context, user, platform string, 
 }
 
 func billingResult(w http.ResponseWriter, err error, status int, result any, key, message string) {
+	if writeBillingConfiguration(w, err, "Payment provider is not configured.") {
+		return
+	}
 	switch {
 	case err == nil:
 		httpmiddleware.WriteJSON(w, status, result)
-	case errors.Is(err, payments.ErrProviderConfig):
-		httpmiddleware.WriteError(w, 503, billingConfigKey, "Payment provider is not configured.")
 	case errors.Is(err, errBillingOwnership):
 		httpmiddleware.WriteError(w, 403, "user.payment.subscriptionOwnershipMismatch", "This subscription does not belong to your account.")
 	case errors.Is(err, payments.ErrRecordConflict):
@@ -370,6 +370,18 @@ func billingResult(w http.ResponseWriter, err error, status int, result any, key
 	default:
 		httpmiddleware.WriteError(w, 500, key, message)
 	}
+}
+
+func writeBillingConfiguration(w http.ResponseWriter, err error, fallback string) bool {
+	if tagged, ok := payments.ConfigNotConfigured(err); ok {
+		httpmiddleware.WriteJSON(w, tagged.StatusCode(), httpmiddleware.ErrorBody{Error: tagged.Error(), ErrorKey: tagged.ErrorKey()})
+		return true
+	}
+	if !errors.Is(err, payments.ErrProviderConfig) {
+		return false
+	}
+	httpmiddleware.WriteError(w, 503, payments.ConfigNotConfiguredKey, fallback)
+	return true
 }
 
 func savedCustomer(record *payments.Record) string {

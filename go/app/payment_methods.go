@@ -7,7 +7,6 @@ import (
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/molecule-dev/molecule/go/core/payments"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/paymentmethod"
@@ -81,13 +80,14 @@ func (h handlers) deletePaymentMethod(w http.ResponseWriter, r *http.Request, vi
 }
 
 func paymentMethodResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {
+	if writeBillingConfiguration(w, err, "Payment provider is not configured") {
+		return
+	}
 	switch {
 	case errors.Is(err, paymentmethod.ErrUnauthorized):
 		httpmiddleware.WriteError(w, 401, "paymentMethod.error.unauthorized", "Unauthorized")
 	case errors.Is(err, paymentmethod.ErrNotFound):
 		httpmiddleware.WriteError(w, 404, "paymentMethod.error.notFound", "Payment method not found")
-	case errors.Is(err, payments.ErrProviderConfig):
-		httpmiddleware.WriteError(w, 503, "config.notConfigured", "Payment provider is not configured")
 	case err != nil:
 		httpmiddleware.WriteError(w, 500, "paymentMethod.error."+code, message)
 	case status == 204:

@@ -109,6 +109,9 @@ func (p *Provider) application() (string, error) {
 	if value == "" {
 		value = os.Getenv("GOOGLE_PLAY_PACKAGE_NAME")
 	}
+	if value == "" {
+		return "", payments.MissingConfiguration("GOOGLE_PLAY_PACKAGE_NAME", "payments")
+	}
 	if !packageName.MatchString(value) || len(value) > 255 {
 		return "", payments.ErrProviderConfig
 	}
@@ -120,7 +123,10 @@ func (p *Provider) bearerToken(ctx context.Context) (string, error) {
 	if len(raw) == 0 {
 		raw = []byte(os.Getenv("GOOGLE_API_SERVICE_KEY_OBJECT"))
 	}
-	if len(raw) == 0 || len(raw) > 128<<10 {
+	if len(raw) == 0 {
+		return "", payments.MissingConfiguration("GOOGLE_API_SERVICE_KEY_OBJECT", "payments")
+	}
+	if len(raw) > 128<<10 {
 		return "", payments.ErrProviderConfig
 	}
 	key := sha256.Sum256(raw)

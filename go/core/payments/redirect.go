@@ -35,6 +35,7 @@ type CheckoutRedirects struct {
 }
 
 var sessionPlaceholder = regexp.MustCompile(`^\{[A-Z][A-Z0-9_]{0,63}\}$`)
+var browserQueryComponent = strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
 
 // NewRedirects validates checkout and portal destinations at app startup.
 func NewRedirects(cfg RedirectConfig) (Redirects, error) {
@@ -45,7 +46,7 @@ func NewRedirects(cfg RedirectConfig) (Redirects, error) {
 	fallback := raw == ""
 	if fallback {
 		if !cfg.LocalDevelopment {
-			return Redirects{}, ErrProviderConfig
+			return Redirects{}, MissingConfiguration("APP_ORIGIN", "payment redirects")
 		}
 		port := cfg.APIPort
 		if port == 0 {
@@ -103,7 +104,10 @@ func appPath(path string, configured bool) (string, bool) {
 // Checkout builds same-origin return URLs. A provider's literal placeholder
 // stays unescaped so it can substitute the checkout identity.
 func (r Redirects) Checkout(provider, placeholder string) (CheckoutRedirects, error) {
-	if r.origin == "" || provider == "" || placeholder != "" && !sessionPlaceholder.MatchString(placeholder) {
+	if r.origin == "" {
+		return CheckoutRedirects{}, MissingConfiguration("APP_ORIGIN", "payment redirects")
+	}
+	if provider == "" || placeholder != "" && !sessionPlaceholder.MatchString(placeholder) {
 		return CheckoutRedirects{}, ErrProviderConfig
 	}
 	path, raw, _ := strings.Cut(r.updated, "?")
@@ -113,7 +117,7 @@ func (r Redirects) Checkout(provider, placeholder string) (CheckoutRedirects, er
 	}
 	query.Del("sessionId")
 	query.Del("provider")
-	values := "provider=" + url.QueryEscape(provider)
+	values := "provider=" + browserQueryComponent.Replace(url.QueryEscape(provider))
 	if placeholder != "" {
 		values += "&sessionId=" + placeholder
 	}
@@ -130,7 +134,7 @@ func (r Redirects) Origin() string { return r.origin }
 // BillingPortal allows an optional same-origin path supplied by the app client.
 func (r Redirects) BillingPortal(returnPath string) (string, error) {
 	if r.origin == "" {
-		return "", ErrProviderConfig
+		return "", MissingConfiguration("APP_ORIGIN", "payment redirects")
 	}
 	if path, valid := appPath(returnPath, false); valid && path != "" {
 		return r.origin + path, nil

@@ -15,7 +15,7 @@ var _ payments.NotificationVerifier = (*Provider)(nil)
 // VerifyWebhook verifies the original bytes with Stripe's timestamped v1 HMAC.
 func (p *Provider) VerifyWebhook(payload []byte, signature string, now time.Time) (payments.Webhook, error) {
 	if p.webhook == "" {
-		return payments.Webhook{}, payments.ErrProviderConfig
+		return payments.Webhook{}, payments.MissingConfiguration("STRIPE_WEBHOOK_SECRET", "payment webhook verification")
 	}
 	if !stripewire.VerifySignature(payload, signature, p.webhook, now, 5*time.Minute) {
 		return payments.Webhook{}, payments.ErrInvalidSignature
@@ -35,6 +35,9 @@ func (p *Provider) VerifyWebhook(payload []byte, signature string, now time.Time
 func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, payload []byte, now time.Time) (payments.Notification, error) {
 	if err := ctx.Err(); err != nil {
 		return payments.Notification{}, err
+	}
+	if p.webhook == "" {
+		return payments.Notification{}, payments.MissingConfiguration("STRIPE_WEBHOOK_SECRET", "payment webhook verification")
 	}
 	signatures := headers.Values("Stripe-Signature")
 	if len(signatures) != 1 {

@@ -39,7 +39,7 @@ var (
 // New creates a transport. Keys are only sent to the configured endpoint.
 func New(cfg Config) (*Provider, error) {
 	if cfg.APIKey == "" && cfg.WebhookSecret == "" {
-		return nil, payments.ErrProviderConfig
+		return nil, payments.MissingConfiguration("STRIPE_SECRET_KEY", "payments")
 	}
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = "https://api.stripe.com"
@@ -96,7 +96,7 @@ func id(value, prefix string) bool {
 
 func (p *Provider) send(ctx context.Context, method, path, key string, form url.Values) (object, error) {
 	if p.key == "" {
-		return object{}, payments.ErrProviderConfig
+		return object{}, payments.MissingConfiguration("STRIPE_SECRET_KEY", "payments")
 	}
 	headers := make(http.Header)
 	headers.Set("Authorization", "Bearer "+p.key)

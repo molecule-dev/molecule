@@ -133,7 +133,7 @@ func (p *Provider) VerifyReceipt(ctx context.Context, data string, sandbox bool)
 		secret = os.Getenv("APPLE_SHARED_SECRET")
 	}
 	if strings.TrimSpace(secret) == "" {
-		return Receipt{}, payments.ErrProviderConfig
+		return Receipt{}, payments.MissingConfiguration("APPLE_SHARED_SECRET", "payments")
 	}
 	if len(data) == 0 || len(data) > maxReceiptBytes || sandbox && !p.allowSandbox() {
 		return Receipt{}, payments.ErrInvalidProof

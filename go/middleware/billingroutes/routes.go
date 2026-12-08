@@ -149,11 +149,13 @@ func (h handler) authorized(next func(http.ResponseWriter, *http.Request, string
 	}
 }
 
+type failure struct {
+	Code    string `json:"code"`
+	Message string `json:"message"`
+}
+
 func failed(w http.ResponseWriter, status int, code, message string) {
-	httpmiddleware.WriteJSON(w, status, struct {
-		Code    string `json:"code"`
-		Message string `json:"message"`
-	}{code, httpmiddleware.ErrorMessage(w, code, message)})
+	httpmiddleware.WriteJSON(w, status, failure{Code: code, Message: httpmiddleware.ErrorMessage(w, code, message)})
 }
 
 func unavailable(w http.ResponseWriter) {
@@ -161,15 +163,14 @@ func unavailable(w http.ResponseWriter) {
 }
 
 func configError(w http.ResponseWriter, err error) bool {
-	var config *secrets.ConfigError
-	if errors.As(err, &config) && config != nil {
-		failed(w, config.StatusCode(), config.ErrorKey(), config.Error())
+	if tagged, ok := payments.ConfigNotConfigured(err); ok {
+		httpmiddleware.WriteJSON(w, tagged.StatusCode(), failure{Code: tagged.ErrorKey(), Message: tagged.Error()})
 		return true
 	}
 	if !errors.Is(err, payments.ErrProviderConfig) {
 		return false
 	}
-	failed(w, 503, "config.notConfigured", "Billing provider configuration is incomplete.")
+	failed(w, 503, payments.ConfigNotConfiguredKey, "Billing provider configuration is incomplete.")
 	return true
 }
 

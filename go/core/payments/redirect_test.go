@@ -24,6 +24,10 @@ func TestHostedPaymentRedirects(t *testing.T) {
 	if _, err := redirects.Checkout("stripe", "{}&redirect=outside"); err == nil {
 		t.Fatal("a malformed provider placeholder was accepted")
 	}
+	encoded, err := redirects.Checkout("test !'()*+&é", "")
+	if err != nil || encoded.SuccessURL != "https://example.test/account/updated?provider=test%20!'()*%2B%26%C3%A9&platform=web" {
+		t.Fatal("provider names must use the TypeScript URL component encoding")
+	}
 	for _, cfg := range []RedirectConfig{{}, {AppOrigin: "https://example.test/off-origin-path"}, {AppOrigin: "http://example.test"},
 		{AppOrigin: "https://trusted.test@outside.test"}, {AppOrigin: "https://example.test", BillingReturn: "//outside.test"}} {
 		if _, err := NewRedirects(cfg); err == nil {

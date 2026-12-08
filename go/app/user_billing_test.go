@@ -115,6 +115,14 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 	if err != nil {
 		t.Fatal("could not initialize the Stripe protocol provider")
 	}
+	verificationOff, err := stripe.New(stripe.Config{BaseURL: server.URL, WebhookSecret: webhookKey})
+	if err != nil {
+		t.Fatal("could not initialize the webhook-only Stripe provider")
+	}
+	notificationsOff, err := stripe.New(stripe.Config{BaseURL: server.URL, APIKey: "go-billing-protocol"})
+	if err != nil {
+		t.Fatal("could not initialize the verification-only Stripe provider")
+	}
 	acknowledgements := 0
 	receipts := receiptFixture{acknowledge: func(ctx context.Context, proof payments.Proof) error {
 		acknowledgements++
@@ -125,7 +133,8 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 		return fmt.Errorf("store endpoint unavailable in the fixture")
 	}}
 	f := newResourceFixture(t, Config{Database: pool, Clock: func() time.Time { return now }, Resources: []Resource{ResourceUser, ResourcePayment},
-		BillingProviders: map[string]payments.Verifier{"stripe": provider, "go-store": receipts},
+		BillingProviders: map[string]payments.Verifier{"stripe": provider, "go-store": receipts,
+			"go-verification-off": verificationOff, "go-notifications-off": notificationsOff},
 		BillingRedirects: payments.RedirectConfig{AppOrigin: "https://example.test", BillingReturn: "/go-billing"},
 		BillingPlans: []payments.Plan{
 			{Key: "go-pro", Platform: "stripe", PriceIDs: []string{"price_go_plan"}},
@@ -154,6 +163,16 @@ func userBillingHTTP(t *testing.T, pool database.Pool) {
 		t.Helper()
 		if !strings.Contains(body, fmt.Sprintf(`"errorKey":%q`, key)) {
 			t.Errorf("response lacked the expected error key %s", key)
+		}
+	}
+	for _, request := range []struct{ method, path, credential string }{
+		{"GET", path + "/verify-payment/go-verification-off?subscriptionId=sub_go_plan", "STRIPE_SECRET_KEY"},
+		{"POST", "/api/users/payment-notification/go-notifications-off", "STRIPE_WEBHOOK_SECRET"},
+	} {
+		response := f.call(503, request.method, request.path, owner, "")
+		assertKey(response.Body.String(), "config.notConfigured")
+		if !strings.Contains(response.Body.String(), request.credential) || strings.Contains(response.Body.String(), webhookKey) {
+			t.Fatal("billing route did not return the safe missing credential detail")
 		}
 	}
 	assertPlan := func(body string, key string, renews bool) {
