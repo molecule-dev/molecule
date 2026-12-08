@@ -5,13 +5,14 @@ import (
 	"net/http"
 	"strconv"
 	"time"
-	"unicode/utf8"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 )
 
 func deviceError(w http.ResponseWriter, status int, suffix, message string) {
@@ -68,7 +69,7 @@ func (h handlers) listDevices(w http.ResponseWriter, r *http.Request, session id
 	}
 	items, err := h.store.devices(r.Context(), session.UserID, order, direction, limit, filters)
 	if err != nil {
-		deviceError(w, http.StatusInternalServerError, "queryFailed", "Could not read the devices.")
+		deviceError(w, http.StatusBadRequest, "badRequest", "Bad request.")
 		return
 	}
 	for i, item := range items {
@@ -84,11 +85,7 @@ func (h handlers) listDevices(w http.ResponseWriter, r *http.Request, session id
 
 func (h handlers) readDevice(w http.ResponseWriter, r *http.Request, session identity) {
 	device, err := h.store.device(r.Context(), session.UserID, chi.URLParam(r, "id"))
-	if err != nil {
-		deviceError(w, http.StatusInternalServerError, "readFailed", "Could not read the device.")
-		return
-	}
-	if device == nil {
+	if err != nil || device == nil {
 		unauthorized(w)
 		return
 	}
@@ -97,75 +94,74 @@ func (h handlers) readDevice(w http.ResponseWriter, r *http.Request, session ide
 
 func (h handlers) updateDevice(w http.ResponseWriter, r *http.Request, session identity) {
 	id := chi.URLParam(r, "id")
-	existing, err := h.store.device(r.Context(), session.UserID, id)
-	if err != nil {
-		deviceError(w, http.StatusInternalServerError, "updateFailed", "Could not update the device.")
-		return
-	}
-	if existing == nil {
+	existing, err := h.store.devicesService.ExistsForUser(r.Context(), session.UserID, id)
+	if err != nil || !existing {
 		unauthorized(w)
 		return
 	}
-	var input struct {
-		Name                *string         `json:"name"`
-		PushPlatform        *string         `json:"pushPlatform"`
-		PushSubscription    json.RawMessage `json:"pushSubscription"`
-		HasPushSubscription *bool           `json:"hasPushSubscription"`
-	}
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSON(r, w, &raw) {
 		return
 	}
-	fields := object{"updatedAt": h.clock().UTC()}
+	const invalidUpdate = "Bad request."
+	input, err := deviceresource.ParseUpdate(raw)
+	if err != nil {
+		deviceError(w, http.StatusBadRequest, "badRequest", invalidUpdate)
+		return
+	}
+	now := h.clock().UTC()
+	fields, props := object{"updatedAt": now}, object{"updatedAt": resourcewire.Time(now)}
 	if input.Name != nil {
-		if utf8.RuneCountInString(*input.Name) > 255 {
-			deviceError(w, http.StatusBadRequest, "badRequest", "Invalid device name.")
-			return
-		}
-		fields["name"] = *input.Name
+		fields["name"], props["name"] = *input.Name, *input.Name
 	}
 	if input.PushPlatform != nil {
-		fields["pushPlatform"] = *input.PushPlatform
+		fields["pushPlatform"], props["pushPlatform"] = *input.PushPlatform, *input.PushPlatform
 	}
 	if len(input.PushSubscription) > 0 {
-		var subscription object
-		if err = json.Unmarshal(input.PushSubscription, &subscription); err != nil {
-			deviceError(w, http.StatusBadRequest, "badRequest", "Invalid push subscription.")
-			return
+		props["pushSubscription"] = input.PushSubscription
+		if string(input.PushSubscription) == "null" {
+			fields["pushSubscription"] = nil
+		} else {
+			fields["pushSubscription"] = string(input.PushSubscription)
 		}
-		fields["pushSubscription"] = string(input.PushSubscription)
 	}
 	if input.HasPushSubscription != nil {
-		fields["hasPushSubscription"] = *input.HasPushSubscription
+		fields["hasPushSubscription"], props["hasPushSubscription"] = *input.HasPushSubscription, *input.HasPushSubscription
 	}
-	device, err := h.store.updateOwned(r.Context(), "devices", deviceColumns, id, session.UserID, fields)
+	device, err := h.store.updateOwned(r.Context(), "devices", `"id"`, id, session.UserID, fields)
 	if err != nil {
-		deviceError(w, http.StatusInternalServerError, "updateFailed", "Could not update the device.")
+		deviceError(w, http.StatusBadRequest, "badRequest", invalidUpdate)
 		return
 	}
 	if device == nil {
-		deviceError(w, http.StatusNotFound, "notFound", "Device not found.")
+		deviceError(w, http.StatusNotFound, "notFound", "Not found.")
 		return
 	}
-	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": device})
+	if len(input.PushSubscription) > 0 || input.HasPushSubscription != nil {
+		h.store.devicesService.RecordPushUpdate(r.Context(), id, input.HasPushSubscription)
+	}
+	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": props})
 }
 
 func (h handlers) deleteDevice(w http.ResponseWriter, r *http.Request, session identity) {
 	id := chi.URLParam(r, "id")
-	if !isID(id) {
+	existing, err := h.store.devicesService.ExistsForUser(r.Context(), session.UserID, id)
+	if err != nil || !existing {
 		unauthorized(w)
 		return
 	}
 	deleted, err := h.store.deleteDevice(r.Context(), session.UserID, id)
 	if err != nil {
-		deviceError(w, http.StatusInternalServerError, "deleteFailed", "Could not delete the device.")
+		deviceError(w, http.StatusBadRequest, "badRequest", "Bad request.")
 		return
 	}
 	if !deleted {
-		unauthorized(w)
+		deviceError(w, http.StatusNotFound, "notFound", "Not found.")
 		return
 	}
 	if id == session.DeviceID {
 		h.auth.clear(w)
 	}
+	h.store.devicesService.RecordDeletion(r.Context(), id)
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": object{"id": id}})
 }

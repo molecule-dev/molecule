@@ -13,12 +13,14 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/course"
+	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 )
 
 type object = map[string]any
 
 type store struct {
 	db                             database.Pool
+	devicesService                 *deviceresource.Service
 	paymentRecords, paymentMethods bool
 }
 
@@ -375,7 +377,7 @@ func (s store) createUser(ctx context.Context, id, device, hash string, now time
 		if _, err = tx.Exec(ctx, `INSERT INTO "usersSecrets" ("id", "passwordHash") VALUES ($1, $2)`, id, hash); err != nil {
 			return err
 		}
-		return addDevice(ctx, tx, id, device, input.Device, now)
+		return deviceresource.Insert(ctx, tx, id, device, input.Device, now)
 	})
 	return user, err
 }
@@ -396,25 +398,30 @@ func (s store) userSecrets(ctx context.Context, id string) (object, error) {
 }
 
 func (s store) deleteUser(ctx context.Context, id string) error {
+	var err error
 	if !s.paymentRecords && !s.paymentMethods {
-		_, err := s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
-		return err
-	}
-	return s.atomic(ctx, func(tx database.Transaction) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id); err != nil {
-			return err
-		}
-		if s.paymentRecords {
-			if _, err := tx.Exec(ctx, `DELETE FROM "payments" WHERE "userId" = $1`, id); err != nil {
+		_, err = s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
+	} else {
+		err = s.atomic(ctx, func(tx database.Transaction) error {
+			if _, err := tx.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id); err != nil {
 				return err
 			}
-		}
-		if s.paymentMethods {
-			_, err := tx.Exec(ctx, `DELETE FROM "payment_methods" WHERE "userId" = $1`, id)
-			return err
-		}
-		return nil
-	})
+			if s.paymentRecords {
+				if _, err := tx.Exec(ctx, `DELETE FROM "payments" WHERE "userId" = $1`, id); err != nil {
+					return err
+				}
+			}
+			if s.paymentMethods {
+				_, err := tx.Exec(ctx, `DELETE FROM "payment_methods" WHERE "userId" = $1`, id)
+				return err
+			}
+			return nil
+		})
+	}
+	if err == nil {
+		s.devicesService.NotifyRevoked(deviceresource.Revocation{UserID: id})
+	}
+	return err
 }
 
 func (s store) changePassword(ctx context.Context, id, device, oldHash, newHash string) (bool, error) {
@@ -429,29 +436,18 @@ func (s store) changePassword(ctx context.Context, id, device, oldHash, newHash 
 		_, err = tx.Exec(ctx, `DELETE FROM "devices" WHERE "userId" = $1 AND "id" <> $2`, id, device)
 		return err
 	})
+	if err == nil && changed {
+		s.devicesService.NotifyRevoked(deviceresource.Revocation{UserID: id})
+	}
 	return changed, err
 }
 
-func addDevice(ctx context.Context, db database.Executor, userID, deviceID, name string, now time.Time) error {
-	if name == "" {
-		name = "Unknown"
-	}
-	_, err := db.Exec(ctx, `INSERT INTO "devices" ("id", "createdAt", "updatedAt", "userId", "name")
-		VALUES ($1, $2, $2, $3, $4)`, deviceID, now, userID, name)
-	return err
-}
-
 func (s store) activeDevice(ctx context.Context, userID, deviceID string) (bool, error) {
-	if !isID(userID) || !isID(deviceID) {
-		return false, nil
-	}
-	row, err := readOne(ctx, s.db, `SELECT "id" FROM "devices" WHERE "id" = $1 AND "userId" = $2`, deviceID, userID)
-	return row != nil, err
+	return s.devicesService.ExistsForUser(ctx, userID, deviceID)
 }
 
 func (s store) deleteDevice(ctx context.Context, userID, deviceID string) (bool, error) {
-	count, err := s.db.Exec(ctx, `DELETE FROM "devices" WHERE "id" = $1 AND "userId" = $2`, deviceID, userID)
-	return count != 0, err
+	return s.devicesService.DeleteForUser(ctx, userID, deviceID)
 }
 
 func (s store) device(ctx context.Context, userID, deviceID string) (object, error) {
@@ -575,7 +571,7 @@ func (s store) newLoginDevice(ctx context.Context, userID, deviceID, device, pas
 				return errLoginRace
 			}
 		}
-		return addDevice(ctx, tx, userID, deviceID, device, now)
+		return deviceresource.Insert(ctx, tx, userID, deviceID, device, now)
 	})
 	if errors.Is(err, errLoginRace) {
 		return false, nil
@@ -638,6 +634,9 @@ func (s store) resetPassword(ctx context.Context, user, digest, password string,
 		changed = err == nil
 		return err
 	})
+	if err == nil && changed {
+		s.devicesService.NotifyRevoked(deviceresource.Revocation{UserID: user})
+	}
 	return changed, err
 }
 

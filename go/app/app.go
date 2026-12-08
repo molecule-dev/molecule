@@ -64,6 +64,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/comment"
 	"github.com/molecule-dev/molecule/go/resources/course"
+	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 	"github.com/molecule-dev/molecule/go/resources/deviceauthtoken"
 	"github.com/molecule-dev/molecule/go/resources/eventtype"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
@@ -667,6 +668,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	clock := cfg.Clock
 	if clock == nil {
 		clock = time.Now
+	}
+	if resources[ResourceUser] {
+		s.devicesService = deviceresource.New(cfg.Database, clock, analytics.NewBondProxy(registry))
+		if err = bond.Register(registry, deviceresource.Category, s.devicesService); err != nil {
+			return nil, err
+		}
 	}
 	limiter := cfg.RateLimiter
 	if limiter == nil {

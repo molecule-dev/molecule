@@ -10,6 +10,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/oauth"
+	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
 )
 
 var errOAuthEmailCollision = errors.New("app: email is already tied to another account")
@@ -85,6 +86,7 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 	verified := email != nil && profile.EmailVerified
 	name, bio := oauthName(profile.Name, email), oauthText(profile.Bio, 1000)
 	var user object
+	claimed := false
 	err := s.atomic(ctx, func(tx database.Transaction) error {
 		var err error
 		user, err = oauthExistingUser(ctx, tx, server, profile.Subject, email, verified, name, bio, now)
@@ -96,6 +98,7 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 			if err != nil {
 				return err
 			}
+			claimed = user != nil
 		}
 		if user == nil {
 			user, err = oauthCreateUser(ctx, tx, server, profile, email, verified, name, bio, now)
@@ -107,8 +110,12 @@ func (s store) oauthLogin(ctx context.Context, server string, profile oauth.User
 		if !isID(userID) {
 			return errors.New("app: OAuth account storage returned an invalid identifier")
 		}
-		return addDevice(ctx, tx, userID, deviceID, deviceName, now)
+		return deviceresource.Insert(ctx, tx, userID, deviceID, deviceName, now)
 	})
+	if err == nil && claimed {
+		id, _ := user["id"].(string)
+		s.devicesService.NotifyRevoked(deviceresource.Revocation{UserID: id})
+	}
 	return user, err
 }
 
