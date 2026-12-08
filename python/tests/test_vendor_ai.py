@@ -18,6 +18,7 @@ import pytest
 from molecule_api.bonds.vendor_ai import (
     AlibabaAI,
     DeepSeekAI,
+    HostedChatWithResponses,
     MiniMaxAI,
     MoonshotAI,
     XaiAI,
@@ -168,11 +169,14 @@ def vendor_receiver():
             self.wfile.write(body.encode())
 
         def model_studio_response(self, request):
+            vendor = request.get("fixtureVendor")
             reasoning = {
                 "id": "reasoning-1",
                 "type": "reasoning",
                 "summary": [{"type": "summary_text", "text": "Fixture reasoning"}],
             }
+            if vendor == "minimax":
+                reasoning["content"] = [{"type": "reasoning_text", "text": "Fixture reasoning"}]
             search = {"id": "search-1", "type": "web_search_call"}
             function = {
                 "id": "tool-1",
@@ -196,10 +200,16 @@ def vendor_receiver():
                 },
                 "tool_usage": {"web_search": {"num_requests": 2}},
             }
+            if vendor == "xai":
+                response["usage"]["server_side_tool_usage_details"] = {"web_search_calls": 3}
+            if request.get("fixtureForeign"):
+                response["user"] = "different-fixture-user"
             if request.get("stream"):
                 frames = [
                     {
-                        "type": "response.reasoning_text.delta",
+                        "type": "response.reasoning_summary_text.delta"
+                        if vendor in {"xai", "moonshot"}
+                        else "response.reasoning_text.delta",
                         "delta": "Fixture reasoning",
                     },
                     {"type": "response.output_item.done", "item": reasoning},
@@ -209,7 +219,12 @@ def vendor_receiver():
                     {"type": "response.output_item.done", "item": function},
                     {"type": "response.completed", "response": response},
                 ]
-                body = "".join(f"data:{json.dumps(frame)}\n\n" for frame in frames)
+                if vendor:
+                    identity = {key: response[key] for key in ("id", "user") if key in response}
+                    if vendor == "minimax":
+                        identity["metadata"] = request.get("metadata")
+                    frames.insert(0, {"type": "response.created", "response": identity})
+                body = "".join(f"data: {json.dumps(frame)}\n\n" for frame in frames)
                 media = "text/event-stream"
             else:
                 body = json.dumps(response)
@@ -235,6 +250,7 @@ async def _noop(input):
     raise AssertionError("Model adapters must not execute caller tools")
 
 
+@pytest.mark.parametrize("stream", [True, False])
 @pytest.mark.parametrize(
     ("factory", "model", "expected"),
     [
@@ -255,46 +271,49 @@ async def _noop(input):
     ],
 )
 async def test_vendor_chat_stream_and_native_fields(
-    vendor_receiver, factory, model, expected
+    vendor_receiver, factory, model, expected, stream
 ):
     origin, key, calls = vendor_receiver
+    model_map = {} if factory is XaiAI else {model: "remote-model"}
     provider = factory(
-        api_key=key, base_url=origin + "/service", model_map={model: "remote-model"}
+        api_key=key, base_url=origin + "/service", model_map=model_map
     )
+    params = {
+        "model": model,
+        "stream": stream,
+        "maxTokens": 256,
+        "requestId": "request",
+        "endUserId": "opaque",
+        "system": "Instructions",
+        "cacheControl": {"type": "ephemeral"},
+        "temperature": 0.2,
+        "messages": [
+            {
+                "role": "assistant",
+                "content": "Earlier answer",
+                "reasoning": "Recorded context",
+            },
+            {"role": "user", "content": "Fixture"},
+        ],
+        "thinking": {"type": "enabled", "budgetTokens": 14_000},
+        "tools": [
+            {
+                "name": "lookup",
+                "description": "Use a fixture",
+                "parameters": {"type": "object"},
+            }
+        ],
+        "serverTools": [{"type": "web_search", "name": "site_search", "max_uses": 2}],
+        "toolChoice": "required",
+        "stop": [str(index) for index in range(20)],
+    }
     try:
         events = [
             event
             async for event in provider.chat(
                 {
-                    "model": model,
-                    "maxTokens": 256,
-                    "requestId": "request",
-                    "endUserId": "opaque",
-                    "system": "Instructions",
-                    "cacheControl": {"type": "ephemeral"},
-                    "temperature": 0.2,
-                    "messages": [
-                        {
-                            "role": "assistant",
-                            "content": "Earlier answer",
-                            "reasoning": "Recorded context",
-                        },
-                        {"role": "user", "content": "Fixture"},
-                    ],
-                    "thinking": {"type": "enabled", "budgetTokens": 14_000},
-                    "tools": [
-                        {
-                            "name": "lookup",
-                            "description": "Use a fixture",
-                            "parameters": {"type": "object"},
-                            "execute": _noop,
-                        }
-                    ],
-                    "serverTools": [
-                        {"type": "web_search", "name": "site_search", "max_uses": 2}
-                    ],
-                    "toolChoice": "required",
-                    "stop": [str(index) for index in range(20)],
+                    **params,
+                    "tools": [{**tool, "execute": _noop} for tool in params["tools"]],
                 }
             )
         ]
@@ -304,7 +323,7 @@ async def test_vendor_chat_stream_and_native_fields(
         )
         assert (
             authenticated
-            and request["model"] == "remote-model"
+            and request["model"] == model_map.get(model, model)
             and request["user"] == "opaque"
         )
         assert (
@@ -321,7 +340,7 @@ async def test_vendor_chat_stream_and_native_fields(
         if factory is ZhipuAI:
             assert request["tools"][-1] == {
                 "type": "web_search",
-                "web_search": {"max_uses": 2},
+                "web_search": {"enable": True, "search_result": True, "max_uses": 2},
             }
         if factory in (AlibabaAI, MiniMaxAI):
             assert request["messages"][0]["content"][0]["cache_control"] == {
@@ -339,13 +358,18 @@ async def test_vendor_chat_stream_and_native_fields(
             }
         else:
             assert request["tool_choice"] == "required"
-        assert [event["type"] for event in events] == [
-            "keep_alive",
-            "thinking",
-            "text",
-            "keep_alive" if factory is DeepSeekAI else "usage",
-            "done",
-        ]
+            assert "stop" not in request
+        assert [event["type"] for event in events] == (
+            [
+                "keep_alive",
+                "thinking",
+                "text",
+                "keep_alive" if factory is DeepSeekAI else "usage",
+                "done",
+            ]
+            if stream
+            else ["text", "done"]
+        )
         usage = {
             "inputTokens": 8,
             "outputTokens": 4,
@@ -357,6 +381,154 @@ async def test_vendor_chat_stream_and_native_fields(
         assert events[-1]["provider"]["responseId"] == "vendor-reply"
     finally:
         await provider.close()
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_VENDOR_AI_JS_DIR")
+    if node and fixture and Path(fixture, factory.name, "dist/index.js").is_file():
+        expected_calls = list(calls)
+        calls.clear()
+        original = await _original_vendor_chat(
+            node, Path(fixture, factory.name), origin + "/service", key, model_map, params
+        )
+        assert calls == expected_calls
+        # Heartbeats depend on transport chunking. Metering is compared on the final event.
+        transport_events = {"keep_alive", "usage"}
+        if not stream:
+            # Python carries request attribution for completed HTTP replies.
+            events[-1] = {name: value for name, value in events[-1].items() if name != "provider"}
+        assert [e for e in original if e["type"] not in transport_events] == [
+            e for e in events if e["type"] not in transport_events
+        ]
+
+
+async def _original_vendor_chat(node, fixture, origin, key, model_map, params, vendor_origin=None):
+    script = r"""
+        import { readFileSync } from 'node:fs';
+        import { createProvider } from './dist/index.js';
+        const { origin, key, modelMap, params, vendorOrigin } = JSON.parse(readFileSync(0, 'utf8'));
+        if (vendorOrigin) {
+          const nativeFetch = globalThis.fetch;
+          globalThis.fetch = (url, init) => {
+            const endpoint = new URL(url);
+            if (endpoint.origin !== vendorOrigin) throw Error('Unexpected original model host');
+            return nativeFetch(origin + endpoint.pathname, init);
+          };
+        }
+        const provider = createProvider({ apiKey: key, baseUrl: vendorOrigin ?? origin, modelMap });
+        const tools = params.tools.map(tool => ({...tool, execute() { throw Error('Unexpected tool execution'); }}));
+        const events = [];
+        for await (const event of provider.chat({...params, tools})) events.push(event);
+        process.stdout.write(JSON.stringify(events) + '\n');
+    """
+    result = await to_thread(
+        subprocess.run,
+        [node, "--input-type=module", "-e", script],
+        cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath), "NO_PROXY": "127.0.0.1"},
+        input=json.dumps({
+            "origin": origin, "key": key, "modelMap": model_map,
+            "params": params, "vendorOrigin": vendor_origin,
+        }),
+        capture_output=True,
+        timeout=20,
+        text=True,
+    )
+    assert result.returncode == 0, "The original model chat fixture did not complete"
+    assert key not in result.stdout + result.stderr
+    return json.loads(result.stdout.splitlines()[-1])
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize("factory", [XaiAI, MiniMaxAI, MoonshotAI])
+async def test_hosted_vendor_responses_wire_replay_and_attribution(
+    factory, stream, vendor_receiver, monkeypatch
+):
+    origin, key, calls = vendor_receiver
+    official = factory(api_key=key)
+    custom = factory(api_key=key, base_url=f"{factory.default_base}.example.test")
+    try:
+        assert official._supports_responses()
+        assert not custom._supports_responses()
+    finally:
+        await official.close()
+        await custom.close()
+    monkeypatch.setattr(HostedChatWithResponses, "_supports_responses", lambda self: True)
+    provider = factory(api_key=key, base_url=origin)
+    params = {
+        "messages": [{"role": "user", "content": "Fixture"}],
+        "requestId": "fixture-request",
+        "endUserId": "fixture-user",
+        "stream": stream,
+        "system": "Fixture instructions",
+        "temperature": 0.2,
+        "maxTokens": 256,
+        "thinking": {"type": "enabled", "effort": "high", "budgetTokens": 40},
+        "tools": [{"name": "lookup", "description": "Fixture lookup", "parameters": {"type": "object"}}],
+        "serverTools": [{"type": "web_search", "name": "search"}],
+        "toolChoice": "required",
+        "extraBody": {"fixtureVendor": factory.name, "metadata": {"session": "fixture"}},
+    }
+    try:
+        events = [event async for event in provider.chat(params)]
+        assert calls[0][:2] == ("/v1/responses", True)
+        choice = calls[0][2].get("tool_choice")
+        assert choice == (None if factory is MoonshotAI else "required")
+        assert ("temperature" in calls[0][2]) is (factory is XaiAI)
+        if factory is MiniMaxAI:
+            assert calls[0][2]["metadata"] == {
+                "session": "fixture", "mol_request_id": "fixture-request",
+            }
+        tool = next(event for event in events if event["type"] == "tool_use")
+        assert ("signature" in tool) is (factory is not MiniMaxAI)
+        assert events[-1]["usage"]["webSearchRequests"] == (3 if factory is XaiAI else 1)
+        follow_up = dict(params, messages=[
+            {"role": "assistant", "content": [tool]},
+            {"role": "user", "content": [{"type": "tool_result", "tool_use_id": tool["id"], "content": "Found"}]},
+        ])
+        requests = []
+        for follow, matches in [(follow_up, True), ({**follow_up, "model": "other-fixture-model"}, False)]:
+            [event async for event in provider.chat(follow)]
+            requests.append(calls[-1])
+            expected_types = ["function_call", "function_call_output"]
+            if factory is not MiniMaxAI:
+                expected_types.insert(0, "web_search_call")
+                if matches:
+                    expected_types.insert(0, "reasoning")
+            assert [item["type"] for item in calls[-1][2]["input"]] == expected_types
+        if stream:
+            foreign = dict(params, extraBody={**params["extraBody"], "fixtureForeign": True})
+            rejected = [event async for event in provider.chat(foreign)]
+            assert [event["type"] for event in rejected] == ["error"]
+        node = shutil.which("node")
+        fixture = os.getenv("MOLECULE_TEST_VENDOR_AI_JS_DIR")
+        if node and fixture and Path(fixture, factory.name, "dist/index.js").is_file():
+            expected_call = calls[0]
+            calls.clear()
+            original = await _original_vendor_chat(
+                node, Path(fixture, factory.name), origin, key, {}, params, factory.default_base
+            )
+            assert calls == [expected_call]
+            assert _completed_events(original) == _completed_events(events)
+            calls.clear()
+            for follow in [follow_up, {**follow_up, "model": "other-fixture-model"}]:
+                await _original_vendor_chat(
+                    node, Path(fixture, factory.name), origin, key, {}, follow, factory.default_base
+                )
+            assert calls == requests
+            if stream:
+                blocked = await _original_vendor_chat(
+                    node, Path(fixture, factory.name), origin, key, {}, foreign, factory.default_base
+                )
+                assert _completed_events(blocked) == _completed_events(rejected)
+    finally:
+        await provider.close()
+
+
+def _completed_events(events):
+    return [
+        {key: value for key, value in event.items() if key != "provider"}
+        for event in events
+        if event["type"] not in {"keep_alive", "usage"}
+    ]
 
 
 @pytest.mark.parametrize("stream", [True, False])

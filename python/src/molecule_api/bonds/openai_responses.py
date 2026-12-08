@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable, Iterator, Mapping, Sequence
+from typing import Literal
 
 from molecule_api.ai import (
     ChatEvent,
@@ -27,10 +28,11 @@ type ResponseUsage = Callable[[Mapping[str, object], int], TokenUsage]
 
 
 def _replayed(
-    signature: str | None, model: str, replay_prefix: str
+    signature: str | None, model: str, replay_prefix: str | None
 ) -> list[Mapping[str, object]]:
     if (
-        not signature
+        replay_prefix is None
+        or not signature
         or not signature.startswith(replay_prefix)
         or len(signature) > 1_000_000
     ):
@@ -49,7 +51,7 @@ def _replayed(
 
 
 def responses_input(
-    messages: Sequence[ChatMessage], model: str, replay_prefix: str = _REPLAY_PREFIX
+    messages: Sequence[ChatMessage], model: str, replay_prefix: str | None = _REPLAY_PREFIX
 ) -> list[Mapping[str, object]]:
     output: list[Mapping[str, object]] = []
     for message in messages:
@@ -111,7 +113,7 @@ def responses_body(
     max_tokens: int,
     *,
     stream: bool,
-    replay_prefix: str = _REPLAY_PREFIX,
+    replay_prefix: str | None = _REPLAY_PREFIX,
 ) -> dict[str, object]:
     body = dict(params.get("extraBody", {}))
     for key in (
@@ -185,13 +187,13 @@ def responses_usage(value: Mapping[str, object], searches: int = 0) -> TokenUsag
 
 
 class _Replay:
-    def __init__(self, model: str, prefix: str) -> None:
+    def __init__(self, model: str, prefix: str | None) -> None:
         self._model = model
         self._prefix = prefix
         self._items: list[Mapping[str, object]] = []
 
     def add(self, item: Mapping[str, object]) -> None:
-        if item.get("type") in _REPLAY_ITEMS:
+        if self._prefix is not None and item.get("type") in _REPLAY_ITEMS:
             self._items.append(item)
 
     def tool(self, item: Mapping[str, object]) -> ToolUse:
@@ -201,7 +203,7 @@ class _Replay:
             "name": str(item.get("name") or ""),
             "input": tool_input(item.get("arguments")),
         }
-        if self._items:
+        if self._prefix is not None and self._items:
             call["signature"] = self._prefix + _json(
                 {"model": self._model, "items": self._items}
             )
@@ -219,8 +221,9 @@ def nonstream_responses(
     model: str,
     *,
     usage: ResponseUsage = _default_response_usage,
-    replay_prefix: str = _REPLAY_PREFIX,
+    replay_prefix: str | None = _REPLAY_PREFIX,
     provider_name: str = "OpenAI",
+    reasoning_format: Literal["summary", "content", "none"] = "summary",
 ) -> Iterator[ChatEvent]:
     update_meta(metadata, data)
     replay = _Replay(model, replay_prefix)
@@ -244,11 +247,13 @@ def nonstream_responses(
                     yield {"type": "text", "content": text}
         elif kind == "function_call":
             yield replay.tool(item)
-        elif kind == "reasoning":
-            for part in objects(item.get("summary")):
+        elif kind == "reasoning" and reasoning_format != "none":
+            parts = item.get(reasoning_format)
+            part_type = "reasoning_text" if reasoning_format == "content" else "summary_text"
+            for part in objects(parts):
                 text = part.get("text")
                 if (
-                    part.get("type") == "summary_text"
+                    part.get("type") == part_type
                     and isinstance(text, str)
                     and text
                 ):
@@ -267,7 +272,7 @@ class ResponsesStream:
         model: str,
         *,
         usage: ResponseUsage = _default_response_usage,
-        replay_prefix: str = _REPLAY_PREFIX,
+        replay_prefix: str | None = _REPLAY_PREFIX,
         provider_name: str = "OpenAI",
     ) -> None:
         self._metadata = metadata
@@ -285,7 +290,11 @@ class ResponsesStream:
         item = object_fields(packet.get("item"))
         kind = packet.get("type")
         output_id = str(item.get("id") or packet.get("output_index") or "")
-        if kind in ("response.output_text.delta", "response.reasoning_text.delta"):
+        if kind in (
+            "response.output_text.delta",
+            "response.reasoning_text.delta",
+            "response.reasoning_summary_text.delta",
+        ):
             delta = packet.get("delta")
             if isinstance(delta, str) and delta:
                 event_type = (

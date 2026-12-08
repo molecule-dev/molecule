@@ -6019,12 +6019,12 @@
     "checks": [{"path": "python/tests/test_openai_ai.py", "case": "Responses and Chat Completions mode selection, scoped tool and server search requests, encrypted reasoning replay bound to the producing model, streamed usage and function calls, private quota errors, and truncated stream detection", "mode": "stub-server"}]
   },
   "@molecule/api-ai-xai": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
-    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "xAI endpoint and Bearer auth, merged tool definitions, model alias, native reasoning fallback, streamed metering, and missing-credential handling", "mode": "stub-server"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py", "python/src/molecule_api/bonds/openai_responses.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Original TypeScript and Python match authenticated streamed and nonstreamed Chat Completions and official Responses requests, model and reasoning controls, tool replay, vendor search counts, and rejection of a response with inconsistent attribution", "mode": "stub-server"}]
   },
   "@molecule/api-ai-alibaba": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py", "python/src/molecule_api/bonds/openai_responses.py"],
     "checks": [
       {"path": "python/tests/test_vendor_ai.py", "case": "DashScope Chat Completions and official-only Responses routing, cache writes, authoritative search counts, thinking, and model-scoped tool replay", "mode": "stub-server"},
@@ -6032,25 +6032,25 @@
     ]
   },
   "@molecule/api-ai-minimax": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
-    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "MiniMax canonical model mapping, M3 adaptive and disabled modes, routing hint for compatible rehosts, cache control and separated thinking stream", "mode": "stub-server"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py", "python/src/molecule_api/bonds/openai_responses.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Original TypeScript and Python match authenticated streamed and nonstreamed Chat Completions and official Responses requests, canonical model mapping, reasoning controls, cache usage, request metadata, metered searches, and response attribution", "mode": "stub-server"}]
   },
   "@molecule/api-ai-zhipu": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
-    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Zhipu v4 endpoint, native nested search configuration, model mapping, reasoning depth and streamed usage", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Original TypeScript and Python match authenticated streamed and nonstreamed requests on the v4 endpoint, native nested search configuration, model mapping, reasoning depth, and terminal metering", "mode": "stub-server"}]
   },
   "@molecule/api-ai-moonshot": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py"],
-    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Kimi model mapping, K3 default and K2.6 optional thinking, preservation of assistant reasoning, and chat streaming metering", "mode": "stub-server"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/openai_compatible.py", "python/src/molecule_api/bonds/openai_responses.py"],
+    "checks": [{"path": "python/tests/test_vendor_ai.py", "case": "Original TypeScript and Python match authenticated streamed and nonstreamed Chat Completions and official Responses requests, Kimi model and reasoning controls, tool replay, metered searches and cache writes, and response attribution", "mode": "stub-server"}]
   },
   "@molecule/api-ai-deepseek": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/vendor_ai.py", "python/src/molecule_api/bonds/chat_completions.py", "python/src/molecule_api/bonds/chat_liveness.py", "python/src/molecule_api/bonds/openai_compatible.py"],
     "checks": [
-      {"path": "python/tests/test_vendor_ai.py", "case": "DeepSeek reasoning replay, native search tools, image input and token estimates, strict responses, parallel tool validation, request identity and provider-native usage counters", "mode": "stub-server"},
+      {"path": "python/tests/test_vendor_ai.py", "case": "Original TypeScript and Python match authenticated streamed and nonstreamed wire requests, reasoning replay, search tools, and terminal metering. Native tests cover image token estimates, strict responses, parallel tool validation, and request identity", "mode": "stub-server"},
       {"path": "python/tests/test_vendor_ai.py", "case": "Delayed headers and first content, pre-content retry, socket silence after content, byte-level liveness, credential-safe errors and independent credit and overload retry budgets", "mode": "stub-server"}
     ]
   },

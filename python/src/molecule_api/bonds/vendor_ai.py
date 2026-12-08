@@ -10,6 +10,7 @@ from contextlib import aclosing, suppress
 from functools import cached_property
 from random import randrange
 from urllib.parse import urlsplit
+from uuid import uuid4
 
 import httpx
 
@@ -125,9 +126,9 @@ class HostedChatCompletions(OpenAICompatible):
         )
 
     def _server_tools(
-        self, tools: Sequence[Mapping[str, object]]
+        self, _tools: Sequence[Mapping[str, object]]
     ) -> list[Mapping[str, object]]:
-        return list(tools)
+        return []
 
     def _request_body(
         self,
@@ -152,10 +153,13 @@ class HostedChatCompletions(OpenAICompatible):
         )
         if self.long_token_field and params.get("endUserId"):
             body["user"] = body.pop("safety_identifier")
-        if self._supports_server_tools and params.get("serverTools"):
+        body.pop("stop", None)
+        if self._supports_server_tools and (
+            server_tools := self._server_tools(params.get("serverTools", []))
+        ):
             functions = body.get("tools")
             prefix = list(functions) if isinstance(functions, list) else []
-            body["tools"] = prefix + self._server_tools(params["serverTools"])
+            body["tools"] = prefix + server_tools
             _tool_choice(body, params)
         return body
 
@@ -163,12 +167,174 @@ class HostedChatCompletions(OpenAICompatible):
         return self._request_body(params, model, stream)
 
 
-class XaiAI(HostedChatCompletions):
+class HostedChatWithResponses(HostedChatCompletions):
+    response_hosts: frozenset[str]
+
+    @cached_property
+    def _native_responses(self) -> "_VendorResponses":
+        return _VendorResponses(self)
+
+    def _supports_responses(self) -> bool:
+        host = urlsplit(self._base_url).hostname or ""
+        return host.rstrip(".") in self.response_hosts
+
+    async def chat(self, params: ChatParams) -> AsyncIterator[ChatEvent]:
+        if params.get("serverTools") and self._supports_server_tools:
+            if self._supports_responses():
+                model = params.get("model", self._model)
+                events = self._native_responses.chat(
+                    {
+                        **params,
+                        "requestId": params.get("requestId") or uuid4().hex,
+                        "model": self._model_map.get(model, model),
+                    }
+                )
+            else:
+                logging.getLogger(__name__).warning(
+                    "%s server tools require an official provider endpoint.", self.name
+                )
+                chat_params = params.copy()
+                chat_params.pop("serverTools")
+                events = super().chat(chat_params)
+        else:
+            events = super().chat(params)
+        async with aclosing(events):
+            async for event in events:
+                yield event
+
+    async def close(self) -> None:
+        try:
+            if "_native_responses" in self.__dict__:
+                await self._native_responses.close()
+        finally:
+            await super().close()
+
+
+class _VendorResponses(OpenAICompatible):
+    """Use the vendor's Responses API and keep replay state scoped to that vendor."""
+
+    def __init__(self, owner: HostedChatWithResponses) -> None:
+        self.name = owner.name
+        self._replay_prefix = (
+            None if self.name == "minimax" else f"{self.name}-responses-items:v1:"
+        )
+        super().__init__(
+            api_key=owner._key,
+            endpoint=f"{owner._base_url}/v1/responses",
+            default_model=owner._model,
+            max_tokens=owner._max_tokens,
+            timeout_ms=owner._timeout_ms,
+            on_rate_limit=owner._on_limit,
+            required_key=owner.environments[0],
+            use_responses=True,
+        )
+
+    def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
+        body = responses_body(
+            params,
+            model,
+            params.get("maxTokens", self._max_tokens),
+            stream=stream,
+            replay_prefix=self._replay_prefix,
+        )
+        body.pop("include", None)
+        if not stream:
+            body.pop("stream", None)
+        if self.name != "moonshot" and params.get("endUserId"):
+            body["user"] = body.pop("safety_identifier")
+        if self.name != "xai":
+            body.pop("temperature", None)
+        if self.name == "minimax":
+            body["metadata"] = {
+                **object_fields(body.get("metadata")),
+                "mol_request_id": params["requestId"],
+            }
+        elif self.name == "moonshot":
+            body.pop("tool_choice", None)
+            effort = params.get("thinking", {}).get("effort")
+            if effort not in {"low", "high", "max"}:
+                body.pop("reasoning", None)
+        return body
+
+    def _usage(self, data: Mapping[str, object], searches: int) -> TokenUsage:
+        usage = object_fields(data.get("usage"))
+        if self.name != "moonshot":
+            details = object_fields(usage.get("input_tokens_details"))
+            usage = {
+                **usage,
+                "input_tokens_details": {**details, "cache_write_tokens": 0},
+            }
+        if self.name == "xai":
+            tools = object_fields(usage.get("server_side_tool_usage_details"))
+            searches = _count(tools.get("web_search_calls")) or searches
+        return responses_usage(usage, searches)
+
+    def _nonstream(
+        self, packet: Mapping[str, object], metadata: ProviderResponseMeta, model: str
+    ) -> Iterator[ChatEvent]:
+        return nonstream_responses(
+            packet,
+            metadata,
+            model,
+            usage=self._completed_usage,
+            replay_prefix=self._replay_prefix,
+            provider_name=self.name,
+            reasoning_format=(
+                "content" if self.name == "minimax"
+                else "none" if self.name == "moonshot"
+                else "summary"
+            ),
+        )
+
+    def _completed_usage(self, packet: Mapping[str, object], searches: int) -> TokenUsage:
+        return self._usage(packet, 0 if self.name == "xai" else searches)
+
+    def _stream_state(self, metadata: ProviderResponseMeta, model: str) -> ResponsesStream:
+        return ResponsesStream(
+            metadata,
+            model,
+            usage=self._usage,
+            replay_prefix=self._replay_prefix,
+            provider_name=self.name,
+        )
+
+    def _packet_error(
+        self,
+        packet: Mapping[str, object],
+        params: ChatParams,
+        metadata: ProviderResponseMeta,
+    ) -> ErrorEvent | None:
+        envelope = object_fields(packet.get("response")) or packet
+        user = envelope.get("user")
+        if self.name == "moonshot" and not isinstance(user, str):
+            user = envelope.get("safety_identifier")
+        request_id = (
+            object_fields(envelope.get("metadata")).get("mol_request_id")
+            if self.name == "minimax"
+            else None
+        )
+        if not isinstance(request_id, str):
+            request_id = packet.get("request_id", packet.get("requestId"))
+        if (
+            isinstance(user, str)
+            and params.get("endUserId") is not None
+            and user != params["endUserId"]
+        ) or (isinstance(request_id, str) and request_id != metadata["requestId"]):
+            return {
+                "type": "error",
+                "message": "AI service error. Please try again.",
+                "errorKey": "ai.error.apiError",
+            }
+        return super()._packet_error(packet, params, metadata)
+
+
+class XaiAI(HostedChatWithResponses):
     name = "xai"
     environments = ("XAI_API_KEY",)
     endpoint_prefix = "XAI"
     default_base = "https://api.x.ai"
     default_model = "grok-4.7"
+    response_hosts = frozenset({"api.x.ai"})
     secret_definitions = (SecretDefinition("XAI_API_KEY", "xAI API key."),)
 
     def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
@@ -343,13 +509,14 @@ class _AlibabaResponses(OpenAICompatible):
         )
 
 
-class MiniMaxAI(HostedChatCompletions):
+class MiniMaxAI(HostedChatWithResponses):
     name = "minimax"
     environments = ("MINIMAX_API_KEY",)
     endpoint_prefix = "MINIMAX"
     default_base = "https://api.minimax.io"
     default_model = "minimax-m4"
     cache_system = True
+    response_hosts = frozenset({"api.minimax.io", "api.minimaxi.com"})
     secret_definitions = (SecretDefinition("MINIMAX_API_KEY", "MiniMax API key."),)
 
     def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
@@ -394,9 +561,13 @@ class ZhipuAI(HostedChatCompletions):
             {
                 "type": tool_type,
                 tool_type: {
-                    key: value
-                    for key, value in tool.items()
-                    if key not in {"type", "name"}
+                    "enable": True,
+                    "search_result": True,
+                    **{
+                        key: value
+                        for key, value in tool.items()
+                        if key not in {"type", "name"}
+                    },
                 },
             }
             for tool in tools
@@ -411,13 +582,14 @@ class ZhipuAI(HostedChatCompletions):
         return body
 
 
-class MoonshotAI(HostedChatCompletions):
+class MoonshotAI(HostedChatWithResponses):
     name = "moonshot"
     environments = ("MOONSHOT_API_KEY",)
     endpoint_prefix = "MOONSHOT"
     default_base = "https://api.moonshot.ai"
     default_model = "kimi-k3.1-pro-highspeed"
     preserve_reasoning = True
+    response_hosts = frozenset({"api.moonshot.ai", "api.moonshot.cn"})
     secret_definitions = (SecretDefinition("MOONSHOT_API_KEY", "Moonshot API key."),)
 
     def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
