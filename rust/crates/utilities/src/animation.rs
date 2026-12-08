@@ -172,7 +172,11 @@ pub fn snapshot_at_time(doc: &AnimationDocument, time: f64) -> Snapshot {
         width: doc.width,
         height: doc.height,
         background: doc.background.clone().filter(|s| !s.is_empty()),
-        layers: doc.layers.iter().map(|layer| layer.snapshot(time)).collect(),
+        layers: doc
+            .layers
+            .iter()
+            .map(|layer| layer.snapshot(time))
+            .collect(),
     }
 }
 
