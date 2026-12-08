@@ -10344,7 +10344,22 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/realtime-socketio/tests/socketio_contract.rs",
+          "case": "socketio_axum_protocol_authors_guards_rooms_presence_and_management"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/realtime-socketio/tests/socketio_contract.rs",
+          "case": "socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout"
+        }
+      ],
+      "implementation": [
+        "rust/crates/realtime-socketio/src/lib.rs"
+      ]
     },
     "@molecule/api-realtime-sse": {
       "group": "bonds",

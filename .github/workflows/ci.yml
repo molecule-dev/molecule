@@ -635,6 +635,14 @@ jobs:
           cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
           cargo +stable test -p molecule-api-queue --locked --test queue_contract redis -- --ignored
           cargo +stable test -p molecule-api-cron-bullmq --locked --test redis_contract bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart -- --exact --ignored
+      - name: Run the pinned Socket.IO client against Axum
+        working-directory: rust
+        run: |
+          socketio_fixture="$(mktemp -d)"
+          trap 'rm -rf "$socketio_fixture"' EXIT
+          npm install --prefix "$socketio_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock socket.io-client@4.8.4
+          export MOLECULE_TEST_SOCKETIO_CLIENT="$socketio_fixture/node_modules/socket.io-client"
+          cargo +stable test -p molecule-api-realtime-socketio --locked --test socketio_contract socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout -- --exact --ignored
       - name: Run SMTP and Mailpit contract
         working-directory: rust
         env:
