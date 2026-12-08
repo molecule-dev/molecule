@@ -91,4 +91,9 @@ pub trait UploadProvider: Send + Sync {
     async fn get_file(&self, id: &str) -> Result<Option<FileStream>, UploadError>;
     async fn delete_file(&self, id: &str) -> Result<(), UploadError>;
     async fn ping(&self) -> Result<(), UploadError>;
+
+    /// Optionally report presence without reading the object contents.
+    async fn head_exists(&self, _id: &str) -> Result<Option<bool>, UploadError> {
+        Ok(None)
+    }
 }

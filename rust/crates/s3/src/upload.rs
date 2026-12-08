@@ -96,6 +96,10 @@ impl Uploads {
 
 #[async_trait]
 impl UploadProvider for Uploads {
+    async fn head_exists(&self, id: &str) -> std::result::Result<Option<bool>, UploadError> {
+        Ok(Some(self.head_file(id).await?.is_some()))
+    }
+
     async fn upload(&self, upload: Upload) -> std::result::Result<UploadedFile, UploadError> {
         let mime = truncate(&upload.mime_type, 255);
         if !upload.allow_active_types && is_active_type(&upload.mime_type) {

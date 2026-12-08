@@ -7439,6 +7439,30 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-uploads-mirror": {
+    "checks": [
+      {
+        "case": "mirror_streams_to_disks_and_preserves_preference_locate_and_legacy_ids",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs"
+      },
+      {
+        "case": "mirror_required_failures_roll_back_and_optional_failures_keep_complete_objects",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs"
+      },
+      {
+        "case": "mirror_propagates_cancellation_and_validates_node_compatible_ids",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/uploads-mirror/src/lib.rs",
+      "rust/crates/molecule-api/src/uploads.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-uploads-s3": {
     "checks": [
       {

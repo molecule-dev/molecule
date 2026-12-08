@@ -5137,6 +5137,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-uploads-mirror"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "futures-util",
+ "molecule-api",
+ "molecule-api-uploads-filesystem",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-upstream-balancer-default"
 version = "0.1.0"
 dependencies = [

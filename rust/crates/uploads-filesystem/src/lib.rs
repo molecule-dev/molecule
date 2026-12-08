@@ -191,6 +191,10 @@ impl UploadProvider for Filesystem {
         drop(file);
         stage.cleanup().await
     }
+
+    async fn head_exists(&self, id: &str) -> Result<Option<bool>, UploadError> {
+        Ok(Some(self.size(id).await?.is_some()))
+    }
 }
 
 async fn write_upload(
