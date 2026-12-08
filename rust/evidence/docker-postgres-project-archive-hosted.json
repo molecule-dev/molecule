@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "8e1ce464d42c302b34dfc8ee49ff335fd06e43e5",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48053309419/job/147432443286",
+  "services": {
+    "PostgreSQL": {
+      "dockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_archive_live_preserves_schema_identity_foreign_keys_and_binary_rows",
+          "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The hosted Rust job used the Docker PostgreSQL service and its native archive tools to capture and restore an isolated rust-prefixed database. It checked schema, identity, foreign keys, binary rows, and refusal of an invalid archive."
+}

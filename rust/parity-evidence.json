@@ -5962,7 +5962,8 @@
       {
         "case": "postgres_archive_live_preserves_schema_identity_foreign_keys_and_binary_rows",
         "mode": "local-live",
-        "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs"
+        "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-project-archive-hosted.json"
       }
     ],
     "implementation": [
