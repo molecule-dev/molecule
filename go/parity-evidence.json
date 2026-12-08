@@ -9296,5 +9296,51 @@
         "receipt": "go/evidence/local-live-native-pdf-85c8101377.json"
       }
     ]
+  },
+  "@molecule/api-compliance": {
+    "status": "verified",
+    "implementation": [
+      "go/core/compliance/compliance.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+        "case": "TestGDPRConsentConcurrencyAndCollectorFailure"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+        "case": "TestGDPRSQLiteLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+        "case": "TestGDPRPostgreSQLLive"
+      }
+    ]
+  },
+  "@molecule/api-compliance-gdpr": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/compliance/gdpr/gdpr.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+        "case": "TestGDPRConsentConcurrencyAndCollectorFailure"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+        "case": "TestGDPRSQLiteLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+        "case": "TestGDPRPostgreSQLLive"
+      }
+    ]
   }
 }

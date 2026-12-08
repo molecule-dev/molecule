@@ -3323,9 +3323,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+          "case": "TestGDPRConsentConcurrencyAndCollectorFailure"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+          "case": "TestGDPRSQLiteLive"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+          "case": "TestGDPRPostgreSQLLive"
+        }
+      ],
+      "implementation": [
+        "go/core/compliance/compliance.go"
+      ]
     },
     "@molecule/api-compliance-gdpr": {
       "group": "bonds",
@@ -3334,9 +3352,27 @@
       "dependencies": [
         "@molecule/api-compliance"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+          "case": "TestGDPRConsentConcurrencyAndCollectorFailure"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+          "case": "TestGDPRSQLiteLive"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/compliance/gdpr/gdpr_test.go",
+          "case": "TestGDPRPostgreSQLLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/compliance/gdpr/gdpr.go"
+      ]
     },
     "@molecule/api-config": {
       "group": "core",
