@@ -2609,9 +2609,29 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestWorkflowRoundTripWithScopedHTTPAndAI"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestWorkflowFailsClosedAndStopsAtFirstError"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/workflowengine/engine_test.go",
+          "case": "TestPortableSafeConditionSyntax"
+        }
+      ],
+      "implementation": [
+        "go/ai/workflowengine/condition.go",
+        "go/ai/workflowengine/definition.go",
+        "go/ai/workflowengine/engine.go"
+      ]
     },
     "@molecule/api-ai-xai": {
       "group": "bonds",

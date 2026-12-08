@@ -10469,6 +10469,31 @@
       }
     ]
   },
+  "@molecule/api-ai-workflow-engine": {
+    "status": "partial",
+    "implementation": [
+      "go/ai/workflowengine/condition.go",
+      "go/ai/workflowengine/definition.go",
+      "go/ai/workflowengine/engine.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/ai/workflowengine/engine_test.go",
+        "case": "TestWorkflowRoundTripWithScopedHTTPAndAI"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/workflowengine/engine_test.go",
+        "case": "TestWorkflowFailsClosedAndStopsAtFirstError"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/workflowengine/engine_test.go",
+        "case": "TestPortableSafeConditionSyntax"
+      }
+    ]
+  },
   "@molecule/api-workflow": {
     "status": "verified",
     "implementation": [
