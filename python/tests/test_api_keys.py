@@ -9,6 +9,8 @@ from shutil import which
 from uuid import uuid4
 
 import pytest
+from pydantic import ValidationError
+
 from molecule_api.bond import BondRegistry
 from molecule_api.resources.api_keys import (
     ApiKeys,
@@ -18,7 +20,6 @@ from molecule_api.resources.api_keys import (
     resource,
 )
 from molecule_api.server import API_KEY, create_app
-from pydantic import ValidationError
 
 
 def test_api_key_resource_schema_requires_metadata_and_hides_digests():
@@ -79,6 +80,7 @@ console.log(JSON.stringify(fixtures.map(value => [
         capture_output=True,
         check=True,
         timeout=15,
+        env={},
     )
     assert [
         [

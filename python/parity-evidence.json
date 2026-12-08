@@ -1825,7 +1825,7 @@
     ]
   },
   "@molecule/api-resource-device-auth-token": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/device_tokens.py",
       "python/src/molecule_api/resources/_secret_tokens.py",
@@ -1834,12 +1834,12 @@
     "checks": [
       {
         "path": "python/tests/test_device_tokens.py",
-        "case": "SQLite and live PostgreSQL token issuance, scoped listing, digest verification, use tracking without erasing the last IP, expiry, revocation and atomic active-token rotation",
+        "case": "SQLite and live PostgreSQL issuance, scoped listing, constant-time digest verification, last IP retention, expiry, revocation, existing serialized scope lists and atomic rotation of active credentials",
         "mode": "local-live"
       },
       {
         "path": "python/tests/test_device_tokens.py",
-        "case": "Published device-token storage schema, strict required metadata, hidden digests and rejection of plaintext fields",
+        "case": "Original TypeScript device credential descriptor, required storage fields, URL-safe generation, UTF-8 hashing, UTF-16 masking, padded comparison, and redaction of stored digests and plaintext",
         "mode": "contract"
       }
     ]

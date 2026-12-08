@@ -1,14 +1,15 @@
 """Shared primitives for hashed API credentials."""
 
 import hmac
-import json
 import re
 from datetime import UTC, datetime
 from hashlib import sha256
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from molecule_api.config import parse_config_json
 from molecule_api.database import Row
+from molecule_api.js_values import js_string
 
 PLAINTEXT_BYTES = 32
 MASKED_TAIL_LENGTH = 4
@@ -80,13 +81,17 @@ def normalize_token_record(row: Row) -> Row:
     scopes = record.get("scopes")
     if isinstance(scopes, str):
         try:
-            scopes = json.loads(scopes)
-        except ValueError:
+            parsed = parse_config_json(scopes)
+        except (ValueError, RecursionError):
             # A corrupted permission list must grant no scopes.
             scopes = []
-    record["scopes"] = (
-        [str(scope) for scope in scopes] if isinstance(scopes, list) else []
-    )
+        else:
+            scopes = (
+                [js_string(scope) for scope in parsed]
+                if isinstance(parsed, list)
+                else []
+            )
+    record["scopes"] = scopes if isinstance(scopes, list) else []
     for key in ("created_at", "expires_at", "last_used_at", "revoked_at"):
         value = record.get(key)
         if isinstance(value, str):
