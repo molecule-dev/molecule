@@ -1692,6 +1692,8 @@ local-embeddings = [
     { name = "numpy" },
     { name = "onnxruntime" },
     { name = "pillow" },
+    { name = "pyvips" },
+    { name = "pyvips-binary" },
     { name = "tokenizers" },
 ]
 markdown = [
@@ -1855,9 +1857,11 @@ requires-dist = [
     { name = "pyvips", marker = "extra == 'canvas-render'", specifier = "==3.2.0" },
     { name = "pyvips", marker = "extra == 'export-pptx'", specifier = "==3.2.0" },
     { name = "pyvips", marker = "extra == 'image-sharp'", specifier = "==3.2.0" },
+    { name = "pyvips", marker = "extra == 'local-embeddings'", specifier = "==3.2.0" },
     { name = "pyvips-binary", marker = "extra == 'canvas-render'", specifier = "==8.18.8" },
     { name = "pyvips-binary", marker = "extra == 'export-pptx'", specifier = "==8.18.8" },
     { name = "pyvips-binary", marker = "extra == 'image-sharp'", specifier = "==8.18.8" },
+    { name = "pyvips-binary", marker = "extra == 'local-embeddings'", specifier = "==8.18.8" },
     { name = "qrcode", marker = "extra == 'qr-code'", specifier = "==8.2" },
     { name = "qrcode", marker = "extra == 'two-factor'", specifier = "==8.2" },
     { name = "quickjs-ng", specifier = "==0.18.0.2" },

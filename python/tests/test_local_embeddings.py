@@ -1,6 +1,7 @@
 """Verify local inference, bounded worker calls and worker teardown."""
 
 import asyncio
+import base64
 import json
 import os
 import shutil
@@ -404,3 +405,91 @@ async def test_embeddinggemma_real_offline_text_and_task_prefixes(monkeypatch):
         assert compact["usage"] == {"promptTokens": 0, "totalTokens": 0}
     finally:
         await store.close()
+
+
+async def test_embeddinggemma_multimodal_matches_original_cpu_model(
+    run_original_provider,
+    monkeypatch,
+):
+    model_path = os.getenv("MOLECULE_TEST_EMBEDDINGGEMMA_MODEL_PATH")
+    fixture = os.getenv("MOLECULE_TEST_EMBEDDINGS_JS_DIR")
+    if not model_path or not fixture:
+        pytest.skip(
+            "The pinned EmbeddingGemma weights and Transformers.js are required"
+        )
+    image_module = pytest.importorskip("PIL.Image")
+    picture = BytesIO()
+    image_module.new("RGB", (96, 48), (15, 175, 50)).save(picture, format="PNG")
+    image = picture.getvalue()
+    audio = _audio_fixture()
+    text = "Coastal wildlife observation."
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    engine = EmbeddingGemma(
+        local_model_path=model_path,
+        allow_remote_models=False,
+        dtype="q8",
+        modalities=("image", "audio"),
+        batch_size=2,
+    )
+    try:
+        query = await engine.embed_query(text)
+        documents = await engine.embed_documents([text, "Website password reset."])
+        content = await engine.embed_content(
+            {
+                "inputs": [
+                    {"image": image},
+                    {"audio": audio},
+                    {"text": text, "image": image, "audio": audio},
+                ],
+                "dimensions": 128,
+            }
+        )
+    finally:
+        await engine.close()
+
+    original = await run_original_provider(
+        "bonds/ai-embeddings/embeddinggemma",
+        """
+        const adapter = provider.createProvider({
+          localModelPath:data.modelRoot, allowRemoteModels:false,
+          device:'cpu', dtype:'q8', modalities:['image','audio'], batchSize:2
+        });
+        const image = Buffer.from(data.image,'base64');
+        const audio = Buffer.from(data.audio,'base64');
+        const query = await adapter.embedQuery(data.text);
+        const documents = await adapter.embedDocuments([data.text,'Website password reset.']);
+        const content = await adapter.embedContent({
+          inputs:[{image},{audio},{text:data.text,image,audio}], dimensions:128,
+        });
+        process.stdout.write(JSON.stringify({query,documents,content}));
+        """,
+        {
+            "modelRoot": str(Path(model_path).resolve().parents[1]),
+            "text": text,
+            "image": base64.b64encode(image).decode(),
+            "audio": base64.b64encode(audio).decode(),
+        },
+        fixtures=(fixture,),
+        timeout=120,
+    )
+    assert content["model"] == original["content"]["model"]
+    assert content["usage"] == original["content"]["usage"]
+    similarities = {}
+    for label, measured, reference in zip(
+        (
+            "query",
+            "related document",
+            "unrelated document",
+            "image",
+            "audio",
+            "interleaved",
+        ),
+        [query, *documents, *content["embeddings"]],
+        [original["query"], *original["documents"], *original["content"]["embeddings"]],
+        strict=True,
+    ):
+        assert len(measured) == len(reference)
+        similarities[label] = sumprod(measured, reference) / (
+            hypot(*measured) * hypot(*reference)
+        )
+    assert min(similarities.values()) >= 0.999, similarities

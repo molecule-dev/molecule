@@ -26,23 +26,62 @@ def _resize_for_patches(
     return new_width, new_height
 
 
+def _resize_image(
+    image: Image.Image, width: int, height: int, resample: int
+) -> NDArray[np.uint8]:
+    import pyvips
+
+    methods = {
+        Image.Resampling.NEAREST: "nearest",
+        Image.Resampling.BOX: "bilinear",
+        Image.Resampling.BILINEAR: "bilinear",
+        Image.Resampling.HAMMING: "bilinear",
+        Image.Resampling.BICUBIC: "bicubic",
+    }
+    if resample not in methods and resample != Image.Resampling.LANCZOS:
+        raise ValueError("Unsupported EmbeddingGemma image resampling mode")
+    try:
+        source = pyvips.Image.new_from_memory(
+            image.tobytes(), image.width, image.height, len(image.getbands()), "uchar"
+        )
+        horizontal, vertical = width / image.width, height / image.height
+        if resample == Image.Resampling.LANCZOS:
+            return source.resize(horizontal, vscale=vertical, kernel="lanczos3").numpy()
+        # Transformers.js uses Sharp's affine transform with a black background.
+        return source.affine(
+            [horizontal, 0, 0, vertical],
+            interpolate=pyvips.Interpolate.new(methods[resample]),
+            oarea=[0, 0, width, height],
+            extend="background",
+            background=[0],
+        ).numpy()
+    except pyvips.Error as error:
+        raise ValueError("EmbeddingGemma could not resize the image") from error
+
+
 def image_features(data: bytes, config: dict[str, Any]) -> dict[str, NDArray]:
     patch, pooling = config.get("patch_size", 16), config.get("pooling_kernel_size", 3)
     max_patches = config.get("max_soft_tokens", 280) * pooling**2
     with Image.open(BytesIO(data)) as source:
         image = source.convert("RGB") if config.get("do_convert_rgb", True) else source
+        resized = None
         if config.get("do_resize", True):
             width, height = _resize_for_patches(
                 image.width, image.height, patch, pooling, max_patches
             )
             if image.size != (width, height):
-                image = image.resize(
-                    (width, height),
-                    resample=Image.Resampling(config.get("resample", 3)),
+                resized = _resize_image(
+                    image,
+                    width,
+                    height,
+                    config.get("resample", 3),
                 )
-        pixels = np.array(image, dtype=np.float32)
+        pixels = np.array(image if resized is None else resized, dtype=np.float64)
     if config.get("do_rescale", True):
         pixels *= config.get("rescale_factor", 1 / 255)
+    if pixels.ndim == 2:
+        pixels = pixels[:, :, None]
+    pixels = pixels.astype(np.float32)
     height, width, channels = pixels.shape
     rows, cols = height // patch, width // patch
     cropped = pixels[: rows * patch, : cols * patch]

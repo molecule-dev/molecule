@@ -99,7 +99,7 @@ async def resource_database(request):
 
 @pytest.fixture
 def run_original_provider():
-    async def run(package_path, program, payload, *, fixtures=()):
+    async def run(package_path, program, payload, *, fixtures=(), timeout=35):
         node = shutil.which("node")
         loader = Path(__file__).with_name("node_api_provider.ts").resolve().as_uri()
         if not node:
@@ -130,7 +130,7 @@ def run_original_provider():
         )
         try:
             lines, _ = await asyncio.wait_for(
-                child.communicate(json.dumps(payload).encode()), 35
+                child.communicate(json.dumps(payload).encode()), timeout
             )
         except TimeoutError:
             if child.returncode is None:
