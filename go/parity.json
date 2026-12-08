@@ -3971,12 +3971,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/config/env/env_test.go",
           "case": "TestEnvironmentConfig"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/config/env/env_test.go",
+          "case": "TestConfigurationRegistryAndProtectedValidation"
         }
       ],
       "implementation": [
@@ -3991,12 +3996,17 @@
         "@molecule/api-config",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/config/env/env_test.go",
           "case": "TestEnvironmentConfig"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/config/env/env_test.go",
+          "case": "TestConfigurationRegistryAndProtectedValidation"
         }
       ],
       "implementation": [
@@ -14103,6 +14113,18 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-user"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract",
+          "receipt": "go/evidence/local-live-totp-contract-c6ced9dfc3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract",
+          "receipt": "go/evidence/local-live-totp-contract-c6ced9dfc3.json"
         }
       ],
       "implementation": [
@@ -15504,6 +15526,18 @@
           "mode": "contract",
           "path": "go/core/twofactor/twofactor_test.go",
           "case": "TestTwoFactorRegistryContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract",
+          "receipt": "go/evidence/local-live-totp-contract-c6ced9dfc3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract",
+          "receipt": "go/evidence/local-live-totp-contract-c6ced9dfc3.json"
         }
       ],
       "implementation": [
@@ -15533,6 +15567,18 @@
           "mode": "contract",
           "path": "go/bonds/twofactor/totp/totp_test.go",
           "case": "TestAuthenticatorURIContractWithReservedCharacters"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestPostgreSQLHTTPContract",
+          "receipt": "go/evidence/local-live-totp-contract-c6ced9dfc3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/app_test.go",
+          "case": "TestSQLiteHTTPContract",
+          "receipt": "go/evidence/local-live-totp-contract-c6ced9dfc3.json"
         }
       ],
       "implementation": [

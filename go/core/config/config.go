@@ -10,6 +10,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 // Category is the configuration provider bond category.
@@ -30,6 +32,12 @@ type Mutable interface {
 type Snapshot interface {
 	Provider
 	All() map[string]string
+}
+
+// Validator supplies provider-specific schema validation.
+type Validator interface {
+	Provider
+	Validate([]Rule) Validation
 }
 
 // Rule declares a configuration value's expected shape.
@@ -56,15 +64,54 @@ const (
 // Issue holds a translation key and affected configuration key. Values are
 // excluded even when the schema does not declare them to be sensitive.
 type Issue struct {
-	Key     string
-	Message string
+	Key     string `json:"key"`
+	Message string `json:"message"`
 }
 
 // Validation describes all configuration issues at once.
 type Validation struct {
-	Valid    bool
-	Errors   []Issue
-	Warnings []Issue
+	Valid    bool    `json:"valid"`
+	Errors   []Issue `json:"errors"`
+	Warnings []Issue `json:"warnings"`
+}
+
+var (
+	// ErrInvalidKey reports an empty or malformed configuration key.
+	ErrInvalidKey            = errors.New("config: invalid configuration key")
+	ErrUnbonded              = errors.New("config provider is not configured")
+	ErrValidationUnsupported = errors.New("current configuration provider does not support validation")
+)
+
+// SetProvider installs the app's default configuration provider.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider resolves the app's default configuration provider.
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+// ValidateProvider applies the bonded provider's schema checks.
+func ValidateProvider(registry *bond.Registry, rules []Rule) (Validation, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Validation{}, err
+	}
+	if validator, ok := provider.(Validator); ok {
+		return validator.Validate(rules), nil
+	}
+	return Validation{}, ErrValidationUnsupported
 }
 
 // Get resolves a value or its explicit fallback.
@@ -148,13 +195,15 @@ func validate(provider Provider, rule Rule) []Issue {
 	case "", String:
 	case Number:
 		number, ok := numberValue(value)
-		switch {
-		case !ok:
+		if !ok {
 			add("mustBeNumber")
-		case rule.Minimum != nil && number < *rule.Minimum:
-			add("minValue")
-		case rule.Maximum != nil && number > *rule.Maximum:
-			add("maxValue")
+		} else {
+			if rule.Minimum != nil && number < *rule.Minimum {
+				add("minValue")
+			}
+			if rule.Maximum != nil && number > *rule.Maximum {
+				add("maxValue")
+			}
 		}
 	case Boolean:
 		if !slices.Contains([]string{"true", "false", "1", "0"}, strings.ToLower(value)) {
@@ -170,8 +219,8 @@ func validate(provider Provider, rule Rule) []Issue {
 	if rule.Pattern != nil && !rule.Pattern.MatchString(value) {
 		add("patternMismatch")
 	}
-	if len(rule.Allowed) > 0 && !slices.Contains(rule.Allowed, value) {
-		add("invalidValue")
+	if rule.Allowed != nil && !slices.Contains(rule.Allowed, value) {
+		add("invalidEnum")
 	}
 	return issues
 }
@@ -192,6 +241,3 @@ func numberValue(value string) (float64, bool) {
 	}
 	return number, err == nil && !math.IsNaN(number) && !math.IsInf(number, 0) && !strings.Contains(value, "_")
 }
-
-// ErrInvalidKey reports an empty or malformed configuration key.
-var ErrInvalidKey = errors.New("config: invalid configuration key")

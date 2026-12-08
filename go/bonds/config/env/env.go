@@ -46,13 +46,20 @@ func (p *Scoped) All() map[string]string {
 	return maps.Clone(p.values)
 }
 
+// Validate checks the schema against a stable copy of the scoped bindings.
+func (p *Scoped) Validate(rules []config.Rule) config.Validation {
+	return config.Validate(&Scoped{values: p.All()}, rules)
+}
+
 // Provider reads actual process environment values. For applications needing
 // isolated settings, inject a provider backed by application-owned values.
 type Provider struct{}
 
 var (
-	_ config.Mutable  = Provider{}
-	_ config.Snapshot = Provider{}
+	_ config.Mutable   = Provider{}
+	_ config.Snapshot  = Provider{}
+	_ config.Validator = Provider{}
+	_ config.Validator = (*Scoped)(nil)
 )
 
 // Lookup reads a binding directly from the process environment.
@@ -75,4 +82,9 @@ func (Provider) All() map[string]string {
 		snapshot[key] = value
 	}
 	return snapshot
+}
+
+// Validate checks the schema against a single environment snapshot.
+func (p Provider) Validate(rules []config.Rule) config.Validation {
+	return config.Validate(&Scoped{values: p.All()}, rules)
 }
