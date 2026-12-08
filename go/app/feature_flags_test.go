@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"net/http/httptest"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -17,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteFeatureFlagHTTP(t *testing.T) {
@@ -104,6 +106,7 @@ func featureFlagHTTP(t *testing.T, pool database.Pool) {
 	if list, ok := validation["errors"].([]any); !ok || len(list) != 2 || validation["error"] != "Validation failed" {
 		t.Fatal("flag validation did not send the expected error envelope")
 	}
+	assertFeatureFlagTypeScriptValidation(t, base, owner, call)
 	call(400, "GET", base+"?limit=201&state=retired", owner, "")
 	flag := read(call(201, "POST", base, owner, `{"key":"go-checkout","name":"Go checkout","default_value":null,"user_id":"ignored","state":"on"}`))
 	flagID, _ := flag["id"].(string)
@@ -160,5 +163,50 @@ func featureFlagHTTP(t *testing.T, pool database.Pool) {
 	}
 	if enabled, err := provider.IsEnabled(t.Context(), "go-checkout", nil); !enabled || err != nil {
 		t.Fatal("deleting an HTTP flag changed the provider's separate definition")
+	}
+}
+
+func assertFeatureFlagTypeScriptValidation(t *testing.T, base, owner string, call func(int, string, string, string, string) *httptest.ResponseRecorder) {
+	t.Helper()
+	fixtures := []struct {
+		method, suffix, input string
+		issues                []validation.Issue
+	}{
+		{"POST", "", `{}`, []validation.Issue{
+			{Field: "key", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
+			{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
+		}},
+		{"POST", "", `{"project_id":"go-bad","key":"","name":null,"flag_type":5,"rollout_percentage":2.5,"is_enabled":"false","environment":""}`, []validation.Issue{
+			{Field: "project_id", Code: "invalid_format", Message: "Invalid UUID"},
+			{Field: "key", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+			{Field: "key", Code: "invalid_format", Message: `Invalid string: must match pattern /^[a-zA-Z0-9_.-]+$/`},
+			{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+			{Field: "flag_type", Code: "invalid_value", Message: `Invalid option: expected one of "boolean"|"multivariate"|"string"|"number"`},
+			{Field: "rollout_percentage", Code: "invalid_type", Message: "Invalid input: expected int, received number"},
+			{Field: "is_enabled", Code: "invalid_type", Message: "Invalid input: expected boolean, received string"},
+			{Field: "environment", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		}},
+		{"GET", "?page=&limit=201&project_id=a&project_id=b&environment=go-dev&environment=go-prod&state=on&state=off", "", []validation.Issue{
+			{Field: "page", Code: "too_small", Message: "Too small: expected number to be >=1"},
+			{Field: "limit", Code: "too_big", Message: "Too big: expected number to be <=200"},
+			{Field: "project_id", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+			{Field: "environment", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+			{Field: "state", Code: "invalid_value", Message: `Invalid option: expected one of "on"|"off"|"killed"|"scheduled"`},
+		}},
+	}
+	for _, fixture := range fixtures {
+		var response struct {
+			Error  string
+			Errors []validation.Issue
+		}
+		out := call(400, fixture.method, base+fixture.suffix, owner, fixture.input)
+		if err := json.Unmarshal(out.Body.Bytes(), &response); err != nil || response.Error != "Validation failed" || !reflect.DeepEqual(response.Errors, fixture.issues) {
+			t.Fatalf("feature flag test did not match the TypeScript validation response: %s", out.Body)
+		}
+	}
+	var paging struct{ Page, Limit int }
+	if err := json.Unmarshal(call(200, "GET", base+"?page=0x10&limit=1e2", owner, "").Body.Bytes(), &paging); err != nil ||
+		paging.Page != 16 || paging.Limit != 100 {
+		t.Fatal("valid TypeScript query coercion was rejected or changed")
 	}
 }

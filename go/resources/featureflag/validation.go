@@ -1,13 +1,13 @@
 package featureflag
 
 import (
+	"bytes"
 	"encoding/json"
 	"fmt"
 	"math"
 	"net/url"
 	"regexp"
 	"slices"
-	"strconv"
 	"strings"
 	"unicode/utf16"
 
@@ -47,16 +47,15 @@ var fields = []schemaField{
 	{name: "rollout_percentage", kind: "number", max: 100},
 	{name: "is_enabled", kind: "boolean"},
 	{name: "environment", kind: "string", min: 1, max: 64},
-	{name: "stale_days", kind: "number", max: math.MaxInt16},
+	{name: "stale_days", kind: "number"},
 }
 
 var createFields = slices.Concat([]schemaField{
 	{name: "project_id", kind: "string", pattern: uuidPattern},
 	{name: "key", kind: "string", min: 1, max: 120, pattern: keyPattern, required: true},
-	{name: "flag_type", kind: "string", choices: []string{"boolean", "multivariate", "string", "number"}},
-}, fields)
+}, slices.Insert(slices.Clone(fields), 2, schemaField{name: "flag_type", kind: "string", choices: []string{"boolean", "multivariate", "string", "number"}}))
 
-var updateFields = slices.Concat(fields, []schemaField{{name: "state", kind: "string", choices: states}})
+var updateFields = slices.Insert(slices.Clone(fields), 5, schemaField{name: "state", kind: "string", choices: states})
 
 var ruleFields = []schemaField{
 	{name: "attribute", kind: "string", min: 1, max: 120, required: true},
@@ -83,35 +82,43 @@ func ParseRule(body map[string]json.RawMessage) (RuleInput, []validation.Issue) 
 }
 
 func ParseList(query url.Values) (ListOptions, []validation.Issue) {
-	raw := make(map[string]json.RawMessage)
-	for _, field := range []string{"project_id", "environment", "state"} {
-		if query.Has(field) {
-			raw[field], _ = json.Marshal(query.Get(field))
-		}
-	}
-	parsed, issues := parseFields(raw, []schemaField{
-		{name: "project_id", kind: "string", pattern: uuidPattern},
-		{name: "environment", kind: "string", min: 1, max: 64},
-		{name: "state", kind: "string", choices: states},
-	}, false)
 	result := ListOptions{Page: 1, Limit: 50}
+	var issues []validation.Issue
 	for _, field := range []struct {
 		name string
 		dest *int
 		max  int
-	}{{"page", &result.Page, math.MaxInt / 200}, {"limit", &result.Limit, 200}} {
+	}{{"page", &result.Page, 0}, {"limit", &result.Limit, 200}} {
 		if !query.Has(field.name) {
 			continue
 		}
-		number, err := strconv.ParseFloat(strings.TrimSpace(query.Get(field.name)), 64)
-		if err != nil || math.Trunc(number) != number {
-			issues = append(issues, issue(field.name, "invalid_type", "Expected an integer"))
-		} else if number < 1 || number > float64(field.max) {
-			issues = append(issues, sizeIssue(field.name, number < 1))
+		number := math.NaN()
+		if len(query[field.name]) == 1 {
+			number = validation.QueryNumber(query.Get(field.name))
+		}
+		value, problems := (schemaField{name: field.name, kind: "number", min: 1, max: field.max}).number(number)
+		if len(problems) != 0 {
+			issues = append(issues, problems...)
 		} else {
-			*field.dest = int(number)
+			*field.dest = value
 		}
 	}
+	raw := make(map[string]json.RawMessage)
+	for _, field := range []string{"project_id", "environment", "state"} {
+		if query.Has(field) {
+			var input any = query[field]
+			if len(query[field]) == 1 {
+				input = query.Get(field)
+			}
+			raw[field], _ = json.Marshal(input)
+		}
+	}
+	parsed, filterIssues := parseFields(raw, []schemaField{
+		{name: "project_id", kind: "string", pattern: uuidPattern},
+		{name: "environment", kind: "string", min: 1, max: 64},
+		{name: "state", kind: "string", choices: states},
+	}, false)
+	issues = append(issues, filterIssues...)
 	result.ProjectID, _ = parsed["project_id"].(string)
 	result.Environment, _ = parsed["environment"].(string)
 	result.State, _ = parsed["state"].(string)
@@ -126,9 +133,9 @@ func parseFields(input map[string]json.RawMessage, schema []schemaField, create 
 		if !present && !(field.required && create) {
 			continue
 		}
-		value, problem := field.parse(raw)
-		if problem.Code != "" {
-			issues = append(issues, problem)
+		value, problems := field.parse(raw)
+		if len(problems) != 0 {
+			issues = append(issues, problems...)
 			continue
 		}
 		result[field.name] = value
@@ -136,51 +143,81 @@ func parseFields(input map[string]json.RawMessage, schema []schemaField, create 
 	return result, issues
 }
 
-func (field schemaField) parse(raw json.RawMessage) (any, validation.Issue) {
+func (field schemaField) parse(raw json.RawMessage) (any, []validation.Issue) {
 	if field.kind == "json" {
-		return string(raw), validation.Issue{}
+		return string(raw), nil
 	}
 	var value any
-	_ = json.Unmarshal(raw, &value)
-	switch value := value.(type) {
-	case string:
-		if field.kind == "string" {
-			size := len(utf16.Encode([]rune(value)))
-			switch {
-			case size < field.min:
-				return nil, sizeIssue(field.name, true)
-			case field.max > 0 && size > field.max:
-				return nil, sizeIssue(field.name, false)
-			case field.choices != nil && !slices.Contains(field.choices, value):
-				return nil, issue(field.name, "invalid_value", "Invalid option")
-			case field.pattern != nil && !field.pattern.MatchString(value):
-				return nil, issue(field.name, "invalid_format", "Invalid string format")
-			default:
-				return value, validation.Issue{}
-			}
+	decoder := json.NewDecoder(bytes.NewReader(raw))
+	decoder.UseNumber()
+	_ = decoder.Decode(&value)
+	if field.choices != nil {
+		if text, ok := value.(string); ok && slices.Contains(field.choices, text) {
+			return value, nil
 		}
-	case float64:
-		if field.kind == "number" && math.Trunc(value) == value {
-			if value < 0 || value > float64(field.max) {
-				return nil, sizeIssue(field.name, value < 0)
-			}
-			return int(value), validation.Issue{}
-		}
-	case bool:
-		if field.kind == "boolean" {
-			return value, validation.Issue{}
-		}
+		message := `Invalid option: expected one of "` + strings.Join(field.choices, `"|"`) + `"`
+		return nil, []validation.Issue{issue(field.name, "invalid_value", message)}
 	}
-	return nil, issue(field.name, "invalid_type", fmt.Sprintf("Expected %s", field.kind))
+	kind := receivedType(value, len(raw) == 0)
+	if kind != field.kind {
+		problems := []validation.Issue{issue(field.name, "invalid_type", fmt.Sprintf("Invalid input: expected %s, received %s", field.kind, kind))}
+		if items, ok := value.([]any); ok && field.kind == "string" {
+			problems = append(problems, field.length(len(items), "array", "items")...)
+		}
+		return nil, problems
+	}
+	switch typed := value.(type) {
+	case string:
+		problems := field.length(len(utf16.Encode([]rune(typed))), "string", "characters")
+		if field.pattern != nil && !field.pattern.MatchString(typed) {
+			message := "Invalid UUID"
+			if field.pattern != uuidPattern {
+				message = "Invalid string: must match pattern /" + field.pattern.String() + "/"
+			}
+			problems = append(problems, issue(field.name, "invalid_format", message))
+		}
+		return typed, problems
+	case json.Number:
+		number, _ := typed.Float64()
+		return field.number(number)
+	}
+	return value, nil
 }
 
 func issue(name, code, message string) validation.Issue {
 	return validation.Issue{Field: name, Code: code, Message: message}
 }
 
-func sizeIssue(name string, small bool) validation.Issue {
-	if small {
-		return issue(name, "too_small", "Value is below the allowed minimum")
+func (field schemaField) length(size int, kind, units string) []validation.Issue {
+	if size < field.min {
+		return []validation.Issue{issue(field.name, "too_small", fmt.Sprintf("Too small: expected %s to have >=%d %s", kind, field.min, units))}
 	}
-	return issue(name, "too_big", "Value exceeds the allowed maximum")
+	if field.max > 0 && size > field.max {
+		return []validation.Issue{issue(field.name, "too_big", fmt.Sprintf("Too big: expected %s to have <=%d %s", kind, field.max, units))}
+	}
+	return nil
+}
+
+func (field schemaField) number(number float64) (int, []validation.Issue) {
+	return validation.BoundedInteger(field.name, number, validation.IntegerBounds{Min: field.min, Max: field.max})
+}
+
+func receivedType(value any, absent bool) string {
+	if absent {
+		return "undefined"
+	}
+	switch value.(type) {
+	case nil:
+		return "null"
+	case string:
+		return "string"
+	case json.Number:
+		return "number"
+	case bool:
+		return "boolean"
+	case []any:
+		return "array"
+	default:
+		return "object"
+	}
 }
