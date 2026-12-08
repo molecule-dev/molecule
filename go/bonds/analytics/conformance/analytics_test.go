@@ -530,10 +530,11 @@ func TestAxiomDirectIngesterAndUtilities(t *testing.T) {
 	t.Setenv("AXIOM_DATASET", dataset)
 	t.Setenv("AXIOM_EDGE_URL", " "+server.URL+"/// ")
 	t.Setenv("NODE_ENV", "go-fixture-env")
-	var warnings atomic.Int32
+	var warnings, transforms atomic.Int32
 	client, err := axiom.NewIngesterFromEnv(axiom.Config{
 		Service: "go-stamp", FlushInterval: time.Hour, MaxBatchBytes: 4_096,
 		BeforeSend: func(event analytics.Properties) analytics.Properties {
+			transforms.Add(1)
 			switch event["event"] {
 			case "go-filter":
 				return nil
@@ -582,6 +583,14 @@ func TestAxiomDirectIngesterAndUtilities(t *testing.T) {
 	}
 	if stats := client.Stats(); stats.Queued != 1 || stats.Sent != 1 || stats.Dropped != 4 || stats.Pending != 0 || warnings.Load() != 2 {
 		t.Fatal("Axiom dropped-event accounting or warning throttling diverged")
+	}
+	if err := client.Shutdown(t.Context()); err != nil {
+		t.Fatal("could not finish the direct ingester")
+	}
+	before := transforms.Load()
+	client.Ingest(analytics.Properties{"event": "go-panic"})
+	if stats := client.Stats(); stats.Dropped != 5 || warnings.Load() != 2 || transforms.Load() != before {
+		t.Fatal("closed ingester did not count and discard a new event without transforming it")
 	}
 }
 

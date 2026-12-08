@@ -9,6 +9,7 @@ import (
 	"maps"
 	"math"
 	"net/http"
+	"os"
 	"strconv"
 	"sync"
 	"time"
@@ -20,6 +21,8 @@ import (
 
 var errClosed = errors.New("axiom: ingester is shut down")
 var errRejected = errors.New("axiom: some events were rejected")
+
+var diagnostics = slog.New(slog.NewTextHandler(os.Stderr, nil))
 
 // Stats reports accepted, delivered, dropped, and waiting event counts.
 type Stats struct {
@@ -127,6 +130,13 @@ func (q *Ingester) run() {
 }
 
 func (q *Ingester) Enqueue(payload analytics.Properties) {
+	q.mu.Lock()
+	if q.closing {
+		q.counters.Dropped++
+		q.mu.Unlock()
+		return
+	}
+	q.mu.Unlock()
 	stamped := make(analytics.Properties, len(q.stamp)+len(payload))
 	maps.Copy(stamped, q.stamp)
 	maps.Copy(stamped, payload)
@@ -316,7 +326,7 @@ func (q *Ingester) warn(category, message string, detail map[string]any) {
 		q.config.Warn(message, detail)
 		return
 	}
-	slog.Warn(message, "detail", detail)
+	diagnostics.Warn(message, "detail", detail)
 }
 
 func (q *Ingester) take(remaining int) [][]byte {
