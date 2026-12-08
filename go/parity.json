@@ -3058,7 +3058,7 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3074,13 +3074,25 @@
           "mode": "stub-server",
           "path": "go/bonds/aivideo/kandinsky/kandinsky_test.go",
           "case": "TestKandinskyInputGuardsAndStateMapping"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/kandinsky/kandinsky_test.go",
+          "case": "TestKandinskyDefaultAndSecretDefinitions"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-video-generation-kandinsky"
         }
       ],
       "implementation": [
         "go/bonds/aivideo/kandinsky/kandinsky.go",
         "go/bonds/aivideo/kandinsky/form.go",
         "go/bonds/aivideo/kandinsky/cache.go",
-        "go/bonds/aivideo/internal/frameimage/image.go"
+        "go/bonds/aivideo/internal/frameimage/image.go",
+        "go/bonds/aivideo/kandinsky/secrets.go",
+        "go/bonds/aivideo/kandinsky/browser_js.go"
       ]
     },
     "@molecule/api-ai-video-generation-ltx": {
