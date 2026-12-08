@@ -27,9 +27,16 @@ const wire = encodeURIComponent(`s:${value}.${signature.toString('base64').slice
 const header = `current=${encodeURIComponent(rust)}; old=${wire}; invalid=${wire}x; first="rust%20cookie"; first=ignored; data=j:%7B%22number%22%3A42%7D; falsy=j:false`
 const express = { headers: { cookie: header } }
 let called = false
-cookieParserFactory([current, previous])(express, {}, () => { called = true })
+cookieParserFactory([current, previous])(express, {}, () => {
+  called = true
+})
 if (!called) throw new Error('Express cookie middleware did not continue')
-process.stdout.write(JSON.stringify({
-  accepted, acceptedByPrevious, header,
-  plain: express.cookies, signed: express.signedCookies,
-}))
+process.stdout.write(
+  JSON.stringify({
+    accepted,
+    acceptedByPrevious,
+    header,
+    plain: express.cookies,
+    signed: express.signedCookies,
+  }),
+)
