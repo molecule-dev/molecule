@@ -4255,6 +4255,22 @@
       "evidence": [
         {
           "mode": "contract",
+          "path": "go/core/codesandbox/hosting_test.go",
+          "case": "TestRequireHostingProvider"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/code_sandbox_test.go",
+          "case": "TestNamedCodeSandboxRegistration"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes",
+          "receipt": "go/evidence/local-live-docker-durable-sandbox-bdbf73dabc.json"
+        },
+        {
+          "mode": "contract",
           "path": "go/bonds/codesandbox/e2b/protocol_test.go",
           "case": "TestE2BBondScopeAndSanitizedVendorFailure"
         },
@@ -4266,7 +4282,8 @@
         }
       ],
       "implementation": [
-        "go/core/codesandbox/sandbox.go"
+        "go/core/codesandbox/sandbox.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-code-sandbox-docker": {
@@ -4294,7 +4311,18 @@
           "mode": "local-live",
           "path": "go/bonds/codesandbox/docker/docker_test.go",
           "case": "TestLiveDockerSandbox",
-          "receipt": "go/evidence/local-live-docker-sandbox-6a3be8180e.json"
+          "receipt": "go/evidence/local-live-docker-durable-sandbox-bdbf73dabc.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestVolumeEnumerationContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes",
+          "receipt": "go/evidence/local-live-docker-durable-sandbox-bdbf73dabc.json"
         }
       ],
       "implementation": [
@@ -4302,7 +4330,9 @@
         "go/bonds/codesandbox/docker/exec.go",
         "go/bonds/codesandbox/docker/files.go",
         "go/bonds/codesandbox/docker/lifecycle.go",
-        "go/bonds/codesandbox/docker/network.go"
+        "go/bonds/codesandbox/docker/network.go",
+        "go/bonds/codesandbox/docker/resources.go",
+        "go/bonds/codesandbox/docker/volumes.go"
       ]
     },
     "@molecule/api-code-sandbox-e2b": {
