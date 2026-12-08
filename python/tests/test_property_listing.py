@@ -1,12 +1,15 @@
 """Property visibility, nested resource writes, and room-type administration."""
 
 import asyncio
+import json
 import secrets
+import shutil
+import subprocess
 from importlib.resources import files
+from pathlib import Path
 
 import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.database import DataStore
@@ -17,6 +20,7 @@ from molecule_api.resources.properties import (
     PropertyPatch,
     PropertyUnitInput,
 )
+from molecule_api.resources.room_types import RoomTypes
 from molecule_api.server import PROPERTY, ROOM_TYPE, USER, create_app
 
 
@@ -200,7 +204,9 @@ def test_property_routes_drafts_publish_and_soft_delete(resource_database):
         assert client.get(detail + "/photos", headers=owner).status_code == 404
 
 
-def test_room_type_routes_signed_admin_updates_and_public_filters(resource_database):
+def test_room_type_routes_signed_admin_updates_and_public_filters(
+    resource_database, monkeypatch
+):
     bonds = _bonds(resource_database)
     app = create_app(bonds, [USER, ROOM_TYPE])
     with TestClient(app) as client:
@@ -216,13 +222,18 @@ def test_room_type_routes_signed_admin_updates_and_public_filters(resource_datab
             "propertyId": "external-property",
             "name": "Spa suite",
             "capacity": 4,
-            "baseRateCents": 12000,
+            "baseRateCents": 12000.0,
             "currency": "EUR",
             "totalUnits": 2,
             "amenities": ["spa"],
             "metadata": {"accessible": True},
         }
-        assert client.post(path, json=body).status_code == 401
+        unauthorized = client.post(path, json=body)
+        assert unauthorized.status_code == 401
+        assert unauthorized.json() == {
+            "error": "Unauthorized",
+            "errorKey": "roomType.error.unauthorized",
+        }
         assert client.post(path, headers=reader, json=body).status_code == 403
         assert (
             client.post(path, headers=manager, json={**body, "capacity": 0}).json()[
@@ -248,7 +259,7 @@ def test_room_type_routes_signed_admin_updates_and_public_filters(resource_datab
             "propertyId": "external-property",
             "minCapacity": 4,
             "activeOnly": "true",
-            "limit": 1,
+            "limit": "\ufeff1item",
         }
         assert client.get(path, params=filters).json() == {
             "data": [room],
@@ -277,6 +288,74 @@ def test_room_type_routes_signed_admin_updates_and_public_filters(resource_datab
         assert client.get(path, params={**filters, "activeOnly": "false"}).json()[
             "data"
         ] == [edited]
+        assert client.get(
+            path, params=[("activeOnly", "true"), ("activeOnly", "true")]
+        ).json()["data"] == [edited]
+        invalid_rate = client.patch(detail, headers=manager, json={"baseRateCents": -1})
+        assert invalid_rate.status_code == 400
+        assert invalid_rate.json() == {
+            "error": "baseRateCents must be a non-negative number",
+            "errorKey": "roomType.error.invalidRate",
+        }
         assert client.delete(detail, headers=reader).status_code == 403
         assert client.delete(detail, headers=manager).status_code == 204
         assert client.get(detail).status_code == 404
+
+        async def failed(*_args, **_options):
+            raise RuntimeError("private fixture diagnostic")
+
+        room_types = bonds.require("room-type", as_type=RoomTypes)
+        operations = [
+            ("list_room_types", "GET", path, "listFailed", "Failed to list room types"),
+            ("read", "GET", detail, "readFailed", "Failed to read room type"),
+            ("create", "POST", path, "createFailed", "Failed to create room type"),
+            ("update", "PATCH", detail, "updateFailed", "Failed to update room type"),
+            ("delete", "DELETE", detail, "deleteFailed", "Failed to delete room type"),
+        ]
+        for service, method, url, suffix, message in operations:
+            monkeypatch.setattr(room_types, service, failed)
+            failed_response = client.request(method, url, headers=manager, json=body)
+            assert failed_response.status_code == 500
+            assert failed_response.json() == {
+                "error": message,
+                "errorKey": "roomType.error." + suffix,
+            }
+
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/resources/room-type/src/utilities.ts"
+    )
+    node = shutil.which("node")
+    if node is not None and source.is_file():
+        script = """
+          import {readFileSync} from 'node:fs';
+          const {toRoomType, validateCreateInput} = await import(process.argv[1]);
+          const {row, body} = JSON.parse(readFileSync(0, 'utf8'));
+          process.stdout.write(JSON.stringify({
+            room: toRoomType(row),
+            valid: validateCreateInput(body),
+            invalid: validateCreateInput({...body, capacity: 0}),
+          }));
+        """
+        row = {
+            **room,
+            "description": None,
+            "metadata": json.dumps(room["metadata"]),
+            "amenities": json.dumps(room["amenities"]),
+            "photos": json.dumps(room["photos"]),
+        }
+        result = subprocess.run(
+            [node, "--input-type=module", "-e", script, source.as_uri()],
+            input=json.dumps({"row": row, "body": body}),
+            text=True,
+            capture_output=True,
+            check=False,
+            timeout=10,
+            env={},
+        )
+        assert result.returncode == 0
+        assert json.loads(result.stdout) == {
+            "room": room,
+            "valid": None,
+            "invalid": "roomType.error.invalidCapacity",
+        }

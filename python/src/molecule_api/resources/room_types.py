@@ -1,21 +1,23 @@
 """Public room-type listings with administrator-controlled inventory and pricing."""
 
-import json
 import re
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, NotRequired, TypedDict
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     Field,
     StringConstraints,
     ValidationError,
     field_validator,
 )
 
+from molecule_api.config import parse_config_json
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response
+from molecule_api.http import ApiError, json_response, resource_operation
+from molecule_api.js_values import JS_SPACE_CLASS
 from molecule_api.permissions import Permissions
 from molecule_api.resources.access import can_manage
 from molecule_api.session import Sessions, resource_id
@@ -23,10 +25,50 @@ from molecule_api.session import Sessions, resource_id
 _TABLE = "room_types"
 _PERMISSION_RESOURCE = "roomType"
 _MAX_INTEGER = 2**31 - 1
+_DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
+_VALIDATION = {
+    "capacity": ("invalidCapacity", "capacity must be a positive number"),
+    "baseRateCents": ("invalidRate", "baseRateCents must be a non-negative number"),
+    "totalUnits": ("invalidTotalUnits", "totalUnits must be a non-negative number"),
+}
+
+
+def _int_number(value: object) -> object:
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
 Name = Annotated[str, StringConstraints(min_length=1)]
-Capacity = Annotated[int, Field(strict=True, ge=1, le=_MAX_INTEGER)]
-Count = Annotated[int, Field(strict=True, ge=0, le=_MAX_INTEGER)]
+Capacity = Annotated[
+    int, Field(strict=True, ge=1, le=_MAX_INTEGER), BeforeValidator(_int_number)
+]
+Count = Annotated[
+    int, Field(strict=True, ge=0, le=_MAX_INTEGER), BeforeValidator(_int_number)
+]
 StrictBool = Annotated[bool, Field(strict=True)]
+
+
+class RoomType(TypedDict):
+    id: str
+    propertyId: str
+    name: str
+    capacity: int
+    baseRateCents: int
+    currency: str
+    amenities: list[str]
+    photos: list[str]
+    totalUnits: int
+    active: bool
+    createdAt: str | datetime
+    updatedAt: str | datetime
+    description: NotRequired[str]
+    metadata: NotRequired[dict[str, object]]
+
+
+class PaginatedRoomTypes(TypedDict):
+    data: list[RoomType]
+    total: int
+    page: int
+    limit: int
 
 
 class RoomTypePatch(BaseModel):
@@ -69,27 +111,41 @@ class RoomTypeInput(RoomTypePatch):
 def _decode(value: object) -> object:
     if isinstance(value, str):
         try:
-            return json.loads(value)
-        except ValueError:
+            return parse_config_json(value)
+        except (ValueError, RecursionError):
             return None
     return value
 
 
-def _room_type(row: Row) -> Row:
-    result = dict(row)
-    if not result["description"]:
-        del result["description"]
-    for field in ("amenities", "photos"):
-        items = _decode(result[field])
-        result[field] = (
-            [item for item in items if isinstance(item, str)]
-            if isinstance(items, list)
-            else []
-        )
-    metadata = _decode(result.pop("metadata"))
+def _strings(value: object) -> list[str]:
+    items = _decode(value)
+    return (
+        [item for item in items if isinstance(item, str)]
+        if isinstance(items, list)
+        else []
+    )
+
+
+def _room_type(row: Row) -> RoomType:
+    result: RoomType = {
+        "id": row["id"],
+        "propertyId": row["propertyId"],
+        "name": row["name"],
+        "capacity": row["capacity"],
+        "baseRateCents": row["baseRateCents"],
+        "currency": row["currency"],
+        "amenities": _strings(row["amenities"]),
+        "photos": _strings(row["photos"]),
+        "totalUnits": row["totalUnits"],
+        "active": bool(row["active"]),
+        "createdAt": row["createdAt"],
+        "updatedAt": row["updatedAt"],
+    }
+    if row.get("description"):
+        result["description"] = row["description"]
+    metadata = _decode(row.get("metadata"))
     if isinstance(metadata, dict):
         result["metadata"] = metadata
-    result["active"] = bool(result["active"])
     return result
 
 
@@ -97,9 +153,9 @@ def _not_found() -> ApiError:
     return ApiError(404, "roomType.error.notFound", "Room type not found")
 
 
-def _integer(raw: str | None) -> int | None:
-    digits = re.match(r"[+-]?[0-9]+", (raw or "").lstrip())
-    return int(digits[0][:22]) if digits else None
+def _integer(raw: str) -> int | None:
+    digits = _DECIMAL_PREFIX.match(raw)
+    return int(digits[1][:300]) if digits else None
 
 
 async def _parse[T: RoomTypePatch](request: Request, model: type[T]) -> T:
@@ -109,17 +165,15 @@ async def _parse[T: RoomTypePatch](request: Request, model: type[T]) -> T:
         fields = {
             item["loc"][0] for item in error.errors(include_input=False) if item["loc"]
         }
-        keys = {
-            "capacity": "invalidCapacity",
-            "baseRateCents": "invalidRate",
-            "totalUnits": "invalidTotalUnits",
-        }
-        key = "fieldsRequired"
+        key, message = "fieldsRequired", "Invalid room-type payload"
         if not fields.intersection({"propertyId", "name", "currency"}):
-            key = next((key for field, key in keys.items() if field in fields), key)
-        raise ApiError(
-            400, f"roomType.error.{key}", "Invalid room-type payload"
-        ) from error
+            key, description = next(
+                (details for field, details in _VALIDATION.items() if field in fields),
+                (key, message),
+            )
+            if model is RoomTypePatch:
+                message = description
+        raise ApiError(400, f"roomType.error.{key}", message) from None
 
 
 class RoomTypes:
@@ -134,7 +188,7 @@ class RoomTypes:
         min_capacity: int | None,
         page: int,
         limit: int,
-    ) -> Row:
+    ) -> PaginatedRoomTypes:
         filters = []
         values: list[object] = []
         if property_id:
@@ -143,7 +197,7 @@ class RoomTypes:
         if active_only:
             filters.append('"active" = TRUE')
         if min_capacity is not None:
-            values.append(min(_MAX_INTEGER + 1, max(1, min_capacity)))
+            values.append(min(_MAX_INTEGER + 1, max(-_MAX_INTEGER - 1, min_capacity)))
             filters.append(f'CAST("capacity" AS BIGINT) >= ${len(values)}')
         where = " WHERE " + " AND ".join(filters) if filters else ""
         count = await self.store.database.query(
@@ -152,23 +206,23 @@ class RoomTypes:
         rows = await self.store.database.query(
             f'SELECT * FROM "room_types"{where} ORDER BY "capacity" DESC, "id" '
             f"LIMIT ${len(values) + 1} OFFSET ${len(values) + 2}",
-            (*values, limit, (page - 1) * limit),
+            (*values, limit, min(2**63 - 1, (page - 1) * limit)),
         )
         return {
             "data": [_room_type(row) for row in rows.rows],
-            "total": count.rows[0]["total"],
+            "total": int(count.rows[0]["total"]),
             "page": page,
             "limit": limit,
         }
 
-    async def read(self, room_id: str) -> Row:
+    async def read(self, room_id: str) -> RoomType:
         identifier = resource_id(room_id)
         row = await self.store.find_one(_TABLE, id=identifier) if identifier else None
         if row is None:
             raise _not_found()
         return _room_type(row)
 
-    async def create(self, body: RoomTypeInput) -> Row:
+    async def create(self, body: RoomTypeInput) -> RoomType:
         values = {
             **body.model_dump(),
             "amenities": body.amenities or [],
@@ -177,7 +231,7 @@ class RoomTypes:
         }
         return _room_type(await self.store.create(_TABLE, values))
 
-    async def update(self, room_id: str, body: RoomTypePatch) -> Row:
+    async def update(self, room_id: str, body: RoomTypePatch) -> RoomType:
         identifier = resource_id(room_id)
         if identifier is None:
             raise _not_found()
@@ -217,7 +271,17 @@ class RoomTypeRoutes:
         return router
 
     async def _admin(self, request: Request) -> None:
-        session = await self.sessions.authenticate(request)
+        try:
+            session = await self.sessions.authenticate(request)
+        except ApiError as error:
+            if error.status != 401:
+                raise
+            raise ApiError(
+                401,
+                "roomType.error.unauthorized",
+                "Unauthorized",
+                headers=error.headers,
+            ) from None
         if not await can_manage(session, self.permissions, _PERMISSION_RESOURCE):
             raise ApiError(
                 403,
@@ -227,32 +291,50 @@ class RoomTypeRoutes:
 
     async def list(self, request: Request) -> Response:
         query = request.query_params
-        return json_response(
-            await self.room_types.list_room_types(
-                property_id=query.get("propertyId"),
-                active_only=query.get("activeOnly") not in (None, "false"),
-                min_capacity=_integer(query.get("minCapacity")),
-                page=min(_MAX_INTEGER, max(1, _integer(query.get("page")) or 1)),
-                limit=min(100, max(1, _integer(query.get("limit")) or 20)),
+        property_ids, active = query.getlist("propertyId"), query.getlist("activeOnly")
+        with resource_operation(
+            "roomType.error.listFailed", "Failed to list room types"
+        ):
+            page = await self.room_types.list_room_types(
+                property_id=property_ids[0] if len(property_ids) == 1 else None,
+                active_only=len(active) == 1 and active[0] != "false",
+                min_capacity=_integer(",".join(query.getlist("minCapacity"))),
+                page=max(1, _integer(",".join(query.getlist("page"))) or 1),
+                limit=min(
+                    100, max(1, _integer(",".join(query.getlist("limit"))) or 20)
+                ),
             )
-        )
+        return json_response(page)
 
     async def read(self, id: str) -> Response:
-        return json_response(await self.room_types.read(id))
+        with resource_operation(
+            "roomType.error.readFailed", "Failed to read room type"
+        ):
+            room = await self.room_types.read(id)
+        return json_response(room)
 
     async def create(self, request: Request) -> Response:
         await self._admin(request)
-        return json_response(
-            await self.room_types.create(await _parse(request, RoomTypeInput)), 201
-        )
+        values = await _parse(request, RoomTypeInput)
+        with resource_operation(
+            "roomType.error.createFailed", "Failed to create room type"
+        ):
+            room = await self.room_types.create(values)
+        return json_response(room, 201)
 
     async def update(self, request: Request, id: str) -> Response:
         await self._admin(request)
-        return json_response(
-            await self.room_types.update(id, await _parse(request, RoomTypePatch))
-        )
+        values = await _parse(request, RoomTypePatch)
+        with resource_operation(
+            "roomType.error.updateFailed", "Failed to update room type"
+        ):
+            room = await self.room_types.update(id, values)
+        return json_response(room)
 
     async def delete(self, request: Request, id: str) -> Response:
         await self._admin(request)
-        await self.room_types.delete(id)
+        with resource_operation(
+            "roomType.error.deleteFailed", "Failed to delete room type"
+        ):
+            await self.room_types.delete(id)
         return Response(status_code=204)

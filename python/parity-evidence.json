@@ -2832,7 +2832,7 @@
     ]
   },
   "@molecule/api-resource-room-type": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/server.py",
       "python/src/molecule_api/resources/room_types.py",
@@ -2841,8 +2841,13 @@
     "checks": [
       {
         "path": "python/tests/test_property_listing.py",
-        "case": "public capacity and availability filters, integer rates, signed-admin writes, metadata serialization, and deletion on SQLite and PostgreSQL",
+        "case": "All five public or admin-gated routes on SQLite and PostgreSQL, with signed claims, capacity and availability filters, integer rates, URL encoding, JavaScript pagination inputs, and sanitized operation errors",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_property_listing.py",
+        "case": "Original TypeScript payload validation and serialization against the created room type, including optional metadata and normalized amenity and photo lists",
+        "mode": "contract"
       }
     ]
   },
