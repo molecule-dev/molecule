@@ -686,6 +686,16 @@
         "case": "elevenlabs_formats_synthesis_streaming_and_voice_requests",
         "mode": "stub-server",
         "path": "rust/crates/speech-elevenlabs/tests/elevenlabs_contract.rs"
+      },
+      {
+        "case": "openai_speech_sends_typed_audio_formats_and_retries_only_transient_statuses",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs"
+      },
+      {
+        "case": "openai_speech_transcribes_and_translates_audio_with_exact_multipart_fields",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs"
       }
     ],
     "implementation": [
@@ -717,6 +727,24 @@
       "rust/crates/speech-elevenlabs/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-speech-openai": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/speech-openai/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "case": "openai_speech_sends_typed_audio_formats_and_retries_only_transient_statuses",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs"
+      },
+      {
+        "case": "openai_speech_transcribes_and_translates_audio_with_exact_multipart_fields",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs"
+      }
+    ]
   },
   "@molecule/api-ai-translation": {
     "checks": [

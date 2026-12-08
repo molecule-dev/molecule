@@ -3258,6 +3258,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-speech-openai"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "bytes",
+ "futures-util",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "multer",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-analytics-axiom"
 version = "0.1.0"
 dependencies = [
