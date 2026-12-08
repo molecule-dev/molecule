@@ -16,8 +16,14 @@ const hooks = registerHooks({
 const { calculatePayrollTax } = await import(new URL('calculate.ts', source))
 hooks.deregister()
 const names = [
-  'federalCents', 'ficaCents', 'medicareCents', 'additionalMedicareCents', 'stateCents',
-  'preTaxCents', 'taxCents', 'netCents',
+  'federalCents',
+  'ficaCents',
+  'medicareCents',
+  'additionalMedicareCents',
+  'stateCents',
+  'preTaxCents',
+  'taxCents',
+  'netCents',
 ]
 const statuses = ['single', 'married-jointly', 'married-separately', 'head-of-household']
 const periods = ['weekly', 'biweekly', 'semimonthly', 'monthly', 'annual']
@@ -33,12 +39,20 @@ for (const year of [2024, 2025]) {
         for (const grossCents of wages) {
           for (const ytdCents of ytd) {
             const preTax = [
-              undefined, { retirement401k: 25000 }, { healthPremium: 10000 },
+              undefined,
+              { retirement401k: 25000 },
+              { healthPremium: 10000 },
               { retirement401k: 12001, healthPremium: 903 },
               { retirement401k: -2500, healthPremium: 1001 },
             ][caseCount % 5]
             const row = calculatePayrollTax({
-              year, filingStatus, payPeriod, state, grossCents, ytdCents, preTax,
+              year,
+              filingStatus,
+              payPeriod,
+              state,
+              grossCents,
+              ytdCents,
+              preTax,
               stateAllowances: caseCount % 4,
             })
             hash.update(names.map((name) => row[name]).join(',') + '\n')
@@ -51,8 +65,10 @@ for (const year of [2024, 2025]) {
 }
 const output = JSON.stringify({ cases: caseCount, sha256: hash.digest('hex') }, null, 2) + '\n'
 if (process.argv.includes('--check')) {
-  if (await readFile(fixture, 'utf8') !== output) {
-    throw new Error('Payroll TypeScript contract fixture changed. Run node rust/scripts/sync-payroll-tax-fixture.mjs.')
+  if ((await readFile(fixture, 'utf8')) !== output) {
+    throw new Error(
+      'Payroll TypeScript contract fixture changed. Run node rust/scripts/sync-payroll-tax-fixture.mjs.',
+    )
   }
 } else {
   await writeFile(fixture, output)
