@@ -4301,6 +4301,33 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-multi-tenancy": {
+    "checks": [
+      {
+        "case": "tenancy_bond_delegates_lifecycle_and_isolates_nested_scopes",
+        "mode": "contract",
+        "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/multi-tenancy/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-multi-tenancy-schema": {
+    "checks": [
+      {
+        "case": "schema_middleware_authorizes_before_lookup_and_keeps_concurrent_requests_isolated",
+        "mode": "contract",
+        "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/multi-tenancy/src/lib.rs",
+      "rust/crates/multi-tenancy/src/schema.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-notification-center": {
     "checks": [
       {

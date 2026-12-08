@@ -1,0 +1,275 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use axum::{
+    Json, Router,
+    body::{Body, to_bytes},
+    extract::State,
+    http::{HeaderName, Request, StatusCode, request::Parts},
+    middleware::from_fn_with_state,
+    routing::get,
+};
+use molecule_api::bond::Registry;
+use molecule_api_multi_tenancy::{
+    AccessError, CreateTenant, TenancyError, TenancyProvider, TenantStatus, create_tenant,
+    delete_tenant, get_provider, get_tenant, has_provider, list_tenants, run_with_tenant,
+    schema::{
+        AuthorizationUnavailable, AuthorizedTenantResolver, SchemaConfig, SchemaProvider,
+        VerifiedTenant,
+    },
+    scoped_request, set_provider, set_tenant,
+};
+use serde_json::{Value, json};
+use tower::ServiceExt;
+
+#[tokio::test]
+async fn tenancy_bond_delegates_lifecycle_and_isolates_nested_scopes() {
+    let registry = Registry::default();
+    assert!(!has_provider(&registry));
+    assert!(get_tenant(&registry).is_err());
+    assert!(matches!(
+        set_tenant(&registry, "rust-outside".into()),
+        Err(AccessError::Missing(_))
+    ));
+    assert!(matches!(
+        list_tenants(&registry).await,
+        Err(AccessError::Missing(_))
+    ));
+    let concrete = Arc::new(SchemaProvider::default());
+    let provider: Arc<dyn TenancyProvider> = concrete.clone();
+    set_provider(&registry, provider.clone());
+    assert!(Arc::ptr_eq(&get_provider(&registry).unwrap(), &provider));
+    assert!(has_provider(&registry));
+    assert_eq!(get_tenant(&registry).unwrap(), None);
+    assert!(matches!(
+        set_tenant(&registry, "rust-outside".into()),
+        Err(AccessError::Tenancy(TenancyError::OutsideScope))
+    ));
+    assert!(list_tenants(&registry).await.unwrap().is_empty());
+
+    let mut tenant = input("rust-primary");
+    tenant.metadata = Some(serde_json::from_value(json!({"plan":"starter"})).unwrap());
+    let first = create_tenant(&registry, tenant).await.unwrap();
+    let second = create_tenant(&registry, input("rust-other")).await.unwrap();
+    assert_ne!(first.id, second.id);
+    assert_eq!(first.status, TenantStatus::Active);
+    assert_eq!(first.created_at, first.updated_at);
+    assert_eq!(json!(first.metadata), json!({"plan":"starter"}));
+    assert_eq!(
+        list_tenants(&registry).await.unwrap(),
+        [first.clone(), second.clone()]
+    );
+    run_with_tenant(first.id.clone(), async {
+        run_with_tenant(second.id.clone(), async {
+            assert_eq!(get_tenant(&registry).unwrap(), Some(second.id.clone()));
+            set_tenant(&registry, "rust-temporary".into()).unwrap();
+            assert_eq!(
+                get_tenant(&registry).unwrap().as_deref(),
+                Some("rust-temporary")
+            );
+            assert_eq!(
+                tokio::spawn(async move { provider.get_tenant() })
+                    .await
+                    .unwrap(),
+                None
+            );
+        })
+        .await;
+        assert_eq!(get_tenant(&registry).unwrap(), Some(first.id.clone()));
+        delete_tenant(&registry, &second.id).await.unwrap();
+        assert_eq!(get_tenant(&registry).unwrap(), Some(first.id.clone()));
+        delete_tenant(&registry, &first.id).await.unwrap();
+        assert_eq!(get_tenant(&registry).unwrap(), None);
+    })
+    .await;
+    assert_eq!(concrete.get_tenant(), None);
+    assert!(matches!(
+        delete_tenant(&registry, &first.id).await,
+        Err(AccessError::Tenancy(TenancyError::NotFound(id))) if id == first.id
+    ));
+    assert!(list_tenants(&registry).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn schema_middleware_authorizes_before_lookup_and_keeps_concurrent_requests_isolated() {
+    let closed = Arc::new(SchemaProvider::default());
+    assert_eq!(
+        call::<Membership>(&app(closed.clone()), None, None).await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Missing required header: x-tenant-id"})
+        )
+    );
+    let first = closed.create_tenant(input("rust-tenant-a")).await.unwrap();
+    assert_eq!(
+        call::<Membership>(&app(closed.clone()), Some(("x-tenant-id", &first.id)), None).await,
+        (
+            StatusCode::FORBIDDEN,
+            json!({"error":"Tenant header 'x-tenant-id' cannot be honored: no tenant authorization is configured."})
+        )
+    );
+    assert_eq!(
+        call(
+            &app(closed.clone()),
+            Some(("x-tenant-id", &first.id)),
+            Some(VerifiedTenant(first.id.clone()))
+        )
+        .await,
+        (StatusCode::OK, json!(first.id))
+    );
+    assert_eq!(closed.get_tenant(), None);
+
+    let checked = Arc::new(SchemaProvider::new(SchemaConfig {
+        tenant_header: HeaderName::from_static("x-company-id"),
+        default_tenant_id: Some("rust-public".into()),
+        authorized_tenants: Some(Arc::new(Resolve)),
+    }));
+    let first = checked.create_tenant(input("rust-tenant-b")).await.unwrap();
+    let second = checked.create_tenant(input("rust-tenant-c")).await.unwrap();
+    let app = app(checked.clone());
+    assert_eq!(
+        call::<Membership>(&app, None, None).await,
+        (StatusCode::OK, json!("rust-public"))
+    );
+    let (left, right) = tokio::join!(
+        call(
+            &app,
+            Some(("x-company-id", &first.id)),
+            Some(Membership::Allows(first.id.clone()))
+        ),
+        call(
+            &app,
+            Some(("x-company-id", &second.id)),
+            Some(Membership::Allows(second.id.clone()))
+        ),
+    );
+    assert_eq!(left, (StatusCode::OK, json!(first.id)));
+    assert_eq!(right, (StatusCode::OK, json!(second.id)));
+    assert_eq!(checked.get_tenant(), None);
+    assert_rejected(
+        &app,
+        &second.id,
+        None,
+        StatusCode::FORBIDDEN,
+        "Not authorized for tenant",
+    )
+    .await;
+    assert_rejected(
+        &app,
+        "rust-unknown",
+        None,
+        StatusCode::FORBIDDEN,
+        "Not authorized for tenant",
+    )
+    .await;
+    assert_rejected(
+        &app,
+        "rust-unknown",
+        Some(Membership::Allows("rust-unknown".into())),
+        StatusCode::NOT_FOUND,
+        "Tenant not found",
+    )
+    .await;
+    let failed = call(
+        &app,
+        Some(("x-company-id", &first.id)),
+        Some(Membership::Failed),
+    )
+    .await;
+    assert_eq!(
+        failed,
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"error":"Tenant authorization failed"})
+        )
+    );
+    checked
+        .set_status(&first.id, TenantStatus::Suspended)
+        .unwrap();
+    assert_rejected(
+        &app,
+        &first.id,
+        Some(Membership::Allows(first.id.clone())),
+        StatusCode::FORBIDDEN,
+        "Tenant is not active",
+    )
+    .await;
+    assert_eq!(checked.get_tenant(), None);
+}
+
+async fn assert_rejected(
+    app: &Router,
+    id: &str,
+    membership: Option<Membership>,
+    status: StatusCode,
+    message: &str,
+) {
+    assert_eq!(
+        call(app, Some(("x-company-id", id)), membership).await,
+        (status, json!({"error":format!("{message}: {id}")}))
+    );
+}
+
+fn input(name: &str) -> CreateTenant {
+    CreateTenant {
+        name: name.into(),
+        metadata: None,
+    }
+}
+
+#[derive(Clone)]
+enum Membership {
+    Allows(String),
+    Failed,
+}
+
+struct Resolve;
+
+#[async_trait]
+impl AuthorizedTenantResolver for Resolve {
+    async fn authorized_tenants(
+        &self,
+        request: &Parts,
+    ) -> Result<Vec<String>, AuthorizationUnavailable> {
+        tokio::task::yield_now().await;
+        match request.extensions.get::<Membership>() {
+            Some(Membership::Allows(id)) => Ok(vec![id.clone()]),
+            Some(Membership::Failed) => Err(AuthorizationUnavailable),
+            None => Ok(Vec::new()),
+        }
+    }
+}
+
+fn app(provider: Arc<dyn TenancyProvider>) -> Router {
+    Router::new()
+        .route("/", get(show_scope))
+        .route_layer(from_fn_with_state(provider.clone(), scoped_request))
+        .with_state(provider)
+}
+
+async fn show_scope(State(provider): State<Arc<dyn TenancyProvider>>) -> Json<Value> {
+    let before = provider.get_tenant();
+    tokio::task::yield_now().await;
+    let after = provider.get_tenant();
+    assert_eq!(before, after);
+    Json(json!(after))
+}
+
+async fn call<Principal: Clone + Send + Sync + 'static>(
+    app: &Router,
+    header: Option<(&str, &str)>,
+    principal: Option<Principal>,
+) -> (StatusCode, Value) {
+    let mut request = Request::builder();
+    if let Some((name, id)) = header {
+        request = request.header(name, id);
+    }
+    let mut request = request.body(Body::empty()).unwrap();
+    if let Some(principal) = principal {
+        request.extensions_mut().insert(principal);
+    }
+    let response = app.clone().oneshot(request).await.unwrap();
+    let (head, body) = response.into_parts();
+    let body = to_bytes(body, 1024).await.unwrap();
+    (head.status, serde_json::from_slice(&body).unwrap())
+}

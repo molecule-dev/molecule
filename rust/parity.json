@@ -6856,7 +6856,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "tenancy_bond_delegates_lifecycle_and_isolates_nested_scopes",
+          "mode": "contract",
+          "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/multi-tenancy/src/lib.rs"
+      ]
     },
     "@molecule/api-multi-tenancy-schema": {
       "group": "bonds",
@@ -6865,7 +6875,18 @@
       "dependencies": [
         "@molecule/api-multi-tenancy"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "schema_middleware_authorizes_before_lookup_and_keeps_concurrent_requests_isolated",
+          "mode": "contract",
+          "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/multi-tenancy/src/lib.rs",
+        "rust/crates/multi-tenancy/src/schema.rs"
+      ]
     },
     "@molecule/api-notification-center": {
       "group": "core",

@@ -4235,6 +4235,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-multi-tenancy"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "indexmap",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-notification-center-database"
 version = "0.1.0"
 dependencies = [
