@@ -36,9 +36,10 @@
  *   names alone. It also reads positions that may or may not hold class text, and reports them only
  *   when every token is a Tailwind class and one is more than a plain word (`bg-error`, `md:flex`,
  *   never `inline-flex` used as a CSS keyword):
- *   - a class-named lookup value under an option key (`{ error: 'bg-error' }`, `accentColor="…"`,
- *     `{ color: 'text-violet-300' }`), and a free string that is a class list
- *     (`{ success: 'bg-success' }` in a tone map);
+ *   - a value under an option key (`{ error: 'bg-error' }`, `{ base: 'flex gap-4' }`,
+ *     `accentColor="…"`, `{ color: 'text-violet-300' }`) and a free string (`{ success: 'bg-success' }`
+ *     in a tone map), where the build turns every token into CSS, a bare word beside a utility
+ *     included; a bare word alone is never read there;
  *   - a test's class assertion (`expect(el.className).toContain('flex')`, `toHaveClass`) and a class
  *     list inside a test body; never an assertion on a style (`expect(style).toContain('flex')`),
  *     and never an attribute matcher (`querySelector('[data-id="flex"]')`);
@@ -71,19 +72,27 @@
  * The fix writes those calls, in a run that applies fixes (`eslint --fix`), wherever that cannot
  * change what renders:
  *
- * - the string is known to be class text: by where it sits (the positions `all` reads), or by the
- *   name of what holds it (`chipClass`, `function tileClass()`) unless it is one bare word, which
- *   a value of another kind can share (`'transition'`). A string that only looks like a class list
- *   is named and never written: its shape cannot say what it is for. Never markup, never a
- *   selector, never a test file;
- * - it is a literal, or a template with no hole; `as const` and a tagged template keep it;
+ * - every token of the string is a class the workspace's build turns into CSS, so the calls return
+ *   the same text, whatever the string is used for. A bare word that only a name vouches for
+ *   (`'transition'`, returned by a function named for a class) is named and never written, since a
+ *   value of another kind can share its spelling. Never markup, never a selector, never a test
+ *   file;
+ * - it is a literal, or a template with no hole; `as const` and a tagged template keep it. A
+ *   template with holes whose holes stand apart from the text around them is one list, written as
+ *   the parts the template joined (`[cm.flex(), size, cm.sp('p', 4)].join(' ')`; whitespace other
+ *   than one space stays as text of its own). One with a hole glued into a word builds a class
+ *   name, and is left to its parts;
  * - the class map is reachable where the string is evaluated: `cm` where that name is bound to
  *   the map, else a `cm` the fix declares at the top of the outermost function around the string
  *   (`const cm = getClassMap()`, imported when the file lacks it), which stands for every string
  *   in that function. Where something defers the call but gives no place for the declaration (an
  *   instance field, an arrow that returns an expression), the calls are made on `getClassMap()`.
- *   At the top of a module, and in a static field's initializer, nothing is written: the module
- *   runs before the app has bonded a map, and `getClassMap()` throws there.
+ *   At the top of a module, and in a static field's initializer, no call can stand: the module runs
+ *   before the app has bonded a map, and `getClassMap()` throws there. The property of an object
+ *   literal becomes a getter (`{ get error() { return getClassMap().bgColor('error') } }`), which
+ *   runs when the value is first read, where nothing reads it sooner: the literal is what a
+ *   module-level declaration or a class field holds, and no code at the top of the module reads
+ *   what the declaration holds. Anything else there is named and left.
  *
  * An argument of a composer (`cm.cn(cm.card, 'gap-4 p-4')`) becomes the calls as separate
  * arguments; any other string becomes one call, or the arguments of the class map's own composer
@@ -91,6 +100,12 @@
  * text beside the calls. A class the map has no call for is named on its own; its string is
  * rewritten only inside a composer, where each part becomes an argument of its own, so what is
  * left to report is that class alone.
+ *
+ * A list joined from an array is class text by what it is joined into, and each of its parts is
+ * written where it stands: `[cond ? 'p-4' : '', 'flex'].join(' ')`, `[…].filter(Boolean).join(' ')`,
+ * `items.map((item) => 'p-4')`. Found 2026-12-08: the call that joined the list ended the rule's
+ * view of what the value held, so such a list under a `className` never reported, and a class left
+ * as text inside one was never reported again.
  *
  * A string joined to a value beside it keeps the whitespace that joins them, as text of its own
  * (`'p-4 ' + tone` becomes `cm.sp('p', 4) + ' ' + tone`; `el.className += ' p-4'` becomes
@@ -606,9 +621,15 @@ function sourceTextOf(node) {
   }
 }
 
-/** Whether a receiver's final identifier is the ClassMap: `cm`, `this.cm`, `getClassMap()`. */
+/**
+ * Whether a receiver is the ClassMap, by its final identifier: `cm`, `this.cm`, `getClassMap()`; or
+ * the same members under a condition (`cm.when({ on: 'hover' })`), whose calls take the same
+ * arguments. An argument of either is a typed value (`bgColor('border-secondary')` names a colour,
+ * though the same two words are a class), never class text.
+ */
 const isCmReceiver = (object) => {
-  const match = String(object || '').match(/(?:^|\.)([A-Za-z_$][\w$]*)(?:\(\))?$/)
+  const text = String(object || '').replace(/(?:\.when\(\))+$/, '')
+  const match = text.match(/(?:^|\.)([A-Za-z_$][\w$]*)(?:\(\))?$/)
   return !!match && CM_NAMES.has(match[1])
 }
 
@@ -696,33 +717,50 @@ export const noRawClassNames = {
     const NAMED = { kind: 'strong', named: true }
 
     const isClass = (token) => oracle?.isClass(token) ?? false
+    // Whether a loosely placed string looks like a class list: with the workspace's own build to
+    // ask, every token a class that build turns into CSS (a bare word like `flex` beside a utility
+    // is one); without one, every token shaped like a utility.
+    const looksLikeClassList = (value) =>
+      tailwindMode ? value.trim().split(/\s+/).every(isClass) : isClassList(value)
 
-    /** Judge one string that sits at `node`, found to be class text by `verdict`. */
-    const check = (node, text, verdict) => {
+    /**
+     * What a string is as class text: the classes to report and their kind. `null` when it is no
+     * class text to report, and `'reported'` when it had a report of its own (a class name built
+     * from text, markup, a selector, a colour not yet declared).
+     *
+     * @param {import('estree').Node} node - The string literal, template or template quasi.
+     * @param {string} text - The string as written.
+     * @param {object} verdict - Where the string was found to be class text.
+     * @returns {{ tokens: string[], offenders: string[], shown: string, kind: 'raw' | 'tailwind' } | 'reported' | null}
+     */
+    function judge(node, text, verdict) {
       const trimmed = text.trim()
-      if (!trimmed || !verdict) return
+      if (!trimmed || !verdict) return null
       if (verdict.token) {
         if (tailwindMode && isClass(verdict.token)) report(node, 'tailwind', verdict.token)
-        return
+        return 'reported'
       }
       // A long or multi-line string where class text only may sit is prose or markup.
-      if (verdict.kind === 'weak' && (trimmed.length > 400 || /\n/.test(trimmed))) return
+      if (verdict.kind === 'weak' && (trimmed.length > 400 || /\n/.test(trimmed))) return null
       const tokens = verdict.selector
         ? selectorTokens(trimmed)
         : trimmed.split(/\s+/).filter(Boolean)
       const offenders = offendersOf(tokens, verdict)
-      if (!offenders.length) return
+      if (!offenders.length) return null
       const shown = tailwindMode ? offenders.join(' ') : trimmed
-      if (allow.has(trimmed) || allow.has(shown)) return
+      if (allow.has(trimmed) || allow.has(shown)) return null
       const kind = tailwindMode && offenders.every(isClass) ? 'tailwind' : 'raw'
       // Inside markup and a selector even the calls are not named: no call stands in their place.
-      if (verdict.markup || verdict.selector) return report(node, kind, shown)
+      if (verdict.markup || verdict.selector) {
+        report(node, kind, shown)
+        return 'reported'
+      }
       // A colour the app defines but has not declared would not compile as a call: it is named
       // before anything is written, with the declaration that makes the calls compile.
       const undeclared =
         typeof undeclaredColours === 'function' ? undeclaredColours(offenders) : null
-      if (undeclared)
-        return context.report({
+      if (undeclared) {
+        context.report({
           node,
           messageId: 'appColour',
           data: {
@@ -731,7 +769,17 @@ export const noRawClassNames = {
             declare: undeclared.map((colour) => `'${colour}': true`).join('; '),
           },
         })
-      const read = rewriteOf(node, tokens, verdict.kind === 'strong', verdict.named === true, text)
+        return 'reported'
+      }
+      return { tokens, offenders, shown, kind }
+    }
+
+    /** Judge one string that sits at `node`, found to be class text by `verdict`, and report it. */
+    const check = (node, text, verdict) => {
+      const judged = judge(node, text, verdict)
+      if (!judged || judged === 'reported') return
+      const { tokens, shown, kind } = judged
+      const read = rewriteOf(node, tokens, verdict.named === true, text)
       if (!read?.shown) return report(node, kind, shown)
       // A class the map has no call for is named on its own; the calls beside it are the rest. Where
       // the string is joined to a value beside it and cannot be rewritten, no calls are named: read
@@ -761,30 +809,14 @@ export const noRawClassNames = {
     }
 
     /**
-     * A class list read into the calls that return its classes, and the fix that writes them
-     * without changing what renders.
+     * A class list read into its parts: each class with a call as the call without its `cm.`, and a
+     * run of the app's own names as one piece of text. The classes with no call are `unread`.
      *
-     * The classes the map has a call for are named and, where the string is known to be class text
-     * and the map is reachable when it is evaluated, written. The app's own class names stay as
-     * text beside them. A class the map has no call for stays as text too and is named on its own
-     * (`unread`): its string is rewritten only where each part becomes an argument of its own, so
-     * what is left to report is that class alone. Without the fix the calls are still named.
-     *
-     * @param {import('estree').Node} node - The string literal or template quasi.
      * @param {string[]} tokens - The class names of the list, in order.
-     * @param {boolean} known - Whether the string is known to be class text by where it sits or by
-     *   the name of what holds it. A string that only looks like one is named and left: its shape
-     *   cannot say what it is for.
-     * @param {boolean} named - Whether only the name of what holds the string says it is class text.
-     * @param {string} text - The string as written, with the whitespace at its edges.
-     * @returns {{ shown: string, unread: string[], joined: boolean, loadTime: boolean, fix: ((fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[]) | null } | null}
-     *   The calls as a component writes them, the classes with no call, whether the string is joined
-     *   to a value beside it, whether the value is built as the module loads, and the fix; or `null`
-     *   when no class has a call.
+     * @returns {{ parts: { call?: string, text?: string }[], unread: string[], calls: { call: string }[] } | null}
+     *   The parts; or `null` where every token must be a class and one is not.
      */
-    function rewriteOf(node, tokens, known, named, text) {
-      if (isTest || typeof classCallSource !== 'function') return null
-      // Each part is a call without its `cm.`, or a run of names that stay as text.
+    function partsOf(tokens) {
       const parts = []
       const unread = []
       for (const token of tokens) {
@@ -800,9 +832,51 @@ export const noRawClassNames = {
         }
       }
       const calls = parts.filter((part) => part.call)
-      if (!calls.length) return null
+      return { parts, unread, calls }
+    }
+
+    /**
+     * A class list read into the calls that return its classes, and the fix that writes them
+     * without changing what renders.
+     *
+     * The classes the map has a call for are named and, where the map is reachable when the string
+     * is evaluated, written: every token is a class the workspace's build turns into CSS, and the
+     * calls return those same classes. The app's own class names stay as text beside them. A class
+     * the map has no call for stays as text too and is named on its own (`unread`): its string is
+     * rewritten only where each part becomes an argument of its own, so what is left to report is
+     * that class alone. Without the fix the calls are still named.
+     *
+     * A value the module builds as it loads has no class map yet. The property of an object literal
+     * can take the calls as a getter, which runs when the value is first read; anything else at the
+     * top of a module is named and left.
+     *
+     * @param {import('estree').Node} node - The string literal or template quasi.
+     * @param {string[]} tokens - The class names of the list, in order.
+     * @param {boolean} named - Whether only the name of what holds the string says it is class text.
+     * @param {string} text - The string as written, with the whitespace at its edges.
+     * @returns {{ shown: string, unread: string[], joined: boolean, loadTime: boolean, fix: ((fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[]) | null } | null}
+     *   The calls as a component writes them, the classes with no call, whether the string is joined
+     *   to a value beside it, whether the value is built as the module loads, and the fix; or `null`
+     *   when no class has a call.
+     */
+    function rewriteOf(node, tokens, named, text) {
+      if (isTest || typeof classCallSource !== 'function') return null
+      const read = partsOf(tokens)
+      if (!read?.calls.length) return null
+      const { parts, unread, calls } = read
       const target = literalTargetOf(node)
-      const access = target ? accessAt(target.node) : null
+      // A template with holes that is not written as one list is left to its parts, which are
+      // named where they stand.
+      let access = target
+        ? accessAt(target.node)
+        : node.type === 'TemplateElement'
+          ? accessAt(node)
+          : null
+      // No call can stand in a value the module builds as it loads. A property of an object literal
+      // can hold one as a getter, which runs when the value is first read, after the app has bonded
+      // its map.
+      const lazy = target && access === null ? getterFor(target) : null
+      if (lazy) access = lazy.access
       // Whitespace that joins the string to a value beside it is not the class map's to write: it
       // stays, as text of its own, so the two are joined as they were. Named too, where the string
       // is only named: read as what to write in the string's place, the calls alone would drop it.
@@ -817,38 +891,41 @@ export const noRawClassNames = {
         !separate &&
         typeof composerKeeps === 'function' &&
         !composerKeeps(tokens)
-      // The message names the calls as the fix writes them where the string stands.
+      // The message names the calls as the fix writes them where the string stands. A class left as
+      // text is named on its own; for the rest, the calls alone are named.
       const reach = access?.text ?? 'cm.'
+      const list = replacementFor(target, reach, parts, joined, merges)
       const shown = unread.length
         ? calls.map((part) => `${reach}${part.call}`).join(', ')
-        : replacementFor(target, reach, parts, joined, merges)
+        : lazy
+          ? `get ${lazy.name}() { return ${replacementFor(target, reach, parts, null, merges)} }`
+          : list
       // A bare word (`'transition'`, `'hidden'`) is spelled the same as values of other kinds. Where
       // only a name says the string is a class list, writing the call could change what the value
       // is for: it is named, and left.
       const bare = tokens.length === 1 && !STRUCTURED.test(tokens[0])
-      // A string that only looks like a class list is named, and left: its shape cannot say what it
-      // is for (`'fade-in'` is an animation's name), so writing the calls is left to its author.
       const written =
         !!target &&
         !!access &&
         !access.outOfScope &&
-        known &&
         !(named && bare) &&
         parts.every((part) => part.call || quoted(part.text)) &&
-        (unread.length ? separate || joined : true)
+        (unread.length ? separate || joined || lazy : true)
       return {
         shown,
         unread,
         joined: !!joined,
         // The value is built as the module loads, before the app has a class map.
-        loadTime: target !== null && access === null,
+        loadTime: access === null && (target !== null || node.type === 'TemplateElement'),
         fix: !written
           ? null
           : (fixer) => {
-              // A JSX attribute's string becomes an expression, which stands in braces.
               const expression = replacementFor(target, access.text, parts, joined, merges)
               const edits = [
-                fixer.replaceText(target.node, target.jsx ? `{${expression}}` : expression),
+                lazy
+                  ? fixer.replaceText(lazy.property, `get ${lazy.name}() { return ${expression} }`)
+                  : // A JSX attribute's string becomes an expression, which stands in braces.
+                    fixer.replaceText(target.node, target.jsx ? `{${expression}}` : expression),
               ]
               if (access.declaration)
                 edits.push(
@@ -861,8 +938,102 @@ export const noRawClassNames = {
     }
 
     /**
+     * The property of an object literal whose value a string is, for that value to become a getter.
+     * A getter runs when the value is first read, after the app has bonded its map, where the
+     * property's value would be built as the module loads. A computed key, a shorthand, a method
+     * or a getter already has no value to move; and the literal's values must not be read before
+     * the app has a map (`readLaterThanBoot`).
+     *
+     * @param {{ node: import('estree').Node, jsx: boolean }} target - The string literal, or a
+     *   template with no hole.
+     * @returns {{ property: import('estree').Node, name: string, access: { text: string, addImport: boolean } } | null}
+     *   The property, its key as written, and how the class map is reached from where it stands.
+     */
+    function getterFor(target) {
+      const property = target.node.parent
+      if (
+        property.type !== 'Property' ||
+        property.parent.type !== 'ObjectExpression' ||
+        property.value !== target.node ||
+        property.computed ||
+        property.method ||
+        property.shorthand ||
+        // Only a literal a getter could be read later through: see `readLaterThanBoot`.
+        !readLaterThanBoot(property.parent)
+      )
+        return null
+      const key = property.key
+      if (key.type === 'TemplateLiteral' && key.expressions.length) return null
+      if (!['Identifier', 'Literal', 'TemplateLiteral'].includes(key.type)) return null
+      let scope
+      try {
+        scope = sourceCode.getScope(target.node)
+      } catch (_error) {
+        return null
+      }
+      return {
+        property,
+        name: sourceCode.getText(key),
+        access: { text: 'getClassMap().', addImport: !bindingOf(scope, 'getClassMap') },
+      }
+    }
+
+    /**
+     * Whether the values of an object literal are first read after the app has bonded its map, so
+     * that a property of it can be a getter. The literal, or the list or object it is nested in, is
+     * what a declaration at the top of the module holds, or what a class field holds; and nothing at
+     * the top of the module reads what the declaration holds. A literal a call takes
+     * (`cva({ base: 'flex' })`, `Object.freeze({…})`), or one a module reads as it loads, may be
+     * read before the app has a map, when the class map cannot be reached yet.
+     *
+     * @param {import('estree').Node} object - The object literal the property is directly in.
+     * @returns {boolean} Whether a getter there first runs after the app has bonded its map.
+     */
+    function readLaterThanBoot(object) {
+      // The outermost list or object the literal is nested in: through the property that holds an
+      // inner one, and through a list.
+      let whole = object
+      for (let p = whole.parent; p; p = whole.parent) {
+        if (p.type === 'Property' && p.value === whole) whole = p.parent
+        else if (p.type === 'ArrayExpression') whole = p
+        else break
+      }
+      const holder = whole.parent
+      if (holder.type !== 'VariableDeclarator')
+        return FIELD_TYPES.has(holder.type) && holder.value === whole
+      if (holder.init !== whole || holder.id.type !== 'Identifier') return false
+      // A declaration at the top of the module, which an export may wrap.
+      let statement = holder.parent?.parent
+      if (statement?.type === 'ExportNamedDeclaration') statement = statement.parent
+      if (statement?.type !== 'Program') return false
+      let variable
+      try {
+        variable = sourceCode.getScope(holder).set.get(holder.id.name)
+      } catch (_error) {
+        return false
+      }
+      // A read of what the declaration holds at the top of the module runs as the module loads. One
+      // inside a function runs when the function is called, after the app has started. The
+      // declaration itself is no read, nor is a type's mention, nor handing the map out as default.
+      // An account of a reference is a function under the plain-JavaScript parser, a value under
+      // the TypeScript one.
+      const account = (reference, key) =>
+        typeof reference[key] === 'function' ? reference[key]() : reference[key]
+      return (
+        !!variable &&
+        variable.references.every(
+          (reference) =>
+            account(reference, 'isWrite') ||
+            account(reference, 'isValueReference') === false ||
+            reference.identifier.parent.type === 'ExportDefaultDeclaration' ||
+            !!enclosingFunction(reference.identifier),
+        )
+      )
+    }
+
+    /**
      * The node an expression may replace, where the string stands: the literal itself, or a
-     * template with no hole as a whole. A template with holes is read part by part and stays.
+     * template with no hole as a whole. A template with holes is read as one list of its own.
      *
      * @param {import('estree').Node} node - The string literal or template quasi.
      * @returns {{ node: import('estree').Node, jsx: boolean } | null} The node, and whether it is
@@ -1238,9 +1409,10 @@ export const noRawClassNames = {
     /**
      * Where a string is a value as it stands: the string, every expression that only combines
      * values around it (`?:`, `&&`, `||`, `??`, an array, a template, an `as`, a default), the
-     * function that returns it, and the composer call that takes it. A step that computes with
-     * the string instead ends the chain: another call's argument (`SIZE[size ?? 'md']`,
-     * `getAttribute('class')`), a compared option, an index.
+     * function that returns it, a list method that gives the list's values back (`givesBackValues`),
+     * and the composer call that takes it. A step that computes with the string instead ends the
+     * chain: another call's argument (`SIZE[size ?? 'md']`, `getAttribute('class')`), a compared
+     * option, an index.
      *
      * @param {import('estree').Node} node - The string literal or template quasi.
      * @returns {{ nodes: Set<unknown>, composer: string | null }} The chain, and the composer in it.
@@ -1263,6 +1435,11 @@ export const noRawClassNames = {
           nodes.add(p)
           nodes.add(owner)
           p = owner
+        } else if (methodCallee(p) && nodes.has(p.object)) {
+          // The call it names is judged next; the list it is made on is the chain so far.
+          nodes.add(p)
+        } else if (givesBackValues(p, nodes)) {
+          nodes.add(p)
         } else if (p.type === 'CallExpression') {
           if (!takesClasses(p) || !p.arguments.some((argument) => nodes.has(argument))) break
           nodes.add(p)
@@ -1270,6 +1447,38 @@ export const noRawClassNames = {
         } else break
       }
       return { nodes, composer }
+    }
+
+    /** The member access a call is made on (`[…].join`), by its plain name. */
+    const methodCallee = (node) =>
+      node.type === 'MemberExpression' &&
+      !node.computed &&
+      node.property.type === 'Identifier' &&
+      node.parent?.type === 'CallExpression' &&
+      node.parent.callee === node
+
+    /**
+     * Whether a call gives back the values of the list it is made on as they stand, so that a string
+     * in the list is still what the value holds: `[…].join(' ')`, which joins them with whitespace;
+     * `[…].filter(Boolean)` and `[…].flat()`, which leave some out or open inner lists; and a
+     * mapping call, which holds what its callback returns as it stands.
+     *
+     * @param {import('estree').Node} call - The call.
+     * @param {Set<unknown>} nodes - The chain so far.
+     * @returns {boolean} Whether the call is one of these.
+     */
+    const givesBackValues = (call, nodes) => {
+      if (call.type !== 'CallExpression' || !methodCallee(call.callee)) return false
+      const name = call.callee.property.name
+      if (name === 'map' || name === 'flatMap')
+        return call.arguments.some((argument) => nodes.has(argument))
+      // The list the method is made on: a list literal, or what such a call gave back.
+      if (!nodes.has(call.callee.object)) return false
+      if (name === 'join')
+        return call.arguments.every(
+          (argument) => typeof argument.value === 'string' && /^\s*$/.test(argument.value),
+        )
+      return name === 'filter' || name === 'flat'
     }
 
     /** The function a statement sits in, or null at the top of the file. */
@@ -1283,7 +1492,13 @@ export const noRawClassNames = {
      * only if every token says so), or `null` (never class text).
      */
     function classify(node) {
-      const text = typeof node.value === 'string' ? node.value : (node.value?.cooked ?? '')
+      // A template with holes is judged by the text it holds, as one string.
+      const text =
+        typeof node.value === 'string'
+          ? node.value
+          : node.type === 'TemplateLiteral'
+            ? node.quasis.map((quasi) => quasi.value.cooked ?? '').join(' ')
+            : (node.value?.cooked ?? '')
       const parent = node.parent
       // What the string is to its own parent: a key, a compared option, a case, a list lookup.
       if (parent?.type === 'Property' && parent.key === node && !parent.computed) return null
@@ -1352,7 +1567,7 @@ export const noRawClassNames = {
               // (`id: 'p-1'`) or a CSS property (`display: 'inline-table'`).
               if (
                 chain.nodes.has(n.value) &&
-                isClassList(text) &&
+                looksLikeClassList(text) &&
                 !NEVER_CLASS_KEYS.has(key) &&
                 !CSS_PROP_KEYS.has(key)
               )
@@ -1383,7 +1598,7 @@ export const noRawClassNames = {
               if (SELECTORS.has(name)) return { ...WEAK, selector: true }
               if (isTest && (ASSERT_CLASS.has(name) || ASSERT_VALUE.has(name))) {
                 if (ASSERT_CLASS.has(name) || classSubject(n)) return STRONG
-                return isClassList(text) &&
+                return looksLikeClassList(text) &&
                   !isRecordIdString(text) &&
                   !ID_SUBJECT.test(assertionSubject(n)) &&
                   !STYLE_SUBJECT.test(assertionSubject(n))
@@ -1397,7 +1612,7 @@ export const noRawClassNames = {
               return isTest &&
                 !neverClass &&
                 insideCallbackOf(node, n) &&
-                isClassList(text) &&
+                looksLikeClassList(text) &&
                 !isRecordIdString(text)
                 ? WEAK
                 : null
@@ -1421,7 +1636,7 @@ export const noRawClassNames = {
             // A colour or tone prop given a raw class list (`accentColor="border-primary"`).
             return !chain.composer &&
               TONE_ATTR.test(attribute) &&
-              isClassList(text) &&
+              looksLikeClassList(text) &&
               !isRecordIdString(text)
               ? WEAK
               : null
@@ -1483,11 +1698,16 @@ export const noRawClassNames = {
           case 'TSExternalModuleReference':
           case 'TSEnumMember':
           case 'InterfaceDeclaration':
+          case 'TSInterfaceDeclaration':
+          case 'TSPropertySignature':
+          case 'TSMethodSignature':
+          case 'TSTypeLiteral':
           case 'TSTypeAliasDeclaration':
           case 'TSTypeParameterDeclaration':
           case 'TSTypeReference':
           case 'TSClassImplements':
           case 'TSInterfaceHeritage':
+            // The name of an interface's member is a type's, as its value is: `'text-primary': true`.
             return null
           default:
             continue
@@ -1544,6 +1764,118 @@ export const noRawClassNames = {
       }
     }
 
+    /**
+     * A template with holes, as one class list where it is class text: each run of class names
+     * becomes the calls that return them, each hole the value it stands for, and each run of
+     * whitespace between them text of its own. The template only joined its parts; the list is
+     * joined the same way (`[…].join(' ')`), so the composer merges nothing here.
+     *
+     * Only a template whose holes stand apart from the text around them is a list: one glued into
+     * a word builds a class name, which the visitor reports on its own. A part that is no class
+     * list, or has a report of its own (markup, a colour not yet declared), keeps every part to
+     * itself.
+     *
+     * @param {import('estree').Node} node - The template with holes.
+     * @param {object | null} verdict - Where the template was found to be class text.
+     * @returns {boolean} Whether the template was reported as one list.
+     */
+    function rewriteTemplate(node, verdict) {
+      if (!verdict || verdict.token || verdict.markup || verdict.selector) return false
+      if (isTest || typeof classCallSource !== 'function') return false
+      const quasis = node.quasis
+      const last = quasis.length - 1
+      const written = (quasi) => quasi.value.cooked ?? quasi.value.raw
+      // An expression with text glued to it, before or after, makes one word with that text; so do
+      // two expressions with nothing between them.
+      for (const [index, quasi] of quasis.entries()) {
+        const text = written(quasi)
+        if (!text) {
+          if (index > 0 && index < last) return false
+          continue
+        }
+        if (index > 0 && !/^\s/.test(text)) return false
+        if (index < last && !/\s$/.test(text)) return false
+      }
+      const parts = []
+      const unread = []
+      const offenders = []
+      let kind = ''
+      for (const [index, quasi] of quasis.entries()) {
+        // The whitespace at each edge of a quasi joins its hole to the text beside it.
+        const lead = /^\s+/.exec(written(quasi))?.[0] ?? ''
+        const rest = written(quasi).slice(lead.length)
+        const trail = index < last ? (/\s+$/.exec(rest)?.[0] ?? '') : ''
+        const classes = rest.slice(0, rest.length - trail.length)
+        if (lead) parts.push({ space: lead })
+        if (classes) {
+          const list = judge(quasi, classes, verdict)
+          // A part with no class to report, or with a report of its own, keeps every part to itself.
+          if (!list || list === 'reported') return false
+          const read = partsOf(list.tokens)
+          if (!read) return false
+          parts.push(...read.parts)
+          unread.push(...read.unread)
+          offenders.push(...list.offenders)
+          kind ||= list.kind
+        }
+        if (trail) parts.push({ space: trail })
+        if (index < last) parts.push({ source: sourceCode.getText(node.expressions[index]) })
+      }
+      // A list is rewritten for a class that has a call; a name the text cannot hold in quotes stays.
+      if (!parts.some((part) => part.call)) return false
+      if (!parts.every((part) => part.call || part.source || part.space || quoted(part.text)))
+        return false
+      // Where a single space stands between two parts and nowhere else, the list is joined with it.
+      // Any other whitespace, and one at an edge, stays as text of its own and nothing joins the list.
+      const single = parts.every(
+        (part, index) =>
+          !part.space || (part.space === ' ' && index > 0 && index < parts.length - 1),
+      )
+      const reached = accessAt(node)
+      // The property of an object literal at the top of a module takes the list as a getter.
+      const lazy = reached === null ? getterFor({ node }) : null
+      const access = lazy ? lazy.access : reached
+      // Joined as the template joined its parts.
+      const joinedList = (reach) =>
+        `[${parts
+          .filter((part) => !single || !part.space)
+          .map((part) =>
+            part.call
+              ? reach + part.call
+              : part.source
+                ? part.source
+                : part.space
+                  ? whitespaceText(part.space)
+                  : quoted(part.text),
+          )
+          .join(', ')}].join(${single ? "' '" : "''"})`
+      const shown = lazy
+        ? `get ${lazy.name}() { return ${joinedList(access.text)} }`
+        : joinedList(access?.text ?? 'cm.')
+      context.report({
+        node,
+        messageId: unread.length ? 'tailwindPartly' : access ? `${kind}Calls` : `${kind}Constant`,
+        data: { text: unread.length ? unread.join(' ') : offenders.join(' '), calls: shown },
+        fix:
+          !access || access.outOfScope
+            ? null
+            : (fixer) => {
+                const edits = [
+                  lazy
+                    ? fixer.replaceText(lazy.property, shown)
+                    : fixer.replaceText(node, joinedList(access.text)),
+                ]
+                if (access.declaration)
+                  edits.push(
+                    fixer.insertTextBeforeRange(access.declaration.range, access.declaration.text),
+                  )
+                if (access.addImport) edits.push(importFix(fixer))
+                return edits
+              },
+      })
+      return true
+    }
+
     const visitors = {
       Literal(node) {
         if (typeof node.value !== 'string') return
@@ -1551,6 +1883,8 @@ export const noRawClassNames = {
         reportTemplateAttributes(node, node.value)
       },
       TemplateLiteral(node) {
+        // A template with holes is one list: it is reported as a whole where every part of it can be.
+        if (node.expressions.length && rewriteTemplate(node, classify(node))) return
         for (const quasi of node.quasis) {
           const text = quasi.value.cooked ?? quasi.value.raw
           if (text.trim()) check(quasi, text, classify(quasi))

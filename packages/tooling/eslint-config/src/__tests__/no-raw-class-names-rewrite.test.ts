@@ -26,6 +26,9 @@ const CALLS: Record<string, string> = {
   'p-4': "cm.sp('p', 4)",
   'bg-error': "cm.bgColor('error')",
   'hover:bg-error': "cm.when({ on: 'hover' }).bgColor('error')",
+  // A colour whose name is a class of its own (`border-secondary`, `underline`): a value in quotes.
+  'bg-rounded-xl': "cm.bgColor('rounded-xl')",
+  'hover:bg-rounded-xl': "cm.when({ on: 'hover' }).bgColor('rounded-xl')",
 }
 /** The classes the stand-in build turns into CSS. */
 const CLASSES = [...Object.keys(CALLS), 'rounded-xl']
@@ -107,8 +110,32 @@ const languageOptions = {
 const ruleTester = new RuleTester({ languageOptions, settings })
 
 ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
-  valid: [],
+  valid: [
+    {
+      name: 'a bare word a name does not vouch for is never read as class text, so nothing is written: `flex` may be a CSS keyword',
+      code: component("const look = 'flex'\n  return <div className={look} />"),
+      options: tailwindMode,
+    },
+    {
+      name: 'an argument of a call under a condition is a value: a colour whose name is a class of its own stays in quotes',
+      code: "const tone = {\n  get className() {\n    return getClassMap().cn(getClassMap().bgColor('rounded-xl'), getClassMap().when({ on: 'hover' }).bgColor('rounded-xl'), getClassMap().when({ on: 'hover' }).when({ dark: true }).bgColor('rounded-xl'))\n  },\n}",
+      options: tailwindMode,
+    },
+  ],
   invalid: [
+    {
+      name: 'a colour whose name is a class of its own is written in quotes, under a condition too',
+      code: "const tone = { className: 'bg-rounded-xl hover:bg-rounded-xl' }",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst tone = { get className() { return getClassMap().cn(getClassMap().bgColor('rounded-xl'), getClassMap().when({ on: 'hover' }).bgColor('rounded-xl')) } }",
+      errors: [
+        calls(
+          'bg-rounded-xl hover:bg-rounded-xl',
+          "get className() { return getClassMap().cn(getClassMap().bgColor('rounded-xl'), getClassMap().when({ on: 'hover' }).bgColor('rounded-xl')) }",
+        ),
+      ],
+      options: tailwindMode,
+    },
     {
       name: 'a class list inside a composer becomes its calls, as separate arguments',
       code: component("return <div className={cm.cn(cm.card, 'gap-4 p-4')} />"),
@@ -159,16 +186,20 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'a tone map only looks like class text: its shape cannot say what it is for, so the calls are named and it is left',
+      name: 'a tone map whose name does not say it is class text is written too: every token is a class the build turns into CSS, and the calls return those classes',
       code: component(
         "const TONES = { error: 'bg-error' }\n  return <div className={TONES.error} />",
+      ),
+      output: component(
+        "const TONES = { error: cm.bgColor('error') }\n  return <div className={TONES.error} />",
       ),
       errors: [calls('bg-error', "cm.bgColor('error')")],
       options: tailwindMode,
     },
     {
-      name: 'a string held under a name that does not say it is class text is named and left',
+      name: 'a string held under a name that does not say it is class text is written: the calls return the same text, whatever it is used for',
       code: component("const look = 'p-4'\n  return <div className={look} />"),
+      output: component("const look = cm.sp('p', 4)\n  return <div className={look} />"),
       errors: [calls('p-4', "cm.sp('p', 4)")],
       options: tailwindMode,
     },
@@ -455,8 +486,11 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'a list only a name says is class text, joined to a value beside it: the calls are named with the whitespace, and not written',
+      name: 'a list only a name does not vouch for, joined to a value beside it: the whitespace that joins them stays',
       code: component("const look = 'p-4 ' + tone\n  return <div className={look} />"),
+      output: component(
+        "const look = cm.sp('p', 4) + ' ' + tone\n  return <div className={look} />",
+      ),
       errors: [calls('p-4', "cm.sp('p', 4) + ' '")],
       options: tailwindMode,
     },
@@ -536,9 +570,59 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'a class a module-level tone map holds, every one with a call, is named and left for a function',
-      code: "const TONES = { error: 'bg-error' }",
-      errors: [constant('bg-error', "cm.bgColor('error')")],
+      name: 'a class a module-level tone map holds becomes a getter: it runs when the value is first read, after the app has bonded its map, and the map is imported',
+      code: "const TONES = { error: 'bg-error', other: 'chart-tooltip' }",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = { get error() { return getClassMap().bgColor('error') }, other: 'chart-tooltip' }",
+      errors: [calls('bg-error', "get error() { return getClassMap().bgColor('error') }")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a getter already bound to the class map at the top of the module uses that map',
+      code: "const cm = getClassMap()\nconst TONES = { error: 'bg-error' }",
+      output: "const cm = getClassMap()\nconst TONES = { error: cm.bgColor('error') }",
+      errors: [calls('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a module-level property with a class the map has no call for keeps that class as an argument beside the calls',
+      code: "const TONES = { error: 'bg-error rounded-xl' }",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = { get error() { return getClassMap().cn(getClassMap().bgColor('error'), 'rounded-xl') } }",
+      errors: [partly('rounded-xl', "getClassMap().bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a module-level object nested in a list, with a quoted key and a class list, becomes a getter the same way',
+      code: "const ROWS = [{ 'tone-x': 'flex gap-4', icon: 'a' }]",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst ROWS = [{ get 'tone-x'() { return getClassMap().cn(getClassMap().flex(), getClassMap().gap(4)) }, icon: 'a' }]",
+      errors: [
+        calls(
+          'flex gap-4',
+          "get 'tone-x'() { return getClassMap().cn(getClassMap().flex(), getClassMap().gap(4)) }",
+        ),
+      ],
+      options: tailwindMode,
+    },
+    {
+      name: 'a value at the top of a module that is no property of an object literal has nothing to be read later through: it is named and left',
+      code: "const TILE_EMPTY = 'flex gap-4'",
+      errors: [constant('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a branch of a condition at the top of a module is no property value: it is named and left',
+      code: "const TONES = { error: dense ? 'flex gap-4' : 'idle' }",
+      errors: [constant('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a static field of a class holds an object as the module loads; its property becomes a getter the same way',
+      code: "class Row {\n  static TONES = { error: 'bg-error' }\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nclass Row {\n  static TONES = { get error() { return getClassMap().bgColor('error') } }\n}",
+      errors: [calls('bg-error', "get error() { return getClassMap().bgColor('error') }")],
       options: tailwindMode,
     },
     {
@@ -565,9 +649,185 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'a template with holes is read part by part, and stays',
+      name: 'a template with holes is one list: its text becomes the calls and each hole the value it stands for, joined as the template joined them',
       code: component('return <div className={cn(`flex ${size}`)} />'),
+      output: component("return <div className={cn([cm.flex(), size].join(' '))} />"),
+      errors: [calls('flex', "[cm.flex(), size].join(' ')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the text of a template that is no class stays as text, and a name with no call beside the calls; a class list of its own inside a hole is written where it stands, on the next pass',
+      code: component(
+        "return <div className={`${active ? 'p-4' : ''} flex gap-4 ${tone} chart-tip hover:bg-error`} />",
+      ),
+      output: component(
+        "return <div className={[active ? 'p-4' : '', cm.flex(), cm.gap(4), tone, 'chart-tip', cm.when({ on: 'hover' }).bgColor('error')].join(' ')} />",
+      ),
+      errors: [
+        calls(
+          'flex gap-4 hover:bg-error',
+          "[active ? 'p-4' : '', cm.flex(), cm.gap(4), tone, 'chart-tip', cm.when({ on: 'hover' }).bgColor('error')].join(' ')",
+        ),
+        calls('p-4', "cm.sp('p', 4)"),
+      ],
+      options: tailwindMode,
+    },
+    {
+      name: 'a hole glued into a word makes the template no list: the text before the hole is named where it stands, and not written',
+      code: component('return <div className={cn(`flex${size}`)} />'),
       errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a part of a template that is no class keeps every part as it is: the class beside it is named and not written',
+      code: component('return <div className={cn(`p-4 ${size} hello world`)} />'),
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: "a template's whitespace that is not one space stays as text of its own, and nothing joins the list",
+      code: component('return <div className={`flex\n  ${size}`} />'),
+      output: component("return <div className={[cm.flex(), '\\n  ', size].join('')} />"),
+      errors: [calls('flex', "[cm.flex(), '\\n  ', size].join('')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class the map has no call for in a template stays as text inside the list, and is named on its own',
+      code: component('return <div className={cn(`flex rounded-xl ${size}`)} />'),
+      output: component("return <div className={cn([cm.flex(), 'rounded-xl', size].join(' '))} />"),
+      errors: [partly('rounded-xl', "[cm.flex(), 'rounded-xl', size].join(' ')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a template at the top of a module is named with the list it would become, and not written',
+      code: 'const TILE = `p-4 ${size}`',
+      errors: [constant('p-4', "[cm.sp('p', 4), size].join(' ')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a template at the top of a module that is an object’s property becomes a getter, as a string does',
+      code: 'const TONES = { error: `bg-error ${size}` }',
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = { get error() { return [getClassMap().bgColor('error'), size].join(' ') } }",
+      errors: [
+        calls(
+          'bg-error',
+          "get error() { return [getClassMap().bgColor('error'), size].join(' ') }",
+        ),
+      ],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list joined from an array is class text by what it is joined into: each part is written where it stands',
+      code: component("return <div className={[active ? 'p-4' : '', 'flex gap-4'].join(' ')} />"),
+      output: component(
+        "return <div className={[active ? cm.sp('p', 4) : '', cm.cn(cm.flex(), cm.gap(4))].join(' ')} />",
+      ),
+      errors: [calls('p-4', "cm.sp('p', 4)"), calls('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      options: tailwindMode,
+    },
+    {
+      name: 'the same for a list some parts of which are left out before they are joined',
+      code: component(
+        "return <div className={[active && 'p-4', 'flex'].filter(Boolean).join(' ')} />",
+      ),
+      output: component(
+        "return <div className={[active && cm.sp('p', 4), cm.flex()].filter(Boolean).join(' ')} />",
+      ),
+      errors: [calls('p-4', "cm.sp('p', 4)"), calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'and for what a mapping call returns for each item',
+      code: component('return <div className={sizes.map((size) => `flex ${size}`)} />'),
+      output: component(
+        "return <div className={sizes.map((size) => [cm.flex(), size].join(' '))} />",
+      ),
+      errors: [calls('flex', "[cm.flex(), size].join(' ')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the class the map has no call for inside a joined list is reported on its own',
+      code: component("return <div className={[cm.flex(), 'rounded-xl'].join(' ')} />"),
+      errors: [noCall('rounded-xl')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a property whose key is computed at the top of a module has nothing stable to be read through: it is named and left',
+      code: 'const TONES = { [key]: "bg-error" }',
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a tone map a function reads is a getter still: the function runs after the app has bonded its map',
+      code: "const TONES = { error: 'bg-error' }\nfunction Badge() {\n  return <div className={TONES.error} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = { get error() { return getClassMap().bgColor('error') } }\nfunction Badge() {\n  return <div className={TONES.error} />\n}",
+      errors: [calls('bg-error', "get error() { return getClassMap().bgColor('error') }")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a tone map nested inside the map a module declares is a getter the same way',
+      code: "const TONES = {\n  error: { icon: 'x', tone: 'bg-error' }\n}\nfunction Badge() {\n  return <div className={TONES.error.tone} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = {\n  error: { icon: 'x', get tone() { return getClassMap().bgColor('error') } }\n}\nfunction Badge() {\n  return <div className={TONES.error.tone} />\n}",
+      errors: [calls('bg-error', "get tone() { return getClassMap().bgColor('error') }")],
+      options: tailwindMode,
+    },
+    {
+      name: 'and an object inside a list a module declares',
+      code: "const LINES = [{ key: 'a', tone: 'bg-error' }]\nfunction Badge() {\n  return <div className={LINES[0].tone} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst LINES = [{ key: 'a', get tone() { return getClassMap().bgColor('error') } }]\nfunction Badge() {\n  return <div className={LINES[0].tone} />\n}",
+      errors: [calls('bg-error', "get tone() { return getClassMap().bgColor('error') }")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the same when the module hands the map out as its default, which is no read of its values',
+      code: "const TONES = { error: 'bg-error' }\nexport default TONES",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = { get error() { return getClassMap().bgColor('error') } }\nexport default TONES",
+      errors: [calls('bg-error', "get error() { return getClassMap().bgColor('error') }")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a tone map the module reads as it loads would run the getter before the app has a map: it is named and left',
+      code: "const TONES = { error: 'bg-error' }\nconst ALL = Object.values(TONES)",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a literal a call takes may be read as the module loads, before the app has a map: it is named and left',
+      code: "const TONES = Object.freeze({ error: 'bg-error' })",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a part of a template at the top of a module is named as a value the module builds as it loads, where no call can stand',
+      code: 'const TILE = `${a}${b} p-4`',
+      errors: [constant('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a getter that is there already runs after the app has bonded its map: a class with no call that it returns is named, with the calls beside it',
+      code: "const TONES = {\n  get error() {\n    return 'bg-error rounded-xl'\n  }\n}",
+      errors: [partly('rounded-xl', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class a getter that is there already returns is written in place, and the map declared inside it',
+      code: "const TONES = {\n  get error() {\n    return 'bg-error'\n  }\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = {\n  get error() {\n    const cm = getClassMap()\n    return cm.bgColor('error')\n  }\n}",
+      errors: [calls('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the same for a method of an object at the top of a module',
+      code: "const TONES = {\n  error() {\n    return 'bg-error'\n  }\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = {\n  error() {\n    const cm = getClassMap()\n    return cm.bgColor('error')\n  }\n}",
+      errors: [calls('bg-error', "cm.bgColor('error')")],
       options: tailwindMode,
     },
     {
@@ -592,8 +852,30 @@ const typescriptTester = new RuleTester({
 })
 
 typescriptTester.run('no-raw-class-names (the calls, in TypeScript)', noRawClassNames, {
-  valid: [],
+  valid: [
+    {
+      name: "an interface's member is a type's: `'p-4': boolean` names no class list to report",
+      code: "interface Variants {\n  'p-4': boolean\n  flex: boolean\n  'gap-4'(size: number): string\n}",
+      options: tailwindMode,
+    },
+    {
+      name: 'a type literal and a property signature are types, as an interface is',
+      code: "type Variants = { 'p-4': boolean; flex: { rounded(): void } }",
+      options: tailwindMode,
+    },
+    {
+      name: 'a list at the top of a module joined from an array: a bare word is never read there',
+      code: "const ROWS = ['flex', 'idle']",
+      options: tailwindMode,
+    },
+  ],
   invalid: [
+    {
+      name: 'a class at the top of a module inside an array has nothing to be read later through: it is named and left',
+      code: "const SIZES = ['p-4', 'flex']",
+      errors: [constant('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
     {
       name: '`as const` may hold a literal only: the class is named and not rewritten',
       code: component("return <div className={'flex' as const} />"),
@@ -662,13 +944,24 @@ function fixed(code: string, workspace: Record<string, unknown> = settings): str
 function rendered(code: string, tone: string, dense: boolean, composerMerges = false): string {
   const attribute = /className=(?:"([^"]*)"|\{(.*)\})/.exec(code)
   if (attribute?.[1] !== undefined) return attribute[1]
+  return new Function('cm', 'tone', 'base', 'dense', `return ${attribute?.[2]}`)(
+    classMapOf(composerMerges),
+    tone,
+    'bg-error',
+    dense,
+  )
+}
+
+/** A class map whose calls return their classes; its composer merges when told to. */
+function classMapOf(composerMerges: boolean): Record<string, unknown> {
   const classes: Record<string, string> = {
     flex: 'flex',
     gap: 'gap-4',
     sp: 'p-4',
     textSize: 'text-sm',
+    bgColor: 'bg-error',
   }
-  const cm = new Proxy(classes, {
+  return new Proxy(classes, {
     get: (map, name) =>
       name === 'cn'
         ? (...parts: string[]) => {
@@ -680,13 +973,78 @@ function rendered(code: string, tone: string, dense: boolean, composerMerges = f
           }
         : () => map[String(name)],
   })
-  return new Function('cm', 'tone', 'base', 'dense', `return ${attribute?.[2]}`)(
-    cm,
-    tone,
-    'bg-error',
-    dense,
+}
+
+/**
+ * What a component's one class attribute renders, for every combination of the values given to the
+ * names its expression reads.
+ */
+function renders(code: string, values: Record<string, unknown[]>): string[] {
+  // What the attribute's braces hold, found by matching them: a template may hold a line break.
+  const start = code.indexOf('className={') + 'className={'.length
+  let depth = 1
+  let end = start
+  for (; depth && end < code.length; end++) {
+    if (code[end] === '{') depth += 1
+    else if (code[end] === '}') depth -= 1
+  }
+  const expression = code.slice(start, end - 1)
+  const names = Object.keys(values)
+  const rows = names.reduce<unknown[][]>(
+    (soFar, name) => soFar.flatMap((row) => values[name].map((value) => [...row, value])),
+    [[]],
+  )
+  const composer = (...parts: string[]) => parts.join(' ')
+  return rows.map(
+    (row) =>
+      new Function('cm', 'cn', ...names, `return ${expression}`)(
+        classMapOf(false),
+        composer,
+        ...row,
+      ) as string,
   )
 }
+
+describe('a list built from parts: a template with holes, or a list joined', () => {
+  // Without the whitespace between its parts, two classes become one word, or none.
+  const values = {
+    size: ['flex', 'p-4', 'text-primary', ' '],
+    tone: ['flex', '', 'bg-error'],
+    active: [true, false],
+    base: ['bg-error', ''],
+    sizes: [['flex', 'p-4'], []],
+  }
+  const bodies = [
+    'return <div className={`flex ${size}`} />',
+    'return <div className={`p-4 ${tone} gap-4`} />',
+    'return <div className={`${active ? "p-4" : ""} flex gap-4 ${tone} chart-tip`} />',
+    'return <div className={`flex\n  ${size}`} />',
+    'return <div className={` ${size} p-4`} />',
+    'return <div className={`flex rounded-xl ${size}`} />',
+    'return <div className={[active ? "p-4" : "", "flex gap-4"].join(" ")} />',
+    'return <div className={[active && "p-4", "flex"].filter(Boolean).join(" ")} />',
+    'return <div className={sizes.map((size) => `flex ${size}`).join(" ")} />',
+  ]
+
+  it('renders the same after the fix, for every value of its parts', () => {
+    for (const body of bodies) {
+      const before = component(body)
+      const after = fixed(before)
+      expect(after, body).not.toBe(before)
+      expect(renders(after, values), body).toEqual(renders(before, values))
+    }
+  })
+
+  it('is left as it is where its parts cannot be told apart: two holes with nothing between them, or a part that is no class', () => {
+    for (const body of [
+      'return <div className={cn(`${base}${tone} p-4`)} />',
+      'return <div className={cn(`p-4 ${size} hello world`)} />',
+    ]) {
+      const before = component(body)
+      expect(fixed(before), body).toBe(before)
+    }
+  })
+})
 
 describe('a class list joined to a value beside it', () => {
   it('renders the same after the fix, for every value of what it is joined to', () => {
@@ -739,5 +1097,49 @@ describe('a class list the composer would change', () => {
     const after = fixed(before, merging([['p-4', 'gap-4']]))
     expect(after).toContain('cm.cn(cm.flex(), cm.gap(4))')
     expect(rendered(after, '', false)).toBe(rendered(before, '', false))
+  })
+})
+
+describe('a tone map at the top of a module', () => {
+  /**
+   * Loads a module's code with a class map that counts how often it is asked for, and reads what
+   * it made once the caller asks.
+   */
+  function loaded(code: string): {
+    asked: () => number
+    keys: () => string[]
+    read: () => string
+  } {
+    let asked = 0
+    const later: { keys?: () => string[]; read?: () => string } = {}
+    const body = code
+      .replace(/^import .*$/m, '')
+      .concat('\nlater.keys = () => Object.keys(TONES)\nlater.read = () => TONES.error')
+    new Function('getClassMap', 'later', body)(() => {
+      asked += 1
+      return classMapOf(false)
+    }, later)
+    return {
+      asked: () => asked,
+      keys: () => later.keys?.() ?? [],
+      read: () => later.read?.() ?? '',
+    }
+  }
+
+  it('asks for the class map when its value is read, never as the module loads, and gives the same class', () => {
+    const before =
+      "const TONES = { error: 'bg-error' }\nfunction badge() {\n  return TONES.error\n}"
+    const after = fixed(before)
+    expect(after).toContain('get error()')
+    const first = loaded(before)
+    const second = loaded(after)
+    // Listing the keys of a map reads none of its values.
+    expect(second.keys()).toEqual(first.keys())
+    expect(second.asked()).toBe(0)
+    const read = second.read()
+    expect(read).toBe(first.read())
+    expect(read).toBe('bg-error')
+    // Each read asks the class map once.
+    expect(second.asked()).toBe(1)
   })
 })

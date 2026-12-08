@@ -446,6 +446,34 @@ export const classCallSource = (token, colours = []) => {
     }
   })
 
+  it("hands the build's answer on two spellings of one rule to the bond, so a class under another spelling is read", async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    const configUrl = pathToFileURL(join(root, 'package.json'))
+    try {
+      // A bond that names a call for `flex-grow` only when the build says it writes `grow` the same way.
+      await installBond(
+        root,
+        `export const classCallSource = (token, colours, same) =>
+  token === 'flex-grow' && same?.('flex-grow', 'grow') === true ? 'cm.flexGrow()' : null
+`,
+      )
+      const oneRule = (written: string, emitted: string): boolean =>
+        [written, emitted].join(' ') === 'flex-grow grow'
+      // Without a build to ask, a class is read only as the very class its call emits.
+      expect((await loadClassCallReader(configUrl))?.classCallSource('flex-grow')).toBeNull()
+      expect(
+        (await loadClassCallReader(configUrl, { sameRule: oneRule }))?.classCallSource('flex-grow'),
+      ).toBe('cm.flexGrow()')
+      expect(
+        (await loadClassCallReader(configUrl, { sameRule: () => false }))?.classCallSource(
+          'flex-grow',
+        ),
+      ).toBeNull()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
   /** A bond whose composer merges `pt-6` away before `p-4` once a merger is registered. */
   const mergingBond = `
 export const classCallSource = () => null

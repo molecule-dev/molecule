@@ -66,6 +66,32 @@ describe('loadTailwindOracle', () => {
     expect(oracle.isUtilityPrefix('invoice-')).toBe(false)
   })
 
+  it("tells two spellings of one rule from two rules by the build's own CSS, the class's name aside", async () => {
+    const oracle = await loadTailwindOracle(await workspace(webApp, {}), RESOLVE_FROM)
+    expect(oracle && 'sameRule' in oracle).toBe(true)
+    if (!oracle || !('sameRule' in oracle)) return
+    expect(oracle.sameRule('flex-shrink-0', 'shrink-0')).toBe(true)
+    expect(oracle.sameRule('z-[60]', 'z-60')).toBe(true)
+    expect(oracle.sameRule('hover:bg-white/[0.05]', 'hover:bg-white/5')).toBe(true)
+    // A rule of its own, whichever way it is spelled.
+    expect(oracle.sameRule('p-4', 'p-5')).toBe(false)
+    expect(oracle.sameRule('p-4', 'px-4')).toBe(false)
+    expect(oracle.sameRule('p-4', 'p-4')).toBe(true)
+    // A share as a fraction is the same share as a percent, and a negated value is the same negated.
+    expect(oracle.sameRule('opacity-[0.07]', 'opacity-7')).toBe(true)
+    expect(oracle.sameRule('opacity-[0.07]', 'opacity-8')).toBe(false)
+    expect(oracle.sameRule('rotate-[-6deg]', '-rotate-6')).toBe(true)
+    expect(oracle.sameRule('outline-offset-[-1px]', '-outline-offset-1')).toBe(true)
+    // A length in pixels is not the step of a scale that is in rems.
+    expect(oracle.sameRule('ml-[240px]', 'ml-60')).toBe(false)
+    // A name the build gives no CSS spells nothing.
+    expect(oracle.sameRule('p-4', 'chart-tooltip')).toBe(false)
+    expect(oracle.sameRule('chart-tooltip', 'p-4')).toBe(false)
+    // The CSS of one class is the build's answer itself.
+    expect(oracle.ruleOf('shrink-0')).toBe('.shrink-0 {\n  flex-shrink: 0;\n}\n')
+    expect(oracle.ruleOf('chart-tooltip')).toBeNull()
+  })
+
   it('falls back to stock Tailwind where no stylesheet starts a build', async () => {
     const oracle = await loadTailwindOracle(await workspace(webApp, {}), RESOLVE_FROM)
     expect(oracle && 'isClass' in oracle && oracle.isClass('flex')).toBe(true)

@@ -65,6 +65,17 @@ const MAX_DECLARATIONS = 200
  * @property {ComposerKeeps} composerKeeps Whether the composer leaves a list as it stands.
  */
 
+/**
+ * Whether the workspace's Tailwind build writes two class names as one rule; `null` where it
+ * cannot say (`{ strict: true }`, or no build).
+ *
+ * @param {object | { strict: true } | null} tailwind - The workspace's Tailwind build, as
+ *   `tailwind.mjs` loaded it.
+ * @returns {((written: string, emitted: string) => boolean) | null} The build's answer.
+ */
+const sameRuleOf = (tailwind) =>
+  typeof tailwind?.sameRule === 'function' ? tailwind.sameRule : null
+
 /** The workspace's Tailwind build, as `tailwind.mjs` loads it; `{ strict: true }` cannot be read. */
 const colourListOf = (tailwind) =>
   typeof tailwind?.colourNames === 'function' ? tailwind.colourNames() : null
@@ -146,15 +157,18 @@ function declaredColours(configUrl) {
  * @param {Set<string>} declared - The colours the workspace declares in `src/app-colors.d.ts`.
  * @param {((tokens: string[]) => string) | null} compose - The class map's composer with its
  *   merger registered, or `null` where nothing merges.
+ * @param {((written: string, emitted: string) => boolean) | null} same - Whether the workspace's
+ *   build writes two class names as one rule; a class under another spelling (`flex-shrink-0`)
+ *   is read only when it says so.
  * @returns {ClassCallReading} The reading.
  */
-function forWorkspace(bond, defined, declared, compose) {
+function forWorkspace(bond, defined, declared, compose, same) {
   // What the bond's type names without the app's help: the theme's roles and the palette.
   const typed = new Set(Array.isArray(bond.COLOR_NAMES) ? bond.COLOR_NAMES.map(String) : [])
   // The app's colours, each defined in its stylesheet and declared for the type checker.
   const colours = new Set(defined ? [...declared].filter((name) => defined.has(name)) : [])
   return {
-    classCallSource: (token) => bond.classCallSource(token, colours),
+    classCallSource: (token) => bond.classCallSource(token, colours, same ?? undefined),
     undeclaredColours(tokens) {
       if (!defined) return null
       const missing = new Set()
@@ -191,7 +205,8 @@ function forWorkspace(bond, defined, declared, compose) {
  *
  * @param {URL} configUrl - The workspace's `eslint.config.js` URL (`import.meta.url`).
  * @param {object | { strict: true } | null} [tailwind] - The workspace's Tailwind build, as
- *   `loadTailwindOracle` loaded it; the colours are read from it.
+ *   `loadTailwindOracle` loaded it; the colours are read from it, and whether two spellings of a
+ *   class are one rule.
  * @returns {Promise<ClassCallReading | null>} The reading, or `null` when the workspace has no
  *   bond that can say.
  */
@@ -205,7 +220,13 @@ export async function loadClassCallReader(configUrl, tailwind = null) {
         if (typeof bond.classCallSource !== 'function') return null
         const compose =
           typeof bond.classMap?.cn === 'function' ? await composerOf(bond, entry) : null
-        return forWorkspace(bond, colourListOf(tailwind), declaredColours(configUrl), compose)
+        return forWorkspace(
+          bond,
+          colourListOf(tailwind),
+          declaredColours(configUrl),
+          compose,
+          sameRuleOf(tailwind),
+        )
       } catch (_error) {
         // A bond this run cannot load says nothing; the rule reports without naming a call.
         return null

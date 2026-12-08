@@ -55,7 +55,57 @@ const MAX_STYLESHEETS = 12
  *   literal builds a class name.
  * @property {() => Set<string>} colourNames The colours the build defines: every name that `bg-`,
  *   `text-` and `fill-` all take, the theme's own and the ones the app's stylesheet adds.
+ * @property {(token: string) => string | null} ruleOf The CSS the build gives one class, with its
+ *   selector; `null` when it gives none.
+ * @property {(written: string, emitted: string) => boolean} sameRule Whether two class names are
+ *   spellings of one rule: the build gives them the same CSS, their own names aside, and a value
+ *   written as its percent or its fraction counted the same.
  */
+
+/**
+ * The pattern that finds a class's name where a stylesheet writes it in a selector, escaped the
+ * way a selector escapes it (`hover\:flex`, `p-2\.5`, `\31 \/2`).
+ *
+ * @param {string} token - The class name.
+ * @returns {RegExp} The pattern, for every occurrence.
+ */
+function selectorNameOf(token) {
+  const part = (char, index) => {
+    if (/[\w-]/.test(char) && !(index === 0 && /\d/.test(char)))
+      return char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    // A character a selector writes escaped: as itself after a backslash, or as its code.
+    const own = char.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+    return `(?:\\\\[0-9a-f]+ |\\\\${own}|${own})`
+  }
+  return new RegExp([...token].map(part).join(''), 'g')
+}
+
+/**
+ * A rule's CSS with the class it is written for taken out of its selector, to compare two
+ * spellings of one rule; `null` where the selector does not name the class as expected.
+ *
+ * @param {string} css - The CSS of one class.
+ * @param {string} token - The class name.
+ * @returns {string | null} The CSS with the class name in place of every occurrence, or `null`.
+ */
+function withoutClassName(css, token) {
+  const bare = css.replace(selectorNameOf(token), '&')
+  return bare === css ? null : alike(bare)
+}
+
+/**
+ * A rule's CSS with two ways of writing one value written the same: a share of opacity as its
+ * fraction (`opacity: 7%` is `opacity: 0.07`), and a value the build negates through a calculation
+ * (`calc(6deg * -1)` is `-6deg`).
+ *
+ * @param {string} css - The CSS of one class.
+ * @returns {string} The CSS with each of those values as the other writes it.
+ */
+function alike(css) {
+  return css
+    .replace(/opacity:\s*([\d.]+)%/g, (_, percent) => `opacity: ${Number(percent) / 100}`)
+    .replace(/calc\((-?[\d.]+[a-z%]*) \* -1\)/g, (_, value) => `-${value}`)
+}
 
 /**
  * Read the workspace manifest next to a config URL, or `null` where there is none.
@@ -136,9 +186,27 @@ export async function tailwindOracleForStylesheets(stylesheets, resolveFrom) {
     }
   }
 
-  const valid = new Map()
+  const rules = new Map()
   let prefixes = null
   let colours = null
+  /** The CSS the build gives one class, read once; `null` when it gives none. */
+  const ruleOf = (token) => {
+    if (rules.has(token)) return rules.get(token)
+    let css = null
+    for (const system of systems) {
+      try {
+        const out = system.candidatesToCss([token])[0]
+        if (out !== null) {
+          css = out
+          break
+        }
+      } catch (_error) {
+        // A candidate Tailwind refuses to parse is not a class it turns into CSS.
+      }
+    }
+    rules.set(token, css)
+    return css
+  }
   const loadPrefixes = () => {
     if (prefixes) return
     prefixes = { classes: new Set(), variants: new Set() }
@@ -159,20 +227,16 @@ export async function tailwindOracleForStylesheets(stylesheets, resolveFrom) {
     sources: stylesheets.map(({ source }) => source),
     isClass(token) {
       if (!token || /\s/.test(token)) return false
-      if (valid.has(token)) return valid.get(token)
-      let answer = false
-      for (const system of systems) {
-        try {
-          if (system.candidatesToCss([token])[0] !== null) {
-            answer = true
-            break
-          }
-        } catch (_error) {
-          // A candidate Tailwind refuses to parse is not a class it turns into CSS.
-        }
-      }
-      valid.set(token, answer)
-      return answer
+      return ruleOf(token) !== null
+    },
+    ruleOf,
+    sameRule(written, emitted) {
+      if (written === emitted) return true
+      const one = ruleOf(written)
+      const other = ruleOf(emitted)
+      if (!one || !other) return false
+      const first = withoutClassName(one, written)
+      return first !== null && first === withoutClassName(other, emitted)
     },
     isUtilityPrefix(fragment) {
       if (!fragment) return false
