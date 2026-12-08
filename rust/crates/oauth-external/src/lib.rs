@@ -1,4 +1,4 @@
-//! Google, GitHub, and Microsoft OAuth authorization-code providers.
+//! Google, GitHub, Microsoft, and X OAuth authorization-code providers.
 
 pub mod client;
 mod jwks;
@@ -6,6 +6,7 @@ mod jwks;
 use std::time::Duration;
 
 use async_trait::async_trait;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use http::header::{ACCEPT, AUTHORIZATION, CONTENT_TYPE, USER_AGENT};
 use http::{HeaderValue, Method, StatusCode};
 use molecule_api::http::HttpError;
@@ -29,6 +30,7 @@ pub enum Kind {
     Google,
     Github,
     Microsoft,
+    Twitter,
 }
 
 impl Kind {
@@ -37,6 +39,7 @@ impl Kind {
             Self::Google => "google",
             Self::Github => "github",
             Self::Microsoft => "microsoft",
+            Self::Twitter => "twitter",
         }
     }
 
@@ -45,6 +48,7 @@ impl Kind {
             Self::Google => "OAUTH_GOOGLE",
             Self::Github => "OAUTH_GITHUB",
             Self::Microsoft => "OAUTH_MICROSOFT",
+            Self::Twitter => "OAUTH_TWITTER",
         }
     }
 
@@ -53,6 +57,7 @@ impl Kind {
             Self::Google => "openid email profile",
             Self::Github => "read:user user:email",
             Self::Microsoft => "openid email profile User.Read",
+            Self::Twitter => "users.read tweet.read",
         }
     }
 
@@ -129,6 +134,13 @@ impl Options {
                     None,
                     Some(microsoft("discovery/v2.0/keys")),
                 ),
+                Kind::Twitter => (
+                    defaults("https://x.com/i/oauth2/authorize"),
+                    defaults("https://api.twitter.com/2/oauth2/token"),
+                    defaults("https://api.twitter.com/2/users/me"),
+                    None,
+                    None,
+                ),
             };
         Ok(Self {
             authorize_endpoint,
@@ -150,6 +162,7 @@ pub struct ExternalOAuth {
     authorize_endpoint: Url,
     token_endpoint: ServiceClient,
     profile_endpoint: ServiceClient,
+    profile_query: Vec<(String, String)>,
     emails_endpoint: Option<ServiceClient>,
     microsoft_keys: Option<MicrosoftKeys>,
     redirect_uri: Option<String>,
@@ -175,6 +188,7 @@ struct TokenResponse {
     expires_in: Option<u64>,
     scope: Option<String>,
     error: Option<String>,
+    error_description: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -191,9 +205,20 @@ impl ExternalOAuth {
         kind: Kind,
         client_id: Option<String>,
         client_secret: Option<SecretValue>,
-        options: Options,
+        mut options: Options,
     ) -> Result<Self, HttpError> {
         validate_endpoint(&options.authorize_endpoint)?;
+        let mut profile_query = Vec::new();
+        if kind == Kind::Twitter {
+            profile_query.extend(options.profile_endpoint.query_pairs().into_owned());
+            if !profile_query.iter().any(|(key, _)| key == "user.fields") {
+                profile_query.push((
+                    "user.fields".to_owned(),
+                    "description,profile_image_url".to_owned(),
+                ));
+            }
+            options.profile_endpoint.set_query(None);
+        }
         Ok(Self {
             kind,
             client_id: nonempty(client_id),
@@ -201,6 +226,7 @@ impl ExternalOAuth {
             authorize_endpoint: options.authorize_endpoint,
             token_endpoint: service(&options.token_endpoint)?,
             profile_endpoint: service(&options.profile_endpoint)?,
+            profile_query,
             emails_endpoint: options.emails_endpoint.as_ref().map(service).transpose()?,
             microsoft_keys: options
                 .jwks_endpoint
@@ -301,11 +327,17 @@ impl ExternalOAuth {
         &self,
         access_token: &SecretValue,
     ) -> Result<OAuthUserProps, HttpError> {
-        let profile: Map<String, Value> =
-            fetch_bearer(&self.profile_endpoint, access_token).await?;
+        let mut profile: Map<String, Value> =
+            fetch_bearer(&self.profile_endpoint, access_token, &self.profile_query).await?;
+        if self.kind == Kind::Twitter {
+            let Some(Value::Object(data)) = profile.remove("data") else {
+                return Err(HttpError::InvalidResponse);
+            };
+            profile = data;
+        }
         let emails = match &self.emails_endpoint {
             Some(client) if self.kind == Kind::Github => {
-                fetch_bearer::<Vec<GithubEmail>>(client, access_token)
+                fetch_bearer::<Vec<GithubEmail>>(client, access_token, &[])
                     .await
                     .unwrap_or_default()
             }
@@ -330,7 +362,10 @@ impl ExternalOAuth {
             .extend_pairs(
                 [
                     ("client_id", Some(client_id)),
-                    ("client_secret", Some(secret.expose())),
+                    (
+                        "client_secret",
+                        (self.kind != Kind::Twitter).then_some(secret.expose()),
+                    ),
                 ]
                 .into_iter()
                 .chain(exchange.iter().copied())
@@ -341,22 +376,34 @@ impl ExternalOAuth {
                 }),
             )
             .finish();
-        let response = send(
-            self.token_endpoint
-                .request(Method::POST, &[])?
-                .header(ACCEPT, "application/json")
-                .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
-                .header(USER_AGENT, "molecule-rust")
-                .body(form),
-        )
-        .await?;
+        let mut request = self
+            .token_endpoint
+            .request(Method::POST, &[])?
+            .header(ACCEPT, "application/json")
+            .header(CONTENT_TYPE, "application/x-www-form-urlencoded")
+            .header(USER_AGENT, "molecule-rust")
+            .body(form);
+        if self.kind == Kind::Twitter {
+            let encoded = STANDARD.encode(format!("{client_id}:{}", secret.expose()));
+            let mut basic = HeaderValue::from_str(&format!("Basic {encoded}"))
+                .map_err(|_| HttpError::InvalidConfiguration)?;
+            basic.set_sensitive(true);
+            request = request.header(AUTHORIZATION, basic);
+        }
+        let response = send(request).await?;
         let status = response.status();
         if status != StatusCode::BAD_REQUEST && !status.is_success() {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let body: TokenResponse = json(response).await?;
         if status == StatusCode::BAD_REQUEST {
-            return if body.error.as_deref() == Some("invalid_grant") {
+            let rejected = body.error.as_deref() == Some("invalid_grant")
+                || (self.kind == Kind::Twitter
+                    && body.error.as_deref() == Some("invalid_request")
+                    && body.error_description.as_deref().is_some_and(|text| {
+                        text.to_ascii_lowercase().contains("authorization code")
+                    }));
+            return if rejected {
                 Ok(None)
             } else {
                 Err(HttpError::Rejected(status.as_u16()))
@@ -365,7 +412,7 @@ impl ExternalOAuth {
         if self.kind == Kind::Github && body.error.as_deref() == Some("bad_verification_code") {
             return Ok(None);
         }
-        if body.error.is_some() {
+        if body.error.is_some() && self.kind != Kind::Twitter {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token) else {
@@ -480,10 +527,12 @@ fn bearer_value(token: &str) -> Result<HeaderValue, HttpError> {
 async fn fetch_bearer<T: DeserializeOwned>(
     service: &ServiceClient,
     access_token: &SecretValue,
+    query: &[(String, String)],
 ) -> Result<T, HttpError> {
     let response = send(
         service
             .request(Method::GET, &[])?
+            .query(query)
             .header(ACCEPT, "application/json")
             .header(USER_AGENT, "molecule-rust")
             .header(AUTHORIZATION, bearer_value(access_token.expose())?),
@@ -560,6 +609,16 @@ fn profile_user(
                 email.is_some(),
             )
         }
+        Kind::Twitter => (
+            field("username")
+                .ok_or(HttpError::InvalidResponse)?
+                .to_owned(),
+            field("name").map(str::to_owned),
+            field("description").map(str::to_owned),
+            field("profile_image_url").map(|url| url.replacen("_normal", "_400x400", 1)),
+            field("email").map(str::to_owned),
+            false,
+        ),
         Kind::Microsoft => {
             let email = field("mail").or_else(|| field("userPrincipalName"));
             (
@@ -580,6 +639,17 @@ fn profile_user(
             if let Some(value) = value {
                 data.insert(key.to_owned(), value.clone().into());
             }
+        }
+    }
+    if kind == Kind::Twitter {
+        for key in [
+            "access_token",
+            "refresh_token",
+            "id_token",
+            "authorization_code",
+            "client_secret",
+        ] {
+            data.remove(key);
         }
     }
     Ok(OAuthUserProps {

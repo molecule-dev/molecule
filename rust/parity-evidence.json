@@ -4390,6 +4390,19 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-oauth-twitter": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/oauth-external/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "case": "twitter_oauth_contract_uses_pkce_basic_exchange_and_unverified_profile_email",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/twitter_contract.rs"
+      }
+    ]
+  },
   "@molecule/api-ocr": {
     "checks": [
       {

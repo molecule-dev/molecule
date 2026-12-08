@@ -7055,7 +7055,17 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "twitter_oauth_contract_uses_pkce_basic_exchange_and_unverified_profile_email",
+          "mode": "stub-server",
+          "path": "rust/crates/oauth-external/tests/twitter_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/oauth-external/src/lib.rs"
+      ]
     },
     "@molecule/api-ocr": {
       "group": "core",
