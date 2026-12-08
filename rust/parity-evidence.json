@@ -728,6 +728,30 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-moderation-pipeline": {
+    "checks": [
+      {
+        "case": "moderation_routes_in_band_and_malformed_model_failures_without_logging_content",
+        "mode": "contract",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs"
+      },
+      {
+        "case": "moderation_writes_the_scoped_audit_contract_in_sqlite",
+        "mode": "contract",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs"
+      },
+      {
+        "case": "moderation_writes_the_scoped_audit_contract_in_postgres",
+        "mode": "local-live",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-pipelines/src/moderation.rs",
+      "rust/crates/ai-pipelines/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-moonshot": {
     "checks": [
       {
@@ -789,6 +813,20 @@
       "rust/crates/ai-openai/src/lib.rs",
       "rust/crates/ai-openai/src/request.rs",
       "rust/crates/ai-openai/src/wire.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-quiz-generation": {
+    "checks": [
+      {
+        "case": "quiz_pipeline_parses_model_wrappers_and_grades_only_submitted_known_questions",
+        "mode": "contract",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-pipelines/src/quiz.rs",
+      "rust/crates/ai-pipelines/src/lib.rs"
     ],
     "status": "partial"
   },

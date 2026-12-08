@@ -1,0 +1,315 @@
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
+
+use futures_util::stream;
+use molecule_api::{
+    ai::{AI, AiProvider, Chat, ChatStream, Content, Event},
+    bond::Registry,
+    database::{Cell, DATABASE, Database, Parameter},
+    logger::{Entry, LOGGER, Level, Logger},
+};
+use molecule_api_ai_pipelines::{
+    Error,
+    moderation::{
+        self, Action, AuditDialect, Category, ErrorAction, Input, Policy, Resource, Score,
+    },
+    quiz::{self, Difficulty, Generate, QuestionType, Response},
+};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use uuid::Uuid;
+
+#[tokio::test]
+async fn quiz_pipeline_parses_model_wrappers_and_grades_only_submitted_known_questions() {
+    let fixture = Arc::new(Fixture::new([
+        answer(
+            "Here is the result:\n\x60\x60\x60json\n{\"source_summary\":\"Lighting\",\"questions\":[{\"id\":\"q1\",\"type\":\"multiple_choice\",\"prompt\":\"What color is the lamp?\",\"options\":[\"blue\",\"green\"],\"answer\":\"blue\"},{\"id\":\"q2\",\"type\":\"short_answer\",\"prompt\":\"What is the subject?\",\"answer\":\"lamp\"}]}\n\x60\x60\x60\nEnd.",
+        ),
+        answer(
+            "Grading result: [{\"question_id\":\"q1\",\"submitted\":\"blue\",\"correct\":true,\"score\":1.0},{\"question_id\":\"q2\",\"submitted\":\"light\",\"correct\":false,\"score\":0.33,\"feedback\":\"Related, but broader.\"}]",
+        ),
+        answer("[{\"question_id\":\"q1\",\"submitted\":\"blue\",\"correct\":true,\"score\":3.0} ]"),
+        answer("unstructured output"),
+    ]));
+    let registry = Registry::default();
+    registry.bond(AI, fixture.clone());
+    let quiz = quiz::generate(
+        &registry,
+        Generate {
+            source: "The lamp is blue.".into(),
+            question_count: std::num::NonZeroUsize::new(2),
+            difficulty: Difficulty::Easy,
+            model: Some("rust-model".into()),
+            ..Generate::default()
+        },
+    )
+    .await
+    .unwrap();
+    assert_eq!(quiz.source_summary.as_deref(), Some("Lighting"));
+    assert_eq!(quiz.questions[0].kind, QuestionType::MultipleChoice);
+    let submitted = [
+        Response {
+            question_id: "q1".into(),
+            submitted: "blue".into(),
+        },
+        Response {
+            question_id: "q2".into(),
+            submitted: "light".into(),
+        },
+    ];
+    let grade = quiz::grade(&registry, &quiz, &submitted, None)
+        .await
+        .unwrap();
+    assert_eq!((grade.total, grade.earned, grade.percentage), (2, 1.33, 67));
+    assert_eq!(
+        grade.responses[1].feedback.as_deref(),
+        Some("Related, but broader.")
+    );
+    assert_eq!(
+        quiz::grade(&registry, &quiz, &submitted[..1], None)
+            .await
+            .unwrap_err(),
+        Error::InvalidOutput
+    );
+    let unexpected = [Response {
+        question_id: "rust-unknown".into(),
+        submitted: "blue".into(),
+    }];
+    assert_eq!(
+        quiz::grade(&registry, &quiz, &unexpected, None)
+            .await
+            .unwrap_err(),
+        Error::InvalidInput
+    );
+    assert!(
+        quiz::generate(
+            &registry,
+            Generate {
+                source: "Rust reference".into(),
+                ..Generate::default()
+            }
+        )
+        .await
+        .unwrap()
+        .questions
+        .is_empty()
+    );
+    let captured = fixture.requests.lock().unwrap();
+    assert_eq!(captured.len(), 4);
+    assert_eq!(captured[0].temperature, Some(0.3));
+    assert_eq!(captured[0].model.as_deref(), Some("rust-model"));
+    let Content::Text(prompt) = &captured[0].messages[0].content else {
+        panic!("expected prompt");
+    };
+    assert!(prompt.contains("- 2 questions") && prompt.contains("- Difficulty: easy"));
+    assert!(prompt.ends_with("The lamp is blue."));
+}
+
+#[tokio::test]
+async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_content() {
+    let fixture = Arc::new(Fixture::new([
+        vec![Ok(Event::Error {
+            message: "rust-synthetic-sensitive-value".into(),
+            error_key: None,
+        })],
+        answer("{\"scores\":{},\"reasoning\":\"no actual verdict\"}"),
+        answer(
+            "\x60\x60\x60json\n{\"scores\":{\"spam\":0.95,\"pii\":0.9},\"reasoning\":\"Review\"}\n\x60\x60\x60",
+        ),
+    ]));
+    let registry = Arc::new(Registry::default());
+    registry.bond(AI, fixture);
+    let logs = Arc::new(Logs::default());
+    registry.bond(LOGGER, logs.clone());
+    let flagged = moderation::moderate(
+        &registry,
+        Input {
+            content: "rust-synthetic-sensitive-value",
+            ..Input::default()
+        },
+    )
+    .await;
+    assert_eq!(
+        (flagged.action, flagged.flagged, flagged.errored),
+        (Action::Flag, true, Some(true))
+    );
+    assert!(!flagged.reasoning.contains("rust-synthetic-sensitive-value"));
+    let strict = Policy {
+        on_error: Some(ErrorAction::Block),
+        ..Policy::default()
+    };
+    let blocked = moderation::moderate(
+        &registry,
+        Input {
+            content: "fixture",
+            policy: Some(&strict),
+            audit: Some(false),
+            ..Input::default()
+        },
+    )
+    .await;
+    assert_eq!(
+        (blocked.action, blocked.errored),
+        (Action::Block, Some(true))
+    );
+    let normal = moderation::moderate(
+        &registry,
+        Input {
+            content: "fixture",
+            audit: Some(false),
+            ..Input::default()
+        },
+    )
+    .await;
+    assert_eq!(
+        (normal.action, normal.matched_category, normal.errored),
+        (Action::Flag, Some(Category::Pii), None)
+    );
+    let classified = moderation::apply_policy(
+        vec![Score {
+            category: Category::Spam,
+            score: 0.1,
+        }],
+        "clean".into(),
+        &Policy::default(),
+    );
+    assert_eq!(
+        (classified.action, classified.flagged),
+        (Action::Allow, false)
+    );
+    let logs = logs.0.lock().unwrap();
+    assert_eq!(logs.iter().filter(|log| log.0 == Level::Error).count(), 2);
+    assert!(
+        logs.iter()
+            .any(|log| log.0 == Level::Warn && log.1.contains("audit"))
+    );
+    assert!(!format!("{logs:?}").contains("rust-synthetic-sensitive-value"));
+}
+
+#[tokio::test]
+async fn moderation_writes_the_scoped_audit_contract_in_sqlite() {
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    audit_contract(Arc::new(db), AuditDialect::Sqlite).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL database"]
+async fn moderation_writes_the_scoped_audit_contract_in_postgres() {
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set isolated PostgreSQL fixture");
+    assert!(
+        url.split('/')
+            .nth(3)
+            .is_some_and(|path| path.starts_with("rust-"))
+    );
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    audit_contract(Arc::new(db), AuditDialect::Postgres).await;
+}
+
+async fn audit_contract(db: Arc<dyn Database>, dialect: AuditDialect) {
+    moderation::install_audit(db.as_ref(), dialect)
+        .await
+        .unwrap();
+    let registry = Arc::new(Registry::default());
+    registry.bond(DATABASE, db.clone());
+    registry.bond(
+        AI,
+        Arc::new(Fixture::new([answer(
+            "{\"scores\":{\"spam\":4.1},\"reasoning\":\"Frequent repetition\"}",
+        )])),
+    );
+    let owner = Uuid::new_v4();
+    let content = "❄".repeat(510);
+    let decision = moderation::moderate(
+        &registry,
+        Input {
+            content: &content,
+            owner_id: Some(owner),
+            resource: Some(Resource {
+                kind: "rust-article",
+                id: "rust-example",
+            }),
+            ..Input::default()
+        },
+    )
+    .await;
+    assert_eq!(decision.matched_category, Some(Category::Spam));
+    assert_eq!(decision.scores[0].score, 1.0);
+    let result = db.query("SELECT content_excerpt, decision, matched_category, scores, resource_type, resource_id FROM moderation_audit_log WHERE owner_id = $1", &[Parameter::Uuid(owner)]).await.unwrap();
+    assert_eq!(result.rows.len(), 1);
+    let row = &result.rows[0];
+    assert_eq!(row["content_excerpt"], Cell::Text("❄".repeat(500)));
+    assert_eq!(row["decision"], Cell::Text("flag".into()));
+    assert_eq!(row["matched_category"], Cell::Text("spam".into()));
+    assert_eq!(row["resource_type"], Cell::Text("rust-article".into()));
+    assert_eq!(row["resource_id"], Cell::Text("rust-example".into()));
+    let scores: serde_json::Value = match &row["scores"] {
+        Cell::Text(text) => serde_json::from_str(text).unwrap(),
+        Cell::Json(value) => value.clone(),
+        _ => panic!("expected persisted moderation scores"),
+    };
+    assert_eq!(scores[0]["category"], "spam");
+    db.query(
+        "DELETE FROM moderation_audit_log WHERE owner_id = $1",
+        &[Parameter::Uuid(owner)],
+    )
+    .await
+    .unwrap();
+}
+
+struct Fixture {
+    answers: Mutex<VecDeque<Vec<Result<Event, molecule_api::ai::ChatError>>>>,
+    requests: Mutex<Vec<Chat>>,
+}
+
+impl Fixture {
+    fn new(
+        answers: impl IntoIterator<Item = Vec<Result<Event, molecule_api::ai::ChatError>>>,
+    ) -> Self {
+        Self {
+            answers: Mutex::new(answers.into_iter().collect()),
+            requests: Mutex::default(),
+        }
+    }
+}
+
+impl AiProvider for Fixture {
+    fn name(&self) -> &str {
+        "rust-moderation-fixture"
+    }
+
+    fn chat(&self, request: Chat) -> ChatStream<'_> {
+        self.requests.lock().unwrap().push(request);
+        let events = self
+            .answers
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("one fixture response per request");
+        Box::pin(stream::iter(events))
+    }
+}
+
+fn answer(text: &str) -> Vec<Result<Event, molecule_api::ai::ChatError>> {
+    vec![Ok(Event::Text {
+        content: text.into(),
+    })]
+}
+
+#[derive(Default)]
+struct Logs(Mutex<Vec<(Level, String, String)>>);
+
+impl Logger for Logs {
+    fn emit(&self, event: Entry<'_>) {
+        self.0.lock().unwrap().push((
+            event.level,
+            event.message.into(),
+            serde_json::to_string(event.fields).unwrap(),
+        ));
+    }
+}

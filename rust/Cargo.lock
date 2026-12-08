@@ -3614,6 +3614,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-pipelines"
+version = "0.1.0"
+dependencies = [
+ "futures-util",
+ "indexmap",
+ "molecule-api",
+ "molecule-api-sqlx",
+ "regex-lite",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-ai-rag-llm"
 version = "0.1.0"
 dependencies = [
