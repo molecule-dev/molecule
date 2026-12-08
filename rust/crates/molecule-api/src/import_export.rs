@@ -1,5 +1,7 @@
 //! Provider-independent table import, progress, and export contracts.
 
+mod client;
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::num::NonZeroU32;
@@ -11,6 +13,8 @@ use tokio::io::AsyncRead;
 use uuid::Uuid;
 
 use crate::bond::Category;
+
+pub use client::{ImportExportClient, ImportExportClientError};
 
 pub const IMPORT_EXPORT: Category<dyn ImportExportProvider> = Category::new("import-export");
 pub type ImportRow = Map<String, Value>;
@@ -53,9 +57,13 @@ pub struct OrderBy {
 #[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
 #[serde(default, rename_all = "camelCase")]
 pub struct ExportQuery {
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub filters: Vec<Filter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub columns: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
     pub order_by: Vec<OrderBy>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<NonZeroU32>,
 }
 

@@ -6866,7 +6866,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_import_export_and_limits",
@@ -6880,7 +6880,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/import_export.rs"
+        "rust/crates/molecule-api/src/import_export.rs",
+        "rust/crates/molecule-api/src/import_export/client.rs"
       ]
     },
     "@molecule/api-import-export-csv": {

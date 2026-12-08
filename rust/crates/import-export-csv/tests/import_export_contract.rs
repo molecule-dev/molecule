@@ -1,15 +1,25 @@
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 
+use molecule_api::bond::{Configure, Registry};
 use molecule_api::database::Database;
+use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::import_export::{
-    CsvInput, ExportQuery, ImportExportError, ImportExportProvider, ImportJobState, ImportOptions,
-    ImportRow,
+    CsvInput, ExportQuery, IMPORT_EXPORT, ImportExportClient, ImportExportClientError,
+    ImportExportError, ImportExportProvider, ImportJobState, ImportOptions, ImportRow,
 };
 use molecule_api_import_export_csv::{Config, CsvProvider};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::json;
 use uuid::Uuid;
+
+struct Messages;
+
+impl Translator for Messages {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
 
 #[tokio::test]
 async fn sqlite_import_export_and_limits() {
@@ -51,19 +61,53 @@ async fn contract(database: Arc<dyn Database>) {
 }
 
 async fn run_contract(database: Arc<dyn Database>, table: String) {
-    let provider = CsvProvider::new(
-        database.clone(),
-        Config {
-            delimiter: ';',
-            ..Config::default()
-        },
-    )
-    .unwrap();
+    let provider: Arc<dyn ImportExportProvider> = Arc::new(
+        CsvProvider::new(
+            database.clone(),
+            Config {
+                delimiter: ';',
+                ..Config::default()
+            },
+        )
+        .unwrap(),
+    );
+    let registry = Registry::default();
+    let client = ImportExportClient::new(&registry);
+    assert!(!client.has_provider());
+    assert!(registry.validate_bonds().is_err());
+    assert!(
+        client
+            .provider()
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("ImportExport provider not configured")
+    );
+    registry.bond(I18N, Arc::new(Messages));
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "rust-importExport.error.noProvider"
+    );
+    client.set_provider(provider.clone()).unwrap();
+    registry.bond(IMPORT_EXPORT, provider.clone());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(client.has_provider());
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &provider));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(provider).is_err());
+    assert!(!ImportExportClient::new(&Registry::default()).has_provider());
+    assert_eq!(
+        serde_json::to_value(ExportQuery::default()).unwrap(),
+        json!({})
+    );
     let mut source = &b"id;display;note\r\nrust-first;\"hello & <one>\";\"=2+2\"\r\nrust-second;\"two; phrases\";\"one\r\ntwo\"\r\nrust-skip;skip;ignored\r\nrust-first;duplicate;ignored\r\n"[..];
     let seen = Mutex::new(Vec::new());
     let on_progress = |progress| seen.lock().unwrap().push(progress);
     let validate = |row: &ImportRow| row.get("id").and_then(|id| id.as_str()) != Some("rust-skip");
-    let result = provider
+    let result = client
         .import_csv(
             &table,
             CsvInput::Reader(&mut source),
@@ -90,15 +134,15 @@ async fn run_contract(database: Arc<dyn Database>, table: String) {
             .collect::<Vec<_>>(),
         [50, 100]
     );
-    let status = provider.get_job_status(result.job_id).await;
+    let status = client.job_status(result.job_id).await.unwrap();
     assert_eq!(status.state, ImportJobState::Completed { result });
     assert_eq!(serde_json::to_value(status).unwrap()["status"], "completed");
     assert_eq!(
-        provider.get_job_status(Uuid::new_v4()).await.state,
+        client.job_status(Uuid::new_v4()).await.unwrap().state,
         ImportJobState::Pending
     );
 
-    let result = provider
+    let result = client
         .import_json(
             &table,
             vec![
@@ -116,19 +160,21 @@ async fn run_contract(database: Arc<dyn Database>, table: String) {
     );
     assert_eq!(result.errors[0].row, 2);
 
-    let query: ExportQuery = serde_json::from_value(json!({
+    let request = json!({
         "columns":["id","label","note","score"],"orderBy":[{"field":"score","direction":"asc"},{"field":"id","direction":"asc"}],
         "filters":[{"field":"id","operator":"like","value":"rust-%"},{"field":"score","operator":"between","value":[-7,0]},{"field":"id","operator":"notIn","value":["rust-second"]}],
-    })).unwrap();
-    let json = provider.export_json(&table, query.clone()).await.unwrap();
+    });
+    let query: ExportQuery = serde_json::from_value(request.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&query).unwrap(), request);
+    let json = client.export_json(&table, query.clone()).await.unwrap();
     assert_eq!(json.len(), 2);
     assert_eq!(json[0]["id"], "rust-third");
-    let csv = provider.export_csv(&table, query.clone()).await.unwrap();
+    let csv = client.export_csv(&table, query.clone()).await.unwrap();
     assert_eq!(
         String::from_utf8(csv).unwrap(),
         "id;label;note;score\nrust-third;Number;-7.25;-7\nrust-first;hello & <one>;'=2+2;0"
     );
-    let excel = String::from_utf8(provider.export_excel(&table, query).await.unwrap()).unwrap();
+    let excel = String::from_utf8(client.export_excel(&table, query).await.unwrap()).unwrap();
     assert!(excel.contains("<Data ss:Type=\"Number\">-7</Data>"));
     assert!(excel.contains("hello &amp; &lt;one&gt;"));
     assert!(!excel.contains("ss:Formula"));
@@ -182,10 +228,12 @@ async fn run_contract(database: Arc<dyn Database>, table: String) {
             .len(),
         1
     );
-    assert_eq!(
-        provider
+    assert!(matches!(
+        client
             .export_json("unknown;invalid", ExportQuery::default())
             .await,
-        Err(ImportExportError::InvalidInput)
-    );
+        Err(ImportExportClientError::Provider(
+            ImportExportError::InvalidInput
+        ))
+    ));
 }
