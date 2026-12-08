@@ -14928,7 +14928,7 @@
       "dependencies": [
         "@molecule/api-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -14939,6 +14939,21 @@
           "mode": "contract",
           "path": "go/utilities/slug/slug_test.go",
           "case": "TestUniqueSlugIncludesSuffixWithinLength"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/slug/slug_test.go",
+          "case": "TestSlugifyMatchesTypeScript"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/slug/slug_test.go",
+          "case": "TestTypeScriptSlugCollisionSemantics"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/slug/slug_test.go",
+          "case": "TestTypeScriptSlugTableLookup"
         }
       ],
       "implementation": [

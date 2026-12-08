@@ -2,13 +2,78 @@ package slug_test
 
 import (
 	"context"
+	_ "embed"
+	"encoding/json"
 	"errors"
+	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/utilities/slug"
 )
+
+//go:embed testdata/contract.json
+var slugFixtures []byte
+
+func TestSlugifyMatchesTypeScript(t *testing.T) {
+	var fixtures []struct {
+		Text, Expected string
+		Options        slug.Options
+	}
+	if err := json.Unmarshal(slugFixtures, &fixtures); err != nil || len(fixtures) == 0 {
+		t.Fatal("could not load the TypeScript slug contract")
+	}
+	for _, fixture := range fixtures {
+		if got := slug.Slugify(fixture.Text, fixture.Options); got != fixture.Expected {
+			t.Errorf("slug for %q was %q, want %q", fixture.Text, got, fixture.Expected)
+		}
+	}
+}
+
+func TestTypeScriptSlugCollisionSemantics(t *testing.T) {
+	options := slug.UniqueOptions{Options: slug.Options{MaxLength: 5}}
+	var candidates []string
+	name, err := slug.UniqueSlug(t.Context(), "go-abcdef", func(_ context.Context, candidate string) (bool, error) {
+		candidates = append(candidates, candidate)
+		return candidate != "go-ab-3", nil
+	}, options)
+	if err != nil || name != "go-ab-3" || !slices.Equal(candidates, []string{"go-ab", "go-ab-2", "go-ab-3"}) {
+		t.Fatal("numbered collisions did not preserve the complete base")
+	}
+	options.AlwaysSuffix, options.Fallback = true, "go-fallback"
+	name, err = slug.UniqueSlug(t.Context(), "☕", func(context.Context, string) (bool, error) { return false, nil }, options)
+	if err != nil || !regexp.MustCompile(`^go-fallback-[a-z0-9]{6}$`).MatchString(name) {
+		t.Fatal("an explicitly supplied fallback was clipped before random uniqueness")
+	}
+}
+
+func TestTypeScriptSlugTableLookup(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-slug.sqlite"))
+	if err != nil {
+		t.Fatal("could not start isolated SQLite slug store")
+	}
+	t.Cleanup(func() { pool.Close() })
+	if _, err := pool.Exec(t.Context(), `CREATE TABLE slugs (id TEXT PRIMARY KEY, semantics_slug TEXT NOT NULL UNIQUE)`); err != nil {
+		t.Fatal("could not initialize the slug table")
+	}
+	store := pool.(database.Stores).DataStore()
+	for id, value := range map[string]string{"go-own": "go-ab", "go-other": "go-ab-2"} {
+		if _, err := store.Create(t.Context(), "slugs", database.Record{"id": id, "semantics_slug": value}); err != nil {
+			t.Fatal("could not seed an isolated slug")
+		}
+	}
+	for exclude, want := range map[string]string{"": "go-ab-3", "go-own": "go-ab", "go-other": "go-ab-2"} {
+		name, err := slug.UniqueSlugInTable(t.Context(), store, "slugs", "semantics_slug", "go-abcdef", exclude,
+			slug.UniqueOptions{Options: slug.Options{MaxLength: 5}})
+		if err != nil || name != want {
+			t.Fatalf("column lookup for owner %q failed: %v", exclude, err)
+		}
+	}
+}
 
 func TestSlugContract(t *testing.T) {
 	for input, want := range map[string]string{

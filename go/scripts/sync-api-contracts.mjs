@@ -96,3 +96,24 @@ await syncData(
   new URL('../utilities/spacedrepetition/testdata/contract.json', import.meta.url),
   JSON.stringify(cards, null, 2) + '\n',
 )
+
+const { slugify } = await import('../../packages/api/utilities/slug/src/slugify.ts')
+const slugs = [
+  { text: 'Café au lait' },
+  { text: 'Straße Øresund et Dvořák' },
+  { text: 'ẞÆœłðþøı' },
+  { text: 'Ｃｏｄｅ ⑦ and 𝒢𝑜' },
+  { text: '👍️ 日本語 123 !' },
+  { text: '  a / b___ c . ' },
+  { text: 'abcd xxxyy z', options: { maxLength: 9 } },
+  { text: 'abcd xxxyy z', options: { maxLength: 8 } },
+  { text: 'one two three four', options: { maxLength: 10, separator: '_' } },
+  { text: 'abc def', options: { maxLength: 7, separator: '🧪' } },
+  { text: 'abc def', options: { maxLength: 6, separator: '🧪' } },
+  { text: 'alpha beta', options: { maxLength: 7, separator: 'é' } },
+  { text: 'only', options: { maxLength: 1 } },
+].map(({ text, options }) => ({ text, options, expected: slugify(text, options) }))
+await syncData(
+  new URL('../utilities/slug/testdata/contract.json', import.meta.url),
+  JSON.stringify(slugs, null, 2) + '\n',
+)

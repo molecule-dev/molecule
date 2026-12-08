@@ -9,6 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"unicode"
+	"unicode/utf16"
 
 	"golang.org/x/text/unicode/norm"
 
@@ -66,11 +67,19 @@ func Slugify(text string, options Options) string {
 		}
 	}
 	result := strings.Join(words, joiner)
-	runes := []rune(result)
-	if len(runes) > length {
-		result = string(runes[:length])
-		if boundary := strings.LastIndex(result, joiner); boundary >= length/2 {
-			result = result[:boundary]
+	if len(result) > length {
+		units := utf16.Encode([]rune(result))
+		if len(units) > length {
+			cut := units[:length]
+			// Keep custom separators valid Unicode at the truncation boundary.
+			if last := cut[len(cut)-1]; last >= 0xD800 && last <= 0xDBFF {
+				cut = cut[:len(cut)-1]
+			}
+			result = string(utf16.Decode(cut))
+			boundary := strings.LastIndex(result, joiner)
+			if boundary >= 0 && len(utf16.Encode([]rune(result[:boundary]))) >= length-length/2 {
+				result = result[:boundary]
+			}
 		}
 	}
 	return strings.TrimSuffix(result, joiner)
@@ -79,6 +88,16 @@ func Slugify(text string, options Options) string {
 // Unique returns an unused slug, checking numbered variations before adding a
 // random suffix. Keep a database unique constraint to enforce concurrent use.
 func Unique(ctx context.Context, text string, taken func(context.Context, string) (bool, error), options UniqueOptions) (string, error) {
+	return unique(ctx, text, taken, options, true)
+}
+
+// UniqueSlug applies MaxLength to the base, then appends a collision suffix.
+// Use Unique when a storage column limits the final slug's total length.
+func UniqueSlug(ctx context.Context, text string, taken func(context.Context, string) (bool, error), options UniqueOptions) (string, error) {
+	return unique(ctx, text, taken, options, false)
+}
+
+func unique(ctx context.Context, text string, taken func(context.Context, string) (bool, error), options UniqueOptions, boundFinal bool) (string, error) {
 	if taken == nil {
 		return "", errors.New("slug: a uniqueness lookup is required")
 	}
@@ -98,8 +117,14 @@ func Unique(ctx context.Context, text string, taken func(context.Context, string
 	}
 	joiner := separator(options.Options)
 	baseRunes, separatorRunes := []rune(base), len([]rune(joiner))
-	baseRunes = baseRunes[:min(limit, len(baseRunes))]
+	if boundFinal {
+		baseRunes = baseRunes[:min(limit, len(baseRunes))]
+		base = string(baseRunes)
+	}
 	candidateWithSuffix := func(value string) string {
+		if !boundFinal {
+			return base + joiner + value
+		}
 		tail := []rune(value)
 		room := limit - len(tail) - separatorRunes
 		if room < 1 {
@@ -128,7 +153,7 @@ func Unique(ctx context.Context, text string, taken func(context.Context, string
 			}
 		}
 	} else {
-		if candidate, free, err := probe(string(baseRunes)); free || err != nil {
+		if candidate, free, err := probe(base); free || err != nil {
 			return candidate, err
 		}
 		count := options.MaxNumbered
@@ -153,15 +178,24 @@ func suffix() string { return strings.ToLower(rand.Text()[:6]) }
 
 // UniqueInTable checks the specified column through a provider-neutral data store.
 func UniqueInTable(ctx context.Context, store database.DataStore, table, column, text, excludeID string, options UniqueOptions) (string, error) {
+	return uniqueInTable(ctx, store, table, column, text, excludeID, options, true)
+}
+
+// UniqueSlugInTable applies the TypeScript convention of limiting the base slug.
+func UniqueSlugInTable(ctx context.Context, store database.DataStore, table, column, text, excludeID string, options UniqueOptions) (string, error) {
+	return uniqueInTable(ctx, store, table, column, text, excludeID, options, false)
+}
+
+func uniqueInTable(ctx context.Context, store database.DataStore, table, column, text, excludeID string, options UniqueOptions, boundFinal bool) (string, error) {
 	if store == nil {
 		return "", errors.New("slug: data store is required")
 	}
-	return Unique(ctx, text, func(ctx context.Context, candidate string) (bool, error) {
+	return unique(ctx, text, func(ctx context.Context, candidate string) (bool, error) {
 		conditions := []database.Condition{{Field: column, Operator: database.Equal, Value: candidate}}
 		if excludeID != "" {
 			conditions = append(conditions, database.Condition{Field: "id", Operator: database.NotEqual, Value: excludeID})
 		}
 		row, err := store.FindOne(ctx, table, conditions)
 		return row != nil, err
-	}, options)
+	}, options, boundFinal)
 }

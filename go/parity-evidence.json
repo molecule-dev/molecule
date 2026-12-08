@@ -9403,7 +9403,7 @@
     ]
   },
   "@molecule/api-slug": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/slug/slug.go"
     ],
@@ -9417,6 +9417,21 @@
         "mode": "contract",
         "path": "go/utilities/slug/slug_test.go",
         "case": "TestUniqueSlugIncludesSuffixWithinLength"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/slug/slug_test.go",
+        "case": "TestSlugifyMatchesTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/slug/slug_test.go",
+        "case": "TestTypeScriptSlugCollisionSemantics"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/slug/slug_test.go",
+        "case": "TestTypeScriptSlugTableLookup"
       }
     ]
   },
