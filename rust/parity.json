@@ -9788,7 +9788,25 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_firmware_owner_scopes_commands_and_idempotent_reports",
+          "mode": "contract",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs"
+        },
+        {
+          "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+          "mode": "local-live",
+          "path": "rust/crates/firmware/tests/firmware_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/firmware/src/model.rs",
+        "rust/crates/firmware/src/routes.rs",
+        "rust/crates/firmware/src/store.rs",
+        "rust/crates/firmware/src/schema.sql"
+      ]
     },
     "@molecule/api-resource-follow": {
       "group": "resources",
