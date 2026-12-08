@@ -6187,6 +6187,24 @@
       }
     ]
   },
+  "@molecule/api-project-archive-external-state-motherduck": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/motherduck/motherduck.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckParquetArchiveRoundTripWithLocalDuckDB"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckArchiveRejectsUnapprovedAndIncompleteInputs"
+      }
+    ]
+  },
   "@molecule/api-project-archive-external-state-mysql": {
     "status": "partial",
     "implementation": [

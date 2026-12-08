@@ -10255,9 +10255,22 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+          "case": "TestMotherDuckParquetArchiveRoundTripWithLocalDuckDB"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+          "case": "TestMotherDuckArchiveRejectsUnapprovedAndIncompleteInputs"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/motherduck/motherduck.go"
+      ]
     },
     "@molecule/api-project-archive-external-state-mysql": {
       "group": "bonds",
