@@ -3,13 +3,14 @@
 import asyncio
 import json
 import secrets
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.axios_http import AxiosHttp
 from molecule_api.bonds.native_http import FetchHttp
@@ -123,6 +124,49 @@ async def test_core_client_defaults_and_delegation(origin):
     assert (await http.get(f"{origin}/items"))["data"][
         "contentType"
     ] == "application/json"
+
+
+async def test_core_http_response_and_string_payload_match_typescript(origin):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2] / "packages/api/core/http/src/client.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript HTTP client are required")
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        const { defaultClient } = await import(process.argv[1]);
+        const origin = process.argv[2];
+        const plain = await defaultClient.post(`${origin}/items`, 'café');
+        const text = await defaultClient.get(`${origin}/charset`, { responseType: 'text' });
+        const invalid = await defaultClient.get(`${origin}/invalid-number`);
+        const binary = await defaultClient.get(`${origin}/binary`, { responseType: 'blob' });
+        console.log(JSON.stringify({ plain: plain.data, text: text.data,
+          reason: text.statusText, invalid: invalid.data, binary: binary.data }));
+        """,
+        source.as_uri(),
+        origin,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, diagnostic = await asyncio.wait_for(process.communicate(), 12)
+    assert process.returncode == 0, diagnostic.decode()
+
+    http = Http(BondRegistry())
+    plain = await http.post(f"{origin}/items", "café")
+    text = await http.get(f"{origin}/charset", {"responseType": "text"})
+    invalid = await http.get(f"{origin}/invalid-number")
+    binary = await http.get(f"{origin}/binary", {"responseType": "blob"})
+    assert {
+        "plain": plain["data"],
+        "text": text["data"],
+        "reason": text["statusText"],
+        "invalid": invalid["data"],
+        "binary": binary["data"],
+    } == json.loads(output)
 
 
 async def test_fetch_bond_content_negotiation_and_structured_errors(origin):

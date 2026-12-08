@@ -4973,7 +4973,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "default and bonded client operations, methods, headers, query encoding, and response normalization",
+          "case": "default and bonded client operations, methods, headers and query encoding; original TypeScript comparison for UTF-8 text, custom HTTP status reasons, fallback on invalid JSON and blob response options, and inferred string body content type",
           "mode": "stub-server"
         }
       ],

@@ -111,6 +111,7 @@ class NativeHttp:
     ) -> bytes | str | None:
         body = request.get("body")
         if isinstance(body, str):
+            headers.setdefault("Content-Type", "text/plain;charset=UTF-8")
             return body
         if isinstance(body, (dict, list)):
             headers.setdefault("Content-Type", "application/json")
@@ -118,14 +119,19 @@ class NativeHttp:
         return None
 
     def _data(self, response: httpx.Response, request: HttpRequest) -> object:
+        text = response.content.decode("utf-8-sig", errors="replace")
         if request.get("responseType") == "text":
-            return response.text
+            return text
+        if response.status_code == 204 or response.headers.get("content-length") == "0":
+            return None
         try:
-            return response.json()
-        except ValueError:
+            return parse_config_json(text)
+        except (ValueError, RecursionError):
             return None
 
     def _reason(self, response: httpx.Response) -> str:
+        if response.is_success:
+            return response.reason_phrase
         return _status_text(response.status_code)
 
     async def request(
@@ -299,11 +305,6 @@ class FetchHttp(NativeHttp):
 
     def _request_info(self, request: HttpRequest, url: str) -> HttpRequest:
         return {**request, "url": url}
-
-    def _reason(self, response: httpx.Response) -> str:
-        return (
-            response.reason_phrase if response.is_success else super()._reason(response)
-        )
 
     def _payload(
         self, request: HttpRequest, headers: httpx.Headers
