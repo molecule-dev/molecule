@@ -95,6 +95,36 @@ func (p *Provider) Child(bindings ...logger.Field) *Provider {
 	return &Provider{shared: p.shared, bindings: append(slices.Clone(p.bindings), bindings...)}
 }
 
+// LogArgs preserves Pino's message and context-object patterns.
+func (p *Provider) LogArgs(ctx context.Context, level logger.Level, args ...any) {
+	if len(args) == 0 {
+		return
+	}
+	contextFields := func(value any) ([]logger.Field, string, bool) {
+		if failure, ok := structured.ErrorValue(value); ok {
+			return []logger.Field{{Key: "err", Value: failure}}, failure.Message, true
+		}
+		fields, ok := structured.ContextFields(value)
+		return fields, "", ok
+	}
+	if len(args) == 2 {
+		if message, ok := args[0].(string); ok {
+			if fields, _, ok := contextFields(args[1]); ok {
+				p.Log(ctx, level, message, fields...)
+				return
+			}
+		}
+	}
+	if fields, message, ok := contextFields(args[0]); ok {
+		if len(args) > 1 {
+			message = structured.ConsoleArguments(args[1:]...)
+		}
+		p.Log(ctx, level, message, fields...)
+		return
+	}
+	p.Log(ctx, level, structured.ConsoleArguments(args...))
+}
+
 func (p *Provider) Log(_ context.Context, level logger.Level, message string, fields ...logger.Field) {
 	shared := p.shared
 	if !logger.Enabled(level, shared.minimum) {

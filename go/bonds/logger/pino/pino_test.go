@@ -77,3 +77,44 @@ func TestPinoTransportThresholdAndFailure(t *testing.T) {
 		t.Fatal("silent Pino logger emitted an error")
 	}
 }
+
+func TestPinoMixedArgumentsPreserveContextAndError(t *testing.T) {
+	var target bytes.Buffer
+	provider, err := New(Options{Destination: &target})
+	if err != nil {
+		t.Fatal(err)
+	}
+	child := provider.Child(logger.Field{Key: "scope", Value: "go-child"})
+	ctx := t.Context()
+	child.LogArgs(ctx, logger.Info)
+	child.LogArgs(ctx, logger.Info, "go-batch %s %d", "ready", 13, true)
+	child.LogArgs(ctx, logger.Info, "go-record", map[string]any{"id": "go-pino"})
+	child.LogArgs(ctx, logger.Warn, map[string]any{"severity": 42}, "go-decimal %i %f", "0xA", "4.5ms")
+	child.LogArgs(ctx, logger.Error, "go-action", errors.New("go-rejected"))
+	child.LogArgs(ctx, logger.Error, errors.New("go-error-only"))
+	decoder := json.NewDecoder(&target)
+	for i, item := range []struct {
+		message, meta, value, failure string
+	}{
+		{"go-batch ready 13 true", "scope", `"go-child"`, ""},
+		{"go-record", "id", `"go-pino"`, ""},
+		{"go-decimal 10 4.5", "severity", `42`, ""},
+		{"go-action", "scope", `"go-child"`, "go-rejected"},
+		{"go-error-only", "scope", `"go-child"`, "go-error-only"},
+	} {
+		var data map[string]json.RawMessage
+		if err := decoder.Decode(&data); err != nil || string(data["msg"]) != `"`+item.message+`"` || string(data[item.meta]) != item.value {
+			t.Fatalf("Pino record %d did not preserve the message and context", i)
+		}
+		if item.failure != "" {
+			var failure struct{ Message, Stack string }
+			if err := json.Unmarshal(data["err"], &failure); err != nil || failure.Message != item.failure || failure.Stack == "" {
+				t.Fatalf("Pino record %d lost its structured error", i)
+			}
+		}
+	}
+	var extra json.RawMessage
+	if err := decoder.Decode(&extra); !errors.Is(err, io.EOF) {
+		t.Fatal("an empty argument list produced a Pino record")
+	}
+}

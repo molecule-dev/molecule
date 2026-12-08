@@ -4,6 +4,7 @@ package winston
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -151,6 +152,37 @@ func (d destination) write(ctx context.Context, json, line []byte) error {
 	return err
 }
 
+// LogArgs preserves Winston's error and context-object patterns.
+func (p *Provider) LogArgs(ctx context.Context, level logger.Level, args ...any) {
+	if len(args) == 0 {
+		return
+	}
+	if len(args) == 1 {
+		if failure, ok := structured.ErrorValue(args[0]); ok {
+			p.Log(ctx, level, failure.Message, logger.Field{Key: "stack", Value: failure.Stack})
+			return
+		}
+	}
+	if len(args) == 2 {
+		if message, ok := args[0].(string); ok {
+			if failure, ok := structured.ErrorValue(args[1]); ok {
+				p.Log(ctx, level, message+" "+failure.Message, logger.Field{Key: "stack", Value: failure.Stack})
+				return
+			}
+			if fields, ok := structured.ContextFields(args[1]); ok {
+				for _, field := range fields {
+					if suffix, ok := field.Value.(string); field.Key == "message" && ok && suffix != "" {
+						message += " " + suffix
+					}
+				}
+				p.Log(ctx, level, message, fields...)
+				return
+			}
+		}
+	}
+	p.Log(ctx, level, structured.ConsoleArguments(args...))
+}
+
 func (p *Provider) Log(ctx context.Context, level logger.Level, message string, fields ...logger.Field) {
 	if !logger.Enabled(level, logger.Trace) || p.minimum == logger.Silent {
 		return
@@ -168,8 +200,17 @@ func (p *Provider) Log(ctx context.Context, level logger.Level, message string, 
 			label = color(level) + label + "\x1b[0m"
 		}
 		line := now.Format("15:04:05") + " " + label + ": " + message
+		var stack string
+		encodedStack := record["stack"]
+		delete(record, "stack")
 		if len(record) > 0 {
 			line += " " + string(structured.Encode(record))
+		}
+		if encodedStack != nil {
+			record["stack"] = encodedStack
+			if json.Unmarshal(encodedStack, &stack) == nil && stack != "" {
+				line += "\n" + stack
+			}
 		}
 		pretty = []byte(line + "\n")
 	}

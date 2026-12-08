@@ -3,7 +3,6 @@ package structured
 
 import (
 	"encoding/json"
-	"reflect"
 	"runtime"
 	"strings"
 
@@ -51,13 +50,8 @@ func Fields(bindings, values []logger.Field) map[string]json.RawMessage {
 				continue
 			}
 			value := f.Value
-			if err, ok := value.(error); ok {
-				ref := reflect.ValueOf(err)
-				if ref.Kind() == reflect.Pointer && ref.IsNil() {
-					value = nil
-				} else {
-					value = Error{Type: reflect.TypeOf(err).String(), Message: err.Error(), Stack: stackOf(err)}
-				}
+			if failure, ok := ErrorValue(value); ok {
+				value = failure
 			}
 			out[f.Key] = Encode(value)
 		}

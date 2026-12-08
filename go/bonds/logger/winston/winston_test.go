@@ -109,3 +109,45 @@ func TestWinstonConsoleAndSilentContract(t *testing.T) {
 		t.Fatal("invalid writable stream was accepted")
 	}
 }
+
+type fixtureError struct{}
+
+func (fixtureError) Error() string      { return "go-log failure" }
+func (fixtureError) StackTrace() string { return "go-log stack" }
+
+func TestWinstonMixedArgumentsPreserveTopLevelStack(t *testing.T) {
+	var sink bytes.Buffer
+	provider, err := New(Options{Transports: []Transport{{Type: "stream", Writer: &sink}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = provider.Close() })
+	ctx := t.Context()
+	provider.LogArgs(ctx, logger.Error)
+	provider.LogArgs(ctx, logger.Info, "go-port %d", 1234, "go-ready")
+	provider.LogArgs(ctx, logger.Info, "go-context", map[string]any{"event": "go-request", "message": "go-detail"})
+	provider.LogArgs(ctx, logger.Error, fixtureError{})
+	provider.LogArgs(ctx, logger.Error, "go-prefix", fixtureError{})
+	decoder := json.NewDecoder(&sink)
+	for i, item := range []struct{ message, event, stack string }{
+		{"go-port 1234 go-ready", "", ""},
+		{"go-context go-detail", "go-request", ""},
+		{"go-log failure", "", "go-log stack"},
+		{"go-prefix go-log failure", "", "go-log stack"},
+	} {
+		var data struct{ Message, Event, Stack string }
+		if err := decoder.Decode(&data); err != nil || data.Message != item.message || data.Event != item.event || data.Stack != item.stack {
+			t.Fatalf("Winston record %d lost its message, metadata, or stack", i)
+		}
+	}
+	sink.Reset()
+	pretty, err := New(Options{Format: "console", Transports: []Transport{{Type: "stream", Writer: &sink}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = pretty.Close() })
+	pretty.LogArgs(ctx, logger.Error, fixtureError{})
+	if text := sink.String(); !strings.HasSuffix(text, "error: go-log failure\ngo-log stack\n") {
+		t.Fatal("Winston console did not print the stack after the message")
+	}
+}
