@@ -256,3 +256,120 @@ async fn cron_validates_expressions_timezones_and_date_windows() {
     );
     provider.close().await;
 }
+
+#[tokio::test]
+async fn cron_application_facade_controls_a_live_job_and_preserves_the_wire_shape() {
+    use molecule_api::{
+        bond::{Configure, MissingBond},
+        cron::{Config, CronClient, CronClientError},
+        i18n::{I18N, TranslateOptions, Translator, Values},
+    };
+    use std::error::Error as _;
+
+    struct Localized;
+    impl Translator for Localized {
+        fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+            format!("rust-{key}")
+        }
+    }
+
+    let registry = Registry::default();
+    let client = CronClient::new(&registry);
+    assert_eq!(registry.validate_bonds().unwrap_err().missing, ["cron"]);
+    let missing = client.list().await.unwrap_err();
+    assert_eq!(
+        missing.to_string(),
+        "Cron provider not configured. Bond one first using bond('cron', provider)."
+    );
+    assert_eq!(
+        missing
+            .source()
+            .unwrap()
+            .downcast_ref::<MissingBond>()
+            .unwrap()
+            .category,
+        "cron"
+    );
+    assert!(client.close().await.is_err());
+    assert!(!client.has_provider());
+    registry.bond(I18N, Arc::new(Localized));
+    assert_eq!(
+        client.list().await.unwrap_err().to_string(),
+        "rust-cron.error.noProvider"
+    );
+
+    let config: Config = serde_json::from_value(serde_json::json!({"timezone":"UTC"})).unwrap();
+    let scheduler: Arc<dyn CronProvider> = Arc::new(
+        TokioCron::new(
+            config.timezone.as_deref().unwrap(),
+            Arc::new(TestLogger::default()),
+        )
+        .unwrap(),
+    );
+    client.set_provider(scheduler.clone()).unwrap();
+    assert!(client.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &scheduler));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let replacement = Arc::new(TokioCron::new("UTC", Arc::new(TestLogger::default())).unwrap());
+    assert_eq!(
+        client.set_provider(replacement).unwrap_err().category,
+        "cron"
+    );
+
+    let serialized = serde_json::json!({
+        "timezone":"UTC", "runOnInit":false, "maxRuns":2, "startDate":"2026-04-01",
+        "endDate":"2026-12-31T23:59:59.123Z", "noOverlap":true,
+    });
+    let options: Options = serde_json::from_value(serialized).unwrap();
+    assert_eq!(
+        serde_json::to_value(options).unwrap(),
+        serde_json::json!({
+            "timezone":"UTC", "maxRuns":2, "startDate":"2026-04-01T00:00:00.000Z",
+            "endDate":"2026-12-31T23:59:59.123Z", "noOverlap":true,
+        })
+    );
+    let calls = Arc::new(AtomicUsize::new(0));
+    let counter = calls.clone();
+    let handler: Handler = Arc::new(move || {
+        counter.fetch_add(1, Ordering::SeqCst);
+        Box::pin(async { Ok(()) })
+    });
+    let schedule = "0 0 * * *";
+    let id = client
+        .schedule(
+            "rust-core-job",
+            schedule,
+            handler,
+            Options {
+                start_date: Some(Utc::now() + TimeDelta::days(1)),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    client.pause(id).await.unwrap();
+    let active = client.list().await.unwrap().remove(0);
+    assert_eq!(active.status, Status::Paused);
+    let wire = serde_json::to_value(active).unwrap();
+    assert_eq!(wire["id"], id.to_string());
+    assert_eq!(wire["name"], "rust-core-job");
+    assert_eq!(wire["cron"], schedule);
+    assert_eq!(wire["runCount"], 0);
+    assert!(wire.get("lastRun").is_none());
+    client.resume(id).await.unwrap();
+    client.run_now(id).await.unwrap();
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    let after = client.list().await.unwrap().remove(0);
+    assert_eq!(after.run_count, 1);
+    assert!(after.last_run.is_some());
+    client.cancel(id).await.unwrap();
+    assert!(
+        matches!(client.run_now(id).await, Err(CronClientError::Provider(CronError::JobNotFound(found))) if found == id)
+    );
+    client.close().await.unwrap();
+    assert!(client.list().await.unwrap().is_empty());
+}

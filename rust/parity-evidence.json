@@ -2785,6 +2785,11 @@
   "@molecule/api-cron": {
     "checks": [
       {
+        "case": "cron_application_facade_controls_a_live_job_and_preserves_the_wire_shape",
+        "mode": "contract",
+        "path": "rust/crates/cron/tests/cron_contract.rs"
+      },
+      {
         "case": "manual_cron_run_and_init_share_a_concurrent_execution_cap",
         "mode": "contract",
         "path": "rust/crates/cron/tests/cron_contract.rs"
@@ -2798,7 +2803,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/cron.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-cron-bullmq": {
     "status": "partial",
