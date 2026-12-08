@@ -8678,5 +8678,26 @@
       "rust/crates/inventory/src/store.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-order": {
+    "checks": [
+      {
+        "case": "sqlite_orders_reprice_and_serialize_owned_lifecycle",
+        "mode": "contract",
+        "path": "rust/crates/order/tests/order_contract.rs"
+      },
+      {
+        "case": "postgres_orders_reprice_and_serialize_owned_lifecycle",
+        "mode": "local-live",
+        "path": "rust/crates/order/tests/order_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/order/src/model.rs",
+      "rust/crates/order/src/routes.rs",
+      "rust/crates/order/src/store.rs",
+      "rust/crates/order/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }
