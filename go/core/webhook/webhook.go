@@ -21,6 +21,55 @@ type Options struct {
 	RetryCount *int
 }
 
+type optionsWire struct {
+	Secret     string                     `json:"secret,omitempty"`
+	Headers    map[string]json.RawMessage `json:"headers,omitempty"`
+	RetryCount *int                       `json:"retryCount,omitempty"`
+}
+
+func (o Options) MarshalJSON() ([]byte, error) {
+	wire := optionsWire{Secret: o.Secret, RetryCount: o.RetryCount, Headers: make(map[string]json.RawMessage, len(o.Headers))}
+	for name, values := range o.Headers {
+		var value any = values
+		if len(values) == 1 {
+			value = values[0]
+		}
+		encoded, err := json.Marshal(value)
+		if err != nil {
+			return nil, err
+		}
+		wire.Headers[name] = encoded
+	}
+	return json.Marshal(wire)
+}
+
+func (o *Options) UnmarshalJSON(payload []byte) error {
+	var wire optionsWire
+	if err := json.Unmarshal(payload, &wire); err != nil {
+		return err
+	}
+	headers := make(http.Header, len(wire.Headers))
+	for name, encoded := range wire.Headers {
+		var values []string
+		var text *string
+		if json.Unmarshal(encoded, &text) == nil && text != nil {
+			values = []string{*text}
+		} else if err := json.Unmarshal(encoded, &values); err != nil {
+			return err
+		}
+		key := http.CanonicalHeaderKey(name)
+		if _, duplicate := headers[key]; duplicate {
+			return errors.New("webhook: duplicate header name")
+		}
+		headers[key] = values
+	}
+	*o = Options{Secret: wire.Secret, Headers: headers, RetryCount: wire.RetryCount}
+	return nil
+}
+
+func (Options) String() string     { return "Webhook registration options" }
+func (o Options) GoString() string { return o.String() }
+
 type Registration struct {
 	ID        string    `json:"id"`
 	URL       string    `json:"url"`
@@ -29,6 +78,9 @@ type Registration struct {
 	Active    bool      `json:"active"`
 	CreatedAt time.Time `json:"createdAt"`
 }
+
+func (Registration) String() string     { return "Webhook registration" }
+func (r Registration) GoString() string { return r.String() }
 
 type Result struct {
 	WebhookID  string `json:"webhookId"`
@@ -50,7 +102,8 @@ type Delivery struct {
 }
 
 type Page struct {
-	Limit, Offset int
+	Limit  int `json:"limit,omitempty"`
+	Offset int `json:"offset,omitempty"`
 }
 
 type Provider interface {

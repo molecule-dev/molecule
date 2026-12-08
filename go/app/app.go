@@ -52,6 +52,8 @@ import (
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/core/uploads"
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
+	"github.com/molecule-dev/molecule/go/core/videorooms"
+	"github.com/molecule-dev/molecule/go/core/webhook"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -214,6 +216,9 @@ type Config struct {
 	// Channel is the explicit default, with optional named messaging providers.
 	Channel          channel.Provider
 	ChannelProviders map[string]channel.Provider
+	// VideoRooms and Webhooks supply the room and delivery services for custom routes.
+	VideoRooms videorooms.Provider
+	Webhooks   webhook.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime realtime.Publisher
 	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
@@ -679,6 +684,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	for _, name := range slices.Sorted(maps.Keys(cfg.ChannelProviders)) {
 		if err = channel.SetNamedProvider(registry, name, cfg.ChannelProviders[name]); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.VideoRooms != nil {
+		if err = videorooms.SetProvider(registry, cfg.VideoRooms); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Webhooks != nil {
+		if err = webhook.SetProvider(registry, cfg.Webhooks); err != nil {
 			return nil, err
 		}
 	}

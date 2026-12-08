@@ -13,6 +13,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/videorooms/daily"
 	"github.com/molecule-dev/molecule/go/core/videorooms"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -68,9 +69,17 @@ func TestDailyRoomProtocol(t *testing.T) {
 		}
 	}))
 	defer server.Close()
-	provider, err := daily.New(daily.Config{APIKey: "go-fixture", BaseURL: server.URL + "/v1", Clock: func() time.Time { return now }})
+	backend, err := daily.New(daily.Config{APIKey: "go-fixture", BaseURL: server.URL + "/v1", Clock: func() time.Time { return now }})
 	if err != nil {
 		t.Fatal("could not initialize Daily protocol fixture")
+	}
+	var registry, independent bond.Registry
+	provider := videorooms.NewService(&registry)
+	if _, err := provider.GetRoom(t.Context(), "go-room"); !errors.Is(err, videorooms.ErrProvider) {
+		t.Fatal("missing application room provider was not reported")
+	}
+	if err := videorooms.SetProvider(&registry, backend); err != nil || !videorooms.HasProvider(&registry) || videorooms.HasProvider(&independent) {
+		t.Fatal("room service did not scope its provider to one application")
 	}
 	created, err := provider.CreateRoom(t.Context(), videorooms.CreateOptions{Name: "go-room", ExpiresAt: &expires, MaxParticipants: &capacity, Recording: &recording})
 	if err != nil || created.Privacy != videorooms.Private || created.Name != "go-room" || created.ExpiresAt == nil || !created.ExpiresAt.Equal(expires) ||

@@ -3,6 +3,7 @@ package webhookhttp
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/webhook"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 type localSender struct{ client *http.Client }
@@ -50,22 +52,38 @@ func TestWebhookHTTPRetriesAndHistory(t *testing.T) {
 		w.WriteHeader(204)
 	}))
 	defer stub.Close()
-	provider, err := newProvider(Config{RetryDelay: time.Millisecond, SignatureHeader: "X-Go-Signature", MaxLog: 4}, localSender{stub.Client()})
+	backend, err := newProvider(Config{RetryDelay: time.Millisecond, SignatureHeader: "X-Go-Signature", MaxLog: 4}, localSender{stub.Client()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer provider.Close()
+	defer backend.Close()
 	ctx := t.Context()
+	var registry, independent bond.Registry
+	provider := webhook.NewService(&registry)
+	if _, err := provider.List(ctx); !errors.Is(err, webhook.ErrProvider) {
+		t.Fatal("missing delivery provider was not reported")
+	}
+	if err := webhook.SetProvider(&registry, backend); err != nil || !webhook.HasProvider(&registry) || webhook.HasProvider(&independent) {
+		t.Fatal("webhook provider was not scoped to its application")
+	}
 	if _, err := provider.Register(ctx, stub.URL, []string{"go-invoice"}, webhook.Options{Headers: http.Header{"X-Go-Signature": {"override"}}}); err == nil {
 		t.Fatal("custom header could replace the trusted signature")
 	}
-	retries := 1
 	events := []string{"go-invoice"}
-	reg, err := provider.Register(ctx, stub.URL+"/go-webhook", events, webhook.Options{
-		Secret: "go-test-signing-key", RetryCount: &retries, Headers: http.Header{"X-Go-Fixture": {"test"}},
-	})
+	var options webhook.Options
+	if err := json.Unmarshal([]byte(`{"secret":"go-test-signing-key","retryCount":1,"headers":{"X-Go-Fixture":"test"}}`), &options); err != nil {
+		t.Fatal("existing webhook registration JSON did not decode")
+	}
+	encoded, err := json.Marshal(options)
+	if err != nil || !bytes.Contains(encoded, []byte(`"X-Go-Fixture":"test"`)) {
+		t.Fatal("webhook headers changed their wire shape")
+	}
+	reg, err := provider.Register(ctx, stub.URL+"/go-webhook", events, options)
 	if err != nil || !reg.Active {
 		t.Fatalf("register: %v", err)
+	}
+	if registered, err := provider.List(ctx); err != nil || len(registered) != 1 || registered[0].ID != reg.ID {
+		t.Fatal("scoped registration could not be listed")
 	}
 	events[0], reg.Events[0] = "go-mutation", "go-other-mutation"
 	if none, err := provider.Dispatch(ctx, "go-mutation", nil); err != nil || len(none) != 0 {

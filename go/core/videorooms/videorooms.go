@@ -19,11 +19,11 @@ const (
 )
 
 type CreateOptions struct {
-	Name            string
-	Privacy         Privacy
-	ExpiresAt       *time.Time
-	MaxParticipants *int
-	Recording       *bool
+	Name            string     `json:"name,omitempty"`
+	Privacy         Privacy    `json:"privacy,omitempty"`
+	ExpiresAt       *time.Time `json:"expiresAt,omitempty"`
+	MaxParticipants *int       `json:"maxParticipants,omitempty"`
+	Recording       *bool      `json:"recording,omitempty"`
 }
 
 type Room struct {
@@ -41,9 +41,9 @@ type Created struct {
 }
 
 type TokenOptions struct {
-	IsOwner   bool
-	UserName  string
-	ExpiresAt *time.Time
+	IsOwner   bool       `json:"isOwner,omitempty"`
+	UserName  string     `json:"userName,omitempty"`
+	ExpiresAt *time.Time `json:"expiresAt,omitempty"`
 }
 
 type RecordingStatus string
