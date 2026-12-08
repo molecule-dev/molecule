@@ -17,6 +17,13 @@ from molecule_api.database import Field, PoolStatistics, QueryResult, Values
 from molecule_api.sql_script import migration_body, rewrite_sql_code, sql_code_mask
 
 _PARAMETER = re.compile(r"(?<![\w$])\$([0-9]+)")
+_POSTGRES_CAST = re.compile(
+    r"::\s*(?:[a-z_][\w$]*\.)*[a-z_][\w$]*"
+    r"(?:\s+(?:precision|varying)\b)?(?:\s*\(\s*\d+(?:\s*,\s*\d+)?\s*\))?"
+    r"(?:\s+(?:with|without)\s+time\s+zone\b)?(?:\s*\[\])*",
+    re.IGNORECASE,
+)
+_INDEX_ACCESS = re.compile(r"\s+USING\s+(?:gin|btree|hash|gist)\b", re.IGNORECASE)
 _SQL_IDENTIFIER = r'(?:"(?:[^"]|"")+"|[A-Za-z_][A-Za-z_0-9]*)'
 _CONDITIONAL_COLUMN = re.compile(
     r"\s*(?:(?:--[^\n]*\n|/\*.*?\*/)\s*)*"
@@ -90,9 +97,8 @@ def translate_ddl(sql: str) -> str:
             span,
             flags=re.IGNORECASE,
         )
-        # A plain index on the translated column uses SQLite's default index method.
-        span = re.sub(r"\bUSING\s+GIN\s*(?=\()", "", span, flags=re.IGNORECASE)
-        return re.sub(r"::[a-zA-Z_][\w]*(?:\[\])?", "", span)
+        # SQLite uses its default index method for the translated column.
+        return _POSTGRES_CAST.sub("", _INDEX_ACCESS.sub("", span))
 
     return rewrite_sql_code(sql, rewrite)
 

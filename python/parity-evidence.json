@@ -638,9 +638,14 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-32d49c9f.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
+        "path": "python/evidence/browser-e2e-local-3418802f.json",
+        "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/local-python-suite-3418802f.json",
+        "case": "Complete Python suite with live local infrastructure fixtures",
+        "mode": "local-live"
       }
     ]
   },
@@ -655,7 +660,7 @@
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "SQLite database conformance including pragmas, row counts, rollback, error codes, pool statistics, raw transaction cleanup, trigger-body boundaries, conditional column drops and owner-scoped reconciliation",
+        "case": "SQLite database conformance including pragmas, row counts, rollback, error codes, pool statistics, raw transaction cleanup, trigger-body boundaries, conditional column drops and owner-scoped reconciliation, PostgreSQL cast syntax and index access methods",
         "mode": "local-live"
       },
       {
@@ -674,9 +679,14 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-32d49c9f.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
+        "path": "python/evidence/browser-e2e-local-3418802f.json",
+        "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/local-python-suite-3418802f.json",
+        "case": "Complete Python suite with live local infrastructure fixtures",
+        "mode": "local-live"
       }
     ]
   },
@@ -1696,8 +1706,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-32d49c9f.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
+        "path": "python/evidence/browser-e2e-local-3418802f.json",
+        "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
         "mode": "browser-e2e"
       }
     ]
@@ -1768,8 +1778,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-32d49c9f.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
+        "path": "python/evidence/browser-e2e-local-3418802f.json",
+        "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
         "mode": "browser-e2e"
       }
     ]
@@ -1796,8 +1806,8 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/browser-e2e-local-32d49c9f.json",
-        "case": "Live local Chromium with the exact 516-package CLI and Python request analytics shutdown fix",
+        "path": "python/evidence/browser-e2e-local-3418802f.json",
+        "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
         "mode": "browser-e2e"
       }
     ]

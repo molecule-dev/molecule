@@ -83,6 +83,48 @@ async def test_sqlite_migration_preserves_trigger_statements_and_conditional_dro
         await pool.close()
 
 
+async def test_sqlite_migration_translates_pg_casts_and_index_methods():
+    pool = SQLitePool(":memory:")
+    await pool.open()
+    try:
+        await pool.migrate(
+            [
+                """
+                CREATE TABLE fixtures (
+                    amount NUMERIC DEFAULT 1.25::numeric(5, 2),
+                    tags JSON DEFAULT '[]'::pg_catalog.jsonb[],
+                    stamp TEXT DEFAULT '2026-01-01'::timestamp without time zone,
+                    literal TEXT DEFAULT 'value::double precision USING hash'
+                );
+                CREATE INDEX by_amount ON fixtures USING btree (amount);
+                CREATE INDEX by_stamp ON fixtures USING hash (stamp);
+                CREATE INDEX by_tags ON fixtures USING gin (tags);
+                CREATE INDEX by_literal ON fixtures USING gist (literal);
+                INSERT INTO fixtures DEFAULT VALUES;
+                """
+            ]
+        )
+        assert (await pool.query("SELECT * FROM fixtures")).rows == [
+            {
+                "amount": 1.25,
+                "tags": "[]",
+                "stamp": "2026-01-01",
+                "literal": "value::double precision USING hash",
+            }
+        ]
+        indexes = await pool.query(
+            "SELECT name FROM sqlite_master WHERE type = 'index'"
+        )
+        assert {row["name"] for row in indexes.rows} == {
+            "by_amount",
+            "by_stamp",
+            "by_tags",
+            "by_literal",
+        }
+    finally:
+        await pool.close()
+
+
 async def test_sqlite_reconciles_only_columns_declared_by_the_table_owner(tmp_path):
     pool = SQLitePool(str(tmp_path / "ownership.sqlite"))
     owner = tmp_path / "01.sql"

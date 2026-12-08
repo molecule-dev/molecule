@@ -31,6 +31,17 @@ BROWSER_CHECKS = {
     "database-swap",
 }
 BROWSER_SERVICES = {"redis", "meilisearch", "chroma"}
+LOCAL_SUITE_SERVICES = BROWSER_SERVICES | {
+    "sqlite",
+    "postgresql",
+    "pgvector",
+    "memcached",
+    "typesense",
+    "elasticsearch",
+    "rabbitmq",
+    "sqs-emulator",
+    "docker",
+}
 RESOURCE_SCHEMAS = {
     "ai-conversation": ["conversations"],
     "activity-feed": ["activity-feeds"],
@@ -266,6 +277,36 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             f"Live verification requires a JSON receipt in python/evidence: {relative}"
         )
     receipt = load_json(path)
+    if "suite" in receipt:
+        counts = receipt.get("tests")
+        services = receipt.get("services")
+        if (
+            set(receipt)
+            != {
+                "schemaVersion",
+                "mode",
+                "backendRevision",
+                "suite",
+                "tests",
+                "services",
+            }
+            or receipt["schemaVersion"] != 1
+            or receipt["mode"] != mode
+            or mode != "local-live"
+            or receipt["suite"] != "python/tests"
+            or not re.fullmatch(r"[0-9a-f]{40}", receipt["backendRevision"])
+            or not isinstance(counts, dict)
+            or set(counts) != {"passed", "skipped", "failed"}
+            or any(type(count) is not int or count < 0 for count in counts.values())
+            or counts["passed"] == 0
+            or counts["failed"] != 0
+            or not isinstance(services, list)
+            or any(not isinstance(service, str) for service in services)
+            or len(services) != len(LOCAL_SUITE_SERVICES)
+            or set(services) != LOCAL_SUITE_SERVICES
+        ):
+            raise ValueError(f"Invalid local suite verification data: {relative}")
+        return
     test, _, case = receipt.get("test", "").partition("::")
     test_path = (ROOT / test).resolve()
     operations = receipt.get("operations")
