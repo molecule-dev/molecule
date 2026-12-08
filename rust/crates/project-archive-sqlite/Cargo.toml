@@ -1,0 +1,18 @@
+[package]
+name = "molecule-api-project-archive-external-state-sqlite"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+hex.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+percent-encoding.workspace = true
+rusqlite = { version = "=0.32.1", features = ["bundled", "hooks"] }
+tempfile = "=3.27.0"
+tokio.workspace = true
+
+[lints]
+workspace = true

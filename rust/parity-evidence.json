@@ -5330,6 +5330,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-project-archive-external-state-sqlite": {
+    "checks": [
+      {
+        "case": "sqlite_external_state_round_trips_wal_schema_data_and_sequence",
+        "mode": "local-live",
+        "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs"
+      },
+      {
+        "case": "sqlite_external_state_fails_whole_capture_and_stages_every_database_before_restore",
+        "mode": "local-live",
+        "path": "rust/crates/project-archive-sqlite/tests/sqlite_state_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/project-archive-sqlite/src/lib.rs",
+      "rust/crates/project-archive-sqlite/src/dump.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-push-capture": {
     "checks": [
       {
