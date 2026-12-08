@@ -10904,6 +10904,11 @@
           "path": "python/evidence/browser-e2e-local-29af1217.json",
           "case": "Local Chromium UI and six generated Playwright tests on the exact 639140ff backend and 29af1217 CLI pair",
           "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-29af1217.json",
+          "case": "Checksum-verified GitHub Actions Chromium UI and six scaffold Playwright tests on the exact 639140ff backend and 29af1217 CLI pair",
+          "mode": "browser-e2e"
         }
       ],
       "implementation": [
