@@ -172,6 +172,10 @@ func (s *Service) Count(ctx context.Context, owner string, options Options) (int
 	if !uuid.Valid(owner) {
 		return 0, ErrNotFound
 	}
+	return s.count(ctx, owner, options)
+}
+
+func (s *Service) count(ctx context.Context, owner string, options Options) (int64, error) {
 	return s.store.Count(ctx, table, filter(owner, options))
 }
 
@@ -179,6 +183,10 @@ func (s *Service) List(ctx context.Context, owner string, options Options) (Page
 	if !uuid.Valid(owner) {
 		return Page{}, ErrNotFound
 	}
+	return s.list(ctx, owner, options)
+}
+
+func (s *Service) list(ctx context.Context, owner string, options Options) (Page, error) {
 	limit, offset := options.Limit, max(0, options.Offset)
 	if limit == 0 {
 		limit = 20
@@ -207,9 +215,16 @@ func (s *Service) List(ctx context.Context, owner string, options Options) (Page
 }
 
 func (s *Service) Restore(ctx context.Context, owner, id string) (TrashedItem, error) {
+	if !uuid.Valid(owner) || !uuid.Valid(id) {
+		return TrashedItem{}, ErrNotFound
+	}
+	return s.restore(ctx, owner, scope(owner, id))
+}
+
+func (s *Service) restore(ctx context.Context, actor string, where []database.Condition) (TrashedItem, error) {
 	var result TrashedItem
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		item, err := read(ctx, tx, owner, id)
+		item, err := first(ctx, tx, where)
 		if err != nil {
 			return err
 		}
@@ -221,7 +236,7 @@ func (s *Service) Restore(ctx context.Context, owner, id string) (TrashedItem, e
 			return ErrNoRestore
 		}
 		now := s.clock().UTC()
-		claimed, err := tx.UpdateMany(ctx, table, active(scope(owner, id)), database.Record{"restoredAt": now, "restoredBy": owner})
+		claimed, err := tx.UpdateMany(ctx, table, active(append([]database.Condition(nil), where...)), database.Record{"restoredAt": now, "restoredBy": actor})
 		if err != nil {
 			return err
 		}
@@ -231,7 +246,7 @@ func (s *Service) Restore(ctx context.Context, owner, id string) (TrashedItem, e
 		if err = restoreParent(ctx, tx, item, callback); err != nil {
 			return err
 		}
-		result, err = read(ctx, tx, owner, id)
+		result, err = first(ctx, tx, where)
 		return err
 	})
 	if err != nil {
@@ -256,9 +271,13 @@ func (s *Service) Purge(ctx context.Context, owner, id string) (TrashedItem, err
 	if !uuid.Valid(owner) || !uuid.Valid(id) {
 		return TrashedItem{}, ErrNotFound
 	}
+	return s.purge(ctx, scope(owner, id))
+}
+
+func (s *Service) purge(ctx context.Context, where []database.Condition) (TrashedItem, error) {
 	var result TrashedItem
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		condition := append(scope(owner, id), database.Condition{Field: "purgedAt", Operator: database.IsNull})
+		condition := append(append([]database.Condition(nil), where...), database.Condition{Field: "purgedAt", Operator: database.IsNull})
 		updated, err := tx.UpdateMany(ctx, table, condition, database.Record{"purgedAt": s.clock().UTC()})
 		if err != nil {
 			return err
@@ -266,7 +285,7 @@ func (s *Service) Purge(ctx context.Context, owner, id string) (TrashedItem, err
 		if updated.Affected != 1 {
 			return ErrNotFound
 		}
-		result, err = read(ctx, tx, owner, id)
+		result, err = first(ctx, tx, where)
 		return err
 	})
 	if err != nil {
@@ -334,11 +353,18 @@ func first(ctx context.Context, store database.DataStore, where []database.Condi
 }
 
 func scope(owner, id string) []database.Condition {
-	return []database.Condition{{Field: "userId", Operator: database.Equal, Value: owner}, {Field: "id", Operator: database.Equal, Value: id}}
+	where := []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}
+	if owner != "" {
+		where = append(where, database.Condition{Field: "userId", Operator: database.Equal, Value: owner})
+	}
+	return where
 }
 
 func filter(owner string, options Options) []database.Condition {
-	where := []database.Condition{{Field: "userId", Operator: database.Equal, Value: owner}}
+	where := make([]database.Condition, 0, 4)
+	if owner != "" {
+		where = append(where, database.Condition{Field: "userId", Operator: database.Equal, Value: owner})
+	}
 	if options.ResourceType != "" {
 		where = append(where, database.Condition{Field: "resourceType", Operator: database.Equal, Value: options.ResourceType})
 	}

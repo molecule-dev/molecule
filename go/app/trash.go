@@ -60,28 +60,35 @@ func trashOptions(r *http.Request) trash.Options {
 }
 
 func (h handlers) listTrash(w http.ResponseWriter, r *http.Request, viewer identity) {
-	items, err := h.trash.List(r.Context(), viewer.UserID, trashOptions(r))
+	items, err := h.trash.ForActor(viewer.UserID, h.trashAdmin).List(r.Context(), trashRequestedUser(r), trashOptions(r))
 	trashResponse(w, 200, items, err, "listFailed", "Failed to list trashed items")
 }
 
 func (h handlers) countTrash(w http.ResponseWriter, r *http.Request, viewer identity) {
-	total, err := h.trash.Count(r.Context(), viewer.UserID, trashOptions(r))
+	total, err := h.trash.ForActor(viewer.UserID, h.trashAdmin).Count(r.Context(), trashRequestedUser(r), trashOptions(r))
 	trashResponse(w, 200, map[string]int64{"total": total}, err, "countFailed", "Failed to count trashed items")
 }
 
 func (h handlers) readTrash(w http.ResponseWriter, r *http.Request, viewer identity) {
-	item, err := h.trash.Read(r.Context(), viewer.UserID, chi.URLParam(r, "trashId"))
+	item, err := h.trash.ForActor(viewer.UserID, h.trashAdmin).Read(r.Context(), chi.URLParam(r, "trashId"))
 	trashResponse(w, 200, item, err, "readFailed", "Failed to read trashed item")
 }
 
 func (h handlers) restoreTrash(w http.ResponseWriter, r *http.Request, viewer identity) {
-	item, err := h.trash.Restore(r.Context(), viewer.UserID, chi.URLParam(r, "trashId"))
+	item, err := h.trash.ForActor(viewer.UserID, h.trashAdmin).Restore(r.Context(), chi.URLParam(r, "trashId"))
 	trashResponse(w, 200, item, err, "restoreFailed", "Failed to restore trashed item")
 }
 
 func (h handlers) purgeTrash(w http.ResponseWriter, r *http.Request, viewer identity) {
-	item, err := h.trash.Purge(r.Context(), viewer.UserID, chi.URLParam(r, "trashId"))
+	item, err := h.trash.ForActor(viewer.UserID, h.trashAdmin).Purge(r.Context(), chi.URLParam(r, "trashId"))
 	trashResponse(w, 200, item, err, "purgeFailed", "Failed to purge trashed item")
+}
+
+func trashRequestedUser(r *http.Request) string {
+	if users := r.URL.Query()["userId"]; len(users) == 1 {
+		return users[0]
+	}
+	return ""
 }
 
 func trashResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {

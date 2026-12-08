@@ -13,7 +13,9 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -65,7 +67,12 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 		}
 		return err
 	}}
+	if runtime, err := New(t.Context(), Config{Database: pool, TrashAdmin: true, Resources: []Resource{ResourceUser, ResourceTrash}}); runtime != nil || err == nil {
+		t.Fatal("trash administration initialized without its permissions provider")
+	}
+	access := custom.New(custom.Config{})
 	f := newResourceFixture(t, Config{Database: pool, Clock: clock, TrashOwners: owners, TrashRestore: callbacks,
+		Permissions: access, TrashAdmin: true,
 		Resources: []Resource{ResourceUser, ResourceVersionHistory, ResourceTrash}})
 	if _, err := pool.Exec(t.Context(), `CREATE TABLE "go_trash_parents" ("id" TEXT PRIMARY KEY, "userId" UUID, "snapshot" TEXT)`); err != nil {
 		t.Fatal("could not create restore fixture table")
@@ -230,4 +237,29 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("parent cleanup left an active snapshot")
 	}
 	f.call(200, "GET", entries+"/"+untimed.ID, owner, "")
+	adminCase := create(parentPath+"go-trash-admin-action", `{"snapshot":{"go-action":"restore"}}`)
+	role, err := access.CreateRole(t.Context(), permissions.CreateRole{Name: "go-trash-admin",
+		Permissions: []permissions.Permission{{Action: trash.PermissionAction, Resource: trash.PermissionResource}}})
+	if err != nil || access.Assign(t.Context(), "user:"+outsiderID, role.Name, "") != nil {
+		t.Fatal("could not assign the explicit trash administration grant")
+	}
+	count(outsider, "", `{"total":2}`)
+	count(outsider, "?userId="+ownerID, `{"total":2}`)
+	count(outsider, "?userId="+outsiderID, `{"total":0}`)
+	if _, err := service.ForActor(outsiderID, nil).Read(t.Context(), adminCase.ID); !errors.Is(err, trash.ErrNotFound) {
+		t.Fatal("owner-only access inherited a grant from another app context")
+	}
+	adminPath := entries + "/" + adminCase.ID
+	f.call(200, "GET", adminPath, outsider, "")
+	adminRestore := read(f.call(200, "POST", adminPath+"/restore", outsider, "").Body.Bytes())
+	if adminRestore.UserID == nil || *adminRestore.UserID != ownerID || adminRestore.RestoredBy == nil || *adminRestore.RestoredBy != outsiderID {
+		t.Fatal("admin restore mixed the snapshot owner with the recorded actor")
+	}
+	if purged := read(f.call(200, "POST", adminPath+"/purge", outsider, "").Body.Bytes()); purged.PurgedAt == nil {
+		t.Fatal("authorized admin purge did not retain the audit row")
+	}
+	if err := access.Revoke(t.Context(), "user:"+outsiderID, role.Name, ""); err != nil {
+		t.Fatal("could not revoke the fixture grant")
+	}
+	f.call(404, "GET", adminPath, outsider, "")
 }

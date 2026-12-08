@@ -199,6 +199,8 @@ type Config struct {
 	// TrashOwners authorizes snapshot creation and TrashRestore restores each registered type.
 	TrashOwners  map[string]trash.OwnerResolver
 	TrashRestore map[string]trash.RestoreCallback
+	// TrashAdmin enables cross-owner inspection, restoration, and purge for authorized staff.
+	TrashAdmin bool
 	// CartPricing supplies authoritative item prices when the built-in product catalog is absent.
 	CartPricing cart.PriceResolver
 	// CartCurrency defaults to USD for the built-in product catalog.
@@ -270,6 +272,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.BillingTiers != nil && !resources[ResourcePayment] {
 		return nil, fmt.Errorf("app: billing tiers require the payment resource")
+	}
+	if cfg.TrashAdmin && (!resources[ResourceTrash] || cfg.Permissions == nil) {
+		return nil, fmt.Errorf("app: trash administration requires the trash resource and a permissions provider")
 	}
 	registry := new(bond.Registry)
 	for _, category := range cfg.RequiredSingletons {
@@ -830,6 +835,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceTrash] {
 		h.trash = trash.New(transactionalStore, cfg.TrashOwners, cfg.TrashRestore, clock)
+		if cfg.TrashAdmin {
+			h.trashAdmin = cfg.Permissions
+		}
 		if err := bond.Register(registry, trash.Category, h.trash); err != nil {
 			return nil, err
 		}
@@ -1024,6 +1032,7 @@ type handlers struct {
 	forumPath               string
 	versions                *versionhistory.Service
 	trash                   *trash.Service
+	trashAdmin              permissions.Provider
 	reset                   resetEmail
 	apiKeys                 *apikey.Service
 	deviceTokens            *deviceauthtoken.Service
