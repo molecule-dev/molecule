@@ -4474,6 +4474,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-code-sandbox-flyio"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-comment"
 version = "0.1.0"
 dependencies = [
@@ -4611,8 +4627,16 @@ dependencies = [
 name = "molecule-api-database-pglite"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "flate2",
+ "hex",
  "molecule-api",
  "molecule-api-sqlx",
+ "percent-encoding",
+ "rustix",
+ "serde_json",
+ "sha2 0.10.9",
+ "tar",
  "tempfile",
  "tokio",
 ]

@@ -37,6 +37,8 @@ async fn pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent
     let pool = Pglite::open(options(), FailureReporter::default())
         .await
         .unwrap();
+    let overlapping = Pglite::open(options(), FailureReporter::default()).await;
+    assert_eq!(overlapping.err().unwrap().kind(), ErrorKind::Connection);
     pool.query(
         "CREATE TABLE rust_pglite_parent (id BIGINT PRIMARY KEY)",
         &[],
@@ -88,8 +90,6 @@ async fn pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent
     assert_eq!(duplicate.kind(), ErrorKind::UniqueViolation);
     assert_eq!(duplicate.code(), Some("23505"));
     pool.close().await;
-    drop(pool);
-
     let reopened = Pglite::open(options(), FailureReporter::default())
         .await
         .unwrap();

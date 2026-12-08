@@ -11,6 +11,10 @@ try {
   process.stdin.resume()
   await new Promise((resolve) => process.stdin.once('end', resolve))
 } finally {
+  // The socket adapter clears its transaction when each connection detaches.
+  while (server.getStats().activeConnections > 0) {
+    await new Promise((resolve) => setTimeout(resolve, 10))
+  }
   await server.stop()
   await db.close()
 }

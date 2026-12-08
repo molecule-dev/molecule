@@ -2503,6 +2503,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-code-sandbox-flyio": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/code-sandbox-flyio/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/code-sandbox-flyio/tests/fly_inventory_contract.rs",
+        "case": "fly_sandbox_inventory_matches_owned_apps_and_maps_native_machine_state"
+      },
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/code-sandbox-flyio/tests/fly_inventory_contract.rs",
+        "case": "fly_sandbox_inventory_refuses_truncated_app_listings_before_inspection"
+      }
+    ]
+  },
   "@molecule/api-compliance": {
     "checks": [
       {
@@ -7309,6 +7327,25 @@
       "rust/crates/project-archive-process/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-project-archive-external-state-pglite": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/database-pglite/src/archive.rs",
+      "rust/crates/database-pglite/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
+        "case": "pglite_archive_records_volatile_state_and_refuses_missing_folders"
+      },
+      {
+        "mode": "local-live",
+        "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
+        "case": "pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine"
+      }
+    ]
   },
   "@molecule/api-project-archive-external-state-postgresql": {
     "checks": [

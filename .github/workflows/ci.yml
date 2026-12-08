@@ -569,6 +569,7 @@ jobs:
           export MOLECULE_TEST_PGLITE_NODE="$(command -v node)"
           export MOLECULE_TEST_PGLITE_ENGINE="$pglite_fixture"
           cargo +stable test -p molecule-api-database-pglite --locked --test pglite_contract pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows -- --exact --ignored
+          cargo +stable test -p molecule-api-database-pglite --locked --test pglite_archive_contract pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine -- --exact --ignored
       - name: Run PostgreSQL resource contracts
         working-directory: rust
         env:
