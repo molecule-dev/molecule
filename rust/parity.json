@@ -9490,6 +9490,14 @@
           "case": "postgres_payment_methods_keep_account_ownership_and_default_selection_atomic",
           "mode": "local-live",
           "path": "rust/crates/payment-method/tests/payment_method_contract.rs"
+        },
+        {
+          "case": "All four standalone and React scaffold cases checked signed-in saved-method listing, anonymous rejection, unknown card 404 and unconfigured setup on SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47976797657/job/147176045854",
+          "runtimeCommit": "83dd77e69beeb02c4f51a52003c8bf707458ad8d",
+          "url": "https://github.com/molecule-dev/mlcl/blob/9daf6e8306b0057d9ad7288dfd120da04db94a16/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-payment-method-live.json"
         }
       ],
       "implementation": [
