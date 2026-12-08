@@ -1,0 +1,243 @@
+use std::{fs, io, num::NonZeroU64, path::PathBuf, sync::Arc, time::Duration};
+
+use molecule_api::{
+    bond::Registry,
+    encryption::ENCRYPTION,
+    secrets::SecretValue,
+    uploads::{FileStream, Upload, UploadError, UploadProvider},
+};
+use molecule_api_encryption_aes::{Aes, Config as AesConfig};
+use molecule_api_uploads_encrypted::{Config, Encrypted, EncryptedId, encode_id, parse_id};
+use molecule_api_uploads_filesystem::Filesystem;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio_util::sync::CancellationToken;
+use uuid::Uuid;
+
+#[tokio::test]
+async fn encrypted_uploads_stream_through_aes_and_validate_context_and_tampering() {
+    let scratch = Temp::new();
+    let registry = Arc::new(Registry::default());
+    let disk = Arc::new(
+        Filesystem::open(scratch.0.join("rust-disk"), limit())
+            .await
+            .unwrap(),
+    );
+    let encryption = Encrypted::new(
+        disk.clone(),
+        &registry,
+        Config {
+            context: Some(Arc::new(|metadata| {
+                format!("{}:{}", metadata.fieldname, metadata.filename)
+            })),
+            chunk_bytes: Some(4096),
+            ..Config::default()
+        },
+    );
+    assert_eq!(
+        encryption
+            .upload(upload(Box::pin(&b"rust sample"[..])))
+            .await
+            .unwrap_err(),
+        UploadError::EncryptionUnavailable
+    );
+    registry.bond(
+        ENCRYPTION,
+        Arc::new(Aes::new(AesConfig::new(fixture_key())).unwrap()),
+    );
+    let phrase = b"rust fixture secret-free media ";
+    let original = phrase.repeat(1500);
+    let object = encryption
+        .upload(upload(Box::pin(io::Cursor::new(original.clone()))))
+        .await
+        .unwrap();
+    let decoded = parse_id(&object.id).unwrap();
+    assert_eq!(decoded.context, "rust-upload:rust-fixture.txt");
+    assert!(object.uploaded);
+    assert_eq!(object.filename, "rust-fixture.txt");
+    assert!(object.size > original.len() as u64);
+    let path = disk.upload_path().join(&decoded.inner_id);
+    let ciphertext = fs::read(&path).unwrap();
+    assert!(
+        !ciphertext
+            .windows(phrase.len())
+            .any(|sample| sample == phrase)
+    );
+    assert_eq!(ciphertext.len() as u64, object.size);
+    assert_eq!(
+        encryption.head_exists(&object.id).await.unwrap(),
+        Some(true)
+    );
+    assert!(matches!(
+        encryption
+            .get_file_for(&object.id, Some("rust-different"))
+            .await,
+        Err(UploadError::EncryptionContextMismatch)
+    ));
+    let read = encryption
+        .get_file_for(&object.id, Some(&decoded.context))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(extract(read).await.unwrap(), original);
+
+    let forged = encode_id("rust-forged", &decoded.inner_id).unwrap();
+    let mut plaintext = encryption.get_file(&forged).await.unwrap().unwrap();
+    let mut buffer = [0u8; 32];
+    assert_eq!(
+        plaintext.read(&mut buffer).await.unwrap_err().kind(),
+        io::ErrorKind::InvalidData
+    );
+    let mut modified = ciphertext.clone();
+    modified[70] ^= 0x40;
+    fs::write(&path, modified).unwrap();
+    assert_eq!(
+        extract(encryption.get_file(&object.id).await.unwrap().unwrap())
+            .await
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidData
+    );
+    fs::write(&path, &ciphertext[..ciphertext.len() - 5]).unwrap();
+    assert_eq!(
+        extract(encryption.get_file(&object.id).await.unwrap().unwrap())
+            .await
+            .unwrap_err()
+            .kind(),
+        io::ErrorKind::InvalidData
+    );
+    encryption.delete_file(&object.id).await.unwrap();
+    assert!(encryption.get_file(&object.id).await.unwrap().is_none());
+
+    let legacy = disk
+        .upload(upload(Box::pin(&b"rust legacy plaintext"[..])))
+        .await
+        .unwrap();
+    let data = encryption
+        .get_file_for(&legacy.id, Some("any legacy context"))
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(extract(data).await.unwrap(), b"rust legacy plaintext");
+    encryption.delete_file(&legacy.id).await.unwrap();
+    assert!(encryption.get_file(&legacy.id).await.unwrap().is_none());
+}
+
+#[tokio::test]
+async fn encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertext() {
+    let scratch = Temp::new();
+    let registry = Arc::new(Registry::default());
+    let root = scratch.0.join("rust-disk");
+    let disk = Arc::new(Filesystem::open(&root, limit()).await.unwrap());
+    let cipher = Arc::new(Aes::new(AesConfig::new(fixture_key())).unwrap());
+    let field_only = Arc::new(Aes::webcrypto(fixture_key(), None, Vec::new()).unwrap());
+    let wrong = Encrypted::new(
+        disk.clone(),
+        &registry,
+        Config {
+            encryption: Some(field_only),
+            ..Config::default()
+        },
+    );
+    assert_eq!(
+        wrong
+            .upload(upload(Box::pin(&b"rust fixture"[..])))
+            .await
+            .unwrap_err(),
+        UploadError::EncryptionUnavailable
+    );
+    let wrong_context = Encrypted::new(
+        disk.clone(),
+        &registry,
+        Config {
+            context: Some(Arc::new(|_| String::new())),
+            encryption: Some(cipher.clone()),
+            ..Config::default()
+        },
+    );
+    assert_eq!(
+        wrong_context
+            .upload(upload(Box::pin(&b"rust fixture"[..])))
+            .await
+            .unwrap_err(),
+        UploadError::InvalidEncryptionContext
+    );
+
+    let encrypted = Arc::new(Encrypted::new(
+        disk,
+        &registry,
+        Config {
+            encryption: Some(cipher),
+            chunk_bytes: Some(4096),
+            ..Config::default()
+        },
+    ));
+    let (mut source, reader) = tokio::io::duplex(4096);
+    let input = upload(Box::pin(reader));
+    let cancel = input.cancel.clone();
+    let task = {
+        let encrypted = encrypted.clone();
+        tokio::spawn(async move { encrypted.upload(input).await })
+    };
+    source.write_all(&[b'r'; 4096]).await.unwrap();
+    cancel.cancel();
+    let outcome = tokio::time::timeout(Duration::from_secs(2), task)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(outcome.unwrap_err(), UploadError::Aborted);
+    assert_eq!(fs::read_dir(root).unwrap().count(), 1);
+
+    let fixture = EncryptedId {
+        context: "rust".into(),
+        inner_id: "rust.file".into(),
+    };
+    assert_eq!(
+        encode_id(&fixture.context, &fixture.inner_id).as_deref(),
+        Some("enc1.cnVzdA.rust.file")
+    );
+    assert_eq!(parse_id("enc1.cnVzdA.rust.file"), Some(fixture));
+    assert!(parse_id("enc1.!.rust").is_none());
+    assert!(parse_id("enc1.cnVzdA.").is_none());
+}
+
+fn upload(stream: FileStream) -> Upload {
+    Upload {
+        stream,
+        fieldname: "rust-upload".into(),
+        filename: Some("rust-fixture.txt".into()),
+        encoding: "7bit".into(),
+        mime_type: "text/plain".into(),
+        allow_active_types: false,
+        cancel: CancellationToken::new(),
+    }
+}
+
+fn fixture_key() -> SecretValue {
+    SecretValue::new("01".repeat(32))
+}
+
+async fn extract(mut stream: FileStream) -> io::Result<Vec<u8>> {
+    let mut bytes = Vec::new();
+    stream.read_to_end(&mut bytes).await?;
+    Ok(bytes)
+}
+
+fn limit() -> NonZeroU64 {
+    NonZeroU64::new(1024 * 1024).unwrap()
+}
+
+struct Temp(PathBuf);
+
+impl Temp {
+    fn new() -> Self {
+        let path = std::env::temp_dir().join(format!("rust-encrypted-upload-{}", Uuid::new_v4()));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+}
+
+impl Drop for Temp {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}

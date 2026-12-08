@@ -1,0 +1,21 @@
+[package]
+name = "molecule-api-uploads-encrypted"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+tokio.workspace = true
+tokio-util.workspace = true
+
+[dev-dependencies]
+molecule-api-encryption-aes = { package = "molecule-encryption-aes", path = "../encryption-aes", version = "=0.1.0" }
+molecule-api-uploads-filesystem = { path = "../uploads-filesystem", version = "=0.1.0" }
+uuid.workspace = true
+
+[lints]
+workspace = true

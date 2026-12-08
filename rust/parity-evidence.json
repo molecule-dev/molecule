@@ -7421,6 +7421,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-uploads-encrypted": {
+    "checks": [
+      {
+        "case": "encrypted_uploads_stream_through_aes_and_validate_context_and_tampering",
+        "mode": "contract",
+        "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"
+      },
+      {
+        "case": "encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertext",
+        "mode": "contract",
+        "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/uploads-encrypted/src/lib.rs",
+      "rust/crates/molecule-api/src/uploads.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-uploads-filesystem": {
     "checks": [
       {

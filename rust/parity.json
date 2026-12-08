@@ -11554,7 +11554,23 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "encrypted_uploads_stream_through_aes_and_validate_context_and_tampering",
+          "mode": "contract",
+          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"
+        },
+        {
+          "case": "encrypted_uploads_refuse_invalid_providers_and_cancel_partial_ciphertext",
+          "mode": "contract",
+          "path": "rust/crates/uploads-encrypted/tests/encrypted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/uploads-encrypted/src/lib.rs",
+        "rust/crates/molecule-api/src/uploads.rs"
+      ]
     },
     "@molecule/api-uploads-filesystem": {
       "group": "bonds",

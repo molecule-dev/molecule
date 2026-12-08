@@ -48,6 +48,9 @@ pub enum UploadError {
     TooLarge,
     Aborted,
     CleanupFailed,
+    EncryptionUnavailable,
+    InvalidEncryptionContext,
+    EncryptionContextMismatch,
     Unavailable,
 }
 
@@ -59,6 +62,9 @@ impl fmt::Display for UploadError {
             Self::TooLarge => "upload exceeds the configured size limit",
             Self::Aborted => "upload aborted",
             Self::CleanupFailed => "upload cleanup failed",
+            Self::EncryptionUnavailable => "stream encryption is unavailable",
+            Self::InvalidEncryptionContext => "invalid upload encryption context",
+            Self::EncryptionContextMismatch => "upload encryption context does not match",
             Self::Unavailable => "upload storage unavailable",
         })
     }
