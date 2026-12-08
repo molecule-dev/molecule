@@ -12709,6 +12709,12 @@
           "mode": "local-live",
           "path": "go/bonds/uploads/encrypted/encrypted_test.go",
           "case": "TestEncryptedMinIOLive"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+          "case": "TestEncryptedMinIOLive",
+          "receipt": "go/evidence/local-live-encrypted-minio-902413f9c2.json"
         }
       ],
       "implementation": [
