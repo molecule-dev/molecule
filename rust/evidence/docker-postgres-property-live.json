@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "6069b7b0a755b6c3b13cb271f27e606acd65c0a1",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47967270341/job/147144264589",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
+          "path": "rust/crates/property/tests/property_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Hosted PostgreSQL verified tenant-scoped drafts and writes, public publication, soft deletion, and transactional child records and unit counts."
+}

@@ -5806,7 +5806,8 @@
       {
         "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
         "mode": "local-live",
-        "path": "rust/crates/property/tests/property_contract.rs"
+        "path": "rust/crates/property/tests/property_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-property-live.json"
       }
     ],
     "implementation": [
