@@ -10176,7 +10176,7 @@
       "source": "packages/api/core/oauth",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -10223,10 +10223,28 @@
           "mode": "vendor-live",
           "path": "go/bonds/oauth/apple/jwks_test.go",
           "case": "TestAppleSigningKeysLive"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/oauth/provider_test.go",
+          "case": "TestOAuthProviderBindingAndOptionalAuthorization"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/oauth_test.go",
+          "case": "TestPostgreSQLOAuthHTTP",
+          "receipt": "go/evidence/local-live-oauth-ba2948beac.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/oauth_test.go",
+          "case": "TestSQLiteOAuthHTTP",
+          "receipt": "go/evidence/local-live-oauth-ba2948beac.json"
         }
       ],
       "implementation": [
-        "go/core/oauth/oauth.go"
+        "go/core/oauth/oauth.go",
+        "go/core/oauth/provider.go"
       ]
     },
     "@molecule/api-oauth-apple": {
@@ -15292,6 +15310,18 @@
           "path": "go/app/oauth_test.go",
           "case": "TestSQLiteOAuthHTTP",
           "receipt": "go/evidence/local-live-device-0e1f658d81.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/oauth_test.go",
+          "case": "TestPostgreSQLOAuthHTTP",
+          "receipt": "go/evidence/local-live-oauth-ba2948beac.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/oauth_test.go",
+          "case": "TestSQLiteOAuthHTTP",
+          "receipt": "go/evidence/local-live-oauth-ba2948beac.json"
         }
       ],
       "implementation": [
