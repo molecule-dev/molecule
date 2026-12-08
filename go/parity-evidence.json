@@ -10026,9 +10026,10 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
-        "case": "TestChromiumLiveScreenshotPNGJPEGEgress"
+        "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+        "receipt": "go/evidence/local-live-native-chromium-929b300073.json"
       }
     ]
   },
@@ -10042,9 +10043,10 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/bonds/pdf/puppeteer/pdf_test.go",
-        "case": "TestChromiumPopplerPDFLive"
+        "case": "TestChromiumPopplerPDFLive",
+        "receipt": "go/evidence/local-live-chromium-pdf-8563b3e060.json"
       }
     ]
   }
