@@ -4122,7 +4122,8 @@
         {
           "case": "sendmail_submits_real_mime_to_isolated_mailpit",
           "mode": "local-live",
-          "path": "rust/crates/email/tests/sendmail_contract.rs"
+          "path": "rust/crates/email/tests/sendmail_contract.rs",
+          "receipt": "rust/evidence/docker-mailpit-sendmail-live.json"
         }
       ],
       "implementation": [
