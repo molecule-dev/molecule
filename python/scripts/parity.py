@@ -316,7 +316,7 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             "schemaVersion", "mode", "backendRevision", "suite", "tests", "services",
         }
         if (
-            set(receipt) not in (fields, fields | {"firstRun", "replay"})
+            set(receipt) - {"excluded"} not in (fields, fields | {"firstRun", "replay"})
             or receipt["schemaVersion"] != 1
             or receipt["mode"] != mode
             or mode != "local-live"
@@ -335,6 +335,25 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             <= LOCAL_SUITE_SERVICES | {"garage-s3", "mysql", "pglite", "wrangler-d1"}
         ):
             raise ValueError(f"Invalid local suite verification data: {relative}")
+        if "excluded" in receipt:
+            excluded = receipt["excluded"]
+            if (
+                not isinstance(excluded, list)
+                or not excluded
+                or any(
+                    not isinstance(entry, dict)
+                    or set(entry) != {"case", "reason"}
+                    or not isinstance(entry["case"], str)
+                    or not re.fullmatch(
+                        r"tests\.[\w.]+\.test_\w+(?:\[[\w.-]+\])?", entry["case"]
+                    )
+                    or not isinstance(entry["reason"], str)
+                    or not entry["reason"].strip()
+                    for entry in excluded
+                )
+                or len({entry["case"] for entry in excluded}) != len(excluded)
+            ):
+                raise ValueError(f"Invalid local suite exclusions: {relative}")
         if "replay" in receipt:
             first_run = receipt["firstRun"]
             replay = receipt["replay"]

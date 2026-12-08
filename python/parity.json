@@ -3586,6 +3586,11 @@
           "mode": "local-live"
         },
         {
+          "path": "python/evidence/local-python-suite-e64203c0.json",
+          "case": "The exact 358-Verified native suite recorded 1,267 passes, 62 skips, and zero failures with local services. The unavailable public Photon demo probe was excluded and its loopback contract remained active.",
+          "mode": "local-live"
+        },
+        {
           "path": "python/evidence/local-python-suite-5c81f9ef.json",
           "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
           "mode": "local-live"
