@@ -1007,14 +1007,14 @@
     ]
   },
   "@molecule/api-i18n-simple": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/simple_i18n.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_i18n.py",
-        "case": "Locale module loading, safe deep merges, plural-first fallback and count interpolation, explicit precision and grouping, independent date/time styles and relative units, and live Node Intl comparisons for English, German, French, Arabic, Japanese, Hindi, and Traditional Chinese",
+        "case": "Original simple i18n provider comparison for catalog deep merges, locale selection, fallback, pluralization, interpolation, existence, direction, and localized number, date, relative time, and list operations. Additional Node Intl cases cover seven languages and native locale-package registration.",
         "mode": "contract"
       }
     ]

@@ -5290,11 +5290,11 @@
       "dependencies": [
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_i18n.py",
-          "case": "Locale module loading, safe deep merges, plural-first fallback and count interpolation, explicit precision and grouping, independent date/time styles and relative units, and live Node Intl comparisons for English, German, French, Arabic, Japanese, Hindi, and Traditional Chinese",
+          "case": "Original simple i18n provider comparison for catalog deep merges, locale selection, fallback, pluralization, interpolation, existence, direction, and localized number, date, relative time, and list operations. Additional Node Intl cases cover seven languages and native locale-package registration.",
           "mode": "contract"
         }
       ],

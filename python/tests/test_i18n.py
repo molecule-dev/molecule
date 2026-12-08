@@ -259,3 +259,150 @@ console.log(JSON.stringify(data));
                 for count in (0, 1, 2, 3, 12, 1.0001, 2.125)
             ],
         ] == expected[language]
+
+
+def test_simple_provider_matches_typescript_catalog_and_formatting():
+    node = which("node")
+    if not node:
+        pytest.skip("Node is required for comparison with the original provider")
+    root = Path(__file__).resolve().parents[2]
+    source = """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { pathToFileURL } from 'node:url';
+        const root = pathToFileURL(process.cwd() + '/');
+        const entries = {
+          '@molecule/api-bond': 'infrastructure/bond',
+          '@molecule/api-i18n': 'core/i18n',
+        };
+        registerHooks({
+          resolve(name, context, next) {
+            if (Object.hasOwn(entries, name)) {
+              return next(new URL('packages/api/' + entries[name] + '/src/index.ts', root).href, context);
+            }
+            if (name.startsWith('.') && name.endsWith('.js') &&
+                context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
+            return next(name, context);
+          },
+        });
+        const { createSimpleI18nProvider } =
+          await import('./packages/api/bonds/i18n/simple/src/provider.ts');
+        const { configs, updates, now } = JSON.parse(readFileSync(0, 'utf8'));
+        Date.now = () => now;
+        const provider = createSimpleI18nProvider('pl', configs);
+        for (const row of updates) provider.addTranslations(...row);
+        provider.addLocale({code: 'de', name: 'German', translations: {title: 'Titel'}});
+        const translation = [
+          provider.t('catalog.cart', {}, {count: 3}),
+          provider.t('catalog.cart', {count: 'two'}, {count: 2, locale: 'en'}),
+          provider.t('catalog.shared'),
+          provider.t('title', {}, {locale: 'de'}),
+          provider.t('catalog.first', {}, {locale: 'missing'}),
+          provider.t('catalog.unknown', {name: 'Ada'}, {defaultValue: 'Hello {{ name }}'}),
+          provider.t('catalog.unknown', {}, {defaultValue: ''}),
+        ];
+        const existence = ['catalog.first', 'catalog.shared', 'catalog.unknown'].map(k => provider.exists(k));
+        const locale = provider.getLocale();
+        let invalidSelection;
+        try {
+          provider.setLocale('x-unregistered');
+          invalidSelection = false;
+        } catch (_error) {
+          invalidSelection = provider.getLocale() === locale;
+        }
+        provider.setLocale('ar');
+        const arabic = [
+          provider.getDirection(),
+          provider.formatNumber(1234.75, {minimumFractionDigits: 2}),
+          provider.formatList(['one', 'two', 'three'], {type: 'disjunction'}),
+        ];
+        provider.setLocale('en');
+        const formatDate = provider.formatDate;
+        const english = [
+          provider.formatNumber(1234.5, {style: 'currency', currency: 'USD', useGrouping: false}),
+          provider.formatNumber(2, {style: 'unit', unit: 'liter'}),
+          provider.formatDate(now, {dateStyle: 'short', timeStyle: 'medium'}),
+          formatDate(now + 86_400_000, {relative: true}),
+          provider.formatRelativeTime(now - 59_800),
+          provider.formatRelativeTime(now + 1_800_000, {unit: 'hours'}),
+          provider.formatList(['one', 'two', 'three'], {type: 'unit'}),
+        ];
+        const languages = provider.getLocales().map(c => [c.code, c.name, c.nativeName ?? null, c.direction ?? 'ltr']);
+        console.log(JSON.stringify({translation, existence, locale, invalidSelection, arabic, english, languages}));
+    """
+    configs = [
+        {"code": "pl", "name": "Polish", "nativeName": "polski"},
+        {"code": "ar", "name": "Arabic", "direction": "rtl"},
+    ]
+    updates = [
+        ["en", {"first": "first", "cart_one": "one", "cart_other": "{{count}} carts"}, "catalog"],
+        ["pl", {"cart_few": "{{count}} koszyki", "cart": "koszyk"}, "catalog"],
+        ["en", {"shared": "shared"}, "catalog"],
+        ["pl", {"existing": "retained"}, "catalog"],
+    ]
+    now = datetime(2026, 12, 8, 14, tzinfo=UTC)
+    run = subprocess.run(
+        [node, "--input-type=module", "-e", source],
+        cwd=root,
+        input=json.dumps({"configs": configs, "updates": updates, "now": now.timestamp() * 1000}),
+        env={"TZ": "UTC"},
+        capture_output=True,
+        text=True,
+        timeout=15,
+        check=True,
+    )
+    provider = SimpleI18n(
+        "pl",
+        [
+            LocaleConfig("pl", "Polish", native_name="polski"),
+            LocaleConfig("ar", "Arabic", "rtl"),
+        ],
+    )
+    for language, translations, namespace in updates:
+        provider.add_translations(language, translations, namespace)
+    provider.add_locale(LocaleConfig("de", "German", translations={"title": "Titel"}))
+    translation = [
+        provider.translate("catalog.cart", count=3),
+        provider.translate("catalog.cart", {"count": "two"}, count=2, locale="en"),
+        provider.translate("catalog.shared"),
+        provider.translate("title", locale="de"),
+        provider.translate("catalog.first", locale="missing"),
+        provider.translate("catalog.unknown", {"name": "Ada"}, default="Hello {{ name }}"),
+        provider.translate("catalog.unknown", default=""),
+    ]
+    existence = [
+        provider.exists(key) for key in ("catalog.first", "catalog.shared", "catalog.unknown")
+    ]
+    locale = provider.get_locale()
+    with pytest.raises(LookupError):
+        provider.set_locale("x-unregistered")
+    invalid_selection = provider.get_locale() == locale
+    provider.set_locale("ar")
+    arabic = [
+        provider.get_direction(),
+        provider.format_number(1234.75, minimum_fraction_digits=2),
+        provider.format_list(["one", "two", "three"], type="disjunction"),
+    ]
+    provider.set_locale("en")
+    english = [
+        provider.format_number(1234.5, style="currency", currency="USD", use_grouping=False),
+        provider.format_number(2, style="unit", unit="liter"),
+        provider.format_date(now, date_style="short", time_style="medium"),
+        provider.format_relative_time(now + timedelta(days=1), now=now),
+        provider.format_relative_time(now - timedelta(seconds=59.8), now=now),
+        provider.format_relative_time(now + timedelta(minutes=30), unit="hours", now=now),
+        provider.format_list(["one", "two", "three"], type="unit"),
+    ]
+    languages = [
+        [item.code, item.name, item.native_name, item.direction]
+        for item in provider.get_locales()
+    ]
+    assert {
+        "translation": translation,
+        "existence": existence,
+        "locale": locale,
+        "invalidSelection": invalid_selection,
+        "arabic": arabic,
+        "english": english,
+        "languages": languages,
+    } == json.loads(run.stdout)
