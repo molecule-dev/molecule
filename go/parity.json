@@ -10892,6 +10892,12 @@
           "mode": "contract",
           "path": "go/bonds/pushnotifications/capture/capture_test.go",
           "case": "TestPushCapturePreservesPrivatePayloadAndDeadEndpoints"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/capture/capture_test.go",
+          "case": "TestCaptureConfiguredVAPIDPublicKeyLive",
+          "receipt": "go/evidence/local-live-capture-vapid-6a3dc22036.json"
         }
       ],
       "implementation": [
@@ -10969,6 +10975,12 @@
           "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
           "case": "TestConfiguredVAPIDKeysSignLocalPush",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestConfiguredVAPIDKeysSignLocalPush",
+          "receipt": "go/evidence/local-live-capture-vapid-6a3dc22036.json"
         }
       ],
       "implementation": [
