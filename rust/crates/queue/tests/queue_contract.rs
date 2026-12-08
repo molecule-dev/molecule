@@ -3,7 +3,7 @@ use std::time::Duration;
 use molecule_api::queue::{
     Attribute, Message, QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
 };
-use molecule_api_queue::{Memory, RabbitMq};
+use molecule_api_queue::{Memory, RabbitMq, RedisQueue};
 use serde_json::json;
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -127,4 +127,81 @@ async fn rabbitmq_live_queue_contract() {
     let url = std::env::var("RABBITMQ_URL").expect("set the isolated RabbitMQ URL");
     let provider = RabbitMq::open(&url).await.unwrap();
     queue_lifecycle(&provider).await;
+}
+
+#[tokio::test]
+#[ignore = "requires isolated Redis in REDIS_URL and unique rust-prefixed namespace"]
+async fn redis_live_queue_contract_and_independent_client_leases() {
+    let url = std::env::var("REDIS_URL").expect("set the scoped Redis URL");
+    let namespace = format!("rust-conformance-{}", Uuid::new_v4().simple());
+    queue_lifecycle(&RedisQueue::open(&url, &namespace).await.unwrap()).await;
+
+    let one = RedisQueue::open(&url, &namespace).await.unwrap();
+    let two = RedisQueue::open(&url, &namespace).await.unwrap();
+    let name = QueueName::new(format!("rust-queue-{}", Uuid::new_v4().simple())).unwrap();
+    let first = one.queue(name.clone()).await.unwrap();
+    let second = two.queue(name.clone()).await.unwrap();
+    let check = tokio::spawn(two_clients(first.clone(), second.clone())).await;
+    one.delete_queue(name.clone()).await.unwrap();
+    assert_eq!(first.size().await, Err(QueueError::Closed));
+    assert_eq!(second.size().await, Err(QueueError::Closed));
+    let recreated = two.queue(name.clone()).await.unwrap();
+    assert_eq!(recreated.size().await.unwrap(), 0);
+    assert_eq!(second.size().await, Err(QueueError::Closed));
+    two.delete_queue(name).await.unwrap();
+    one.close().await.unwrap();
+    two.close().await.unwrap();
+    check.unwrap();
+}
+
+async fn two_clients(
+    one: std::sync::Arc<dyn molecule_api::queue::Queue>,
+    two: std::sync::Arc<dyn molecule_api::queue::Queue>,
+) {
+    let mut original = Message::new(json!("rust-first"));
+    original.deduplication_id = Some("rust-once".to_owned());
+    let mut duplicate = Message::new(json!("rust-duplicate"));
+    duplicate.deduplication_id = original.deduplication_id.clone();
+    let (issued, repeated) = tokio::join!(one.send(original.clone()), two.send(duplicate));
+    assert_eq!(issued.unwrap(), "rust-once");
+    assert_eq!(repeated.unwrap(), "rust-once");
+    assert_eq!(two.size().await.unwrap(), 1);
+    let options = ReceiveOptions {
+        max_messages: 1,
+        visibility_timeout: Some(Duration::from_millis(250)),
+        ..ReceiveOptions::default()
+    };
+    let (first, second) = tokio::join!(one.receive(options), two.receive(options));
+    let mut leased = first.unwrap();
+    leased.extend(second.unwrap());
+    assert_eq!(leased.len(), 1);
+    let delivery = leased.pop().unwrap();
+    assert_eq!(delivery.id, "rust-once");
+    assert_eq!(delivery.receive_count, Some(1));
+    assert!(delivery.sent_at.is_some());
+    assert_eq!(one.size().await.unwrap(), 1);
+    let redelivered = two
+        .receive(ReceiveOptions {
+            wait: Duration::from_secs(3),
+            ..options
+        })
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(redelivered.id, delivery.id);
+    assert_eq!(redelivered.body, delivery.body);
+    assert_eq!(redelivered.receive_count, Some(2));
+    assert_eq!(delivery.ack().await, Err(QueueError::InvalidReceipt));
+    redelivered.reject().await.unwrap();
+    assert_eq!(one.size().await.unwrap(), 0);
+    one.send(original).await.unwrap();
+    let pending = one
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    two.purge().await.unwrap();
+    assert_eq!(pending.ack().await, Err(QueueError::InvalidReceipt));
 }

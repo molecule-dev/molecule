@@ -8231,7 +8231,18 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/queue/src/redis_queue.rs",
+        "rust/crates/queue/src/redis_queue.lua"
+      ]
     },
     "@molecule/api-queue-sqs": {
       "group": "bonds",

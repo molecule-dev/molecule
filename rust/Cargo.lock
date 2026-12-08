@@ -4588,6 +4588,8 @@ version = "0.1.0"
 dependencies = [
  "lapin",
  "molecule-api",
+ "redis",
+ "serde",
  "serde_json",
  "tokio",
  "uuid",

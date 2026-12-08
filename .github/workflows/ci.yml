@@ -550,6 +550,7 @@ jobs:
         run: |
           cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
           cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
+          cargo +stable test -p molecule-api-queue --locked --test queue_contract redis -- --ignored
       - name: Run SMTP and Mailpit contract
         working-directory: rust
         env:
@@ -560,7 +561,7 @@ jobs:
         working-directory: rust
         env:
           RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}/%2f
-        run: cargo +stable test -p molecule-api-queue --locked --test queue_contract -- --ignored
+        run: cargo +stable test -p molecule-api-queue --locked --test queue_contract rabbitmq -- --ignored
       - name: Run live search contracts
         working-directory: rust
         env:

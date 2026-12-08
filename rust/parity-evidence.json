@@ -5100,6 +5100,20 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-queue-redis": {
+    "checks": [
+      {
+        "case": "redis_live_queue_contract_and_independent_client_leases",
+        "mode": "local-live",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/queue/src/redis_queue.rs",
+      "rust/crates/queue/src/redis_queue.lua"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-queue-sqs": {
     "checks": [
       {

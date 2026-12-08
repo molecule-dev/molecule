@@ -4,5 +4,7 @@ mod memory;
 
 pub use memory::Memory;
 mod rabbitmq;
+mod redis_queue;
 
 pub use rabbitmq::RabbitMq;
+pub use redis_queue::RedisQueue;
