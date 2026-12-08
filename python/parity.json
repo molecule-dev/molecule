@@ -36,12 +36,12 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_push_capture.py",
-          "case": "capture and tee mode in the generated app factory, outbound role isolation, unchanged behavior without an endpoint, and shared named and default channel wrapper",
-          "mode": "contract"
+          "case": "Capture and tee across all five outbound roles through the generated app factory and an authenticated local HTTP ingest, disabled behavior without an endpoint, named channel reuse and delivery fallback with an unavailable wrapper",
+          "mode": "stub-server"
         },
         {
           "path": "python/tests/test_activity.py",

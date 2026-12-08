@@ -5338,10 +5338,10 @@
     "checks": [{"path": "python/tests/test_web_push.py", "case": "RFC 8291 AES-128-GCM payload decryption using browser keys, ES256 VAPID claims and key pairing, TTL and urgency and topic headers, ordered batch outcomes and expired endpoints, and public-only default transport", "mode": "stub-server"}]
   },
   "@molecule/api-activity-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/activity_capture.py", "python/src/molecule_api/project.py", "python/src/molecule_api/bonds/capture_channel.py"],
     "checks": [
-      {"path": "python/tests/test_push_capture.py", "case": "capture and tee mode in the generated app factory, outbound role isolation, unchanged behavior without an endpoint, and shared named and default channel wrapper", "mode": "contract"},
+      {"path": "python/tests/test_push_capture.py", "case": "Capture and tee across all five outbound roles through the generated app factory and an authenticated local HTTP ingest, disabled behavior without an endpoint, named channel reuse and delivery fallback with an unavailable wrapper", "mode": "stub-server"},
       {"path": "python/tests/test_activity.py", "case": "configured authenticated HTTP sink and private delivery failures at an isolated receiver", "mode": "stub-server"}
     ]
   },

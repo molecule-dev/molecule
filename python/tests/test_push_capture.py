@@ -1,10 +1,12 @@
 """Verify push capture and application-level outbound provider selection."""
 
+import json
 from datetime import UTC, datetime
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.activity import Activity
 from molecule_api.activity_capture import ActivityCapture, setup_activity_capture
 from molecule_api.bond import BondRegistry
@@ -114,18 +116,48 @@ async def test_push_capture_preserves_delivery_outcomes_and_omits_subscription_c
         )
 
 
-@pytest.mark.parametrize("tee", [False, True])
-async def test_configured_activity_capture_wraps_only_bonded_outbound_roles(
-    monkeypatch, tee
-):
-    calls, events = [], []
+@pytest.fixture
+def activity_ingest(monkeypatch):
+    events = []
+    credential = uuid4().hex
+    monkeypatch.setenv("MOLECULE_VAULT_TOKEN", credential)
+    monkeypatch.setenv("MOLECULE_APP_ID", "activity-fixture")
 
-    class Sink:
-        def __init__(self, *, url=None):
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            event = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            events.append(
+                (
+                    self.path,
+                    self.headers.get("Authorization") == f"Bearer {credential}",
+                    self.headers.get("X-Molecule-App-Id"),
+                    event,
+                )
+            )
+            self.send_response(202)
+            self.end_headers()
+
+        def log_message(self, _format, *args):
             pass
 
-        async def record(self, event):
-            events.append(event)
+    with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
+        worker = Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        worker.start()
+        try:
+            yield f"http://127.0.0.1:{server.server_port}/capture", events
+        finally:
+            server.shutdown()
+            worker.join()
+
+
+@pytest.mark.parametrize("tee", [False, True])
+async def test_configured_activity_capture_wraps_only_bonded_outbound_roles(
+    monkeypatch, tee, activity_ingest
+):
+    url, received = activity_ingest
+    calls = []
 
     class SandboxProvider:
         name = "sandbox"
@@ -181,12 +213,11 @@ async def test_configured_activity_capture_wraps_only_bonded_outbound_roles(
         def list_supported_features(self):
             return {"text": True}
 
-    monkeypatch.setattr("molecule_api.activity_capture.HttpActivity", Sink)
     monkeypatch.delenv("MOLECULE_ACTIVITY_URL", raising=False)
     untouched = BondRegistry()
     setup_activity_capture(untouched)
     assert not Activity(untouched).has_sink()
-    monkeypatch.setenv("MOLECULE_ACTIVITY_URL", "http://127.0.0.1/capture")
+    monkeypatch.setenv("MOLECULE_ACTIVITY_URL", url)
     monkeypatch.setenv("MOLECULE_ACTIVITY_MODE", "tee" if tee else "capture")
     provider = SandboxProvider()
     push = FakePush()
@@ -227,6 +258,41 @@ async def test_configured_activity_capture_wraps_only_bonded_outbound_roles(
     )
     assert calls == (["email", "sms", "webhook", "channel"] if tee else [])
     assert len(push.sent) == int(tee)
+    assert [(path, authorized, app_id) for path, authorized, app_id, _ in received] == [
+        ("/capture", True, "activity-fixture")
+    ] * 5
+    events = [event for _, _, _, event in received]
     event_types = {event["type"] for event in events}
     assert event_types == {"email", "sms", "webhook", "channel", "push"}
     assert {event["status"] for event in events} == ({"sent"} if tee else {"captured"})
+
+
+async def test_activity_capture_delivers_when_an_optional_wrapper_is_unavailable(
+    monkeypatch, activity_ingest, caplog
+):
+    from molecule_api import activity_capture
+
+    url, received = activity_ingest
+    original_import = activity_capture.import_module
+
+    def import_optional(name):
+        if name.endswith(".email_capture"):
+            raise ModuleNotFoundError("fixture capture provider unavailable")
+        return original_import(name)
+
+    class Email:
+        async def send_mail(self, message):
+            return EmailSendResult(message.to, message_id="delivered")
+
+    monkeypatch.setattr(activity_capture, "import_module", import_optional)
+    bonds = BondRegistry()
+    original = Email()
+    bonds.bond("email", original)
+    setup_activity_capture(bonds, url=url, mode="tee")
+    assert bonds.get("email") is original
+    assert not bonds.is_bonded("sms")
+    sent = await Emails(bonds).send_mail(
+        EmailMessage("sender@example.test", ("recipient@example.test",), "Fixture")
+    )
+    assert sent.message_id == "delivered" and not received
+    assert "capture provider unavailable for email" in caplog.text

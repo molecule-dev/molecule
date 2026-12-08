@@ -1,17 +1,14 @@
 """Select capture or tee behavior for an application's outbound providers."""
 
+import logging
 import os
 from dataclasses import dataclass, field
+from importlib import import_module
 from typing import Literal
 
 from molecule_api.activity import Activity, ActivityAware
 from molecule_api.bond import BondRegistry
-from molecule_api.bonds.capture_channel import ChannelCapture
-from molecule_api.bonds.capture_sms import SMSCapture
-from molecule_api.bonds.capture_webhook import WebhookCapture
-from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.http_activity import HttpActivity
-from molecule_api.bonds.push_capture import PushCapture
 from molecule_api.channel import ChannelProvider
 from molecule_api.emails import EmailTransport
 from molecule_api.push_notifications import PushNotificationProvider
@@ -19,6 +16,13 @@ from molecule_api.sms import SMSProvider
 from molecule_api.webhook import WebhookProvider
 
 type ActivityMode = Literal["capture", "tee"]
+_LOG = logging.getLogger(__name__)
+_CAPTURE_BONDS = (
+    ("email", EmailTransport, "email_capture", "EmailCapture"),
+    ("sms", SMSProvider, "capture_sms", "SMSCapture"),
+    ("push-notifications", PushNotificationProvider, "push_capture", "PushCapture"),
+    ("webhook", WebhookProvider, "capture_webhook", "WebhookCapture"),
+)
 
 
 @dataclass(frozen=True)
@@ -44,38 +48,33 @@ def setup_activity_capture(
     activity = Activity(bonds)
     activity.set_sink(HttpActivity(url=url))
 
-    if isinstance(email := bonds.get("email"), EmailTransport) and not isinstance(
-        email, EmailCapture
-    ):
-        bonds.bond("email", EmailCapture(email if tee else None, activity=activity))
-    if isinstance(sms := bonds.get("sms"), SMSProvider) and not isinstance(
-        sms, SMSCapture
-    ):
-        bonds.bond("sms", SMSCapture(sms if tee else None, activity=activity))
-    if isinstance(webhooks := bonds.get("webhook"), WebhookProvider) and not isinstance(
-        webhooks, WebhookCapture
-    ):
-        bonds.bond(
-            "webhook", WebhookCapture(webhooks if tee else None, activity=activity)
-        )
-    if isinstance(
-        push := bonds.get("push-notifications"), PushNotificationProvider
-    ) and not isinstance(push, PushCapture):
-        bonds.bond(
-            "push-notifications", PushCapture(push if tee else None, activity=activity)
-        )
+    for role, protocol, module, name in _CAPTURE_BONDS:
+        provider = bonds.get(role)
+        if isinstance(provider, protocol):
+            capture_type = _capture_type(role, module, name)
+            if capture_type is not None and not isinstance(provider, capture_type):
+                bonds.bond(
+                    role, capture_type(provider if tee else None, activity=activity)
+                )
 
     providers: dict[str | None, object | None] = {None: bonds.get("channel")}
     providers.update(bonds.get_all("channel"))
-    wrapped: dict[int, ChannelCapture] = {}
+    wrapped: dict[int, ChannelProvider] = {}
+    channel_capture = None
     for name, provider in providers.items():
-        if not isinstance(provider, ChannelProvider) or isinstance(
-            provider, ChannelCapture
-        ):
+        if not isinstance(provider, ChannelProvider):
+            continue
+        if channel_capture is None:
+            channel_capture = _capture_type(
+                "channel", "capture_channel", "ChannelCapture"
+            )
+            if channel_capture is None:
+                break
+        if isinstance(provider, channel_capture):
             continue
         capture = wrapped.get(id(provider))
         if capture is None:
-            capture = ChannelCapture(
+            capture = channel_capture(
                 provider if tee else None, activity=activity, name=provider.name
             )
             wrapped[id(provider)] = capture
@@ -92,3 +91,16 @@ def setup_activity_capture(
     for provider in bonds.get_all("channel").values():
         if isinstance(provider, ActivityAware):
             provider.set_default_activity(activity)
+
+
+def _capture_type(role: str, module: str, name: str) -> type | None:
+    try:
+        capture = getattr(import_module(f"molecule_api.bonds.{module}"), name)
+        if isinstance(capture, type):
+            return capture
+    except (ImportError, AttributeError):
+        pass
+    _LOG.warning(
+        "Activity capture provider unavailable for %s. Delivery remains enabled.", role
+    )
+    return None
