@@ -620,6 +620,32 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-document-extraction": {
+    "checks": [
+      {
+        "case": "extraction_validates_field_types_confidence_and_required_fields",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-text/src/extraction.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-email-composer": {
+    "checks": [
+      {
+        "case": "composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_text",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-text/src/composer.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-embeddings": {
     "checks": [
       {
@@ -1108,6 +1134,20 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-speech-molecule": {
+    "checks": [
+      {
+        "case": "hosted_speech_encodes_audio_options_and_preserves_broker_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/hosted-ai/src/lib.rs",
+      "rust/crates/hosted-ai/src/speech.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-ai-speech-openai": {
     "status": "verified",
     "implementation": [
@@ -1259,6 +1299,25 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-translation-llm": {
+    "checks": [
+      {
+        "case": "llm_translation_retries_batches_and_keeps_protected_literals",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/translation_contract.rs"
+      },
+      {
+        "case": "llm_translation_markers_are_literal_and_validated",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/translation_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-text/src/translation.rs",
+      "rust/crates/molecule-api/src/model_translation_languages.json"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-translation-madlad": {
     "checks": [
       {
@@ -1277,6 +1336,26 @@
       "rust/crates/translation-madlad/src/protect.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ai-translation-molecule": {
+    "checks": [
+      {
+        "case": "hosted_translation_preserves_wire_order_and_tracks_accepted_characters",
+        "mode": "stub-server",
+        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+      },
+      {
+        "case": "all 80 shared hosted and LLM translation language codes and English picker names",
+        "mode": "contract",
+        "path": "rust/scripts/sync-ai-models.mjs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/hosted-ai/src/lib.rs",
+      "rust/crates/hosted-ai/src/translation.rs",
+      "rust/crates/molecule-api/src/model_translation_languages.json"
+    ],
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store": {
     "checks": [
@@ -1335,6 +1414,19 @@
     ],
     "implementation": [
       "rust/crates/vector/src/pgvector.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-vector-store-pinecone": {
+    "checks": [
+      {
+        "case": "pinecone_enforces_index_scope_and_normalizes_batch_filter_and_score_contracts",
+        "mode": "stub-server",
+        "path": "rust/crates/vector/tests/pinecone_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/vector/src/pinecone.rs"
     ],
     "status": "partial"
   },
@@ -1577,6 +1669,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-animation-renderer": {
+    "checks": [
+      {
+        "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/animation.rs",
+      "rust/crates/utilities/data/contract.json"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-audio-render": {
     "checks": [
       {
@@ -1588,7 +1699,7 @@
         "case": "audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output",
         "mode": "local-live",
         "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
-        "receipt": "rust/evidence/ffmpeg-audio-render-hosted.json"
+        "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
       }
     ],
     "implementation": [
@@ -1693,6 +1804,54 @@
     ],
     "implementation": [
       "rust/crates/molecule-api/src/bond.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-bonds-default-express": {
+    "checks": [
+      {
+        "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/runtime-defaults/src/lib.rs",
+      "rust/crates/molecule-api/src/server.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-bonds-default-hono": {
+    "checks": [
+      {
+        "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/runtime-defaults/src/lib.rs",
+      "rust/crates/molecule-api/src/server.rs"
     ],
     "status": "partial"
   },
@@ -1844,6 +2003,25 @@
     "implementation": [
       "rust/crates/calendar/src/lib.rs",
       "rust/crates/calendar/src/microsoft.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-canvas-render": {
+    "checks": [
+      {
+        "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/animation.rs",
+      "rust/crates/utilities/data/contract.json"
     ],
     "status": "partial"
   },
@@ -2048,6 +2226,42 @@
     ],
     "implementation": [
       "rust/crates/code-sandbox-e2b/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-compliance": {
+    "checks": [
+      {
+        "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
+        "mode": "contract",
+        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+      },
+      {
+        "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
+        "mode": "contract",
+        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/compliance.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-compliance-gdpr": {
+    "checks": [
+      {
+        "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
+        "mode": "contract",
+        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+      },
+      {
+        "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
+        "mode": "contract",
+        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/compliance-gdpr/src/lib.rs"
     ],
     "status": "partial"
   },
@@ -2612,6 +2826,38 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-drug-database": {
+    "checks": [
+      {
+        "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
+        "mode": "contract",
+        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/drug_database.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-drug-database-rxnorm": {
+    "checks": [
+      {
+        "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
+        "mode": "stub-server",
+        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
+      },
+      {
+        "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+        "mode": "vendor-live",
+        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
+        "receipt": "rust/evidence/rxnorm-public-catalog-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/drug-rxnorm/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-email-templates": {
     "checks": [
       {
@@ -2814,6 +3060,30 @@
       "rust/crates/email/src/sendgrid.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-emails-sendmail": {
+    "checks": [
+      {
+        "case": "sendmail_passes_a_private_mime_message_and_full_envelope",
+        "mode": "contract",
+        "path": "rust/crates/email/tests/sendmail_contract.rs"
+      },
+      {
+        "case": "sendmail_classifies_exit_timeout_and_missing_binary_without_stderr",
+        "mode": "contract",
+        "path": "rust/crates/email/tests/sendmail_contract.rs"
+      },
+      {
+        "case": "sendmail_submits_real_mime_to_isolated_mailpit",
+        "mode": "local-live",
+        "path": "rust/crates/email/tests/sendmail_contract.rs",
+        "receipt": "rust/evidence/docker-mailpit-sendmail-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/email/src/sendmail.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-emails-ses": {
     "checks": [
@@ -3045,6 +3315,43 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-esign": {
+    "checks": [
+      {
+        "case": "hellosign_sends_all_document_forms_and_reads_normalized_states",
+        "mode": "stub-server",
+        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+      },
+      {
+        "case": "hellosign_checks_callback_signatures_and_authoritative_signer_identity",
+        "mode": "stub-server",
+        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/esign.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-esign-hellosign": {
+    "checks": [
+      {
+        "case": "hellosign_sends_all_document_forms_and_reads_normalized_states",
+        "mode": "stub-server",
+        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+      },
+      {
+        "case": "hellosign_checks_callback_signatures_and_authoritative_signer_identity",
+        "mode": "stub-server",
+        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/esign-hellosign/src/lib.rs",
+      "rust/crates/esign-hellosign/src/wire.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-external-auth": {
     "checks": [
       {
@@ -3231,6 +3538,11 @@
         "case": "formula_evaluates_ranges_wildcards_text_and_deterministic_dates",
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      },
+      {
+        "case": "formula_logical_functions_preserve_defaults_arity_and_error_order",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs"
       }
     ],
     "implementation": [
@@ -3359,6 +3671,19 @@
     ],
     "implementation": [
       "rust/crates/geolocation-mapbox/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-geolocation-molecule": {
+    "checks": [
+      {
+        "case": "hosted_geocoding_validates_inputs_and_preserves_service_owned_failure_keys",
+        "mode": "stub-server",
+        "path": "rust/crates/geolocation-open/tests/molecule_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/geolocation-open/src/molecule.rs"
     ],
     "status": "partial"
   },
@@ -3697,6 +4022,44 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-import-export": {
+    "checks": [
+      {
+        "case": "sqlite_import_export_and_limits",
+        "mode": "contract",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      },
+      {
+        "case": "postgres_import_export_and_limits",
+        "mode": "local-live",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/import_export.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-import-export-csv": {
+    "checks": [
+      {
+        "case": "sqlite_import_export_and_limits",
+        "mode": "contract",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      },
+      {
+        "case": "postgres_import_export_and_limits",
+        "mode": "local-live",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/import-export-csv/src/lib.rs",
+      "rust/crates/import-export-csv/src/formats.rs",
+      "rust/crates/import-export-csv/src/query.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-instance-leadership": {
     "checks": [
       {
@@ -3867,6 +4230,37 @@
     ],
     "implementation": [
       "rust/crates/utilities/src/leaderboard.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-link-preview": {
+    "checks": [
+      {
+        "case": "preview_parses_metadata_in_order_and_resolves_only_web_links",
+        "mode": "contract",
+        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
+      },
+      {
+        "case": "preview_follows_a_checked_redirect_caps_bodies_and_caches_successes",
+        "mode": "stub-server",
+        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
+      },
+      {
+        "case": "preview_enforces_network_content_redirect_and_timeout_errors",
+        "mode": "stub-server",
+        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
+      },
+      {
+        "case": "public_resolver_and_literal_policy_deny_nonpublic_addresses",
+        "mode": "contract",
+        "path": "rust/crates/http/src/outbound.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/page-metadata/src/lib.rs",
+      "rust/crates/page-metadata/src/fetch.rs",
+      "rust/crates/page-metadata/src/html.rs",
+      "rust/crates/http/src/outbound.rs"
     ],
     "status": "partial"
   },
@@ -4599,16 +4993,55 @@
     ],
     "status": "partial"
   },
-  "@molecule/api-middleware-analytics": {
+  "@molecule/api-logger-console": {
     "checks": [
       {
-        "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+        "case": "console_stream_writes_complete_private_file_records",
         "mode": "contract",
-        "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/middleware/analytics.rs"
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-loglevel": {
+    "checks": [
+      {
+        "case": "console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-pino": {
+    "checks": [
+      {
+        "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-winston": {
+    "checks": [
+      {
+        "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
     ],
     "status": "partial"
   },
@@ -4653,6 +5086,19 @@
     "implementation": [
       "rust/crates/media-streaming/src/hls.rs",
       "rust/crates/media-streaming/src/hls/playlist.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-analytics": {
+    "checks": [
+      {
+        "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/analytics.rs"
     ],
     "status": "partial"
   },
@@ -5047,7 +5493,7 @@
         "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
         "mode": "local-live",
         "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
-        "receipt": "rust/evidence/docker-model-hosting-hosted.json"
+        "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
       }
     ],
     "implementation": [
@@ -5571,6 +6017,74 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ocr-llm": {
+    "checks": [
+      {
+        "case": "llm_ocr_sends_image_language_and_model_without_tools_or_inferred_confidence",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/ocr_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-text/src/ocr.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ocr-molecule": {
+    "checks": [
+      {
+        "case": "hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals",
+        "mode": "stub-server",
+        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/hosted-ai/src/ocr.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-teleocr": {
+    "checks": [
+      {
+        "case": "teleocr_sends_fixed_multimodal_prompt_and_rejects_truncated_results",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
+      },
+      {
+        "case": "teleocr_table_spans_escape_cells_and_allow_only_table_markup",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-text/src/teleocr.rs",
+      "rust/crates/ai-text/src/teleocr/output.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ocr-tesseract": {
+    "checks": [
+      {
+        "case": "tesseract_tsv_preserves_lines_paragraphs_and_word_confidence",
+        "mode": "contract",
+        "path": "rust/crates/ocr-tesseract/src/lib.rs"
+      },
+      {
+        "case": "tesseract_rejects_language_paths_and_invalid_images_before_starting",
+        "mode": "contract",
+        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
+      },
+      {
+        "case": "tesseract_recognizes_a_real_local_png",
+        "mode": "local-live",
+        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ocr-tesseract/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ocr-textract": {
     "checks": [
       {
@@ -5660,6 +6174,45 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-paracrine": {
+    "checks": [
+      {
+        "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      },
+      {
+        "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/paracrine.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-paracrine-file": {
+    "checks": [
+      {
+        "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      },
+      {
+        "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/paracrine-file/src/lib.rs",
+      "rust/crates/paracrine-file/src/delivery.rs",
+      "rust/crates/paracrine-file/src/filesystem.rs",
+      "rust/crates/paracrine-file/src/schema.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-password": {
     "checks": [
       {
@@ -5714,6 +6267,34 @@
     ],
     "implementation": [
       "rust/crates/password-bcrypt/src/lib.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-password-scrypt": {
+    "checks": [
+      {
+        "case": "verifies_the_node_scrypt_vector_and_rejects_a_wrong_password",
+        "mode": "contract",
+        "path": "rust/crates/password-scrypt/src/lib.rs"
+      },
+      {
+        "case": "hashes_using_the_fixed_profile_and_fresh_salts",
+        "mode": "contract",
+        "path": "rust/crates/password-scrypt/src/lib.rs"
+      },
+      {
+        "case": "verifies_bounded_legacy_bcrypt_records_with_their_original_truncation",
+        "mode": "contract",
+        "path": "rust/crates/password-scrypt/src/lib.rs"
+      },
+      {
+        "case": "rejects_invalid_formats_before_work_and_bounds_concurrent_hashes",
+        "mode": "contract",
+        "path": "rust/crates/password-scrypt/src/lib.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/password-scrypt/src/lib.rs"
     ],
     "status": "verified"
   },
@@ -5772,34 +6353,6 @@
       "rust/crates/molecule-api/src/payments/plan.rs"
     ],
     "status": "partial"
-  },
-  "@molecule/api-password-scrypt": {
-    "checks": [
-      {
-        "case": "verifies_the_node_scrypt_vector_and_rejects_a_wrong_password",
-        "mode": "contract",
-        "path": "rust/crates/password-scrypt/src/lib.rs"
-      },
-      {
-        "case": "hashes_using_the_fixed_profile_and_fresh_salts",
-        "mode": "contract",
-        "path": "rust/crates/password-scrypt/src/lib.rs"
-      },
-      {
-        "case": "verifies_bounded_legacy_bcrypt_records_with_their_original_truncation",
-        "mode": "contract",
-        "path": "rust/crates/password-scrypt/src/lib.rs"
-      },
-      {
-        "case": "rejects_invalid_formats_before_work_and_bounds_concurrent_hashes",
-        "mode": "contract",
-        "path": "rust/crates/password-scrypt/src/lib.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/password-scrypt/src/lib.rs"
-    ],
-    "status": "verified"
   },
   "@molecule/api-payments-apple": {
     "checks": [
@@ -5904,6 +6457,57 @@
     ],
     "implementation": [
       "rust/crates/payments-google/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-payments-paypal": {
+    "checks": [
+      {
+        "case": "paypal_keeps_checkout_idempotent_and_binds_approval_before_capture",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
+      },
+      {
+        "case": "paypal_verifies_webhooks_with_the_provider_and_resolves_sale_subscription_details",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/payments-paypal/src/provider.rs",
+      "rust/crates/payments-paypal/src/model.rs",
+      "rust/crates/payments-paypal/src/billing.rs",
+      "rust/crates/payments-paypal/src/webhook.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-payments-revenuecat": {
+    "checks": [
+      {
+        "case": "revenuecat_binds_app_user_ids_and_validates_store_entitlements",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-revenuecat/tests/revenuecat_contract.rs"
+      },
+      {
+        "case": "revenuecat_webhooks_require_every_configured_credential_and_preserve_paid_access",
+        "mode": "contract",
+        "path": "rust/crates/payments-revenuecat/tests/revenuecat_contract.rs"
+      },
+      {
+        "case": "sqlite_receipt_verification_grants_one_account",
+        "mode": "contract",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      },
+      {
+        "case": "postgres_receipt_verification_grants_one_account",
+        "mode": "local-live",
+        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/payments-revenuecat/src/subscriber.rs",
+      "rust/crates/payments-revenuecat/src/webhook.rs",
+      "rust/crates/payment-resource/src/verification.rs"
     ],
     "status": "partial"
   },
@@ -6109,6 +6713,40 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-project-archive": {
+    "checks": [
+      {
+        "case": "archive_storage_reads_back_and_restores_a_versioned_artifact",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_restorable",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_restores_an_artifact_written_by_the_typescript_provider",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
+        "mode": "local-live",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/project_archive.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-project-archive-external-state-d1": {
     "checks": [
       {
@@ -6138,7 +6776,7 @@
         "case": "mysql_archive_live_preserves_binary_rows_keys_and_stored_programs",
         "mode": "local-live",
         "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs",
-        "receipt": "rust/evidence/docker-mysql-project-archive-hosted.json"
+        "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
       },
       {
         "case": "archive_process_rejects_signalled_and_oversized_dumps",
@@ -6189,6 +6827,41 @@
     "implementation": [
       "rust/crates/project-archive-sqlite/src/lib.rs",
       "rust/crates/project-archive-sqlite/src/dump.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-project-archive-object-storage": {
+    "checks": [
+      {
+        "case": "archive_storage_reads_back_and_restores_a_versioned_artifact",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_restorable",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_restores_an_artifact_written_by_the_typescript_provider",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
+        "mode": "local-live",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/project-archive-storage/src/lib.rs",
+      "rust/crates/project-archive-storage/src/artifact.rs"
     ],
     "status": "partial"
   },
@@ -6464,37 +7137,6 @@
     ],
     "status": "partial"
   },
-  "@molecule/api-realtime-rooms": {
-    "checks": [
-      {
-        "case": "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
-        "mode": "contract",
-        "path": "rust/crates/realtime/tests/rooms_contract.rs"
-      },
-      {
-        "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
-        "mode": "local-live",
-        "path": "rust/crates/realtime/tests/rooms_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/realtime/src/rooms.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-recurring-schedule": {
-    "checks": [
-      {
-        "case": "recurrence_matches_typescript_in_utc_and_rejects_duplicate_selectors",
-        "mode": "contract",
-        "path": "rust/crates/utilities/tests/utilities_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/utilities/src/recurrence.rs"
-    ],
-    "status": "verified"
-  },
   "@molecule/api-realtime": {
     "checks": [
       {
@@ -6510,6 +7152,24 @@
     ],
     "implementation": [
       "rust/crates/realtime/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-realtime-rooms": {
+    "checks": [
+      {
+        "case": "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
+        "mode": "contract",
+        "path": "rust/crates/realtime/tests/rooms_contract.rs"
+      },
+      {
+        "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
+        "mode": "local-live",
+        "path": "rust/crates/realtime/tests/rooms_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/realtime/src/rooms.rs"
     ],
     "status": "partial"
   },
@@ -6544,6 +7204,19 @@
       "rust/crates/realtime/src/ws.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-recurring-schedule": {
+    "checks": [
+      {
+        "case": "recurrence_matches_typescript_in_utc_and_rejects_duplicate_selectors",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/utilities/src/recurrence.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-reporting": {
     "checks": [
@@ -6694,6 +7367,36 @@
     "implementation": [
       "rust/crates/address/src/routes.rs",
       "rust/crates/address/src/store.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-ai-conversation": {
+    "checks": [
+      {
+        "case": "sqlite_conversation_scopes_history_and_orders_sse_turns",
+        "mode": "contract",
+        "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
+      },
+      {
+        "case": "postgres_conversation_scopes_history_and_orders_sse_turns",
+        "mode": "local-live",
+        "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
+      },
+      {
+        "case": "MLCL HTTP preflight verifies project-scoped chat history, session denial, and the unconfigured AI stream on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-conversation/src/model.rs",
+      "rust/crates/ai-conversation/src/routes.rs",
+      "rust/crates/ai-conversation/src/store.rs",
+      "rust/crates/ai-conversation/src/stream.rs",
+      "rust/crates/ai-conversation/src/schema.sql"
     ],
     "status": "partial"
   },
@@ -6963,6 +7666,33 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-course": {
+    "checks": [
+      {
+        "case": "sqlite_course_hierarchy_and_access",
+        "mode": "contract",
+        "path": "rust/crates/course/tests/course_contract.rs"
+      },
+      {
+        "case": "postgres_course_hierarchy_and_access",
+        "mode": "local-live",
+        "path": "rust/crates/course/tests/course_contract.rs"
+      },
+      {
+        "case": "MLCL live scaffold preflight verifies idempotent Course service injection, compile, schema initialization and startup in both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/course/src/store.rs",
+      "rust/crates/course/src/model.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-resource-device": {
     "checks": [
       {
@@ -7081,6 +7811,35 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-firmware": {
+    "checks": [
+      {
+        "case": "sqlite_firmware_owner_scopes_commands_and_idempotent_reports",
+        "mode": "contract",
+        "path": "rust/crates/firmware/tests/firmware_contract.rs"
+      },
+      {
+        "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
+        "mode": "local-live",
+        "path": "rust/crates/firmware/tests/firmware_contract.rs"
+      },
+      {
+        "case": "MLCL HTTP preflight verifies owner-scoped firmware draft, edit and publication and rejected device reports on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/firmware/src/model.rs",
+      "rust/crates/firmware/src/routes.rs",
+      "rust/crates/firmware/src/store.rs",
+      "rust/crates/firmware/src/schema.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-follow": {
     "checks": [
       {
@@ -7104,6 +7863,92 @@
     "implementation": [
       "rust/crates/follow/src/routes.rs",
       "rust/crates/follow/src/store.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-forum-thread": {
+    "checks": [
+      {
+        "case": "sqlite_forum_preserves_moderation_replies_votes_and_views",
+        "mode": "contract",
+        "path": "rust/crates/forum-thread/tests/forum_contract.rs"
+      },
+      {
+        "case": "postgres_forum_preserves_moderation_replies_votes_and_views",
+        "mode": "local-live",
+        "path": "rust/crates/forum-thread/tests/forum_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies public forum reads and authenticated owner-scoped mutations across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/forum-thread/src/model.rs",
+      "rust/crates/forum-thread/src/routes.rs",
+      "rust/crates/forum-thread/src/store.rs",
+      "rust/crates/forum-thread/src/schema.sql"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-grade": {
+    "checks": [
+      {
+        "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "contract",
+        "path": "rust/crates/grade/tests/grade_contract.rs"
+      },
+      {
+        "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "local-live",
+        "path": "rust/crates/grade/tests/grade_contract.rs"
+      },
+      {
+        "case": "Published-client preflight exercises grade-specific admin grants and buyer-scoped grade reads in both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/grade/src/routes.rs",
+      "rust/crates/grade/src/store.rs",
+      "rust/crates/grade/src/aggregate.rs",
+      "rust/crates/grade/src/model.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-inventory": {
+    "checks": [
+      {
+        "case": "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
+        "mode": "contract",
+        "path": "rust/crates/inventory/tests/inventory_contract.rs"
+      },
+      {
+        "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+        "mode": "local-live",
+        "path": "rust/crates/inventory/tests/inventory_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies administrator grants, owned reservation confirmation and the stock ledger on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/inventory/src/model.rs",
+      "rust/crates/inventory/src/routes.rs",
+      "rust/crates/inventory/src/store.rs"
     ],
     "status": "partial"
   },
@@ -7289,6 +8134,35 @@
     ],
     "implementation": [
       "rust/crates/notification-resource/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-order": {
+    "checks": [
+      {
+        "case": "sqlite_orders_reprice_and_serialize_owned_lifecycle",
+        "mode": "contract",
+        "path": "rust/crates/order/tests/order_contract.rs"
+      },
+      {
+        "case": "postgres_orders_reprice_and_serialize_owned_lifecycle",
+        "mode": "local-live",
+        "path": "rust/crates/order/tests/order_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies authoritative product repricing, buyer cancellation and merchant denial on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/order/src/model.rs",
+      "rust/crates/order/src/routes.rs",
+      "rust/crates/order/src/store.rs",
+      "rust/crates/order/src/schema.sql"
     ],
     "status": "partial"
   },
@@ -7592,6 +8466,35 @@
       }
     ]
   },
+  "@molecule/api-resource-share": {
+    "checks": [
+      {
+        "case": "sqlite_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "contract",
+        "path": "rust/crates/resource-share/tests/share_contract.rs"
+      },
+      {
+        "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
+        "mode": "local-live",
+        "path": "rust/crates/resource-share/tests/share_contract.rs"
+      },
+      {
+        "case": "Published-client preflight checks default role, policy denial, public unknown-link resolution and disabled writes across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
+        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
+        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-wiki-share-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/resource-share/src/model.rs",
+      "rust/crates/resource-share/src/routes.rs",
+      "rust/crates/resource-share/src/store.rs",
+      "rust/crates/resource-share/src/schema.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-status-page": {
     "checks": [
       {
@@ -7707,6 +8610,40 @@
       "rust/crates/task/src/routes.rs",
       "rust/crates/task/src/store.rs",
       "rust/crates/task/src/schema.sql"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-template": {
+    "checks": [
+      {
+        "case": "substitution_preserves_unknown_tokens_and_bounds_expansion",
+        "mode": "contract",
+        "path": "rust/crates/resource-template/tests/template_contract.rs"
+      },
+      {
+        "case": "sqlite_templates_isolate_visibility_and_version_changes",
+        "mode": "contract",
+        "path": "rust/crates/resource-template/tests/template_contract.rs"
+      },
+      {
+        "case": "postgres_templates_isolate_visibility_and_version_changes",
+        "mode": "local-live",
+        "path": "rust/crates/resource-template/tests/template_contract.rs"
+      },
+      {
+        "case": "Published-client preflight exercises private visibility and owner CRUD and literal substitution on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/resource-template/src/model.rs",
+      "rust/crates/resource-template/src/routes.rs",
+      "rust/crates/resource-template/src/store.rs",
+      "rust/crates/resource-template/src/schema.sql"
     ],
     "status": "partial"
   },
@@ -7853,6 +8790,68 @@
       "rust/crates/payment-resource/src/verification.rs",
       "rust/crates/auth/src/oauth_route.rs",
       "rust/crates/auth/src/oauth_store.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-version-history": {
+    "checks": [
+      {
+        "case": "sqlite_history_serializes_appends_and_enforces_parent_ownership",
+        "mode": "contract",
+        "path": "rust/crates/version-history/tests/version_history_contract.rs"
+      },
+      {
+        "case": "postgres_history_serializes_appends_and_enforces_parent_ownership",
+        "mode": "local-live",
+        "path": "rust/crates/version-history/tests/version_history_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies that injected history requires a parent owner resolver on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/version-history/src/routes.rs",
+      "rust/crates/version-history/src/store.rs",
+      "rust/crates/version-history/src/model.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-resource-wiki-page": {
+    "checks": [
+      {
+        "case": "sqlite_wiki_enforces_space_access_and_acyclic_hierarchy",
+        "mode": "contract",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      },
+      {
+        "case": "sqlite_wiki_delete_preserves_legacy_foreign_space_children",
+        "mode": "contract",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      },
+      {
+        "case": "postgres_wiki_enforces_space_access_and_acyclic_hierarchy",
+        "mode": "local-live",
+        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      },
+      {
+        "case": "Published-client preflight checks authentication and required, invalid, and missing wiki spaces across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
+        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
+        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-wiki-share-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/wiki-page/src/model.rs",
+      "rust/crates/wiki-page/src/routes.rs",
+      "rust/crates/wiki-page/src/store.rs",
+      "rust/crates/wiki-page/src/schema.sql"
     ],
     "status": "partial"
   },
@@ -8093,6 +9092,34 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-search-postgres": {
+    "checks": [
+      {
+        "case": "postgres_search_contract",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/search/src/database.rs",
+      "rust/crates/search/src/database/queries.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-search-sqlite": {
+    "checks": [
+      {
+        "case": "sqlite_search_contract",
+        "mode": "contract",
+        "path": "rust/crates/search/tests/database_search_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/search/src/database.rs",
+      "rust/crates/search/src/database/queries.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-search-typesense": {
     "checks": [
       {
@@ -8147,6 +9174,37 @@
     ],
     "implementation": [
       "rust/crates/secrets-doppler/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-secrets-env": {
+    "checks": [
+      {
+        "case": "env_layers_keep_precedence_and_persist_private_updates_atomically",
+        "mode": "contract",
+        "path": "rust/crates/secrets-env/tests/env_contract.rs"
+      },
+      {
+        "case": "env_at_a_symbolic_link_replaces_the_target_without_replacing_the_link",
+        "mode": "contract",
+        "path": "rust/crates/secrets-env/tests/env_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/secrets-env/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-secrets-molecule": {
+    "checks": [
+      {
+        "case": "molecule_vault_protocol_scopes_cache_busts_mutations_and_fails_closed_on_denial",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-molecule/tests/vault_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/secrets-molecule/src/lib.rs"
     ],
     "status": "partial"
   },
@@ -8229,6 +9287,30 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-server-default-hono": {
+    "checks": [
+      {
+        "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/runtime-defaults/src/lib.rs",
+      "rust/crates/molecule-api/src/server.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-shipping": {
     "checks": [
       {
@@ -8246,6 +9328,20 @@
       "rust/crates/molecule-api/src/shipping.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-shipping-easypost": {
+    "checks": [
+      {
+        "case": "easypost_quotes_buys_refunds_and_tracks_without_crossing_the_configured_origin",
+        "mode": "stub-server",
+        "path": "rust/crates/shipping/tests/easypost_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/shipping/src/easypost.rs",
+      "rust/crates/shipping/src/wire.rs"
+    ],
+    "status": "partial"
   },
   "@molecule/api-shipping-shippo": {
     "checks": [
@@ -8336,37 +9432,6 @@
     ],
     "status": "verified"
   },
-  "@molecule/api-secrets-env": {
-    "checks": [
-      {
-        "case": "env_layers_keep_precedence_and_persist_private_updates_atomically",
-        "mode": "contract",
-        "path": "rust/crates/secrets-env/tests/env_contract.rs"
-      },
-      {
-        "case": "env_at_a_symbolic_link_replaces_the_target_without_replacing_the_link",
-        "mode": "contract",
-        "path": "rust/crates/secrets-env/tests/env_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/secrets-env/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-secrets-molecule": {
-    "checks": [
-      {
-        "case": "molecule_vault_protocol_scopes_cache_busts_mutations_and_fails_closed_on_denial",
-        "mode": "stub-server",
-        "path": "rust/crates/secrets-molecule/tests/vault_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/secrets-molecule/src/lib.rs"
-    ],
-    "status": "partial"
-  },
   "@molecule/api-sms": {
     "checks": [
       {
@@ -8410,6 +9475,24 @@
     ],
     "implementation": [
       "rust/crates/sms-twilio/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-sms-vonage": {
+    "checks": [
+      {
+        "case": "vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shapes",
+        "mode": "stub-server",
+        "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
+      },
+      {
+        "case": "vonage_missing_credentials_and_unsupported_operations_fail_before_any_request",
+        "mode": "contract",
+        "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/sms-vonage/src/lib.rs"
     ],
     "status": "partial"
   },
@@ -8661,6 +9744,34 @@
     ],
     "implementation": [
       "rust/crates/text-provenance/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-trash": {
+    "checks": [
+      {
+        "case": "sqlite_trash_covers_restore_rollback_ownership_and_retention",
+        "mode": "contract",
+        "path": "rust/crates/trash/tests/trash_contract.rs"
+      },
+      {
+        "case": "postgres_trash_covers_restore_rollback_and_ownership",
+        "mode": "local-live",
+        "path": "rust/crates/trash/tests/trash_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies trash ownership, default restore denial and owner purge on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
+      }
+    ],
+    "implementation": [
+      "rust/crates/trash/src/routes.rs",
+      "rust/crates/trash/src/store.rs",
+      "rust/crates/trash/src/model.rs"
     ],
     "status": "partial"
   },
@@ -8973,6 +10084,43 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-video-meetings": {
+    "checks": [
+      {
+        "case": "zoom_uses_cached_account_credentials_for_full_meeting_lifecycle",
+        "mode": "stub-server",
+        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+      },
+      {
+        "case": "zoom_resolves_user_tokens_and_never_leaks_provider_error_payloads",
+        "mode": "stub-server",
+        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/video_meetings.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-video-meetings-zoom": {
+    "checks": [
+      {
+        "case": "zoom_uses_cached_account_credentials_for_full_meeting_lifecycle",
+        "mode": "stub-server",
+        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+      },
+      {
+        "case": "zoom_resolves_user_tokens_and_never_leaks_provider_error_payloads",
+        "mode": "stub-server",
+        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/video-meetings-zoom/src/lib.rs",
+      "rust/crates/video-meetings-zoom/src/wire.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-video-rooms": {
     "checks": [
       {
@@ -9029,6 +10177,52 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-wearable": {
+    "checks": [
+      {
+        "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      },
+      {
+        "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/wearable.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-wearable-fitbit": {
+    "checks": [
+      {
+        "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/wearable-cloud/src/fitbit.rs",
+      "rust/crates/wearable-cloud/src/oauth.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-wearable-oura": {
+    "checks": [
+      {
+        "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/wearable-cloud/src/oura.rs",
+      "rust/crates/wearable-cloud/src/oauth.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-weather": {
     "checks": [
       {
@@ -9082,6 +10276,68 @@
     ],
     "implementation": [
       "rust/crates/weather/src/openweather.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-web-content": {
+    "checks": [
+      {
+        "case": "hosted_web_content_wires_raw_browser_and_html_through_the_registry",
+        "mode": "stub-server",
+        "path": "rust/crates/web-content/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_web_content_refuses_invalid_inputs_and_redacts_gateway_failures",
+        "mode": "stub-server",
+        "path": "rust/crates/web-content/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/web_content.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-web-content-molecule": {
+    "checks": [
+      {
+        "case": "hosted_web_content_wires_raw_browser_and_html_through_the_registry",
+        "mode": "stub-server",
+        "path": "rust/crates/web-content/tests/hosted_contract.rs"
+      },
+      {
+        "case": "hosted_web_content_refuses_invalid_inputs_and_redacts_gateway_failures",
+        "mode": "stub-server",
+        "path": "rust/crates/web-content/tests/hosted_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/web-content/src/lib.rs",
+      "rust/crates/http/src/hosted_services.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-web-content-readability": {
+    "checks": [
+      {
+        "case": "readability_extracts_metadata_article_markdown_text_and_original_links",
+        "mode": "contract",
+        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+      },
+      {
+        "case": "readability_limits_content_and_link_text_to_complete_unicode_characters",
+        "mode": "contract",
+        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+      },
+      {
+        "case": "readability_fetches_bounded_raw_responses_and_checks_each_destination",
+        "mode": "stub-server",
+        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/web-content-readability/src/lib.rs",
+      "rust/crates/web-content-readability/src/extract.rs",
+      "rust/crates/page-metadata/src/fetch.rs"
     ],
     "status": "partial"
   },
@@ -9232,1257 +10488,6 @@
       "rust/crates/workflow-database/src/lib.rs",
       "rust/crates/workflow-database/src/handlers.rs",
       "rust/crates/workflow-database/src/rows.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-link-preview": {
-    "checks": [
-      {
-        "case": "preview_parses_metadata_in_order_and_resolves_only_web_links",
-        "mode": "contract",
-        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
-      },
-      {
-        "case": "preview_follows_a_checked_redirect_caps_bodies_and_caches_successes",
-        "mode": "stub-server",
-        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
-      },
-      {
-        "case": "preview_enforces_network_content_redirect_and_timeout_errors",
-        "mode": "stub-server",
-        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
-      },
-      {
-        "case": "public_resolver_and_literal_policy_deny_nonpublic_addresses",
-        "mode": "contract",
-        "path": "rust/crates/http/src/outbound.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/page-metadata/src/lib.rs",
-      "rust/crates/page-metadata/src/fetch.rs",
-      "rust/crates/page-metadata/src/html.rs",
-      "rust/crates/http/src/outbound.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-logger-console": {
-    "checks": [
-      {
-        "case": "console_stream_writes_complete_private_file_records",
-        "mode": "contract",
-        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/logger-providers/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-logger-loglevel": {
-    "checks": [
-      {
-        "case": "console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields",
-        "mode": "contract",
-        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/logger-providers/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-logger-pino": {
-    "checks": [
-      {
-        "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
-        "mode": "contract",
-        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/logger-providers/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-logger-winston": {
-    "checks": [
-      {
-        "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
-        "mode": "contract",
-        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/logger-providers/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-drug-database": {
-    "checks": [
-      {
-        "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
-        "mode": "contract",
-        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/drug_database.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-drug-database-rxnorm": {
-    "checks": [
-      {
-        "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
-        "mode": "stub-server",
-        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
-      },
-      {
-        "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
-        "mode": "vendor-live",
-        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
-        "receipt": "rust/evidence/rxnorm-public-catalog-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/drug-rxnorm/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-sms-vonage": {
-    "checks": [
-      {
-        "case": "vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shapes",
-        "mode": "stub-server",
-        "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
-      },
-      {
-        "case": "vonage_missing_credentials_and_unsupported_operations_fail_before_any_request",
-        "mode": "contract",
-        "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/sms-vonage/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ai-email-composer": {
-    "checks": [
-      {
-        "case": "composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_text",
-        "mode": "contract",
-        "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ai-text/src/composer.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ai-document-extraction": {
-    "checks": [
-      {
-        "case": "extraction_validates_field_types_confidence_and_required_fields",
-        "mode": "contract",
-        "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ai-text/src/extraction.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-search-sqlite": {
-    "checks": [
-      {
-        "case": "sqlite_search_contract",
-        "mode": "contract",
-        "path": "rust/crates/search/tests/database_search_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/search/src/database.rs",
-      "rust/crates/search/src/database/queries.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-search-postgres": {
-    "checks": [
-      {
-        "case": "postgres_search_contract",
-        "mode": "local-live",
-        "path": "rust/crates/search/tests/database_search_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/search/src/database.rs",
-      "rust/crates/search/src/database/queries.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ai-vector-store-pinecone": {
-    "checks": [
-      {
-        "case": "pinecone_enforces_index_scope_and_normalizes_batch_filter_and_score_contracts",
-        "mode": "stub-server",
-        "path": "rust/crates/vector/tests/pinecone_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/vector/src/pinecone.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-compliance": {
-    "checks": [
-      {
-        "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
-        "mode": "contract",
-        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
-      },
-      {
-        "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
-        "mode": "contract",
-        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/compliance.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-compliance-gdpr": {
-    "checks": [
-      {
-        "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
-        "mode": "contract",
-        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
-      },
-      {
-        "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
-        "mode": "contract",
-        "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/compliance-gdpr/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-import-export": {
-    "checks": [
-      {
-        "case": "sqlite_import_export_and_limits",
-        "mode": "contract",
-        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
-      },
-      {
-        "case": "postgres_import_export_and_limits",
-        "mode": "local-live",
-        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/import_export.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-import-export-csv": {
-    "checks": [
-      {
-        "case": "sqlite_import_export_and_limits",
-        "mode": "contract",
-        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
-      },
-      {
-        "case": "postgres_import_export_and_limits",
-        "mode": "local-live",
-        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/import-export-csv/src/lib.rs",
-      "rust/crates/import-export-csv/src/formats.rs",
-      "rust/crates/import-export-csv/src/query.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-course": {
-    "checks": [
-      {
-        "case": "sqlite_course_hierarchy_and_access",
-        "mode": "contract",
-        "path": "rust/crates/course/tests/course_contract.rs"
-      },
-      {
-        "case": "postgres_course_hierarchy_and_access",
-        "mode": "local-live",
-        "path": "rust/crates/course/tests/course_contract.rs"
-      },
-      {
-        "case": "MLCL live scaffold preflight verifies idempotent Course service injection, compile, schema initialization and startup in both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
-        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
-        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/course/src/store.rs",
-      "rust/crates/course/src/model.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-resource-grade": {
-    "checks": [
-      {
-        "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
-        "mode": "contract",
-        "path": "rust/crates/grade/tests/grade_contract.rs"
-      },
-      {
-        "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
-        "mode": "local-live",
-        "path": "rust/crates/grade/tests/grade_contract.rs"
-      },
-      {
-        "case": "Published-client preflight exercises grade-specific admin grants and buyer-scoped grade reads in both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
-        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
-        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/grade/src/routes.rs",
-      "rust/crates/grade/src/store.rs",
-      "rust/crates/grade/src/aggregate.rs",
-      "rust/crates/grade/src/model.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-shipping-easypost": {
-    "checks": [
-      {
-        "case": "easypost_quotes_buys_refunds_and_tracks_without_crossing_the_configured_origin",
-        "mode": "stub-server",
-        "path": "rust/crates/shipping/tests/easypost_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/shipping/src/easypost.rs",
-      "rust/crates/shipping/src/wire.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-version-history": {
-    "checks": [
-      {
-        "case": "sqlite_history_serializes_appends_and_enforces_parent_ownership",
-        "mode": "contract",
-        "path": "rust/crates/version-history/tests/version_history_contract.rs"
-      },
-      {
-        "case": "postgres_history_serializes_appends_and_enforces_parent_ownership",
-        "mode": "local-live",
-        "path": "rust/crates/version-history/tests/version_history_contract.rs"
-      },
-      {
-        "case": "Published-client preflight verifies that injected history requires a parent owner resolver on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
-        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
-        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/version-history/src/routes.rs",
-      "rust/crates/version-history/src/store.rs",
-      "rust/crates/version-history/src/model.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-trash": {
-    "checks": [
-      {
-        "case": "sqlite_trash_covers_restore_rollback_ownership_and_retention",
-        "mode": "contract",
-        "path": "rust/crates/trash/tests/trash_contract.rs"
-      },
-      {
-        "case": "postgres_trash_covers_restore_rollback_and_ownership",
-        "mode": "local-live",
-        "path": "rust/crates/trash/tests/trash_contract.rs"
-      },
-      {
-        "case": "Published-client preflight verifies trash ownership, default restore denial and owner purge on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
-        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
-        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/trash/src/routes.rs",
-      "rust/crates/trash/src/store.rs",
-      "rust/crates/trash/src/model.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-payments-revenuecat": {
-    "checks": [
-      {
-        "case": "revenuecat_binds_app_user_ids_and_validates_store_entitlements",
-        "mode": "stub-server",
-        "path": "rust/crates/payments-revenuecat/tests/revenuecat_contract.rs"
-      },
-      {
-        "case": "revenuecat_webhooks_require_every_configured_credential_and_preserve_paid_access",
-        "mode": "contract",
-        "path": "rust/crates/payments-revenuecat/tests/revenuecat_contract.rs"
-      },
-      {
-        "case": "sqlite_receipt_verification_grants_one_account",
-        "mode": "contract",
-        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
-      },
-      {
-        "case": "postgres_receipt_verification_grants_one_account",
-        "mode": "local-live",
-        "path": "rust/crates/payment-resource/tests/verification_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/payments-revenuecat/src/subscriber.rs",
-      "rust/crates/payments-revenuecat/src/webhook.rs",
-      "rust/crates/payment-resource/src/verification.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-payments-paypal": {
-    "checks": [
-      {
-        "case": "paypal_keeps_checkout_idempotent_and_binds_approval_before_capture",
-        "mode": "stub-server",
-        "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
-      },
-      {
-        "case": "paypal_verifies_webhooks_with_the_provider_and_resolves_sale_subscription_details",
-        "mode": "stub-server",
-        "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/payments-paypal/src/provider.rs",
-      "rust/crates/payments-paypal/src/model.rs",
-      "rust/crates/payments-paypal/src/billing.rs",
-      "rust/crates/payments-paypal/src/webhook.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-geolocation-molecule": {
-    "checks": [
-      {
-        "case": "hosted_geocoding_validates_inputs_and_preserves_service_owned_failure_keys",
-        "mode": "stub-server",
-        "path": "rust/crates/geolocation-open/tests/molecule_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/geolocation-open/src/molecule.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-inventory": {
-    "checks": [
-      {
-        "case": "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
-        "mode": "contract",
-        "path": "rust/crates/inventory/tests/inventory_contract.rs"
-      },
-      {
-        "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
-        "mode": "local-live",
-        "path": "rust/crates/inventory/tests/inventory_contract.rs"
-      },
-      {
-        "case": "Published-client preflight verifies administrator grants, owned reservation confirmation and the stock ledger on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
-        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
-        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/inventory/src/model.rs",
-      "rust/crates/inventory/src/routes.rs",
-      "rust/crates/inventory/src/store.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-order": {
-    "checks": [
-      {
-        "case": "sqlite_orders_reprice_and_serialize_owned_lifecycle",
-        "mode": "contract",
-        "path": "rust/crates/order/tests/order_contract.rs"
-      },
-      {
-        "case": "postgres_orders_reprice_and_serialize_owned_lifecycle",
-        "mode": "local-live",
-        "path": "rust/crates/order/tests/order_contract.rs"
-      },
-      {
-        "case": "Published-client preflight verifies authoritative product repricing, buyer cancellation and merchant denial on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
-        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
-        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/order/src/model.rs",
-      "rust/crates/order/src/routes.rs",
-      "rust/crates/order/src/store.rs",
-      "rust/crates/order/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-template": {
-    "checks": [
-      {
-        "case": "substitution_preserves_unknown_tokens_and_bounds_expansion",
-        "mode": "contract",
-        "path": "rust/crates/resource-template/tests/template_contract.rs"
-      },
-      {
-        "case": "sqlite_templates_isolate_visibility_and_version_changes",
-        "mode": "contract",
-        "path": "rust/crates/resource-template/tests/template_contract.rs"
-      },
-      {
-        "case": "postgres_templates_isolate_visibility_and_version_changes",
-        "mode": "local-live",
-        "path": "rust/crates/resource-template/tests/template_contract.rs"
-      },
-      {
-        "case": "Published-client preflight exercises private visibility and owner CRUD and literal substitution on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
-        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
-        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/resource-template/src/model.rs",
-      "rust/crates/resource-template/src/routes.rs",
-      "rust/crates/resource-template/src/store.rs",
-      "rust/crates/resource-template/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-share": {
-    "checks": [
-      {
-        "case": "sqlite_share_policy_scopes_grants_links_and_effective_roles",
-        "mode": "contract",
-        "path": "rust/crates/resource-share/tests/share_contract.rs"
-      },
-      {
-        "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
-        "mode": "local-live",
-        "path": "rust/crates/resource-share/tests/share_contract.rs"
-      },
-      {
-        "case": "Published-client preflight checks default role, policy denial, public unknown-link resolution and disabled writes across both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
-        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
-        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-wiki-share-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/resource-share/src/model.rs",
-      "rust/crates/resource-share/src/routes.rs",
-      "rust/crates/resource-share/src/store.rs",
-      "rust/crates/resource-share/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-wiki-page": {
-    "checks": [
-      {
-        "case": "sqlite_wiki_enforces_space_access_and_acyclic_hierarchy",
-        "mode": "contract",
-        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
-      },
-      {
-        "case": "sqlite_wiki_delete_preserves_legacy_foreign_space_children",
-        "mode": "contract",
-        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
-      },
-      {
-        "case": "postgres_wiki_enforces_space_access_and_acyclic_hierarchy",
-        "mode": "local-live",
-        "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
-      },
-      {
-        "case": "Published-client preflight checks authentication and required, invalid, and missing wiki spaces across both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
-        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
-        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-wiki-share-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/wiki-page/src/model.rs",
-      "rust/crates/wiki-page/src/routes.rs",
-      "rust/crates/wiki-page/src/store.rs",
-      "rust/crates/wiki-page/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-forum-thread": {
-    "checks": [
-      {
-        "case": "sqlite_forum_preserves_moderation_replies_votes_and_views",
-        "mode": "contract",
-        "path": "rust/crates/forum-thread/tests/forum_contract.rs"
-      },
-      {
-        "case": "postgres_forum_preserves_moderation_replies_votes_and_views",
-        "mode": "local-live",
-        "path": "rust/crates/forum-thread/tests/forum_contract.rs"
-      },
-      {
-        "case": "Published-client preflight verifies public forum reads and authenticated owner-scoped mutations across both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
-        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
-        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/forum-thread/src/model.rs",
-      "rust/crates/forum-thread/src/routes.rs",
-      "rust/crates/forum-thread/src/store.rs",
-      "rust/crates/forum-thread/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-firmware": {
-    "checks": [
-      {
-        "case": "sqlite_firmware_owner_scopes_commands_and_idempotent_reports",
-        "mode": "contract",
-        "path": "rust/crates/firmware/tests/firmware_contract.rs"
-      },
-      {
-        "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
-        "mode": "local-live",
-        "path": "rust/crates/firmware/tests/firmware_contract.rs"
-      },
-      {
-        "case": "MLCL HTTP preflight verifies owner-scoped firmware draft, edit and publication and rejected device reports on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
-        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
-        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/firmware/src/model.rs",
-      "rust/crates/firmware/src/routes.rs",
-      "rust/crates/firmware/src/store.rs",
-      "rust/crates/firmware/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-resource-ai-conversation": {
-    "checks": [
-      {
-        "case": "sqlite_conversation_scopes_history_and_orders_sse_turns",
-        "mode": "contract",
-        "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
-      },
-      {
-        "case": "postgres_conversation_scopes_history_and_orders_sse_turns",
-        "mode": "local-live",
-        "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
-      },
-      {
-        "case": "MLCL HTTP preflight verifies project-scoped chat history, session denial, and the unconfigured AI stream on both scaffold shapes and databases",
-        "mode": "client-e2e",
-        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
-        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
-        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
-        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ai-conversation/src/model.rs",
-      "rust/crates/ai-conversation/src/routes.rs",
-      "rust/crates/ai-conversation/src/store.rs",
-      "rust/crates/ai-conversation/src/stream.rs",
-      "rust/crates/ai-conversation/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ai-translation-molecule": {
-    "checks": [
-      {
-        "case": "hosted_translation_preserves_wire_order_and_tracks_accepted_characters",
-        "mode": "stub-server",
-        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
-      },
-      {
-        "case": "all 80 shared hosted and LLM translation language codes and English picker names",
-        "mode": "contract",
-        "path": "rust/scripts/sync-ai-models.mjs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/hosted-ai/src/lib.rs",
-      "rust/crates/hosted-ai/src/translation.rs",
-      "rust/crates/molecule-api/src/model_translation_languages.json"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-ai-speech-molecule": {
-    "checks": [
-      {
-        "case": "hosted_speech_encodes_audio_options_and_preserves_broker_errors",
-        "mode": "stub-server",
-        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/hosted-ai/src/lib.rs",
-      "rust/crates/hosted-ai/src/speech.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-ai-translation-llm": {
-    "checks": [
-      {
-        "case": "llm_translation_retries_batches_and_keeps_protected_literals",
-        "mode": "contract",
-        "path": "rust/crates/ai-text/tests/translation_contract.rs"
-      },
-      {
-        "case": "llm_translation_markers_are_literal_and_validated",
-        "mode": "contract",
-        "path": "rust/crates/ai-text/tests/translation_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ai-text/src/translation.rs",
-      "rust/crates/molecule-api/src/model_translation_languages.json"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-emails-sendmail": {
-    "checks": [
-      {
-        "case": "sendmail_passes_a_private_mime_message_and_full_envelope",
-        "mode": "contract",
-        "path": "rust/crates/email/tests/sendmail_contract.rs"
-      },
-      {
-        "case": "sendmail_classifies_exit_timeout_and_missing_binary_without_stderr",
-        "mode": "contract",
-        "path": "rust/crates/email/tests/sendmail_contract.rs"
-      },
-      {
-        "case": "sendmail_submits_real_mime_to_isolated_mailpit",
-        "mode": "local-live",
-        "path": "rust/crates/email/tests/sendmail_contract.rs",
-        "receipt": "rust/evidence/docker-mailpit-sendmail-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/email/src/sendmail.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-esign": {
-    "checks": [
-      {
-        "case": "hellosign_sends_all_document_forms_and_reads_normalized_states",
-        "mode": "stub-server",
-        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
-      },
-      {
-        "case": "hellosign_checks_callback_signatures_and_authoritative_signer_identity",
-        "mode": "stub-server",
-        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/esign.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-esign-hellosign": {
-    "checks": [
-      {
-        "case": "hellosign_sends_all_document_forms_and_reads_normalized_states",
-        "mode": "stub-server",
-        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
-      },
-      {
-        "case": "hellosign_checks_callback_signatures_and_authoritative_signer_identity",
-        "mode": "stub-server",
-        "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/esign-hellosign/src/lib.rs",
-      "rust/crates/esign-hellosign/src/wire.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-web-content": {
-    "checks": [
-      {
-        "case": "hosted_web_content_wires_raw_browser_and_html_through_the_registry",
-        "mode": "stub-server",
-        "path": "rust/crates/web-content/tests/hosted_contract.rs"
-      },
-      {
-        "case": "hosted_web_content_refuses_invalid_inputs_and_redacts_gateway_failures",
-        "mode": "stub-server",
-        "path": "rust/crates/web-content/tests/hosted_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/web_content.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-web-content-molecule": {
-    "checks": [
-      {
-        "case": "hosted_web_content_wires_raw_browser_and_html_through_the_registry",
-        "mode": "stub-server",
-        "path": "rust/crates/web-content/tests/hosted_contract.rs"
-      },
-      {
-        "case": "hosted_web_content_refuses_invalid_inputs_and_redacts_gateway_failures",
-        "mode": "stub-server",
-        "path": "rust/crates/web-content/tests/hosted_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/web-content/src/lib.rs",
-      "rust/crates/http/src/hosted_services.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-web-content-readability": {
-    "checks": [
-      {
-        "case": "readability_extracts_metadata_article_markdown_text_and_original_links",
-        "mode": "contract",
-        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
-      },
-      {
-        "case": "readability_limits_content_and_link_text_to_complete_unicode_characters",
-        "mode": "contract",
-        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
-      },
-      {
-        "case": "readability_fetches_bounded_raw_responses_and_checks_each_destination",
-        "mode": "stub-server",
-        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/web-content-readability/src/lib.rs",
-      "rust/crates/web-content-readability/src/extract.rs",
-      "rust/crates/page-metadata/src/fetch.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-wearable": {
-    "checks": [
-      {
-        "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
-        "mode": "stub-server",
-        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
-      },
-      {
-        "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
-        "mode": "stub-server",
-        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/wearable.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-wearable-fitbit": {
-    "checks": [
-      {
-        "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
-        "mode": "stub-server",
-        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/wearable-cloud/src/fitbit.rs",
-      "rust/crates/wearable-cloud/src/oauth.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-wearable-oura": {
-    "checks": [
-      {
-        "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
-        "mode": "stub-server",
-        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/wearable-cloud/src/oura.rs",
-      "rust/crates/wearable-cloud/src/oauth.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-video-meetings": {
-    "checks": [
-      {
-        "case": "zoom_uses_cached_account_credentials_for_full_meeting_lifecycle",
-        "mode": "stub-server",
-        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
-      },
-      {
-        "case": "zoom_resolves_user_tokens_and_never_leaks_provider_error_payloads",
-        "mode": "stub-server",
-        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/video_meetings.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-video-meetings-zoom": {
-    "checks": [
-      {
-        "case": "zoom_uses_cached_account_credentials_for_full_meeting_lifecycle",
-        "mode": "stub-server",
-        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
-      },
-      {
-        "case": "zoom_resolves_user_tokens_and_never_leaks_provider_error_payloads",
-        "mode": "stub-server",
-        "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/video-meetings-zoom/src/lib.rs",
-      "rust/crates/video-meetings-zoom/src/wire.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-bonds-default-express": {
-    "checks": [
-      {
-        "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
-        "mode": "contract",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      },
-      {
-        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
-        "mode": "contract",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      },
-      {
-        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
-        "mode": "local-live",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/runtime-defaults/src/lib.rs",
-      "rust/crates/molecule-api/src/server.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-bonds-default-hono": {
-    "checks": [
-      {
-        "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
-        "mode": "contract",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      },
-      {
-        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
-        "mode": "contract",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      },
-      {
-        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
-        "mode": "local-live",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/runtime-defaults/src/lib.rs",
-      "rust/crates/molecule-api/src/server.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-server-default-hono": {
-    "checks": [
-      {
-        "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
-        "mode": "contract",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      },
-      {
-        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
-        "mode": "contract",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      },
-      {
-        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
-        "mode": "local-live",
-        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/runtime-defaults/src/lib.rs",
-      "rust/crates/molecule-api/src/server.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ocr-tesseract": {
-    "checks": [
-      {
-        "case": "tesseract_tsv_preserves_lines_paragraphs_and_word_confidence",
-        "mode": "contract",
-        "path": "rust/crates/ocr-tesseract/src/lib.rs"
-      },
-      {
-        "case": "tesseract_rejects_language_paths_and_invalid_images_before_starting",
-        "mode": "contract",
-        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
-      },
-      {
-        "case": "tesseract_recognizes_a_real_local_png",
-        "mode": "local-live",
-        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ocr-tesseract/src/lib.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ocr-molecule": {
-    "checks": [
-      {
-        "case": "hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals",
-        "mode": "stub-server",
-        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/hosted-ai/src/ocr.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-ocr-llm": {
-    "checks": [
-      {
-        "case": "llm_ocr_sends_image_language_and_model_without_tools_or_inferred_confidence",
-        "mode": "contract",
-        "path": "rust/crates/ai-text/tests/ocr_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ai-text/src/ocr.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-ocr-teleocr": {
-    "checks": [
-      {
-        "case": "teleocr_sends_fixed_multimodal_prompt_and_rejects_truncated_results",
-        "mode": "stub-server",
-        "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
-      },
-      {
-        "case": "teleocr_table_spans_escape_cells_and_allow_only_table_markup",
-        "mode": "contract",
-        "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/ai-text/src/teleocr.rs",
-      "rust/crates/ai-text/src/teleocr/output.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-paracrine": {
-    "checks": [
-      {
-        "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
-        "mode": "contract",
-        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
-      },
-      {
-        "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
-        "mode": "contract",
-        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/paracrine.rs"
-    ],
-    "status": "verified"
-  },
-  "@molecule/api-paracrine-file": {
-    "checks": [
-      {
-        "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
-        "mode": "contract",
-        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
-      },
-      {
-        "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
-        "mode": "contract",
-        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/paracrine-file/src/lib.rs",
-      "rust/crates/paracrine-file/src/delivery.rs",
-      "rust/crates/paracrine-file/src/filesystem.rs",
-      "rust/crates/paracrine-file/src/schema.sql"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-animation-renderer": {
-    "checks": [
-      {
-        "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
-        "mode": "contract",
-        "path": "rust/crates/utilities/tests/utilities_contract.rs"
-      },
-      {
-        "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
-        "mode": "contract",
-        "path": "rust/crates/utilities/tests/utilities_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/utilities/src/animation.rs",
-      "rust/crates/utilities/data/contract.json"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-canvas-render": {
-    "checks": [
-      {
-        "case": "animation_tracks_match_typescript_at_boundaries_and_between_keyframes",
-        "mode": "contract",
-        "path": "rust/crates/utilities/tests/utilities_contract.rs"
-      },
-      {
-        "case": "animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups",
-        "mode": "contract",
-        "path": "rust/crates/utilities/tests/utilities_contract.rs"
-      }
-    ],
-    "implementation": [
-      "rust/crates/utilities/src/animation.rs",
-      "rust/crates/utilities/data/contract.json"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-project-archive": {
-    "checks": [
-      {
-        "case": "archive_storage_reads_back_and_restores_a_versioned_artifact",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_restorable",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_restores_an_artifact_written_by_the_typescript_provider",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
-        "mode": "local-live",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
-        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/molecule-api/src/project_archive.rs"
-    ],
-    "status": "partial"
-  },
-  "@molecule/api-project-archive-object-storage": {
-    "checks": [
-      {
-        "case": "archive_storage_reads_back_and_restores_a_versioned_artifact",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_restorable",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_restores_an_artifact_written_by_the_typescript_provider",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks",
-        "mode": "contract",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
-      },
-      {
-        "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
-        "mode": "local-live",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
-        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
-      }
-    ],
-    "implementation": [
-      "rust/crates/project-archive-storage/src/lib.rs",
-      "rust/crates/project-archive-storage/src/artifact.rs"
     ],
     "status": "partial"
   }

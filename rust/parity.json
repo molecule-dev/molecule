@@ -2492,7 +2492,7 @@
           "case": "audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output",
           "mode": "local-live",
           "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
-          "receipt": "rust/evidence/ffmpeg-audio-render-hosted.json"
+          "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
         }
       ],
       "implementation": [
@@ -5181,6 +5181,11 @@
           "case": "formula_evaluates_ranges_wildcards_text_and_deterministic_dates",
           "mode": "contract",
           "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+        },
+        {
+          "case": "formula_logical_functions_preserve_defaults_arity_and_error_order",
+          "mode": "contract",
+          "path": "rust/crates/formula-engine/tests/formula_contract.rs"
         }
       ],
       "implementation": [
@@ -7781,7 +7786,7 @@
           "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
           "mode": "local-live",
           "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
-          "receipt": "rust/evidence/docker-model-hosting-hosted.json"
+          "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
         }
       ],
       "implementation": [
@@ -9502,7 +9507,7 @@
           "case": "mysql_archive_live_preserves_binary_rows_keys_and_stored_programs",
           "mode": "local-live",
           "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs",
-          "receipt": "rust/evidence/docker-mysql-project-archive-hosted.json"
+          "receipt": "rust/evidence/hosted-audio-model-hosting-mysql-archive.json"
         },
         {
           "case": "archive_process_rejects_signalled_and_oversized_dumps",

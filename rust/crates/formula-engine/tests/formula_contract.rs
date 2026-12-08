@@ -129,3 +129,27 @@ fn formula_evaluates_ranges_wildcards_text_and_deterministic_dates() {
     sheet.recompute_all(EvaluateOptions { now: Some(later) });
     assert_eq!(sheet.get_value("C1").unwrap(), Value::Date(later));
 }
+
+#[test]
+fn formula_logical_functions_preserve_defaults_arity_and_error_order() {
+    for (formula, expected) in [
+        ("=IF(FALSE,1)", Value::Boolean(false)),
+        ("=IF(FALSE,1,A1)", Value::Empty),
+        ("=AND()", Value::Error(Error::Value)),
+        ("=OR()", Value::Error(Error::Value)),
+        ("=NOT()", Value::Error(Error::Value)),
+        ("=NOT(FALSE,TRUE)", Value::Error(Error::Value)),
+        ("=NOT(FALSE)", Value::Boolean(true)),
+        ("=AND(FALSE,1/0)", Value::Boolean(false)),
+        ("=OR(TRUE,1/0)", Value::Boolean(true)),
+        ("=AND(1/0,FALSE)", Value::Error(Error::DivisionByZero)),
+        ("=OR(1/0,TRUE)", Value::Error(Error::DivisionByZero)),
+    ] {
+        let value = evaluate(
+            &parse_formula(formula).unwrap(),
+            |_| Value::Empty,
+            EvaluateOptions::default(),
+        );
+        assert_eq!(value, expected, "{formula}");
+    }
+}
