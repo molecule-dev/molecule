@@ -9237,7 +9237,8 @@
         {
           "case": "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates",
           "mode": "local-live",
-          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-invoice-saved-card-live.json"
         }
       ],
       "implementation": [
@@ -9510,7 +9511,8 @@
         {
           "case": "postgres_payment_methods_keep_account_ownership_and_default_selection_atomic",
           "mode": "local-live",
-          "path": "rust/crates/payment-method/tests/payment_method_contract.rs"
+          "path": "rust/crates/payment-method/tests/payment_method_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-invoice-saved-card-live.json"
         },
         {
           "case": "All four standalone and React scaffold cases checked signed-in saved-method listing, anonymous rejection, unknown card 404 and unconfigured setup on SQLite and PostgreSQL",
