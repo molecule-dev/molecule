@@ -65,7 +65,7 @@ pub async fn track_request(
     if settings.exclude_paths.contains(request.uri().path()) {
         return next.run(request).await;
     }
-    observe(request, next, move |record| {
+    observe(request, next, false, move |record, _| {
         let event = Event {
             name: "api.request".to_owned(),
             properties: Some(record.fields()),

@@ -2,7 +2,7 @@ use std::sync::{Arc, Mutex};
 
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode};
-use axum::{Router, middleware, routing::get};
+use axum::{Extension, Router, middleware, routing::get};
 use molecule_api::bond::Registry;
 use molecule_api::logger::{Entry, LOGGER, Level, Log, Logger};
 use molecule_api::middleware::request_logging::{RequestLogging, log_request};
@@ -129,4 +129,71 @@ async fn request_logging_preserves_response_and_records_safe_completion() {
             .unwrap()
             .contains("rust-fixture-private")
     }));
+}
+
+#[tokio::test]
+async fn request_logging_resolves_typed_completion_fields_and_retains_the_base_record() {
+    #[derive(Clone)]
+    struct RequestId(&'static str);
+    #[derive(Clone)]
+    struct ResponseTag(&'static str);
+
+    let registry = Arc::new(Registry::default());
+    let capture = Arc::new(Capture::default());
+    registry.bond(LOGGER, capture.clone() as Arc<dyn Logger>);
+    let mut settings = RequestLogging::new(Arc::new(Log::new(registry, Level::Trace)));
+    settings
+        .base_fields
+        .insert("component".into(), "api".into());
+    settings.resolve_fields = Some(Arc::new(|context| {
+        let request_id = context.request_extensions.get::<RequestId>()?;
+        let outcome = context.response_extensions.get::<ResponseTag>()?;
+        assert_eq!(context.method, axum::http::Method::GET);
+        assert_eq!(context.path, "/resolved");
+        assert_eq!(context.status, StatusCode::ACCEPTED);
+        Some(Map::from_iter([
+            ("request_id".into(), request_id.0.into()),
+            ("component".into(), outcome.0.into()),
+        ]))
+    }));
+    let app = Router::new()
+        .route(
+            "/resolved",
+            get(|| async {
+                (
+                    StatusCode::ACCEPTED,
+                    Extension(ResponseTag("handler")),
+                    "accepted",
+                )
+            }),
+        )
+        .route("/base", get(|| async { StatusCode::NO_CONTENT }))
+        .layer(middleware::from_fn_with_state(
+            Arc::new(settings),
+            log_request,
+        ));
+
+    let request = Request::get("/resolved")
+        .extension(RequestId("rust-log-request"))
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert!(capture.0.lock().unwrap().is_empty());
+    assert_eq!(
+        to_bytes(response.into_body(), 128).await.unwrap(),
+        "accepted"
+    );
+    let response = app
+        .oneshot(Request::get("/base").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::NO_CONTENT);
+
+    let records = capture.0.lock().unwrap();
+    assert_eq!(records.len(), 2);
+    assert_eq!(records[0].2["request_id"], "rust-log-request");
+    assert_eq!(records[0].2["component"], "handler");
+    assert_eq!(records[1].2["component"], "api");
+    assert_eq!(records[1].2["status"], 204);
+    assert!(!records[1].2.contains_key("request_id"));
 }

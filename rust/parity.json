@@ -8254,16 +8254,22 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "request_logging_preserves_response_and_records_safe_completion",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
+        },
+        {
+          "case": "request_logging_resolves_typed_completion_fields_and_retains_the_base_record",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/request_logging_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/middleware/request_logging.rs"
+        "rust/crates/molecule-api/src/middleware/request_logging.rs",
+        "rust/crates/molecule-api/src/middleware/response_completion.rs"
       ]
     },
     "@molecule/api-middleware-validation": {
