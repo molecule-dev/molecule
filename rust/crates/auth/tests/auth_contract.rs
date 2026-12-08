@@ -1,10 +1,18 @@
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, StatusCode, header};
-use axum::{Router, extract::Request};
+use axum::{Extension, Router, extract::Request};
 use chrono::Utc;
-use molecule_api::database::{Cell, Database, Parameter};
+use molecule_api::{
+    bond::Registry,
+    database::{Cell, Database, Parameter},
+    logger::{Entry, LOGGER, Level, Logger},
+    push::{
+        Notification, PUSH, PushError, PushProvider, SendOptions, SendResult, Subscription,
+        VapidConfig, VapidKeys,
+    },
+};
 use molecule_api_auth::{ApiKeys, Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -35,6 +43,99 @@ async fn call(
     let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
     let result = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     (meta.status, meta.headers, result)
+}
+
+#[tokio::test]
+async fn device_push_public_key_is_public_and_resolves_the_bonded_provider_at_request_time() {
+    struct Provider {
+        fetched: Result<Option<&'static str>, PushError>,
+    }
+
+    #[async_trait::async_trait]
+    impl PushProvider for Provider {
+        fn configure(&self, _: Option<VapidConfig>) -> Result<(), PushError> {
+            Err(PushError::Unsupported)
+        }
+
+        fn generate_vapid_keys(&self) -> Result<VapidKeys, PushError> {
+            Err(PushError::Unsupported)
+        }
+
+        fn public_key(&self) -> Option<String> {
+            Some("rust-stale-public-key".to_owned())
+        }
+
+        async fn fetch_public_key(&self) -> Result<Option<String>, PushError> {
+            self.fetched.map(|key| key.map(str::to_owned))
+        }
+
+        async fn send(
+            &self,
+            _: &Subscription,
+            _: &Notification,
+            _: Option<&SendOptions>,
+        ) -> Result<SendResult, PushError> {
+            Err(PushError::Unsupported)
+        }
+    }
+
+    #[derive(Default)]
+    struct Logs(Mutex<Vec<(Level, Value)>>);
+
+    impl Logger for Logs {
+        fn emit(&self, entry: Entry<'_>) {
+            self.0
+                .lock()
+                .unwrap()
+                .push((entry.level, json!(entry.fields)));
+        }
+    }
+
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let mut key = [0; 32];
+    getrandom::fill(&mut key).unwrap();
+    let auth = Auth::new(Arc::new(db), &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let bonds = Arc::new(Registry::default());
+    let logs = Arc::new(Logs::default());
+    bonds.bond(LOGGER, logs.clone());
+    let app = auth.router().layer(Extension(bonds.clone()));
+    let path = "/devices/push/public-key";
+    let (status, _, missing) = call(&app, "GET", path, None, Value::Null).await;
+    assert_eq!(status, 404);
+    assert_eq!(
+        missing,
+        json!({
+            "error":"Push notifications are not configured on this server.",
+            "errorKey":"device.error.pushNotConfigured"
+        })
+    );
+
+    for (fetched, expected_status, expected_body) in [
+        (Ok(None), 503, missing.clone()),
+        (Ok(Some("")), 503, missing.clone()),
+        (
+            Ok(Some("rust-hosted-public-key")),
+            200,
+            json!({"publicKey":"rust-hosted-public-key"}),
+        ),
+        (Err(PushError::Rejected(502)), 503, missing),
+    ] {
+        bonds.bond(PUSH, Arc::new(Provider { fetched }));
+        let (status, _, response) = call(&app, "GET", path, None, Value::Null).await;
+        assert_eq!(status, expected_status);
+        assert_eq!(response, expected_body);
+    }
+    assert_eq!(
+        *logs.0.lock().unwrap(),
+        [(
+            Level::Error,
+            json!({"error":"push service rejected notification (502)"})
+        )]
+    );
 }
 
 async fn api_key_prefix_contract(keys: &ApiKeys, owner: Uuid) {

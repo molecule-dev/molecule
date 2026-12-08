@@ -1,3 +1,5 @@
+#[path = "device_push_route.rs"]
+mod device_push;
 #[path = "oauth_route.rs"]
 mod oauth;
 #[path = "password_reset_route.rs"]
@@ -229,6 +231,7 @@ impl Auth {
             .route("/users/me", get(current).patch(update_self))
             .route("/users/{id}", get(read).patch(update).delete(remove_user))
             .route("/users/logout", post(logout))
+            .route("/devices/push/public-key", get(device_push::public_key))
             .route("/devices", get(devices))
             .route(
                 "/devices/{id}",

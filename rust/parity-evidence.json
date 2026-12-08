@@ -8813,12 +8813,18 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
         "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
         "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "device_push_public_key_is_public_and_resolves_the_bonded_provider_at_request_time",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/auth/src/routes.rs",
       "rust/crates/auth/src/store.rs",
-      "rust/crates/auth/src/session.rs"
+      "rust/crates/auth/src/session.rs",
+      "rust/crates/auth/src/device_push_route.rs"
     ],
     "status": "partial"
   },
