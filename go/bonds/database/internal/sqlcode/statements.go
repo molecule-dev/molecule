@@ -4,6 +4,7 @@ import (
 	"iter"
 	"regexp"
 	"strings"
+	"unicode"
 )
 
 var triggerBody = regexp.MustCompile(`(?is)^CREATE\s+(?:(?:TEMP|TEMPORARY)\s+)?TRIGGER\b.*\bBEGIN\b`)
@@ -12,6 +13,7 @@ var triggerBody = regexp.MustCompile(`(?is)^CREATE\s+(?:(?:TEMP|TEMPORARY)\s+)?T
 // or a SQLite trigger body as a new top-level command.
 type Statement struct {
 	Offset, End int
+	CodeOffset  int
 	Command     string
 }
 
@@ -46,15 +48,20 @@ func Statements(text string) iter.Seq[Statement] {
 				start = end
 				continue
 			}
-			if command != "" && !yield(Statement{Offset: offset, End: end, Command: strings.TrimSpace(statements[offset : start+len(part)])}) {
+			if command != "" && !yield(commandSpan(statements, offset, start+len(part), end)) {
 				return
 			}
 			offset, start = end, end
 		}
 		if inTrigger {
-			yield(Statement{Offset: offset, End: len(statements), Command: strings.TrimSpace(statements[offset:])})
+			yield(commandSpan(statements, offset, len(statements), len(statements)))
 		}
 	}
+}
+
+func commandSpan(sql string, offset, endCode, end int) Statement {
+	code := strings.TrimLeftFunc(sql[offset:endCode], unicode.IsSpace)
+	return Statement{Offset: offset, End: end, CodeOffset: endCode - len(code), Command: strings.TrimRightFunc(code, unicode.IsSpace)}
 }
 
 func FirstWord(command string) string {

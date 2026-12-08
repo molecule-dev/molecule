@@ -27,6 +27,7 @@ type Dialect struct {
 	// PostgreSQL uses a transaction-scoped advisory lock. SQLite's pool already
 	// reserves the writer with BEGIN IMMEDIATE.
 	PostgreSQL bool
+	Execute    func(context.Context, database.Transaction, string) error
 }
 
 type failure struct {
@@ -69,7 +70,7 @@ func Apply(ctx context.Context, pool database.InteractivePool, dialect Dialect, 
 			return &failure{detail: "could not prepare the migration ledger", cause: err}
 		}
 		for _, name := range scripts {
-			if err := applyFile(ctx, tx, files, dir, name, options); err != nil {
+			if err := applyFile(ctx, tx, dialect, files, dir, name, options); err != nil {
 				if errors.Is(err, database.ErrAmbiguousMigration) {
 					return &failure{detail: fmt.Sprintf("confirm the original namespace for migration %q before retrying", name), cause: err}
 				}
@@ -107,7 +108,7 @@ func setupLedger(ctx context.Context, tx database.Transaction, dialect Dialect) 
 	return err
 }
 
-func applyFile(ctx context.Context, tx database.Transaction, files fs.FS, dir, name string, options database.MigrationOptions) error {
+func applyFile(ctx context.Context, tx database.Transaction, dialect Dialect, files fs.FS, dir, name string, options database.MigrationOptions) error {
 	key := name
 	if options.Namespace != "" {
 		key = options.Namespace + "/" + name
@@ -147,7 +148,12 @@ func applyFile(ctx context.Context, tx database.Transaction, files fs.FS, dir, n
 		return err
 	}
 	if statement != "" {
-		if _, err := tx.Exec(ctx, statement); err != nil {
+		if dialect.Execute == nil {
+			_, err = tx.Exec(ctx, statement)
+		} else {
+			err = dialect.Execute(ctx, tx, statement)
+		}
+		if err != nil {
 			return err
 		}
 	}

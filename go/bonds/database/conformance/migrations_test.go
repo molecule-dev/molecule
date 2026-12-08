@@ -7,6 +7,7 @@ import (
 	"sync"
 	"testing"
 	"testing/fstest"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
@@ -48,6 +49,56 @@ func TestPostgreSQLLiveMigrationLedger(t *testing.T) {
 	}
 	defer pool.Close()
 	migrationLedgerContract(t, pool)
+}
+
+func TestSQLitePostgreSQLDDLTranslationLive(t *testing.T) {
+	ctx := t.Context()
+	pool, err := sqlite.OpenConfig(ctx, sqlite.Config{Path: filepath.Join(t.TempDir(), "go-postgresql-ddl.sqlite")})
+	if err != nil {
+		t.Fatal("could not open a SQLite migration fixture")
+	}
+	defer pool.Close()
+	const ddl = `
+		CREATE TABLE "go-cross-runtime" (
+			"id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+			"created" TEXT DEFAULT now(),
+			"updated" TEXT DEFAULT CURRENT_TIMESTAMP,
+			"payload" JSONB DEFAULT '{"go":1}'::jsonb,
+			"note" TEXT DEFAULT 'now() ::jsonb USING btree',
+			"existing" TEXT DEFAULT 'go-existing',
+			"stale" TEXT
+		);
+		CREATE INDEX "go-time-index" ON "go-cross-runtime" USING btree ("created");
+		-- Semicolons; and quoted names stay out of command matching.
+		ALTER TABLE "go-cross-runtime" ADD COLUMN IF NOT EXISTS "existing" INTEGER;
+		ALTER TABLE "go-cross-runtime" ADD COLUMN IF NOT EXISTS "enabled" BOOLEAN DEFAULT true;
+		ALTER TABLE "go-cross-runtime" DROP COLUMN IF EXISTS "missing";
+		ALTER TABLE "go-cross-runtime" DROP COLUMN IF EXISTS "stale";
+		INSERT INTO "go-cross-runtime" DEFAULT VALUES;
+	`
+	files := fstest.MapFS{"migrations/001.sql": {Data: []byte(ddl)}}
+	if err := pool.RunMigrations(ctx, files, "migrations", database.MigrationOptions{}); err != nil {
+		t.Fatal("PostgreSQL DDL failed on the live SQLite database")
+	}
+	rows, err := pool.Query(ctx, `SELECT "id", "created", "updated", "payload", "note", "existing", "enabled" FROM "go-cross-runtime"`)
+	if err != nil || len(rows.Values) != 1 || len(rows.Values[0]) != 7 {
+		t.Fatal("could not read the translated defaults")
+	}
+	row := rows.Values[0]
+	identity, _ := row[0].(string)
+	if len(identity) != 32 || row[3] != `{"go":1}` || row[4] != "now() ::jsonb USING btree" || row[5] != "go-existing" || row[6] != true {
+		t.Fatal("translated defaults changed the fixture data")
+	}
+	for _, value := range row[1:3] {
+		timestamp, _ := value.(string)
+		if _, err := time.Parse("2006-01-02T15:04:05.000Z", timestamp); err != nil {
+			t.Fatal("translated dates did not keep UTC milliseconds")
+		}
+	}
+	columns, err := pool.Query(ctx, `SELECT "name" FROM pragma_table_info($1)`, "go-cross-runtime")
+	if err != nil || len(columns.Values) != 7 {
+		t.Fatal("conditional alters did not preserve the expected SQLite schema")
+	}
 }
 
 type migrationPool interface {

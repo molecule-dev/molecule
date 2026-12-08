@@ -10,7 +10,7 @@ import (
 
 // RunMigrations applies SQL to this pool with an atomic migration ledger.
 func (p *Pool) RunMigrations(ctx context.Context, files fs.FS, dir string, opts database.MigrationOptions) error {
-	return sqlmigration.Apply(ctx, p, sqlmigration.Dialect{}, files, dir, opts)
+	return sqlmigration.Apply(ctx, p, sqlmigration.Dialect{Execute: executeDDL}, files, dir, opts)
 }
 
 func (*Pool) SQLCapabilities() database.SQLCapabilities {
