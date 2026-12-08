@@ -6644,6 +6644,27 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-thread": {
+    "checks": [
+      {
+        "case": "sqlite_thread_contract",
+        "mode": "contract",
+        "path": "rust/crates/thread/tests/thread_contract.rs"
+      },
+      {
+        "case": "postgres_thread_contract",
+        "mode": "local-live",
+        "path": "rust/crates/thread/tests/thread_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/thread/src/lib.rs",
+      "rust/crates/thread/src/model.rs",
+      "rust/crates/thread/src/routes.rs",
+      "rust/crates/thread/src/store.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-user": {
     "checks": [
       {

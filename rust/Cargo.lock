@@ -5167,6 +5167,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-thread"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-translation-deepl"
 version = "0.1.0"
 dependencies = [
