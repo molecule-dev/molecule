@@ -10125,5 +10125,30 @@
         "case": "TestConcurrentRevocationRejectsStaleJoin"
       }
     ]
+  },
+  "@molecule/api-realtime-yjs": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/realtime/yjs/yjs.go",
+      "go/bonds/realtime/yjs/events.go",
+      "go/bonds/realtime/yjs/awareness.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/realtime/yjs/yjs_test.go",
+        "case": "TestNativeYjsRoomConvergenceAndRevocation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/realtime/yjs/yjs_test.go",
+        "case": "TestYjsTransportCallbacksAndQueueOwnership"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/realtime/yjs/node_test.go",
+        "case": "TestYjsNodePeerConvergenceLive"
+      }
+    ]
   }
 }

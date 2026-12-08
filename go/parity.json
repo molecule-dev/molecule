@@ -10136,9 +10136,29 @@
       "dependencies": [
         "@molecule/api-realtime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/realtime/yjs/yjs_test.go",
+          "case": "TestNativeYjsRoomConvergenceAndRevocation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/realtime/yjs/yjs_test.go",
+          "case": "TestYjsTransportCallbacksAndQueueOwnership"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/realtime/yjs/node_test.go",
+          "case": "TestYjsNodePeerConvergenceLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/realtime/yjs/yjs.go",
+        "go/bonds/realtime/yjs/events.go",
+        "go/bonds/realtime/yjs/awareness.go"
+      ]
     },
     "@molecule/api-recurring-schedule": {
       "group": "utilities",

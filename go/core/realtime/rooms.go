@@ -43,8 +43,9 @@ type RoomOptions struct {
 }
 
 type Presence struct {
-	ClientID string    `json:"clientId"`
-	JoinedAt time.Time `json:"joinedAt"`
+	ClientID string         `json:"clientId"`
+	JoinedAt time.Time      `json:"joinedAt"`
+	Metadata map[string]any `json:"metadata,omitempty"`
 }
 
 type JoinRequest struct {
