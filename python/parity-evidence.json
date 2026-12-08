@@ -2137,6 +2137,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-683ed050.json",
+        "case": "Local Chromium on exact backend 7a71f5093 and CLI 683ed050 passed all nine journey and CLI checks, six scaffold tests, and zero browser errors or unexpected API 5xx responses across the three live service configurations.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-local-48788aae.json",
         "case": "Exact local Chromium on backend 350052c3 and CLI 48788aae. SQLite and both PostgreSQL configurations passed nine browser and CLI checks, all six scaffold cases and exact lockfile checks through the database swaps.",
         "mode": "browser-e2e"
@@ -4183,7 +4188,7 @@
     ]
   },
   "@molecule/api-resource-project": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/projects.py",
       "python/src/molecule_api/schemas/projects.sql",
@@ -4194,6 +4199,11 @@
       {
         "path": "python/tests/test_projects.py",
         "case": "all project CRUD routes, private authorization for malformed or foreign IDs, nonblocking creation and deletion analytics, provider-specific region persistence, durable old schema migration, concurrent unique slugs and independent settings merges on SQLite and live PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_projects.py",
+        "case": "The original project route map, handlers, and owner authorizer match the SQLite and PostgreSQL Python HTTP transcripts for validation, authorization, all five CRUD routes, project placement, partial configuration merges, nullable fields, and analytics.",
         "mode": "local-live"
       }
     ]

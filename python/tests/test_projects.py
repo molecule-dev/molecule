@@ -1,8 +1,11 @@
 """Verify project CRUD, scope checks, and concurrent partial JSON updates."""
 
 import asyncio
+import json
 import secrets
+import subprocess
 from importlib.resources import files
+from pathlib import Path
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
@@ -233,3 +236,208 @@ async def test_project_region_migration_preserves_existing_rows(tmp_path):
         assert new["productionRegion"] == "sjc"
     async with app.router.lifespan_context(app):
         assert (await projects.get(owner["id"], new["id"]))["productionRegion"] == "sjc"
+
+
+
+def test_project_routes_match_original_handlers(resource_database):
+    created_payload = {
+        "name": "Cross-runtime project",
+        "projectType": "api",
+        "framework": "fastapi",
+        "packages": ["@molecule/api-resource-user"],
+        "template": "blank",
+        "productionRegion": "sjc",
+    }
+    patches = [
+        {"settings": {"theme": "system"}, "envVars": {"REGION": "eu"}},
+        {
+            "settings": {"mode": "preview"},
+            "packages": [],
+            "templateSlug": "guide",
+            "brandingSpec": {"source": "user"},
+            "sandboxStatus": "running",
+        },
+        {"framework": None, "brandingSpec": None},
+    ]
+    key = secrets.token_hex(32)
+    bonds = BondRegistry()
+    bonds.bond("database", resource_database)
+    bonds.bond("jwt", JwtSessionTokens(key, key, "HS256"))
+    bonds.bond("password", BcryptPassword(4))
+    events = []
+
+    class Events(NoopAnalytics):
+        async def track(self, event):
+            events.append(event)
+
+    bonds.bond("analytics", Events())
+    app = create_app(bonds, [USER, PROJECT])
+    with TestClient(app) as client:
+        users = [
+            client.post("/api/users", json={"username": role, "password": "fixture-password"})
+            for role in ("parity-owner", "parity-other")
+        ]
+        assert [response.status_code for response in users] == [201, 201]
+        owner, other = [response.json()["user"]["id"] for response in users]
+        authorization = {
+            user: {"Authorization": response.headers["authorization"]}
+            for user, response in zip((owner, other), users, strict=True)
+        }
+        client.cookies.clear()
+
+        def request(method, suffix="", actor=None, body=None):
+            options = {"headers": authorization.get(actor, {})}
+            if body is not None:
+                options["json"] = body
+            response = client.request(method, "/api/projects" + suffix, **options)
+            return [response.status_code, response.json() if response.content else None]
+
+        transcript = [
+            request("GET"),
+            request("POST", actor=owner, body={}),
+            request("POST", actor=owner, body={**created_payload, "projectType": "bad"}),
+            request("POST", actor=owner, body=created_payload),
+        ]
+        assert transcript[-1][0] == 201
+        project_id = transcript[-1][1]["id"]
+        detail = "/" + project_id
+        transcript.extend(
+            [
+                request("GET", detail, owner),
+                request("GET", detail, other),
+                request("GET", "/missing", other),
+                request("GET", actor=other),
+                *(request("PATCH", detail, owner, patch) for patch in patches),
+                request("GET", actor=owner),
+                request("DELETE", detail, other),
+                request("DELETE", detail, owner),
+                request("GET", detail, owner),
+                request("GET", actor=owner),
+            ]
+        )
+        assert len(events) == 2
+
+    script = """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { pathToFileURL } from 'node:url';
+        const { owner, other, projectId, payload, patches } = JSON.parse(readFileSync(0, 'utf8'));
+        const root = pathToFileURL(process.cwd() + '/');
+        const packages = {
+          '@molecule/api-bond': 'infrastructure/bond',
+          '@molecule/api-database': 'core/database',
+          '@molecule/api-i18n': 'core/i18n',
+          '@molecule/api-logger': 'core/logger',
+          '@molecule/api-slug': 'utilities/slug',
+        };
+        registerHooks({
+          resolve(name, context, next) {
+            if (Object.hasOwn(packages, name)) {
+              return next(new URL('packages/api/' + packages[name] + '/src/index.ts', root).href, context);
+            }
+            if (name.startsWith('.') && name.endsWith('.js') &&
+                context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
+            return next(name, context);
+          },
+        });
+        const { setStore } = await import('@molecule/api-database');
+        const { setLogger } = await import('@molecule/api-logger');
+        const { bond } = await import('@molecule/api-bond');
+        const { routes } = await import('./packages/api/resources/project/src/routes.ts');
+        const handlers = await import('./packages/api/resources/project/src/handlers/index.ts');
+        const { authUser } = await import('./packages/api/resources/project/src/authorizers/authUser.ts');
+        const rows = new Map();
+        const events = [];
+        const find = (filters) => Array.from(rows.values()).filter(
+          (row) => filters.every(({field, value}) => row[field] === value),
+        );
+        const decode = (data) => {
+          const row = {...data};
+          for (const field of ['packages', 'settings', 'envVars', 'brandingSpec']) {
+            if (typeof row[field] === 'string') row[field] = JSON.parse(row[field]);
+          }
+          return row;
+        };
+        setStore({
+          async findOne(_table, filters) { return find(filters)[0] ?? null; },
+          async findMany(_table, options) { return find(options.where); },
+          async create(_table, data) {
+            const row = decode({id: projectId, templateSlug: null, brandingSpec: null,
+                                sandboxId: null, lastActiveAt: null, ...data});
+            rows.set(projectId, row);
+            return {data: row, affected: 1};
+          },
+          async updateById(_table, id, changes) {
+            const row = {...rows.get(id), ...decode(changes)};
+            rows.set(id, row);
+            return {data: row, affected: 1};
+          },
+          async deleteById(_table, id) { return {affected: Number(rows.delete(id))}; },
+        });
+        setLogger({debug() {}, info() {}, warn() {}, error() {}});
+        bond('analytics', {async track(event) { events.push(event); }});
+        async function request(method, actor, id, body) {
+          const path = id === undefined ? '/projects' : '/projects/:id';
+          const route = routes.find((item) => item.method === method && item.path === path);
+          const req = {params: {id}, body};
+          let status = 200;
+          let data = null;
+          const res = {
+            locals: {session: actor ? {userId: actor} : undefined},
+            status(value) { status = value; return this; },
+            json(value) { data = value; return this; },
+            end() { return this; },
+          };
+          let authorized = !route.middlewares.includes('authUser');
+          if (!authorized) await authUser(req, res, () => { authorized = true; });
+          if (authorized) await handlers[route.handler](req, res);
+          return [status, data];
+        }
+        const transcript = [
+          await request('get'),
+          await request('post', owner, undefined, {}),
+          await request('post', owner, undefined, {...payload, projectType: 'bad'}),
+          await request('post', owner, undefined, payload),
+          await request('get', owner, projectId),
+          await request('get', other, projectId),
+          await request('get', other, 'missing'),
+          await request('get', other),
+        ];
+        for (const patch of patches) transcript.push(await request('patch', owner, projectId, patch));
+        transcript.push(
+          await request('get', owner),
+          await request('delete', other, projectId),
+          await request('delete', owner, projectId),
+          await request('get', owner, projectId),
+          await request('get', owner),
+        );
+        console.log(JSON.stringify({transcript, events}));
+    """
+    run = subprocess.run(
+        ["node", "--input-type=module", "-e", script],
+        cwd=Path(__file__).resolve().parents[2],
+        input=json.dumps({
+            "owner": owner, "other": other, "projectId": project_id,
+            "payload": created_payload, "patches": patches,
+        }),
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=20,
+    )
+    reference = json.loads(run.stdout)
+
+    def comparable(status, body):
+        if status >= 400:
+            return [status, body["errorKey"]]
+        rows = body if isinstance(body, list) else [] if body is None else [body]
+        for row in rows:
+            row.pop("createdAt", None)
+            row.pop("updatedAt", None)
+        return [status, body]
+
+    assert len(transcript) == len(reference["transcript"]) == 16
+    assert [comparable(*row) for row in transcript] == [
+        comparable(*row) for row in reference["transcript"]
+    ]
+    assert events == reference["events"]
