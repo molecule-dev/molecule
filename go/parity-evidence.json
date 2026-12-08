@@ -17,6 +17,24 @@
       }
     ]
   },
+  "@molecule/api-agent-run": {
+    "status": "verified",
+    "implementation": [
+      "go/core/agentrun/run.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/agentrun/run_test.go",
+        "case": "TestAgentRunRegistryAndCredentialEnvelope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/agentrun/run_test.go",
+        "case": "TestAgentRunSpecAndWholeRunTimeout"
+      }
+    ]
+  },
   "@molecule/api-agent-transcript": {
     "status": "verified",
     "implementation": [
@@ -123,6 +141,24 @@
         "mode": "contract",
         "path": "go/bonds/agenttranscript/autodetect/readers_test.go",
         "case": "TestMoleculeConversationReader"
+      }
+    ]
+  },
+  "@molecule/api-ai-agents": {
+    "status": "verified",
+    "implementation": [
+      "go/core/aiagents/agents.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/aiagents/agents_test.go",
+        "case": "TestAIAgentsExplicitDefaultAndNamedResolution"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aiagents/agents_test.go",
+        "case": "TestAIAgentsAcceptsExactlyOneInitialConversation"
       }
     ]
   },

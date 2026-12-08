@@ -113,9 +113,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/agentrun/run_test.go",
+          "case": "TestAgentRunRegistryAndCredentialEnvelope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/agentrun/run_test.go",
+          "case": "TestAgentRunSpecAndWholeRunTimeout"
+        }
+      ],
+      "implementation": [
+        "go/core/agentrun/run.go"
+      ]
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -623,9 +636,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/aiagents/agents_test.go",
+          "case": "TestAIAgentsExplicitDefaultAndNamedResolution"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aiagents/agents_test.go",
+          "case": "TestAIAgentsAcceptsExactlyOneInitialConversation"
+        }
+      ],
+      "implementation": [
+        "go/core/aiagents/agents.go"
+      ]
     },
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
