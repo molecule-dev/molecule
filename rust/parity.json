@@ -1759,7 +1759,24 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/speech-nemo/tests/nemo_contract.rs",
+          "case": "nemo_multipart_converts_pcm_and_reports_native_speaker_runs"
+        },
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/speech-nemo/tests/nemo_contract.rs",
+          "case": "nemo_streams_split_pcm_frames_and_waits_for_completed_transcriptions"
+        }
+      ],
+      "implementation": [
+        "rust/crates/speech-nemo/src/lib.rs",
+        "rust/crates/speech-nemo/src/realtime.rs",
+        "rust/crates/speech-nemo/src/wave.rs"
+      ]
     },
     "@molecule/api-ai-speech-openai": {
       "group": "bonds",

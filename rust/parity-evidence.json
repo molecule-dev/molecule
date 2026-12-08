@@ -1216,6 +1216,26 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-ai-speech-nemo-speech": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/speech-nemo/src/lib.rs",
+      "rust/crates/speech-nemo/src/realtime.rs",
+      "rust/crates/speech-nemo/src/wave.rs"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/speech-nemo/tests/nemo_contract.rs",
+        "case": "nemo_multipart_converts_pcm_and_reports_native_speaker_runs"
+      },
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/speech-nemo/tests/nemo_contract.rs",
+        "case": "nemo_streams_split_pcm_frames_and_waits_for_completed_transcriptions"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-openai": {
     "status": "verified",
     "implementation": [
