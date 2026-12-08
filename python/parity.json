@@ -8723,12 +8723,17 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_archive_motherduck.py",
           "case": "native DuckDB Parquet export and import using a MotherDuck connection fixture, account-scoped restore routing, required material and token configuration",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_archive_motherduck.py",
+          "case": "Real DuckDB engines restore each other\u2019s MotherDuck-compatible Parquet archives and compare records, data types, nulls, destination routing, and refusal before import when export scripts are missing.",
+          "mode": "local-live"
         }
       ],
       "implementation": [

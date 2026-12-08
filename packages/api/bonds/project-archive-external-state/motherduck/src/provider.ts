@@ -5,9 +5,9 @@
  * @module
  */
 
-import { mkdir, mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises'
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
-import { dirname, join } from 'node:path'
+import { dirname, isAbsolute, join } from 'node:path'
 
 import type { DuckDBConnection } from '@duckdb/node-api'
 import { DuckDBInstance } from '@duckdb/node-api'
@@ -67,7 +67,24 @@ async function resolveDatabases(
         `"this project owns no database" — the caller destroys the project on a successful capture.`,
     )
   }
-  return names.map(bareName)
+  const normalized = names.map(bareName)
+  if (
+    normalized.some(
+      (name) =>
+        !name ||
+        name !== name.trim() ||
+        /[:/\\?#]/.test(name) ||
+        name.includes('\0') ||
+        name === '.' ||
+        name === '..',
+    )
+  ) {
+    throw new Error('Invalid MotherDuck database name.')
+  }
+  if (new Set(normalized).size !== normalized.length) {
+    throw new Error('The MotherDuck database list has duplicate names.')
+  }
+  return normalized
 }
 
 /**
@@ -106,10 +123,31 @@ async function connect(
   config: MotherduckExternalStateConfig,
 ): Promise<DuckDBConnection> {
   const instance = await DuckDBInstance.fromCache(database ? `md:${database}` : 'md:', {
-    motherduck_token: token,
     ...(config.config ?? {}),
+    motherduck_token: token,
   })
   return instance.connect()
+}
+
+/** Validates an archive-relative file path before reading or staging it. */
+function assertArchiveFile(path: string): void {
+  if (
+    !path ||
+    path.includes('\0') ||
+    path.includes('\\') ||
+    /^[a-zA-Z]:/.test(path) ||
+    path.split('/').some((name) => !name || name === '.' || name === '..' || name !== name.trim())
+  ) {
+    throw new Error('Archive paths must be canonical relative POSIX file paths.')
+  }
+}
+
+/** Requires the two control files emitted by DuckDB's Parquet export. */
+function assertExportScripts(files: Iterable<string>): void {
+  const paths = new Set(files)
+  if (!paths.has('schema.sql') || !paths.has('load.sql')) {
+    throw new Error('The MotherDuck export is missing its schema or load script.')
+  }
 }
 
 /**
@@ -121,11 +159,12 @@ async function connect(
 async function filesUnder(dir: string): Promise<string[]> {
   const out: string[] = []
   for (const entry of await readdir(dir, { withFileTypes: true })) {
+    if (entry.isSymbolicLink()) throw new Error('The MotherDuck export contains a symbolic link.')
     if (entry.isDirectory()) {
       for (const nested of await filesUnder(join(dir, entry.name))) {
         out.push(`${entry.name}/${nested}`)
       }
-    } else {
+    } else if (entry.isFile()) {
       out.push(entry.name)
     }
   }
@@ -150,33 +189,46 @@ export function createMotherduckExternalStateProvider(
 
       const parts: ArchivePart[] = []
       const records: ProjectExternalStateRecord[] = []
-
-      for (const database of databases) {
-        const exportDir = join(input.workDir, 'motherduck', database)
-        const connection = await connect(database, token, config)
-        try {
-          // DuckDB's own `EXPORT DATABASE`, parquet format — the client
-          // materializes the remote database locally as schema.sql, load.sql
-          // and one parquet file per table. A database that does not exist in
-          // the account FAILS here, which is exactly the refusal a wrong
-          // configured name deserves.
-          await connection.run(
-            `EXPORT DATABASE '${exportDir.replace(/'/g, "''")}' (FORMAT PARQUET)`,
-          )
-        } finally {
-          connection.disconnectSync()
+      if (databases.length === 0) return { parts, records }
+      const stage = await mkdtemp(join(input.workDir, 'motherduck-'))
+      try {
+        for (const [index, database] of databases.entries()) {
+          const exportDir = join(stage, String(index))
+          try {
+            const connection = await connect(database, token, config)
+            try {
+              await connection.run(
+                `EXPORT DATABASE '${exportDir.replace(/'/g, "''")}' (FORMAT PARQUET)`,
+              )
+            } finally {
+              connection.disconnectSync()
+            }
+          } catch (_error) {
+            // eslint-disable-next-line preserve-caught-error -- A DuckDB error can quote connection credentials.
+            throw new Error('MotherDuck could not export a configured database.')
+          }
+          const files = (await filesUnder(exportDir)).sort()
+          assertExportScripts(files)
+          for (const file of files) {
+            assertArchiveFile(file)
+            const content = new Uint8Array(await readFile(join(exportDir, file)))
+            const path = `${PART_PREFIX}${encodeURIComponent(database)}/${file}`
+            parts.push({
+              path,
+              content,
+              kind: 'database',
+              meta: { engine: KIND, database, file },
+            })
+            records.push({
+              kind: KIND,
+              id: `${database}:${file}`,
+              part: path,
+              detail: { database },
+            })
+          }
         }
-        for (const file of (await filesUnder(exportDir)).sort()) {
-          const content = new Uint8Array(await readFile(join(exportDir, file)))
-          const path = `${PART_PREFIX}${encodeURIComponent(database)}/${file}`
-          parts.push({
-            path,
-            content,
-            kind: 'database',
-            meta: { engine: KIND, database, file },
-          })
-          records.push({ kind: KIND, id: `${database}:${file}`, part: path, detail: { database } })
-        }
+      } finally {
+        await rm(stage, { recursive: true, force: true })
       }
 
       return { parts, records }
@@ -187,10 +239,15 @@ export function createMotherduckExternalStateProvider(
       const token = resolveToken(config)
 
       // The files each database's export produced, grouped by database.
-      const grouped = new Map<string, { file: string; part: string }[]>()
+      const grouped = new Map<string, Map<string, string>>()
       for (const record of input.records) {
-        const database = String(record.detail?.database ?? '')
-        if (!database || !databases.includes(database)) {
+        const database = record.detail?.database
+        if (
+          record.kind !== KIND ||
+          typeof database !== 'string' ||
+          !databases.includes(database) ||
+          !record.id.startsWith(`${database}:`)
+        ) {
           throw new Error(
             `the archive holds the MotherDuck database ${database || '(unnamed)'}, but ` +
               `databases(${JSON.stringify(input.projectId)}) does not name it. Refusing to ` +
@@ -203,18 +260,26 @@ export function createMotherduckExternalStateProvider(
           )
         }
         const file = record.id.slice(database.length + 1)
-        const bucket = grouped.get(database) ?? []
-        bucket.push({ file, part: record.part })
+        assertArchiveFile(file)
+        assertArchiveFile(record.part)
+        const source = input.partPath(record.part)
+        if (!isAbsolute(source) || !(await stat(source).catch((_error) => undefined))?.isFile()) {
+          throw new Error('The MotherDuck part resolver must name an absolute file path.')
+        }
+        const bucket = grouped.get(database) ?? new Map<string, string>()
+        if (bucket.has(file)) throw new Error('The MotherDuck restore contains a duplicate file.')
+        bucket.set(file, source)
         grouped.set(database, bucket)
       }
+      for (const files of grouped.values()) assertExportScripts(files.keys())
 
       for (const [database, files] of grouped) {
         // Rebuild the export directory layout `IMPORT DATABASE` expects, in a
         // scratch directory of our own (restore input carries none).
-        const importDir = await mkdtemp(join(tmpdir(), `mol-motherduck-${database}-`))
+        const importDir = await mkdtemp(join(tmpdir(), 'mol-motherduck-'))
         try {
-          for (const { file, part } of files) {
-            const content = await readFile(input.partPath(part))
+          for (const [file, source] of files) {
+            const content = await readFile(source)
             await mkdir(join(importDir, dirname(file)), { recursive: true })
             await writeFile(join(importDir, file), content)
           }
@@ -222,15 +287,20 @@ export function createMotherduckExternalStateProvider(
           // (verified against MotherDuck's SQL reference); `IMPORT DATABASE` is
           // core DuckDB and loads schema.sql + load.sql + the parquet files into
           // the CURRENT database.
-          const connection = await connect('', token, config)
           try {
-            const name = database.replace(/"/g, '""')
-            await connection.run(
-              `CREATE DATABASE IF NOT EXISTS "${name}"; USE "${name}"; ` +
-                `IMPORT DATABASE '${importDir.replace(/'/g, "''")}'`,
-            )
-          } finally {
-            connection.disconnectSync()
+            const connection = await connect('', token, config)
+            try {
+              const name = database.replace(/"/g, '""')
+              await connection.run(
+                `CREATE DATABASE IF NOT EXISTS "${name}"; USE "${name}"; ` +
+                  `IMPORT DATABASE '${importDir.replace(/'/g, "''")}'`,
+              )
+            } finally {
+              connection.disconnectSync()
+            }
+          } catch (_error) {
+            // eslint-disable-next-line preserve-caught-error -- A DuckDB error can quote connection credentials.
+            throw new Error('MotherDuck could not import the archived database.')
           }
         } finally {
           await rm(importDir, { recursive: true, force: true })

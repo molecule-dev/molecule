@@ -138,9 +138,9 @@
     "checks": [{"path": "python/tests/test_archive_d1.py", "case": "Cross-runtime byte-exact SQL export and bidirectional restore on live local Wrangler D1, with a fixture for remote targeting, credential environment, and output-file validation", "mode": "local-live"}]
   },
   "@molecule/api-project-archive-external-state-motherduck": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/archive_motherduck.py", "python/src/molecule_api/bonds/archive_database_config.py"],
-    "checks": [{"path": "python/tests/test_archive_motherduck.py", "case": "native DuckDB Parquet export and import using a MotherDuck connection fixture, account-scoped restore routing, required material and token configuration", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_archive_motherduck.py", "case": "native DuckDB Parquet export and import using a MotherDuck connection fixture, account-scoped restore routing, required material and token configuration", "mode": "contract"}, {"path": "python/tests/test_archive_motherduck.py", "case": "Real DuckDB engines restore each other’s MotherDuck-compatible Parquet archives and compare records, data types, nulls, destination routing, and refusal before import when export scripts are missing.", "mode": "local-live"}]
   },
   "@molecule/api-project-archive-object-storage": {
     "status": "verified",

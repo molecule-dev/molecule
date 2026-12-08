@@ -79,7 +79,9 @@ class MotherDuckExternalState:
             name[3:] if name.lower().startswith("md:") else name for name in names
         ]
         if any(
-            not name or any(character in name for character in "\0:/\\?#")
+            name in ("", ".", "..")
+            or name != name.strip()
+            or any(character in name for character in "\0:/\\?#")
             for name in normalized
         ):
             raise ValueError("Invalid MotherDuck database name.")
@@ -190,6 +192,7 @@ class MotherDuckExternalState:
             validate_part_path(filename)
             if not (part := record.get("part")):
                 raise ValueError("The archive is missing its MotherDuck export part.")
+            validate_part_path(part)
             source = Path(request["partPath"](part))
             if not source.is_absolute() or not source.is_file():
                 raise ValueError(
