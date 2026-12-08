@@ -261,6 +261,32 @@ func TestStripeSavedCardSandbox(t *testing.T) {
 	if err != nil || card.CustomerID != customer || card.Last4 != "4242" || card.Brand != "visa" || card.ExpMonth < 1 {
 		t.Fatalf("sandbox card lookup did not return masked data and ownership (%s)", classified(err))
 	}
+	if os.Getenv("MOLECULE_TEST_STRIPE_OFFSESSION") == "1" {
+		t.Run("OffSessionSettlement", func(t *testing.T) {
+			input := OffSessionInput{CustomerID: customer, PaymentMethodID: method.ID, AmountCents: 123,
+				Metadata: fields, IdempotencyKey: label + "-offsession"}
+			charge, err := provider.ChargeOffSession(ctx, input)
+			if charge.ID != nil && charge.Status == OffSessionSucceeded {
+				t.Cleanup(func() {
+					cleanup, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+					defer cancel()
+					form := url.Values{"payment_intent": {*charge.ID}}
+					metadata(form, "metadata", fields)
+					refund, err := provider.send(cleanup, http.MethodPost, "/v1/refunds", label+"-refund", form)
+					if err != nil || refund.LiveMode || !id(refund.ID, "re_") {
+						t.Error("sandbox charge cleanup refund was not acknowledged")
+					}
+				})
+			}
+			if err != nil || charge.ID == nil || charge.Status != OffSessionSucceeded || charge.AmountCents != input.AmountCents {
+				t.Fatalf("sandbox saved card did not settle the requested test amount (%s)", classified(err))
+			}
+			retry, err := provider.ChargeOffSession(ctx, input)
+			if err != nil || retry.ID == nil || *retry.ID != *charge.ID || retry.AmountCents != charge.AmountCents || retry.Status != OffSessionSucceeded {
+				t.Fatal("the retry created another sandbox payment intent")
+			}
+		})
+	}
 	if err := provider.DetachCard(ctx, method.ID); err != nil {
 		t.Fatalf("sandbox detach failed (%s)", classified(err))
 	}

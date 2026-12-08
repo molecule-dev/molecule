@@ -19,6 +19,7 @@ func TestBrowserImportGuard(t *testing.T) {
 	}
 	for _, module := range []struct{ name, path string }{
 		{"ai", "core/ai"}, {"payments", "core/payments"},
+		{"payments-stripe", "bonds/payments/stripe"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"event-type", "resources/eventtype"},
 		{"status-page", "resources/statuspage"},
@@ -87,6 +88,9 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				}
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
+				}
+				if name == "payments-stripe" {
+					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
 				}
 				if err == nil || !guarded {
 					t.Fatal("browser import was not rejected by the server guard")

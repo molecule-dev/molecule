@@ -97,18 +97,34 @@ type object struct {
 var identifier = regexp.MustCompile(`^[a-zA-Z0-9_]{3,160}$`)
 
 func id(value, prefix string) bool {
-	return strings.HasPrefix(value, prefix) && identifier.MatchString(value)
+	return len(value) > len(prefix) && strings.HasPrefix(value, prefix) && identifier.MatchString(value)
 }
 
 func (p *Provider) send(ctx context.Context, method, path, key string, form url.Values) (object, error) {
+	return stripeRequest[object](ctx, p, method, path, "", key, form)
+}
+
+func stripeRequest[T any](ctx context.Context, p *Provider, method, path, account, key string, form url.Values) (T, error) {
+	value, _, err := stripeResponse[T](ctx, p, method, path, account, key, form)
+	return value, err
+}
+
+func stripeResponse[T any](ctx context.Context, p *Provider, method, path, account, key string, form url.Values) (T, httpclient.Response, error) {
+	var zero T
 	if p.key == "" {
-		return object{}, payments.MissingConfiguration("STRIPE_SECRET_KEY", "payments")
+		return zero, httpclient.Response{}, payments.MissingConfiguration("STRIPE_SECRET_KEY", "payments")
 	}
 	headers := make(http.Header)
 	headers.Set("Authorization", "Bearer "+p.key)
+	if account != "" {
+		if !id(account, "acct_") {
+			return zero, httpclient.Response{}, errors.New("stripe: invalid connected account scope")
+		}
+		headers.Set("Stripe-Account", account)
+	}
 	if key != "" {
-		if len(key) > 255 || strings.ContainsAny(key, "\r\n\x00") {
-			return object{}, errors.New("stripe: invalid idempotency key")
+		if len(key) > 255 || strings.TrimSpace(key) != key || strings.ContainsAny(key, "\r\n\x00") {
+			return zero, httpclient.Response{}, errors.New("stripe: invalid idempotency key")
 		}
 		headers.Set("Idempotency-Key", key)
 	}
@@ -117,8 +133,7 @@ func (p *Provider) send(ctx context.Context, method, path, key string, form url.
 		headers.Set("Content-Type", "application/x-www-form-urlencoded")
 		request.Body = form.Encode()
 	}
-	value, _, err := httpclient.JSON[object](ctx, p.http, request)
-	return value, err
+	return httpclient.JSON[T](ctx, p.http, request)
 }
 
 func validateMetadata(values map[string]string) error {
@@ -137,6 +152,18 @@ func metadata(form url.Values, base string, values map[string]string) {
 	for key, value := range values {
 		form.Set(base+"["+key+"]", value)
 	}
+}
+
+func expandedID(raw json.RawMessage) string {
+	var result string
+	if json.Unmarshal(raw, &result) == nil {
+		return result
+	}
+	var expanded struct{ ID string }
+	if json.Unmarshal(raw, &expanded) == nil {
+		return expanded.ID
+	}
+	return ""
 }
 
 func validReturnURL(raw string) bool {
@@ -168,6 +195,35 @@ func (p *Provider) CreateCheckout(ctx context.Context, input payments.Checkout) 
 	metadata(form, "subscription_data[metadata]", input.Metadata)
 	result, err := p.send(ctx, http.MethodPost, "/v1/checkout/sessions", input.IdempotencyKey, form)
 	return payments.HostedSession{ID: result.ID, URL: result.URL}, err
+}
+
+type CheckoutDetails struct {
+	ID             string  `json:"id"`
+	URL            *string `json:"url"`
+	SubscriptionID string  `json:"subscription,omitempty"`
+}
+
+func (CheckoutDetails) String() string     { return "Stripe checkout session" }
+func (c CheckoutDetails) GoString() string { return c.String() }
+
+// GetCheckoutSession returns the hosted URL and subscription assigned to a known checkout ID.
+func (p *Provider) GetCheckoutSession(ctx context.Context, session string) (CheckoutDetails, error) {
+	if !id(session, "cs_") {
+		return CheckoutDetails{}, payments.ErrInvalidProof
+	}
+	result, err := p.send(ctx, http.MethodGet, "/v1/checkout/sessions/"+session, "", nil)
+	if err != nil {
+		return CheckoutDetails{}, err
+	}
+	subscription := expandedID(result.Subscription)
+	if result.ID != session || subscription != "" && !id(subscription, "sub_") || result.URL != "" && !validReturnURL(result.URL) {
+		return CheckoutDetails{}, payments.ErrInvalidProof
+	}
+	details := CheckoutDetails{ID: result.ID, SubscriptionID: subscription}
+	if result.URL != "" {
+		details.URL = &result.URL
+	}
+	return details, nil
 }
 
 // Portal creates a hosted Stripe Billing Portal session.
@@ -352,26 +408,27 @@ func (p *Provider) DetachCard(ctx context.Context, method string) error {
 	return err
 }
 
-func normalize(value object) payments.Subscription {
+// NormalizeSubscriptionStatus maps Stripe's status onto the shared subscription contract.
+func NormalizeSubscriptionStatus(raw string) payments.SubscriptionStatus {
 	statuses := map[string]payments.SubscriptionStatus{
 		"active": payments.Active, "canceled": payments.Canceled, "incomplete": payments.Pending,
 		"incomplete_expired": payments.Expired, "past_due": payments.PastDue, "paused": payments.Paused,
 		"trialing": payments.Trialing, "unpaid": payments.PastDue,
 	}
-	status, ok := statuses[value.Status]
+	status, ok := statuses[raw]
 	if !ok {
-		status = payments.Unknown
+		return payments.Unknown
 	}
+	return status
+}
+
+func normalize(value object) payments.Subscription {
+	status := NormalizeSubscriptionStatus(value.Status)
 	var product string
 	start, end := value.CurrentPeriodStart, value.CurrentPeriodEnd
 	if len(value.Items.Data) > 0 {
 		item := value.Items.Data[0]
-		if err := json.Unmarshal(item.Price.Product, &product); err != nil {
-			var expanded struct{ ID string }
-			if json.Unmarshal(item.Price.Product, &expanded) == nil {
-				product = expanded.ID
-			}
-		}
+		product = expandedID(item.Price.Product)
 		if start == 0 {
 			start = item.CurrentPeriodStart
 		}

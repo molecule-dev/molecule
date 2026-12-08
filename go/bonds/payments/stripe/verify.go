@@ -2,7 +2,6 @@ package stripe
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -28,13 +27,7 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 			checkout.PaymentStatus != "paid" && checkout.PaymentStatus != "no_payment_required" || checkout.ClientReference == "" {
 			return payments.Verified{}, payments.ErrInvalidProof
 		}
-		if err := json.Unmarshal(checkout.Subscription, &subscription); err != nil {
-			var expanded struct{ ID string }
-			if json.Unmarshal(checkout.Subscription, &expanded) != nil {
-				return payments.Verified{}, payments.ErrInvalidProof
-			}
-			subscription = expanded.ID
-		}
+		subscription = expandedID(checkout.Subscription)
 	}
 	if !id(subscription, "sub_") {
 		return payments.Verified{}, payments.ErrInvalidProof
