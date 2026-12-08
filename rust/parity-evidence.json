@@ -2585,6 +2585,19 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-cron-bullmq": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/cron-bullmq/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "rust/crates/cron-bullmq/tests/redis_contract.rs",
+        "case": "bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart"
+      }
+    ]
+  },
   "@molecule/api-cron-node-cron": {
     "checks": [
       {

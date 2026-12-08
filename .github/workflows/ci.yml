@@ -634,6 +634,7 @@ jobs:
           cargo +stable test -p molecule-api-cache --locked --test cache_contract -- --ignored
           cargo +stable test -p molecule-api-rate-limit --locked --test rate_limit_contract redis -- --ignored
           cargo +stable test -p molecule-api-queue --locked --test queue_contract redis -- --ignored
+          cargo +stable test -p molecule-api-cron-bullmq --locked --test redis_contract bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart -- --exact --ignored
       - name: Run SMTP and Mailpit contract
         working-directory: rust
         env:

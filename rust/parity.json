@@ -3750,7 +3750,17 @@
         "@molecule/api-bond",
         "@molecule/api-cron"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "local-live",
+          "path": "rust/crates/cron-bullmq/tests/redis_contract.rs",
+          "case": "bullmq_live_redis_schedules_pauses_across_workers_and_cancels_after_restart"
+        }
+      ],
+      "implementation": [
+        "rust/crates/cron-bullmq/src/lib.rs"
+      ]
     },
     "@molecule/api-cron-node-cron": {
       "group": "bonds",

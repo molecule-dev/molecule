@@ -1,0 +1,24 @@
+[package]
+name = "molecule-api-cron-bullmq"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+bullmq-rs = "=2.3.0"
+chrono.workspace = true
+chrono-tz = "=0.10.4"
+croner = "=5.0.1"
+futures-util.workspace = true
+indexmap.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+redis.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+uuid.workspace = true
+
+[lints]
+workspace = true

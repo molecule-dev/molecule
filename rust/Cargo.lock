@@ -1057,6 +1057,24 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f4ad8f11f288f48ca24471bbd51ac257aaeaaa07adae295591266b792902ae64"
 
 [[package]]
+name = "bullmq-rs"
+version = "2.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "78964e3832b74070fa9e1e8cdd1024ea56d2f169b1e76285e23ef7b58731cc85"
+dependencies = [
+ "chrono",
+ "chrono-tz",
+ "croner 2.2.0",
+ "redis",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-util",
+ "tracing",
+ "uuid",
+]
+
+[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1185,13 +1203,15 @@ dependencies = [
 
 [[package]]
 name = "chrono"
-version = "0.4.42"
+version = "0.4.45"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "145052bdd345b87320e369255277e3fb5152762ad123a901ef5c262dd38fe8d2"
+checksum = "1aa79e62e7697b8e29b513a68abacf485adcd1fe8284a4316c5ae868e6633327"
 dependencies = [
  "iana-time-zone",
+ "js-sys",
  "num-traits",
  "serde",
+ "wasm-bindgen",
  "windows-link 0.2.1",
 ]
 
@@ -1406,6 +1426,15 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fd9ae8fcb3ea71b0b26338b4ffb13006bb175de8fd07921089a906ce7e5e6945"
 dependencies = [
  "cfg-if",
+]
+
+[[package]]
+name = "croner"
+version = "2.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "c344b0690c1ad1c7176fe18eb173e0c927008fdaaa256e40dfd43ddd149c0843"
+dependencies = [
+ "chrono",
 ]
 
 [[package]]
@@ -4419,13 +4448,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-cron-bullmq"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "bullmq-rs",
+ "chrono",
+ "chrono-tz",
+ "croner 5.0.1",
+ "futures-util",
+ "indexmap",
+ "molecule-api",
+ "redis",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-cron-tokio"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "chrono",
  "chrono-tz",
- "croner",
+ "croner 5.0.1",
  "futures-util",
  "indexmap",
  "molecule-api",
@@ -8161,6 +8209,7 @@ dependencies = [
  "futures-channel",
  "futures-util",
  "itoa",
+ "num-bigint",
  "percent-encoding",
  "pin-project-lite",
  "rustls",

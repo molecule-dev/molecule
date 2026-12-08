@@ -64,6 +64,7 @@ pub enum CronError {
     ExecutionLimit,
     HandlerFailed,
     Cancelled,
+    Unavailable,
 }
 
 impl fmt::Display for CronError {
@@ -81,6 +82,7 @@ impl fmt::Display for CronError {
             Self::ExecutionLimit => f.write_str("Cron job reached its maximum number of runs."),
             Self::HandlerFailed => f.write_str("Cron job handler failed."),
             Self::Cancelled => f.write_str("Cron job was cancelled."),
+            Self::Unavailable => f.write_str("Cron scheduler is unavailable."),
         }
     }
 }
