@@ -7589,6 +7589,24 @@
       }
     ]
   },
+  "@molecule/api-scheduler-cloudflare": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/scheduler/cloudflare/cloudflare.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/cloudflare/cloudflare_test.go",
+        "case": "TestCloudflareCronTriggerLifecycle"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/cloudflare/cloudflare_test.go",
+        "case": "TestCloudflareOverlappingDeliveriesAndReplacement"
+      }
+    ]
+  },
   "@molecule/api-scheduler-default": {
     "status": "partial",
     "implementation": [
