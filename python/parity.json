@@ -10676,7 +10676,7 @@
       "evidence": [
         {
           "path": "python/tests/test_smtp.py",
-          "case": "local SMTP relay with implicit TLS and STARTTLS, password and XOAUTH2 authentication, partial recipient acceptance, attachment and custom header delivery, blind copy privacy, and sanitized refusal and disconnect status",
+          "case": "Local SMTP relay with implicit TLS and STARTTLS, password and XOAUTH2 authentication, SMTPUTF8 addresses, partial recipient acceptance, MIME attachments and custom headers, Bcc privacy, credential-redacted acceptance replies and distinct greeting failures and timeouts",
           "mode": "stub-server"
         }
       ],

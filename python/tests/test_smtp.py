@@ -7,7 +7,6 @@ from email.parser import BytesParser
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.smtp import (
     SmtpAttachment,
     SmtpConfig,
@@ -26,7 +25,7 @@ async def test_smtp_auth_tls_and_partial_recipients(
     server_tls, client_tls = loopback_tls
     credential = uuid4().hex
     mailbox = "sender@example.test"
-    verified, delivered = [], []
+    verified, delivered, mail_options = [], [], []
 
     async def relay(reader, writer):
         tls = secure
@@ -43,7 +42,8 @@ async def test_smtp_auth_tls_and_partial_recipients(
                     case b"EHLO":
                         if tls:
                             await send(
-                                b"250-smtp.example.test\r\n250 AUTH PLAIN XOAUTH2\r\n"
+                                b"250-smtp.example.test\r\n250-SMTPUTF8\r\n"
+                                b"250-8BITMIME\r\n250 AUTH PLAIN XOAUTH2\r\n"
                             )
                         else:
                             await send(b"250-smtp.example.test\r\n250 STARTTLS\r\n")
@@ -74,6 +74,7 @@ async def test_smtp_auth_tls_and_partial_recipients(
                             else f"535 {credential}\r\n".encode()
                         )
                     case b"MAIL":
+                        mail_options.append(value)
                         await send(b"250 Sender accepted\r\n")
                     case b"RCPT":
                         await send(
@@ -87,7 +88,7 @@ async def test_smtp_auth_tls_and_partial_recipients(
                         while (line := await reader.readline()) not in (b".\r\n", b""):
                             lines.append(line[1:] if line.startswith(b"..") else line)
                         delivered.append(b"".join(lines))
-                        await send(b"250 Message queued\r\n")
+                        await send(f"250 Message queued {credential}\r\n".encode())
                     case _:
                         await send(b"500 Unexpected command\r\n")
         finally:
@@ -126,7 +127,11 @@ async def test_smtp_auth_tls_and_partial_recipients(
                 headers={"X-Service-Test": ["one", "two"]},
             )
         )
-        assert isinstance(result.message_id, str) and result.response == "250"
+        assert isinstance(result.message_id, str)
+        if result.response != "250 Message queued [REDACTED]":
+            raise AssertionError(
+                "SMTP acceptance reply did not preserve status and redact authentication material"
+            )
         assert result.accepted == ("recipient@example.test", "blind@example.test")
         assert result.rejected == ("rejected@example.test",)
         assert verified == [True, True]
@@ -141,6 +146,13 @@ async def test_smtp_auth_tls_and_partial_recipients(
             next(mime.iter_attachments()).get_payload(decode=True)
             == b"Sample attachment"
         )
+        international = "lähte@example.test"
+        utf8_result = await client.send_mail(
+            SmtpMessage(mailbox, international, "International fixture", text="Example")
+        )
+        assert utf8_result.accepted == (international,)
+        assert b"SMTPUTF8 BODY=8BITMIME" in mail_options[-1]
+        assert f"To: {international}".encode() in delivered[-1]
         await client.disconnect()
         await client.disconnect()
         with pytest.raises(SmtpError, match="disconnected"):
@@ -192,3 +204,28 @@ async def test_smtp_rejects_missing_starttls_and_invalid_configuration():
         with pytest.raises(SmtpError, match="does not offer STARTTLS") as no_tls:
             await client.verify()
         assert no_tls.value.code == "tls-required"
+
+
+@pytest.mark.parametrize("greet", [True, False])
+async def test_smtp_preserves_greeting_status_and_distinguishes_timeouts(greet):
+    async def relay(reader, writer):
+        try:
+            if greet:
+                writer.write(b"421 Fixture server unavailable\r\n")
+                await writer.drain()
+            await reader.read()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    server = await asyncio.start_server(relay, "127.0.0.1", 0)
+    async with server:
+        client = await connect_smtp(
+            SmtpConfig(
+                "127.0.0.1", server.sockets[0].getsockname()[1], greeting_timeout_ms=100
+            )
+        )
+        with pytest.raises(SmtpError) as error:
+            await client.verify()
+        expected = ("connection-failed", 421) if greet else ("timeout", None)
+        assert (error.value.code, error.value.response_code) == expected

@@ -110,6 +110,7 @@ def mime_envelope(
     *,
     use_crlf: bool,
     headers: Mapping[str, str | Sequence[str]] | None = None,
+    allow_smtputf8: bool = False,
 ) -> MimeEnvelope:
     mail = MimeMessage(policy=policy.SMTP if use_crlf else policy.default)
     mail["Date"] = format_datetime(datetime.now(UTC))
@@ -177,4 +178,10 @@ def mime_envelope(
     )
     if len(senders) != 1 or not addresses:
         raise ValueError("Email delivery requires a sender and at least one recipient")
+    if allow_smtputf8 and not all(
+        address.isascii() for address in (*senders, *addresses)
+    ):
+        return MimeEnvelope(
+            senders[0], addresses, message_id, mail.as_bytes(policy=policy.SMTPUTF8)
+        )
     return MimeEnvelope(senders[0], addresses, message_id, mail.as_bytes())

@@ -106,7 +106,9 @@ class SmtpMessage:
             self.reply_to,
             tuple(attachment.email_attachment() for attachment in self.attachments),
         )
-        return mime_envelope(message, use_crlf=True, headers=self.headers)
+        return mime_envelope(
+            message, use_crlf=True, headers=self.headers, allow_smtputf8=True
+        )
 
 
 class _GreetingTimeout:
@@ -119,6 +121,14 @@ class _GreetingTimeout:
         if socket is not None:
             socket.settimeout(self.greeting_timeout)
         return socket
+
+    def getreply(self):
+        try:
+            return super().getreply()
+        except smtplib.SMTPServerDisconnected as error:
+            if isinstance(error.__context__, TimeoutError):
+                raise TimeoutError("The SMTP reply timed out.") from None
+            raise
 
 
 class _SmtpConnection(_GreetingTimeout, smtplib.SMTP):
@@ -184,26 +194,47 @@ class SmtpClient:
             )
 
     @staticmethod
-    def _deliver(connection: smtplib.SMTP, envelope: MimeEnvelope) -> EmailSendResult:
-        code, _ = connection.mail(envelope.sender)
+    def _rejected(message: str, code: int) -> SmtpError:
+        category = "auth-failed" if code in (530, 535) else "send-failed"
+        return SmtpError(category, f"{message} ({code}).", code)
+
+    def _deliver(
+        self, connection: smtplib.SMTP, envelope: MimeEnvelope
+    ) -> EmailSendResult:
+        requires_utf8 = not all(
+            address.isascii() for address in (envelope.sender, *envelope.recipients)
+        )
+        if requires_utf8 and not connection.has_extn("smtputf8"):
+            raise SmtpError(
+                "send-failed", "SMTP transport does not support UTF-8 addresses."
+            )
+        code, _ = connection.mail(
+            envelope.sender,
+            options=("SMTPUTF8", "BODY=8BITMIME") if requires_utf8 else (),
+        )
         if code != 250:
-            raise SmtpError("send-failed", f"SMTP rejected the sender ({code}).", code)
+            raise self._rejected("SMTP rejected the sender", code)
         accepted: list[str] = []
         rejected: list[str] = []
         for address in envelope.recipients:
             code, _ = connection.rcpt(address)
             (accepted if 200 <= code < 300 else rejected).append(address)
         if not accepted:
-            raise SmtpError(
-                "send-failed", f"SMTP rejected all recipients ({code}).", code
-            )
-        code, _ = connection.data(envelope.content)
+            raise self._rejected("SMTP rejected all recipients", code)
+        code, reply = connection.data(envelope.content)
         if code != 250:
-            raise SmtpError(
-                "send-failed", f"SMTP did not accept the message ({code}).", code
-            )
+            raise self._rejected("SMTP did not accept the message", code)
+        response = reply.decode("utf-8", errors="replace")
+        match self._config.auth:
+            case (
+                SmtpPasswordAuth(password=secret) | SmtpOAuth2Auth(access_token=secret)
+            ) if secret:
+                response = response.replace(secret, "[REDACTED]")
         return EmailSendResult(
-            tuple(accepted), tuple(rejected), envelope.message_id, str(code)
+            tuple(accepted),
+            tuple(rejected),
+            envelope.message_id,
+            f"{code} {response}" if response else str(code),
         )
 
     def _run(self, envelope: MimeEnvelope | None) -> EmailSendResult | None:
@@ -267,7 +298,7 @@ class SmtpClient:
             raise SmtpError("timeout", "SMTP connection timed out.") from None
         except ssl.SSLError:
             raise SmtpError("tls-required", "SMTP TLS verification failed.") from None
-        except (OSError, smtplib.SMTPServerDisconnected):
+        except smtplib.SMTPServerDisconnected:
             raise SmtpError("connection-failed", "SMTP connection failed.") from None
         except smtplib.SMTPConnectError as error:
             raise SmtpError(
@@ -276,11 +307,15 @@ class SmtpClient:
                 error.smtp_code,
             ) from None
         except smtplib.SMTPResponseException as error:
+            if error.smtp_code in (530, 535):
+                failure = "auth-failed"
             raise SmtpError(
                 failure, f"SMTP replied with {error.smtp_code}.", error.smtp_code
             ) from None
         except (smtplib.SMTPException, UnicodeError):
             raise SmtpError(failure, "The SMTP operation failed.") from None
+        except OSError:
+            raise SmtpError("connection-failed", "SMTP connection failed.") from None
         finally:
             if client is not None:
                 client.close()
@@ -300,13 +335,16 @@ class SmtpClient:
                 await asyncio.to_thread(message.envelope)
                 if isinstance(message, SmtpMessage)
                 else mime_envelope(
-                    await materialize_attachments(message), use_crlf=True
+                    await materialize_attachments(message),
+                    use_crlf=True,
+                    allow_smtputf8=True,
                 )
             )
         except (ValueError, TypeError, OSError, LookupError):
             raise SmtpError(
                 "send-failed", "The SMTP message could not be prepared."
             ) from None
+        self._ensure_open()
         result = await asyncio.to_thread(self._run, envelope)
         assert result is not None
         return result
