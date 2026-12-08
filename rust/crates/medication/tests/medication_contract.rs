@@ -72,6 +72,118 @@ async fn register(api: &Router) -> (Uuid, String) {
     )
 }
 
+async fn assert_validation_contract(app: &Router, token: Option<&str>, path: &str, logs: &str) {
+    let cases = [
+        (
+            "POST",
+            "/medications",
+            json!({
+                "name":"","generic_name":7,"dosage":"","unit":[],"frequency":"monthly",
+                "times_of_day":["8:0",null],"notes":true
+            }),
+            vec![
+                (
+                    "name",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+                (
+                    "generic_name",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                (
+                    "dosage",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+                (
+                    "unit",
+                    "invalid_type",
+                    "Invalid input: expected string, received array",
+                ),
+                (
+                    "frequency",
+                    "invalid_value",
+                    "Invalid option: expected one of \"once\"|\"daily\"|\"twice_daily\"|\"three_times_daily\"|\"four_times_daily\"|\"as_needed\"|\"weekly\"|\"custom\"",
+                ),
+                (
+                    "times_of_day.0",
+                    "invalid_format",
+                    "Invalid string: must match pattern /^\\d{2}:\\d{2}$/",
+                ),
+                (
+                    "times_of_day.1",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+                (
+                    "notes",
+                    "invalid_type",
+                    "Invalid input: expected string, received boolean",
+                ),
+            ],
+        ),
+        (
+            "PUT",
+            path,
+            json!({"name":null,"dosage":12,"is_active":"yes"}),
+            vec![
+                (
+                    "name",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+                (
+                    "dosage",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                (
+                    "is_active",
+                    "invalid_type",
+                    "Invalid input: expected boolean, received string",
+                ),
+            ],
+        ),
+        (
+            "POST",
+            logs,
+            json!({"taken_at":5,"status":"later","notes":[]}),
+            vec![
+                (
+                    "taken_at",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                (
+                    "status",
+                    "invalid_value",
+                    "Invalid option: expected one of \"taken\"|\"skipped\"|\"late\"|\"missed\"",
+                ),
+                (
+                    "notes",
+                    "invalid_type",
+                    "Invalid input: expected string, received array",
+                ),
+            ],
+        ),
+    ];
+    for (method, route, input, issues) in cases {
+        let errors = issues
+            .into_iter()
+            .map(|(field, code, message)| json!({"field":field,"code":code,"message":message}))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            call(app, method, route, token, input).await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed","errors":errors})
+            )
+        );
+    }
+}
+
 async fn assert_contract(db: Arc<dyn Database>) {
     let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
     let auth = Auth::with_password_provider(
@@ -131,6 +243,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
     let id: Uuid = second["id"].as_str().unwrap().parse().unwrap();
     let path = format!("/medications/{id}");
     let logs = format!("{path}/logs");
+    assert_validation_contract(&app, as_owner, &path, &logs).await;
     let (status, first) = call(
         &app,
         "POST",
@@ -203,6 +316,10 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert_eq!(list[0]["status"], "missed");
     assert_eq!(list[1]["status"], "taken");
     assert_eq!(list[0]["taken_at"], "2026-01-05T18:00:00.000Z");
+    let duplicate = format!("{logs}?from=2026-03-01&from=2026-04-01");
+    let (status, list) = call(&app, "GET", &duplicate, as_owner, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(list.as_array().unwrap().len(), 3);
     assert_eq!(
         call(&app, "GET", adherence, as_owner, Value::Null).await.1,
         json!({"taken":1,"total":2,"rate":0.5})

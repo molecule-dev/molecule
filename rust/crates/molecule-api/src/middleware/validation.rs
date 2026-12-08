@@ -32,6 +32,24 @@ impl ValidationIssue {
             code: code.to_owned(),
         }
     }
+
+    /// Describe the input type received by a Molecule schema.
+    pub fn expected(field: &str, kind: &str, value: Option<&Value>) -> Self {
+        let actual = match value {
+            None => "undefined",
+            Some(Value::Null) => "null",
+            Some(Value::Bool(_)) => "boolean",
+            Some(Value::Number(_)) => "number",
+            Some(Value::String(_)) => "string",
+            Some(Value::Array(_)) => "array",
+            Some(Value::Object(_)) => "object",
+        };
+        Self::new(
+            field,
+            format!("Invalid input: expected {kind}, received {actual}"),
+            "invalid_type",
+        )
+    }
 }
 
 pub trait Schema {
@@ -291,7 +309,7 @@ impl Schema for IdParamSchema {
         let value = expect_object(&input)?.get("id");
         let id = value
             .and_then(Value::as_str)
-            .ok_or_else(|| vec![expected("id", "string", value)])?;
+            .ok_or_else(|| vec![ValidationIssue::expected("id", "string", value)])?;
         if id.len() == 36 {
             if let Ok(uuid) = Uuid::parse_str(id) {
                 if uuid.is_nil()
@@ -348,7 +366,7 @@ fn optional_text(
         Some(Value::String(value)) => Some(value.clone()),
         None => None,
         Some(value) => {
-            issues.push(expected(key, "string", Some(value)));
+            issues.push(ValidationIssue::expected(key, "string", Some(value)));
             None
         }
     }
@@ -415,24 +433,7 @@ fn positive_integer(
 fn expect_object(input: &Value) -> Result<&Map<String, Value>, Vec<ValidationIssue>> {
     input
         .as_object()
-        .ok_or_else(|| vec![expected("", "object", Some(input))])
-}
-
-fn expected(field: &str, kind: &str, value: Option<&Value>) -> ValidationIssue {
-    let actual = match value {
-        None => "undefined",
-        Some(Value::Null) => "null",
-        Some(Value::Bool(_)) => "boolean",
-        Some(Value::Number(_)) => "number",
-        Some(Value::String(_)) => "string",
-        Some(Value::Array(_)) => "array",
-        Some(Value::Object(_)) => "object",
-    };
-    ValidationIssue::new(
-        field,
-        format!("Invalid input: expected {kind}, received {actual}"),
-        "invalid_type",
-    )
+        .ok_or_else(|| vec![ValidationIssue::expected("", "object", Some(input))])
 }
 
 /// Coerce a JSON input using the numeric semantics of the TypeScript schemas.

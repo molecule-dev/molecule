@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -13,14 +13,16 @@ use molecule_api::{
     bond::Registry,
     database::DatabaseError,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::validation::{ValidatedBody, ValidationIssue, query_values},
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
-use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{CreateMedication, Details, LogDose, MedicationStore, UpdateMedication};
+use crate::{
+    MedicationStore,
+    validation::{CreateSchema, LogSchema, UpdateSchema},
+};
 
 #[derive(Clone)]
 struct Resource {
@@ -48,6 +50,7 @@ impl Medications {
             .route("/medications/{id}", get(read).put(update).delete(remove))
             .route("/medications/{id}/logs", get(logs).post(log))
             .route_layer(middleware::from_fn_with_state(self.auth.clone(), authorize))
+            .layer(Extension(self.resource.registry.clone()))
             .with_state(self.resource.clone())
     }
 }
@@ -73,7 +76,7 @@ type ApiResult = Result<Response, Failure>;
 
 enum Failure {
     NotFound(String),
-    Invalid(Vec<Value>),
+    Invalid(Vec<ValidationIssue>),
     Unavailable,
 }
 
@@ -112,98 +115,26 @@ impl Resource {
     }
 }
 
-#[derive(Default)]
-struct Validation(Vec<Value>);
-
-impl Validation {
-    fn add(&mut self, field: &str, code: &'static str, message: impl Into<String>) {
-        self.0
-            .push(json!({"field":field,"code":code,"message":message.into()}));
-    }
-
-    fn text(&mut self, name: &str, value: Option<&str>, minimum: usize, maximum: usize) {
-        let Some(value) = value else { return };
-        let length = value.encode_utf16().count();
-        if length < minimum {
-            self.add(
-                name,
-                "too_small",
-                format!("Too small: expected string to have >={minimum} characters"),
-            );
-        } else if length > maximum {
-            self.add(
-                name,
-                "too_big",
-                format!("Too big: expected string to have <={maximum} characters"),
-            );
-        }
-    }
-
-    fn details(&mut self, details: &Details) {
-        for (name, value, limit) in [
-            ("generic_name", &details.generic_name, 255),
-            ("unit", &details.unit, 40),
-        ] {
-            self.text(
-                name,
-                value.as_ref().and_then(|value| value.as_deref()),
-                0,
-                limit,
-            );
-        }
-        if let Some(times) = &details.times_of_day {
-            for (index, time) in times.iter().enumerate() {
-                let bytes = time.as_bytes();
-                if bytes.len() != 5
-                    || bytes[2] != b':'
-                    || bytes[..2]
-                        .iter()
-                        .chain(&bytes[3..])
-                        .any(|byte| !byte.is_ascii_digit())
-                {
-                    self.add(
-                        &format!("times_of_day.{index}"),
-                        "invalid_format",
-                        "Invalid string: must match pattern /^\\d{2}:\\d{2}$/",
-                    );
-                }
-            }
-        }
-        self.text(
-            "notes",
-            details.notes.as_ref().and_then(|value| value.as_deref()),
-            0,
-            2000,
-        );
-    }
-
-    fn finish(self) -> Result<(), Failure> {
-        if self.0.is_empty() {
-            Ok(())
-        } else {
-            Err(Failure::Invalid(self.0))
-        }
-    }
-}
-
-#[derive(Default, Deserialize)]
-struct Range {
-    from: Option<String>,
-    to: Option<String>,
-}
-
 struct Window {
     from: Option<DateTime<Utc>>,
     to: Option<DateTime<Utc>>,
 }
 
-impl Range {
-    fn parse(&self) -> Result<Window, Failure> {
-        Ok(Window {
-            from: boundary("from", self.from.as_deref())?,
-            to: boundary("to", self.to.as_deref())?,
-        })
-    }
+fn range(query: Option<&str>, reject_multiple: bool) -> Result<Window, Failure> {
+    let query = query_values(query.unwrap_or_default());
+    let parse = |key| {
+        let value = query.get(key);
+        if reject_multiple && value.is_some_and(Value::is_array) {
+            return Err(Failure::Invalid(vec![ValidationIssue::expected(
+                key, "string", value,
+            )]));
+        }
+        boundary(key, value.and_then(Value::as_str))
+    };
+    Ok(Window {
+        from: parse("from")?,
+        to: parse("to")?,
+    })
 }
 
 fn boundary(field: &str, value: Option<&str>) -> Result<Option<DateTime<Utc>>, Failure> {
@@ -219,9 +150,11 @@ fn boundary(field: &str, value: Option<&str>) -> Result<Option<DateTime<Utc>>, F
     {
         return Ok(Some(date.and_utc()));
     }
-    let mut issues = Validation::default();
-    issues.add(field, "invalid_format", "Invalid timestamp");
-    Err(Failure::Invalid(issues.0))
+    Err(Failure::Invalid(vec![ValidationIssue::new(
+        field,
+        "Invalid timestamp",
+        "invalid_format",
+    )]))
 }
 
 async fn list(
@@ -234,13 +167,8 @@ async fn list(
 async fn create(
     State(resource): State<Resource>,
     Extension(user): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<CreateMedication>,
+    ValidatedBody(value): ValidatedBody<CreateSchema>,
 ) -> ApiResult {
-    let mut issues = Validation::default();
-    issues.text("name", Some(&value.name), 1, 255);
-    issues.text("dosage", Some(&value.dosage), 1, 80);
-    issues.details(&value.details);
-    issues.finish()?;
     Ok((
         StatusCode::CREATED,
         Json(resource.store.create(user.0, &value).await?),
@@ -265,13 +193,8 @@ async fn update(
     State(resource): State<Resource>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<UpdateMedication>,
+    ValidatedBody(value): ValidatedBody<UpdateSchema>,
 ) -> ApiResult {
-    let mut issues = Validation::default();
-    issues.text("name", value.name.as_deref(), 1, 255);
-    issues.text("dosage", value.dosage.as_deref(), 1, 80);
-    issues.details(&value.details);
-    issues.finish()?;
     let med = resource
         .store
         .update(user.0, resource.id(&id)?, &value)
@@ -295,9 +218,9 @@ async fn logs(
     State(resource): State<Resource>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    Query(query): Query<Range>,
+    RawQuery(query): RawQuery,
 ) -> ApiResult {
-    let Window { from, to } = query.parse()?;
+    let Window { from, to } = range(query.as_deref(), false)?;
     let logs = resource
         .store
         .logs(user.0, resource.id(&id)?, from, to, None)
@@ -310,11 +233,8 @@ async fn log(
     State(resource): State<Resource>,
     Extension(user): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<LogDose>,
+    ValidatedBody(value): ValidatedBody<LogSchema>,
 ) -> ApiResult {
-    let mut issues = Validation::default();
-    issues.text("notes", value.notes.as_deref(), 0, 2000);
-    issues.finish()?;
     let log = resource
         .store
         .log(user.0, resource.id(&id)?, &value)
@@ -326,9 +246,9 @@ async fn log(
 async fn adherence(
     State(resource): State<Resource>,
     Extension(user): Extension<ResourceUser>,
-    Query(query): Query<Range>,
+    RawQuery(query): RawQuery,
 ) -> ApiResult {
-    let Window { from, to } = query.parse()?;
+    let Window { from, to } = range(query.as_deref(), true)?;
     let now = Utc::now();
     Ok(Json(
         resource

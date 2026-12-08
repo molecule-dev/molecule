@@ -12689,7 +12689,8 @@
       "implementation": [
         "rust/crates/medication/src/routes.rs",
         "rust/crates/medication/src/store.rs",
-        "rust/crates/medication/src/schema.sql"
+        "rust/crates/medication/src/schema.sql",
+        "rust/crates/medication/src/validation.rs"
       ]
     },
     "@molecule/api-resource-meeting": {

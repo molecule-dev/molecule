@@ -130,7 +130,7 @@ impl<'a> Fields<'a> {
     fn parse(value: &'a Value) -> Result<Self, Vec<ValidationIssue>> {
         let values = value
             .as_object()
-            .ok_or_else(|| vec![expected("", "object", Some(value))])?;
+            .ok_or_else(|| vec![ValidationIssue::expected("", "object", Some(value))])?;
         Ok(Self {
             values,
             issues: Vec::new(),
@@ -155,7 +155,8 @@ impl<'a> Fields<'a> {
             return None;
         }
         let Some(text) = value.and_then(Value::as_str) else {
-            self.issues.push(expected(key, "string", value));
+            self.issues
+                .push(ValidationIssue::expected(key, "string", value));
             return None;
         };
         let size = text.encode_utf16().count();
@@ -178,8 +179,11 @@ impl<'a> Fields<'a> {
     fn project(&mut self) -> Option<Uuid> {
         let value = self.values.get("project_id")?;
         let Some(id) = value.as_str() else {
-            self.issues
-                .push(expected("project_id", "string", Some(value)));
+            self.issues.push(ValidationIssue::expected(
+                "project_id",
+                "string",
+                Some(value),
+            ));
             return None;
         };
         let valid = (id.len() == 36)
@@ -201,7 +205,8 @@ impl<'a> Fields<'a> {
         let value = self.values.get(key)?;
         let result = value.as_bool();
         if result.is_none() {
-            self.issues.push(expected(key, "boolean", Some(value)));
+            self.issues
+                .push(ValidationIssue::expected(key, "boolean", Some(value)));
         }
         result
     }
@@ -228,7 +233,8 @@ impl<'a> Fields<'a> {
         } else if let Some(number) = value.as_f64() {
             number
         } else {
-            self.issues.push(expected(key, "number", Some(value)));
+            self.issues
+                .push(ValidationIssue::expected(key, "number", Some(value)));
             return None;
         };
         let invalid = match number {
@@ -271,21 +277,4 @@ impl<'a> Fields<'a> {
         }
         (self.issues.len() == initial).then_some(number as u64)
     }
-}
-
-fn expected(field: &str, expected: &str, value: Option<&Value>) -> ValidationIssue {
-    let actual = match value {
-        None => "undefined",
-        Some(Value::Null) => "null",
-        Some(Value::String(_)) => "string",
-        Some(Value::Bool(_)) => "boolean",
-        Some(Value::Number(_)) => "number",
-        Some(Value::Object(_)) => "object",
-        Some(Value::Array(_)) => "array",
-    };
-    ValidationIssue::new(
-        field,
-        format!("Invalid input: expected {expected}, received {actual}"),
-        "invalid_type",
-    )
 }
