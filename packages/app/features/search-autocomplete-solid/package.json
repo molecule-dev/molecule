@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-search-autocomplete-solid",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Search input with typeahead suggestion popover",
   "homepage": "https://www.molecule.dev/packages/app-search-autocomplete-solid",
   "type": "module",

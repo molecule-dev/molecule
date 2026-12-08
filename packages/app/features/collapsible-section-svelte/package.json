@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-collapsible-section-svelte",
-  "version": "2.0.3",
+  "version": "2.0.4",
   "description": "Expandable section with optional \"show more / show less\" and count",
   "homepage": "https://www.molecule.dev/packages/app-collapsible-section-svelte",
   "type": "module",

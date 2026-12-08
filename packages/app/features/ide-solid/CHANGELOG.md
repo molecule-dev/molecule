@@ -1,5 +1,11 @@
 # @molecule/app-ide-solid
 
+## 1.1.8
+
+### Patch Changes
+
+- Restore inline file links and row typography in `ToolCallCard`, stack expanded `CommitCardItem` file lists below the header row, prevent region-pill overlap in the `ChatPanel` model picker, remove nested interactive controls in pending-file rows, and restore small text sizing in `ReportModal` and `ShareModal`.
+
 ## 1.1.7
 
 ### Patch Changes
