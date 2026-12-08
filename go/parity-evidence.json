@@ -4547,6 +4547,43 @@
       }
     ]
   },
+  "@molecule/api-model-hosting": {
+    "status": "verified",
+    "implementation": [
+      "go/core/modelhosting/hosting.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/modelhosting/hosting_test.go",
+        "case": "TestModelHostingBoundsAndPrivateAccess"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/modelhosting/hosting_test.go",
+        "case": "TestNamedModelHostingBonds"
+      }
+    ]
+  },
+  "@molecule/api-model-hosting-docker": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/modelhosting/docker/docker.go",
+      "go/bonds/modelhosting/docker/engine.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/modelhosting/docker/docker_test.go",
+        "case": "TestDockerModelRequestContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/modelhosting/docker/docker_test.go",
+        "case": "TestLiveDockerModelEndpointLifecycle"
+      }
+    ]
+  },
   "@molecule/api-monitoring": {
     "status": "partial",
     "implementation": [

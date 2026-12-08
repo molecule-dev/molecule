@@ -7957,9 +7957,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/modelhosting/hosting_test.go",
+          "case": "TestModelHostingBoundsAndPrivateAccess"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/modelhosting/hosting_test.go",
+          "case": "TestNamedModelHostingBonds"
+        }
+      ],
+      "implementation": [
+        "go/core/modelhosting/hosting.go"
+      ]
     },
     "@molecule/api-model-hosting-cloud-run": {
       "group": "bonds",
@@ -7985,9 +7998,23 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/docker/docker_test.go",
+          "case": "TestDockerModelRequestContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/modelhosting/docker/docker_test.go",
+          "case": "TestLiveDockerModelEndpointLifecycle"
+        }
+      ],
+      "implementation": [
+        "go/bonds/modelhosting/docker/docker.go",
+        "go/bonds/modelhosting/docker/engine.go"
+      ]
     },
     "@molecule/api-model-hosting-koyeb": {
       "group": "bonds",
