@@ -7,8 +7,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"mime"
 	"mime/multipart"
 	"net/http"
+	"net/textproto"
+	"net/url"
 	"os"
 	"strconv"
 	"strings"
@@ -19,6 +22,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aiimage"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const (
@@ -33,11 +37,16 @@ const (
 )
 
 type Config struct {
-	APIKey, BaseURL, DefaultModel string
-	Timeout                       time.Duration
-	Client                        httpclient.Client
-	Secrets                       *secrets.Service
+	APIKey       string `json:"-"`
+	BaseURL      string `json:"-"`
+	DefaultModel string
+	Timeout      time.Duration
+	Client       httpclient.Client `json:"-"`
+	Secrets      *secrets.Service  `json:"-"`
 }
+
+func (Config) String() string     { return "vLLM-Omni image configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct{ config Config }
 
@@ -50,7 +59,13 @@ var (
 
 func New(config Config) *Provider { return &Provider{config: config} }
 
+// Default resolves the environment when the provider is used.
+func Default() *Provider { return New(Config{}) }
+
 func (*Provider) Name() string { return "vllm-omni" }
+
+func (*Provider) String() string     { return "vLLM-Omni image provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func (p *Provider) resolve(model string) (Config, error) {
 	out := p.config
@@ -64,6 +79,11 @@ func (p *Provider) resolve(model string) (Config, error) {
 			service = secrets.New(nil)
 		}
 		return Config{}, service.NotConfigured("VLLM_OMNI_BASE_URL", "vLLM-Omni image generation")
+	}
+	base, err := url.Parse(out.BaseURL)
+	if err != nil || base.Hostname() == "" || base.User != nil || base.Fragment != "" || base.RawQuery != "" || base.ForceQuery ||
+		base.Scheme != "http" && base.Scheme != "https" {
+		return Config{}, aiimage.ErrInput
 	}
 	if out.APIKey == "" {
 		out.APIKey = os.Getenv("VLLM_OMNI_API_KEY")
@@ -130,11 +150,11 @@ func (p *Provider) Edit(ctx context.Context, input aiimage.Edit) (aiimage.Result
 		return aiimage.Result{}, err
 	}
 	model := cfg.DefaultModel
-	if isMiniMax(model) && input.Mask != nil {
+	if IsMiniMaxH3Image(model) && input.Mask != nil {
 		return aiimage.Result{}, aiimage.ErrInput
 	}
 	limit := MiniMaxEditLimit
-	if isQwen(model) {
+	if IsQwenImage21(model) {
 		limit = QwenEditLimit
 	}
 	if len(input.Images) >= limit {
@@ -147,7 +167,7 @@ func (p *Provider) Edit(ctx context.Context, input aiimage.Edit) (aiimage.Result
 	if input.N == 0 {
 		delete(fields, "n")
 	}
-	return multipartEdit(ctx, cfg, fields, append([]aiimage.Reference{input.Image}, input.Images...), input.Mask, aiimage.PNG, nil)
+	return multipartEdit(ctx, cfg, fields, append([]aiimage.Reference{input.Image}, input.Images...), input.Mask, aiimage.PNG, nil, true)
 }
 
 func (p *Provider) ImageToImage(ctx context.Context, input aiimage.Transform) (aiimage.Result, error) {
@@ -174,7 +194,7 @@ func (p *Provider) ImageToImage(ctx context.Context, input aiimage.Transform) (a
 	if format == "" {
 		format = aiimage.PNG
 	}
-	return multipartEdit(ctx, cfg, payload, []aiimage.Reference{input.Image}, nil, format, input.Seed)
+	return multipartEdit(ctx, cfg, payload, []aiimage.Reference{input.Image}, nil, format, input.Seed, false)
 }
 
 func generation(model, prompt, size string, count int) (map[string]any, error) {
@@ -182,7 +202,7 @@ func generation(model, prompt, size string, count int) (map[string]any, error) {
 		return nil, aiimage.ErrInput
 	}
 	fields := map[string]any{"model": model, "prompt": prompt, "n": max(1, count), "response_format": "b64_json"}
-	if size == "" && isMiniMax(model) {
+	if size == "" && IsMiniMaxH3Image(model) {
 		size = MiniMaxH3Default
 	}
 	if size != "" {
@@ -201,7 +221,7 @@ func diffusion(model string, input aiimage.GenerateDetailed, cfgField string, tr
 	if input.Seed != nil {
 		fields["seed"] = *input.Seed
 	}
-	if isMiniMax(model) {
+	if IsMiniMaxH3Image(model) {
 		if input.Steps != 0 && input.Steps != MiniMaxH3Steps || input.GuidanceScale != nil && *input.GuidanceScale != MiniMaxH3CFG ||
 			input.NegativePrompt != "" || input.OutputFormat != "" && input.OutputFormat != aiimage.PNG {
 			return nil, aiimage.ErrInput
@@ -227,7 +247,7 @@ func diffusion(model string, input aiimage.GenerateDetailed, cfgField string, tr
 }
 
 func multipartEdit(ctx context.Context, cfg Config, fields map[string]any, images []aiimage.Reference, mask *aiimage.Reference,
-	format aiimage.OutputFormat, seed *int64) (aiimage.Result, error) {
+	format aiimage.OutputFormat, seed *int64, indexed bool) (aiimage.Result, error) {
 	var body bytes.Buffer
 	form := multipart.NewWriter(&body)
 	for name, value := range fields {
@@ -235,8 +255,12 @@ func multipartEdit(ctx context.Context, cfg Config, fields map[string]any, image
 			return aiimage.Result{}, err
 		}
 	}
-	for _, ref := range images {
-		if err := imagewire.AddMultipartImage(form, "image", ref, ""); err != nil {
+	for i, ref := range images {
+		filename := "image"
+		if indexed {
+			filename += "-" + strconv.Itoa(i)
+		}
+		if err := addImage(form, "image", filename, ref); err != nil {
 			return aiimage.Result{}, err
 		}
 		if body.Len() > 32<<20 {
@@ -244,7 +268,7 @@ func multipartEdit(ctx context.Context, cfg Config, fields map[string]any, image
 		}
 	}
 	if mask != nil {
-		if err := imagewire.AddMultipartImage(form, "mask_image", *mask, ""); err != nil {
+		if err := addImage(form, "mask_image", "mask", *mask); err != nil {
 			return aiimage.Result{}, err
 		}
 		if body.Len() > 32<<20 {
@@ -255,6 +279,35 @@ func multipartEdit(ctx context.Context, cfg Config, fields map[string]any, image
 		return aiimage.Result{}, err
 	}
 	return call(ctx, cfg, "/v1/images/edits", form.FormDataContentType(), body.Bytes(), format, seed)
+}
+
+func addImage(form *multipart.Writer, field, filename string, reference aiimage.Reference) error {
+	if strings.HasPrefix(reference.Base64, "data:") {
+		metadata, payload, found := strings.Cut(reference.Base64, ",")
+		if !found || !strings.HasPrefix(metadata, "data:image/") || !strings.HasSuffix(metadata, ";base64") {
+			return aiimage.ErrInput
+		}
+		reference.Base64 = payload
+	}
+	data, kind, err := imagewire.Decode(reference)
+	if err != nil {
+		return err
+	}
+	extension := strings.TrimPrefix(kind, "image/")
+	switch extension {
+	case "jpeg":
+		extension = "jpg"
+	case "png", "webp":
+	default:
+		return aiimage.ErrInput
+	}
+	disposition := mime.FormatMediaType("form-data", map[string]string{"name": field, "filename": filename + "." + extension})
+	part, err := form.CreatePart(textproto.MIMEHeader{"Content-Disposition": {disposition}, "Content-Type": {kind}})
+	if err != nil {
+		return err
+	}
+	_, err = part.Write(data)
+	return err
 }
 
 type Failure struct {
@@ -282,7 +335,11 @@ func call(ctx context.Context, cfg Config, path, mime string, body any, format a
 		return aiimage.Result{}, ctx.Err()
 	}
 	if err != nil || response.Status < 200 || response.Status >= 300 {
-		return aiimage.Result{}, &Failure{Status: response.Status, Code: upstreamCode(response.Body)}
+		code := upstreamCode(response.Body)
+		if cfg.APIKey != "" && strings.Contains(code, cfg.APIKey) {
+			code = ""
+		}
+		return aiimage.Result{}, &Failure{Status: response.Status, Code: code}
 	}
 	var wire struct{ Data []imagewire.WireImage }
 	if err := json.Unmarshal(response.Body, &wire); err != nil || len(wire.Data) > 10 {
@@ -338,25 +395,50 @@ var miniMaxSizes = []nativeSize{
 	{"2:3", "3360x5024"}, {"16:9", "5472x3072"}, {"9:16", "3072x5472"}, {"21:9", "6272x2688"},
 }
 
-func isQwen(model string) bool { return strings.HasSuffix(strings.ToLower(model), "qwen-image-2.1") }
-func isMiniMax(model string) bool {
+// IsQwenImage21 identifies the Qwen model independently of its organization prefix.
+func IsQwenImage21(model string) bool {
+	return strings.HasSuffix(strings.ToLower(model), "qwen-image-2.1")
+}
+
+// IsMiniMaxH3Image identifies the MiniMax checkpoint and its compatible variants.
+func IsMiniMaxH3Image(model string) bool {
 	return strings.Contains(strings.ToLower(model), "minimax-h3-image")
 }
 
 func grid(model string) []nativeSize {
-	if isQwen(model) {
+	if IsQwenImage21(model) {
 		return qwenSizes
 	}
-	if isMiniMax(model) {
+	if IsMiniMaxH3Image(model) {
 		return miniMaxSizes
 	}
 	return nil
 }
 
+// QwenNativeSizes returns an independent copy of the supported aspect-ratio grid.
+func QwenNativeSizes() map[string]string { return copySizes(qwenSizes) }
+
+// MiniMaxNativeSizes returns an independent copy of the H3 Image aspect-ratio grid.
+func MiniMaxNativeSizes() map[string]string { return copySizes(miniMaxSizes) }
+
+func copySizes(table []nativeSize) map[string]string {
+	sizes := make(map[string]string, len(table))
+	for _, entry := range table {
+		sizes[entry.ratio] = entry.size
+	}
+	return sizes
+}
+
+// NearestQwenImage21Size snaps dimensions to the model's supported sizes.
+func NearestQwenImage21Size(size string) string { return NativeSize(QwenImage21, size) }
+
+// NearestMiniMaxH3ImageSize snaps dimensions to the H3 Image grid.
+func NearestMiniMaxH3ImageSize(size string) string { return NativeSize(MiniMaxH3Image, size) }
+
 // NativeSize selects the closest native aspect ratio for a recognized model.
 func NativeSize(model, size string) string {
 	table := grid(model)
-	w, h, ok := imagewire.Dimensions(strings.TrimSpace(size))
+	w, h, ok := imagewire.Dimensions(strings.TrimFunc(size, validation.JavaScriptWhitespace))
 	if !ok || len(table) == 0 {
 		return size
 	}
@@ -393,6 +475,6 @@ func requestedSize(model string, input aiimage.GenerateDetailed) string {
 
 // TransparentPrompt requests transparent output from Qwen-Image-2.1.
 func TransparentPrompt(description string) string {
-	return "This is an RGBA image with transparency. " + strings.TrimRight(strings.TrimSpace(description), ".") +
+	return "This is an RGBA image with transparency. " + strings.TrimRight(strings.TrimFunc(description, validation.JavaScriptWhitespace), ".") +
 		". The image has alpha channel and the background is transparent."
 }

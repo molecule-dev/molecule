@@ -4,6 +4,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -53,9 +54,11 @@ func TestVLLMOmniImageModelsAndOperations(t *testing.T) {
 			if r.PostFormValue("response_format") != "b64_json" || r.PostFormValue("strength") != "" {
 				t.Error("unexpected multipart fields")
 			}
-			if call == 3 {
+			switch call {
+			case 3:
 				references, masks := r.MultipartForm.File["image"], r.MultipartForm.File["mask_image"]
-				if len(references) != 2 || len(masks) != 1 || r.PostFormValue("size") != "auto" || r.PostFormValue("n") != "" {
+				if len(references) != 2 || len(masks) != 1 || references[0].Filename != "image-0.png" ||
+					references[1].Filename != "image-1.png" || masks[0].Filename != "mask.png" || r.PostFormValue("size") != "auto" || r.PostFormValue("n") != "" {
 					t.Error("Qwen edit did not preserve ordered image and mask fields")
 					w.WriteHeader(400)
 					return
@@ -71,10 +74,21 @@ func TestVLLMOmniImageModelsAndOperations(t *testing.T) {
 				if err != nil || base64.StdEncoding.EncodeToString(b) != payload || references[1].Header.Get("Content-Type") != "image/png" {
 					t.Error("repeated image was corrupted")
 				}
-			} else if len(r.MultipartForm.File["image"]) != 1 || r.PostFormValue("size") != "1536x2752" ||
-				r.PostFormValue("guidance_scale") != "1.5" || r.PostFormValue("true_cfg_scale") != "" ||
-				r.PostFormValue("output_format") != "jpeg" || r.PostFormValue("num_inference_steps") != "40" {
-				t.Error("transform controls were sent using the wrong vLLM-Omni fields")
+			case 4:
+				if len(r.MultipartForm.File["image"]) != 1 || r.MultipartForm.File["image"][0].Filename != "image.png" || r.PostFormValue("size") != "1536x2752" ||
+					r.PostFormValue("guidance_scale") != "1.5" || r.PostFormValue("true_cfg_scale") != "" ||
+					r.PostFormValue("output_format") != "jpeg" || r.PostFormValue("num_inference_steps") != "40" {
+					t.Error("transform controls were sent using the wrong vLLM-Omni fields")
+				}
+			case 5:
+				if r.PostFormValue("model") != QwenImage21 || len(r.MultipartForm.File["image"]) != QwenEditLimit {
+					t.Error("Qwen's maximum supported references were lost")
+				}
+			case 6:
+				if r.PostFormValue("model") != MiniMaxH3Image || r.PostFormValue("size") != MiniMaxH3Default ||
+					len(r.MultipartForm.File["image"]) != MiniMaxEditLimit || len(r.MultipartForm.File["mask_image"]) != 0 {
+					t.Error("MiniMax's maximum supported references were lost")
+				}
 			}
 		default:
 			t.Error("unexpected vLLM-Omni Images path")
@@ -93,13 +107,14 @@ func TestVLLMOmniImageModelsAndOperations(t *testing.T) {
 		t.Fatal("MiniMax H3 did not produce a normalized PNG")
 	}
 	ref := aiimage.Reference{Base64: payload}
+	dataURI := aiimage.Reference{Base64: "data:image/png;base64," + payload}
 	sized, err := client.GenerateImage(t.Context(), aiimage.GenerateDetailed{Model: QwenImage21, Prompt: "go-square",
 		GuidanceScale: &guidance, Steps: 40, Seed: &seed, NegativePrompt: "go-negative", AspectRatio: "16:9"})
 	if err != nil || len(sized.Images) != 1 || sized.Images[0].Seed == nil || *sized.Images[0].Seed != 0 ||
 		sized.Images[0].Base64 != payload || sized.Images[0].RevisedPrompt != "go-revised" {
 		t.Fatal("Qwen generation lost the data or generation metadata")
 	}
-	_, err = client.Edit(t.Context(), aiimage.Edit{Model: QwenImage21, Prompt: "go-edit", Size: "auto", Image: ref, Images: []aiimage.Reference{ref}, Mask: &ref})
+	_, err = client.Edit(t.Context(), aiimage.Edit{Model: QwenImage21, Prompt: "go-edit", Size: "auto", Image: ref, Images: []aiimage.Reference{dataURI}, Mask: &ref})
 	if err != nil {
 		t.Fatal("Qwen multipart edit failed")
 	}
@@ -122,12 +137,24 @@ func TestVLLMOmniImageModelsAndOperations(t *testing.T) {
 	if !errors.Is(err, aiimage.ErrInput) || requests.Load() != 4 {
 		t.Fatal("unsupported H3 diffusion configuration reached the server")
 	}
+	for _, model := range []struct {
+		name  string
+		limit int
+	}{{QwenImage21, QwenEditLimit}, {MiniMaxH3Image, MiniMaxEditLimit}} {
+		additional := make([]aiimage.Reference, model.limit-1)
+		for i := range additional {
+			additional[i] = ref
+		}
+		if _, err := client.Edit(t.Context(), aiimage.Edit{Model: model.name, Prompt: "go-references", Image: ref, Images: additional}); err != nil {
+			t.Fatal("the provider did not accept the model's full reference set")
+		}
+	}
 }
 
 func TestVLLMOmniLateConfigurationAndSanitizedFailure(t *testing.T) {
 	t.Setenv("VLLM_OMNI_BASE_URL", "")
 	t.Setenv("VLLM_OMNI_API_KEY", "")
-	client := New(Config{})
+	client := Default()
 	_, err := client.Generate(t.Context(), aiimage.Generate{Prompt: "go-square"})
 	var config *secrets.ConfigError
 	if !errors.As(err, &config) || config.ErrorKey() != "config.notConfigured" || config.StatusCode() != 503 {
@@ -154,5 +181,41 @@ func TestVLLMOmniLateConfigurationAndSanitizedFailure(t *testing.T) {
 		NativeSize("go-custom", "512x512") != "512x512" || NativeSize(MiniMaxH3Image, "auto") != "auto" ||
 		TransparentPrompt(" go-square. ") != "This is an RGBA image with transparency. go-square. The image has alpha channel and the background is transparent." {
 		t.Fatal("native size and transparency helpers differ from the documented API")
+	}
+}
+
+func TestVLLMOmniPublicConfiguration(t *testing.T) {
+	config := Config{APIKey: "go-synthetic-key", BaseURL: "https://go-private.example.test"}
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, rendered := range []string{string(encoded), fmt.Sprintf("%+v %#v", config, config), fmt.Sprintf("%+v %#v", New(config), New(config))} {
+		if strings.Contains(rendered, config.APIKey) || strings.Contains(rendered, config.BaseURL) {
+			t.Fatal("provider configuration exposed private settings")
+		}
+	}
+	defs := SecretDefinitions()
+	if len(defs) != 3 || defs[0].Key != "VLLM_OMNI_BASE_URL" || defs[0].Required == nil || !*defs[0].Required ||
+		defs[1].Key != "VLLM_OMNI_API_KEY" || defs[1].Required == nil || *defs[1].Required || defs[2].Key != "VLLM_OMNI_MODEL" || defs[2].Example != QwenImage21 {
+		t.Fatal("vLLM-Omni secret declarations differ from the public options")
+	}
+	qwen := QwenNativeSizes()
+	qwen["1:1"] = "go-mutated"
+	if len(qwen) != 7 || len(MiniMaxNativeSizes()) != 8 || QwenNativeSizes()["1:1"] != "2048x2048" ||
+		!IsQwenImage21("go-owner/QWEN-IMAGE-2.1") || !IsMiniMaxH3Image("go-owner/MINIMAX-H3-IMAGE-Highspeed") ||
+		NearestQwenImage21Size("\ufeff1024x1024") != "2048x2048" || NearestMiniMaxH3ImageSize("1920x1080") != "5472x3072" {
+		t.Fatal("model helpers differ from the native aspect-ratio grids")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(`{"error":{"code":"go-synthetic-key"}}`))
+	}))
+	defer server.Close()
+	config.BaseURL = server.URL
+	_, err = New(config).Generate(t.Context(), aiimage.Generate{Prompt: "go-private"})
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Code != "" || strings.Contains(err.Error(), config.APIKey) {
+		t.Fatal("vendor error exposed the configured key")
 	}
 }

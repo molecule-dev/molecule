@@ -36,6 +36,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"http-middleware", "middleware/httpmiddleware"},
 		{"ai-document-extraction", "ai/documentextraction"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
+		{"ai-image-generation-vllm-omni", "bonds/aiimage/vllmomni"},
 		{"ai-email-composer", "ai/emailcomposer"},
 		{"ai-quiz-generation", "ai/quizgeneration"},
 		{"ai-rag-qa", "ai/ragqa"},
