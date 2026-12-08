@@ -6228,6 +6228,14 @@
         "mode": "local-live",
         "path": "rust/crates/device-auth-token/tests/device_token_contract.rs",
         "receipt": "rust/evidence/docker-postgres-coordination-live.json"
+      },
+      {
+        "case": "MLCL live scaffold preflight verifies idempotent Device Auth Token service injection, compile and startup in both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
       }
     ],
     "implementation": [
@@ -8655,6 +8663,14 @@
         "case": "postgres_course_hierarchy_and_access",
         "mode": "local-live",
         "path": "rust/crates/course/tests/course_contract.rs"
+      },
+      {
+        "case": "MLCL live scaffold preflight verifies idempotent Course service injection, compile, schema initialization and startup in both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
       }
     ],
     "implementation": [
@@ -9020,6 +9036,14 @@
         "case": "postgres_firmware_owner_scopes_commands_and_idempotent_reports",
         "mode": "local-live",
         "path": "rust/crates/firmware/tests/firmware_contract.rs"
+      },
+      {
+        "case": "MLCL HTTP preflight verifies owner-scoped firmware draft, edit and publication and rejected device reports on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
       }
     ],
     "implementation": [
@@ -9041,6 +9065,14 @@
         "case": "postgres_conversation_scopes_history_and_orders_sse_turns",
         "mode": "local-live",
         "path": "rust/crates/ai-conversation/tests/conversation_contract.rs"
+      },
+      {
+        "case": "MLCL HTTP preflight verifies project-scoped chat history, session denial, and the unconfigured AI stream on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48038207865/job/147380342546",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
       }
     ],
     "implementation": [
