@@ -66,9 +66,11 @@
  * The fix writes those calls, in a run that applies fixes (`eslint --fix`), wherever that cannot
  * change what renders:
  *
- * - the string is known to be class text (the positions `all` reads), or sits in a position that
- *   only looks like it and every class of it has a call: then the calls return the same text,
- *   whatever the string was for. Never markup, never a selector, never a test file;
+ * - the string is known to be class text: by where it sits (the positions `all` reads), or by the
+ *   name of what holds it (`chipClass`, `function tileClass()`) unless it is one bare word, which
+ *   a value of another kind can share (`'transition'`). A string that only looks like a class list
+ *   is named and never written: its shape cannot say what it is for. Never markup, never a
+ *   selector, never a test file;
  * - it is a literal, or a template with no hole; `as const` and a tagged template keep it;
  * - the class map is reachable where the string is evaluated: `cm` where that name is bound to
  *   the map, else a `cm` the fix declares at the top of the outermost function around the string
@@ -660,6 +662,10 @@ export const noRawClassNames = {
     const forced = new WeakMap()
     const STRONG = { kind: 'strong' }
     const WEAK = { kind: 'weak' }
+    // Class text by the name of what holds it (`chipClass`, `function tileClass()`). A name says
+    // what a value is for, and a value of another kind can share a class's spelling: `'transition'`
+    // returned by a function named for a class is a state's name in one app.
+    const NAMED = { kind: 'strong', named: true }
 
     const isClass = (token) => oracle?.isClass(token) ?? false
 
@@ -683,7 +689,7 @@ export const noRawClassNames = {
       const kind = tailwindMode && offenders.every(isClass) ? 'tailwind' : 'raw'
       // Inside markup and a selector even the calls are not named: no call stands in their place.
       if (verdict.markup || verdict.selector) return report(node, kind, shown)
-      const read = rewriteOf(node, tokens, verdict.kind === 'strong')
+      const read = rewriteOf(node, tokens, verdict.kind === 'strong', verdict.named === true)
       if (!read?.shown) return report(node, kind, shown)
       // A class the map has no call for is named on its own; the calls beside it are the rest.
       if (read.unread.length)
@@ -712,23 +718,23 @@ export const noRawClassNames = {
      * A class list read into the calls that return its classes, and the fix that writes them
      * without changing what renders.
      *
-     * The classes the map has a call for are named and, where the string sits in a place an
-     * expression may stand and the map is reachable when it is evaluated, written. The app's own
-     * class names stay as text beside them. A class the map has no call for stays as text too and
-     * is named on its own (`unread`): its string is rewritten only where each part becomes an
-     * argument of its own, so what is left to report is that class alone. Without the fix the
-     * calls are still named.
+     * The classes the map has a call for are named and, where the string is known to be class text
+     * and the map is reachable when it is evaluated, written. The app's own class names stay as
+     * text beside them. A class the map has no call for stays as text too and is named on its own
+     * (`unread`): its string is rewritten only where each part becomes an argument of its own, so
+     * what is left to report is that class alone. Without the fix the calls are still named.
      *
      * @param {import('estree').Node} node - The string literal or template quasi.
      * @param {string[]} tokens - The class names of the list, in order.
-     * @param {boolean} known - Whether the string is known to be class text by where it sits. A
-     *   string that only looks like it is written only whole: then every class is one the map
-     *   returns, and whatever the string was for, it keeps its value.
+     * @param {boolean} known - Whether the string is known to be class text by where it sits or by
+     *   the name of what holds it. A string that only looks like one is named and left: its shape
+     *   cannot say what it is for.
+     * @param {boolean} named - Whether only the name of what holds the string says it is class text.
      * @returns {{ shown: string, unread: string[], loadTime: boolean, fix: ((fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[]) | null } | null}
      *   The calls as a component writes them, the classes with no call, whether the value is built
      *   as the module loads, and the fix; or `null` when no class has a call.
      */
-    function rewriteOf(node, tokens, known) {
+    function rewriteOf(node, tokens, known, named) {
       if (isTest || typeof classCallSource !== 'function') return null
       // Each part is a call without its `cm.`, or a run of names that stay as text.
       const parts = []
@@ -756,12 +762,20 @@ export const noRawClassNames = {
         : replacementFor(target, reach, parts)
       // A class left as text keeps the string whole, unless each part becomes an argument of its own.
       const separate = target ? composerArguments(target.node, parts) : null
+      // A bare word (`'transition'`, `'hidden'`) is spelled the same as values of other kinds. Where
+      // only a name says the string is a class list, writing the call could change what the value
+      // is for: it is named, and left.
+      const bare = tokens.length === 1 && !STRUCTURED.test(tokens[0])
+      // A string that only looks like a class list is named, and left: its shape cannot say what it
+      // is for (`'fade-in'` is an animation's name), so writing the calls is left to its author.
       const written =
         !!target &&
         !!access &&
         !access.outOfScope &&
+        known &&
+        !(named && bare) &&
         parts.every((part) => part.call || quoted(part.text)) &&
-        (unread.length ? known && separate : true)
+        (unread.length ? separate : true)
       return {
         shown,
         unread,
@@ -834,13 +848,15 @@ export const noRawClassNames = {
     /**
      * How to reach the class map where the string is evaluated.
      *
-     * `cm` where that name is bound to the map already; else, inside a function, a `cm` the fix
-     * declares at the top of the outermost function around the string that is not a hook's
-     * callback, which then stands for every string in it; inside a hook's callback with a block
-     * body it is declared there, where that callback's dependencies are read; else `getClassMap()`
-     * itself, where something defers the call but gives no place to declare a name (an instance
-     * field, an arrow that returns an expression). A value the module builds as it loads has no
-     * class map yet, and `getClassMap()` throws there: the map cannot be reached.
+     * `cm` where that name is bound to the map already, inside the hook's callback if the string is
+     * in one: a callback that used a `cm` bound outside it would depend on that name. Else, inside
+     * a function, a `cm` the fix declares at the top of the outermost function around the string
+     * that is not a hook's callback, which then stands for every string in it; inside a hook's
+     * callback with a block body it is declared there, where that callback's dependencies are
+     * read; else `getClassMap()` itself, where something defers the call but gives no place to
+     * declare a name (an instance field, an arrow that returns an expression). A value the module
+     * builds as it loads has no class map yet, and `getClassMap()` throws there: the map cannot be
+     * reached.
      *
      * @param {import('estree').Node} node - The node to replace.
      * @returns {{ text: string, addImport: boolean, outOfScope?: boolean, declaration?: { range: [number, number], text: string } } | null}
@@ -855,24 +871,20 @@ export const noRawClassNames = {
       } catch (_error) {
         return { text: 'cm.', addImport: false, outOfScope: true }
       }
-      // A `cm` declared further down is in its dead zone here, and hides any outer one.
-      const bound = bindingOf(scope, 'cm')
-      if (
-        bound &&
-        boundToClassMap(bound) &&
-        bound.identifiers.every((id) => id.range[1] <= node.range[0])
-      )
-        return { text: 'cm.', addImport: false }
       let home = null
+      // The hook's callback the string is in, if it is in one.
+      let boundary = null
       // Whether anything on the way out defers the call to when the app is running.
       let deferred = false
       for (let at = scope; at; at = at.upper) {
         if (at.type === 'function' || at.type === 'arrow') {
           deferred = true
           if (at.block.body.type === 'BlockStatement') home = at
-          // A hook's callback is where its dependencies are read: the map is read inside it, or
-          // the callback would depend on a name declared outside it.
-          if (hookCallback(at.block)) break
+          // A hook's callback is where its dependencies are read: the map is read inside it.
+          if (hookCallback(at.block)) {
+            boundary = at
+            break
+          }
         } else if (at.type === 'class-field-initializer') {
           // An instance field is set once the app is running; a static field's initializer runs as
           // the module loads, like the module's top level.
@@ -889,10 +901,22 @@ export const noRawClassNames = {
           break
         }
       }
+      const bound = bindingOf(scope, 'cm')
+      const mapBound = !!bound && boundToClassMap(bound)
+      // A `cm` is the one to use where it is declared before the string and, in a hook's callback,
+      // inside that callback. A `cm` declared further down is in its dead zone here, and hides any
+      // outer one. A module that reads the map as it loads already does: a string of its top level
+      // keeps to the map it asked for.
+      const declaredFor = (id) =>
+        id.range[1] <= node.range[0] && id.range[0] > (boundary?.block.range[0] ?? -1)
+      if (mapBound && bound.identifiers.every(declaredFor)) return { text: 'cm.', addImport: false }
       if (!deferred) return null
       const addImport = !bindingOf(scope, 'getClassMap')
-      // A `cm` of another kind, or one declared further down, is not shadowed.
-      const declaration = home && !bound ? declarationIn(home) : null
+      // A `cm` of another kind, or one declared further down, is not shadowed. The class map bound
+      // outside a hook's callback is: the callback declares its own, or it would depend on that name.
+      const outside = (id) => !!boundary && id.range[0] < boundary.block.range[0]
+      const shadowable = !bound || (mapBound && bound.identifiers.every(outside))
+      const declaration = home && shadowable ? declarationIn(home) : null
       return declaration
         ? { text: 'cm.', addImport, declaration }
         : { text: 'getClassMap().', addImport }
@@ -938,7 +962,12 @@ export const noRawClassNames = {
      *   function refers to a `cm` nothing declares, which is not the class map's to shadow.
      */
     function declarationIn(home) {
-      if (home.through.some((reference) => reference.identifier.name === 'cm')) return null
+      // `through` lists every reference the function does not declare itself, resolved further out
+      // or nowhere at all; only the ones resolved nowhere name a global.
+      if (
+        home.through.some((reference) => reference.identifier.name === 'cm' && !reference.resolved)
+      )
+        return null
       const first = home.block.body.body.find((statement) => !isDirective(statement))
       if (!first) return null
       const declaration = `const cm = getClassMap()${usesSemis() ? ';' : ''}`
@@ -1168,8 +1197,9 @@ export const noRawClassNames = {
             const directive = isObjectValue ? key.match(/^\[?class\.([A-Za-z0-9_-]+)\]?$/) : null
             if (directive) return { kind: 'weak', token: directive[1] }
             // A class-named key, for the value it holds as it stands (a destructuring default too).
+            // A composer's argument is class text by where it sits, whatever the name says.
             if ((STRONG_NAME.test(key) || key === 'safelist') && chain.nodes.has(n.value))
-              return STRONG
+              return chain.composer ? STRONG : NAMED
             // A destructuring pattern: the binding's own name decides, further up.
             if (!isObjectValue) continue
             if (key === 'style') return null
@@ -1242,7 +1272,10 @@ export const noRawClassNames = {
               // The string is the attribute, or what its expression is as it stands.
               const expression =
                 n.value?.type === 'JSXExpressionContainer' ? n.value.expression : null
-              return n.value === node || (expression && chain.nodes.has(expression)) ? STRONG : null
+              if (n.value !== node && !(expression && chain.nodes.has(expression))) return null
+              // `class`, `className`: an element's class list. Any other such name is a prop a
+              // component is given, known for its name only.
+              return attribute === 'class' || attribute === 'className' ? STRONG : NAMED
             }
             if (attribute === 'style' || attribute === 'dangerouslySetInnerHTML') return null
             // A colour or tone prop given a raw class list (`accentColor="border-primary"`).
@@ -1257,13 +1290,13 @@ export const noRawClassNames = {
           case 'TSAbstractPropertyDefinition':
           case 'AccessorProperty':
             if (!n.computed && STRONG_NAME.test(keyName(n.key)) && chain.nodes.has(n.value))
-              return STRONG
+              return chain.composer ? STRONG : NAMED
             continue
           case 'VariableDeclarator': {
             // Only what a binding holds as it stands is what its name describes.
             if (!chain.nodes.has(n.init)) continue
             const name = n.id?.type === 'Identifier' ? n.id.name : patternPropertyName(node, n)
-            if (STRONG_NAME.test(name)) return STRONG
+            if (STRONG_NAME.test(name)) return chain.composer ? STRONG : NAMED
             if (WEAK_NAME.test(name)) return WEAK
             continue
           }
@@ -1273,7 +1306,7 @@ export const noRawClassNames = {
             // A parameter's default value is bound to the parameter's own name.
             if (node.range[0] < n.body.range[0]) {
               const name = patternPropertyName(node, n)
-              if (STRONG_NAME.test(name)) return STRONG
+              if (STRONG_NAME.test(name)) return NAMED
               if (WEAK_NAME.test(name)) return WEAK
             } else if (
               n.type === 'FunctionDeclaration' &&
@@ -1281,7 +1314,7 @@ export const noRawClassNames = {
               chain.nodes.has(n)
             ) {
               // A class-named function returns class text.
-              return STRONG
+              return chain.composer ? STRONG : NAMED
             }
             continue
           case 'AssignmentExpression':
