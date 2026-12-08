@@ -80,6 +80,25 @@ async fn store_contract(database: Arc<dyn Database>) {
         )
         .await
         .unwrap();
+    let excluded = [Parameter::Integer(3), Parameter::Integer(5)];
+    let matching = [Parameter::Integer(3), Parameter::Integer(4)];
+    let with_null = [
+        Parameter::Integer(3),
+        Parameter::Null(ParameterType::Integer),
+    ];
+    for (comparison, expected) in [
+        (Comparison::In(&[]), 0),
+        (Comparison::NotIn(&[]), 2),
+        (Comparison::NotIn(&excluded), 1),
+        (Comparison::NotIn(&matching), 0),
+        (Comparison::NotIn(&with_null), 0),
+    ] {
+        let filter = Filter {
+            column: column("weight"),
+            comparison,
+        };
+        assert_eq!(store.count(&table, &[filter]).await.unwrap(), expected);
+    }
     let first = store
         .find_many(
             &table,
