@@ -3900,16 +3900,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
-          "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
+          "case": "moderation_registry_independently_bonds_reports_and_optional_classification",
           "mode": "contract",
+          "path": "rust/crates/moderation/tests/report_provider/mod.rs"
+        },
+        {
+          "case": "openai_classifier_applies_filter_threshold_and_image_data_url",
+          "mode": "stub-server",
+          "path": "rust/crates/moderation/tests/classifier_contract.rs"
+        },
+        {
+          "case": "hosted_classifier_preserves_wire_options_size_limits_and_service_error_keys",
+          "mode": "stub-server",
           "path": "rust/crates/moderation/tests/classifier_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/moderation.rs"
+        "rust/crates/molecule-api/src/moderation.rs",
+        "rust/crates/molecule-api/src/moderation/providers.rs"
       ]
     },
     "@molecule/api-content-moderation-molecule": {

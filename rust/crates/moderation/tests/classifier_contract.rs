@@ -8,11 +8,13 @@ use axum::{Json, Router};
 use base64::{Engine as _, engine::general_purpose::STANDARD};
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
-use molecule_api::moderation::{CONTENT_CLASSIFIER, CONTENT_MODERATION, Classifier, Options};
+use molecule_api::moderation::{Classifier, ModerationProviders, Options};
 use molecule_api_moderation::{Molecule, MoleculeConfig, OpenAi, OpenAiConfig};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
+
+mod report_provider;
 
 type Calls = mpsc::UnboundedReceiver<(String, HeaderMap, Value)>;
 
@@ -77,9 +79,10 @@ async fn openai_classifier_applies_filter_threshold_and_image_data_url() {
     )
     .unwrap();
     let registry = Registry::default();
-    registry.bond(CONTENT_CLASSIFIER, Arc::new(provider));
-    assert!(registry.get(CONTENT_MODERATION).is_none());
-    let classifier = registry.require(CONTENT_CLASSIFIER).unwrap();
+    let moderation = ModerationProviders::new(&registry);
+    moderation.set_classifier(Arc::new(provider)).unwrap();
+    assert!(moderation.provider().is_none());
+    let classifier = moderation.require_classifier().unwrap();
     let text = classifier
         .check("Rust fixture text", &Options::default())
         .await

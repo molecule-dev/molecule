@@ -1,5 +1,9 @@
 //! Content scoring and report management contracts.
 
+mod providers;
+
+pub use providers::{MissingModerationProvider, ModerationProviders};
+
 use std::fmt;
 
 use async_trait::async_trait;
@@ -20,6 +24,40 @@ pub struct Options {
     pub threshold: Option<f64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub context: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ImageOptions {
+    #[serde(flatten)]
+    pub moderation: Options,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub mime_type: Option<String>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Config {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub threshold: Option<f64>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_categories: Option<Vec<String>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub include_reasoning: Option<bool>,
+}
+
+/// Common category names. Classifiers can return their own category names.
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum ModerationCategory {
+    Hate,
+    Violence,
+    Sexual,
+    SelfHarm,
+    Harassment,
+    Dangerous,
+    Spam,
+    Custom,
 }
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -124,6 +162,7 @@ pub struct Report {
 #[serde(rename_all = "camelCase")]
 pub struct Resolution {
     pub action: ResolutionAction,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
     pub resolved_by: String,
 }
@@ -131,22 +170,48 @@ pub struct Resolution {
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ReportQuery {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub offset: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub status: Option<ReportStatus>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub resource_type: Option<String>,
 }
 
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct PaginationOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub offset: Option<u32>,
+}
+
 #[derive(Clone, Debug, Deserialize, Serialize)]
-pub struct ReportPage {
-    pub data: Vec<Report>,
+pub struct PaginatedResult<T> {
+    pub data: Vec<T>,
     pub total: u64,
     pub limit: u32,
     pub offset: u32,
 }
 
+pub type ReportPage = PaginatedResult<Report>;
+
 #[async_trait]
-pub trait ContentModeration: Classifier {
+pub trait ContentModeration: Send + Sync {
+    fn name(&self) -> &'static str;
+    async fn check(
+        &self,
+        text: &str,
+        options: &Options,
+    ) -> Result<ModerationResult, ModerationError>;
+    async fn check_image(
+        &self,
+        image: &[u8],
+        mime_type: Option<&str>,
+        options: &Options,
+    ) -> Result<ModerationResult, ModerationError>;
     async fn report(&self, input: CreateReport) -> Result<Report, ModerationError>;
     async fn reports(&self, options: &ReportQuery) -> Result<ReportPage, ModerationError>;
     async fn resolve_report(&self, id: &str, resolution: Resolution)
