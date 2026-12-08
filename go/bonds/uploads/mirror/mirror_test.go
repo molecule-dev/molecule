@@ -1,0 +1,174 @@
+package mirror_test
+
+import (
+	"context"
+	"encoding/base64"
+	"encoding/json"
+	"errors"
+	"io"
+	"os"
+	"strings"
+	"testing"
+
+	"github.com/molecule-dev/molecule/go/bonds/uploads/filesystem"
+	"github.com/molecule-dev/molecule/go/bonds/uploads/mirror"
+	"github.com/molecule-dev/molecule/go/core/uploads"
+	"github.com/molecule-dev/molecule/go/internal/uploadtest"
+)
+
+type overrideUpload struct {
+	uploads.Provider
+	write func(context.Context, uploads.Input) (uploads.File, error)
+}
+
+func (p overrideUpload) Upload(ctx context.Context, input uploads.Input) (uploads.File, error) {
+	return p.write(ctx, input)
+}
+
+func localStorage(t *testing.T) (*filesystem.Provider, string) {
+	t.Helper()
+	root := t.TempDir()
+	provider, err := filesystem.Open(t.Context(), root, 128<<10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = provider.Close() })
+	return provider, root
+}
+
+func TestMirrorRequiredRollbackSurvivesObserverPanic(t *testing.T) {
+	primary, primaryRoot := localStorage(t)
+	failing, failingRoot := localStorage(t)
+	ready := make(chan struct{})
+	failure := errors.New("go-private-transport-detail")
+	backend := overrideUpload{Provider: primary, write: func(ctx context.Context, input uploads.Input) (uploads.File, error) {
+		file, err := primary.Upload(ctx, input)
+		close(ready)
+		return file, err
+	}}
+	partial := overrideUpload{Provider: failing, write: func(ctx context.Context, input uploads.Input) (uploads.File, error) {
+		<-ready
+		file, err := failing.Upload(ctx, input)
+		return file, errors.Join(err, failure)
+	}}
+	provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-primary", Storage: backend}, {Name: "go-required", Storage: partial}},
+		OnTargetFailure: func(event mirror.Failure) { panic("go-observer-panic") }, TempDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := provider.Upload(t.Context(), uploads.Input{Body: strings.NewReader("go-local-upload"), MIMEType: "text/plain"})
+	if file.Uploaded || !errors.Is(err, failure) || strings.Contains(err.Error(), failure.Error()) {
+		t.Fatal("required target failure did not abort with a safe diagnostic")
+	}
+	for _, directory := range []string{primaryRoot, failingRoot} {
+		if entries, err := os.ReadDir(directory); err != nil || len(entries) != 0 {
+			t.Fatal("rollback did not remove every already-written copy")
+		}
+	}
+}
+
+func TestMirrorOptionalAndLegacyIDs(t *testing.T) {
+	primary, primaryRoot := localStorage(t)
+	failing, failingRoot := localStorage(t)
+	failure := errors.New("go-optional-backend-unavailable")
+	partial := overrideUpload{Provider: failing, write: func(ctx context.Context, input uploads.Input) (uploads.File, error) {
+		written, err := failing.Upload(ctx, input)
+		return written, errors.Join(err, failure)
+	}}
+	var observed []mirror.Failure
+	provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-primary", Storage: primary}, {Name: "go-optional", Storage: partial, Optional: true}},
+		OnTargetFailure: func(event mirror.Failure) { observed = append(observed, event) }, TempDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	file, err := provider.Upload(t.Context(), uploads.Input{Body: strings.NewReader("go-optional"), MIMEType: "text/plain"})
+	copies, parsed := mirror.ParseID(file.ID)
+	if err != nil || !parsed || len(copies) != 1 || copies[0].Target != "go-primary" || len(observed) != 1 || observed[0].Operation != "upload" {
+		t.Fatal("optional failure invalidated the successful mirror")
+	}
+	if entries, err := os.ReadDir(failingRoot); err != nil || len(entries) != 0 {
+		t.Fatal("an optional target's partially committed copy was leaked")
+	}
+	if observed[0].Error() == failure.Error() || !errors.Is(&observed[0], failure) {
+		t.Fatal("target diagnostic lost its typed cause or exposed backend data")
+	}
+	const legacy = "go-legacy-file"
+	old, err := primary.Upload(t.Context(), uploads.Input{Body: strings.NewReader(legacy), MIMEType: "text/plain"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	read, err := provider.Get(t.Context(), old.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := io.ReadAll(read)
+	_ = read.Close()
+	if err != nil || string(data) != legacy {
+		t.Fatal("raw pre-mirror ID became unreadable")
+	}
+	if err := provider.Delete(t.Context(), old.ID); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.Delete(t.Context(), file.ID); err != nil {
+		t.Fatal(err)
+	}
+	if stored, err := os.ReadDir(primaryRoot); err != nil || len(stored) != 0 {
+		t.Fatal("deleting raw and composed IDs retained copies")
+	}
+	unknown, err := mirror.EncodeID([]mirror.Copy{{Target: "go-removed", ID: "go-x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Get(t.Context(), unknown); !errors.Is(err, mirror.ErrUnknownTarget) {
+		t.Fatal("unknown stored target was treated as mere absence")
+	}
+	if err := provider.Delete(t.Context(), unknown); !errors.Is(err, mirror.ErrUnknownTarget) {
+		t.Fatal("deletion falsely succeeded for a removed storage target")
+	}
+	encoded, err := mirror.EncodeID([]mirror.Copy{{Target: "go-a", ID: "go-1"}, {Target: "go-b", ID: "go.2"}})
+	if err != nil || encoded != "mir1."+base64.RawURLEncoding.EncodeToString([]byte(`[["go-a","go-1"],["go-b","go.2"]]`)) {
+		t.Fatal("mirror wire encoding changed from TypeScript's ordered copy tuple format")
+	}
+}
+
+func TestMirrorMinIOAndFilesystemLive(t *testing.T) {
+	local, _ := localStorage(t)
+	remote := uploadtest.OpenMinIO(t, "mirror", 131072)
+	provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-local", Storage: local}, {Name: "go-minio", Storage: remote.Storage}}, TempDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	const text = "go-mirror-local-and-object-store"
+	file, err := provider.Upload(ctx, uploads.Input{Body: strings.NewReader(text), Field: "go-fixture", Filename: "go-file.txt", MIMEType: "text/plain"})
+	if err != nil || !file.Uploaded || file.Size != int64(len(text)) || len(provider.Targets()) != 2 {
+		t.Fatalf("live mirror did not store both target copies: %v", err)
+	}
+	locations, err := provider.Locate(ctx, file.ID)
+	if err != nil || len(locations) != 2 || locations[0].Present == nil || !*locations[0].Present || locations[1].Present == nil || !*locations[1].Present {
+		t.Fatal("local stat and MinIO head did not agree with the mirror descriptor")
+	}
+	wire, err := json.Marshal(locations)
+	if err != nil || strings.Count(string(wire), `"present":true`) != 2 {
+		t.Fatal("mirror copy locations use an incorrect wire shape")
+	}
+	if err := local.Delete(ctx, locations[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	reader, err := provider.Get(ctx, file.ID)
+	if err != nil {
+		t.Fatal("mirror failed to fall through to live MinIO")
+	}
+	data, err := io.ReadAll(reader)
+	_ = reader.Close()
+	if err != nil || string(data) != text {
+		t.Fatal("fallback copy did not preserve the uploaded file")
+	}
+	if err := provider.Delete(ctx, file.ID); err != nil {
+		t.Fatal(err)
+	}
+	locations, err = provider.Locate(ctx, file.ID)
+	if err != nil || len(locations) != 2 || locations[0].Present == nil || *locations[0].Present || locations[1].Present == nil || *locations[1].Present {
+		t.Fatal("mirror deletion left an object or did not distinguish missing files")
+	}
+}

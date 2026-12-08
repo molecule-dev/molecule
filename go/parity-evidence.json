@@ -9179,5 +9179,29 @@
         "receipt": "go/evidence/local-live-encrypted-minio-902413f9c2.json"
       }
     ]
+  },
+  "@molecule/api-uploads-mirror": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/uploads/mirror/id.go",
+      "go/bonds/uploads/mirror/provider.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorRequiredRollbackSurvivesObserverPanic"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorOptionalAndLegacyIDs"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive"
+      }
+    ]
   }
 }

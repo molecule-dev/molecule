@@ -55,6 +55,11 @@ type Provider interface {
 	Close() error
 }
 
+// Inspector checks whether a stored ID exists without reading its contents.
+type Inspector interface {
+	Exists(context.Context, string) (bool, error)
+}
+
 // BlockedType reports browser-executable MIME types, including parameters and variants.
 func BlockedType(mediaType string) bool {
 	mediaType, _, _ = strings.Cut(mediaType, ";")

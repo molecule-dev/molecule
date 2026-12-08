@@ -111,6 +111,23 @@ func (p *Provider) Delete(ctx context.Context, id string) error {
 	return err
 }
 
+func (p *Provider) Exists(ctx context.Context, id string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if !validation.IsUUID(id) {
+		return false, nil
+	}
+	info, err := p.root.Stat(id)
+	if errors.Is(err, fs.ErrNotExist) {
+		return false, nil
+	}
+	if err != nil {
+		return false, err
+	}
+	return info.Mode().IsRegular(), nil
+}
+
 func (p *Provider) Ping(ctx context.Context) error {
 	if err := ctx.Err(); err != nil {
 		return err

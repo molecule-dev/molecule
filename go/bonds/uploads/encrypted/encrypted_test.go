@@ -2,25 +2,22 @@ package encrypted_test
 
 import (
 	"bytes"
-	"context"
-	"crypto/rand"
 	"errors"
 	"io"
 	"os"
 	"path/filepath"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	native "github.com/aws/aws-sdk-go-v2/service/s3"
 	"github.com/molecule-dev/molecule/go/bonds/encryption/aes"
 	"github.com/molecule-dev/molecule/go/bonds/uploads/encrypted"
 	"github.com/molecule-dev/molecule/go/bonds/uploads/filesystem"
-	"github.com/molecule-dev/molecule/go/bonds/uploads/s3"
 	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/uploads"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/uploadtest"
 )
 
 func TestEncryptedUploadPreservesContextsAndRejectsTampering(t *testing.T) {
@@ -110,52 +107,8 @@ func TestEncryptedUploadPreservesContextsAndRejectsTampering(t *testing.T) {
 }
 
 func TestEncryptedMinIOLive(t *testing.T) {
-	endpoint := os.Getenv("DEPLOY_TARGET_S3_ENDPOINT")
-	key, secret := os.Getenv("DEPLOY_TARGET_S3_ACCESS_KEY_ID"), os.Getenv("DEPLOY_TARGET_S3_SECRET_ACCESS_KEY")
-	if endpoint == "" || key == "" || secret == "" {
-		t.Skip("requires configured MinIO bindings")
-	}
-	ctx, cancel := context.WithTimeout(t.Context(), 25*time.Second)
-	defer cancel()
-	region := os.Getenv("DEPLOY_TARGET_S3_REGION")
-	if region == "" {
-		region = "us-east-1"
-	}
-	bucket, prefix := "go-encrypted-"+strings.ToLower(rand.Text()), "go-encrypted/"
-	client, err := s3.Client(ctx, s3.Config{Bucket: bucket, Prefix: prefix, Endpoint: endpoint, Region: region,
-		PathStyle: true, AccessKeyID: key, SecretAccessKey: secret})
-	if err != nil {
-		t.Fatal("could not initialize isolated MinIO storage credentials")
-	}
-	if _, err := client.CreateBucket(ctx, &native.CreateBucketInput{Bucket: aws.String(bucket)}); err != nil {
-		t.Fatal("could not create an isolated encrypted test bucket")
-	}
-	t.Cleanup(func() {
-		cleanup, stop := context.WithTimeout(context.Background(), 12*time.Second)
-		defer stop()
-		objects, err := client.ListObjectsV2(cleanup, &native.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
-		if err != nil {
-			t.Error("could not enumerate encrypted test objects")
-			return
-		}
-		for _, object := range objects.Contents {
-			if !strings.HasPrefix(aws.ToString(object.Key), prefix) {
-				t.Error("test returned an object outside the isolated prefix")
-				continue
-			}
-			if _, err := client.DeleteObject(cleanup, &native.DeleteObjectInput{Bucket: aws.String(bucket), Key: object.Key}); err != nil {
-				t.Error("could not remove an isolated encrypted object")
-			}
-		}
-		if _, err := client.DeleteBucket(cleanup, &native.DeleteBucketInput{Bucket: aws.String(bucket)}); err != nil {
-			t.Error("could not remove the isolated encrypted test bucket")
-		}
-	})
-	inner, err := s3.OpenClient(ctx, client, bucket, prefix, 65536)
-	if err != nil {
-		t.Fatal("could not open isolated MinIO upload storage")
-	}
-	t.Cleanup(func() { _ = inner.Close() })
+	fixture := uploadtest.OpenMinIO(t, "encrypted", 65536)
+	ctx, inner := t.Context(), fixture.Storage
 	cipher, err := aes.New(aes.Config{Key: strings.Repeat("d3", 32)})
 	if err != nil {
 		t.Fatal(err)
@@ -165,7 +118,7 @@ func TestEncryptedMinIOLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	file, parsed, _ := exerciseEncrypted(t, provider, inner, uploads.Input{Field: "go-synthetic-catalog", Filename: "go-inventory.txt", MIMEType: "text/plain"}, strings.Repeat("go-verified-inventory ", 500))
-	object, err := client.HeadObject(ctx, &native.HeadObjectInput{Bucket: aws.String(bucket), Key: aws.String(prefix + parsed.InnerID)})
+	object, err := fixture.Client.HeadObject(ctx, &native.HeadObjectInput{Bucket: aws.String(fixture.Bucket), Key: aws.String(fixture.Prefix + parsed.InnerID)})
 	if err != nil || aws.ToString(object.ContentType) != "application/octet-stream" {
 		t.Fatal("MinIO stored ciphertext with incorrect publication metadata")
 	}

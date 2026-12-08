@@ -164,6 +164,24 @@ func (p *Provider) Delete(ctx context.Context, id string) error {
 	return err
 }
 
+func (p *Provider) Exists(ctx context.Context, id string) (bool, error) {
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	if !validation.IsUUID(id) {
+		return false, nil
+	}
+	_, err := p.client.HeadObject(ctx, &s3.HeadObjectInput{Bucket: aws.String(p.bucket), Key: aws.String(p.prefix + id)})
+	var service smithy.APIError
+	if errors.As(err, &service) {
+		switch service.ErrorCode() {
+		case "NotFound", "NoSuchKey", "404":
+			return false, nil
+		}
+	}
+	return err == nil, err
+}
+
 func (p *Provider) Ping(ctx context.Context) error {
 	_, err := p.client.HeadBucket(ctx, &s3.HeadBucketInput{Bucket: aws.String(p.bucket)})
 	return err

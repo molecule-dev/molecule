@@ -12750,9 +12750,28 @@
         "@molecule/api-analytics",
         "@molecule/api-uploads"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/uploads/mirror/mirror_test.go",
+          "case": "TestMirrorRequiredRollbackSurvivesObserverPanic"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/uploads/mirror/mirror_test.go",
+          "case": "TestMirrorOptionalAndLegacyIDs"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/mirror/mirror_test.go",
+          "case": "TestMirrorMinIOAndFilesystemLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/uploads/mirror/id.go",
+        "go/bonds/uploads/mirror/provider.go"
+      ]
     },
     "@molecule/api-uploads-s3": {
       "group": "bonds",
