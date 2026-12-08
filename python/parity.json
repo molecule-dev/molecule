@@ -3997,11 +3997,16 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_deploy_rollout.py",
           "case": "ordered health gates and retirement, rollback policy and failure recovery, resume and capacity checks, and continuous soak timing",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_deploy_rollout.py",
+          "case": "Original TypeScript and Python produce the same cutover and rollback calls, resulting serving set, retirement reports, and structured failures for insufficient capacity, partial joins, interrupted rollouts, failed restores, and explicit rollback opt-out.",
           "mode": "contract"
         }
       ],

@@ -1,7 +1,8 @@
 """Rollout capacity, health windows, cancellation, and rollback contracts."""
 
-import pytest
+from types import SimpleNamespace
 
+import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.default_rollout import (
     DEFAULT_ROLLOUT_DRAIN_MS,
@@ -70,6 +71,156 @@ class GrowthFleet:
 
 def _instances(*names):
     return [{"id": name} for name in names]
+
+
+async def test_rollout_matches_original_cutover_and_rollback(run_original_provider):
+    cases = [
+        "ready",
+        "capacity",
+        "partial-join",
+        "destroy",
+        "cancel",
+        "reverse",
+        "none",
+    ]
+    reference = await run_original_provider(
+        "bonds/deploy-rollout/default",
+        """
+        const results = {};
+        const failureKeys = failures => failures.map(({step,instance}) => [step,instance.id]);
+        for (const mode of data.cases) {
+          const calls = [];
+          const state = new Set(['old-a','old-b']);
+          const invoke = (step, id) => {
+            calls.push([step,id]);
+            if (step === 'join') state.add(id);
+            if ((mode === 'partial-join' && ['join','destroy'].includes(step)) ||
+                (mode === 'destroy' && step === 'destroy' && id === 'old-a') ||
+                (['reverse','none'].includes(mode) && step === 'replace' && id === 'second') ||
+                (mode === 'reverse' && step === 'restore' && id === 'second')) {
+              throw Error('fixture failure');
+            }
+            if (step === 'leave' || step === 'destroy') state.delete(id);
+          };
+          const fleet = {
+            async create(index) { const id = 'new-'+index; invoke('create',id); return {id}; },
+            async waitReady({id}) { invoke('ready',id); return true; },
+            async join({id}) { invoke('join',id); }, async leave({id}) { invoke('leave',id); },
+            async drain({id}) { invoke('drain',id); }, async destroy({id}) { invoke('destroy',id); },
+          };
+          let rolled, errors, role, failed, retired, summary;
+          try {
+            if (['cancel','reverse','none'].includes(mode)) {
+              await provider.runInPlace({machines:[{id:'first'},{id:'second'},{id:'third'}],
+                apply:async({id})=>invoke('replace',id), rollback:async({id})=>invoke('restore',id),
+                probeServing:async()=>true, isCancelled:()=>mode==='cancel' && calls.length>0,
+                policy:{rollback:mode==='none'?'none':'reverse'}});
+            } else {
+              const result = await provider.runGrowThenShrink({provider:fleet,
+                current:[{id:'old-a'},{id:'old-b'}],
+                policy:{replicas:mode==='capacity'?2:3,minHealthy:2}});
+              retired = result.retired.map(item=>item.id);
+              errors = failureKeys(result.failures);
+              summary = provider.describeRolloutResult(result,3);
+            }
+          } catch (error) {
+            ({role,failed,rolledBack:rolled} = error);
+            errors = failureKeys(error.rollbackFailures);
+          }
+          results[mode] = {calls,serving:[...state].sort(),role:role??null,failed:failed??null,
+            rolled:rolled??null,errors,retired:retired??null,summary:summary??null};
+        }
+        process.stdout.write(JSON.stringify(results));
+        """,
+        {"cases": cases},
+    )
+
+    async def scenario(mode):
+        calls = []
+        serving = {"old-a", "old-b"}
+
+        def invoke(step, identifier):
+            calls.append([step, identifier])
+            if step == "join":
+                serving.add(identifier)
+            if (
+                mode == "partial-join"
+                and step in {"join", "destroy"}
+                or (mode, step, identifier) == ("destroy", "destroy", "old-a")
+                or mode in {"reverse", "none"}
+                and (step, identifier) == ("replace", "second")
+                or (mode, step, identifier) == ("reverse", "restore", "second")
+            ):
+                raise RuntimeError("fixture failure")
+            if step in {"leave", "destroy"}:
+                serving.discard(identifier)
+
+        async def create(index):
+            identifier = f"new-{index}"
+            invoke("create", identifier)
+            return {"id": identifier}
+
+        def action(step):
+            async def run(instance, *_):
+                invoke(step, instance["id"])
+                return True
+
+            return run
+
+        async def probe(_):
+            return True
+
+        fleet = SimpleNamespace(
+            create=create,
+            wait_ready=action("ready"),
+            **{step: action(step) for step in ("join", "leave", "drain", "destroy")},
+        )
+        row = {
+            "role": None,
+            "failed": None,
+            "rolled": None,
+            "retired": None,
+            "summary": None,
+        }
+        try:
+            if mode in {"cancel", "reverse", "none"}:
+                await run_in_place(
+                    {
+                        "machines": _instances("first", "second", "third"),
+                        "apply": action("replace"),
+                        "rollback": action("restore"),
+                        "probeServing": probe,
+                        "isCancelled": lambda: mode == "cancel" and bool(calls),
+                        "policy": {"rollback": "none" if mode == "none" else "reverse"},
+                    }
+                )
+            else:
+                result = await run_grow_then_shrink(
+                    {
+                        "provider": fleet,
+                        "current": _instances("old-a", "old-b"),
+                        "policy": {
+                            "replicas": 2 if mode == "capacity" else 3,
+                            "minHealthy": 2,
+                        },
+                    }
+                )
+                row.update(
+                    retired=[item["id"] for item in result["retired"]],
+                    summary=describe_rollout_result(result, 3),
+                )
+                errors = result["failures"]
+        except RolloutAbortedError as error:
+            row.update(role=error.role, failed=error.failed, rolled=error.rolled_back)
+            errors = error.rollback_failures
+        return dict(
+            row,
+            calls=calls,
+            serving=sorted(serving),
+            errors=[[failure["step"], failure["instance"]["id"]] for failure in errors],
+        )
+
+    assert {mode: await scenario(mode) for mode in cases} == reference
 
 
 async def test_rollout_bond_is_app_scoped_and_retires_only_after_new_instances_join():

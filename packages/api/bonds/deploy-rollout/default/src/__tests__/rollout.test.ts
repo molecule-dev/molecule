@@ -333,7 +333,7 @@ describe('describeRolloutResult', () => {
   it('states the count and what happened to the old copies', () => {
     const line = describeRolloutResult({ retired: [old('old-1'), old('old-2')] }, 2)
     expect(line).toBe(
-      'Running 2 copies of this app. Replaced 2 old copies one at a time; each was told to finish its requests first.',
+      'Running 2 copies of this app. Replaced 2 old copies one at a time. Each was told to finish its requests first.',
     )
   })
 })

@@ -283,9 +283,9 @@
     "checks": [{"path": "python/tests/test_deploy_rollout.py", "case": "application-scoped provider lookup and both grow-then-shrink and in-place operation contracts", "mode": "contract"}]
   },
   "@molecule/api-deploy-rollout-default": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/default_rollout.py"],
-    "checks": [{"path": "python/tests/test_deploy_rollout.py", "case": "ordered health gates and retirement, rollback policy and failure recovery, resume and capacity checks, and continuous soak timing", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_deploy_rollout.py", "case": "ordered health gates and retirement, rollback policy and failure recovery, resume and capacity checks, and continuous soak timing", "mode": "contract"}, {"path": "python/tests/test_deploy_rollout.py", "case": "Original TypeScript and Python produce the same cutover and rollback calls, resulting serving set, retirement reports, and structured failures for insufficient capacity, partial joins, interrupted rollouts, failed restores, and explicit rollback opt-out.", "mode": "contract"}]
   },
   "@molecule/api-deploy-rollout-fly": {
     "status": "partial",
