@@ -15333,6 +15333,12 @@
           "path": "go/utilities/videorender/video_test.go",
           "case": "TestVideoFFmpegCompositionLive",
           "receipt": "go/evidence/local-live-video-ffmpeg-84ec63bd69.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/videorender/jobs_test.go",
+          "case": "TestVideoQueueWorkerLive",
+          "receipt": "go/evidence/local-live-video-worker-377e33c19a.json"
         }
       ],
       "implementation": [
