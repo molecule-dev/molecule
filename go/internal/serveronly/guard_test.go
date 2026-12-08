@@ -49,6 +49,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"equity-prices-alpha-vantage", "bonds/equityprices/alphavantage"}, {"equity-prices-polygon", "bonds/equityprices/polygon"},
 		{"uptime-fetch", "bonds/uptime/fetch"}, {"uptime-molecule", "bonds/uptime/molecule"},
 		{"feature-flags-database", "bonds/featureflags/database"},
+		{"resource-task", "resources/task"},
 		{"ci-github-actions", "ci/githubactions"},
 		{"staging-docker-compose", "staging/dockercompose"},
 		{"testing", "testing"},

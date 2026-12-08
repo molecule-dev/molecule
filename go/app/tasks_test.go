@@ -65,6 +65,12 @@ func tasksHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(400, "GET", entries+"?limit=501", owner, "")
 	f.call(400, "GET", entries+"?offset=1.5", owner, "")
+	if got := list(owner, "?completed=false&limit=0x10&offset=2147483648"); len(got) != 0 {
+		t.Fatal("list coercion changed for hexadecimal limits, string booleans or large offsets")
+	}
+	if response := f.call(400, "POST", entries, owner, `[]`); response.Body.String() != `{"error":"Validation failed","errors":[{"field":"","message":"Invalid input: expected object, received array","code":"invalid_type"}]}` {
+		t.Fatal("top-level input diagnostics did not match the TypeScript schema")
+	}
 	if response := f.call(400, "POST", entries, owner, `{"title":null,"priority":5}`); !strings.Contains(response.Body.String(), `"errors"`) {
 		t.Fatal("task validation error omitted its issue array")
 	}
@@ -116,6 +122,12 @@ func tasksHTTP(t *testing.T, pool database.Pool) {
 	}
 
 	ordered := fmt.Sprintf(`{"tasks":[{"id":%q,"position":-5.5},{"id":%q,"position":-8},{"id":%q,"position":1.125}]}`, main.ID, foreign.ID, child.ID)
+	if response := f.call(400, "POST", entries+"/reorder", owner, fmt.Sprintf(`{"tasks":[{"id":%q,"position":-99},null]}`, main.ID)); response.Body.String() != `{"error":"Validation failed","errors":[{"field":"tasks.1","message":"Invalid input: expected object, received null","code":"invalid_type"}]}` {
+		t.Fatal("invalid reorder did not return an array-element diagnostic")
+	}
+	if got := read(f.call(200, "GET", path, owner, "").Body.Bytes()); got.Position != main.Position {
+		t.Fatal("invalid reorder mutated an earlier item")
+	}
 	if result := f.call(200, "POST", entries+"/reorder", owner, ordered); result.Body.String() != `{"updated":2}` {
 		t.Fatal("bulk reorder did not report only the caller's rows")
 	}

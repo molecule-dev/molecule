@@ -10,7 +10,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -132,19 +132,20 @@ func (s *Service) Create(ctx context.Context, owner string, input Input) (Task, 
 	if !uuid.Valid(owner) {
 		return Task{}, ErrNotFound
 	}
-	values, err := input.values(true)
-	if err != nil {
-		return Task{}, err
+	values, invalid := input.values(true)
+	if invalid != nil {
+		return Task{}, invalid
 	}
 	id := uuid.New()
 	now := s.clock().UTC()
 	values["id"], values["owner_id"], values["created_at"], values["updated_at"] = id, owner, now, now
 	var result Task
-	err = s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		if _, err := tx.Create(ctx, table, values); err != nil {
 			return err
 		}
-		result, err = first(ctx, tx, owner, id)
+		created, err := first(ctx, tx, owner, id)
+		result = created
 		return err
 	})
 	return result, err
@@ -154,12 +155,12 @@ func (s *Service) Update(ctx context.Context, owner, id string, input Input) (Ta
 	if !uuid.Valid(owner) || !uuid.Valid(id) {
 		return Task{}, ErrNotFound
 	}
-	values, err := input.values(false)
-	if err != nil {
-		return Task{}, err
+	values, invalid := input.values(false)
+	if invalid != nil {
+		return Task{}, invalid
 	}
 	var result Task
-	err = s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		where := scope(owner, id)
 		locked, err := tx.UpdateMany(ctx, table, where, database.Record{"id": id})
 		if err != nil {
@@ -251,28 +252,34 @@ func (s *Service) Reorder(ctx context.Context, owner string, positions []Positio
 	return updated, nil
 }
 
-func (input Input) values(create bool) (database.Record, error) {
+func (input Input) values(create bool) (database.Record, *InvalidInput) {
 	data := make(database.Record)
 	var issues []validation.Issue
 	if create || input.Title.Set {
-		if input.Title.Value == nil || *input.Title.Value == "" {
-			issues = append(issues, issue("title", "Expected a non-empty title", "too_small"))
+		if !input.Title.Set && input.Title.Value == nil {
+			issues = append(issues, invalidType("title", "string", "undefined"))
+		} else if input.Title.Value == nil {
+			issues = append(issues, invalidType("title", "string", "null"))
+		} else if *input.Title.Value == "" {
+			issues = append(issues, issue("title", "Too small: expected string to have >=1 characters", "too_small"))
 		} else if size(*input.Title.Value) > 1000 {
-			issues = append(issues, issue("title", "Expected at most 1000 characters", "too_big"))
+			issues = append(issues, issue("title", "Too big: expected string to have <=1000 characters", "too_big"))
 		} else {
 			data["title"] = *input.Title.Value
 		}
 	}
 	if input.Priority.Set {
-		if n := input.Priority.Value; n == nil || math.Trunc(*n) != *n || *n < 1 || *n > 4 {
-			issues = append(issues, issue("priority", "Expected an integer between 1 and 4", "invalid_value"))
+		if n := input.Priority.Value; n == nil {
+			issues = append(issues, invalidType("priority", "number", "null"))
 		} else {
-			data["priority"] = int(*n)
+			value, failures := validation.BoundedInteger("priority", *n, validation.IntegerBounds{Min: 1, Max: 4})
+			issues = append(issues, failures...)
+			data["priority"] = value
 		}
 	}
 	if input.Position.Set {
 		if n := input.Position.Value; n == nil || !finite(*n) {
-			issues = append(issues, issue("position", "Expected a number", "invalid_type"))
+			issues = append(issues, invalidType("position", "number", "null"))
 		} else {
 			data["position"] = *n
 		}
@@ -286,15 +293,15 @@ func (input Input) values(create bool) (database.Record, error) {
 			continue
 		}
 		if field.value.Value == nil && field.name == "description" {
-			issues = append(issues, issue(field.name, "Expected a string", "invalid_type"))
+			issues = append(issues, invalidType(field.name, "string", "null"))
 		} else if field.value.Value != nil && size(*field.value.Value) > field.limit {
-			issues = append(issues, issue(field.name, "String is too long", "too_big"))
+			issues = append(issues, issue(field.name, "Too big: expected string to have <="+strconv.Itoa(field.limit)+" characters", "too_big"))
 		} else {
 			data[field.name] = field.value.Value
 		}
 	}
 	if input.ParentID.Set {
-		if input.ParentID.Value != nil && !uuid.Valid(*input.ParentID.Value) {
+		if input.ParentID.Value != nil && !taskUUID.MatchString(*input.ParentID.Value) {
 			issues = append(issues, issue("parent_id", "Invalid UUID", "invalid_format"))
 		} else {
 			data["parent_id"] = input.ParentID.Value
@@ -309,7 +316,7 @@ func (input Input) values(create bool) (database.Record, error) {
 	}
 	if !create && input.Completed.Set {
 		if input.Completed.Value == nil {
-			issues = append(issues, issue("is_completed", "Expected a boolean", "invalid_type"))
+			issues = append(issues, invalidType("is_completed", "boolean", "null"))
 		} else {
 			data["is_completed"] = *input.Completed.Value
 		}
@@ -391,7 +398,7 @@ func issue(field, message, code string) validation.Issue {
 	return validation.Issue{Field: field, Message: message, Code: code}
 }
 
-func size(value string) int { return len(utf16.Encode([]rune(value))) }
+func size(value string) int { return utf8.RuneCountInString(value) }
 
 func finite(number float64) bool { return !math.IsNaN(number) && !math.IsInf(number, 0) }
 

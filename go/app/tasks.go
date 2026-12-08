@@ -3,14 +3,12 @@ package app
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/task"
-	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var taskSchema = []string{
@@ -43,40 +41,7 @@ func (h handlers) mountTasks(r chi.Router) {
 }
 
 func (h handlers) listTasks(w http.ResponseWriter, r *http.Request, viewer identity) {
-	query := r.URL.Query()
-	options := task.Query{DueDate: query.Get("due_date"), Filter: query.Get("filter")}
-	if query.Has("parent_id") {
-		value := query.Get("parent_id")
-		options.ParentID = task.Optional[*string]{Value: &value, Set: true}
-	}
-	if query.Has("completed") {
-		// Zod's coerce.boolean follows JavaScript string truthiness.
-		complete := query.Get("completed") != "" || len(query["completed"]) > 1
-		options.Completed = &complete
-	}
-	var issues []validation.Issue
-	for _, bound := range []struct {
-		name      string
-		low, high float64
-	}{{"limit", 1, 500}, {"offset", 0, 2147483647}} {
-		if !query.Has(bound.name) {
-			continue
-		}
-		raw, valid := queryNumber(query.Get(bound.name))
-		if query.Get(bound.name) == "" {
-			raw, valid = 0, true
-		}
-		if !valid || len(query[bound.name]) != 1 || math.Trunc(raw) != raw || raw < bound.low || raw > bound.high {
-			issues = append(issues, validation.Issue{Field: bound.name, Message: "Expected a valid integer", Code: "invalid_value"})
-			continue
-		}
-		value := int(raw)
-		if bound.name == "limit" {
-			options.Limit = &value
-		} else {
-			options.Offset = value
-		}
-	}
+	options, issues := task.DecodeQuery(r.URL.Query())
 	if len(issues) != 0 {
 		taskResponse(w, 400, nil, &task.InvalidInput{Issues: issues})
 		return
@@ -114,15 +79,13 @@ func (h handlers) deleteTask(w http.ResponseWriter, r *http.Request, viewer iden
 }
 
 func (h handlers) reorderTasks(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var body map[string]json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &body) {
+	var body json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &body) {
 		return
 	}
-	var items []task.Position
-	if json.Unmarshal(body["tasks"], &items) != nil {
-		taskResponse(w, 400, nil, &task.InvalidInput{Issues: []validation.Issue{
-			{Field: "tasks", Message: "Expected an array of task positions", Code: "invalid_type"},
-		}})
+	items, issues := task.DecodePositions(body)
+	if len(issues) != 0 {
+		taskResponse(w, 400, nil, &task.InvalidInput{Issues: issues})
 		return
 	}
 	n, err := h.tasks.Reorder(r.Context(), viewer.UserID, items)
@@ -130,30 +93,11 @@ func (h handlers) reorderTasks(w http.ResponseWriter, r *http.Request, viewer id
 }
 
 func taskInput(w http.ResponseWriter, r *http.Request) (task.Input, bool) {
-	var body map[string]json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &body) {
+	var body json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &body) {
 		return task.Input{}, false
 	}
-	var input task.Input
-	var issues []validation.Issue
-	fields := []struct {
-		name   string
-		target any
-	}{{"title", &input.Title}, {"description", &input.Description}, {"parent_id", &input.ParentID},
-		{"priority", &input.Priority}, {"due_date", &input.DueDate}, {"due_time", &input.DueTime},
-		{"recurrence_rule", &input.RecurrenceRule}, {"position", &input.Position},
-	}
-	if r.Method == http.MethodPut {
-		fields = append(fields, struct {
-			name   string
-			target any
-		}{"is_completed", &input.Completed})
-	}
-	for _, field := range fields {
-		if raw, present := body[field.name]; present && json.Unmarshal(raw, field.target) != nil {
-			issues = append(issues, validation.Issue{Field: field.name, Message: "Invalid input type", Code: "invalid_type"})
-		}
-	}
+	input, issues := task.DecodeInput(body, r.Method == http.MethodPost)
 	if len(issues) != 0 {
 		taskResponse(w, 400, nil, &task.InvalidInput{Issues: issues})
 		return task.Input{}, false

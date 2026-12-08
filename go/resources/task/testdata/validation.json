@@ -1,0 +1,266 @@
+{
+  "source": "packages/api/resources/task/src/validation.ts",
+  "zod": "4.6.7",
+  "cases": [
+    {
+      "name": "array body",
+      "mode": "create",
+      "input": [],
+      "issues": [
+        {
+          "field": "",
+          "message": "Invalid input: expected object, received array",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "name": "missing and null fields",
+      "mode": "create",
+      "input": {
+        "description": null,
+        "parent_id": "go-invalid",
+        "priority": 6,
+        "position": null
+      },
+      "issues": [
+        {
+          "field": "title",
+          "message": "Invalid input: expected string, received undefined",
+          "code": "invalid_type"
+        },
+        {
+          "field": "description",
+          "message": "Invalid input: expected string, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "parent_id",
+          "message": "Invalid UUID",
+          "code": "invalid_format"
+        },
+        {
+          "field": "priority",
+          "message": "Too big: expected number to be <=4",
+          "code": "too_big"
+        },
+        {
+          "field": "position",
+          "message": "Invalid input: expected number, received null",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "name": "mixed type errors",
+      "mode": "create",
+      "input": {
+        "title": "",
+        "description": false,
+        "parent_id": 7,
+        "priority": "3",
+        "due_date": 1,
+        "due_time": 2,
+        "recurrence_rule": 3,
+        "position": "5"
+      },
+      "issues": [
+        {
+          "field": "title",
+          "message": "Too small: expected string to have >=1 characters",
+          "code": "too_small"
+        },
+        {
+          "field": "description",
+          "message": "Invalid input: expected string, received boolean",
+          "code": "invalid_type"
+        },
+        {
+          "field": "parent_id",
+          "message": "Invalid input: expected string, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "priority",
+          "message": "Invalid input: expected number, received string",
+          "code": "invalid_type"
+        },
+        {
+          "field": "due_date",
+          "message": "Invalid input: expected string, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "due_time",
+          "message": "Invalid input: expected string, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "recurrence_rule",
+          "message": "Invalid input: expected string, received number",
+          "code": "invalid_type"
+        },
+        {
+          "field": "position",
+          "message": "Invalid input: expected number, received string",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "name": "nullable patch",
+      "mode": "update",
+      "input": {
+        "title": null,
+        "priority": 0,
+        "is_completed": null
+      },
+      "issues": [
+        {
+          "field": "title",
+          "message": "Invalid input: expected string, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "priority",
+          "message": "Too small: expected number to be >=1",
+          "code": "too_small"
+        },
+        {
+          "field": "is_completed",
+          "message": "Invalid input: expected boolean, received null",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "name": "fractional priority",
+      "mode": "update",
+      "input": {
+        "priority": 0.1
+      },
+      "issues": [
+        {
+          "field": "priority",
+          "message": "Invalid input: expected int, received number",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "name": "nested reorder failures",
+      "mode": "reorder",
+      "input": {
+        "tasks": [
+          {
+            "id": null,
+            "position": "7"
+          },
+          null,
+          {
+            "id": "go-invalid"
+          }
+        ]
+      },
+      "issues": [
+        {
+          "field": "tasks.0.id",
+          "message": "Invalid input: expected string, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "tasks.0.position",
+          "message": "Invalid input: expected number, received string",
+          "code": "invalid_type"
+        },
+        {
+          "field": "tasks.1",
+          "message": "Invalid input: expected object, received null",
+          "code": "invalid_type"
+        },
+        {
+          "field": "tasks.2.id",
+          "message": "Invalid UUID",
+          "code": "invalid_format"
+        },
+        {
+          "field": "tasks.2.position",
+          "message": "Invalid input: expected number, received undefined",
+          "code": "invalid_type"
+        }
+      ]
+    },
+    {
+      "name": "empty reorder",
+      "mode": "reorder",
+      "input": {
+        "tasks": []
+      },
+      "issues": [
+        {
+          "field": "tasks",
+          "message": "Too small: expected array to have >=1 items",
+          "code": "too_small"
+        }
+      ]
+    },
+    {
+      "name": "invalid list filters",
+      "mode": "query",
+      "input": {
+        "parent_id": [
+          "go-1",
+          "go-2"
+        ],
+        "due_date": [
+          "1",
+          "2"
+        ],
+        "filter": "",
+        "limit": "501",
+        "offset": "-1"
+      },
+      "issues": [
+        {
+          "field": "parent_id",
+          "message": "Invalid input: expected string, received array",
+          "code": "invalid_type"
+        },
+        {
+          "field": "due_date",
+          "message": "Invalid input: expected string, received array",
+          "code": "invalid_type"
+        },
+        {
+          "field": "filter",
+          "message": "Invalid option: expected one of \"today\"|\"upcoming\"",
+          "code": "invalid_value"
+        },
+        {
+          "field": "limit",
+          "message": "Too big: expected number to be <=500",
+          "code": "too_big"
+        },
+        {
+          "field": "offset",
+          "message": "Too small: expected number to be >=0",
+          "code": "too_small"
+        }
+      ]
+    },
+    {
+      "name": "noncanonical UUID",
+      "mode": "update",
+      "input": {
+        "parent_id": "12345678-0000-0123-a000-000000000000"
+      },
+      "issues": [
+        {
+          "field": "parent_id",
+          "message": "Invalid UUID",
+          "code": "invalid_format"
+        }
+      ]
+    }
+  ]
+}
