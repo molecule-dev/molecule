@@ -5,9 +5,79 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "crypto-prices"
+
+var ErrUnbonded = errors.New("cryptocurrency price provider is not configured")
+
+// SetProvider installs the default provider in an application registry.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider returns the default provider or ErrUnbonded.
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+// HasProvider reports whether the app has a default provider.
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+// ListCoins returns ranked market rows through the bonded provider.
+func ListCoins(ctx context.Context, registry *bond.Registry, options ListOptions) ([]MarketRow, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.List(ctx, options)
+}
+
+// GetPrice returns the latest quote in the selected currency.
+func GetPrice(ctx context.Context, registry *bond.Registry, id, currency string) (Quote, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Quote{}, err
+	}
+	return provider.Quote(ctx, id, currency)
+}
+
+// GetHistorical returns the selected coin's historical quotes for the given days.
+func GetHistorical(ctx context.Context, registry *bond.Registry, id string, days int, currency string) ([]Point, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Historical(ctx, id, days, currency)
+}
+
+// ListSupportedSymbols returns symbols published by the default provider.
+func ListSupportedSymbols(ctx context.Context, registry *bond.Registry) ([]string, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Symbols(ctx)
+}
+
+// GetMarketStats returns market statistics in the selected currency.
+func GetMarketStats(ctx context.Context, registry *bond.Registry, id, currency string) (Stats, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Stats{}, err
+	}
+	return provider.Stats(ctx, id, currency)
+}
 
 var (
 	ErrMissingKey = errors.New("crypto prices: missing API key")

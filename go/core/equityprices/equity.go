@@ -5,10 +5,80 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 // Category is the equity prices provider bond category.
 const Category = "equity-prices"
+
+var ErrUnbonded = errors.New("equity price provider is not configured")
+
+// SetProvider installs the default provider in an application registry.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider returns the default provider or ErrUnbonded.
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+// HasProvider reports whether the app has a default provider.
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+// GetQuote returns the latest quote for a security.
+func GetQuote(ctx context.Context, registry *bond.Registry, symbol string) (Quote, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Quote{}, err
+	}
+	return provider.Quote(ctx, symbol)
+}
+
+// GetHistorical returns historical bars for a security and price range.
+func GetHistorical(ctx context.Context, registry *bond.Registry, symbol string, priceRange Range) ([]Bar, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Historical(ctx, symbol, priceRange)
+}
+
+// GetFundamentals returns fundamentals published for a security.
+func GetFundamentals(ctx context.Context, registry *bond.Registry, symbol string) (Fundamentals, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Fundamentals{}, err
+	}
+	return provider.Fundamentals(ctx, symbol)
+}
+
+// SearchSymbol returns securities matching a query.
+func SearchSymbol(ctx context.Context, registry *bond.Registry, query string) ([]Match, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Search(ctx, query)
+}
+
+// ListSupportedExchanges returns exchanges covered by the provider.
+func ListSupportedExchanges(ctx context.Context, registry *bond.Registry) ([]string, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Exchanges(ctx)
+}
 
 // Range names the requested historical window.
 type Range string

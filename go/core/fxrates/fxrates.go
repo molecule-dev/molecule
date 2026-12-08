@@ -11,9 +11,70 @@ import (
 	"time"
 
 	"golang.org/x/text/currency"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "fx-rates"
+
+var ErrUnbonded = errors.New("foreign-exchange provider is not configured")
+
+// SetProvider installs the default provider in an application registry.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider returns the default provider or ErrUnbonded.
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+// HasProvider reports whether the app has a default provider.
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+// GetRate returns target major units per unit of the source currency.
+func GetRate(ctx context.Context, registry *bond.Registry, from, to string, options Options) (float64, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return 0, err
+	}
+	return provider.GetRate(ctx, from, to, options)
+}
+
+// GetDailyRates returns the provider's requested reference snapshot.
+func GetDailyRates(ctx context.Context, registry *bond.Registry, options Options) (DailyRates, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return DailyRates{}, err
+	}
+	return provider.Daily(ctx, options)
+}
+
+// Convert converts integer currency minor units through the bonded provider.
+func Convert(ctx context.Context, registry *bond.Registry, amount int64, from, to string, options Options) (int64, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return 0, err
+	}
+	return provider.Convert(ctx, amount, from, to, options)
+}
+
+// ListSupportedCurrencies returns the provider's published currency codes.
+func ListSupportedCurrencies(ctx context.Context, registry *bond.Registry) ([]string, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Currencies(ctx)
+}
 
 var (
 	ErrCurrency   = errors.New("fx rates: currency is invalid or unavailable")

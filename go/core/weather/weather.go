@@ -5,9 +5,61 @@ import (
 	"context"
 	"errors"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "weather"
+
+var ErrUnbonded = errors.New("weather provider is not configured")
+
+// SetProvider installs the default provider in an application registry.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider returns the default provider or ErrUnbonded.
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+// HasProvider reports whether the app has a default provider.
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+// GetCurrent returns the latest metric observation.
+func GetCurrent(ctx context.Context, registry *bond.Registry, location Location) (Observation, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Observation{}, err
+	}
+	return provider.Current(ctx, location)
+}
+
+// GetForecast returns daily forecasts. Zero days uses the provider default.
+func GetForecast(ctx context.Context, registry *bond.Registry, location Location, days int) ([]Daily, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Forecast(ctx, location, days)
+}
+
+// GetHourly returns hourly forecasts. Zero hours uses the provider default.
+func GetHourly(ctx context.Context, registry *bond.Registry, location Location, hours int) ([]Observation, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Hourly(ctx, location, hours)
+}
 
 var (
 	ErrLocation  = errors.New("weather: invalid latitude or longitude")

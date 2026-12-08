@@ -4217,7 +4217,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -4240,6 +4240,11 @@
           "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
           "case": "TestCryptoVendorsLive/coinmarketcap",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/providers_test.go",
+          "case": "TestCryptoPriceProviderContract"
         }
       ],
       "implementation": [
@@ -5702,7 +5707,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -5730,6 +5735,11 @@
           "path": "go/bonds/equityprices/conformance/providers_test.go",
           "case": "TestEquityVendorsLive/polygon",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/providers_test.go",
+          "case": "TestEquityPriceProviderContract"
         }
       ],
       "implementation": [
@@ -6247,12 +6257,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/core/fxrates/fxrates_test.go",
           "case": "TestCrossRatesAndMinorUnits"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/providers_test.go",
+          "case": "TestFXRateProviderContract"
         }
       ],
       "implementation": [
@@ -16080,7 +16095,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -16102,6 +16117,11 @@
           "path": "go/bonds/weather/openmeteo/openmeteo_test.go",
           "case": "TestOpenMeteoLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/providers_test.go",
+          "case": "TestWeatherProviderContract"
         }
       ],
       "implementation": [
@@ -16244,7 +16264,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -16256,6 +16276,11 @@
           "path": "go/bonds/websearch/brave/brave_test.go",
           "case": "TestBraveSearchLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/providers_test.go",
+          "case": "TestWebSearchProviderContract"
         }
       ],
       "implementation": [

@@ -4,6 +4,8 @@ package websearch
 import (
 	"context"
 	"errors"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "web-search"
@@ -12,6 +14,7 @@ var (
 	ErrQuery     = errors.New("web search: query must contain 1 to 400 characters")
 	ErrUpstream  = errors.New("web search: upstream request failed")
 	ErrRateLimit = errors.New("web search: vendor rate limit")
+	ErrUnbonded  = errors.New("web search provider is not configured")
 )
 
 // Item is a search hit. Its URL and description are untrusted vendor data.
@@ -34,8 +37,39 @@ type Options struct {
 	SearchLang string
 }
 
+// Config supplies defaults for those options when a provider is configured.
+type Config = Options
+
 // Provider searches the public web using its configured service.
 type Provider interface {
 	Name() string
 	Search(context.Context, string, Options) (Result, error)
+}
+
+// SetProvider installs the default search provider in the application's registry.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider looks up an optional default search provider.
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	if registry == nil {
+		return nil, false
+	}
+	return bond.Get[Provider](registry, Category)
+}
+
+// HasProvider reports whether the application can search the web.
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetProvider(registry)
+	return found
+}
+
+// RequireProvider resolves the default provider or returns ErrUnbonded.
+func RequireProvider(registry *bond.Registry) (Provider, error) {
+	provider, found := GetProvider(registry)
+	if !found {
+		return nil, ErrUnbonded
+	}
+	return provider, nil
 }
