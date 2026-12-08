@@ -90,7 +90,7 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	hasher, err := bcrypt.New(0)
+	hasher, err := bcrypt.New(password.DefaultBcryptCost(options.Env["SALT_ROUNDS"]))
 	if err != nil {
 		return nil, err
 	}

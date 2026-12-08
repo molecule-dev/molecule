@@ -9884,12 +9884,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/password/bcrypt/bcrypt_test.go",
           "case": "TestPasswordContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/password/password_test.go",
+          "case": "TestPasswordProviderRegistryAndDelegation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/password/password_test.go",
+          "case": "TestDefaultBcryptCost"
         }
       ],
       "implementation": [
@@ -9904,12 +9914,17 @@
         "@molecule/api-analytics",
         "@molecule/api-password"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/password/bcrypt/bcrypt_test.go",
           "case": "TestPasswordContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/password/bcrypt/bcrypt_test.go",
+          "case": "TestBcryptTypeScriptCompatibility"
         }
       ],
       "implementation": [

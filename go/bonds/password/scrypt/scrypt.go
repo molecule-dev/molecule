@@ -7,8 +7,8 @@ import (
 	"encoding/hex"
 	"regexp"
 
+	"github.com/molecule-dev/molecule/go/bonds/password/bcrypt"
 	"github.com/molecule-dev/molecule/go/core/password"
-	"golang.org/x/crypto/bcrypt"
 	"golang.org/x/crypto/scrypt"
 )
 
@@ -23,7 +23,6 @@ const (
 
 var (
 	scryptEncoding = regexp.MustCompile(`^\$scrypt\$32768\$8\$3\$([0-9a-f]{32})\$([0-9a-f]{64})$`)
-	bcryptEncoding = regexp.MustCompile(`^\$2[aby]\$(?:0[4-9]|1[0-6])\$[./A-Za-z0-9]{53}$`)
 	// Each derivation uses at least 32 MiB. Limit aggregate memory across providers.
 	derivations = make(chan struct{}, 2)
 )
@@ -53,12 +52,7 @@ func (Provider) Compare(plain, encoded string) (bool, error) {
 		}
 		return subtle.ConstantTimeCompare(key, expected) == 1, nil
 	}
-	if !bcryptEncoding.MatchString(encoded) {
-		return false, nil
-	}
-	// The legacy format verifies the first 72 bytes, as bcryptjs does.
-	plain = plain[:min(len(plain), 72)]
-	return bcrypt.CompareHashAndPassword([]byte(encoded), []byte(plain)) == nil, nil
+	return (bcrypt.Provider{}).Compare(plain, encoded)
 }
 
 func derive(plain string, salt []byte) ([]byte, error) {

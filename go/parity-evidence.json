@@ -5845,7 +5845,7 @@
     ]
   },
   "@molecule/api-password": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/password/password.go"
     ],
@@ -5854,11 +5854,21 @@
         "mode": "contract",
         "path": "go/bonds/password/bcrypt/bcrypt_test.go",
         "case": "TestPasswordContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/password/password_test.go",
+        "case": "TestPasswordProviderRegistryAndDelegation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/password/password_test.go",
+        "case": "TestDefaultBcryptCost"
       }
     ]
   },
   "@molecule/api-password-bcrypt": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/password/bcrypt/bcrypt.go"
     ],
@@ -5867,6 +5877,11 @@
         "mode": "contract",
         "path": "go/bonds/password/bcrypt/bcrypt_test.go",
         "case": "TestPasswordContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/password/bcrypt/bcrypt_test.go",
+        "case": "TestBcryptTypeScriptCompatibility"
       }
     ]
   },
