@@ -996,7 +996,8 @@
       {
         "mode": "vendor-live",
         "path": "go/bonds/aispeech/llm/llm_test.go",
-        "case": "TestLiveGeminiSpeechThroughChat"
+        "case": "TestLiveGeminiSpeechThroughChat",
+        "receipt": "go/evidence/vendor-live-gemini-audio-35ac05bd05.json"
       }
     ]
   },

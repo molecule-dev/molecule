@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "35ac05bd05fba3ed24583a3be57cb97c21df66fe",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T04:57:00Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aispeech/llm/llm_test.go",
+      "case": "TestLiveGeminiSpeechThroughChat",
+      "status": "passed"
+    }
+  ]
+}
