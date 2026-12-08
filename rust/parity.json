@@ -11019,6 +11019,12 @@
       "status": "verified",
       "evidence": [
         {
+          "case": "sqs_live_configured_queue_limits_through_application_bond",
+          "mode": "vendor-live",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "receipt": "rust/evidence/sqs-configured-queue-live.json"
+        },
+        {
           "case": "queue_core_resolves_the_application_bond_and_delegates_delivery_and_subscription",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
@@ -11123,6 +11129,12 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "sqs_live_configured_queue_limits_through_application_bond",
+          "mode": "vendor-live",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "receipt": "rust/evidence/sqs-configured-queue-live.json"
+        },
         {
           "case": "sqs_protocol_stub_scopes_queue_lifecycle_and_receipts",
           "mode": "stub-server",
