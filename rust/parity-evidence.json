@@ -3148,6 +3148,14 @@
         "case": "postgres_migration_open_creates_one_scoped_database_for_concurrent_boots",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/postgres_provision_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium journeys on both databases with once-only scaffold migrations verified by the same matrix",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48137769862/job/147730802779",
+        "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+        "url": "https://github.com/molecule-dev/mlcl/blob/29ae34046275b917b0edb30fdd7f934d1f6e25bd/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-migrations-live.json"
       }
     ],
     "implementation": [
@@ -3267,6 +3275,14 @@
         "case": "sqlite_migrations_report_all_failed_files_and_keep_independent_work",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/migration_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium journeys on both databases with once-only scaffold migrations verified by the same matrix",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48137769862/job/147730802779",
+        "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+        "url": "https://github.com/molecule-dev/mlcl/blob/29ae34046275b917b0edb30fdd7f934d1f6e25bd/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-migrations-live.json"
       }
     ],
     "implementation": [
@@ -9999,6 +10015,14 @@
         "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
         "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-verified-middleware-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium journeys on both databases with once-only scaffold migrations verified by the same matrix",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48137769862/job/147730802779",
+        "runtimeCommit": "4e7ab7aa1ddddcd2e0c52722a1c0d2ceb73ce123",
+        "url": "https://github.com/molecule-dev/mlcl/blob/29ae34046275b917b0edb30fdd7f934d1f6e25bd/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-migrations-live.json"
       }
     ],
     "implementation": [
