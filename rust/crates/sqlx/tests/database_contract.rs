@@ -858,3 +858,87 @@ async fn mysql_data_store_uses_portable_filters_projections_and_scoped_counts() 
     database.close().await;
     outcome.unwrap();
 }
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
+async fn mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_transaction() {
+    use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
+    use molecule_api_sqlx::Mysql;
+
+    let url = std::env::var("MOLECULE_TEST_MYSQL_URL").expect("set the disposable MySQL URL");
+    let mut target = Url::parse(&url).unwrap_or_else(|_| panic!("the MySQL test URL is invalid"));
+    assert!(
+        target.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let admin = Mysql::open(&url, FailureReporter::default()).await.unwrap();
+    let name = format!("rust-mutations-{}", Uuid::new_v4());
+    target.set_path(&format!("/{name}"));
+
+    let outcome = tokio::spawn(async move {
+        let database = Arc::new(Mysql::open_for_migrations(target.as_str(), FailureReporter::default()).await.unwrap());
+        let table = Identifier::new("rust-items").unwrap();
+        let sequence = Identifier::new("rust-sequence").unwrap();
+        let composite = Identifier::new("rust-edges").unwrap();
+        for sql in [
+            "CREATE TABLE `rust-items` (id CHAR(36) COLLATE utf8mb4_bin PRIMARY KEY, label VARCHAR(64) COLLATE utf8mb4_bin UNIQUE NOT NULL, n INTEGER NOT NULL DEFAULT 0)",
+            "CREATE TABLE `rust-sequence` (id BIGINT AUTO_INCREMENT PRIMARY KEY, n INTEGER NOT NULL DEFAULT 9)",
+            "CREATE TABLE `rust-edges` (parent INTEGER NOT NULL, child INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 2, PRIMARY KEY (parent, child))",
+        ] {
+            database.query(sql, &[]).await.unwrap();
+        }
+        let store = DataStore::new(database.clone());
+        let label = Identifier::new("label").unwrap();
+        let n = Identifier::new("n").unwrap();
+        let first_fields = [(label.clone(), Parameter::Text("rust-item-one"))];
+        let first = store.create(&table, &first_fields, &[]).await.unwrap().unwrap();
+        let Cell::Text(first_id) = &first["id"] else { panic!("expected the generated UUID") };
+        assert!(Uuid::parse_str(first_id).is_ok());
+        assert_eq!(first["label"], Cell::Text("rust-item-one".into()));
+        assert_eq!(first["n"], Cell::Integer(0));
+        assert!(store.create(&table, &first_fields, std::slice::from_ref(&label)).await.unwrap().is_none());
+        assert_eq!(store.create(&table, &first_fields, &[]).await.unwrap_err().kind(), ErrorKind::UniqueViolation);
+        assert_eq!(store.create(&table, &first_fields, std::slice::from_ref(&n)).await.unwrap_err().kind(), ErrorKind::InvalidParameters);
+        assert!(store.create(&table, &[(label.clone(), Parameter::Text("rust-item-two"))], &[]).await.unwrap().is_some());
+
+        let filters = [Filter { column: n.clone(), comparison: Comparison::Equal(Parameter::Integer(0)) }];
+        let changed = store.update_where(&table, &filters, &[(n.clone(), Parameter::Integer(42))]).await.unwrap();
+        assert_eq!(changed.len(), 2);
+        assert!(changed.iter().all(|row| row["n"] == Cell::Integer(42)));
+        assert!(store.update_where(&table, &filters, &[(n.clone(), Parameter::Integer(99))]).await.unwrap().is_empty());
+        assert_eq!(store.update_by_id(&table, Parameter::Text(first_id), &[]).await.unwrap().unwrap()["n"], Cell::Integer(42));
+        assert_eq!(store.delete_where(&table, &[]).await.unwrap_err().kind(), ErrorKind::InvalidParameters);
+
+        let mut transaction = database.begin().await.unwrap();
+        {
+            let scoped = DataStore::in_transaction(transaction.as_mut());
+            let deleted = scoped.delete_by_id(&table, Parameter::Text(first_id)).await.unwrap().unwrap();
+            assert_eq!(deleted["label"], Cell::Text("rust-item-one".into()));
+            assert!(scoped.find_by_id(&table, Parameter::Text(first_id)).await.unwrap().is_none());
+        }
+        transaction.rollback().await.unwrap();
+        assert!(store.find_by_id(&table, Parameter::Text(first_id)).await.unwrap().is_some());
+
+        let generated = store.create(&sequence, &[], &[]).await.unwrap().unwrap();
+        assert_eq!(generated["id"], Cell::Integer(1));
+        assert_eq!(generated["n"], Cell::Integer(9));
+        let parent = Identifier::new("parent").unwrap();
+        let child = Identifier::new("child").unwrap();
+        let edge = store.create(&composite, &[(parent.clone(), Parameter::Integer(1)), (child.clone(), Parameter::Integer(2))], &[]).await.unwrap().unwrap();
+        assert_eq!(edge["n"], Cell::Integer(2));
+        let edge_filter = [Filter { column: parent, comparison: Comparison::Equal(Parameter::Integer(1)) }];
+        let updated = store.update_where(&composite, &edge_filter, &[(child, Parameter::Integer(3))]).await.unwrap();
+        assert_eq!(updated[0]["child"], Cell::Integer(3));
+        let removed = store.delete_where(&composite, &edge_filter).await.unwrap();
+        assert_eq!(removed, updated);
+        database.close().await;
+    }).await;
+
+    admin
+        .query(&format!("DROP DATABASE IF EXISTS `{name}`"), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    outcome.unwrap();
+}

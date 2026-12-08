@@ -2,6 +2,9 @@ use crate::database::{Cell, DatabaseError, ErrorKind, Row, SqlDialect};
 
 use super::{Access, Identifier, Query};
 
+mod writes;
+pub(super) use writes::Write;
+
 /// SQLx identifies case-sensitive character columns as binary values because its
 /// column metadata preserves the binary flag without the collation. Inspect the
 /// schema before converting their contents so real binary columns stay lossless.
@@ -10,21 +13,29 @@ pub(super) async fn normalize_text_columns(
     table: &Identifier,
     rows: &mut [Row],
 ) -> Result<(), DatabaseError> {
-    if !rows
-        .iter()
-        .any(|row| row.values().any(|cell| matches!(cell, Cell::Bytes(_))))
-    {
+    if !has_bytes(rows) {
         return Ok(());
     }
+    let columns = column_query(table).execute(access).await?.rows;
+    normalize_from_columns(&columns, rows)
+}
+
+fn has_bytes(rows: &[Row]) -> bool {
+    rows.iter()
+        .any(|row| row.values().any(|cell| matches!(cell, Cell::Bytes(_))))
+}
+
+fn column_query(table: &Identifier) -> Query<'static> {
     let table = table.sql(SqlDialect::Mysql);
-    let columns = Query::new(SqlDialect::Mysql, format!("SHOW FULL COLUMNS FROM {table}"))
-        .execute(access)
-        .await?
-        .rows;
+    Query::new(SqlDialect::Mysql, format!("SHOW FULL COLUMNS FROM {table}"))
+}
+
+fn normalize_from_columns(columns: &[Row], rows: &mut [Row]) -> Result<(), DatabaseError> {
     for column in columns {
-        let (Some(Cell::Text(name)), Some(Cell::Text(collation))) =
-            (column.get("Field"), column.get("Collation"))
-        else {
+        let (Some(name), Some(collation)) = (
+            metadata_text(column, "Field"),
+            metadata_text(column, "Collation"),
+        ) else {
             continue;
         };
         if collation == "binary" {
@@ -43,4 +54,15 @@ pub(super) async fn normalize_text_columns(
         }
     }
     Ok(())
+}
+
+fn metadata_text<'a>(column: &'a Row, name: &str) -> Option<&'a str> {
+    let (_, value) = column
+        .iter()
+        .find(|(key, _)| key.eq_ignore_ascii_case(name))?;
+    match value {
+        Cell::Text(value) => Some(value),
+        Cell::Bytes(value) => std::str::from_utf8(value).ok(),
+        _ => None,
+    }
 }

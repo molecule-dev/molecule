@@ -382,25 +382,16 @@ impl<'a> DataStore<'a> {
         fields: &[(Identifier, Parameter<'_>)],
         conflict: &[Identifier],
     ) -> Result<Option<Row>, DatabaseError> {
-        let table = table.sql(self.dialect);
-        let mut query = Query::new(self.dialect, format!("INSERT INTO {table}"));
-        if fields.is_empty() {
-            if !conflict.is_empty() {
-                return Err(invalid_parameters());
-            }
-            query.sql.push_str(" DEFAULT VALUES");
-        } else {
-            query.sql.push_str(" (");
-            query.columns(fields.iter().map(|(key, _)| key));
-            query.sql.push_str(") VALUES (");
-            for (index, (_, value)) in fields.iter().enumerate() {
-                if index > 0 {
-                    query.sql.push_str(", ");
-                }
-                query.bind(*value);
-            }
-            query.sql.push(')');
+        if fields.is_empty() && !conflict.is_empty() {
+            return Err(invalid_parameters());
         }
+        if self.dialect == SqlDialect::Mysql {
+            let rows = self
+                .mysql_write(table, mysql::Write::Insert { fields, conflict })
+                .await?;
+            return Ok(rows.into_iter().next());
+        }
+        let mut query = insert(self.dialect, table, fields);
         if !conflict.is_empty() {
             query.sql.push_str(" ON CONFLICT (");
             query.columns(conflict.iter());
@@ -438,6 +429,11 @@ impl<'a> DataStore<'a> {
         filters: &[Filter<'_>],
         fields: &[(Identifier, Parameter<'_>)],
     ) -> Result<Vec<Row>, DatabaseError> {
+        if self.dialect == SqlDialect::Mysql {
+            return self
+                .mysql_write(table, mysql::Write::Update { filters, fields })
+                .await;
+        }
         let mut query = update(self.dialect, table, filters, fields)?;
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
@@ -476,6 +472,11 @@ impl<'a> DataStore<'a> {
         table: &Identifier,
         filters: &[Filter<'_>],
     ) -> Result<Vec<Row>, DatabaseError> {
+        if self.dialect == SqlDialect::Mysql {
+            return self
+                .mysql_write(table, mysql::Write::Delete { filters })
+                .await;
+        }
         let mut query = delete(self.dialect, table, filters)?;
         query.sql.push_str(" RETURNING *");
         Ok(query.execute(&self.access).await?.rows)
@@ -501,6 +502,33 @@ impl<'a> DataStore<'a> {
         }
         Ok(rows)
     }
+}
+
+fn insert<'a>(
+    dialect: SqlDialect,
+    table: &Identifier,
+    fields: &[(Identifier, Parameter<'a>)],
+) -> Query<'a> {
+    let table = table.sql(dialect);
+    let mut query = Query::new(dialect, format!("INSERT INTO {table}"));
+    if fields.is_empty() {
+        query.sql.push_str(match dialect {
+            SqlDialect::Mysql => " () VALUES ()",
+            _ => " DEFAULT VALUES",
+        });
+        return query;
+    }
+    query.sql.push_str(" (");
+    query.columns(fields.iter().map(|(key, _)| key));
+    query.sql.push_str(") VALUES (");
+    for (index, (_, value)) in fields.iter().enumerate() {
+        if index > 0 {
+            query.sql.push_str(", ");
+        }
+        query.bind(*value);
+    }
+    query.sql.push(')');
+    query
 }
 
 fn delete<'a>(
