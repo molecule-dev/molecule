@@ -7455,12 +7455,13 @@
     ]
   },
   "@molecule/api-resource-api-key": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/app/keys.go",
       "go/app/store.go",
       "go/resources/apikey/apikey.go",
-      "go/app/token_store.go"
+      "go/app/token_store.go",
+      "go/internal/secrettoken/service.go"
     ],
     "checks": [
       {
@@ -7478,6 +7479,23 @@
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/13176ac56092e4790ecd4217d3e7b9651f8f4ea8/scripts/verify-go-backend.mjs",
         "case": "Authenticated API-key creation, ownership, and revocation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/secrettoken/service_test.go",
+        "case": "TestTypeScriptCredentialUtilities"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-credential-resources-ef2c241f4e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-credential-resources-ef2c241f4e.json"
       }
     ]
   },
@@ -7710,11 +7728,12 @@
     ]
   },
   "@molecule/api-resource-device-auth-token": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/deviceauthtoken/token.go",
       "go/app/device_tokens.go",
-      "go/app/token_store.go"
+      "go/app/token_store.go",
+      "go/internal/secrettoken/service.go"
     ],
     "checks": [
       {
@@ -7727,6 +7746,23 @@
         "path": "go/app/app_test.go",
         "case": "TestPostgreSQLHTTPContract",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/secrettoken/service_test.go",
+        "case": "TestTypeScriptCredentialUtilities"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-credential-resources-ef2c241f4e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-credential-resources-ef2c241f4e.json"
       }
     ]
   },
