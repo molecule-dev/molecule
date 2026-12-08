@@ -1,0 +1,10 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "backendRevision": "85e207c53b5a7b7ca650cd1994abcc6972267023",
+  "cliRevision": "047ea1ebbfe966b7de98a7ef3c2666fae2682374",
+  "suite": "mlcl/scripts/verify-python-backend.mjs --contracts-only",
+  "registryEntries": 524,
+  "exitCode": 0,
+  "result": "passed"
+}

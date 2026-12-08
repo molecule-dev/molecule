@@ -10947,6 +10947,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/cli-contracts-local-047ea1eb.json",
+          "case": "Exact public 524-entry catalog, generated standalone and full-stack applications, provider injection and swap, CLI check, and five unchanged-client contracts on live services",
+          "mode": "client-e2e"
+        },
+        {
           "path": "python/evidence/cli-contracts-local-ba8bab87.json",
           "case": "Exact public 524-package catalog, standalone and full-stack generation, provider inject and swap, CLI check, and unchanged-client contracts with live local services",
           "mode": "client-e2e"
