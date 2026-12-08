@@ -741,7 +741,7 @@
     "checks": [
       {
         "path": "python/tests/test_resend.py",
-        "case": "Resend JSON delivery, formatting, attachments, quota and redaction",
+        "case": "Authenticated Resend receiver with late configuration, missing-setting envelopes, exact published request and encoded attachment comparison, delivery receipts, direct client, and sanitized quota diagnostics",
         "mode": "stub-server"
       }
     ]
