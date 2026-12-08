@@ -2588,6 +2588,40 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-flights": {
+    "checks": [
+      {
+        "case": "amadeus_flights_cache_access_token_and_reprice_original_offer",
+        "mode": "contract",
+        "path": "rust/crates/amadeus/tests/flights_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/flights.rs",
+      "rust/crates/molecule-api/src/travel.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-flights-amadeus": {
+    "checks": [
+      {
+        "case": "amadeus_flights_cache_access_token_and_reprice_original_offer",
+        "mode": "stub-server",
+        "path": "rust/crates/amadeus/tests/flights_contract.rs"
+      },
+      {
+        "case": "amadeus_flights_preserve_missing_credentials_and_rate_limit_categories",
+        "mode": "stub-server",
+        "path": "rust/crates/amadeus/tests/flights_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/amadeus/src/auth.rs",
+      "rust/crates/amadeus/src/flights.rs",
+      "rust/crates/amadeus/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-fx-rates": {
     "checks": [
       {

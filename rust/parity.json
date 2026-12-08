@@ -4370,7 +4370,18 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amadeus_flights_cache_access_token_and_reprice_original_offer",
+          "mode": "contract",
+          "path": "rust/crates/amadeus/tests/flights_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/flights.rs",
+        "rust/crates/molecule-api/src/travel.rs"
+      ]
     },
     "@molecule/api-flights-amadeus": {
       "group": "bonds",
@@ -4380,7 +4391,24 @@
         "@molecule/api-flights",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amadeus_flights_cache_access_token_and_reprice_original_offer",
+          "mode": "stub-server",
+          "path": "rust/crates/amadeus/tests/flights_contract.rs"
+        },
+        {
+          "case": "amadeus_flights_preserve_missing_credentials_and_rate_limit_categories",
+          "mode": "stub-server",
+          "path": "rust/crates/amadeus/tests/flights_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/amadeus/src/auth.rs",
+        "rust/crates/amadeus/src/flights.rs",
+        "rust/crates/amadeus/src/lib.rs"
+      ]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",

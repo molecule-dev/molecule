@@ -3294,6 +3294,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-amadeus"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-analytics-axiom"
 version = "0.1.0"
 dependencies = [
