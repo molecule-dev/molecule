@@ -1,6 +1,7 @@
 """ASGI implementation of the Express CORS bond's wire contract."""
 
-from collections.abc import Awaitable, Callable
+import os
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
 from functools import cached_property
 from inspect import isawaitable
@@ -10,7 +11,12 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.responses import Response
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
-from molecule_api.cors import CorsMiddleware, CorsOptions, Origin
+from molecule_api.cors import (
+    CorsMiddleware,
+    CorsOptions,
+    Origin,
+    create_default_cors_options,
+)
 from molecule_api.cors import from_environment as environment_policy
 
 type OriginPolicy = (
@@ -177,3 +183,30 @@ class ExpressCorsBinding:
                 options_success_status=options.preflight_status,
             )
         )
+
+
+class HonoCorsBinding(ExpressCorsBinding):
+    """Serve the Hono bond's origin policy using the shared ASGI response bridge."""
+
+    def __init__(self, env: Mapping[str, str | None] | None = None) -> None:
+        self._env = dict(env) if env is not None else {}
+
+    @classmethod
+    def from_environment(cls) -> "HonoCorsBinding":
+        return cls(os.environ)
+
+    @cached_property
+    def _options(self) -> ExpressCorsOptions:
+        options = create_default_cors_options(self._env)
+        if "*" in options.origins:
+            raise ValueError("Credentialed CORS requires an explicit origin allowlist.")
+        return ExpressCorsOptions(
+            origin=options.origins,
+            credentials=options.credentials,
+            exposed_headers=", ".join(options.exposed_headers),
+        )
+
+    def create_cors(self, options: CorsOptions) -> CorsMiddleware:
+        if options.credentials and "*" in options.origins:
+            raise ValueError("Credentialed CORS requires an explicit origin allowlist.")
+        return super().create_cors(options)

@@ -2508,7 +2508,17 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-hono"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hono_backend.py",
+          "case": "Explicit portable configuration and paired database scope with scrypt, JWT, devices and account-session revocation on SQLite and PostgreSQL",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/hono_project.py"
+      ]
     },
     "@molecule/api-breach-check": {
       "group": "utilities",
@@ -3470,8 +3480,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-3418802f.json",
-          "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
+          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
+          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
           "mode": "browser-e2e"
         },
         {
@@ -3546,8 +3556,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-3418802f.json",
-          "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
+          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
+          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
           "mode": "browser-e2e"
         },
         {
@@ -4116,7 +4126,18 @@
       "dependencies": [
         "@molecule/api-encryption"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_webcrypto_bonds.py",
+          "case": "Bidirectional authenticated AES-256-GCM ciphertext, associated data, retained key rotation, Unicode, BOM and digest verification against the exact TypeScript source",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/webcrypto_encryption.py",
+        "python/src/molecule_api/bonds/aes_encryption.py"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",
@@ -5256,6 +5277,11 @@
           "path": "python/tests/test_jwt_bond.py",
           "case": "application-scoped provider API, chosen settings, RSA SPKI and PKCS8 generation, atomic concurrent development keys, legacy migration, PEM normalization and production refusal without a persistent key",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_webcrypto_bonds.py",
+          "case": "Portable asynchronous JWT registration, signing, verification and decode with explicit refusal of synchronous session signing",
+          "mode": "contract"
         }
       ],
       "implementation": [
@@ -5292,7 +5318,18 @@
       "dependencies": [
         "@molecule/api-jwt"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "path": "python/tests/test_webcrypto_bonds.py",
+          "case": "Bidirectional HS256 session credentials with the exact TypeScript source, strict protected headers, required expiration and issued-at claims and unsafe credential rejection",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/webcrypto_jwt.py",
+        "python/src/molecule_api/jwt.py"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -6559,7 +6596,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hono_backend.py",
+          "case": "Bounded JSON and form parsing, duplicate field behavior, raw-byte callbacks and strict body validation",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/asgi_body_parser.py",
+        "python/src/molecule_api/body_parser.py"
+      ]
     },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
@@ -6609,7 +6657,18 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hono_backend.py",
+          "case": "Rotating signed JSON cookie parser, canonical HMAC, validation and response serialization compared byte-for-byte with the TypeScript source",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/hono_cookies.py",
+        "python/src/molecule_api/cookie_parser.py"
+      ]
     },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
@@ -6662,7 +6721,18 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hono_backend.py",
+          "case": "Explicit origin policy, credential wildcard rejection, and allowed and denied preflights through the ASGI bridge",
+          "mode": "contract"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/bonds/express_cors.py",
+        "python/src/molecule_api/cors.py"
+      ]
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",
@@ -9118,8 +9188,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-3418802f.json",
-          "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
+          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
+          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10015,8 +10085,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-3418802f.json",
-          "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
+          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
+          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10551,8 +10621,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-3418802f.json",
-          "case": "Local Chromium UI and generated Playwright tests on the release with verified calendar and email contracts",
+          "path": "python/evidence/browser-e2e-local-b91bfcef.json",
+          "case": "Local Chromium UI and generated Playwright tests with the b91bfcef backend and 6a14e989 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10573,7 +10643,18 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "path": "python/tests/test_hono_backend.py",
+          "case": "ASGI API prefix, setup, health, security headers and pre-parser route ordering plus database-backed auth",
+          "mode": "local-live"
+        }
+      ],
+      "implementation": [
+        "python/src/molecule_api/hono_project.py",
+        "python/src/molecule_api/server.py"
+      ]
     },
     "@molecule/api-shipping": {
       "group": "core",

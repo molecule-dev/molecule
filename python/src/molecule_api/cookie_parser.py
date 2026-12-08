@@ -12,6 +12,7 @@ from starlette.datastructures import Headers
 from starlette.types import ASGIApp, Receive, Scope, Send
 
 from molecule_api.bond import BondRegistry
+from molecule_api.security import web_utf8
 
 _PARSER = "cookie-parser"
 _FACTORY = "cookie-parser:factory"
@@ -59,6 +60,10 @@ def _json_cookie(value: str | bool) -> object:
     return parsed
 
 
+def cookie_mac(secret: bytes, value: str) -> bytes:
+    return base64.b64encode(hmac.digest(secret, web_utf8(value), "sha256")).rstrip(b"=")
+
+
 class CookieParser:
     """Parse ordinary cookies and verify signed cookies with rotatable keys."""
 
@@ -71,20 +76,16 @@ class CookieParser:
         secrets = (secret,) if isinstance(secret, str) else tuple(secret or ())
         if secret is not None and (not secrets or any(not item for item in secrets)):
             raise TypeError("Cookie signing secrets must be nonempty")
-        self._keys = tuple(item.encode() for item in secrets)
+        self._keys = tuple(web_utf8(item) for item in secrets)
         self._decode = decode
 
     def _unsign(self, signed: str) -> str | bool:
         value, dot, signature = signed.rpartition(".")
         if not dot or len(signature) != 43 or not signature.isascii():
             return False
-        text = value.encode()
         provided = signature.encode()
         for secret in self._keys:
-            expected = base64.b64encode(hmac.digest(secret, text, "sha256")).rstrip(
-                b"="
-            )
-            if hmac.compare_digest(expected, provided):
+            if hmac.compare_digest(cookie_mac(secret, value), provided):
                 return value
         return False
 
@@ -97,18 +98,21 @@ class CookieParser:
             if not equals or name in plain or name in signed:
                 continue
             value = value.strip(" \t")
-            if value.startswith('"') and value.endswith('"'):
+            if self._unquote and value.startswith('"') and value.endswith('"'):
                 value = value[1:-1]
             try:
                 value = self._decode(value)
-            except Exception:  # noqa: BLE001, S110 - preserve the wire value for any custom decoder rejection
-                # Preserve the wire value when a custom decoder rejects it.
-                pass
+            except Exception:
+                if not self._recover_decode:
+                    raise
             if self._keys and value.startswith("s:"):
                 signed[name] = _json_cookie(self._unsign(value[2:]))
             else:
                 plain[name] = _json_cookie(value)
         return plain, signed
+
+    _unquote = True
+    _recover_decode = True
 
 
 class CookieParserMiddleware:
@@ -141,7 +145,9 @@ class CookieParsers:
     def get_cookie_parser(self) -> CookieParserProvider:
         parser: object = self._bonds.require(_PARSER)
         if not isinstance(parser, CookieParserProvider):
-            raise TypeError("The cookie-parser bond must implement CookieParserProvider")
+            raise TypeError(
+                "The cookie-parser bond must implement CookieParserProvider"
+            )
         return parser
 
     def has_cookie_parser(self) -> bool:

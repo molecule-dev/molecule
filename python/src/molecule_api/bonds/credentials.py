@@ -22,7 +22,7 @@ from molecule_api.jwt import (
     JwtVerifyOptions,
 )
 from molecule_api.secrets import COMMON_SECRETS
-from molecule_api.security import PasswordTooLong, password_rounds
+from molecule_api.security import PasswordTooLong, password_rounds, web_utf8
 
 _SCRYPT_PREFIX = "$scrypt$32768$8$3$"
 _SCRYPT_HASH = re.compile(r"\$scrypt\$32768\$8\$3\$([a-f0-9]{32})\$([a-f0-9]{64})")
@@ -127,11 +127,7 @@ class ScryptPassword:
 
     @staticmethod
     def _derive(password: str, salt: bytes) -> bytes:
-        encoded = (
-            password.encode("utf-16-le", "surrogatepass")
-            .decode("utf-16-le", "replace")
-            .encode()
-        )
+        encoded = web_utf8(password)
         return hashlib.scrypt(
             encoded, salt=salt, n=32768, r=8, p=3, dklen=32, maxmem=40 * 1024 * 1024
         )
@@ -190,7 +186,7 @@ class JwtSessionTokens:
         self._verification_key = prepare_jwt_key(public_key, algorithm, signing=False)
         self._tokens = JsonWebTokens()
 
-    def sign(self, claims: Mapping[str, str], lifetime: int) -> str:
+    def sign(self, claims: JwtPayload, lifetime: int) -> str:
         """Sign session claims with issued-at and expiry timestamps."""
         now = int(time.time())
         return jwt.encode(

@@ -2,7 +2,7 @@
 
 import os
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from ipaddress import IPv6Address
 from re import Pattern
@@ -106,16 +106,21 @@ def parse_origins(raw: str) -> tuple[str, ...]:
     return tuple(dict.fromkeys(origins))
 
 
-def from_environment() -> CorsOptions:
-    """Read the default Molecule browser and mobile connection policy."""
+def create_default_cors_options(env: Mapping[str, str | None]) -> CorsOptions:
+    """Read the default Molecule browser and mobile policy from explicit settings."""
     origins: list[Origin] = ["capacitor://localhost", "capacitor-electron://-"]
-    if os.getenv("NODE_ENV") in {"development", "test"}:
+    if env.get("NODE_ENV") in {"development", "test"}:
         origins.append(re.compile(r"^https?://(?:localhost|127\.0\.0\.1)(?::[0-9]+)?$"))
     for key in ("APP_ORIGIN", "SITE_ORIGIN", "CORS_ORIGIN", "APP_URL"):
-        origins.extend(parse_origins(os.getenv(key, "")))
-    if scheme := os.getenv("APP_URL_SCHEME"):
+        origins.extend(parse_origins(env.get(key) or ""))
+    if scheme := env.get("APP_URL_SCHEME"):
         origins.append(f"{scheme}://-")
     return CorsOptions(origins=tuple(dict.fromkeys(origins)))
+
+
+def from_environment() -> CorsOptions:
+    """Read the default Molecule browser and mobile connection policy."""
+    return create_default_cors_options(os.environ)
 
 
 class MoleculeCORSMiddleware(CORSMiddleware):

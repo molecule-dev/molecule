@@ -102,6 +102,15 @@ class JwtProvider(Protocol):
     ) -> JwtPayload | str | None: ...
 
 
+@runtime_checkable
+class AsyncJwtProvider(Protocol):
+    async def sign_async(self, payload: JwtPayload) -> str: ...
+    async def verify_async(self, token: str) -> JwtPayload: ...
+    def decode(
+        self, token: str, options: JwtDecodeOptions | None = None
+    ) -> JwtPayload | None: ...
+
+
 def generate_key_pair() -> JwtKeyPair:
     """Generate an RSA-2048 pair as SPKI and PKCS8 PEM strings."""
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
@@ -249,6 +258,9 @@ class Jwt:
     def set_provider(self, provider: JwtProvider) -> None:
         self._bonds.bond("jwt", provider)
 
+    def set_async_provider(self, provider: AsyncJwtProvider) -> None:
+        self._bonds.bond("jwt", provider)
+
     def has_provider(self) -> bool:
         return self._bonds.is_bonded("jwt")
 
@@ -264,6 +276,8 @@ class Jwt:
         options: JwtSignOptions | None = None,
         private_key: JwtKey | None = None,
     ) -> str:
+        if isinstance(self._bonds.get("jwt"), AsyncJwtProvider):
+            raise TypeError("The active JWT provider requires asynchronous signing.")
         options = options or JwtSignOptions()
         configured = replace(
             options,
@@ -299,3 +313,21 @@ class Jwt:
         self, token: str, options: JwtDecodeOptions | None = None
     ) -> JwtPayload | str | None:
         return self.get_provider().decode(token, options)
+
+    async def sign_async(self, payload: JwtPayload) -> str:
+        provider = self._bonds.get("jwt")
+        if isinstance(provider, AsyncJwtProvider):
+            return await provider.sign_async(payload)
+        return self.sign(payload)
+
+    async def verify_async(self, token: str) -> JwtPayload | str:
+        provider = self._bonds.get("jwt")
+        if isinstance(provider, AsyncJwtProvider):
+            return await provider.verify_async(token)
+        return self.verify(token)
+
+    async def decode_async(self, token: str) -> JwtPayload | str | None:
+        provider = self._bonds.get("jwt")
+        if isinstance(provider, AsyncJwtProvider):
+            return provider.decode(token)
+        return self.decode(token)

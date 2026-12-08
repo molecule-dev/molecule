@@ -12,6 +12,18 @@ class PasswordTooLong(ValueError):
     """The selected provider cannot store a password of that length."""
 
 
+def web_utf8(value: str) -> bytes:
+    """Encode text as Web Platform TextEncoder does, including lone surrogates."""
+    try:
+        return value.encode()
+    except UnicodeEncodeError:
+        return (
+            value.encode("utf-16-le", "surrogatepass")
+            .decode("utf-16-le", "replace")
+            .encode()
+        )
+
+
 def password_rounds(*, require_integer: bool = False) -> int | float:
     value = parse_config_number(os.getenv("SALT_ROUNDS", "12"))
     if not value or (require_integer and not value.is_integer()):

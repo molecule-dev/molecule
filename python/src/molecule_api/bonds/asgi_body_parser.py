@@ -166,13 +166,19 @@ def _normalize_headers(
 
 class _ParserMiddleware:
     def __init__(
-        self, app: ASGIApp, options: JsonParserOptions, *, forms: bool
+        self,
+        app: ASGIApp,
+        options: JsonParserOptions,
+        *,
+        forms: bool,
+        preserve_body: bool = False,
     ) -> None:
         self.app = app
         self.limit = _byte_limit(options.limit)
         self.strict = options.strict
         self.types = options.types
         self.forms = forms
+        self.preserve_body = preserve_body
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -183,6 +189,9 @@ class _ParserMiddleware:
         media = content_type.partition(";")[0].strip().lower()
         is_form = self.forms and media == _FORM_TYPE
         state = scope.setdefault("state", {})
+        if self.preserve_body and "body" in state:
+            await self.app(scope, receive, send)
+            return
         if media.startswith("multipart/") or (
             not is_form
             and not any(fnmatchcase(media, pattern) for pattern in self.types)
@@ -249,3 +258,22 @@ class AsgiBodyParser:
             return _ParserMiddleware(app, options or JsonParserOptions(), forms=False)
 
         return middleware
+
+
+class HonoBodyParser(AsgiBodyParser):
+    """Parse Fetch-style JSON and forms while preserving an already parsed request."""
+
+    def wrap(self, app: ASGIApp) -> ASGIApp:
+        return _ParserMiddleware(
+            app, JsonParserOptions(limit="2mb"), forms=True, preserve_body=True
+        )
+
+    def create_json_parser(
+        self, options: JsonParserOptions | None = None
+    ) -> MiddlewareFactory:
+        settings = options or JsonParserOptions()
+        if not _byte_limit(settings.limit):
+            raise ValueError("Invalid request body limit.")
+        return lambda app: _ParserMiddleware(
+            app, settings, forms=False, preserve_body=True
+        )

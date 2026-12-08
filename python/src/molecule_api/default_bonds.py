@@ -63,14 +63,24 @@ _PROVIDERS = {
     "database-pglite": _Provider("database", "bonds.pglite", "PGlitePool"),
     "database-sqlite": _Provider("database", "bonds.sqlite", "SQLitePool"),
     "jwt-jsonwebtoken": _Provider("jwt", "project", "session_tokens_from_environment"),
+    "jwt-webcrypto": _Provider("jwt", "bonds.webcrypto_jwt", "WebCryptoJwt"),
     "middleware-body-parser-express": _Provider(
         "body-parser", "bonds.asgi_body_parser", "AsgiBodyParser"
+    ),
+    "middleware-body-parser-hono": _Provider(
+        "body-parser", "bonds.asgi_body_parser", "HonoBodyParser"
     ),
     "middleware-cookie-parser-express": _Provider(
         "cookie-parser", "cookie_parser", "CookieParser"
     ),
+    "middleware-cookie-parser-hono": _Provider(
+        "cookie-parser", "bonds.hono_cookies", "HonoCookieParser.from_environment"
+    ),
     "middleware-cors-express": _Provider(
         "cors", "bonds.express_cors", "ExpressCorsBinding"
+    ),
+    "middleware-cors-hono": _Provider(
+        "cors", "bonds.express_cors", "HonoCorsBinding.from_environment"
     ),
     "password-bcrypt": _Provider("password", "bonds.credentials", "BcryptPassword"),
     "password-scrypt": _Provider("password", "bonds.credentials", "ScryptPassword"),
@@ -117,6 +127,9 @@ _PROVIDERS = {
     ),
     "cron-node-cron": _Provider("cron", "bonds.local_cron", "LocalCron"),
     "encryption-aes": _Provider("encryption", "bonds.aes_encryption", "AesEncryption"),
+    "encryption-webcrypto": _Provider(
+        "encryption", "bonds.webcrypto_encryption", "WebCryptoAes"
+    ),
     "push-notifications-web-push": _Provider(
         "push-notifications", "bonds.web_push", "WebPush"
     ),

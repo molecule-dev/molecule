@@ -9,6 +9,7 @@ from molecule_api.activity import Activity, ActivityAware
 from molecule_api.activity_capture import ActivityCapture
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
+from molecule_api.bonds.hono_cookies import HonoCookieParser, create_hono_cookie_parser
 from molecule_api.cache import CacheAware, CacheProvider
 from molecule_api.cookie_parser import CookieParser, CookieParsers, create_cookie_parser
 from molecule_api.cors import Cors, CorsFactoryProvider, create_cors, parse_origins
@@ -62,11 +63,12 @@ def from_environment(
             else create_cors
         )
     cookie_parsers = CookieParsers(registry)
-    if (
-        isinstance(registry.get("cookie-parser"), CookieParser)
-        and cookie_parsers.get_cookie_parser_factory() is None
-    ):
-        cookie_parsers.set_cookie_parser_factory(create_cookie_parser)
+    if cookie_parsers.get_cookie_parser_factory() is None:
+        parser = registry.get("cookie-parser")
+        if isinstance(parser, HonoCookieParser):
+            cookie_parsers.set_cookie_parser_factory(create_hono_cookie_parser)
+        elif isinstance(parser, CookieParser):
+            cookie_parsers.set_cookie_parser_factory(create_cookie_parser)
     capture = registry.get("activity-capture")
     if capture is not None:
         if not isinstance(capture, ActivityCapture):
