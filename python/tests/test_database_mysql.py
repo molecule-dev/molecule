@@ -14,7 +14,7 @@ pytest.importorskip("aiomysql")
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
-from molecule_api.bonds.mysql import MySqlError, MySqlPool, _bound, create_pool
+from molecule_api.bonds.mysql import MySqlError, MySqlPool, _bound, _MySqlSyntax, create_pool
 from molecule_api.bonds.mysql_ddl import UnsupportedMySqlSchema, translate_ddl
 from molecule_api.database import DatabaseConfig, DataStore
 from molecule_api.default_bonds import DefaultBonds
@@ -26,12 +26,96 @@ _LIVE = pytest.mark.skipif(not _DSN, reason="Live MySQL is opt-in")
 _ADMIN_DSN = os.getenv("MOLECULE_TEST_MYSQL_ADMIN_URL")
 
 
+@_LIVE
+async def test_live_mysql_shares_typed_rows_and_transactions_with_original(run_original_database):
+    directory = os.getenv("MOLECULE_TEST_MYSQL_JS_DIR")
+    if not directory:
+        pytest.skip("The pinned Node MySQL dependency fixture is unavailable")
+    fixtures = directory, os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR")
+    table = f"cross_runtime_{uuid4().hex}"
+    pool = MySqlPool(_DSN)
+    sql = f"SELECT id, payload, enabled, amount FROM {table} ORDER BY id"
+    probes = [
+        ("SELECT ?? AS ?? FROM ?? WHERE id = ?", ("amount", "alias_%", table, 1)),
+        ("SELECT /*!80000 $1 + */ 3 AS amount", (6,)),
+        ("SELECT /*!999999 $2 + */ $1 AS amount", (10,)),
+    ]
+    args = {"url": _DSN, "table": table, "sql": sql, "probes": probes}
+    from_node = {"id": 1, "payload": {"source": "node"}, "enabled": True, "amount": 42}
+    from_python = {"id": 2, "payload": {"source": "python"}, "enabled": False, "amount": 43}
+    try:
+        await pool.query(
+            f'CREATE TABLE "{table}" (id INT PRIMARY KEY, payload JSON, enabled BOOLEAN, amount INT)'
+        )
+        original = await run_original_database("mysql", """
+            const pool = provider.createPool({connectionString:data.url});
+            const insert = `INSERT INTO ${data.table} VALUES ($1, $2, $3, $4)`;
+            try {
+              const discarded = await pool.transaction();
+              await discarded.query(insert, [99, null, false, 0]);
+              await discarded.rollback();
+              const result = await pool.query(insert, [1, {source:'node'}, true, 42]);
+              const {rows} = await pool.query(data.sql);
+              const probes = [];
+              for (const [sql,params] of data.probes) probes.push((await pool.query(sql,params)).rows);
+              console.log(JSON.stringify({rows, affected:result.rowCount, probes}));
+            } finally { await pool.end(); }
+            """, args, fixtures=fixtures)
+        assert original == {
+            "rows": [from_node], "affected": 1,
+            "probes": [[{"alias_%": 42}], [{"amount": 9}], [{"amount": 10}]],
+        }
+        assert (await pool.query(sql)).rows == original["rows"]
+        assert [(await pool.query(text, params)).rows for text, params in probes] == original["probes"]
+        # PyMySQL uses the text protocol. A bound value containing a comment
+        # terminator must still arrive as data after the server parses the SQL.
+        value = "closing */ comment"
+        assert (await pool.query("SELECT /*!80000 $1 AS */ value", (value,))).rows == [
+            {"value": value},
+        ]
+        async with pool.transaction():
+            await pool.query(
+                f'INSERT INTO "{table}" VALUES ($1, $2, $3, $4)', tuple(from_python.values())
+            )
+        with pytest.raises(ValueError, match="discard fixture row"):
+            async with pool.transaction():
+                await pool.query(f'INSERT INTO "{table}" (id) VALUES (100)')
+                raise ValueError("discard fixture row")
+        reopened = await run_original_database("mysql", """
+            const pool = provider.createPool({connectionString:data.url});
+            try {
+              const result = await pool.query(data.sql);
+              console.log(JSON.stringify(result));
+            } finally { await pool.end(); }
+            """, args, fixtures=fixtures)
+        assert reopened["rows"] == [from_node, from_python]
+        assert reopened["rowCount"] == 2
+        result = await pool.query(sql)
+        assert result.rows == reopened["rows"]
+        assert [{"name": field.name, "dataTypeID": field.data_type_id}
+                for field in result.fields] == reopened["fields"]
+    finally:
+        try:
+            await pool.query(f'DROP TABLE IF EXISTS "{table}"')
+        finally:
+            await pool.close()
+
+
 def test_mysql_placeholders_and_ddl_are_literal_aware():
     sql, bound = _bound(
         "SELECT $2 AS b, '$4 ? 20%' AS label, $1 AS a, $2 AS c", ("first", "second")
     )
     assert sql == "SELECT %s AS b, '$4 ? 20%%' AS label, %s AS a, %s AS c"
     assert bound == ("second", "first", "second")
+    assert _bound("SELECT ?? FROM ?? WHERE ?? = ?", ("a`b", "db.table", "c", 1)) == (
+        "SELECT `a``b` FROM `db`.`table` WHERE `c` = %s", (1,),
+    )
+    assert _bound("SELECT $1 # $2 ?", (1,)) == ("SELECT %s # $2 ?", (1,))
+    assert _bound("SELECT /*!80000 $2 + */ $1", (2, 3), _MySqlSyntax(version=80400)) == (
+        "SELECT /*!80000 3 + */ %s", (2,),
+    )
+    with pytest.raises(ValueError, match="supplied parameters"):
+        _bound("SELECT ?", (1, 2))
     source = """
       CREATE TABLE "child" ("id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
         "parent" UUID REFERENCES "parent" ("id") ON DELETE CASCADE,
@@ -85,6 +169,11 @@ async def test_live_mysql_default_binding_and_lazy_leases(monkeypatch):
         assert pool.stats()["waiting"] == 0
         async with pool.connect() as lease:
             assert not lease.driver.in_transaction()
+            await lease.query("SET SESSION sql_mode = 'NO_BACKSLASH_ESCAPES'")
+            value = await lease.query(r"SELECT 'C:\' AS path, CAST($1 AS SIGNED) AS id", (4,))
+            assert value.rows == [{"path": "C:\\", "id": 4}]
+            await lease.query("SET SESSION autocommit = 0")
+        assert (await pool.query("SELECT @@SESSION.autocommit AS enabled")).rows == [{"enabled": 1}]
         with pytest.raises(RuntimeError, match=r"Use pool\.connect"):
             await pool.query("START TRANSACTION")
         await pool.close()

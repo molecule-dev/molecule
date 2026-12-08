@@ -3,7 +3,7 @@
 import json
 import re
 from collections.abc import Mapping, Sequence
-from contextlib import AbstractAsyncContextManager
+from contextlib import AbstractAsyncContextManager, suppress
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from ssl import SSLContext
@@ -175,10 +175,11 @@ def normalize_find_many_options(options: FindManyOptions) -> FindManyOptions:
 
 @dataclass(frozen=True)
 class Field:
-    """A returned column and optional provider type identifier."""
+    """A returned column and optional provider type metadata."""
 
     name: str
     data_type_id: int | None = None
+    data_type: str | None = None
 
 
 @dataclass(frozen=True)
@@ -255,6 +256,16 @@ class DataStore:
 
     def __init__(self, database: Database) -> None:
         self.database = database
+
+    async def _query_rows(self, sql: str, values: Values) -> QueryResult:
+        result = await self.database.query(sql, values)
+        json_columns = [field.name for field in result.fields if field.data_type == "JSON"]
+        for row in result.rows:
+            for name in json_columns:
+                if isinstance(value := row.get(name), str):
+                    with suppress(json.JSONDecodeError):
+                        row[name] = json.loads(value)
+        return result
 
     def transaction(self) -> AbstractAsyncContextManager[Connection]:
         """Group store operations atomically on one bonded connection."""
@@ -376,7 +387,7 @@ class DataStore:
             projection = ", ".join(
                 identifier(name, allow_hyphen=True) for name in select
             )
-        return await self.database.query(
+        return await self._query_rows(
             f"SELECT {projection} FROM {identifier(table, allow_hyphen=True)}{where}{order}{pagination}{lock}",
             values,
         )
@@ -385,6 +396,9 @@ class DataStore:
         self, table: str, fields: Mapping[str, object], *, unique: Sequence[str] = ()
     ) -> Row:
         """Insert a resource and return its database representation."""
+        prepare_insert = getattr(self.database, "prepare_store_insert", None)
+        if prepare_insert is not None:
+            fields = await prepare_insert(table, fields)
         if isinstance(self.database, ReturnedMutations):
             return await self.database.insert_row(table, fields, unique)
         columns = ", ".join(identifier(field, allow_hyphen=True) for field in fields)
@@ -397,7 +411,7 @@ class DataStore:
             conflict = (
                 f" ON CONFLICT ({target}) DO UPDATE SET {first} = excluded.{first}"
             )
-        result = await self.database.query(
+        result = await self._query_rows(
             f"INSERT INTO {identifier(table, allow_hyphen=True)} "
             f"{f'({columns}) VALUES ({parameters})' if fields else 'DEFAULT VALUES'}{conflict} RETURNING *",
             tuple(fields.values()),
@@ -457,7 +471,7 @@ class DataStore:
             f"{identifier(field, allow_hyphen=True)} = ${index}"
             for index, field in enumerate(fields, 1)
         )
-        result = await self.database.query(
+        result = await self._query_rows(
             f"UPDATE {identifier(table, allow_hyphen=True)} SET {assignments}{where} RETURNING *",
             (*fields.values(), *values),
         )

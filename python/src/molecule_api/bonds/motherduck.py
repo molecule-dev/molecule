@@ -3,12 +3,25 @@
 import os
 from collections.abc import Mapping
 
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.duckdb import DuckDbPool
 from molecule_api.bonds.sql_pool import FailureSink
+from molecule_api.secrets import SecretDefinition, Secrets
 
 
 class MotherDuckPool(DuckDbPool):
     provider = "motherduck"
+    secret_definitions = (
+        SecretDefinition(
+            "MOTHERDUCK_TOKEN",
+            "Create a MotherDuck token in Settings → + Create token.",
+            help_url="https://motherduck.com/docs/key-tasks/authenticating-and-connecting-to-motherduck/authenticating-to-motherduck",
+        ),
+        SecretDefinition(
+            "MOTHERDUCK_DATABASE", "MotherDuck connection string for the default or a named database.",
+            required=False, default="md:",
+        ),
+    )
 
     def __init__(
         self,
@@ -48,5 +61,7 @@ class MotherDuckPool(DuckDbPool):
             else self._config.copy()
         )
         if not options.get("motherduck_token"):
-            raise ValueError("Configure MotherDuck with MOTHERDUCK_TOKEN")
+            secrets = Secrets(BondRegistry())
+            secrets.register_secrets(self.secret_definitions)
+            raise secrets.config_not_configured_error("MOTHERDUCK_TOKEN", "the MotherDuck database")
         return connection, options

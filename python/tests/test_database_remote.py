@@ -14,6 +14,38 @@ from molecule_api.database_remote import (
 )
 
 
+async def _compare_original(run_original_database, payload, result, table):
+    directory = os.getenv("MOLECULE_TEST_REMOTE_DATABASE_JS_DIR")
+    if not directory:
+        return
+    original = await run_original_database("remote", """
+        const remote = await provider.connectRemote(data.config, {}, {
+          sqliteRoots:data.roots, allowPrivateNetworks:true,
+        });
+        try {
+          const {executionTimeMs, ...result} = await remote.runQuery(data.sql, [0], {maxRows:data.limit});
+          if (data.config.type === 'sqlite') {
+            result.columns = result.columns.map(({name}) => ({name}));
+          }
+          const table = await remote.describeTable(data.schema, data.table);
+          let denied;
+          try { await remote.runQuery('UPDATE fixture SET id = 0'); }
+          catch (error) { denied = error.code; }
+          await remote.disconnect();
+          let disconnected;
+          try { await remote.listSchemas(); }
+          catch (error) { disconnected = error.code; }
+          console.log(JSON.stringify({result,table,denied,disconnected}));
+        } finally { await remote.disconnect(); }
+        """, payload, fixtures=(directory,))
+    assert original == {
+        "result": {key: value for key, value in result.items() if key != "executionTimeMs"},
+        "table": table,
+        "denied": "readonly-violation",
+        "disconnected": "not-connected",
+    }
+
+
 @pytest.fixture
 def fixture_db(tmp_path):
     data = tmp_path / "data"
@@ -55,7 +87,7 @@ def test_remote_sqlite_uses_resolved_allowed_roots_and_conservative_sql_classifi
     assert not is_mutating("/* comment */ SELECT 'UPDATE' AS value")
 
 
-async def test_remote_sqlite_introspection_limits_readonly_and_disconnect(fixture_db):
+async def test_remote_sqlite_introspection_limits_readonly_and_disconnect(fixture_db, run_original_database):
     path, data = fixture_db
     db = await connect_remote(
         {"url": str(path), "type": "sqlite", "readonly": True}, sqlite_roots=[data]
@@ -108,6 +140,11 @@ async def test_remote_sqlite_introspection_limits_readonly_and_disconnect(fixtur
     with pytest.raises(RemoteDbError) as disconnected:
         await db.list_tables()
     assert disconnected.value.code == "not-connected"
+    await _compare_original(run_original_database, {
+        "config": {"url": str(path), "type": "sqlite", "readonly": True},
+        "roots": [str(data)], "schema": "main", "table": "child with spaces",
+        "sql": 'SELECT label FROM "child with spaces" WHERE id > ? ORDER BY id', "limit": 2,
+    }, result, described)
 
 
 async def test_remote_sqlite_timeout_and_writable_parameters(fixture_db):
@@ -134,7 +171,7 @@ async def test_remote_sqlite_timeout_and_writable_parameters(fixture_db):
 @pytest.mark.skipif(
     not os.getenv("MOLECULE_TEST_POSTGRESQL_URL"), reason="Local PostgreSQL is opt-in"
 )
-async def test_remote_postgres_pinned_target_metadata_row_cap_and_timeouts():
+async def test_remote_postgres_pinned_target_metadata_row_cap_and_timeouts(run_original_database):
     pytest.importorskip("psycopg")
     from molecule_api.bonds.postgresql import PostgreSQLPool
 
@@ -190,6 +227,10 @@ async def test_remote_postgres_pinned_target_metadata_row_cap_and_timeouts():
             assert results["columns"][0]["name"] == "title"
             assert results["rows"] == [{"title": "first"}, {"title": "second"}]
             assert results["rowCount"] == 3 and results["truncated"]
+            await _compare_original(run_original_database, {
+                "config": settings, "schema": schema, "table": "child",
+                "sql": f'SELECT title FROM "{schema}"."child" WHERE id > $1 ORDER BY id', "limit": 2,
+            }, results, table)
             with pytest.raises(RemoteDbError) as denied:
                 await db.run_query(
                     f'UPDATE "{schema}"."child" SET title = $1', ["updated"]
@@ -209,7 +250,7 @@ async def test_remote_postgres_pinned_target_metadata_row_cap_and_timeouts():
 @pytest.mark.skipif(
     not os.getenv("MOLECULE_TEST_MYSQL_URL"), reason="Local MySQL is opt-in"
 )
-async def test_remote_mysql_pinned_target_metadata_and_readonly_queries():
+async def test_remote_mysql_pinned_target_metadata_and_readonly_queries(run_original_database):
     pytest.importorskip("pymysql")
     from urllib.parse import unquote, urlsplit
 
@@ -257,6 +298,11 @@ async def test_remote_mysql_pinned_target_metadata_and_readonly_queries():
                 {"maxRows": 1},
             )
             assert reply["rows"] == [{"label": "first"}] and reply["truncated"]
+            assert reply["rowCount"] == 1
+            await _compare_original(run_original_database, {
+                "config": config, "schema": database, "table": child,
+                "sql": f"SELECT label FROM `{child}` WHERE id > ? ORDER BY id", "limit": 1,
+            }, reply, described)
             with pytest.raises(RemoteDbError) as denied:
                 await remote.run_query(
                     f"UPDATE `{child}` SET label = ?", ["not allowed"]

@@ -110,7 +110,7 @@ class MySqlRemoteDb:
                 result: RemoteQueryResult = {
                     "columns": columns,
                     "rows": rows[:limit],
-                    "rowCount": max(0, cursor.rowcount),
+                    "rowCount": min(len(rows), limit) if columns else max(0, cursor.rowcount),
                     "executionTimeMs": (time.monotonic() - started) * 1000,
                 }
                 if len(rows) > limit:

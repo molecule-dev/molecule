@@ -8,7 +8,9 @@ import re
 import ssl
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import lru_cache
 from math import isfinite
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
@@ -24,7 +26,6 @@ from molecule_api.bonds.mysql_ddl import (
     translate_ddl,
 )
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.bonds.sqlite import convert_placeholders, rewrite_sql_code
 from molecule_api.database import (
     Connection,
     DatabaseConfig,
@@ -44,6 +45,58 @@ _LOG = logging.getLogger(__name__)
 _DUPLICATE_DDL = {1007, 1050, 1060, 1061}
 _DDL_LOCK = "CONCAT('molecule-schema-', LEFT(SHA2(DATABASE(), 256), 40))"
 _ISO_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
+_MARKER = re.compile(r"(?<![\w$])\$(\d+)|\?\??")
+_COMMENT_VERSION = re.compile(r"^/\*(M?)!(\d{5,6})?")
+_SESSION_CONTROL = re.compile(
+    r"^\s*(?:SET|USE|RESET|LOCK|UNLOCK|PREPARE|DEALLOCATE|CALL|CREATE\s+TEMPORARY|DROP\s+TEMPORARY)\b"
+    r"|(?<!@)@(?!@)\w|\bGET_LOCK\s*\(",
+    re.IGNORECASE,
+)
+
+
+@dataclass(frozen=True)
+class _MySqlSyntax:
+    ansi_quotes: bool = True
+    backslash_escapes: bool = True
+    version: int = 0
+    maria: bool = False
+
+
+@lru_cache(maxsize=4)
+def _protected_sql(ansi_quotes: bool, backslash_escapes: bool) -> re.Pattern[str]:
+    escaped_single = r"\\[\s\S]|''|[^'\\]" if backslash_escapes else r"''|[^']"
+    escaped_double = (
+        r'\\[\s\S]|""|[^"\\]' if backslash_escapes and not ansi_quotes else r'""|[^"]'
+    )
+    return re.compile(
+        rf"'(?:{escaped_single})*(?:'|$)|\"(?:{escaped_double})*(?:\"|$)"
+        r"|`(?:``|[^`])*(?:`|$)|(?:#|--(?=\s|$))[^\r\n]*"
+        r"|/\*(?:[\s\S]*?\*/|[\s\S]*$)"
+    )
+
+
+def _parameter_code(sql: str, syntax: _MySqlSyntax) -> tuple[str, list[tuple[int, int]]]:
+    portions = []
+    executable = []
+    cursor = 0
+    for match in _protected_sql(syntax.ansi_quotes, syntax.backslash_escapes).finditer(sql):
+        portions.append(sql[cursor : match.start()])
+        span = match[0]
+        header = _COMMENT_VERSION.match(span) if span.endswith("*/") else None
+        version = int(header[2] or 0) if header else 0
+        vendor_matches = header and (
+            syntax.maria if header[1] else not (syntax.maria and 50700 <= version <= 99999)
+        )
+        if header and vendor_matches and syntax.version >= version:
+            first, last = header.end(), len(span) - 2
+            inner, _ = _parameter_code(span[first:last], syntax)
+            portions.extend((" " * first, inner, "  "))
+            executable.append((match.start() + first, match.start() + last))
+        else:
+            portions.append(" " * len(span))
+        cursor = match.end()
+    portions.append(sql[cursor:])
+    return "".join(portions), executable
 
 SQL_CAPABILITIES: SqlCapabilities = {
     "fk-referential-action": {
@@ -82,14 +135,64 @@ def _parameter(value: object) -> object:
     return value
 
 
-def _bound(text: str, values: Values) -> tuple[str, tuple]:
-    text, params = convert_placeholders(text, values)
-    if not params:
+def _mysql_identifier(value: object) -> str:
+    return ".".join(f"`{part.replace('`', '``')}`" for part in str(value).split("."))
+
+
+def _comment_parameter(value: object) -> str:
+    """Render literal values without allowing them to close an executable comment."""
+    if value is None:
+        return "NULL"
+    if isinstance(value, (str, bytes, bytearray, datetime)):
+        if isinstance(value, datetime):
+            value = value.isoformat(sep=" ")
+        if isinstance(value, str):
+            return f"CONVERT(X'{value.encode('utf-8').hex()}' USING utf8mb4)"
+        return f"X'{bytes(value).hex()}'"
+    if isinstance(value, (int, float)):
+        return pymysql.converters.escape_item(value, "utf8mb4")
+    raise TypeError("Unsupported MySQL value in an executable comment")
+
+
+def _bound(
+    text: str,
+    values: Values,
+    syntax: _MySqlSyntax = _MySqlSyntax(),
+    *,
+    parsed: tuple[str, list[tuple[int, int]]] | None = None,
+) -> tuple[str, tuple]:
+    source, executable = parsed if parsed is not None else _parameter_code(text, syntax)
+    matches = list(_MARKER.finditer(source))
+    if not matches:
         return text, ()
-    text = rewrite_sql_code(
-        text.replace("%", "%%"), lambda code: code.replace("?", "%s")
-    )
-    return text, tuple(_parameter(value) for value in params)
+    named = [int(match[1]) for match in matches if match[1] is not None]
+    if named and len(named) != len(matches):
+        raise ValueError("Use either $N or ? placeholders in one statement")
+    highest = max(named) if named else len(matches)
+    if highest != len(values) or (named and min(named) < 1):
+        raise ValueError("MySQL placeholders do not match the supplied parameters")
+
+    parts = []
+    params = []
+    cursor = 0
+    for position, match in enumerate(matches):
+        value = _parameter(values[named[position] - 1 if named else position])
+        parts.append(text[cursor : match.start()])
+        if match[0] == "??":
+            name = _mysql_identifier(value)
+            if any(first <= match.start() < last for first, last in executable) and "*/" in name:
+                raise ValueError("Invalid MySQL identifier in an executable comment")
+            parts.append(name)
+        elif any(first <= match.start() < last for first, last in executable):
+            parts.append(_comment_parameter(value))
+        else:
+            parts.append(None)
+            params.append(value)
+        cursor = match.end()
+    parts.append(text[cursor:])
+    if not params:
+        return "".join(parts), ()
+    return "".join("%s" if part is None else part.replace("%", "%%") for part in parts), tuple(params)
 
 
 class _Cursor(aiomysql.DictCursor):
@@ -102,13 +205,35 @@ class _MySqlConnection(DriverConnection):
     def __init__(self, driver: aiomysql.Connection) -> None:
         self.driver = driver
         self.savepoint = 0
+        self.session_changed = False
 
     def in_transaction(self) -> bool:
-        return self.driver.get_transaction_status()
+        return self.driver.get_transaction_status() or not self.driver.get_autocommit()
+
+    async def _syntax(self, text: str) -> _MySqlSyntax:
+        if not re.search(r"\\|/\*M?!", text) or not ("$" in text or "?" in text):
+            return _MySqlSyntax()
+        async with self.driver.cursor() as cursor:
+            await cursor.execute("SELECT @@SESSION.sql_mode")
+            (mode,) = await cursor.fetchone()
+        modes = str(mode).split(",")
+        version = self.driver.get_server_info()
+        release = re.match(r"(\d+)\.(\d+)\.(\d+)", version.removeprefix("5.5.5-"))
+        major, minor, patch = map(int, release.groups()) if release else (0, 0, 0)
+        return _MySqlSyntax(
+            ansi_quotes="ANSI_QUOTES" in modes,
+            backslash_escapes="NO_BACKSLASH_ESCAPES" not in modes,
+            version=major * 10000 + minor * 100 + patch,
+            maria="MariaDB" in version,
+        )
 
     async def query(self, text: str, values: Values = ()) -> QueryResult:
-        text, params = _bound(text, values)
         try:
+            syntax = await self._syntax(text)
+            parsed = _parameter_code(text, syntax)
+            if _SESSION_CONTROL.search(parsed[0]):
+                self.session_changed = True
+            text, params = _bound(text, values, parsed=parsed)
             async with self.driver.cursor(_Cursor) as cursor:
                 await cursor.execute(text, params or None)
                 if cursor.description is None:
@@ -374,9 +499,12 @@ class MySqlPool(SqlPool):
             raise
         finally:
             self._waiting -= 1
+        driver = _MySqlConnection(connection)
         try:
-            yield _MySqlConnection(connection)
+            yield driver
         finally:
+            if driver.session_changed:
+                connection.close()
             await pool.release(connection)
 
     def stats(self) -> PoolStatistics:

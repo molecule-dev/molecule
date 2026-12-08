@@ -6,6 +6,7 @@ from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from typing import Protocol
+from uuid import uuid4
 
 from molecule_api.bonds.account_http import AccountHttp, object_data, path_segment
 from molecule_api.bonds.json_http import VendorError
@@ -213,6 +214,18 @@ class D1Pool:
         except Exception as error:
             record_database_failure(self.provider, self._failure_sink, "query", error)
             raise
+
+    async def prepare_store_insert(
+        self, table: str, fields: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        if "id" in fields:
+            return fields
+        id_column = await self.query(
+            "SELECT 1 FROM pragma_table_info($1) WHERE name = 'id' "
+            "AND upper(type) IN ('TEXT', 'VARCHAR', 'UUID')",
+            (table,),
+        )
+        return {"id": str(uuid4()), **fields} if id_column.rows else fields
 
     async def _query(self, sql: str, bound: list[object]) -> QueryResult:
         if self._binding is not None:

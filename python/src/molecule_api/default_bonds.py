@@ -60,6 +60,8 @@ _PROVIDERS = {
     ),
     "config-env": _Provider("config", "bonds.env_config", "EnvConfig"),
     "database-d1": _Provider("database", "bonds.d1", "D1Pool"),
+    "database-duckdb": _Provider("database", "bonds.duckdb", "DuckDbPool"),
+    "database-motherduck": _Provider("database", "bonds.motherduck", "MotherDuckPool"),
     "database-mysql": _Provider("database", "bonds.mysql", "MySqlPool"),
     "database-postgresql": _Provider("database", "bonds.postgresql", "PostgreSQLPool"),
     "database-pglite": _Provider("database", "bonds.pglite", "PGlitePool"),

@@ -67,7 +67,7 @@ qr-code = [
     "qrcode==8.2",
 ]
 duckdb = [
-    "duckdb==1.4.4",
+    "duckdb==2.0.0",
     "pytz==2026.6",
 ]
 mysql = [

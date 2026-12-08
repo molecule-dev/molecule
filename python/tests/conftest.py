@@ -90,40 +90,19 @@ async def resource_database(request):
 def run_original_database():
     async def run(provider, program, payload, *, fixtures=()):
         node = shutil.which("node")
-        repo = Path(__file__).resolve().parents[2]
-        root = repo / "packages/api/bonds/database"
+        loader = Path(__file__).with_name("node_database_provider.ts").resolve().as_uri()
         if not node:
             pytest.skip("Node is required to run the original database provider")
         script = """
-        import {existsSync, readFileSync} from 'node:fs';
-        import {registerHooks} from 'node:module';
-        import {pathToFileURL} from 'node:url';
-        const [source, ...fixtures] = process.argv.slice(1);
-        const parents = fixtures.map(file => pathToFileURL(file).href);
-        registerHooks({resolve(name, context, next) {
-          if (name.startsWith('@molecule/api-database-duckdb/') && name.endsWith('.js')) {
-            const file = name.split('/').at(-1).replace(/\\.js$/, '.ts');
-            return {shortCircuit:true,url:new URL(`../../duckdb/src/${file}`, source).href};
-          }
-          if (name.startsWith('.') && name.endsWith('.js') && context.parentURL?.startsWith('file:')) {
-            const location = new URL(name.replace(/\\.js$/, '.ts'), context.parentURL);
-            if (existsSync(location)) return {shortCircuit:true,url:location.href};
-          }
-          if (!name.startsWith('.') && !name.includes(':')) {
-            for (const parentURL of parents) {
-              try { return next(name,{...context,parentURL}); }
-              catch (error) { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; }
-            }
-          }
-          return next(name,context);
-        }});
-        const provider = await import(source);
+        import {readFileSync} from 'node:fs';
+        const [loader, name, ...fixtures] = process.argv.slice(1);
+        const {loadDatabaseProvider} = await import(loader);
+        const provider = await loadDatabaseProvider(name, fixtures);
         const data = JSON.parse(readFileSync(0,'utf8'));
         """
-        source = (root / provider / "src/index.ts").as_uri()
         parents = [str(Path(path).resolve() / "package.json") for path in fixtures if path]
         child = await asyncio.create_subprocess_exec(
-            node, "--input-type=module", "-e", script + program, source, *parents,
+            node, "--input-type=module", "-e", script + program, loader, provider, *parents,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env={"PATH": os.environ.get("PATH", os.defpath)},

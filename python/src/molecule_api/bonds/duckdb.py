@@ -8,13 +8,15 @@ import re
 from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import asynccontextmanager, suppress
 from pathlib import Path
-from uuid import UUID
+from uuid import UUID, uuid4
+from weakref import WeakKeyDictionary, WeakValueDictionary
 
 import duckdb
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
 from molecule_api.bonds.sqlite import rewrite_sql_code, split_sql, sql_code_mask
-from molecule_api.database import Field, QueryResult, Row, Values
+from molecule_api.database import Field, QueryResult, Row, SqlCapabilities, Values
+from molecule_api.secrets import SecretDefinition
 
 _REF_ACTION = re.compile(
     r"\bON\s+(?:DELETE|UPDATE)\s+(?:CASCADE|SET\s+(?:NULL|DEFAULT))\b", re.IGNORECASE
@@ -31,6 +33,23 @@ _COMMIT = re.compile(
 )
 _MUTATIONS = {"INSERT", "UPDATE", "DELETE", "MERGE"}
 _LEDGER = "_molecule_migrations"
+_FILE_LOCKS: WeakKeyDictionary[
+    asyncio.AbstractEventLoop, WeakValueDictionary[Path, asyncio.Lock]
+] = WeakKeyDictionary()
+SQL_CAPABILITIES: SqlCapabilities = {
+    "fk-referential-action": {
+        "support": "unsupported",
+        "note": "DuckDB cannot enforce foreign-key CASCADE, SET NULL, or SET DEFAULT actions.",
+    },
+    "partial-index": {
+        "support": "translated",
+        "note": "A full index preserves query results and omits the unsupported predicate.",
+    },
+    "unique-partial-index": {
+        "support": "translated",
+        "note": "The unique index keys are null outside the predicate.",
+    },
+}
 
 
 class UnsupportedDuckDbSchema(ValueError):
@@ -123,11 +142,11 @@ def _bind(value: object) -> object:
     return value
 
 
-def _column(value: object, dtype: object) -> object:
+def _column(value: object) -> object:
     if isinstance(value, UUID):
         return str(value)
-    if isinstance(value, str) and str(dtype) == "JSON":
-        return json.loads(value)
+    if isinstance(value, int) and abs(value) > (1 << 53) - 1:
+        return str(value)
     return value
 
 
@@ -137,6 +156,9 @@ class _DuckDbConnection(DriverConnection):
         self._redact = redact
         self._in_transaction = False
 
+    def in_transaction(self) -> bool:
+        return self._in_transaction
+
     def _run(self, text: str, values: Values = ()) -> QueryResult:
         try:
             statements = self._driver.extract_statements(text)
@@ -145,6 +167,10 @@ class _DuckDbConnection(DriverConnection):
             if values and len(statements) != 1:
                 raise ValueError("DuckDB bound queries require exactly one statement")
             result = self._driver.execute(text, [_bind(value) for value in values])
+            for statement in statements:
+                if statement.type.name == "TRANSACTION":
+                    command = sql_code_mask(statement.query).strip().removesuffix(";").strip()
+                    self._in_transaction = _BEGIN.fullmatch(command) is not None
             statement = statements[-1]
             description = result.description or []
             raw = result.fetchall()
@@ -160,13 +186,15 @@ class _DuckDbConnection(DriverConnection):
                 return QueryResult([], None)
             rows: list[Row] = [
                 {
-                    str(item[0]): _column(value, item[1])
+                    str(item[0]): _column(value)
                     for item, value in zip(description, row, strict=True)
                 }
                 for row in raw
             ]
             return QueryResult(
-                rows, len(rows), tuple(Field(str(item[0])) for item in description)
+                rows,
+                len(rows),
+                tuple(Field(str(item[0]), data_type=str(item[1])) for item in description),
             )
         except duckdb.Error as error:
             if self._redact:
@@ -184,7 +212,6 @@ class _DuckDbConnection(DriverConnection):
             raise RuntimeError(
                 "DuckDB does not support nested savepoints. Use the active transaction."
             )
-        self._in_transaction = True
         try:
             await self.query("BEGIN TRANSACTION")
             yield
@@ -193,8 +220,6 @@ class _DuckDbConnection(DriverConnection):
             with suppress(duckdb.Error, RuntimeError):
                 await self.query("ROLLBACK")
             raise
-        finally:
-            self._in_transaction = False
 
     async def migrate(self, scripts: Sequence[str]) -> None:
         for script in scripts:
@@ -206,6 +231,13 @@ class DuckDbPool(SqlPool):
     """Lease one real DuckDB connection at a time, including across awaits."""
 
     provider = "duckdb"
+    sql_capabilities = SQL_CAPABILITIES
+    secret_definitions = (
+        SecretDefinition(
+            "DUCKDB_PATH", "DuckDB database file path, or :memory:.",
+            required=False, default="./data/app.duckdb",
+        ),
+    )
 
     def __init__(
         self,
@@ -228,20 +260,21 @@ class DuckDbPool(SqlPool):
         self._config = dict(config or {})
         self._acquire_seconds = acquire_timeout_ms / 1000
         self._lock = asyncio.Lock()
+        self._file_path: Path | None = None
         self._connection: duckdb.DuckDBPyConnection | None = None
 
     def _configuration(self) -> tuple[str, dict[str, str]]:
         path = (
-            self._path
-            if self._path is not None
-            else os.getenv("DUCKDB_PATH", "./data/app.duckdb")
+            str(self._file_path)
+            if self._file_path is not None
+            else self._path or os.getenv("DUCKDB_PATH") or "./data/app.duckdb"
         )
         if not path:
             raise ValueError("DuckDB requires a database path or :memory:")
         memory = (
             self._memory_limit
             if self._memory_limit is not None
-            else os.getenv("DUCKDB_MEMORY_LIMIT")
+            else os.getenv("DUCKDB_MEMORY_LIMIT", "1GB")
         )
         threads = (
             self._threads
@@ -256,19 +289,31 @@ class DuckDbPool(SqlPool):
         config.update(self._config)
         return path, config
 
+    def _connection_lock(self) -> asyncio.Lock:
+        if self.provider == "duckdb" and self._file_path is None:
+            path, _ = self._configuration()
+            if path != ":memory:":
+                self._file_path = Path(path).resolve()
+                locks = _FILE_LOCKS.setdefault(asyncio.get_running_loop(), WeakValueDictionary())
+                self._lock = locks.setdefault(self._file_path, asyncio.Lock())
+        return self._lock
+
     def _open(self) -> None:
         if self._connection is not None:
             return
         path, config = self._configuration()
-        if (
-            path != ":memory:"
-            and not path.startswith(("md:", "motherduck:"))
-            and not self._read_only
-        ):
+        config_read_only = config.pop("access_mode", None)
+        read_only = self._read_only
+        if config_read_only is not None:
+            mode = config_read_only.upper()
+            if mode not in {"AUTOMATIC", "READ_ONLY", "READ_WRITE"}:
+                raise ValueError("Invalid DuckDB access mode")
+            read_only = mode == "READ_ONLY"
+        if self.provider == "duckdb" and path != ":memory:" and not read_only:
             Path(path).parent.mkdir(parents=True, exist_ok=True)
         try:
             self._connection = duckdb.connect(
-                path, read_only=self._read_only, config={**config}
+                path, read_only=read_only, config=config
             )
         except duckdb.Error as error:
             if self.provider == "motherduck":
@@ -278,7 +323,7 @@ class DuckDbPool(SqlPool):
             raise
 
     async def open(self) -> None:
-        async with self._lock:
+        async with self._connection_lock():
             await _driver_call(self._open)
 
     async def close(self) -> None:
@@ -293,15 +338,26 @@ class DuckDbPool(SqlPool):
             raise RuntimeError(
                 "Use the active DuckDB transaction instead of leasing another connection"
             )
-        await asyncio.wait_for(self._lock.acquire(), timeout=self._acquire_seconds)
+        lock = self._connection_lock()
+        await asyncio.wait_for(lock.acquire(), timeout=self._acquire_seconds)
         try:
             await _driver_call(self._open)
             connection = self._connection
             if connection is None:
                 raise RuntimeError("DuckDB connection was not opened")
-            yield _DuckDbConnection(connection, redact=self.provider == "motherduck")
+            driver = _DuckDbConnection(connection, redact=self.provider == "motherduck")
+            try:
+                yield driver
+            finally:
+                if driver.in_transaction():
+                    try:
+                        await driver.query("ROLLBACK")
+                    except (duckdb.Error, RuntimeError) as error:
+                        self._record_failure("rollback", error)
+                        self._connection = None
+                        await _driver_call(connection.close)
         finally:
-            self._lock.release()
+            lock.release()
 
     async def apply_migrations(self, directory: Path, *, namespace: str = "") -> None:
         """Apply each SQL file and record it in the TypeScript-compatible ledger."""
@@ -324,3 +380,17 @@ class DuckDbPool(SqlPool):
                     f'INSERT INTO "{_LEDGER}" ("file", "namespace") VALUES ($1, $2)',
                     (key, namespace or None),
                 )
+
+    async def prepare_store_insert(
+        self, table: str, fields: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        if "id" in fields:
+            return fields
+        id_column = await self.query(
+            "SELECT 1 FROM information_schema.columns "
+            "WHERE table_catalog = current_database() AND table_schema = current_schema() "
+            "AND table_name = $1 AND column_name = 'id' "
+            "AND data_type IN ('UUID', 'VARCHAR')",
+            (table,),
+        )
+        return {"id": str(uuid4()), **fields} if id_column.rows else fields

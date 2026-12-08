@@ -10,7 +10,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from threading import Thread
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 import pytest
 
@@ -248,21 +248,36 @@ async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
     # Resolve from Wrangler itself so the fixture uses the installed Miniflare version.
     oracle = launcher.parents[1] / "package.json"
     assert oracle.is_file()
+    node_dependencies = os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR")
+    loader = Path(__file__).with_name("node_database_provider.ts").resolve().as_uri()
     script = """
       import { createRequire } from 'node:module';
       import { createInterface } from 'node:readline';
-      const require = createRequire(process.argv[2]);
+      const [oracle, loader, ...fixtures] = process.argv.slice(2);
+      const require = createRequire(oracle);
       const {Miniflare, convertV4MiniflareOptions} = require('miniflare');
       const options = {modules: true, script: 'export default { fetch: () => new Response() };',
         compatibilityDate: '2025-01-01', d1Databases: {DB: 'molecule-parity-d1'}};
       const runtime = new Miniflare(convertV4MiniflareOptions?.(options) ?? options);
       try {
         const database = await runtime.getD1Database('DB');
+        const original = fixtures.length ? await (await import(loader)).loadDatabaseProvider('d1', fixtures) : undefined;
+        const originalPool = original?.createPool({database});
+        const originalStore = original?.createProvider({database});
         for await (const line of createInterface({input: process.stdin, crlfDelay: Infinity})) {
           const {method, statements} = JSON.parse(line);
           try {
-            const prepared = statements.map(({sql, args}) => database.prepare(sql).bind(...args));
-            const result = method === 'batch' ? await database.batch(prepared) : await prepared[0].all();
+            let result;
+            if (method === 'original-query') {
+              const [{sql,args}] = statements;
+              result = await originalPool.query(sql,args);
+            } else if (method === 'original-store-find') {
+              const [{table,id}] = statements;
+              result = await originalStore.findById(table,id);
+            } else {
+              const prepared = statements.map(({sql, args}) => database.prepare(sql).bind(...args));
+              result = method === 'batch' ? await database.batch(prepared) : await prepared[0].all();
+            }
             process.stdout.write(JSON.stringify({result}) + '\\n');
           } catch {
             process.stdout.write(JSON.stringify({failed: true}) + '\\n');
@@ -274,8 +289,9 @@ async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
     """
     fixture = tmp_path / "workers-d1.mjs"
     fixture.write_text(script, encoding="utf-8")
+    dependencies = [str(Path(node_dependencies) / "package.json")] if node_dependencies else []
     child = await asyncio.create_subprocess_exec(
-        node, str(fixture), str(oracle),
+        node, str(fixture), str(oracle), loader, *dependencies,
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.DEVNULL,
         env={"PATH": os.environ.get("PATH", os.defpath), "WRANGLER_SEND_METRICS": "false"},
@@ -330,6 +346,20 @@ async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
                 ("INSERT INTO checks VALUES ($1, $2)", (1, "duplicate")),
             ])
         assert (await pool.query("SELECT label FROM checks")).rows == [{"label": "before"}]
+        if node_dependencies:
+            # The original bond sees Python's committed batch and its rolled-back update.
+            assert await request("original-store-find", [{"table": "checks", "id": 1}]) == {
+                "id": 1, "label": "before",
+            }
+            sql = "UPDATE checks SET label = $2 WHERE id = $1 RETURNING id, label"
+            original = await request("original-query", [{"sql": sql, "args": [1, "both"]}])
+            assert original == {"rows": [{"id": 1, "label": "both"}], "rowCount": 1}
+            result = await pool.query("SELECT id, label FROM checks")
+            assert result.rows == original["rows"] and result.row_count == original["rowCount"]
+            await pool.query("CREATE TABLE documents (id TEXT NOT NULL PRIMARY KEY, title TEXT)")
+            created = await create_provider(binding).create("documents", {"title": "From Python"})
+            assert UUID(created["id"]).version == 4
+            assert await request("original-store-find", [{"table": "documents", "id": created["id"]}]) == created
         await pool.query(
             "CREATE TABLE children (id INTEGER PRIMARY KEY, parent INTEGER "
             "REFERENCES checks(id) ON DELETE CASCADE, label TEXT NOT NULL)"
