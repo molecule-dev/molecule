@@ -182,7 +182,7 @@
     "implementation": ["python/src/molecule_api/bonds/s3_deploy_target.py", "python/src/molecule_api/bonds/s3_uploads.py"],
     "checks": [
       {"path": "python/evidence/local-garage-deploy-target-s3.json", "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup", "mode": "local-live"},
-      {"path": "python/tests/test_deploy_target.py", "case": "Original AWS SDK and boto3 publish into the same live Garage bucket, agree on release metadata and manifests, refuse duplicate releases across runtimes, and preserve the release selected during removal", "mode": "local-live"},
+      {"path": "python/evidence/local-garage-cross-runtime-68af532f.json", "case": "Original AWS SDK and boto3 publish into the same live Garage bucket, agree on release metadata and manifests, refuse duplicate releases across runtimes, and preserve the release selected during removal", "mode": "local-live"},
       {"path": "packages/api/bonds/deploy-target/s3/src/__tests__/provider.test.ts", "case": "Conditional writes preserve already published objects and clean up only the failed attempt's own files after a collision", "mode": "contract"}
     ]
   },

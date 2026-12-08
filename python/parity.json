@@ -4073,7 +4073,7 @@
           "mode": "local-live"
         },
         {
-          "path": "python/tests/test_deploy_target.py",
+          "path": "python/evidence/local-garage-cross-runtime-68af532f.json",
           "case": "Original AWS SDK and boto3 publish into the same live Garage bucket, agree on release metadata and manifests, refuse duplicate releases across runtimes, and preserve the release selected during removal",
           "mode": "local-live"
         },
