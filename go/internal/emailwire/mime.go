@@ -21,11 +21,34 @@ import (
 
 // MIMEMessage serializes validated envelope addresses and omits the BCC header.
 func MIMEMessage(message emails.Message, id string) (*bytes.Buffer, error) {
+	return MIMEMessageWithHeaders(message, id, nil)
+}
+
+// MIMEMessageWithHeaders accepts ordered repeat values for additional headers.
+func MIMEMessageWithHeaders(message emails.Message, id string, repeated map[string][]string) (*bytes.Buffer, error) {
 	if strings.ContainsAny(message.Subject, "\r\n\x00") || message.Text == "" && message.HTML == "" {
 		return nil, errors.New("email: invalid subject or empty body")
 	}
 	if err := ValidateHeaders(message.Headers); err != nil {
 		return nil, err
+	}
+	if len(repeated) > 0 {
+		seen := make(map[string]bool, len(message.Headers)+len(repeated))
+		for key := range message.Headers {
+			seen[strings.ToLower(key)] = true
+		}
+		for name, values := range repeated {
+			key := strings.ToLower(name)
+			if seen[key] || len(values) == 0 {
+				return nil, errors.New("email: invalid additional header")
+			}
+			seen[key] = true
+			for _, value := range values {
+				if err := validateHeader(name, value); err != nil {
+					return nil, err
+				}
+			}
+		}
 	}
 	out := new(bytes.Buffer)
 	fmt.Fprintf(out, "From: %s\r\n", message.From.String())
@@ -38,6 +61,11 @@ func MIMEMessage(message emails.Message, id string) (*bytes.Buffer, error) {
 		mime.QEncoding.Encode("utf-8", message.Subject), time.Now().Format(time.RFC1123Z), id)
 	for _, key := range slices.Sorted(maps.Keys(message.Headers)) {
 		fmt.Fprintf(out, "%s: %s\r\n", key, mime.QEncoding.Encode("utf-8", message.Headers[key]))
+	}
+	for _, key := range slices.Sorted(maps.Keys(repeated)) {
+		for _, value := range repeated[key] {
+			fmt.Fprintf(out, "%s: %s\r\n", key, mime.QEncoding.Encode("utf-8", value))
+		}
 	}
 	if len(message.Attachments) == 0 {
 		body, header, err := bodyPart(message.Text, message.HTML)

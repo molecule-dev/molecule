@@ -44,17 +44,28 @@ func ValidateHeaders(headers map[string]string) error {
 	seen := make(map[string]bool, len(headers))
 	for key, value := range headers {
 		name := strings.ToLower(key)
-		if !httpguts.ValidHeaderFieldName(key) || !httpguts.ValidHeaderFieldValue(value) || len(key)+len(value)+2 > 998 || seen[name] {
+		if seen[name] {
 			return errors.New("email: invalid additional header")
 		}
-		switch name {
-		case "from", "sender", "to", "cc", "bcc", "reply-to", "subject", "date", "return-path", "message-id", "mime-version", "received":
-			return errors.New("email: additional header conflicts with transport headers")
-		}
-		if strings.HasPrefix(name, "content-") || strings.HasPrefix(name, "resent-") {
-			return errors.New("email: additional header conflicts with transport headers")
+		if err := validateHeader(key, value); err != nil {
+			return err
 		}
 		seen[name] = true
+	}
+	return nil
+}
+
+func validateHeader(key, value string) error {
+	if !httpguts.ValidHeaderFieldName(key) || !httpguts.ValidHeaderFieldValue(value) || len(key)+len(value)+2 > 998 {
+		return errors.New("email: invalid additional header")
+	}
+	name := strings.ToLower(key)
+	switch name {
+	case "from", "sender", "to", "cc", "bcc", "reply-to", "subject", "date", "return-path", "message-id", "mime-version", "received":
+		return errors.New("email: additional header conflicts with transport headers")
+	}
+	if strings.HasPrefix(name, "content-") || strings.HasPrefix(name, "resent-") {
+		return errors.New("email: additional header conflicts with transport headers")
 	}
 	return nil
 }

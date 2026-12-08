@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"net/mail"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
@@ -33,12 +34,25 @@ func TestMailpitLive(t *testing.T) {
 	subject := "go-mailpit-" + suffix
 	text := "go test email body"
 	html := "<p>go test email body</p>"
+	attachmentPath := filepath.Join(t.TempDir(), "go-note.txt")
+	if err := os.WriteFile(attachmentPath, []byte("go test attachment"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	file, err := os.Open(attachmentPath)
+	if err != nil {
+		t.Fatal(err)
+	}
+	attachment, err := emails.ReadAttachment("go-note.txt", "text/plain", "", file, 1024)
+	_ = file.Close()
+	if err != nil {
+		t.Fatal(err)
+	}
 	message := emails.Message{
 		From:    mail.Address{Name: "Go SMTP Fixture", Address: "go-sender@example.test"},
 		To:      []mail.Address{{Address: "go-recipient@example.test"}},
 		BCC:     []mail.Address{{Address: "go-hidden@example.test"}},
 		Subject: subject, Text: text, HTML: html,
-		Attachments: []emails.Attachment{{Filename: "go-note.txt", Content: []byte("go test attachment"), MIMEType: "text/plain"}},
+		Attachments: []emails.Attachment{attachment},
 	}
 	result, err := client.SendMail(ctx, message)
 	if err != nil || len(result.Accepted) != 2 || len(result.Rejected) != 0 || result.MessageID == "" {
