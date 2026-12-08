@@ -13,6 +13,7 @@ lettre.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-http = { path = "../http", version = "=0.1.0" }
 reqwest = { workspace = true, features = ["multipart"] }
+serde.workspace = true
 serde_json.workspace = true
 url.workspace = true
 uuid.workspace = true

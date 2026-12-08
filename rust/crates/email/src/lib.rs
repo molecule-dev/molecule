@@ -2,10 +2,12 @@
 
 mod capture;
 mod mailgun;
+mod resend;
 mod sendgrid;
 
 pub use capture::Capture;
 pub use mailgun::{Mailgun, MailgunOptions};
+pub use resend::{Resend, ResendOptions};
 pub use sendgrid::{SendGrid, SendGridOptions};
 mod smtp;
 

@@ -3812,7 +3812,22 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "resend_preserves_address_attachment_and_delivery_contract_without_leaking_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/resend_contract.rs"
+        },
+        {
+          "case": "resend_fails_closed_without_credentials_sender_or_secure_endpoint",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/resend_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email/src/resend.rs"
+      ]
     },
     "@molecule/api-emails-sendgrid": {
       "group": "bonds",

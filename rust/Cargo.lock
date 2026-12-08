@@ -3697,6 +3697,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-http",
  "reqwest",
+ "serde",
  "serde_json",
  "tokio",
  "url",
