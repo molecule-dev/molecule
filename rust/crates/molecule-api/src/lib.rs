@@ -85,6 +85,7 @@ pub mod uptime;
 pub mod vector;
 pub mod video_rooms;
 pub mod weather;
+pub mod web_content;
 pub mod web_search;
 pub mod webhook;
 pub mod workflow;

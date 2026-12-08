@@ -68,7 +68,7 @@ impl Speech {
         Self::new(
             std::env::var("MOLECULE_API_KEY").ok().as_deref(),
             SpeechConfig {
-                gateway: GatewayConfig::environment(),
+                gateway: GatewayConfig::from_env(),
                 ..SpeechConfig::default()
             },
         )

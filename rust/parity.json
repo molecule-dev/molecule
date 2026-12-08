@@ -12989,7 +12989,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_web_content_wires_raw_browser_and_html_through_the_registry",
+          "mode": "stub-server",
+          "path": "rust/crates/web-content/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_web_content_refuses_invalid_inputs_and_redacts_gateway_failures",
+          "mode": "stub-server",
+          "path": "rust/crates/web-content/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/web_content.rs"
+      ]
     },
     "@molecule/api-web-content-molecule": {
       "group": "bonds",
@@ -12999,7 +13014,23 @@
         "@molecule/api-secrets",
         "@molecule/api-web-content"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_web_content_wires_raw_browser_and_html_through_the_registry",
+          "mode": "stub-server",
+          "path": "rust/crates/web-content/tests/hosted_contract.rs"
+        },
+        {
+          "case": "hosted_web_content_refuses_invalid_inputs_and_redacts_gateway_failures",
+          "mode": "stub-server",
+          "path": "rust/crates/web-content/tests/hosted_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/web-content/src/lib.rs",
+        "rust/crates/http/src/hosted_services.rs"
+      ]
     },
     "@molecule/api-web-content-readability": {
       "group": "bonds",

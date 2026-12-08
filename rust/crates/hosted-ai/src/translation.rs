@@ -28,7 +28,7 @@ impl Translation {
     pub fn from_env() -> Result<Self, HttpError> {
         Self::new(
             std::env::var("MOLECULE_API_KEY").ok().as_deref(),
-            GatewayConfig::environment(),
+            GatewayConfig::from_env(),
         )
     }
 
