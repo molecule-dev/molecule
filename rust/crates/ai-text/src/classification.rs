@@ -12,9 +12,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio_util::sync::CancellationToken;
 
-use crate::{TextError, chat_provider, complete, message, resolve, set_named};
+use crate::{ProviderAccess, TextError, chat_provider, complete, message, resolve, set_named};
 
 pub const CLASSIFICATION: Category<dyn Classifier> = Category::new("ai-classification");
+
+pub type ClassificationConfig = serde_json::Map<String, Value>;
+
+pub fn providers(registry: &Registry) -> ProviderAccess<'_, dyn Classifier> {
+    ProviderAccess::new(
+        registry,
+        CLASSIFICATION,
+        "ai-classification.error.noProvider",
+        "AI classification provider not configured. Bond an ai-classification provider first.",
+    )
+}
 
 #[derive(Clone, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]

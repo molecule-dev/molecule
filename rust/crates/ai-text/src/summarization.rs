@@ -12,11 +12,22 @@ use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::{TextError, chat_provider, complete, message, resolve, set_named};
+use crate::{ProviderAccess, TextError, chat_provider, complete, message, resolve, set_named};
 
 pub use cache::{CachedSummary, SummaryCache, SummaryOutcome, summarize_cached, summary_key};
 
 pub const SUMMARIZATION: Category<dyn Summarizer> = Category::new("ai-summarization");
+
+pub type SummarizationConfig = serde_json::Map<String, serde_json::Value>;
+
+pub fn providers(registry: &Registry) -> ProviderAccess<'_, dyn Summarizer> {
+    ProviderAccess::new(
+        registry,
+        SUMMARIZATION,
+        "ai-summarization.error.noProvider",
+        "AI summarization provider not configured. Bond an AI summarization provider first.",
+    )
+}
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]

@@ -16,13 +16,15 @@ use std::{
 use futures_util::StreamExt;
 use molecule_api::{
     ai::{AI, AiProvider, Chat, ChatError, Content, Event, Message, Role, Usage},
-    bond::{Category, Registry},
+    bond::{AlreadyBonded, Category, Registry},
     http::HttpError,
+    i18n::{TranslateOptions, translate},
 };
 
 #[derive(Clone, Debug, Eq, PartialEq)]
 pub enum TextError {
     MissingProvider,
+    ProviderNotConfigured(String),
     MissingChatProvider,
     MissingLabels,
     InvalidScores,
@@ -43,6 +45,7 @@ impl fmt::Display for TextError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         output.write_str(match self {
             Self::MissingProvider => "AI text provider is not bonded",
+            Self::ProviderNotConfigured(message) => message,
             Self::MissingChatProvider => "AI chat provider is not bonded",
             Self::MissingLabels => "Classification requires a non-empty labels array",
             Self::InvalidScores => "Could not parse a JSON scores object from the model output",
@@ -64,6 +67,72 @@ impl fmt::Display for TextError {
 }
 
 impl std::error::Error for TextError {}
+
+/// Scoped access to the singleton and named providers for a text operation.
+pub struct ProviderAccess<'a, T: ?Sized + 'static> {
+    registry: &'a Registry,
+    category: Category<T>,
+    missing_key: &'static str,
+    missing_message: &'static str,
+}
+
+impl<'a, T: ?Sized + Send + Sync + 'static> ProviderAccess<'a, T> {
+    fn new(
+        registry: &'a Registry,
+        category: Category<T>,
+        missing_key: &'static str,
+        missing_message: &'static str,
+    ) -> Self {
+        registry.expect_bond(category);
+        Self {
+            registry,
+            category,
+            missing_key,
+            missing_message,
+        }
+    }
+
+    pub fn set_provider(&self, provider: Arc<T>) -> Result<(), AlreadyBonded> {
+        self.registry.register(self.category, provider).map(|_| ())
+    }
+
+    pub fn set_named_provider(&self, name: &str, provider: Arc<T>) -> Result<(), AlreadyBonded> {
+        self.registry
+            .register_named(self.category, name, provider.clone())?;
+        self.registry.get_or_bond(self.category, provider);
+        Ok(())
+    }
+
+    pub fn provider(&self) -> Option<Arc<T>> {
+        resolve(self.registry, self.category, None)
+    }
+
+    pub fn provider_by_name(&self, name: &str) -> Option<Arc<T>> {
+        self.registry.get_named(self.category, name)
+    }
+
+    pub fn named_providers(&self) -> Vec<(String, Arc<T>)> {
+        self.registry.named_in_order(self.category)
+    }
+
+    pub fn has_provider(&self, name: Option<&str>) -> bool {
+        resolve(self.registry, self.category, name).is_some()
+    }
+
+    pub fn require_provider(&self) -> Result<Arc<T>, TextError> {
+        self.provider().ok_or_else(|| {
+            TextError::ProviderNotConfigured(translate(
+                self.registry,
+                self.missing_key,
+                None,
+                TranslateOptions {
+                    default_value: Some(self.missing_message),
+                    ..TranslateOptions::default()
+                },
+            ))
+        })
+    }
+}
 
 fn set_named<T: ?Sized + Send + Sync + 'static>(
     registry: &Registry,

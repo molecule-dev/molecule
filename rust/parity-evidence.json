@@ -504,6 +504,11 @@
   "@molecule/api-ai-classification": {
     "checks": [
       {
+        "case": "classification_core_exposes_ordered_named_and_singleton_registration",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/provider_contract.rs"
+      },
+      {
         "case": "classifier_resolves_chat_lazily_and_normalizes_only_requested_labels",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/text_contract.rs"
@@ -513,7 +518,7 @@
       "rust/crates/ai-text/src/lib.rs",
       "rust/crates/ai-text/src/classification.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-classification-llm": {
     "checks": [
@@ -1404,6 +1409,11 @@
   "@molecule/api-ai-summarization": {
     "checks": [
       {
+        "case": "summarization_core_preserves_explicit_defaults_and_localized_provider_errors",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/provider_contract.rs"
+      },
+      {
         "case": "summarizer_enforces_caps_retries_complete_sentences_and_aggregates_usage",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/text_contract.rs"
@@ -1413,7 +1423,7 @@
       "rust/crates/ai-text/src/lib.rs",
       "rust/crates/ai-text/src/summarization.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-summarization-llm": {
     "checks": [
