@@ -726,12 +726,13 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
   }
   const objects = written(argument)
   if (objects === null) return null
-  let conditions: readonly StyleCondition[] = [{}]
+  const all: StyleCondition[] = []
   for (const entries of objects) {
+    let branch: readonly StyleCondition[] = [{}]
     for (const [key, item] of entries) {
       // What the key is given: as written, or every value it takes.
       const listed = item.kind === 'list' ? valuesOf(item, undefined) : null
-      // A width of the app's own, as `{ px: 480 }`: that width, and no step of the scale.
+      // A width of the app's own, as `{ px: 480 }`: that width, and never a step of the scale.
       const only = item.kind === 'object' && item.entries.length === 1 ? item.entries[0] : undefined
       const width =
         only?.[0] === 'px' &&
@@ -743,20 +744,23 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
       const given: readonly unknown[] | null =
         item.kind === 'value'
           ? [item.value]
-          : item.kind === 'choice'
-            ? item.of.every((one) => one.kind === 'value')
-              ? item.of.map((one) => (one as { value: unknown }).value)
-              : null
-            : // Several states written as a list are one value: all of them at once.
-              item.kind === 'list' && listed !== null && listed.length > 0
-              ? [listed[0][0]]
-              : (width ?? CONDITION_DOMAIN[key] ?? null)
+          : item.kind === 'object'
+            ? width
+            : item.kind === 'choice'
+              ? item.of.every((one) => one.kind === 'value')
+                ? item.of.map((one) => (one as { value: unknown }).value)
+                : null
+              : // Several states written as a list are one value: all of them at once.
+                item.kind === 'list' && listed !== null && listed.length > 0
+                ? [listed[0][0]]
+                : (CONDITION_DOMAIN[key] ?? null)
       if (given === null) return null
-      conditions = conditions.flatMap((held) => given.map((value) => ({ ...held, [key]: value })))
-      if (conditions.length > MAX_VALUES) return null
+      branch = branch.flatMap((held) => given.map((value) => ({ ...held, [key]: value })))
+      if (all.length + branch.length > MAX_VALUES) return null
     }
+    all.push(...branch)
   }
-  return conditions.map((condition) => [condition])
+  return all.map((condition) => [condition])
 }
 
 /** What a member's arguments take, or `null` for a member the table does not describe. */

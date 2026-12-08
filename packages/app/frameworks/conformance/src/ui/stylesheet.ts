@@ -1,12 +1,12 @@
 /**
- * The reference ClassMap's real stylesheet in the test document.
+ * The active {@link StyleBond}'s real stylesheet in the test document.
  *
- * Every case renders with the Tailwind ClassMap bond (see `environment.ts`), so
- * the CSS an app ships for those classes is `@import 'tailwindcss'` plus the
- * bond's `base.css`. This module compiles exactly that for the classes the
- * current DOM uses. The normalizer reads `display` and `white-space` through
- * it to decide which whitespace draws (none between flex items, a space
- * between inline elements in a paragraph).
+ * Every case renders with whichever {@link StyleBond} is active (Tailwind by
+ * default, or any other web bond such as {@link plainCssStyleBond}), so the CSS
+ * an app ships for those classes comes from that bond's own stylesheet builder.
+ * The normalizer reads `display` and `white-space` through it to decide which
+ * whitespace draws (none between flex items, a space between inline elements in
+ * a paragraph).
  *
  * The stylesheet is attached to the document only while a snapshot is being
  * normalized, and only once a whitespace decision needs it: components never
@@ -21,49 +21,37 @@
  * @module
  */
 
-import { readFileSync } from 'node:fs'
-import { createRequire } from 'node:module'
-import { dirname, join } from 'node:path'
-
 import postcss from 'postcss'
-import { compile } from 'tailwindcss'
 
-type TailwindCompiler = Awaited<ReturnType<typeof compile>>
+import { getStyleBond } from './environment.js'
+import type { StyleBond } from './style-bond.js'
 
-const require = createRequire(import.meta.url)
+type StylesheetBuilder = (candidates: readonly string[]) => string
 
-let compiling: Promise<TailwindCompiler> | undefined
-let compiler: TailwindCompiler | undefined
+let loadedBond: StyleBond | undefined
+let loading: Promise<StylesheetBuilder> | undefined
+let builder: StylesheetBuilder | undefined
 const built = new Set<string>()
 let css = ''
 
-const loadCompiler = async (): Promise<TailwindCompiler> => {
-  const tailwindDir = dirname(require.resolve('tailwindcss/package.json'))
-  const baseCss = readFileSync(require.resolve('@molecule/app-ui-tailwind/base.css'), 'utf8')
-  return compile(`@import 'tailwindcss';\n${baseCss}`, {
-    base: tailwindDir,
-    loadStylesheet: async (id: string, base: string) => {
-      const path =
-        id === 'tailwindcss'
-          ? join(tailwindDir, 'index.css')
-          : id.startsWith('./')
-            ? join(base, id)
-            : null
-      if (!path) throw new Error(`framework-conformance: unexpected stylesheet import ${id}`)
-      return { path, base: dirname(path), content: readFileSync(path, 'utf8') }
-    },
-  })
-}
-
 /**
- * Compiles the reference stylesheet once per test file. Await it before the
- * first {@link referenceStyles} (the case runner does).
+ * Compiles or loads the reference stylesheet for the given (or active)
+ * {@link StyleBond}. Await it before the first {@link referenceStyles} (the
+ * case runner does). Switching to a different bond automatically resets the
+ * cached candidate set.
  *
- * @returns Resolves when the compiler is ready.
+ * @param bond - Optional {@link StyleBond} (defaults to {@link getStyleBond}).
+ * @returns Resolves when the stylesheet builder is ready.
  */
-export async function loadReferenceStylesheet(): Promise<void> {
-  compiling ??= loadCompiler()
-  compiler = await compiling
+export async function loadReferenceStylesheet(bond: StyleBond = getStyleBond()): Promise<void> {
+  if (loadedBond !== bond) {
+    loadedBond = bond
+    loading = bond.loadStylesheet()
+    builder = undefined
+    built.clear()
+    css = ''
+  }
+  builder = await loading!
 }
 
 /**
@@ -122,7 +110,7 @@ export function referenceStyles(doc: Document): ReferenceStyles {
 }
 
 const currentCss = (doc: Document): string => {
-  if (!compiler) {
+  if (!builder) {
     throw new Error('framework-conformance: await loadReferenceStylesheet() first')
   }
   let added = false
@@ -134,7 +122,7 @@ const currentCss = (doc: Document): string => {
       }
     }
   }
-  // The first build carries the preflight and theme even before any class is used.
-  if (added || !css) css = unwrapLayers(compiler.build([...built]))
+  // The first build carries the base reset and theme even before any class is used.
+  if (added || !css) css = unwrapLayers(builder([...built]))
   return css
 }

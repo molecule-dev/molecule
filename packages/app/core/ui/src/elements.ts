@@ -1654,6 +1654,17 @@ export interface NativeClassSplit {
    * `{ '': 2 }`; `col-span-full` is every column).
    */
   span?: Readonly<Record<string, number | 'full'>>
+  /**
+   * Resolved native view style properties produced directly by a non-CSS native bond (e.g. a
+   * pure-JS React Native StyleSheet bond with no NativeWind/Tailwind runtime). Merged ahead of
+   * explicit inline `style` props.
+   */
+  viewStyle?: Readonly<Record<string, unknown>>
+  /**
+   * Resolved native text style properties produced directly by a non-CSS native bond, applied to
+   * text elements and inherited text runs ahead of explicit inline `style` props.
+   */
+  textStyle?: Readonly<Record<string, unknown>>
 }
 
 /**

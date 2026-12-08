@@ -3,6 +3,7 @@
 '@molecule/app-ui-tailwind': minor
 '@molecule/app-ui-tailwind-glass': patch
 '@molecule/app-ui-nativewind': patch
+'@molecule/app-ui-react-native': minor
 '@molecule/app-icons': patch
 ---
 
@@ -33,3 +34,5 @@ A grid track may be the least and the most it can take (`{ min: 0, max: { fr: 1 
 `classCallSource` reads a gradient with its type written out (`[image:…]`), a class written to win by a `!` after it or before it, a full share of a grid's free room (`auto-rows-fr`), a word wrap by its CSS property (`[overflow-wrap:anywhere]`), and a spelling of a spelling (`-rotate-[60deg]`), each as the call for the way the class map writes it, when the app's build says the two are one rule.
 `classesUsedIn` reads a condition's width of the app's own as that width, never as a step of the theme's scale.
 The class map gains `enter` and `exit` for an element coming into or going out of view (`cm.enter({ opacity: 0, side: 'bottom' })`), with every side's slide in `theme.css` and phrase reading for the animation and its edge parts.
+`@molecule/app-ui` exports `createEchoClassMap` for testing components against the ClassMap interface without mocking individual methods, and `NativeClassSplit` accepts `viewStyle` and `textStyle` objects applied by `@molecule/app-ui-react-native` so native bonds work without Tailwind or NativeWind.
+`classesUsedIn` marks opaque condition widths (`cm.when({ from: { px: width } })`) as unseen instead of falling back to named breakpoints, and unions conditional branches (`a ? c1 : c2`).

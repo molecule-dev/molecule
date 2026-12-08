@@ -477,6 +477,21 @@ describe('a value the file does not write out', () => {
         fix: "Write the condition in the call, for example cm.when({ on: 'hover' }).bgColor(…).",
       },
     ])
+    // A custom pixel breakpoint or CSS-variable colour whose value is unknown at build time is
+    // reported as unseen instead of silently falling back to the theme's scale steps.
+    const dynamicWidth = read('b.ts', `${SETUP}cm.when({ from: { px: width } }).textSize('6xl')\n`)
+    expect(dynamicWidth.classes).toEqual([])
+    expect(dynamicWidth.unseen).toHaveLength(1)
+    const dynamicVar = read('c.ts', `${SETUP}cm.bgColor({ var: token })\n`)
+    expect(dynamicVar.classes).toEqual([])
+    expect(dynamicVar.unseen).toHaveLength(1)
+    // Two condition branches in a ternary produce the union of both branches, not their intersection.
+    const branched = read(
+      'd.ts',
+      `${SETUP}cm.when(narrow ? { on: 'hover' } : { from: 'md' }).textColor('primary')\n`,
+    )
+    same(branched.classes, ['hover:text-primary', 'md:text-primary'])
+    expect(branched.unseen).toEqual([])
   })
 
   it("gives the classes of an element's edge written in the call, and reports one held in a variable with the call that shows how it is written", () => {
