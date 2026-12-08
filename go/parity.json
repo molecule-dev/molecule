@@ -13777,7 +13777,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -13794,6 +13794,18 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-tag"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tags_test.go",
+          "case": "TestPostgreSQLTagsHTTP",
+          "receipt": "go/evidence/local-live-tag-contract-4037e95831.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tags_test.go",
+          "case": "TestSQLiteTagsHTTP",
+          "receipt": "go/evidence/local-live-tag-contract-4037e95831.json"
         }
       ],
       "implementation": [
