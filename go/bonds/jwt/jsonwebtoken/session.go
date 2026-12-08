@@ -26,8 +26,12 @@ func (p *SessionProvider) Sign(claims jwt.Claims) (string, error) {
 	if claims.UserID == "" || claims.DeviceID == "" || claims.IssuedAt.IsZero() || !claims.ExpiresAt.After(claims.IssuedAt) {
 		return "", ErrClaims
 	}
-	signed, err := p.provider.Sign(jwt.Payload{"userId": claims.UserID, "deviceId": claims.DeviceID,
-		"iat": claims.IssuedAt.Unix(), "exp": claims.ExpiresAt.Unix()})
+	payload := jwt.Payload{"userId": claims.UserID, "deviceId": claims.DeviceID, "iat": claims.IssuedAt.Unix(), "exp": claims.ExpiresAt.Unix()}
+	if authorization := claims.Authorization; authorization != nil {
+		payload["isAdmin"], payload["role"] = authorization.IsAdmin, authorization.Role
+		payload["roles"], payload["permissions"] = authorization.Roles, authorization.Permissions
+	}
+	signed, err := p.provider.Sign(payload)
 	if err != nil {
 		return "", err
 	}
@@ -55,5 +59,6 @@ func (p *SessionProvider) Verify(token string, now time.Time) (jwt.Claims, error
 	if userID == "" || deviceID == "" || issued == nil || issuedErr != nil || expiration == nil || expirationErr != nil {
 		return jwt.Claims{}, ErrClaims
 	}
-	return jwt.Claims{UserID: userID, DeviceID: deviceID, IssuedAt: issued.Time, ExpiresAt: expiration.Time}, nil
+	return jwt.Claims{UserID: userID, DeviceID: deviceID, IssuedAt: issued.Time, ExpiresAt: expiration.Time,
+		Authorization: jwt.AuthorizationFromVerifiedPayload(decoded.Payload)}, nil
 }

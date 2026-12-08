@@ -43,7 +43,8 @@ func (s sessions) requireWithError(next authenticatedHandler, reject func(http.R
 			return
 		}
 		w.Header().Set("Cache-Control", "no-store")
-		if r.URL.Path != "/users/logout" && r.URL.Path != "/api/users/logout" &&
+		// Application-signed authorization expires with the presented token.
+		if session.Authorization == nil && r.URL.Path != "/users/logout" && r.URL.Path != "/api/users/logout" &&
 			s.clock().Sub(session.IssuedAt) >= 30*time.Minute {
 			if token, err := s.issue(w, session.UserID, session.DeviceID); err == nil && session.headerToken != "" {
 				session.headerToken = token

@@ -9,12 +9,17 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 const table = "room_types"
+
+const PermissionAction = "manage"
+const PermissionResource = "roomType"
+const AdminPermission = PermissionResource + ":" + PermissionAction
 
 var (
 	ErrForbidden = errors.New("room type: permission required")
@@ -91,7 +96,13 @@ func New(store database.DataStore, access permissions.Provider, clock func() tim
 type Editor struct{ catalog *Catalog }
 
 func (c *Catalog) Editor(ctx context.Context, userID string) (*Editor, error) {
-	if !permissions.UserAllowed(ctx, c.access, userID, "manage", "roomType") {
+	return c.SessionEditor(ctx, jwt.Claims{UserID: userID})
+}
+
+// SessionEditor accepts verified application session claims or the configured permissions provider.
+func (c *Catalog) SessionEditor(ctx context.Context, session jwt.Claims) (*Editor, error) {
+	if session.UserID == "" || !session.Authorization.AllowsAdministration(AdminPermission) &&
+		!permissions.UserAllowed(ctx, c.access, session.UserID, PermissionAction, PermissionResource) {
 		return nil, ErrForbidden
 	}
 	return &Editor{catalog: c}, nil
@@ -105,7 +116,7 @@ func (c *Catalog) Read(ctx context.Context, id string) (RoomType, error) {
 	if row == nil && err == nil {
 		err = ErrNotFound
 	}
-	return fromRow(row), err
+	return FromRow(row), err
 }
 
 func (c *Catalog) List(ctx context.Context, query Query) (Page, error) {
@@ -138,7 +149,7 @@ func (c *Catalog) List(ctx context.Context, query Query) (Page, error) {
 		return Page{}, err
 	}
 	for _, row := range rows {
-		page.Data = append(page.Data, fromRow(row))
+		page.Data = append(page.Data, FromRow(row))
 	}
 	return page, nil
 }
@@ -147,17 +158,14 @@ func (e *Editor) Create(ctx context.Context, input Create) (RoomType, error) {
 	if e == nil || e.catalog == nil {
 		return RoomType{}, ErrForbidden
 	}
-	if !validText(&input.PropertyID) || !validText(input.Name.Value) || !validText(input.Currency.Value) {
-		return RoomType{}, ErrFields
-	}
-	values, err := input.Input.record(true)
+	values, err := prepareCreate(input)
 	if err != nil {
 		return RoomType{}, err
 	}
 	now := e.catalog.clock().UTC()
 	values["id"], values["propertyId"], values["createdAt"], values["updatedAt"] = uuid.New(), input.PropertyID, now, now
 	row, err := e.catalog.store.Create(ctx, table, values)
-	return fromRow(row.Data), err
+	return FromRow(row.Data), err
 }
 
 func (e *Editor) Update(ctx context.Context, id string, input Input) (RoomType, error) {
@@ -176,7 +184,7 @@ func (e *Editor) Update(ctx context.Context, id string, input Input) (RoomType, 
 	if err == nil && row.Data == nil {
 		err = ErrNotFound
 	}
-	return fromRow(row.Data), err
+	return FromRow(row.Data), err
 }
 
 func (e *Editor) Delete(ctx context.Context, id string) error {
@@ -195,6 +203,19 @@ func (e *Editor) Delete(ctx context.Context, id string) error {
 
 func validText(value *string) bool {
 	return value != nil && *value != "" && !strings.ContainsRune(*value, 0)
+}
+
+// ValidateCreateInput reports the first invalid field in a room type payload.
+func ValidateCreateInput(input Create) error {
+	_, err := prepareCreate(input)
+	return err
+}
+
+func prepareCreate(input Create) (database.Record, error) {
+	if !validText(&input.PropertyID) {
+		return nil, ErrFields
+	}
+	return input.Input.record(true)
 }
 
 func (input Input) record(create bool) (database.Record, error) {
@@ -232,9 +253,12 @@ func (input Input) record(create bool) (database.Record, error) {
 	}
 	if input.Active.Set {
 		if input.Active.Value == nil {
-			return nil, ErrFields
+			if !create {
+				return nil, ErrFields
+			}
+		} else {
+			values["active"] = *input.Active.Value
 		}
-		values["active"] = *input.Active.Value
 	}
 	for _, field := range []struct {
 		name  string
@@ -262,7 +286,8 @@ func (input Input) record(create bool) (database.Record, error) {
 	return values, nil
 }
 
-func fromRow(row database.Record) RoomType {
+// FromRow converts a data store record into a public room type.
+func FromRow(row database.Record) RoomType {
 	text := func(key string) string { value, _ := row[key].(string); return value }
 	number := func(key string) int64 {
 		switch value := row[key].(type) {
@@ -276,15 +301,18 @@ func fromRow(row database.Record) RoomType {
 			return 0
 		}
 	}
-	metadata, _ := resourcewire.DecodeJSON[*map[string]any](row["metadata"])
 	return RoomType{ID: resourcewire.ID(row["id"]), PropertyID: text("propertyId"), Name: text("name"), Description: text("description"),
 		Capacity: number("capacity"), BaseRateCents: number("baseRateCents"), Currency: text("currency"), TotalUnits: number("totalUnits"),
-		Amenities: stringList(row["amenities"]), Photos: stringList(row["photos"]), Active: resourcewire.Bool(row["active"]),
-		Metadata: metadata, CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
+		Amenities: ParseStringArray(row["amenities"]), Photos: ParseStringArray(row["photos"]), Active: resourcewire.Bool(row["active"]),
+		Metadata: ParseMetadata(row["metadata"]), CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
 }
 
-func stringList(value any) []string {
-	items, _ := resourcewire.DecodeJSON[[]any](value)
+// ParseStringArray returns the string elements of an encoded array.
+func ParseStringArray(value any) []string {
+	items, err := resourcewire.DecodeJSON[[]any](value)
+	if err != nil {
+		return []string{}
+	}
 	result := make([]string, 0, len(items))
 	for _, item := range items {
 		if text, ok := item.(string); ok {
@@ -292,4 +320,13 @@ func stringList(value any) []string {
 		}
 	}
 	return result
+}
+
+// ParseMetadata reads an encoded object and preserves an explicitly empty object.
+func ParseMetadata(value any) *map[string]any {
+	metadata, err := resourcewire.DecodeJSON[*map[string]any](value)
+	if err != nil {
+		return nil
+	}
+	return metadata
 }

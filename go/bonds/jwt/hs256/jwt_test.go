@@ -41,4 +41,15 @@ func TestJWTContract(t *testing.T) {
 	if _, err = provider.Verify(signed, now.Add(-time.Second)); err == nil {
 		t.Fatal("future token accepted")
 	}
+	applicationToken, err := provider.ClaimsProvider().Sign(jwt.Payload{
+		"userId": session.UserID, "deviceId": session.DeviceID, "iat": session.IssuedAt.Unix(), "exp": session.ExpiresAt.Unix(),
+		"isAdmin": "true", "role": 9, "permissions": []any{"roomType:manage", 42},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	applicationClaims, err := provider.Verify(applicationToken, now)
+	if err != nil || !applicationClaims.Authorization.AllowsAdministration("roomType:manage") || applicationClaims.Authorization.AllowsAdministration("go-other:manage") {
+		t.Fatal("application session privileges were lost or interpreted beyond their signed scope")
+	}
 }

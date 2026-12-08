@@ -28,7 +28,7 @@ var roomTypeSchema = []string{
 func (h handlers) mountRoomTypes(r chi.Router) {
 	require := func(next func(http.ResponseWriter, *http.Request, *roomtype.Editor)) http.HandlerFunc {
 		return h.auth.requireWithError(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-			editor, err := h.roomTypes.Editor(r.Context(), viewer.UserID)
+			editor, err := h.roomTypes.SessionEditor(r.Context(), viewer.Claims)
 			if err != nil {
 				roomTypeResponse(w, 0, nil, err, "", "")
 				return
@@ -49,7 +49,11 @@ func (h handlers) listRoomTypes(w http.ResponseWriter, r *http.Request) {
 	params := r.URL.Query()
 	page, _ := decimalPrefix(params.Get("page"))
 	limit, _ := decimalPrefix(params.Get("limit"))
-	query := roomtype.Query{PropertyID: params.Get("propertyId"), ActiveOnly: params.Has("activeOnly") && params.Get("activeOnly") != "false", Page: page, Limit: limit}
+	var propertyID string
+	if len(params["propertyId"]) == 1 {
+		propertyID = params.Get("propertyId")
+	}
+	query := roomtype.Query{PropertyID: propertyID, ActiveOnly: len(params["activeOnly"]) == 1 && params.Get("activeOnly") != "false", Page: page, Limit: limit}
 	if capacity, valid := decimalPrefix(params.Get("minCapacity")); valid {
 		query.MinCapacity = &capacity
 	}
@@ -64,16 +68,20 @@ func (h handlers) readRoomType(w http.ResponseWriter, r *http.Request) {
 
 func (h handlers) createRoomType(w http.ResponseWriter, r *http.Request, editor *roomtype.Editor) {
 	var input roomtype.Create
-	if !parseRoomType(w, r, &input) {
+	const invalid = "Invalid room-type payload"
+	if !parseRoomType(w, r, &input, invalid) {
 		return
 	}
 	result, err := editor.Create(r.Context(), input)
+	if roomTypeValidation(w, err, invalid) {
+		return
+	}
 	roomTypeResponse(w, http.StatusCreated, result, err, "createFailed", "Failed to create room type")
 }
 
 func (h handlers) updateRoomType(w http.ResponseWriter, r *http.Request, editor *roomtype.Editor) {
 	var input roomtype.Input
-	if !parseRoomType(w, r, &input) {
+	if !parseRoomType(w, r, &input, "") {
 		return
 	}
 	result, err := editor.Update(r.Context(), chi.URLParam(r, "id"), input)
@@ -85,7 +93,7 @@ func (h handlers) deleteRoomType(w http.ResponseWriter, r *http.Request, editor 
 	roomTypeResponse(w, http.StatusNoContent, nil, err, "deleteFailed", "Failed to delete room type")
 }
 
-func parseRoomType(w http.ResponseWriter, r *http.Request, input any) bool {
+func parseRoomType(w http.ResponseWriter, r *http.Request, input any, fallback string) bool {
 	var raw json.RawMessage
 	if !httpmiddleware.ParseJSON(r, w, &raw) {
 		return false
@@ -103,13 +111,16 @@ func parseRoomType(w http.ResponseWriter, r *http.Request, input any) bool {
 				failure = roomtype.ErrUnits
 			}
 		}
-		roomTypeResponse(w, 0, nil, failure, "", "")
+		roomTypeValidation(w, failure, fallback)
 		return false
 	}
 	return true
 }
 
 func roomTypeResponse(w http.ResponseWriter, status int, value any, err error, key, message string) {
+	if roomTypeValidation(w, err, "") {
+		return
+	}
 	switch {
 	case err == nil && status == http.StatusNoContent:
 		w.WriteHeader(status)
@@ -119,15 +130,28 @@ func roomTypeResponse(w http.ResponseWriter, status int, value any, err error, k
 		httpmiddleware.WriteError(w, http.StatusForbidden, "roomType.error.forbidden", "Admin access required to manage room types")
 	case errors.Is(err, roomtype.ErrNotFound):
 		httpmiddleware.WriteError(w, http.StatusNotFound, "roomType.error.notFound", "Room type not found")
-	case errors.Is(err, roomtype.ErrFields):
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "roomType.error.fieldsRequired", "Invalid room-type payload")
-	case errors.Is(err, roomtype.ErrCapacity):
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "roomType.error.invalidCapacity", "capacity must be a positive number")
-	case errors.Is(err, roomtype.ErrRate):
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "roomType.error.invalidRate", "baseRateCents must be a non-negative number")
-	case errors.Is(err, roomtype.ErrUnits):
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "roomType.error.invalidTotalUnits", "totalUnits must be a non-negative number")
 	default:
 		httpmiddleware.WriteError(w, http.StatusInternalServerError, "roomType.error."+key, message)
 	}
+}
+
+func roomTypeValidation(w http.ResponseWriter, err error, fallback string) bool {
+	var key, message string
+	switch {
+	case errors.Is(err, roomtype.ErrFields):
+		key, message = "fieldsRequired", "Invalid room-type payload"
+	case errors.Is(err, roomtype.ErrCapacity):
+		key, message = "invalidCapacity", "capacity must be a positive number"
+	case errors.Is(err, roomtype.ErrRate):
+		key, message = "invalidRate", "baseRateCents must be a non-negative number"
+	case errors.Is(err, roomtype.ErrUnits):
+		key, message = "invalidTotalUnits", "totalUnits must be a non-negative number"
+	default:
+		return false
+	}
+	if fallback != "" {
+		message = fallback
+	}
+	httpmiddleware.WriteError(w, http.StatusBadRequest, "roomType.error."+key, message)
+	return true
 }

@@ -3,6 +3,7 @@ package jwt
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -16,10 +17,48 @@ const ClaimsCategory = "jwt:claims"
 
 // Claims holds device-bound identity and standard JWT times.
 type Claims struct {
-	UserID    string
-	DeviceID  string
-	IssuedAt  time.Time
-	ExpiresAt time.Time
+	UserID        string
+	DeviceID      string
+	IssuedAt      time.Time
+	ExpiresAt     time.Time
+	Authorization *AuthorizationClaims
+}
+
+// AuthorizationClaims carries optional application-signed roles and permissions.
+type AuthorizationClaims struct {
+	IsAdmin     bool     `json:"isAdmin,omitempty"`
+	Role        string   `json:"role,omitempty"`
+	Roles       []string `json:"roles,omitempty"`
+	Permissions []string `json:"permissions,omitempty"`
+}
+
+func (c *AuthorizationClaims) AllowsAdministration(permission string) bool {
+	return c != nil && (c.IsAdmin || c.Role == "admin" || slices.Contains(c.Roles, "admin") ||
+		slices.Contains(c.Permissions, "admin") || permission != "" && slices.Contains(c.Permissions, permission))
+}
+
+// AuthorizationFromVerifiedPayload extracts application authorization after token verification.
+func AuthorizationFromVerifiedPayload(payload Payload) *AuthorizationClaims {
+	var authorization AuthorizationClaims
+	authorization.IsAdmin, _ = payload["isAdmin"].(bool)
+	authorization.Role, _ = payload["role"].(string)
+	authorization.Roles = claimStrings(payload["roles"])
+	authorization.Permissions = claimStrings(payload["permissions"])
+	if authorization.IsAdmin || authorization.Role != "" || len(authorization.Roles) != 0 || len(authorization.Permissions) != 0 {
+		return &authorization
+	}
+	return nil
+}
+
+func claimStrings(value any) []string {
+	items, _ := value.([]any)
+	var result []string
+	for _, item := range items {
+		if text, ok := item.(string); ok {
+			result = append(result, text)
+		}
+	}
+	return result
 }
 
 // Provider signs and validates Molecule device sessions.

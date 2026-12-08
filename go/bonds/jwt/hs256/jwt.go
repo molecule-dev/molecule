@@ -41,6 +41,7 @@ func (p *Provider) ClaimsProvider() jwt.ClaimsProvider { return p.claims }
 type wireClaims struct {
 	UserID   string `json:"userId"`
 	DeviceID string `json:"deviceId"`
+	*jwt.AuthorizationClaims
 	library.RegisteredClaims
 }
 
@@ -50,12 +51,19 @@ func (p *Provider) Sign(claims jwt.Claims) (string, error) {
 		return "", errors.New("jwt: complete device-bound claims and a valid lifespan are required")
 	}
 	wire := wireClaims{
-		UserID: claims.UserID, DeviceID: claims.DeviceID,
+		UserID: claims.UserID, DeviceID: claims.DeviceID, AuthorizationClaims: claims.Authorization,
 		RegisteredClaims: library.RegisteredClaims{
 			IssuedAt: library.NewNumericDate(claims.IssuedAt), ExpiresAt: library.NewNumericDate(claims.ExpiresAt),
 		},
 	}
-	return library.NewWithClaims(library.SigningMethodHS256, wire).SignedString(p.key)
+	signed, err := library.NewWithClaims(library.SigningMethodHS256, wire).SignedString(p.key)
+	if err != nil {
+		return "", err
+	}
+	if len(signed) > 4096 {
+		return "", errors.New("jwt: session token exceeds the size limit")
+	}
+	return signed, nil
 }
 
 // Verify rejects malformed, expired, wrong-algorithm and incorrectly signed credentials.
@@ -63,13 +71,21 @@ func (p *Provider) Verify(token string, now time.Time) (jwt.Claims, error) {
 	if token == "" || len(token) > 4096 {
 		return jwt.Claims{}, errors.New("jwt: invalid token")
 	}
-	wire := wireClaims{}
-	parsed, err := library.ParseWithClaims(token, &wire, func(_ *library.Token) (any, error) {
+	wire := library.MapClaims{}
+	parsed, err := library.ParseWithClaims(token, wire, func(_ *library.Token) (any, error) {
 		return p.key, nil
-	}, library.WithValidMethods([]string{"HS256"}), library.WithExpirationRequired(), library.WithIssuedAt(),
+	}, library.WithValidMethods([]string{"HS256"}), library.WithExpirationRequired(), library.WithIssuedAt(), library.WithJSONNumber(),
 		library.WithTimeFunc(func() time.Time { return now }))
-	if err != nil || !parsed.Valid || wire.UserID == "" || wire.DeviceID == "" || wire.IssuedAt == nil {
+	if err != nil || !parsed.Valid {
 		return jwt.Claims{}, errors.New("jwt: invalid token")
 	}
-	return jwt.Claims{UserID: wire.UserID, DeviceID: wire.DeviceID, IssuedAt: wire.IssuedAt.Time, ExpiresAt: wire.ExpiresAt.Time}, nil
+	userID, _ := wire["userId"].(string)
+	deviceID, _ := wire["deviceId"].(string)
+	issued, issuedErr := wire.GetIssuedAt()
+	expires, expiresErr := wire.GetExpirationTime()
+	if userID == "" || deviceID == "" || issuedErr != nil || expiresErr != nil || issued == nil || expires == nil {
+		return jwt.Claims{}, errors.New("jwt: invalid token")
+	}
+	return jwt.Claims{UserID: userID, DeviceID: deviceID, IssuedAt: issued.Time, ExpiresAt: expires.Time,
+		Authorization: jwt.AuthorizationFromVerifiedPayload(wire)}, nil
 }

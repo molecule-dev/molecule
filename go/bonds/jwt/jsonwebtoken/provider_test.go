@@ -115,12 +115,14 @@ func TestJSONWebTokenLifetimeAndDeviceSession(t *testing.T) {
 		t.Fatal("expired token was accepted by the verification-only provider")
 	}
 	sessions := provider.Sessions()
-	claims := jwt.Claims{UserID: "go-identity", DeviceID: "go-device", IssuedAt: now, ExpiresAt: now.Add(time.Minute)}
+	claims := jwt.Claims{UserID: "go-identity", DeviceID: "go-device", IssuedAt: now, ExpiresAt: now.Add(time.Minute),
+		Authorization: &jwt.AuthorizationClaims{Permissions: []string{"roomType:manage"}}}
 	credential, err := sessions.Sign(claims)
 	if err != nil {
 		t.Fatal("device-bound session signer rejected valid claims")
 	}
-	if got, err := sessions.Verify(credential, now); err != nil || got.UserID != claims.UserID || got.DeviceID != claims.DeviceID || !got.ExpiresAt.Equal(claims.ExpiresAt) {
+	if got, err := sessions.Verify(credential, now); err != nil || got.UserID != claims.UserID || got.DeviceID != claims.DeviceID || !got.ExpiresAt.Equal(claims.ExpiresAt) ||
+		!got.Authorization.AllowsAdministration("roomType:manage") || got.Authorization.AllowsAdministration("go-other:manage") {
 		t.Fatal("session verifier lost the device-bound identity or lifespan")
 	}
 	if _, err := sessions.Verify(raw, now.Add(20*time.Second)); !errors.Is(err, jsonwebtoken.ErrClaims) {
