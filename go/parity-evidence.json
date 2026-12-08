@@ -9248,5 +9248,52 @@
         "receipt": "go/evidence/local-live-ffmpeg-2c491fd319.json"
       }
     ]
+  },
+  "@molecule/api-pdf": {
+    "status": "verified",
+    "implementation": [
+      "go/core/pdf/pdf.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
+        "case": "TestNativePDFContract"
+      }
+    ]
+  },
+  "@molecule/api-pdf-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/pdf/molecule/molecule.go",
+      "go/internal/pdfinfo/info.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/pdf/molecule/molecule_test.go",
+        "case": "TestHostedPDFWireContractAndRefusals"
+      }
+    ]
+  },
+  "@molecule/api-pdf-pdfkit": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/pdf/pdfkit/render.go",
+      "go/bonds/pdf/pdfkit/edit.go",
+      "go/internal/pdfinfo/info.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
+        "case": "TestNativePDFContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
+        "case": "TestNativePDFPopplerLive"
+      }
+    ]
   }
 }

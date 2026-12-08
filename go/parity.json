@@ -8556,9 +8556,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
+          "case": "TestNativePDFContract"
+        }
+      ],
+      "implementation": [
+        "go/core/pdf/pdf.go"
+      ]
     },
     "@molecule/api-pdf-molecule": {
       "group": "bonds",
@@ -8568,9 +8576,18 @@
         "@molecule/api-pdf",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/pdf/molecule/molecule_test.go",
+          "case": "TestHostedPDFWireContractAndRefusals"
+        }
+      ],
+      "implementation": [
+        "go/bonds/pdf/molecule/molecule.go",
+        "go/internal/pdfinfo/info.go"
+      ]
     },
     "@molecule/api-pdf-pdfkit": {
       "group": "bonds",
@@ -8579,9 +8596,24 @@
       "dependencies": [
         "@molecule/api-pdf"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
+          "case": "TestNativePDFContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
+          "case": "TestNativePDFPopplerLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/pdf/pdfkit/render.go",
+        "go/bonds/pdf/pdfkit/edit.go",
+        "go/internal/pdfinfo/info.go"
+      ]
     },
     "@molecule/api-pdf-puppeteer": {
       "group": "bonds",
