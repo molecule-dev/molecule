@@ -24,11 +24,17 @@ type Config struct {
 	Client        httpclient.Client
 }
 
+func (Config) String() string     { return "Stripe payment configuration" }
+func (c Config) GoString() string { return c.String() }
+
 // Provider implements the Stripe payment operations.
 type Provider struct {
 	http         httpclient.Client
 	key, webhook string
 }
+
+func (*Provider) String() string     { return "Stripe payment provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 var (
 	_ payments.SubscriptionProvider = (*Provider)(nil)

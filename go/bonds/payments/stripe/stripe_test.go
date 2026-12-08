@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -20,6 +21,20 @@ import (
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/payments"
 )
+
+func TestStripeRedactsCredentialsWhenFormatted(t *testing.T) {
+	configuration := Config{APIKey: "go-private-api-fixture", WebhookSecret: "go-private-webhook-fixture"}
+	provider, err := New(configuration)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, value := range []any{configuration, provider} {
+		formatted := fmt.Sprintf("%v %+v %#v", value, value, value)
+		if strings.Contains(formatted, "go-private-") {
+			t.Fatal("formatting a Stripe configuration or provider exposed credential material")
+		}
+	}
+}
 
 func TestStripeProtocol(t *testing.T) {
 	const serviceKey = "go-fixture-payment-key"

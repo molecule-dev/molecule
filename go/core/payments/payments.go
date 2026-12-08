@@ -47,6 +47,34 @@ type Subscription struct {
 	CanceledAt         *int64             `json:"canceledAt,omitempty"`
 }
 
+// NormalizedSubscription represents the optional application-level verifier result.
+type NormalizedSubscription struct {
+	Subscription
+	RawData json.RawMessage `json:"rawData"`
+}
+
+// NormalizedPurchase describes a one-time purchase observed by an application verifier.
+type NormalizedPurchase struct {
+	Provider     string          `json:"provider"`
+	PurchaseID   string          `json:"purchaseId"`
+	ProductID    string          `json:"productId"`
+	Valid        bool            `json:"isValid"`
+	PurchaseDate int64           `json:"purchaseDate"`
+	RawData      json.RawMessage `json:"rawData"`
+}
+
+// AppSubscriptionVerifier is an optional two-argument app service.
+// Deprecated: Bonded payment providers use Verifier with a single Proof value.
+type AppSubscriptionVerifier interface {
+	VerifySubscription(ctx context.Context, productID, token string) (*NormalizedSubscription, error)
+}
+
+// AppPurchaseVerifier is an optional app service for one-time purchases.
+// Deprecated: Bonded payment providers use Verifier with a single Proof value.
+type AppPurchaseVerifier interface {
+	VerifyPurchase(ctx context.Context, productID, token string) (*NormalizedPurchase, error)
+}
+
 // Checkout requests a hosted purchase flow.
 type Checkout struct {
 	PriceID                 string
