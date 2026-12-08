@@ -1,5 +1,5 @@
 use chrono::{DateTime, SecondsFormat, Utc};
-use molecule_api::database::{Database, DatabaseError, Parameter, QueryResult, Transaction};
+use molecule_api::database::{Database, DatabaseError, Field, Parameter, QueryResult, Transaction};
 use uuid::{Uuid, fmt::Hyphenated};
 
 /// Native UUID and timestamp columns for applications initialized by TypeScript on PostgreSQL.
@@ -20,9 +20,7 @@ impl AccountColumns {
     }
 
     pub(crate) fn from_id_projection(result: &QueryResult) -> Self {
-        // PostgreSQL's built-in UUID type OID. SQLite reports no OID for this column.
-        const POSTGRES_UUID: u32 = 2950;
-        if result.fields.first().and_then(|field| field.data_type_id) == Some(POSTGRES_UUID) {
+        if result.fields.first().is_some_and(Field::is_postgres_uuid) {
             Self::PostgresNative
         } else {
             Self::Text

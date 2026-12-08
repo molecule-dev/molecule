@@ -70,6 +70,14 @@ pub struct Field {
     pub data_type_id: Option<u32>,
 }
 
+impl Field {
+    /// PostgreSQL's built-in UUID type identifier, also exposed for nullable results.
+    pub fn is_postgres_uuid(&self) -> bool {
+        const POSTGRES_UUID: u32 = 2950;
+        self.data_type_id == Some(POSTGRES_UUID)
+    }
+}
+
 /// The normalized result of a database query.
 #[derive(Debug, Default)]
 pub struct QueryResult {

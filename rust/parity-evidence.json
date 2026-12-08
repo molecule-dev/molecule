@@ -2079,13 +2079,23 @@
         "case": "billing_authentication_can_use_trusted_application_identity_and_public_secret_metadata",
         "mode": "contract",
         "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+      },
+      {
+        "case": "billing_preserves_provider_outcomes_and_public_catalogue_shapes",
+        "mode": "contract",
+        "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+      },
+      {
+        "case": "postgres_billing_status_reads_existing_typescript_users_with_native_uuid_keys",
+        "mode": "local-live",
+        "path": "rust/crates/billing-routes/tests/billing_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/billing-routes/src/lib.rs",
       "rust/crates/billing-routes/src/tiers.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-bond": {
     "checks": [

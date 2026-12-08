@@ -4,9 +4,11 @@ use std::collections::BTreeMap;
 use std::fmt::{self, Write};
 use std::num::NonZeroU32;
 use std::sync::Arc;
+use uuid::Uuid;
 
 use crate::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, QueryResult, Row, SqlDialect, Transaction,
+    Cell, Database, DatabaseError, ErrorKind, Field, Parameter, QueryResult, Row, SqlDialect,
+    Transaction,
 };
 
 mod mysql;
@@ -203,6 +205,39 @@ impl<'a> DataStore<'a> {
                 column: Identifier("id".to_owned()),
                 comparison: Comparison::Equal(id),
             }],
+        )
+        .await
+    }
+
+    /// Read a UUID identifier stored either as PostgreSQL UUID or as portable text.
+    /// Bind the column's actual type so the database can use its primary-key index.
+    pub async fn find_by_uuid_id(
+        &self,
+        table: &Identifier,
+        id: Uuid,
+    ) -> Result<Option<Row>, DatabaseError> {
+        if self.dialect == SqlDialect::Postgres {
+            let qualified = table.sql(self.dialect);
+            let query = Query::new(
+                self.dialect,
+                format!(
+                    "SELECT target.id FROM (SELECT 1) AS one LEFT JOIN {qualified} AS target ON FALSE"
+                ),
+            );
+            if query
+                .execute(&self.access)
+                .await?
+                .fields
+                .first()
+                .is_some_and(Field::is_postgres_uuid)
+            {
+                return self.find_by_id(table, Parameter::Uuid(id)).await;
+            }
+        }
+        let mut text = [0; uuid::fmt::Hyphenated::LENGTH];
+        self.find_by_id(
+            table,
+            Parameter::Text(id.hyphenated().encode_lower(&mut text)),
         )
         .await
     }

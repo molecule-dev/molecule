@@ -20,6 +20,7 @@ molecule-api-payment-resource = { path = "../payment-resource", version = "=0.1.
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 tokio.workspace = true
 tower.workspace = true
+url.workspace = true
 
 [lints]
 workspace = true

@@ -15,7 +15,7 @@ use axum::{Extension, Json, Router};
 use chrono::{DateTime, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::data_store::{DataStore, Identifier};
-use molecule_api::database::{Cell, DATABASE, Parameter};
+use molecule_api::database::{Cell, DATABASE};
 use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::payments::{
     AppOrigin, Capabilities, PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, PlanPeriod,
@@ -508,10 +508,9 @@ async fn read_plan(bonds: &Registry, user: Uuid) -> Result<Option<String>, Failu
         return Ok(None);
     };
     let users = Identifier::new("users").expect("fixed SQL identifier");
-    let user = user.to_string();
     // Older Rust databases may omit the optional billing columns.
     let row = DataStore::new(database)
-        .find_by_id(&users, Parameter::Text(&user))
+        .find_by_uuid_id(&users, user)
         .await
         .map_err(|_| Failure::status_unavailable())?;
     let Some(row) = row else {

@@ -12,6 +12,7 @@ use molecule_api::database::{DATABASE, Database, Parameter};
 use molecule_api::payments::{
     AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal, PAYMENTS,
     PLANS, PaymentError, PaymentProvider, PlanService, PortalSession, SubscriptionChange,
+    UpdatedSubscription,
 };
 use molecule_api::secrets::{ConfigNotConfigured, Definitions};
 use molecule_api_auth::{Auth, AuthConfig, AuthenticationError};
@@ -314,6 +315,247 @@ async fn billing_routes_postgresql_match_pricing_status_and_payment_contracts() 
             .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture")),
     );
     billing_contract(database, true).await;
+}
+
+#[tokio::test]
+async fn billing_preserves_provider_outcomes_and_public_catalogue_shapes() {
+    #[derive(Clone, Copy)]
+    enum Reply {
+        Updated,
+        Empty,
+        Failure,
+    }
+
+    #[async_trait]
+    impl BillingCheckout for Reply {
+        async fn checkout(&self, _: Uuid, _: &str) -> Result<SubscriptionChange, PaymentError> {
+            match self {
+                Self::Updated => Ok(SubscriptionChange::Updated {
+                    subscription: Some(UpdatedSubscription {
+                        expires_at: Some("2099-01-01T00:00:00.000Z".into()),
+                        auto_renews: Some(true),
+                    }),
+                }),
+                Self::Empty => Ok(SubscriptionChange::Unchanged),
+                Self::Failure => Err(PaymentError::RecordsUnavailable),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl BillingCancellation for Reply {
+        async fn cancel(&self, _: Uuid) -> Result<bool, PaymentError> {
+            match self {
+                Self::Updated => Ok(true),
+                Self::Empty => Ok(false),
+                Self::Failure => Err(PaymentError::RecordsUnavailable),
+            }
+        }
+    }
+
+    #[async_trait]
+    impl BillingPortal for Reply {
+        async fn portal(&self, _: Uuid, _: &str) -> Result<Option<PortalSession>, PaymentError> {
+            match self {
+                Self::Updated | Self::Empty => Ok(None),
+                Self::Failure => Err(PaymentError::RecordsUnavailable),
+            }
+        }
+    }
+
+    impl PaymentProvider for Reply {
+        fn provider_name(&self) -> &'static str {
+            "rust-fixture"
+        }
+        fn billing(&self) -> BillingOperations<'_> {
+            BillingOperations {
+                checkout: Some(self),
+                cancellation: Some(self),
+                portal: Some(self),
+            }
+        }
+    }
+
+    struct User(Uuid);
+    #[async_trait]
+    impl UserResolver for User {
+        async fn resolve(&self, _: &Parts) -> Result<Option<Uuid>, AuthenticationError> {
+            Ok(Some(self.0))
+        }
+    }
+
+    struct UnavailableStatus;
+    #[async_trait]
+    impl StatusResolver<serde_json::Map<String, Value>> for UnavailableStatus {
+        async fn status(&self, _: Uuid) -> Result<Option<BillingStatus>, ResolveStatusError> {
+            Err(ResolveStatusError)
+        }
+    }
+
+    let user = Arc::new(User(Uuid::new_v4()));
+    let bonds = Arc::new(Registry::default());
+    bonds.bond_named(PAYMENTS, "stripe", Arc::new(Reply::Failure));
+    bonds.bond_named(PAYMENTS, "rust-selected", Arc::new(Reply::Updated));
+    bonds.bond_named(PAYMENTS, "rust-empty", Arc::new(Reply::Empty));
+    let create = |provider_name| {
+        let mut options = Options::new(tiers(), AppOrigin::new("https://app.example").unwrap());
+        options.provider_name = provider_name;
+        options.resolve_status = Some(Arc::new(UnavailableStatus));
+        options.public_pricing = Some(Arc::new(|| {
+            serde_json::from_value(json!([
+            {"key":"rust-pro","name":"Pro","perSeat":true,"limits":{"seats":5},"prices":[
+                {"period":"month","price":"$10/mo","stripePriceId":"price_rust_monthly"},
+                {"period":"year","price":"$100/yr","stripePriceId":"price_rust_yearly","savings":"2 months free"}
+            ]}
+        ])).unwrap()
+        }));
+        router_with_user_resolver(user.clone(), bonds.clone(), options)
+    };
+    let checkout_body = json!({"priceId":"price_rust_pro"});
+    let active = create(Some("rust-selected".into()));
+    assert_eq!(
+        request(&active, "POST", "/checkout", None, checkout_body.clone()).await,
+        (
+            StatusCode::OK,
+            json!({"updated":true,"subscription":{"expiresAt":"2099-01-01T00:00:00.000Z","autoRenews":true}})
+        )
+    );
+    let (status, pricing) = request(&active, "GET", "/tiers", None, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(pricing["data"][0]["perSeat"], true);
+    assert_eq!(pricing["data"][0]["prices"][1]["savings"], "2 months free");
+    assert_eq!(
+        pricing["data"][0]["prices"][1]["stripePriceId"],
+        "price_rust_yearly"
+    );
+
+    let empty = create(Some("rust-empty".into()));
+    let failed = create(None);
+    for (app, path, body, status, code, message) in [
+        (
+            &empty,
+            "/checkout",
+            checkout_body.clone(),
+            StatusCode::BAD_GATEWAY,
+            "billing.checkoutFailed",
+            "Could not start checkout. Try again later.",
+        ),
+        (
+            &empty,
+            "/cancel",
+            Value::Null,
+            StatusCode::BAD_REQUEST,
+            "billing.cancelFailed",
+            "No active subscription to cancel.",
+        ),
+        (
+            &empty,
+            "/portal",
+            Value::Null,
+            StatusCode::BAD_GATEWAY,
+            "billing.portalFailed",
+            "Could not create customer-portal session. Try again later.",
+        ),
+        (
+            &failed,
+            "/checkout",
+            checkout_body,
+            StatusCode::BAD_GATEWAY,
+            "billing.checkoutFailed",
+            "Could not start checkout. Try again later.",
+        ),
+        (
+            &failed,
+            "/cancel",
+            Value::Null,
+            StatusCode::BAD_GATEWAY,
+            "billing.cancelFailed",
+            "No active subscription to cancel.",
+        ),
+        (
+            &failed,
+            "/portal",
+            Value::Null,
+            StatusCode::BAD_GATEWAY,
+            "billing.portalFailed",
+            "Could not create customer-portal session. Try again later.",
+        ),
+    ] {
+        assert_eq!(
+            request(app, "POST", path, None, body).await,
+            (status, json!({"code":code,"message":message}))
+        );
+    }
+    assert_eq!(
+        request(&failed, "GET", "/status", None, Value::Null).await,
+        (
+            StatusCode::BAD_GATEWAY,
+            json!({"code":"billing.statusFailed","message":"Could not load billing status. Try again later."})
+        )
+    );
+    let unavailable = create(Some("rust-not-configured".into()));
+    let (status, pricing) = request(&unavailable, "GET", "/tiers", None, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        pricing["data"][0]["prices"][1]["stripePriceId"],
+        Value::Null
+    );
+    assert_eq!(pricing["data"][0]["prices"][1]["savings"], "2 months free");
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL database"]
+async fn postgres_billing_status_reads_existing_typescript_users_with_native_uuid_keys() {
+    struct ResolveUser(Uuid);
+
+    #[async_trait]
+    impl UserResolver for ResolveUser {
+        async fn resolve(&self, _: &Parts) -> Result<Option<Uuid>, AuthenticationError> {
+            Ok(Some(self.0))
+        }
+    }
+
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set the PostgreSQL fixture URL");
+    let mut target =
+        url::Url::parse(&url).unwrap_or_else(|_| panic!("the PostgreSQL fixture URL is invalid"));
+    assert!(
+        target.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let admin = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    let name = format!("rust-billing-uuid-{}", Uuid::new_v4());
+    target.set_path(&format!("/{name}"));
+
+    let outcome = tokio::spawn(async move {
+        let database = Arc::new(Postgres::open_for_migrations(target.as_str(), FailureReporter::default()).await.unwrap());
+        database.query(r#"CREATE TABLE users (id UUID PRIMARY KEY, "planKey" TEXT, "planExpiresAt" TIMESTAMPTZ)"#, &[]).await.unwrap();
+        let user = Uuid::new_v4();
+        let bonds = Arc::new(Registry::default());
+        bonds.bond(DATABASE, database.clone());
+        let app = router_with_user_resolver(
+            Arc::new(ResolveUser(user)), bonds,
+            Options::new(tiers(), AppOrigin::new("https://app.example").unwrap()),
+        );
+        let free = json!({"planKey":"free", "category":"free", "name":"Free", "limits":{}, "isFree":true});
+        assert_eq!(request(&app, "GET", "/status", None, Value::Null).await, (StatusCode::OK, free.clone()));
+        database.query(r#"INSERT INTO users (id, "planKey", "planExpiresAt") VALUES ($1, 'rust-pro', '2099-01-01T00:00:00Z')"#, &[Parameter::Uuid(user)]).await.unwrap();
+        assert_eq!(request(&app, "GET", "/status", None, Value::Null).await, (
+            StatusCode::OK, json!({"planKey":"rust-pro", "category":"rust-pro", "name":"Pro", "limits":{"seats":5}, "isFree":false})
+        ));
+        database.query(r#"UPDATE users SET "planExpiresAt" = '2000-01-01T00:00:00Z' WHERE id = $1"#, &[Parameter::Uuid(user)]).await.unwrap();
+        assert_eq!(request(&app, "GET", "/status", None, Value::Null).await, (StatusCode::OK, free));
+        database.close().await;
+    }).await;
+
+    admin
+        .query(&format!("DROP DATABASE IF EXISTS \"{name}\""), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    outcome.unwrap();
 }
 
 async fn billing_contract(database: Arc<dyn Database>, postgres: bool) {
