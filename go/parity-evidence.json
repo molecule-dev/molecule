@@ -12099,5 +12099,21 @@
         "case": "TestFlyAppIdentityAndLocalConfiguration"
       }
     ]
+  },
+  "@molecule/api-code-sandbox-flyio-sprites": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/codesandbox/sprites/sprites.go",
+      "go/bonds/codesandbox/sprites/sandbox.go",
+      "go/bonds/codesandbox/sprites/network.go",
+      "go/core/codesandbox/sandbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/sprites/sprites_test.go",
+        "case": "TestSpritesRESTAndWebSocketProtocol"
+      }
+    ]
   }
 }

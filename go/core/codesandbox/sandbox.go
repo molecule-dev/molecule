@@ -95,6 +95,16 @@ type Sandbox interface {
 	DeleteFile(context.Context, string) error
 }
 
+// RestrictedNetwork is implemented only by sandboxes with provider-enforced
+// outbound rules that can be checked from inside the guest before a credential
+// is delivered. A caller should treat either method returning an error as a
+// failed restriction.
+type RestrictedNetwork interface {
+	Sandbox
+	RestrictNetwork(context.Context, []string) error
+	VerifyNetwork(context.Context, string) error
+}
+
 func SetProvider(registry *bond.Registry, name string, provider Provider) error {
 	if name == "" {
 		return bond.Replace(registry, Category, provider)

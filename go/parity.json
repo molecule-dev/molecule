@@ -3843,9 +3843,20 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/codesandbox/sprites/sprites_test.go",
+          "case": "TestSpritesRESTAndWebSocketProtocol"
+        }
+      ],
+      "implementation": [
+        "go/bonds/codesandbox/sprites/sprites.go",
+        "go/bonds/codesandbox/sprites/sandbox.go",
+        "go/bonds/codesandbox/sprites/network.go",
+        "go/core/codesandbox/sandbox.go"
+      ]
     },
     "@molecule/api-compliance": {
       "group": "core",
