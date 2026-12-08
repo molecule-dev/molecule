@@ -1,15 +1,21 @@
 """SQLite-shaped D1 bindings and Cloudflare's hosted query envelope."""
 
+import asyncio
 import json
+import os
+import shutil
 import sqlite3
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 
 import pytest
 
-from molecule_api.bonds.d1 import D1Pool
+from molecule_api.bonds.d1 import D1Pool, create_provider
 from molecule_api.bonds.json_http import VendorError
+from molecule_api.bonds.sqlite import SQL_CAPABILITIES as SQLITE_CAPABILITIES
+from molecule_api.default_bonds import DefaultBonds
 
 
 class _Prepared:
@@ -33,6 +39,17 @@ class _Binding:
 
     def prepare(self, sql):
         return _Prepared(self._db, sql)
+
+    async def batch(self, statements):
+        self._db.execute("BEGIN")
+        try:
+            results = [await statement.all() for statement in statements]
+        except BaseException:
+            self._db.rollback()
+            raise
+        else:
+            self._db.commit()
+            return results
 
 
 async def test_d1_binding_reuses_sqlite_parameters_and_affected_counts():
@@ -75,6 +92,35 @@ async def test_d1_binding_reuses_sqlite_parameters_and_affected_counts():
         assert (await pool.query("SELECT id FROM checks")).rows == []
     finally:
         await pool.close()
+        engine.close()
+
+
+async def test_d1_batch_is_atomic_and_reports_only_driver_classification():
+    engine = sqlite3.connect(":memory:", isolation_level=None)
+    engine.row_factory = sqlite3.Row
+    failures = []
+    pool = D1Pool(_Binding(engine), on_failure=failures.append)
+    try:
+        await pool.query("CREATE TABLE checks (id INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+        returned = await pool.batch([
+            ("INSERT INTO checks VALUES ($2, $1) RETURNING id", ("first", 1)),
+            ("SELECT label FROM checks WHERE id = ?", (1,)),
+        ])
+        assert [result.rows for result in returned] == [[{"id": 1}], [{"label": "first"}]]
+        assert [result.row_count for result in returned] == [1, 1]
+        with pytest.raises(sqlite3.IntegrityError) as failed:
+            await pool.batch([
+                ("UPDATE checks SET label = $1 WHERE id = $2", ("sensitive fixture", 1)),
+                ("INSERT INTO checks VALUES ($1, $2)", (1, "duplicate fixture")),
+            ])
+        assert failed.value.sqlite_errorname == "SQLITE_CONSTRAINT_PRIMARYKEY"
+        assert (await pool.query("SELECT label FROM checks")).rows == [{"label": "first"}]
+        assert failures == [{
+            "provider": "d1", "operation": "batch", "error": "IntegrityError",
+            "code": "SQLITE_CONSTRAINT_PRIMARYKEY",
+        }]
+        assert await pool.batch([]) == []
+    finally:
         engine.close()
 
 
@@ -152,6 +198,11 @@ async def test_d1_hosted_auth_endpoint_envelope_and_migration_gate(d1_api, monke
         monkeypatch.delenv(key, raising=False)
     pool = D1Pool(base_url=url)
     try:
+        assert [item.key for item in pool.secret_definitions] == [
+            "D1_ACCOUNT_ID", "D1_DATABASE_ID", "D1_API_TOKEN",
+        ]
+        with pytest.raises(NotImplementedError, match="Workers D1 binding"):
+            await pool.batch([("SELECT 1", ())])
         with pytest.raises(VendorError, match="D1_ACCOUNT_ID"):
             await pool.open()
         with pytest.raises(NotImplementedError, match="Wrangler"):
@@ -179,3 +230,117 @@ async def test_d1_hosted_auth_endpoint_envelope_and_migration_gate(d1_api, monke
         assert "fixture-redacted-vendor-detail" not in str(failure.value)
     finally:
         await pool.close()
+
+
+async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
+    node = shutil.which("node")
+    wrangler = os.getenv("MOLECULE_TEST_ARCHIVE_D1_WRANGLER")
+    if node is None or not wrangler:
+        pytest.skip("The local Wrangler D1 runtime is required")
+    launcher = Path(wrangler).resolve()
+    # Resolve from Wrangler itself so the fixture uses the installed Miniflare version.
+    oracle = launcher.parents[1] / "package.json"
+    assert oracle.is_file()
+    script = """
+      import { createRequire } from 'node:module';
+      import { createInterface } from 'node:readline';
+      const require = createRequire(process.argv[2]);
+      const {Miniflare, convertV4MiniflareOptions} = require('miniflare');
+      const options = {modules: true, script: 'export default { fetch: () => new Response() };',
+        compatibilityDate: '2025-01-01', d1Databases: {DB: 'molecule-parity-d1'}};
+      const runtime = new Miniflare(convertV4MiniflareOptions?.(options) ?? options);
+      try {
+        const database = await runtime.getD1Database('DB');
+        for await (const line of createInterface({input: process.stdin, crlfDelay: Infinity})) {
+          const {method, statements} = JSON.parse(line);
+          try {
+            const prepared = statements.map(({sql, args}) => database.prepare(sql).bind(...args));
+            const result = method === 'batch' ? await database.batch(prepared) : await prepared[0].all();
+            process.stdout.write(JSON.stringify({result}) + '\\n');
+          } catch {
+            process.stdout.write(JSON.stringify({failed: true}) + '\\n');
+          }
+        }
+      } finally {
+        await runtime.dispose();
+      }
+    """
+    fixture = tmp_path / "workers-d1.mjs"
+    fixture.write_text(script, encoding="utf-8")
+    child = await asyncio.create_subprocess_exec(
+        node, str(fixture), str(oracle),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", os.defpath), "WRANGLER_SEND_METRICS": "false"},
+    )
+    assert child.stdin is not None and child.stdout is not None
+
+    async def request(method, statements):
+        child.stdin.write(json.dumps({"method": method, "statements": statements}).encode() + b"\n")
+        await child.stdin.drain()
+        line = await asyncio.wait_for(child.stdout.readline(), 18)
+        assert line, "The local Workers runtime did not return a D1 response"
+        result = json.loads(line)
+        if result.get("failed"):
+            raise RuntimeError("Worker D1 statement failed")
+        return result["result"]
+
+    class Statement:
+        def __init__(self, sql, args=()):
+            self.payload = {"sql": sql, "args": args}
+
+        def bind(self, *values):
+            return Statement(self.payload["sql"], values)
+
+        async def all(self):
+            return await request("one", [self.payload])
+
+    class WorkersBinding:
+        def prepare(self, sql):
+            return Statement(sql)
+
+        async def batch(self, statements):
+            return await request("batch", [statement.payload for statement in statements])
+
+    try:
+        binding = WorkersBinding()
+        configured = DefaultBonds().setup("database-d1", binding=binding)
+        pool = configured.database
+        assert isinstance(pool, D1Pool)
+        assert {key: value["support"] for key, value in pool.sql_capabilities.items()} == {
+            key: value["support"] for key, value in SQLITE_CAPABILITIES.items()
+        }
+        await pool.query("CREATE TABLE checks (id INTEGER PRIMARY KEY, label TEXT NOT NULL)")
+        created, updated = await pool.batch([
+            ("INSERT INTO checks VALUES ($2, $1) RETURNING id", ("before", 1)),
+            ("SELECT id, label FROM checks", ()),
+        ])
+        assert created.rows == [{"id": 1}]
+        assert updated.rows == [{"id": 1, "label": "before"}]
+        with pytest.raises(RuntimeError, match="Worker D1 statement failed"):
+            await pool.batch([
+                ("UPDATE checks SET label = $1 WHERE id = $2", ("undone", 1)),
+                ("INSERT INTO checks VALUES ($1, $2)", (1, "duplicate")),
+            ])
+        assert (await pool.query("SELECT label FROM checks")).rows == [{"label": "before"}]
+        await pool.query(
+            "CREATE TABLE children (id INTEGER PRIMARY KEY, parent INTEGER "
+            "REFERENCES checks(id) ON DELETE CASCADE, label TEXT NOT NULL)"
+        )
+        await pool.query("CREATE UNIQUE INDEX current_label ON children(label) WHERE id < 10")
+        store = create_provider(binding)
+        assert (await store.create("children", {"id": 2, "parent": 1, "label": "child"}))["id"] == 2
+        with pytest.raises(RuntimeError, match="Worker D1 statement failed"):
+            await store.create("children", {"id": 3, "parent": 1, "label": "child"})
+        await store.create("children", {"id": 11, "parent": 1, "label": "child"})
+        assert await store.count("children", parent=1) == 2
+        # D1 reports the parent and both cascaded mutations in meta.changes.
+        assert await store.delete("checks", id=1) == 3
+        assert await store.count("children", parent=1) == 0
+    finally:
+        child.stdin.close()
+        try:
+            await asyncio.wait_for(child.wait(), 12)
+        except TimeoutError:
+            child.kill()
+            await child.wait()

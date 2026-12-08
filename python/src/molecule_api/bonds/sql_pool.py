@@ -1,6 +1,7 @@
 """Connection ownership and transaction behavior shared by the SQL bonds."""
 
 import logging
+import re
 from abc import ABC, abstractmethod
 from asyncio import current_task
 from collections.abc import AsyncIterator, Callable, Sequence
@@ -11,6 +12,31 @@ from molecule_api.database import QueryResult, Values
 
 FailureSink = Callable[[dict[str, str]], None]
 logger = logging.getLogger(__name__)
+_DRIVER_CODE = re.compile(r"(?:[A-Z0-9]{5}|(?:SQLITE|ER)_[A-Z0-9_]{1,40})")
+
+
+def record_database_failure(
+    provider: str, sink: FailureSink | None, operation: str, error: Exception
+) -> None:
+    """Deliver database error classifications without statements or bound values."""
+    if sink is None:
+        return
+    event = {
+        "provider": provider,
+        "operation": operation,
+        "error": type(error).__name__,
+    }
+    code = (
+        getattr(error, "sqlstate", None)
+        or getattr(error, "sqlite_errorname", None)
+        or getattr(error, "code", None)
+    )
+    if isinstance(code, str) and _DRIVER_CODE.fullmatch(code):
+        event["code"] = code
+    try:
+        sink(event)
+    except Exception as sink_error:  # noqa: BLE001 - observer errors must preserve the driver failure.
+        logger.warning("Database failure observer raised %s", type(sink_error).__name__)
 
 
 class DriverConnection(ABC):
@@ -168,21 +194,4 @@ class SqlPool(ABC):
             await lease.driver.migrate(scripts)
 
     def _record_failure(self, operation: str, error: Exception) -> None:
-        if self._failure_sink is None:
-            return
-        event = {
-            "provider": self.provider,
-            "operation": operation,
-            "error": type(error).__name__,
-        }
-        code = getattr(error, "sqlstate", None) or getattr(
-            error, "sqlite_errorname", None
-        )
-        if code:
-            event["code"] = code
-        try:
-            self._failure_sink(event)
-        except Exception as sink_error:  # noqa: BLE001 - observer errors must preserve the driver failure
-            logger.warning(
-                "Database failure observer raised %s", type(sink_error).__name__
-            )
+        record_database_failure(self.provider, self._failure_sink, operation, error)

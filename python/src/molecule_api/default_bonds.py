@@ -59,6 +59,7 @@ _PROVIDERS = {
         "activity-sink", "bonds.console_activity", "ConsoleActivity"
     ),
     "config-env": _Provider("config", "bonds.env_config", "EnvConfig"),
+    "database-d1": _Provider("database", "bonds.d1", "D1Pool"),
     "database-postgresql": _Provider("database", "bonds.postgresql", "PostgreSQLPool"),
     "database-pglite": _Provider("database", "bonds.pglite", "PGlitePool"),
     "database-sqlite": _Provider("database", "bonds.sqlite", "SQLitePool"),
