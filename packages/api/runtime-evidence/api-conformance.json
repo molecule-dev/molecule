@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "sourceRevision": "2d199094aebb953daf21e404a7e6442277ac6476",
+  "passed": 8,
+  "failed": 0,
+  "runs": [
+    {
+      "runtime": "node",
+      "version": "24.22.3",
+      "databases": [
+        "SQLite",
+        "PostgreSQL"
+      ],
+      "command": "node scripts/test-hono-runtime.mjs node",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        "SQLite: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL",
+        "PostgreSQL: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL"
+      ]
+    },
+    {
+      "runtime": "bun",
+      "version": "1.4.5",
+      "databases": [
+        "SQLite",
+        "PostgreSQL"
+      ],
+      "command": "node scripts/test-hono-runtime.mjs bun",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        "SQLite: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL",
+        "PostgreSQL: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL"
+      ]
+    },
+    {
+      "runtime": "deno",
+      "version": "2.9.6",
+      "databases": [
+        "SQLite",
+        "PostgreSQL"
+      ],
+      "command": "node scripts/test-hono-runtime.mjs deno",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        "SQLite: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL",
+        "PostgreSQL: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL"
+      ]
+    },
+    {
+      "runtime": "cloudflare-workers",
+      "version": "Miniflare 4.20260730.0 / workerd 1.20260730.1",
+      "databases": [
+        "D1"
+      ],
+      "command": "node scripts/test-hono-runtime.mjs cloudflare-workers",
+      "passed": 2,
+      "failed": 0,
+      "checks": [
+        "D1: auth, sessions, CRUD, CORS, signed cookies, errors, crypto and SQL",
+        "D1: scheduled event persisted a job result"
+      ]
+    }
+  ]
+}

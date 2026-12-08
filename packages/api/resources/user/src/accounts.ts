@@ -308,7 +308,7 @@ export async function issueSession(
     throw new Error(
       'issueSession: the session device could not be created (is the device service bonded?)',
     )
-  const token = authorization.set(req, res, { userId, deviceId })
+  const token = await authorization.setAsync(req, res, { userId, deviceId })
   if (!token) throw new Error('issueSession: the bonded JWT provider signed no token')
   return token
 }

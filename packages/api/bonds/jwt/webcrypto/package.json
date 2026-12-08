@@ -1,0 +1,48 @@
+{
+  "name": "@molecule/api-jwt-webcrypto",
+  "version": "1.0.0",
+  "description": "JSON Web Token signing and verification through Web Crypto.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "scripts": {
+    "build": "tsc"
+  },
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "keywords": [
+    "molecule",
+    "jwt",
+    "webcrypto"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "jose": "6.3.0"
+  },
+  "peerDependencies": {
+    "@molecule/api-jwt": "^1.1.0"
+  },
+  "devDependencies": {
+    "@molecule/api-jwt": "1.1.0",
+    "@types/node": "26.6.5",
+    "typescript": "6.0.3"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/molecule-dev/molecule.git",
+    "directory": "packages/api/bonds/jwt/webcrypto"
+  },
+  "homepage": "https://www.molecule.dev/packages/api-jwt-webcrypto",
+  "bugs": "https://github.com/molecule-dev/molecule/issues",
+  "publishConfig": {
+    "access": "public"
+  }
+}

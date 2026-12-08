@@ -179,7 +179,11 @@ interface ResponsesToolUsage {
 /**
  * Normalize Responses API usage to `TokenUsage`. `input_tokens` includes the
  * cached and cache-written tokens; they are reported separately (Anthropic
- * semantics) so consumers do not double-count them.
+ * semantics) so consumers do not double-count them, and each carries its own
+ * price: a read at the cache-read price, a write at the cache-WRITE price.
+ * Subtracting the written tokens without reporting them (which this function
+ * did until 2026-12-07) metered an explicit cache write at nothing, while
+ * Alibaba bills it at about 125% of the input price.
  *
  * The search count is the VENDOR's own report for this request —
  * `tool_usage.web_search.num_requests` first (it "report[s] the number of
@@ -211,6 +215,7 @@ export function responsesUsage(
     outputTokens: usage?.output_tokens ?? 0,
     ...(typeof reasoning === 'number' ? { reasoningOutputTokens: reasoning } : {}),
     cacheReadInputTokens: cached,
+    ...(written ? { cacheCreationInputTokens: written } : {}),
     ...(reportSearch && webSearchRequests > 0 ? { webSearchRequests } : {}),
   }
 }

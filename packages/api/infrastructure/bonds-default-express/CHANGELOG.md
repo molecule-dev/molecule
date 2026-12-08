@@ -1,5 +1,11 @@
 # @molecule/api-bonds-default-express
 
+## 1.3.2
+
+### Patch Changes
+
+- Support Fetch-native resource mounting and asynchronous session signing while preserving the Express entry points. Add Hono middleware and Web Crypto bonds for native API hosts.
+
 ## 1.3.1
 
 ### Patch Changes

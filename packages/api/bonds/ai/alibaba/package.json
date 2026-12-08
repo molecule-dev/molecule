@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-ai-alibaba",
-  "version": "1.3.0",
+  "version": "1.3.1",
   "description": "Alibaba Qwen AI provider for molecule.dev",
   "homepage": "https://www.molecule.dev/packages/api-ai-alibaba",
   "type": "module",

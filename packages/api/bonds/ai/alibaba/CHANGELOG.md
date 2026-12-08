@@ -1,5 +1,11 @@
 # @molecule/api-ai-alibaba
 
+## 1.3.1
+
+### Patch Changes
+
+- Reports the tokens a request writes to Alibaba's explicit prompt cache, so they are billed at the model's cache-write price instead of plain input.
+
 ## 1.3.0
 
 ### Minor Changes

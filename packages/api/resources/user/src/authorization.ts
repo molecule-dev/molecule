@@ -15,7 +15,7 @@ import './secrets.js'
 
 import { get, getLogger } from '@molecule/api-bond'
 import { get as getConfig } from '@molecule/api-config'
-import { decode, sign, verify as jwtVerify } from '@molecule/api-jwt'
+import { decode, sign, signSync, verify as jwtVerify } from '@molecule/api-jwt/session.js'
 import type {
   MoleculeRequest,
   MoleculeRequestHandler,
@@ -493,6 +493,42 @@ export const set = (
   res: MoleculeResponse,
   session: Session,
 ): string | null => {
+  const payload = prepareSession(session)
+  try {
+    return writeSession(res, session, signSync(payload))
+  } catch (error) {
+    logger.error(error)
+    return null
+  }
+}
+
+/**
+ * Signs and writes a session using the active synchronous or asynchronous JWT provider.
+ * @param _req - The current request.
+ * @param res - The response receiving the credential header and session cookies.
+ * @param session - The authenticated user and device.
+ * @returns The session token, or null if signing fails.
+ */
+export async function setAsync(
+  _req: MoleculeRequest,
+  res: MoleculeResponse,
+  session: Session,
+): Promise<string | null> {
+  const payload = prepareSession(session)
+  try {
+    return writeSession(res, session, await sign(payload))
+  } catch (error) {
+    logger.error(error)
+    return null
+  }
+}
+
+/**
+ * Validates the session identifiers and removes the previous token's JWT claims.
+ * @param session - The authenticated account and device.
+ * @returns The claims for a newly issued token.
+ */
+function prepareSession(session: Session): Omit<Session, 'exp' | 'iat' | 'nbf'> {
   // A token the middleware will not accept is not a session. `verifyMiddleware` (below) exposes a
   // session only when BOTH `userId` and `deviceId` are set, so a token minted without a device id
   // is signed, handed to the client, and then answered 401 on every request — with nothing said at
@@ -520,81 +556,83 @@ export const set = (
     )
   }
 
-  try {
-    // Create a session ID for web browser clients.
-    if (!session.id) {
-      session.id = randomUUID()
-    }
-
-    // Strip JWT-specific claims from the session before re-signing —
-    // sign() sets expiresIn which conflicts with an existing exp property.
-    // eslint-disable-next-line @typescript-eslint/no-unused-vars
-    const { exp, iat, nbf, ...sessionPayload } = session as Session & {
-      exp?: number
-      iat?: number
-      nbf?: number
-    }
-    const token = sign(sessionPayload)
-
-    if (token) {
-      // The header is the credential a token-only API's clients read; it is set on
-      // every request that mints a token, cookies or not. The scheme is the mount's
-      // (`Bearer` by default, `Token` for a RealWorld-style API) so the client can
-      // send the token back exactly as it was labelled.
-      res.setHeader('Authorization', `${resolveAuthScheme(res)} ${token}`)
-
-      // A request whose cookie policy is OFF gets the header and NOTHING else. The
-      // cookie is not a convenience here — it is a second credential the client did
-      // not ask for: once written, an HTTP test runner's cookie jar (Hurl, `curl -b`)
-      // or a browser sends it on the NEXT request, including one that sends no
-      // `Authorization` header, and a suite step called "no auth" answers 200 where
-      // its spec says 401. Gated on the mount's own option (see
-      // `allowCookieSession`), so a token-only API cannot hand one out at sign-in.
-      if (!maySetSessionCookie(res)) {
-        return token
-      }
-
-      // Set as cookies for web browser clients.
-      // In production the names are `__Host-`-prefixed (see getAuthCookieName),
-      // which REQUIRES Secure + Path=/ + NO Domain — all satisfied by
-      // getAuthCookieOptions() — and makes the cookies unshadowable by a sibling
-      // subdomain. In the sandbox live-preview iframe those same options switch to
-      // SameSite=None + Secure + Partitioned so the cross-site iframe actually
-      // keeps them (otherwise the session vanishes on every reload).
-      const cookieOptions = getAuthCookieOptions()
-      const maxAge = 1000 * 60 * 60 * 24 * 7 // 7 days (match JWT expiry)
-      res.cookie(getAuthCookieName('token'), token, {
-        ...cookieOptions,
-        httpOnly: true,
-        maxAge,
-      })
-      res.cookie(getAuthCookieName('sessionId'), session.id, {
-        ...cookieOptions,
-        httpOnly: true,
-        maxAge,
-      })
-      // [M1-1] Non-httpOnly session-PRESENCE hint (carries no token — just "1").
-      // The bearer token is in-memory + the httpOnly `token` cookie (both
-      // JS-unreadable), so on a fresh load the app can't tell "logged in" from
-      // "anonymous" without probing the server. This readable hint lets the auth
-      // client's initialize() probe the cookie-restore endpoint ONLY when a
-      // session plausibly exists — so anonymous/public page loads make ZERO API
-      // calls (no /users/me, no 401). A tossed/forged hint only costs one
-      // harmless 401 probe; it grants nothing (the real credential stays
-      // httpOnly). Cleared by logout alongside the credential cookies.
-      res.cookie('mol_auth', '1', {
-        ...cookieOptions,
-        httpOnly: false,
-        maxAge,
-      })
-
-      return token
-    }
-  } catch (error) {
-    logger.error(error)
+  // Create a session ID for web browser clients.
+  if (!session.id) {
+    session.id = randomUUID()
   }
 
-  return null
+  // Strip JWT-specific claims from the session before re-signing —
+  // sign() sets expiresIn which conflicts with an existing exp property.
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
+  const { exp, iat, nbf, ...sessionPayload } = session as Session & {
+    exp?: number
+    iat?: number
+    nbf?: number
+  }
+  return sessionPayload
+}
+
+/**
+ * Writes a signed token to the response header and any enabled session cookies.
+ * @param res - The response carrying the request's authentication policy.
+ * @param session - The authenticated session that was signed.
+ * @param token - Its signed credential.
+ * @returns The token, or null if none was signed.
+ */
+function writeSession(res: MoleculeResponse, session: Session, token: string): string | null {
+  if (!token) return null
+  // The header is the credential a token-only API's clients read; it is set on
+  // every request that mints a token, cookies or not. The scheme is the mount's
+  // (`Bearer` by default, `Token` for a RealWorld-style API) so the client can
+  // send the token back exactly as it was labelled.
+  res.setHeader('Authorization', `${resolveAuthScheme(res)} ${token}`)
+
+  // A request whose cookie policy is OFF gets the header and NOTHING else. The
+  // cookie is not a convenience here — it is a second credential the client did
+  // not ask for: once written, an HTTP test runner's cookie jar (Hurl, `curl -b`)
+  // or a browser sends it on the NEXT request, including one that sends no
+  // `Authorization` header, and a suite step called "no auth" answers 200 where
+  // its spec says 401. Gated on the mount's own option (see
+  // `allowCookieSession`), so a token-only API cannot hand one out at sign-in.
+  if (!maySetSessionCookie(res)) {
+    return token
+  }
+
+  // Set as cookies for web browser clients.
+  // In production the names are `__Host-`-prefixed (see getAuthCookieName),
+  // which REQUIRES Secure + Path=/ + NO Domain — all satisfied by
+  // getAuthCookieOptions() — and makes the cookies unshadowable by a sibling
+  // subdomain. In the sandbox live-preview iframe those same options switch to
+  // SameSite=None + Secure + Partitioned so the cross-site iframe actually
+  // keeps them (otherwise the session vanishes on every reload).
+  const cookieOptions = getAuthCookieOptions()
+  const maxAge = 1000 * 60 * 60 * 24 * 7 // 7 days (match JWT expiry)
+  res.cookie(getAuthCookieName('token'), token, {
+    ...cookieOptions,
+    httpOnly: true,
+    maxAge,
+  })
+  res.cookie(getAuthCookieName('sessionId'), session.id!, {
+    ...cookieOptions,
+    httpOnly: true,
+    maxAge,
+  })
+  // [M1-1] Non-httpOnly session-PRESENCE hint (carries no token — just "1").
+  // The bearer token is in-memory + the httpOnly `token` cookie (both
+  // JS-unreadable), so on a fresh load the app can't tell "logged in" from
+  // "anonymous" without probing the server. This readable hint lets the auth
+  // client's initialize() probe the cookie-restore endpoint ONLY when a
+  // session plausibly exists — so anonymous/public page loads make ZERO API
+  // calls (no /users/me, no 401). A tossed/forged hint only costs one
+  // harmless 401 probe; it grants nothing (the real credential stays
+  // httpOnly). Cleared by logout alongside the credential cookies.
+  res.cookie('mol_auth', '1', {
+    ...cookieOptions,
+    httpOnly: false,
+    maxAge,
+  })
+
+  return token
 }
 
 /** Options for {@link verifyMiddleware}. */
@@ -792,7 +830,7 @@ export const verifyMiddleware =
       let session: Session | null = null
 
       try {
-        session = jwtVerify(token) as Session
+        session = (await jwtVerify(token)) as Session
       } catch (_error) {
         // Token is invalid or expired — do NOT accept unverified tokens.
         // Previous code used decode() (no signature check) as a fallback,
@@ -826,7 +864,7 @@ export const verifyMiddleware =
 
         // Auto-refresh the token if it's old enough.
         try {
-          const decoded = decode(token) as { iat?: number } | null
+          const decoded = (await decode(token)) as { iat?: number } | null
           if (decoded?.iat) {
             const tokenAge = Date.now() - decoded.iat * 1000
             if (
@@ -839,7 +877,7 @@ export const verifyMiddleware =
               )?.updateLastSeen(session.deviceId)
 
               // Issue a fresh token.
-              set(req, res, session)
+              await setAsync(req, res, session)
             }
           }
         } catch (_error) {

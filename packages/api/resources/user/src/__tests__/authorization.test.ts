@@ -20,9 +20,10 @@ const { mockSign, mockVerify, mockDecode, mockGetConfig, mockGet, mockLogger } =
   mockLogger: { error: vi.fn(), warn: vi.fn() },
 }))
 
-vi.mock('@molecule/api-jwt', async (importOriginal) => ({
+vi.mock('@molecule/api-jwt/session.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   sign: mockSign,
+  signSync: mockSign,
   verify: mockVerify,
   decode: mockDecode,
 }))

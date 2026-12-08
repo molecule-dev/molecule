@@ -58,6 +58,52 @@ interface AlibabaStreamState {
   outputTokens: number
   reasoningOutputTokens?: number
   cacheReadTokens: number
+  /** Tokens this request WROTE to the explicit cache (see `cacheWriteTokens`). */
+  cacheWriteTokens: number
+}
+
+/**
+ * Token counters the endpoint reports inside `usage.prompt_tokens_details` on
+ * Chat Completions. `prompt_tokens` INCLUDES every one of them.
+ */
+interface PromptTokensDetails {
+  cached_tokens?: number
+  /** Tokens written to the explicit cache (the field Alibaba's docs name). */
+  cache_creation_input_tokens?: number
+  /**
+   * The same count under the Responses API's field name, which Chat Completions
+   * reports alongside it.
+   */
+  cache_write_tokens?: number
+}
+
+/**
+ * How many input tokens this request wrote to Alibaba's EXPLICIT cache, so they
+ * can be metered at the catalog's cache-write price instead of vanishing.
+ *
+ * A request with the system-block `cache_control` marker lands in explicit
+ * cache mode: the first request that carries a prefix pays to create the cache
+ * entry (the 5-minute write, about 125% of the input price on current Qwen
+ * models), later ones read it. Verified live against dashscope-us on
+ * 2026-12-07 (qwen4-max, qwen3.8-max, qwen3.8-flash, qwen3.7-max): a 6,044-
+ * token prompt reported `cached_tokens: 0, cache_creation_input_tokens: 6025,
+ * cache_write_tokens: 6025`, and the repeat reported `cached_tokens: 6025`.
+ * `prompt_tokens` counted the written tokens too, so leaving them inside
+ * `inputTokens` billed the write at plain input and never reported it; dropping
+ * them without reporting them (the Responses path did) billed it at nothing.
+ *
+ * `cache_creation_input_tokens` is the field the vendor documents for created
+ * tokens; `cache_write_tokens` is read only when it is absent. A request that
+ * wrote nothing, or that ran on the implicit cache, reports neither and gets 0.
+ *
+ * @param details - The response's `usage.prompt_tokens_details`.
+ * @returns The created-token count, never negative.
+ */
+function cacheWriteTokens(details: PromptTokensDetails | undefined): number {
+  const created = details?.cache_creation_input_tokens
+  if (typeof created === 'number') return Math.max(0, created)
+  const written = details?.cache_write_tokens
+  return typeof written === 'number' ? Math.max(0, written) : 0
 }
 
 /** Alibaba's distinct exhausted-budget error on HTTP 429; TPS/TPM throttling codes remain retryable. */
@@ -742,21 +788,24 @@ class AlibabaAIProvider implements AIProvider {
           prompt_tokens?: number
           completion_tokens?: number
           completion_tokens_details?: { reasoning_tokens?: number | null } | null
-          prompt_tokens_details?: { cached_tokens?: number }
+          prompt_tokens_details?: PromptTokensDetails
         }
       | undefined
-    // prompt_tokens INCLUDES cached tokens on OpenAI-compatible APIs — report
-    // the cached portion separately (cacheReadPricePerMTok) and only the fresh
+    // prompt_tokens INCLUDES the cached and the cache-written tokens on
+    // OpenAI-compatible APIs — report each portion separately
+    // (cacheReadPricePerMTok, cacheWritePricePerMTok) and only the fresh
     // remainder as inputTokens, matching the other bonds' semantics.
     const reasoning = usage?.completion_tokens_details?.reasoning_tokens
     const cachedTokens = usage?.prompt_tokens_details?.cached_tokens ?? 0
+    const writtenTokens = cacheWriteTokens(usage?.prompt_tokens_details)
     yield {
       type: 'done',
       usage: {
-        inputTokens: Math.max(0, (usage?.prompt_tokens ?? 0) - cachedTokens),
+        inputTokens: Math.max(0, (usage?.prompt_tokens ?? 0) - cachedTokens - writtenTokens),
         outputTokens: usage?.completion_tokens ?? 0,
         ...(typeof reasoning === 'number' ? { reasoningOutputTokens: reasoning } : {}),
         ...(cachedTokens ? { cacheReadInputTokens: cachedTokens } : {}),
+        ...(writtenTokens ? { cacheCreationInputTokens: writtenTokens } : {}),
       },
     }
   }
@@ -784,7 +833,12 @@ class AlibabaAIProvider implements AIProvider {
 
     const decoder = new TextDecoder()
     let buffer = ''
-    const state: AlibabaStreamState = { inputTokens: 0, outputTokens: 0, cacheReadTokens: 0 }
+    const state: AlibabaStreamState = {
+      inputTokens: 0,
+      outputTokens: 0,
+      cacheReadTokens: 0,
+      cacheWriteTokens: 0,
+    }
 
     // Track pending tool calls (accumulated across deltas). `started` guards
     // the one-shot tool_use_start emission once the id + name are first known.
@@ -860,17 +914,21 @@ class AlibabaAIProvider implements AIProvider {
       reader.releaseLock()
     }
 
-    // See the non-streaming path: cached tokens are reported separately and
-    // subtracted from inputTokens (prompt_tokens includes them).
+    // See the non-streaming path: cached and cache-written tokens are reported
+    // separately and subtracted from inputTokens (prompt_tokens includes them).
     yield {
       type: 'done',
       usage: {
-        inputTokens: Math.max(0, state.inputTokens - state.cacheReadTokens),
+        inputTokens: Math.max(
+          0,
+          state.inputTokens - state.cacheReadTokens - state.cacheWriteTokens,
+        ),
         outputTokens: state.outputTokens,
         ...(state.reasoningOutputTokens !== undefined
           ? { reasoningOutputTokens: state.reasoningOutputTokens }
           : {}),
         ...(state.cacheReadTokens ? { cacheReadInputTokens: state.cacheReadTokens } : {}),
+        ...(state.cacheWriteTokens ? { cacheCreationInputTokens: state.cacheWriteTokens } : {}),
       },
       provider: call.meta,
     }
@@ -958,7 +1016,7 @@ class AlibabaAIProvider implements AIProvider {
               prompt_tokens?: number
               completion_tokens?: number
               completion_tokens_details?: { reasoning_tokens?: number | null } | null
-              prompt_tokens_details?: { cached_tokens?: number }
+              prompt_tokens_details?: PromptTokensDetails
             }
           | undefined
         if (usage) {
@@ -968,6 +1026,8 @@ class AlibabaAIProvider implements AIProvider {
           if (usage.completion_tokens) state.outputTokens = usage.completion_tokens
           if (usage.prompt_tokens_details?.cached_tokens)
             state.cacheReadTokens = usage.prompt_tokens_details.cached_tokens
+          const written = cacheWriteTokens(usage.prompt_tokens_details)
+          if (written) state.cacheWriteTokens = written
         }
 
         const choices = event.choices as Array<Record<string, unknown>> | undefined

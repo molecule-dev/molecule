@@ -1,5 +1,12 @@
 # @molecule/api-resource-ai-models
 
+## 1.25.2
+
+### Patch Changes
+
+- Reprices the native Alibaba cards to the rates Alibaba bills them at (qwen4-max $1.413/$4.24, qwen3.8-max $1.65/$4.951, qwen3.8-flash $0.113/$0.382 per million tokens; cache writes $1.767 and $2.063 on the first two) and disables MiniMax M2.5 and M2.7, which MiniMax has retired.
+- Reprices the cache lines of the native Alibaba cards to the rates Alibaba publishes for them: qwen4-max cache reads $0.071, qwen3.8-max $0.206, qwen3.8-flash $0.014 with cache writes $0.177, and qwen3.7-max cache writes $3.125 per million tokens.
+
 ## 1.25.1
 
 ### Patch Changes
