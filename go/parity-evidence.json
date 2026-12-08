@@ -8721,6 +8721,11 @@
       },
       {
         "mode": "contract",
+        "path": "go/bonds/queue/rabbitmq/delivery_test.go",
+        "case": "TestRabbitMQExternalDeliveryMetadata"
+      },
+      {
+        "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/queue-rabbitmq"
       }
@@ -8738,6 +8743,11 @@
         "path": "go/bonds/queue/redis/redis_test.go",
         "case": "TestRedisQueueLive",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/queue/redis/redis_test.go",
+        "case": "TestRedisQueueConfiguration"
       }
     ]
   },

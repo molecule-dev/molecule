@@ -3,8 +3,10 @@ package redis_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"slices"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -13,6 +15,15 @@ import (
 	"github.com/molecule-dev/molecule/go/core/queue"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
+
+func TestRedisQueueConfiguration(t *testing.T) {
+	const fixture = "go-synthetic-private-redis-credential"
+	cfg := redis.Config{URL: "redis://go-user:" + fixture + "@localhost:6379", Prefix: "go-config"}
+	encoded, err := json.Marshal(cfg)
+	if err != nil || strings.Contains(string(encoded), fixture) || strings.Contains(fmt.Sprintf("%+v %#v", cfg, cfg), fixture) {
+		t.Fatal("Redis queue configuration exposed its credentials")
+	}
+}
 
 func TestRedisQueueLive(t *testing.T) {
 	url := os.Getenv("REDIS_URL")

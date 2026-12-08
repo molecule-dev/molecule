@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
 	"net/url"
@@ -39,6 +40,10 @@ func TestRabbitMQConfiguration(t *testing.T) {
 	if err != nil || uri.Host != "::1" || uri.Port != 5672 || uri.Username != "go-broker@scope" ||
 		uri.Password != "go-fixture/password#?" || uri.Vhost != "go-sandbox/tenant" {
 		t.Fatal("broker URL lost its encoded components")
+	}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), "go-fixture") || strings.Contains(fmt.Sprintf("%+v %#v", config, config), "go-fixture") {
+		t.Fatal("broker configuration exposed URL credentials")
 	}
 	t.Setenv("RABBITMQ_PORT", "65536")
 	if _, err := rabbitmq.ConfigFromEnvironment(); err == nil {

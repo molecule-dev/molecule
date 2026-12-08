@@ -20,10 +20,13 @@ import (
 
 // Config chooses an AMQP connection and a queue-name scope.
 type Config struct {
-	URL      string
+	URL      string `json:"-"`
 	Prefix   string
 	Prefetch int
 }
+
+func (Config) String() string     { return "RabbitMQ queue configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider owns a broker connection.
 type Provider struct {
@@ -37,6 +40,9 @@ type Provider struct {
 }
 
 var _ queue.Provider = (*Provider)(nil)
+
+func (*Provider) String() string     { return "RabbitMQ queue provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 // Open connects to RabbitMQ and validates that a channel can be opened.
 func Open(ctx context.Context, cfg Config) (*Provider, error) {
@@ -462,7 +468,11 @@ func (d *delivery) Message() queue.Message {
 	if !json.Valid(body) {
 		body, _ = json.Marshal(string(body))
 	}
-	return queue.Message{ID: d.value.MessageId, Body: body, Attributes: map[string]any(d.value.Headers)}
+	id := d.value.MessageId
+	if id == "" {
+		id = d.Receipt()
+	}
+	return queue.Message{ID: id, Body: body, Attributes: map[string]any(d.value.Headers)}
 }
 func (d *delivery) Receipt() string { return fmt.Sprint(d.value.DeliveryTag) }
 func (d *delivery) ReceiveCount() int {

@@ -21,10 +21,14 @@ import (
 
 // Config scopes Redis queue keys to an explicit application namespace.
 type Config struct {
-	URL, Prefix string
-	Poll        time.Duration
-	NackDelay   time.Duration
+	URL       string `json:"-"`
+	Prefix    string
+	Poll      time.Duration
+	NackDelay time.Duration
 }
+
+func (Config) String() string     { return "Redis queue configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider owns one shared Redis connection pool.
 type Provider struct {
@@ -35,6 +39,9 @@ type Provider struct {
 }
 
 var _ queue.Provider = (*Provider)(nil)
+
+func (*Provider) String() string     { return "Redis queue provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 // Open connects using Redis bindings when a URL is omitted and verifies readiness.
 func Open(ctx context.Context, config Config) (*Provider, error) {
