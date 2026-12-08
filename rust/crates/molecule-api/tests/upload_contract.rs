@@ -14,7 +14,7 @@ use molecule_api::bond::Registry;
 use molecule_api::middleware::body::BodyParser;
 use molecule_api::middleware::upload::{
     AxumUploadParser, ParsedUploads, UPLOAD_PARSER_FACTORY, UploadFields, UploadOptions,
-    accepts_type, format_byte_limit,
+    accepts_type, create_upload_parser, format_byte_limit,
 };
 use molecule_api::uploads::{
     FileStream, UPLOADS, Upload, UploadError, UploadProvider, UploadedFile,
@@ -83,13 +83,11 @@ impl UploadProvider for Storage {
 
 fn mounted(routes: Router, store: Arc<Storage>, options: UploadOptions) -> Router {
     let registry = Arc::new(Registry::default());
-    assert!(registry.get(UPLOAD_PARSER_FACTORY).is_none());
+    assert!(create_upload_parser(&registry, options.clone()).is_err());
     registry.bond(UPLOADS, store);
     registry.bond(UPLOAD_PARSER_FACTORY, Arc::new(AxumUploadParser));
-    let routes = registry
-        .require(UPLOAD_PARSER_FACTORY)
+    let routes = create_upload_parser(&registry, options)
         .unwrap()
-        .create(options)
         .mount(routes);
     BodyParser::default()
         .mount(routes)
@@ -172,6 +170,39 @@ async fn multipart_routes_receive_bounded_streams_and_preserve_successful_files(
     );
     assert_eq!(store.files.lock().unwrap()["rust-file-0"], b"hello");
     assert!(store.deletions.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn multipart_route_resolves_named_storage_and_tracks_the_selected_field() {
+    let registry = Arc::new(Registry::default());
+    let default = Arc::new(Storage::default());
+    let selected = Arc::new(Storage::default());
+    registry.bond(UPLOADS, default.clone());
+    registry.bond_named(UPLOADS, "rust-route-storage", selected.clone());
+    registry.bond(UPLOAD_PARSER_FACTORY, Arc::new(AxumUploadParser));
+    let parser = create_upload_parser(&registry, UploadOptions::new("photo"))
+        .unwrap()
+        .with_storage(|bonds| bonds.get_named(UPLOADS, "rust-route-storage"));
+    let app = parser
+        .mount(Router::new().route(
+            "/file",
+            post(|Extension(files): Extension<ParsedUploads>| async move {
+                assert!(files.files_for("document").is_empty());
+                assert_eq!(files.files_for("photo").len(), 1);
+                StatusCode::CREATED
+            }),
+        ))
+        .layer(Extension(registry));
+    let response = app
+        .oneshot(request(
+            "/file",
+            &[file_part("photo", "rust-file.txt", "text/plain", "hello")],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    assert_eq!(selected.files.lock().unwrap()["rust-file-0"], b"hello");
+    assert_eq!(default.calls.load(Ordering::SeqCst), 0);
 }
 
 #[tokio::test]

@@ -17,7 +17,7 @@ use serde_json::{Map, json};
 use tokio_util::io::StreamReader;
 use tokio_util::sync::CancellationToken;
 
-use crate::bond::{Category, Registry};
+use crate::bond::{Category, MissingBond, Registry};
 use crate::i18n::{Interpolation, TranslateOptions, Values, translate};
 use crate::logger::{Entry, LOGGER, Level};
 use crate::uploads::{UPLOADS, Upload, UploadError, UploadProvider, UploadedFile};
@@ -83,6 +83,15 @@ impl ParsedUploads {
         lock(&self.0.files).clone()
     }
 
+    /// Look up the request's files for the configured upload field.
+    pub fn files_for(&self, field: &str) -> Vec<UploadedFile> {
+        if self.0.field == field {
+            self.files()
+        } else {
+            Vec::new()
+        }
+    }
+
     /// Transfer cleanup ownership after the handler has removed or adopted a file.
     pub fn forget(&self, id: &str) -> Option<UploadedFile> {
         let mut files = lock(&self.0.files);
@@ -95,18 +104,43 @@ pub trait UploadParserFactory: Send + Sync {
     fn create(&self, options: UploadOptions) -> UploadParser;
 }
 
+/// Resolve a multipart parser through the application's bonded factory.
+pub fn create_upload_parser(
+    registry: &Registry,
+    options: UploadOptions,
+) -> Result<UploadParser, MissingBond> {
+    Ok(registry.require(UPLOAD_PARSER_FACTORY)?.create(options))
+}
+
 pub struct AxumUploadParser;
 
 impl UploadParserFactory for AxumUploadParser {
     fn create(&self, options: UploadOptions) -> UploadParser {
-        UploadParser(Arc::new(options))
+        UploadParser {
+            options: Arc::new(options),
+            storage: None,
+        }
     }
 }
 
+type StorageResolver = dyn Fn(&Registry) -> Option<Arc<dyn UploadProvider>> + Send + Sync;
+
 #[derive(Clone)]
-pub struct UploadParser(Arc<UploadOptions>);
+pub struct UploadParser {
+    options: Arc<UploadOptions>,
+    storage: Option<Arc<StorageResolver>>,
+}
 
 impl UploadParser {
+    /// Select a route-specific storage provider when each request arrives.
+    pub fn with_storage(
+        mut self,
+        resolve: impl Fn(&Registry) -> Option<Arc<dyn UploadProvider>> + Send + Sync + 'static,
+    ) -> Self {
+        self.storage = Some(Arc::new(resolve));
+        self
+    }
+
     /// Apply to upload routes before adding authentication as the outer layer.
     pub fn mount<S: Clone + Send + Sync + 'static>(&self, routes: Router<S>) -> Router<S> {
         routes.route_layer(from_fn_with_state(self.clone(), handle_uploads))
@@ -114,6 +148,7 @@ impl UploadParser {
 }
 
 struct UploadBatch {
+    field: String,
     files: Mutex<Vec<UploadedFile>>,
     cancel: CancellationToken,
     registry: Arc<Registry>,
@@ -336,7 +371,7 @@ pub fn accepts_type(types: &[String], declared: &str) -> bool {
 }
 
 async fn handle_uploads(
-    State(UploadParser(options)): State<UploadParser>,
+    State(UploadParser { options, storage }): State<UploadParser>,
     request: Request,
     next: Next,
 ) -> Response {
@@ -357,11 +392,16 @@ async fn handle_uploads(
     let Ok(boundary) = multer::parse_boundary(content_type) else {
         return Failure::Malformed.answer(&registry, &options);
     };
-    let Some(storage) = registry.get(UPLOADS) else {
+    let storage = match storage {
+        Some(resolve) => resolve(&registry),
+        None => registry.get(UPLOADS),
+    };
+    let Some(storage) = storage else {
         return Failure::Storage.answer(&registry, &options);
     };
     let (mut parts, body) = request.into_parts();
     let batch = Arc::new(UploadBatch {
+        field: options.field.clone(),
         files: Mutex::default(),
         cancel: CancellationToken::new(),
         registry,

@@ -194,19 +194,22 @@ async fn body_parser_bond_keeps_raw_json_and_applies_typed_route_options() {
 
     use molecule_api::middleware::body::{
         AxumBodyParser, BODY_PARSER, BodyParser, JSON_PARSER_FACTORY, JsonOptions,
+        create_json_parser,
     };
 
     let registry = Arc::new(Registry::default());
     registry.bond(BODY_PARSER, Arc::new(BodyParser::default()));
+    assert!(create_json_parser(&registry, None).is_err());
     registry.bond(JSON_PARSER_FACTORY, Arc::new(AxumBodyParser));
-    let custom = registry
-        .require(JSON_PARSER_FACTORY)
-        .unwrap()
-        .create(JsonOptions {
+    let custom = create_json_parser(
+        &registry,
+        Some(JsonOptions {
             limit: NonZeroUsize::new(8).unwrap(),
             strict: false,
             media_types: vec!["application/*+json".to_owned()],
-        });
+        }),
+    )
+    .unwrap();
     let custom_route = custom.mount(Router::new().route(
         "/custom",
         post(|body: JsonBody<Value>| async move {

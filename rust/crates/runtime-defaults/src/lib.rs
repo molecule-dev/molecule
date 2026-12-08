@@ -24,6 +24,7 @@ use molecule_api::{
             CookieParserFactory,
         },
         cors::{AxumCors, CORS, CORS_FACTORY, Cors},
+        upload::{AxumUploadParser, UPLOAD_PARSER_FACTORY},
     },
     password::{PASSWORD, PasswordProvider},
     rate_limit::{Limiter, Options as RateOptions, RATE_LIMIT},
@@ -182,6 +183,7 @@ impl App {
         bonds.bond(CORS_FACTORY, Arc::new(AxumCors));
         bonds.bond(BODY_PARSER, Arc::new(parser));
         bonds.bond(JSON_PARSER_FACTORY, json_factory);
+        bonds.bond(UPLOAD_PARSER_FACTORY, Arc::new(AxumUploadParser));
         bonds.bond(COOKIE_PARSER, Arc::new(cookies));
         bonds.bond(COOKIE_PARSER_FACTORY, cookie_factory);
         let captured_email = match options.email {
@@ -269,6 +271,10 @@ struct PortableJson;
 impl JsonParserFactory for PortableJson {
     fn create(&self, options: JsonOptions) -> BodyParser {
         BodyParser::hono_json(Some(options))
+    }
+
+    fn create_default(&self) -> BodyParser {
+        BodyParser::hono_json(None)
     }
 }
 

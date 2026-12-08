@@ -13,9 +13,10 @@ use molecule_api::{
     email::{EMAILS, Message},
     jwt::{Claims, JWT, SignOptions, VerifyOptions},
     middleware::{
-        body::{BODY_PARSER, JSON_PARSER_FACTORY, JsonBody},
+        body::{BODY_PARSER, JSON_PARSER_FACTORY, JsonBody, create_json_parser},
         cookies::{COOKIE_PARSER, COOKIE_PARSER_FACTORY, Cookies},
         cors::{CORS, CORS_FACTORY},
+        upload::UPLOAD_PARSER_FACTORY,
     },
     password::PASSWORD,
     rate_limit::RATE_LIMIT,
@@ -77,6 +78,7 @@ async fn defaults_validate_crypto_and_keep_provider_profiles_application_scoped(
         assert!(bonds.get(RATE_LIMIT).is_some());
         assert!(bonds.get(CORS).is_some() && bonds.get(CORS_FACTORY).is_some());
         assert!(bonds.get(BODY_PARSER).is_some() && bonds.get(JSON_PARSER_FACTORY).is_some());
+        assert!(bonds.get(UPLOAD_PARSER_FACTORY).is_some());
         assert!(bonds.get(COOKIE_PARSER).is_some() && bonds.get(COOKIE_PARSER_FACTORY).is_some());
         assert!(bonds.get(SECRETS).is_some());
         let jwt = bonds.require(JWT).unwrap();
@@ -116,6 +118,27 @@ async fn defaults_validate_crypto_and_keep_provider_profiles_application_scoped(
     );
     assert!(portable.captured_email().unwrap().take().is_empty());
     assert!(standard.captured_email().unwrap().take().is_empty());
+}
+
+#[tokio::test]
+async fn runtime_profiles_resolve_their_bonded_json_route_defaults() {
+    let raw = json!({"data": "rust".repeat(26_000)}).to_string();
+    for (profile, status) in [
+        (Profile::Standard, StatusCode::OK),
+        (Profile::Portable, StatusCode::INTERNAL_SERVER_ERROR),
+    ] {
+        let app = App::new(options(profile, None)).unwrap();
+        let parser = create_json_parser(&app.bonds(), None).unwrap();
+        let route = parser.mount(Router::new().route(
+            "/echo",
+            post(|body: JsonBody<Value>| async move { Json(body.value) }),
+        ));
+        let request = Request::post("/echo")
+            .header(header::CONTENT_TYPE, "application/json")
+            .body(Body::from(raw.clone()))
+            .unwrap();
+        assert_eq!(route.oneshot(request).await.unwrap().status(), status);
+    }
 }
 
 #[tokio::test]

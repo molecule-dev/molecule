@@ -5826,13 +5826,24 @@
         "case": "dropping_a_multipart_request_signals_the_inflight_provider_to_abort",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+      },
+      {
+        "case": "multipart_route_resolves_named_storage_and_tracks_the_selected_field",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+      },
+      {
+        "case": "runtime_profiles_resolve_their_bonded_json_route_defaults",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/middleware/body.rs",
-      "rust/crates/molecule-api/src/middleware/upload.rs"
+      "rust/crates/molecule-api/src/middleware/upload.rs",
+      "rust/crates/runtime-defaults/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-middleware-body-parser-express": {
     "checks": [

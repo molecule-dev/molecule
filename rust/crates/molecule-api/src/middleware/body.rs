@@ -13,7 +13,7 @@ use serde::Serialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
-use crate::bond::Category;
+use crate::bond::{Category, MissingBond, Registry};
 
 pub const BODY_PARSER: Category<BodyParser> = Category::new("middleware:body-parser");
 pub const JSON_PARSER_FACTORY: Category<dyn JsonParserFactory> =
@@ -113,6 +113,22 @@ impl Default for JsonOptions {
 
 pub trait JsonParserFactory: Send + Sync {
     fn create(&self, options: JsonOptions) -> BodyParser;
+
+    fn create_default(&self) -> BodyParser {
+        self.create(JsonOptions::default())
+    }
+}
+
+/// Resolve a route-specific JSON parser through the application's bonded factory.
+pub fn create_json_parser(
+    registry: &Registry,
+    options: Option<JsonOptions>,
+) -> Result<BodyParser, MissingBond> {
+    let factory = registry.require(JSON_PARSER_FACTORY)?;
+    Ok(match options {
+        Some(options) => factory.create(options),
+        None => factory.create_default(),
+    })
 }
 
 pub struct AxumBodyParser;
