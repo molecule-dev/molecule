@@ -2552,6 +2552,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-document-text-pdfjs": {
+    "checks": [
+      {
+        "case": "native_pdf_extracts_ordered_text_metadata_and_page_limits",
+        "mode": "contract",
+        "path": "rust/crates/document-text-pdf/tests/pdf_text_contract.rs"
+      },
+      {
+        "case": "native_pdf_decrypts_a_real_aes_fixture_and_refuses_invalid_documents",
+        "mode": "contract",
+        "path": "rust/crates/document-text-pdf/tests/pdf_text_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/document-text-pdf/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-email-templates": {
     "checks": [
       {

@@ -4217,6 +4217,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-document-text-pdfjs"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "lopdf",
+ "molecule-api",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-document-text-providers"
 version = "0.1.0"
 dependencies = [
