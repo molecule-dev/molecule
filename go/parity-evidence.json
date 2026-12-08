@@ -1835,6 +1835,12 @@
         "mode": "stub-server",
         "path": "go/bonds/codesandbox/docker/docker_test.go",
         "case": "TestEngineLifecycleContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/codesandbox/docker/docker_test.go",
+        "case": "TestLiveDockerSandbox",
+        "receipt": "go/evidence/local-live-docker-sandbox-6a3be8180e.json"
       }
     ]
   },
