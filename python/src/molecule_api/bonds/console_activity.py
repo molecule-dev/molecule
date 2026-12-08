@@ -32,6 +32,6 @@ class ConsoleActivity:
                     },
                 )
                 return
-            except Exception as error:  # noqa: BLE001 - activity logging is best effort
-                logger.warning("Activity logger failed (%s).", type(error).__name__)
+            except Exception:  # noqa: BLE001 - activity logging is best effort
+                logger.warning("Activity logger failed.")
         logger.info("%s", message)

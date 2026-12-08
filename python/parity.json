@@ -63,11 +63,11 @@
         "@molecule/api-activity",
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_activity.py",
-          "case": "Application-scoped logger selection and swaps, activity outcome and safe metadata, and omission of captured content and recipient addresses",
+          "case": "The Python and original TypeScript sinks emit the same safe metadata via the currently bonded logger and keep recipients, summaries, captured content, results, and logger exception text private. Both continue after a logger fails.",
           "mode": "contract"
         }
       ],

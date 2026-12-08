@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 import shutil
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -91,6 +92,68 @@ async def test_console_activity_routes_to_the_active_application_logger():
             "status": status,
             "timestamp": event["timestamp"],
         }
+
+
+async def test_console_activity_matches_original_logger_without_private_fields(caplog):
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_ACTIVITY_CONSOLE_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The compiled TypeScript console activity fixture is required")
+    private = uuid4().hex
+    event: ActivityEvent = {
+        "id": "event",
+        "type": "email",
+        "status": "sent",
+        "timestamp": "2026-01-01T10:00:00Z",
+        "recipient": private,
+        "summary": private,
+        "payload": {"marker": private},
+        "result": {"marker": private},
+    }
+    script = """
+import { readFileSync } from 'node:fs';
+import { setLogger } from '@molecule/api-logger';
+import { createConsoleSink, provider } from './dist/provider.js';
+const event = JSON.parse(readFileSync(0, 'utf8'));
+const events = [];
+const noop = () => {};
+setLogger({ trace: noop, debug: noop, info: (message, fields) => events.push([message, fields]), warn: noop, error: noop });
+await provider.record(event);
+setLogger({ trace: noop, debug: noop, info: () => { throw new Error(event.summary); }, warn: noop, error: noop });
+await createConsoleSink().record(event);
+process.stdout.write(JSON.stringify(events) + '\\n');
+"""
+    output = StringIO()
+    logs = Logs(BondRegistry())
+    logs.set_level("info")
+    logs.set_logger(ConsoleLogger(stream=output))
+    native = ConsoleActivity(logs)
+    await native.record(event)
+
+    class FailingLogger(ConsoleLogger):
+        def info(self, *_args):
+            raise RuntimeError(private)
+
+    logs.set_logger(FailingLogger())
+    with caplog.at_level(logging.INFO):
+        await native.record(event)
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script,
+        cwd=fixture, env={"PATH": os.environ.get("PATH", os.defpath)},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    original, diagnostics = await asyncio.wait_for(
+        process.communicate(json.dumps(event).encode()), 15
+    )
+    assert process.returncode == 0, "The original activity logger did not complete"
+    leaked = private in output.getvalue() + caplog.text + (original + diagnostics).decode()
+    assert not leaked
+    expected = "[activity] email sent"
+    assert json.loads(original.splitlines()[-1]) == [
+        [expected, json.loads(output.getvalue().removeprefix(expected + " "))]
+    ]
+    assert "Activity logger failed." in caplog.text and b"Activity logger failed." in diagnostics
 
 
 async def test_http_activity_forwards_only_to_configured_endpoint(monkeypatch, caplog):
