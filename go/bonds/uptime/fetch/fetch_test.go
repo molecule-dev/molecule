@@ -2,6 +2,7 @@ package fetch
 
 import (
 	"crypto/x509"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -12,6 +13,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/uptime"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func TestUptimeProbeWireAndBounds(t *testing.T) {
@@ -40,7 +42,14 @@ func TestUptimeProbeWireAndBounds(t *testing.T) {
 	roots := x509.NewCertPool()
 	roots.AddCert(server.Certificate())
 	p := New(Config{AllowPrivateTargets: true, Roots: roots})
-	result, err := p.Probe(t.Context(), uptime.Spec{URL: server.URL + "/go-start", Method: http.MethodHead})
+	registry := new(bond.Registry)
+	if _, err := uptime.Probe(t.Context(), registry, uptime.Spec{}); !errors.Is(err, uptime.ErrUnbonded) {
+		t.Fatal("unconfigured uptime probe did not report the missing provider")
+	}
+	if err := uptime.SetProvider(registry, p); err != nil || !uptime.HasProvider(registry) || uptime.HasProvider(new(bond.Registry)) {
+		t.Fatal("uptime provider was unavailable or shared by independent applications")
+	}
+	result, err := uptime.Probe(t.Context(), registry, uptime.Spec{URL: server.URL + "/go-start", Method: http.MethodHead})
 	if err != nil || result.Status != uptime.Operational || result.Method != http.MethodGet || result.TLS == nil ||
 		result.TLS.ValidTo == "" || result.BodyBytesRead == nil || *result.BodyBytesRead != uptime.MaxBodyBytes || result.Redirects == nil ||
 		*result.Redirects != 1 || result.FinalURL != server.URL+"/go-body" || result.Headers["content-type"] != "text/plain" ||

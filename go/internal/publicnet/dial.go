@@ -21,25 +21,12 @@ type dial func(context.Context, string, string) (net.Conn, error)
 func Dial(resolve Resolver, connect dial) dial {
 	return func(ctx context.Context, network, address string) (net.Conn, error) {
 		host, port, err := net.SplitHostPort(address)
-		if err != nil || !AcceptableHost(host) {
+		if err != nil {
 			return nil, ErrDestination
 		}
-		var ips []netip.Addr
-		if literal, err := netip.ParseAddr(host); err == nil {
-			ips = []netip.Addr{literal}
-		} else {
-			ips, err = resolve.LookupNetIP(ctx, "ip", host)
-			if err != nil {
-				return nil, errNetwork
-			}
-		}
-		if len(ips) == 0 {
-			return nil, ErrDestination
-		}
-		for _, ip := range ips {
-			if !PublicIP(ip) {
-				return nil, ErrDestination
-			}
+		ips, err := Resolve(ctx, resolve, host)
+		if err != nil {
+			return nil, err
 		}
 		for _, ip := range ips {
 			// A resolved literal is passed to the connector. It cannot resolve
@@ -51,6 +38,36 @@ func Dial(resolve Resolver, connect dial) dial {
 		}
 		return nil, errNetwork
 	}
+}
+
+// Resolve returns the original answer order only when every address is public.
+func Resolve(ctx context.Context, resolver Resolver, host string) ([]netip.Addr, error) {
+	if !AcceptableHost(host) {
+		return nil, ErrDestination
+	}
+	if literal, err := netip.ParseAddr(host); err == nil {
+		return []netip.Addr{literal}, nil
+	}
+	if resolver == nil {
+		resolver = net.DefaultResolver
+	}
+	resolved, err := resolver.LookupNetIP(ctx, "ip", host)
+	if err != nil {
+		return nil, errNetwork
+	}
+	if len(resolved) == 0 || !Dialable(resolved) {
+		return nil, ErrDestination
+	}
+	return resolved, nil
+}
+
+func Dialable(addresses []netip.Addr) bool {
+	for _, address := range addresses {
+		if !PublicIP(address) {
+			return false
+		}
+	}
+	return true
 }
 
 func AcceptableHost(host string) bool {

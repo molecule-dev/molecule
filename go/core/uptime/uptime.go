@@ -6,17 +6,30 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strconv"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/publicnet"
 )
 
 const (
-	Category     = "uptime"
-	MaxRedirects = 3
-	MaxBodyBytes = 1_000_000
+	Category                 = "uptime"
+	MaxURLChars              = 2048
+	MinTimeoutMS             = 1000
+	MaxTimeoutMS             = 30_000
+	DefaultTimeoutMS         = 10_000
+	MaxExpectTextChars       = 256
+	DefaultDegradedLatencyMS = 2000
+	MaxDegradedLatencyMS     = 30_000
+	MaxRedirects             = 3
+	MaxBodyBytes             = 1_000_000
 )
+
+var ErrUnbonded = errors.New("uptime provider is not configured")
 
 type Status string
 
@@ -78,8 +91,63 @@ type Provider interface {
 	Probe(context.Context, Spec) (Result, error)
 }
 
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+func Probe(ctx context.Context, registry *bond.Registry, spec Spec) (Result, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result{}, err
+	}
+	return provider.Probe(ctx, spec)
+}
+
+func IsPublicIPv4(input string) bool {
+	address, err := netip.ParseAddr(input)
+	return err == nil && address.Is4() && publicnet.PublicIP(address)
+}
+
+func IsPublicIPv6(input string) bool {
+	address, err := netip.ParseAddr(input)
+	return err == nil && address.Is6() && publicnet.PublicIP(address)
+}
+
+func IPv6Bytes(input string) ([16]byte, bool) {
+	address, err := netip.ParseAddr(input)
+	if err != nil || !address.Is6() || address.Zone() != "" {
+		return [16]byte{}, false
+	}
+	return address.As16(), true
+}
+
+func IsDialable(addresses []netip.Addr) bool { return publicnet.Dialable(addresses) }
+
+// ResolvePublicAddress returns the first checked address. Use this literal for the connection.
+func ResolvePublicAddress(ctx context.Context, hostname string) (netip.Addr, error) {
+	addresses, err := publicnet.Resolve(ctx, nil, hostname)
+	if err != nil {
+		return netip.Addr{}, err
+	}
+	return addresses[0], nil
+}
+
 func Normalize(spec Spec) (NormalizedSpec, error) {
-	if spec.URL == "" || units(spec.URL) > 2048 {
+	if spec.URL == "" || units(spec.URL) > MaxURLChars {
 		return NormalizedSpec{}, errors.New(`"url" must be 1-2048 characters.`)
 	}
 	if _, err := Target(spec.URL); err != nil {
@@ -92,10 +160,10 @@ func Normalize(spec Spec) (NormalizedSpec, error) {
 	if method != http.MethodGet && method != http.MethodHead {
 		return NormalizedSpec{}, errors.New(`"method" must be "GET" or "HEAD".`)
 	}
-	timeout, degraded := 10000, 2000
+	timeout, degraded := DefaultTimeoutMS, DefaultDegradedLatencyMS
 	if spec.TimeoutMS != nil {
 		timeout = *spec.TimeoutMS
-		if timeout < 1000 || timeout > 30_000 {
+		if timeout < MinTimeoutMS || timeout > MaxTimeoutMS {
 			return NormalizedSpec{}, errors.New(`"timeoutMs" must be an integer from 1000 to 30000.`)
 		}
 	}
@@ -110,7 +178,7 @@ func Normalize(spec Spec) (NormalizedSpec, error) {
 	var text *string
 	if spec.ExpectText != nil {
 		value := *spec.ExpectText
-		if value == "" || units(value) > 256 {
+		if value == "" || units(value) > MaxExpectTextChars {
 			return NormalizedSpec{}, errors.New(`"expectText" must be 1-256 characters.`)
 		}
 		if method == http.MethodHead {
@@ -120,7 +188,7 @@ func Normalize(spec Spec) (NormalizedSpec, error) {
 	}
 	if spec.DegradedLatencyMS != nil {
 		degraded = *spec.DegradedLatencyMS
-		if degraded < 0 || degraded > 30_000 {
+		if degraded < 0 || degraded > MaxDegradedLatencyMS {
 			return NormalizedSpec{}, errors.New(`"degradedLatencyMs" must be an integer from 0 to 30000.`)
 		}
 	}

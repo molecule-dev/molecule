@@ -94,6 +94,63 @@ await syncData(
   JSON.stringify(credentialFixtures, null, 2) + '\n',
 )
 
+const uptimeRules = await import('../../packages/api/core/uptime/src/validate.ts')
+const uptimeAddress = await import('../../packages/api/core/uptime/src/public-ip.ts')
+const uptimeURL = 'https://example.com/go-uptime'
+const uptimeSpecs = [
+  { url: uptimeURL },
+  { url: uptimeURL, method: 'HEAD', timeoutMs: 1000, expectStatus: 418, degradedLatencyMs: 0 },
+  { url: uptimeURL, expectText: 'go-required', timeoutMs: 30000, degradedLatencyMs: 30000 },
+  { url: '' },
+  { url: 'file:///go-fixture' },
+  { url: uptimeURL, method: 'POST' },
+  { url: uptimeURL, timeoutMs: 999 },
+  { url: uptimeURL, expectStatus: 600 },
+  { url: uptimeURL, expectText: '🧪'.repeat(129) },
+  { url: uptimeURL, method: 'HEAD', expectText: 'go-required' },
+  { url: uptimeURL, degradedLatencyMs: -1 },
+]
+const uptimeObservations = [
+  { failure: 'fixture probe did not receive a response' },
+  {},
+  { httpStatus: 200, latencyMs: 2000, expectTextMatched: true },
+  { httpStatus: 201, latencyMs: 30001, expectTextMatched: true },
+  { httpStatus: 202, expectTextMatched: false },
+  { httpStatus: 302, expectTextMatched: false },
+  { httpStatus: 418, latencyMs: 0, expectTextMatched: false },
+  { httpStatus: 503, expectTextMatched: false },
+]
+const uptimeFixtures = uptimeSpecs.map((input) => {
+  const validation = uptimeRules.validateProbeSpec(input)
+  const verdicts = validation.ok
+    ? uptimeObservations.map((observation) => ({
+        observation,
+        result: uptimeRules.deriveProbeStatus(observation, validation.spec),
+      }))
+    : []
+  return { input, validation, verdicts }
+})
+const uptimeIPv4 = ['93.184.216.34', '127.0.0.1', '100.64.0.1', '224.0.0.1', '198.18.0.1'].map(
+  (value) => ({ value, public: uptimeAddress.isPublicIpv4(value) }),
+)
+const uptimeIPv6 = [
+  '2606:4700:4700::1111',
+  '::ffff:93.184.216.34',
+  '::ffff:7f00:1',
+  '64:ff9b::bc18:1234',
+  '2001:db8::1',
+  'fe80::1%eth0',
+  '2400:::1',
+].map((value) => ({
+  value,
+  public: uptimeAddress.isPublicIpv6(value),
+  bytes: uptimeAddress.ipv6ToBytes(value),
+}))
+await syncData(
+  new URL('../core/uptime/testdata/contract.json', import.meta.url),
+  JSON.stringify({ probe: uptimeFixtures, ipv4: uptimeIPv4, ipv6: uptimeIPv6 }, null, 2) + '\n',
+)
+
 const algorithms = ['hn', 'reddit-hot', 'reddit-best', 'reddit-controversial', 'recency', 'score']
 const voteFixtures = [
   { ups: 0, downs: 0, createdAt: '2026-04-30T12:00:00Z' },

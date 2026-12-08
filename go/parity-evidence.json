@@ -9880,7 +9880,7 @@
     ]
   },
   "@molecule/api-uptime": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/uptime/uptime.go",
       "go/internal/publicnet/dial.go"
@@ -9895,6 +9895,21 @@
         "mode": "stub-server",
         "path": "go/bonds/uptime/fetch/fetch_test.go",
         "case": "TestUptimeProbeRejectsPrivateRedirectAndBoundsBodyTime"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/uptime/uptime_test.go",
+        "case": "TestPublicAddressContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/uptime/uptime_test.go",
+        "case": "TestTypeScriptUptimeContract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uptime/fetch/fetch_test.go",
+        "case": "TestUptimeProbeWireAndBounds"
       }
     ]
   },
