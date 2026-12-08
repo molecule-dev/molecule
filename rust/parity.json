@@ -1058,8 +1058,23 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "embeddings_application_access_uses_the_registry_singleton_and_strict_registration",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/embeddings_core_contract.rs"
+        },
+        {
+          "case": "embeddings_distinguish_query_and_document_inputs_and_preserve_result_shape",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/embeddings_core_contract.rs"
+        },
+        {
+          "case": "embeddings_media_reads_and_provider_configuration_are_explicit",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/embeddings_core_contract.rs"
+        },
         {
           "case": "openai_orders_batches_retries_and_checks_vector_shape",
           "mode": "stub-server",

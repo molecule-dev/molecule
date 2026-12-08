@@ -1,16 +1,69 @@
 //! Provider-neutral text and multimodal embedding contracts.
 
-use std::num::NonZeroUsize;
+use std::{fmt, io::Read, num::NonZeroUsize, sync::Arc};
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
+use serde_json::{Map, Value};
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 use crate::http::HttpError;
+use crate::secrets::SecretValue;
 use crate::vector::Embedding;
 
 /// Application category for swappable embedding providers.
 pub const EMBEDDINGS: Category<dyn Embedder> = Category::new("ai-embeddings");
+
+/// Access to the embeddings provider registered for one application.
+pub struct EmbeddingsClient<'a>(&'a Registry);
+
+impl<'a> EmbeddingsClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(EMBEDDINGS);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn Embedder>) -> Result<(), AlreadyBonded> {
+        self.0.register(EMBEDDINGS, provider).map(|_| ())
+    }
+
+    pub fn provider(&self) -> Option<Arc<dyn Embedder>> {
+        self.0.get(EMBEDDINGS)
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.is_bonded(EMBEDDINGS)
+    }
+
+    pub fn require_provider(&self) -> Result<Arc<dyn Embedder>, MissingEmbedder> {
+        self.0.require(EMBEDDINGS).map_err(MissingEmbedder)
+    }
+}
+
+#[derive(Debug)]
+pub struct MissingEmbedder(MissingBond);
+
+impl fmt::Display for MissingEmbedder {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter
+            .write_str("AIEmbeddings provider not configured. Bond a ai-embeddings provider first.")
+    }
+}
+
+impl std::error::Error for MissingEmbedder {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+/// Common provider configuration. The API key requires explicit exposure.
+#[derive(Default)]
+pub struct Config {
+    pub api_key: Option<SecretValue>,
+    pub default_model: Option<String>,
+    pub base_url: Option<url::Url>,
+    pub provider_options: Map<String, Value>,
+}
 
 /// Intended downstream use of a vector from an instruction-aware model.
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
@@ -57,6 +110,29 @@ pub struct Options {
 pub struct Media {
     pub mime_type: String,
     pub source: MediaSource,
+}
+
+impl Media {
+    /// Read media from a caller-opened file or stream while enforcing a byte limit.
+    pub fn read(
+        reader: impl Read,
+        mime_type: impl Into<String>,
+        maximum_bytes: NonZeroUsize,
+    ) -> Result<Self, HttpError> {
+        let mut bytes = Vec::new();
+        let limit = maximum_bytes.get();
+        reader
+            .take((limit as u64).saturating_add(1))
+            .read_to_end(&mut bytes)
+            .map_err(|_| HttpError::InvalidRequest)?;
+        if bytes.is_empty() || bytes.len() > limit {
+            return Err(HttpError::InvalidRequest);
+        }
+        Ok(Self {
+            mime_type: mime_type.into(),
+            source: MediaSource::Bytes(bytes),
+        })
+    }
 }
 
 /// Inline media bytes or a file URI already accessible to the vendor.
