@@ -2,11 +2,49 @@
 package env
 
 import (
+	"maps"
 	"os"
 	"strings"
+	"sync"
 
 	"github.com/molecule-dev/molecule/go/core/config"
 )
+
+// Scoped stores application settings independently of the process environment.
+type Scoped struct {
+	mu     sync.RWMutex
+	values map[string]string
+}
+
+func NewScoped(values map[string]string) *Scoped {
+	return &Scoped{values: maps.Clone(values)}
+}
+
+func (p *Scoped) Lookup(key string) (string, bool) {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	value, exists := p.values[key]
+	return value, exists
+}
+
+func (p *Scoped) Set(key, value string) error {
+	if key == "" || strings.ContainsAny(key, "=\x00") || strings.ContainsRune(value, 0) {
+		return config.ErrInvalidKey
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.values == nil {
+		p.values = make(map[string]string)
+	}
+	p.values[key] = value
+	return nil
+}
+
+func (p *Scoped) All() map[string]string {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return maps.Clone(p.values)
+}
 
 // Provider reads actual process environment values. For applications needing
 // isolated settings, inject a provider backed by application-owned values.

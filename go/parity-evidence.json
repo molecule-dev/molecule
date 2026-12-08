@@ -9882,5 +9882,31 @@
         "case": "TestPineconeServerlessVectorWire"
       }
     ]
+  },
+  "@molecule/api-server-default-hono": {
+    "status": "partial",
+    "implementation": [
+      "go/infrastructure/defaulthttp/server.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaulthttp/server_test.go",
+        "case": "TestPortableServerMountMiddlewareAndHealth"
+      }
+    ]
+  },
+  "@molecule/api-bonds-default-hono": {
+    "status": "partial",
+    "implementation": [
+      "go/infrastructure/defaultbonds/portable.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
+      }
+    ]
   }
 }

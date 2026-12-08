@@ -2866,9 +2866,17 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-hono"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaultbonds/portable_test.go",
+          "case": "TestPortableDefaultsWireSQLiteSessionsAndServer"
+        }
+      ],
+      "implementation": [
+        "go/infrastructure/defaultbonds/portable.go"
+      ]
     },
     "@molecule/api-breach-check": {
       "group": "utilities",
@@ -12579,9 +12587,17 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/defaulthttp/server_test.go",
+          "case": "TestPortableServerMountMiddlewareAndHealth"
+        }
+      ],
+      "implementation": [
+        "go/infrastructure/defaulthttp/server.go"
+      ]
     },
     "@molecule/api-shipping": {
       "group": "core",
