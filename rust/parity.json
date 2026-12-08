@@ -8137,7 +8137,7 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation",
@@ -8153,10 +8153,16 @@
           "case": "axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+        },
+        {
+          "case": "signed_response_cookies_match_hono_serialization_and_expiration",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/middleware/cookies.rs"
+        "rust/crates/molecule-api/src/middleware/cookies.rs",
+        "rust/crates/molecule-api/src/middleware/cookies/response.rs"
       ]
     },
     "@molecule/api-middleware-cors": {

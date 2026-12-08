@@ -8,7 +8,9 @@ use axum::http::{HeaderMap, HeaderValue, header};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use hmac::{Hmac, Mac};
-use molecule_api::middleware::cookies::CookieParser;
+use molecule_api::middleware::cookies::{
+    CookieParser, CookiePriority, SameSite, SetCookieError, SetCookieOptions,
+};
 use serde_json::json;
 
 #[test]
@@ -107,6 +109,91 @@ fn custom_decoder_and_repeat_headers_use_the_first_value() {
     assert_eq!(cookies.get("first"), Some(&json!("value")));
     assert_eq!(cookies.get("second"), Some(&json!(9)));
     assert_eq!(cookies.get("raw"), Some(&json!("%40")));
+}
+
+#[test]
+fn signed_response_cookies_match_hono_serialization_and_expiration() {
+    let parser = CookieParser::with_signing_keys(vec![b"rust-cookie-key".to_vec()]).unwrap();
+    let now = "2026-04-25T10:00:00.250Z".parse().unwrap();
+    let cookie = parser
+        .serialize_at(
+            "rust-profile",
+            "rust-雪/?",
+            SetCookieOptions {
+                max_age_ms: Some(1250),
+                domain: Some(".example.test"),
+                path: Some("/account"),
+                http_only: true,
+                secure: true,
+                partitioned: true,
+                priority: Some(CookiePriority::High),
+                same_site: Some(SameSite::None),
+                signed: true,
+                ..SetCookieOptions::default()
+            },
+            now,
+        )
+        .unwrap();
+    assert!(cookie.is_sensitive());
+    assert_eq!(
+        cookie,
+        concat!(
+            "rust-profile=s%3Arust-%E9%9B%AA%2F%3F.qxq9dtCocBscmDXHm9m9n4ymGuVTb8HKT3pyDj0kkZQ",
+            "; Max-Age=1; Domain=.example.test; Path=/account; Expires=Sat, 25 Apr 2026 10:00:01 GMT",
+            "; HttpOnly; Secure; Partitioned; Priority=High; SameSite=None",
+        )
+    );
+    let expired = parser
+        .serialize_at(
+            "rust-profile",
+            "gone",
+            SetCookieOptions {
+                max_age_ms: Some(-1),
+                same_site: Some(SameSite::Strict),
+                ..SetCookieOptions::default()
+            },
+            now,
+        )
+        .unwrap();
+    assert_eq!(
+        expired,
+        "rust-profile=gone; Max-Age=-1; Path=/; Expires=Sat, 25 Apr 2026 10:00:00 GMT; SameSite=Strict"
+    );
+    let unsigned = CookieParser::default();
+    assert_eq!(
+        unsigned.serialize(
+            "rust-profile",
+            "rust-value",
+            SetCookieOptions {
+                signed: true,
+                ..SetCookieOptions::default()
+            }
+        ),
+        Err(SetCookieError::SigningKey)
+    );
+    assert_eq!(
+        unsigned.serialize(
+            "__Host-rust-profile",
+            "rust-value",
+            SetCookieOptions {
+                path: Some("/account"),
+                secure: true,
+                ..SetCookieOptions::default()
+            }
+        ),
+        Err(SetCookieError::SecureAttributes)
+    );
+    let custom = unsigned
+        .serialize(
+            "rust-profile",
+            "value",
+            SetCookieOptions {
+                encode: Some(&|value| format!("rust-{value}")),
+                ..SetCookieOptions::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(custom, "rust-profile=rust-value; Path=/");
 }
 
 #[tokio::test]

@@ -1,5 +1,9 @@
 //! Express-compatible cookie decoding and key rotation for Axum handlers.
 
+mod response;
+
+pub use response::{CookiePriority, SameSite, SetCookieError, SetCookieOptions};
+
 use std::collections::BTreeMap;
 use std::convert::Infallible;
 use std::fmt;
