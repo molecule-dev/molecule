@@ -24,23 +24,33 @@ type Config struct {
 	Clock           func() time.Time
 }
 
+func (Config) String() string     { return "Alpha Vantage provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Provider struct {
 	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
 
+func (Provider) String() string     { return "Alpha Vantage equity prices provider" }
+func (p Provider) GoString() string { return p.String() }
+
 var _ equityprices.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("ALPHA_VANTAGE_API_KEY")
-	}
+	environmentEndpoint := os.Getenv("ALPHA_VANTAGE_BASE_URL")
 	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("ALPHA_VANTAGE_BASE_URL")
+		config.BaseURL = environmentEndpoint
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://www.alphavantage.co"
+	}
+	if config.APIKey == "" {
+		endpoint, err := url.Parse(config.BaseURL)
+		if err == nil && (config.BaseURL == environmentEndpoint || strings.EqualFold(endpoint.Hostname(), "www.alphavantage.co")) {
+			config.APIKey = os.Getenv("ALPHA_VANTAGE_API_KEY")
+		}
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now

@@ -1,17 +1,22 @@
 package conformance_test
 
 import (
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"slices"
+	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/equityprices/alphavantage"
 	"github.com/molecule-dev/molecule/go/bonds/equityprices/polygon"
 	"github.com/molecule-dev/molecule/go/core/equityprices"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 func TestAlphaVantageWire(t *testing.T) {
@@ -150,28 +155,87 @@ func TestEquityVendorsLive(t *testing.T) {
 	}
 	for _, fixture := range []struct {
 		name, binding string
-		configure     func(string) (equityprices.Provider, error)
+		configure     func() (equityprices.Provider, error)
 	}{
-		{"alpha-vantage", "ALPHA_VANTAGE_API_KEY", func(key string) (equityprices.Provider, error) {
-			return alphavantage.New(alphavantage.Config{APIKey: key})
+		{"alpha-vantage", "ALPHA_VANTAGE_API_KEY", func() (equityprices.Provider, error) {
+			return alphavantage.New(alphavantage.Config{})
 		}},
-		{"polygon", "POLYGON_API_KEY", func(key string) (equityprices.Provider, error) {
-			return polygon.New(polygon.Config{APIKey: key})
+		{"polygon", "POLYGON_API_KEY", func() (equityprices.Provider, error) {
+			return polygon.New(polygon.Config{})
 		}},
 	} {
 		t.Run(fixture.name, func(t *testing.T) {
 			t.Parallel()
-			key := os.Getenv(fixture.binding)
-			if key == "" {
+			if os.Getenv(fixture.binding) == "" {
 				t.Skip("credential binding is absent")
 			}
-			provider, err := fixture.configure(key)
+			provider, err := fixture.configure()
 			if err != nil {
 				t.Fatal("configured endpoint rejected")
 			}
 			matches, err := provider.Search(t.Context(), "AAPL")
 			if err != nil || !slices.ContainsFunc(matches, func(match equityprices.Match) bool { return match.Symbol == "AAPL" }) {
 				t.Fatalf("live AAPL symbol discovery failed: %v", err)
+			}
+		})
+	}
+}
+
+func TestEquityProviderScopedEnvironmentAndRedaction(t *testing.T) {
+	for _, entry := range []struct {
+		name, prefix, parameter, quote string
+		new                            func(string) (equityprices.Provider, error)
+		definitions                    func() []secrets.Definition
+		sanitize                       func(string) string
+	}{
+		{"alpha-vantage", "ALPHA_VANTAGE", "apikey", `{"Global Quote":{"01. symbol":"GO","05. price":"4.5","07. latest trading day":"2026-05-04"}}`,
+			func(endpoint string) (equityprices.Provider, error) {
+				return alphavantage.New(alphavantage.Config{BaseURL: endpoint})
+			}, alphavantage.SecretDefinitions, alphavantage.SanitizeURL},
+		{"polygon", "POLYGON", "apiKey", `{"status":"DELAYED","ticker":"GO","results":{"p":4.5,"t":1735776000000000000}}`,
+			func(endpoint string) (equityprices.Provider, error) {
+				return polygon.New(polygon.Config{BaseURL: endpoint})
+			}, polygon.SecretDefinitions, polygon.SanitizeURL},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			key := rand.Text()
+			var calls atomic.Int32
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				calls.Add(1)
+				if r.URL.Query().Get(entry.parameter) != key || !strings.HasPrefix(r.URL.Path, "/go-markets/") {
+					t.Error("provider did not scope its credential to the configured endpoint")
+				}
+				_, _ = w.Write([]byte(entry.quote))
+			}))
+			defer server.Close()
+			t.Setenv(entry.prefix+"_BASE_URL", server.URL+"/go-markets")
+			t.Setenv(entry.prefix+"_API_KEY", key)
+			provider, err := entry.new("")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if point, err := provider.Quote(t.Context(), "GO"); err != nil || point.Price != 4.5 || calls.Load() != 1 {
+				t.Fatal("configured data provider credential did not result in a valid quote")
+			}
+			other, err := entry.new(server.URL + "/go-unrelated")
+			if err != nil {
+				t.Fatal(err)
+			}
+			if _, err := other.Quote(t.Context(), "GO"); !errors.Is(err, equityprices.ErrMissingKey) || calls.Load() != 1 {
+				t.Fatal("a separate endpoint reused the configured provider credential")
+			}
+			raw := server.URL + "?APIKEY=" + key + "&symbol=GO&%61piKey=" + key
+			display := fmt.Sprintf("%#v %v %+v", provider, provider, provider)
+			if redacted := entry.sanitize(raw); strings.Contains(redacted+display, key) || strings.Count(redacted, "REDACTED") != 2 || !strings.Contains(redacted, "symbol=GO") {
+				t.Fatal("provider output did not redact its credentials")
+			}
+			svc := secrets.New(nil)
+			if err := svc.Register(entry.definitions()...); err != nil {
+				t.Fatal(err)
+			}
+			report, err := svc.Report(t.Context(), nil)
+			if err != nil || !report.OK || len(report.Entries) != 1 || !report.Entries[0].Required {
+				t.Fatal("provider credential was missing from the startup report")
 			}
 		})
 	}

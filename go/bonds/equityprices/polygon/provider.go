@@ -25,23 +25,34 @@ type Config struct {
 	Clock           func() time.Time
 }
 
+func (Config) String() string     { return "Polygon provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Provider struct {
 	transport vendorwire.Transport
 	key       string
 	clock     func() time.Time
 }
 
+func (Provider) String() string     { return "Polygon equity prices provider" }
+func (p Provider) GoString() string { return p.String() }
+
 var _ equityprices.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("POLYGON_API_KEY")
-	}
+	environmentEndpoint := os.Getenv("POLYGON_BASE_URL")
 	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("POLYGON_BASE_URL")
+		config.BaseURL = environmentEndpoint
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://api.polygon.io"
+	}
+	if config.APIKey == "" {
+		endpoint, err := url.Parse(config.BaseURL)
+		if err == nil && (config.BaseURL == environmentEndpoint || strings.EqualFold(endpoint.Hostname(), "api.polygon.io") ||
+			strings.EqualFold(endpoint.Hostname(), "api.massive.com")) {
+			config.APIKey = os.Getenv("POLYGON_API_KEY")
+		}
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now
