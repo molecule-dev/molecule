@@ -876,6 +876,12 @@
           "path": "go/app/ai_bonds_test.go",
           "case": "TestAppAIProviderBonds",
           "receipt": "go/evidence/local-live-decisions-dcfe2b0451.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/ai_bonds_test.go",
+          "case": "TestAppAIProviderBonds",
+          "receipt": "go/evidence/local-live-systemone-6f276eb8e3.json"
         }
       ],
       "implementation": [
@@ -890,18 +896,34 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestSystemOneDecisionProtocols/intern-decision"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits/intern-decision"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneTypedResponsesAndRetryAfter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits"
         }
       ],
       "implementation": [
         "go/bonds/aidecisions/interndecision/interndecision.go",
         "go/internal/systemone/client.go",
-        "go/internal/systemone/answer.go"
+        "go/internal/systemone/answer.go",
+        "go/bonds/aidecisions/interndecision/secrets.go"
       ]
     },
     "@molecule/api-ai-decisions-jeff": {
@@ -912,18 +934,34 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestSystemOneDecisionProtocols/jeff"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits/jeff"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneTypedResponsesAndRetryAfter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits"
         }
       ],
       "implementation": [
         "go/bonds/aidecisions/jeff/jeff.go",
         "go/internal/systemone/client.go",
-        "go/internal/systemone/answer.go"
+        "go/internal/systemone/answer.go",
+        "go/bonds/aidecisions/jeff/secrets.go"
       ]
     },
     "@molecule/api-ai-decisions-jev": {
@@ -934,7 +972,7 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -951,12 +989,29 @@
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestJevSyntheticDecisionLive",
           "receipt": "go/evidence/vendor-live-decisions-dcfe2b0451.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits/jev"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneTypedResponsesAndRetryAfter"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestJevSyntheticDecisionLive",
+          "receipt": "go/evidence/vendor-live-systemone-6f276eb8e3.json"
         }
       ],
       "implementation": [
         "go/bonds/aidecisions/jev/jev.go",
         "go/internal/systemone/client.go",
-        "go/internal/systemone/answer.go"
+        "go/internal/systemone/answer.go",
+        "go/bonds/aidecisions/jev/secrets.go"
       ]
     },
     "@molecule/api-ai-decisions-kev": {
@@ -967,18 +1022,34 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestSystemOneDecisionProtocols/kev"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits/kev"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneTypedResponsesAndRetryAfter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits"
         }
       ],
       "implementation": [
         "go/bonds/aidecisions/kev/kev.go",
         "go/internal/systemone/client.go",
-        "go/internal/systemone/answer.go"
+        "go/internal/systemone/answer.go",
+        "go/bonds/aidecisions/kev/secrets.go"
       ]
     },
     "@molecule/api-ai-decisions-laya": {
@@ -989,18 +1060,29 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestSystemOneDecisionProtocols/laya"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits/laya"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneTypedResponsesAndRetryAfter"
         }
       ],
       "implementation": [
         "go/bonds/aidecisions/laya/laya.go",
         "go/internal/systemone/client.go",
-        "go/internal/systemone/answer.go"
+        "go/internal/systemone/answer.go",
+        "go/bonds/aidecisions/laya/secrets.go"
       ]
     },
     "@molecule/api-ai-decisions-liquid-d1": {
@@ -1011,7 +1093,7 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -1022,12 +1104,28 @@
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestSystemOneDecisionProtocols/liquid-d1-self-hosted"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits/liquid-d1"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneTypedResponsesAndRetryAfter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+          "case": "TestSystemOneProviderConfigurationAndLimits"
         }
       ],
       "implementation": [
         "go/bonds/aidecisions/liquidd1/liquidd1.go",
         "go/internal/systemone/client.go",
-        "go/internal/systemone/answer.go"
+        "go/internal/systemone/answer.go",
+        "go/bonds/aidecisions/liquidd1/secrets.go"
       ]
     },
     "@molecule/api-ai-decisions-llm": {
@@ -1050,6 +1148,12 @@
           "path": "go/bonds/aidecisions/conformance/backends_test.go",
           "case": "TestLLMDecisionLive",
           "receipt": "go/evidence/vendor-live-decisions-dcfe2b0451.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aidecisions/conformance/backends_test.go",
+          "case": "TestLLMDecisionLive",
+          "receipt": "go/evidence/vendor-live-systemone-6f276eb8e3.json"
         }
       ],
       "implementation": [
