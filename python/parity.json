@@ -1505,7 +1505,7 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_streaming_speech.py",
@@ -1514,7 +1514,7 @@
         },
         {
           "path": "python/tests/test_streaming_speech.py",
-          "case": "The original TypeScript and Python match the configured-key WebSocket protocol, reset events and buffered text. Python requires a deployment key when the original uses a bundled default.",
+          "case": "TypeScript and Python match the configured-key WebSocket headers, exact PCM and EOS frames, reset events, and buffered text. Both require an explicit deployment key before opening a socket and suppress raw error-frame content.",
           "mode": "stub-server"
         }
       ],

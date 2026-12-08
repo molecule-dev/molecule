@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { AISpeechProvider, TranscriptionStreamEvent } from '@molecule/api-ai-speech'
 
@@ -110,11 +110,23 @@ async function collect(
 // ---------------------------------------------------------------------------
 
 describe('Confucius4SpeechProvider', () => {
+  beforeEach(() => {
+    vi.stubEnv('CONFUCIUS4_SECRET_KEY', 'fixture-speech-key')
+  })
   afterEach(() => {
     vi.unstubAllEnvs()
   })
 
   describe('transcribeStream()', () => {
+    it('requires a deployment key before opening a socket', async () => {
+      vi.stubEnv('CONFUCIUS4_SECRET_KEY', undefined)
+      const factory = vi.fn<RealtimeSocketFactory>()
+      await expect(
+        collect(createProvider({ socketFactory: factory }).transcribeStream!(chunks())),
+      ).rejects.toThrow('CONFUCIUS4_SECRET_KEY')
+      expect(factory).not.toHaveBeenCalled()
+    })
+
     it('sends the header, 160 ms binary blocks and EOS; maps reset to final + turn-end', async () => {
       const { factory, socket } = fakeSocketFactory(server)
       const speech = createProvider({ socketFactory: factory })
@@ -129,7 +141,7 @@ describe('Confucius4SpeechProvider', () => {
         sample_rate: 16000,
         language: 'zhen',
         use_vad: false,
-        secret_key: 'test0102',
+        secret_key: 'fixture-speech-key',
         mode: 'slow',
       })
       expect(typeof header.requestId).toBe('string')
@@ -207,18 +219,18 @@ describe('Confucius4SpeechProvider', () => {
       ])
     })
 
-    it('maps status:error to an error event', async () => {
+    it('maps status:error without exposing the server payload', async () => {
       const { factory } = fakeSocketFactory((s, data) => {
         if (typeof data === 'string' && data.startsWith('{')) {
           s.handlers.onMessage(
-            JSON.stringify({ status: 'error', requestId: 'r', msg: 'bad header' }),
+            JSON.stringify({ status: 'error', requestId: 'r', msg: 'fixture-speech-key' }),
           )
         }
       })
       const events = await collect(
         createProvider({ socketFactory: factory }).transcribeStream!(chunks()),
       )
-      expect(events).toEqual([{ type: 'error', message: 'Confucius4 error: bad header' }])
+      expect(events).toEqual([{ type: 'error', message: 'Confucius4 server returned an error' }])
     })
   })
 

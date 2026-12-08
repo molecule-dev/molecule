@@ -2999,7 +2999,7 @@
     ]
   },
   "@molecule/api-ai-speech-confucius4": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/speech_pcm.py",
       "python/src/molecule_api/bonds/streaming_speech.py"
@@ -3012,7 +3012,7 @@
       },
       {
         "path": "python/tests/test_streaming_speech.py",
-        "case": "The original TypeScript and Python match the configured-key WebSocket protocol, reset events and buffered text. Python requires a deployment key when the original uses a bundled default.",
+        "case": "TypeScript and Python match the configured-key WebSocket headers, exact PCM and EOS frames, reset events, and buffered text. Both require an explicit deployment key before opening a socket and suppress raw error-frame content.",
         "mode": "stub-server"
       }
     ]

@@ -33,8 +33,11 @@ import type { Confucius4SpeechConfig } from './types.js'
 /** Default WebSocket URL of `ws_server.py`. */
 export const DEFAULT_CONFUCIUS4_WS_URL = 'ws://127.0.0.1:8272/asr_stream_api_v1'
 
-/** The server's hardcoded secret-key whitelist entry. */
-export const DEFAULT_CONFUCIUS4_SECRET_KEY = 'test0102'
+/**
+ * Legacy export for the bundled key, which is now supplied by the deployment.
+ * @deprecated Set `secretKey` or `CONFUCIUS4_SECRET_KEY` for the deployment.
+ */
+export const DEFAULT_CONFUCIUS4_SECRET_KEY: string | undefined = undefined
 
 /** End-of-audio text frame. */
 export const CONFUCIUS4_EOS = 'YOUDAO_ONETIME_ASR_STREAM_EOS'
@@ -161,8 +164,10 @@ class Confucius4SpeechProvider implements AISpeechProvider {
     }
     const sampleRate = params.sampleRate ?? TARGET_SAMPLE_RATE
     const url = this.config.wsUrl || process.env.CONFUCIUS4_WS_URL || DEFAULT_CONFUCIUS4_WS_URL
-    const secretKey =
-      this.config.secretKey || process.env.CONFUCIUS4_SECRET_KEY || DEFAULT_CONFUCIUS4_SECRET_KEY
+    const secretKey = this.config.secretKey || process.env.CONFUCIUS4_SECRET_KEY
+    if (!secretKey) {
+      throw new Error('Confucius4 requires CONFUCIUS4_SECRET_KEY')
+    }
     const finalTimeoutMs = this.config.finalTimeoutMs ?? DEFAULT_FINAL_TIMEOUT_MS
     const header: Record<string, unknown> = {
       channels: 1,
@@ -210,13 +215,7 @@ class Confucius4SpeechProvider implements AISpeechProvider {
           const message = parseFrame(data) as Confucius4Message | null
           if (!message) return
           if (message.status === 'error') {
-            const detail =
-              typeof message.msg === 'string'
-                ? message.msg
-                : typeof message.msg?.text === 'string' && message.msg.text !== ''
-                  ? message.msg.text
-                  : JSON.stringify(message.msg ?? message)
-            fail(`Confucius4 error: ${detail}`)
+            fail('Confucius4 server returned an error')
             socket.close(1000)
             return
           }
