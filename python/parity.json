@@ -8977,11 +8977,11 @@
         "@molecule/api-bond",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_realtime.py",
-          "case": "live ASGI SSE subscription, CORS, authenticated POST frames, room membership, broadcasts, and shutdown",
+          "case": "Original Node HTTP and native ASGI SSE agree on credentialed CORS, query aliases, subscription guards and authorization-bound POST frames. Both verify room acknowledgements, event dispatch, malformed requests, byte limits, and shutdown on live streams.",
           "mode": "local-live"
         }
       ],

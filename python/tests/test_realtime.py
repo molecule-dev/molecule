@@ -2,9 +2,12 @@
 
 import asyncio
 import json
+import os
+import shutil
 import socket
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 import httpx
 import pytest
@@ -298,3 +301,123 @@ async def test_live_sse_subscribe_post_and_stream_shutdown():
                 assert (
                     await client.post("/events", json=packet, headers=headers)
                 ).status_code == 403
+
+
+@asynccontextmanager
+async def _serve_node_sse():
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/realtime/sse/src/provider.ts"
+    if not node or not source.is_file():
+        pytest.skip("The original Node SSE provider is required")
+    script = """
+    import { createServer } from 'node:http';
+    import { registerHooks } from 'node:module';
+    registerHooks({resolve(name, context, next) {
+      if (name === '@molecule/api-bond') return {
+        shortCircuit:true,
+        url:'data:text/javascript,export const getLogger=()=>({debug(){},info(){},warn(){},error(){}})',
+      };
+      return next(name, context);
+    }});
+    const {createProvider} = await import(process.argv[1]);
+    const server = createServer();
+    const provider = createProvider({httpServer:server, path:'/events', corsOrigin:'https://console.example.test'});
+    provider.onJoinRequest(({auth,headers,room}) => room === 'workspace' && auth.token === 'probe'
+      && headers.cookie === 'session=fixture' && !('room' in auth) && !('rooms' in auth));
+    provider.onMessage((room, _client, event, data) => {
+      void provider.broadcast(room, 'echo', {event, data});
+    });
+    await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+    process.stdout.write(String(server.address().port) + '\\n');
+    process.stdin.resume();
+    try {
+      await new Promise(resolve => process.stdin.once('end', resolve));
+    } finally {
+      await provider.close();
+      await new Promise(resolve => server.close(resolve));
+    }
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, source.as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+    )
+    assert child.stdout is not None and child.stdin is not None
+    try:
+        line = await asyncio.wait_for(child.stdout.readline(), 10)
+        assert line.strip().isdigit(), "The original SSE fixture did not expose a port"
+        yield int(line)
+    finally:
+        child.stdin.close()
+        try:
+            await asyncio.wait_for(child.wait(), 4)
+        except TimeoutError:
+            child.kill()
+            await child.wait()
+    assert child.returncode == 0
+
+
+@pytest.mark.parametrize("runtime", ("python", "node"))
+async def test_sse_runtimes_share_authenticated_http_contract(runtime):
+    origin = "https://console.example.test"
+    if runtime == "node":
+        listener = _serve_node_sse()
+    else:
+        bonds = _bonds()
+        realtime = Realtime(bonds)
+        realtime.set_provider(SSERealtime("/events", cors_origin=origin))
+        realtime.on_join_request(
+            lambda request: (
+                request["room"] == "workspace"
+                and request["auth"].get("token") == "probe"
+                and request["headers"].get("cookie") == "session=fixture"
+                and not {"room", "rooms"}.intersection(request["auth"])
+            )
+        )
+
+        async def bounce(room, _client, event, data):
+            await realtime.broadcast(room, "echo", {"event": event, "data": data})
+
+        realtime.on_message(bounce)
+        listener = _serve(create_app(bonds))
+
+    async with listener as port:
+        async with httpx.AsyncClient(
+            base_url=f"http://127.0.0.1:{port}", timeout=5, trust_env=False
+        ) as client:
+            origin_header = {"Origin": origin}
+            headers = {**origin_header, "Cookie": "session=fixture", "Authorization": "Bearer probe"}
+            preflight = await client.options("/events", headers=origin_header)
+            assert preflight.status_code == 204
+            assert preflight.headers["access-control-allow-origin"] == origin
+            assert preflight.headers["access-control-allow-credentials"] == "true"
+            assert "authorization" in preflight.headers["access-control-allow-headers"].lower()
+            async with client.stream(
+                "GET", "/events?rooms=workspace,blocked&room=workspace&token=probe", headers=headers
+            ) as response:
+                assert response.status_code == 200
+                assert response.headers["access-control-allow-credentials"] == "true"
+                lines = response.aiter_lines()
+                event, hello = await _sse_event(lines)
+                assert event == "connected"
+                assert await _sse_event(lines) == ("molecule:joined", {"room": "workspace"})
+                assert (await _sse_event(lines))[0] == "molecule:presence"
+                assert await _sse_event(lines) == ("molecule:join-denied", {"room": "blocked", "reason": "denied"})
+                packet = {"clientId": hello["clientId"], "event": "notice", "room": "workspace", "data": {"count": 3}}
+                assert (await client.post("/events", json=packet, headers=origin_header)).status_code == 404
+                assert (
+                    await client.post("/events", json=packet, headers={**headers, "Cookie": "session=other"})
+                ).status_code == 404
+                accepted = await client.post("/events", json=packet, headers=headers)
+                assert accepted.status_code == 200 and accepted.json() == {"ok": True}
+                assert accepted.headers["access-control-allow-credentials"] == "true"
+                assert await _sse_event(lines) == ("echo", {"event": "notice", "data": {"count": 3}})
+                for invalid in (None, 7, {**packet, "event": 12}):
+                    assert (await client.post("/events", content=json.dumps(invalid), headers=headers)).status_code == 400
+                assert (
+                    await client.post("/events", content=b"x" * (1_048_576 + 1), headers=headers)
+                ).status_code == 413
+                leave = {"clientId": hello["clientId"], "event": "molecule:leave", "data": {"room": "workspace"}}
+                assert (await client.post("/events", json=leave, headers=headers)).status_code == 202
+                assert await _sse_event(lines) == ("molecule:left", {"room": "workspace"})

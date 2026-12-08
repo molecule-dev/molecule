@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse, StreamingResponse
 from molecule_api.bonds.realtime_hub import ConnectedClient, RealtimeHub
 
 _MAX_BODY = 1_048_576
+_MAX_STREAM_BUFFER = 1_048_576
 
 
 class SSERealtime(RealtimeHub):
@@ -80,19 +81,32 @@ class SSERealtime(RealtimeHub):
 
     async def _stream(self, request: Request) -> AsyncIterator[bytes]:
         queue: asyncio.Queue[bytes | None] = asyncio.Queue(maxsize=256)
+        queued_bytes = 0
+        closed = False
 
         async def close() -> None:
+            nonlocal closed, queued_bytes
+            if closed:
+                return
+            closed = True
             while not queue.empty():
                 queue.get_nowait()
+            queued_bytes = 0
             queue.put_nowait(None)
 
         async def send(event: str, data: object) -> None:
-            if queue.full():
+            nonlocal queued_bytes
+            if closed:
+                raise ConnectionError("SSE client is closed")
+            frame = self._frame(event, data)
+            if queue.full() or queued_bytes + len(frame) > _MAX_STREAM_BUFFER:
                 await close()
                 raise ConnectionError("SSE client did not read available events")
-            queue.put_nowait(self._frame(event, data))
+            queued_bytes += len(frame)
+            queue.put_nowait(frame)
 
-        auth = dict(request.query_params)
+        params = request.query_params.multi_items()
+        auth = {key: value for key, value in params if key not in {"room", "rooms"}}
         if authorization := request.headers.get("authorization"):
             auth["authorization"] = authorization
         remote = request.client.host if request.client else None
@@ -105,7 +119,8 @@ class SSERealtime(RealtimeHub):
             await self.connected(identifier, remote)
             rooms = {
                 room.strip(): None
-                for value in request.query_params.getlist("room")
+                for key, value in params
+                if key in {"room", "rooms"}
                 for room in value.split(",")
                 if room.strip()
             }
@@ -119,6 +134,7 @@ class SSERealtime(RealtimeHub):
                     continue
                 if frame is None:
                     break
+                queued_bytes -= len(frame)
                 yield frame
         finally:
             await self.disconnect(identifier, "connection closed")
