@@ -296,6 +296,10 @@ func (s *Service) remove(ctx context.Context, roomID, actor, member string, requ
 }
 
 func (s *Service) ListMembers(ctx context.Context, roomID, actor string) ([]Member, error) {
+	return s.listMembers(ctx, roomID, actor, Guest)
+}
+
+func (s *Service) listMembers(ctx context.Context, roomID, actor string, minimum Role) ([]Member, error) {
 	if !validID(roomID) || !validID(actor) {
 		return nil, ErrForbidden
 	}
@@ -304,7 +308,7 @@ func (s *Service) ListMembers(ctx context.Context, roomID, actor string) ([]Memb
 		if _, err := lockRoom(ctx, tx, roomID); err != nil {
 			return err
 		}
-		if _, err := assertCanAct(ctx, tx, roomID, actor, Guest); err != nil {
+		if _, err := assertCanAct(ctx, tx, roomID, actor, minimum); err != nil {
 			return err
 		}
 		rows, err := tx.FindMany(ctx, MembersTable, database.FindOptions{Where: []database.Condition{equal("room_id", roomID)},

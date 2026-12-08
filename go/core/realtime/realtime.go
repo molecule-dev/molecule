@@ -9,3 +9,9 @@ const Category = "realtime"
 type Publisher interface {
 	Broadcast(context.Context, string, string, any) error
 }
+
+// SubjectPublisher narrows room broadcasts to specified authenticated subjects.
+type SubjectPublisher interface {
+	Publisher
+	BroadcastToSubjects(context.Context, string, string, any, []string) error
+}

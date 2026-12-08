@@ -55,6 +55,7 @@ type Hub struct {
 }
 
 var _ realtime.Provider = (*Hub)(nil)
+var _ realtime.SubjectPublisher = (*Hub)(nil)
 
 func New(cfg Config) (*Hub, error) {
 	if cfg.MaxClients < 0 || cfg.MaxRooms < 0 || cfg.MaxRoomsPerClient < 0 || cfg.QueueSize < 0 || cfg.QueueSize > 4096 {
@@ -292,6 +293,20 @@ func (h *Hub) remove(roomID, clientID string) bool {
 }
 
 func (h *Hub) Broadcast(ctx context.Context, roomID, event string, payload any) error {
+	return h.broadcast(ctx, roomID, event, payload, nil)
+}
+
+func (h *Hub) BroadcastToSubjects(ctx context.Context, roomID, event string, payload any, subjects []string) error {
+	allowed := make(map[string]struct{}, len(subjects))
+	for _, subject := range subjects {
+		if subject != "" {
+			allowed[subject] = struct{}{}
+		}
+	}
+	return h.broadcast(ctx, roomID, event, payload, allowed)
+}
+
+func (h *Hub) broadcast(ctx context.Context, roomID, event string, payload any, allowed map[string]struct{}) error {
 	if err := ctx.Err(); err != nil {
 		return err
 	}
@@ -310,6 +325,15 @@ func (h *Hub) Broadcast(ctx context.Context, roomID, event string, payload any) 
 	}
 	var result error
 	for id := range entry.members {
+		if allowed != nil {
+			client := h.clients[id]
+			if client == nil {
+				continue
+			}
+			if _, permitted := allowed[client.subject]; !permitted {
+				continue
+			}
+		}
 		if err := h.enqueue(id, frame); err != nil {
 			result = realtime.ErrBackpressure
 		}

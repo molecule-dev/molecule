@@ -204,6 +204,36 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	if _, err := service.Broadcast(ctx, roomID, owner, realtimerooms.BroadcastOptions{Kind: "go-announce", Payload: map[string]int{"value": 1}}); err != nil || callbacks.Load() != 1 {
 		t.Fatal("removed member subscription was still active")
 	}
+	if _, err := service.Join(ctx, roomID, guest, code); err != nil {
+		t.Fatal("guest could not renew membership after joining again")
+	}
+	join(guestSocket)
+	awaitFrame(guestSocket, realtime.JoinedEvent)
+	hostSocket := dial(owner)
+	join(hostSocket)
+	awaitFrame(hostSocket, realtime.JoinedEvent)
+	if err := parallelService.Kick(ctx, roomID, owner, guest); err != nil {
+		t.Fatal("second service could not revoke the shared membership")
+	}
+	if _, err := service.Broadcast(ctx, roomID, owner, realtimerooms.BroadcastOptions{Kind: "go-cross-instance"}); err != nil {
+		t.Fatal("host could not broadcast after another service changed room membership")
+	}
+	awaitFrame(hostSocket, "go-cross-instance")
+	quiet, finish := context.WithTimeout(ctx, 200*time.Millisecond)
+	defer finish()
+	for {
+		_, input, err := guestSocket.Read(quiet)
+		if err != nil {
+			if !errors.Is(quiet.Err(), context.DeadlineExceeded) {
+				t.Fatal("guest socket ended before the scoped broadcast check")
+			}
+			break
+		}
+		var frame realtime.Frame
+		if json.Unmarshal(input, &frame) == nil && frame.Event == "go-cross-instance" {
+			t.Fatal("a revoked membership received a broadcast on a stale transport room")
+		}
+	}
 	if err := service.Leave(ctx, roomID, owner); !errors.Is(err, realtimerooms.ErrHostMember) {
 		t.Fatalf("host abandoned room without closing it, %v", err)
 	}

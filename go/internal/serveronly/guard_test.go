@@ -41,6 +41,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-workflow-engine", "ai/workflowengine"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"feed", "utilities/feed"},
+		{"realtime-rooms", "utilities/realtimerooms"},
 		{"ci-github-actions", "ci/githubactions"},
 		{"staging-docker-compose", "staging/dockercompose"},
 		{"testing", "testing"},

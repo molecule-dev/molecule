@@ -52,7 +52,18 @@ func (s *Service) Broadcast(ctx context.Context, roomID, actor string, options B
 	if !validTerm(options.Kind) || strings.HasPrefix(options.Kind, "molecule:") {
 		return Event{}, ErrInvalid
 	}
-	if _, err := s.AssertCanAct(ctx, roomID, actor, s.minimumRole); err != nil {
+	scoped, hasScope := s.publisher.(realtime.SubjectPublisher)
+	var subjects []string
+	if hasScope {
+		members, err := s.listMembers(ctx, roomID, actor, s.minimumRole)
+		if err != nil {
+			return Event{}, err
+		}
+		subjects = make([]string, 0, len(members))
+		for _, member := range members {
+			subjects = append(subjects, member.UserID)
+		}
+	} else if _, err := s.AssertCanAct(ctx, roomID, actor, s.minimumRole); err != nil {
 		return Event{}, err
 	}
 	payload, err := json.Marshal(options.Payload)
@@ -64,7 +75,13 @@ func (s *Service) Broadcast(ctx context.Context, roomID, actor string, options B
 		sentAt = stamp(*options.SentAt)
 	}
 	envelope := wireEvent{RoomID: roomID, Payload: payload, SentAt: timeString(sentAt)}
-	if err := s.publisher.Broadcast(ctx, ChannelFor(roomID), options.Kind, envelope); err != nil {
+	channel := ChannelFor(roomID)
+	if hasScope {
+		err = scoped.BroadcastToSubjects(ctx, channel, options.Kind, envelope, subjects)
+	} else {
+		err = s.publisher.Broadcast(ctx, channel, options.Kind, envelope)
+	}
+	if err != nil {
 		return Event{}, err
 	}
 	event := Event{RoomID: roomID, Kind: options.Kind, Payload: payload, SentAt: sentAt}
