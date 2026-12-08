@@ -5227,6 +5227,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-http-relay"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-i18n-simple"
 version = "0.1.0"
 dependencies = [

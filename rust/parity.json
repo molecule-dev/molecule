@@ -6018,7 +6018,22 @@
         "@molecule/api-http",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/http-relay/tests/relay_contract.rs",
+          "case": "relay_translates_the_wire_protocol_and_drops_credentials_across_configured_origins"
+        },
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/http-relay/tests/relay_contract.rs",
+          "case": "relay_rejects_unknown_destinations_and_preserves_refusal_classification"
+        }
+      ],
+      "implementation": [
+        "rust/crates/http-relay/src/lib.rs"
+      ]
     },
     "@molecule/api-i18n": {
       "group": "core",
@@ -10108,7 +10123,22 @@
       "source": "packages/api/utilities/proxy-agent",
       "version": "1.1.2",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/http/tests/proxy_agent_contract.rs",
+          "case": "proxy_agent_selects_protocol_priority_port_exclusions_and_cached_clients"
+        },
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/proxy_agent_contract.rs",
+          "case": "proxy_agent_uses_real_connect_transport_for_https"
+        }
+      ],
+      "implementation": [
+        "rust/crates/http/src/proxy_agent.rs"
+      ]
     },
     "@molecule/api-push-capture": {
       "group": "bonds",
