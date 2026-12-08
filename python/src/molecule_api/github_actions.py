@@ -118,7 +118,13 @@ def _flow_value(value: object) -> bool:
 
 def _sequence(values: list[object] | tuple[object, ...], indent: int) -> str:
     if len(values) <= 3 and all(_flow_value(item) for item in values):
-        return "[" + ", ".join(_yaml(item, 0) for item in values) + "]"
+        entries = []
+        for item in values:
+            text = _yaml(item, 0)
+            if isinstance(item, str) and text == item and re.search(r"[\[\]{},]", item):
+                text = _quote(item)
+            entries.append(text)
+        return "[" + ", ".join(entries) + "]"
     entries = []
     for value in values:
         rendered = _yaml(value, indent + 1)

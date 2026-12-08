@@ -2906,11 +2906,11 @@
       "source": "packages/api/ci/github-actions",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_github_actions.py",
-          "case": "published TypeScript workflow presets and generated YAML, nested literals and preserved scalar types, long matrix arrays, and quoted environment-variable arguments for staging commands",
+          "case": "Current and published TypeScript workflow presets and byte-matched YAML, nested and typed literals, long build matrices, punctuation inside compact lists, and shared environment-variable arguments for staging",
           "mode": "contract"
         }
       ],

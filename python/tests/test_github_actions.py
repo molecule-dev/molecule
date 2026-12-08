@@ -47,6 +47,9 @@ def test_workflow_yaml_quoting_nested_maps_and_stage_arguments():
         "        'node-version':\n          - '20'\n          - '22'\n          - '24'\n          - '26'"
         in long_matrix
     )
+    punctuation = workflows.ci()
+    punctuation["on"]["push"] = {"branches": ["build,verify", "release[1]", "team{blue}"]}
+    assert "branches: ['build,verify', 'release[1]', 'team{blue}']" in to_yaml(punctuation)
 
     up = common_steps.stage_up("docker-compose")
     assert up["env"] == {
@@ -107,3 +110,40 @@ process.stdout.write(JSON.stringify({ configs, texts: configs.slice(0, 6).map(ge
     reference[6]["jobs"]["deploy"]["steps"][4] = common_steps.stage_up("docker-compose")
     reference[7]["jobs"]["teardown"]["steps"][3] = common_steps.stage_down()
     assert configs == reference
+
+
+def test_current_typescript_matches_staging_and_sequence_yaml():
+    root, node = os.getenv("MOLECULE_TEST_CI_CURRENT_JS_DIR"), shutil.which("node")
+    if not root or not node:
+        pytest.skip("The locally built TypeScript workflow package is required")
+    module = Path(root, "dist/index.js").resolve()
+    assert module.is_file()
+    script = """
+const { commonSteps, workflows, generateWorkflow } = await import(process.argv[1])
+const trigger = workflows.ci()
+trigger.on.push.branches = ['build,verify', 'release[1]', 'team{blue}']
+const configs = [trigger, workflows.ciMatrix(['20', '22', '24', '26']), workflows.stagingDeploy(),
+  workflows.stagingDeploy({driver: 'docker-compose'}), workflows.stagingTeardown()]
+process.stdout.write(JSON.stringify({ configs, texts: configs.map(generateWorkflow),
+  steps: [commonSteps.stageUp(), commonSteps.stageUp('docker-compose'), commonSteps.stageDown()] }))
+"""
+    result = subprocess.run(
+        [node, "--input-type=module", "--eval", script, module.as_uri()],
+        text=True,
+        capture_output=True,
+        timeout=20,
+        check=True,
+    )
+    typescript = json.loads(result.stdout)
+    trigger = workflows.ci()
+    trigger["on"]["push"] = {"branches": ["build,verify", "release[1]", "team{blue}"]}
+    configs = [
+        trigger,
+        workflows.ci_matrix(("20", "22", "24", "26")),
+        workflows.staging_deploy(),
+        workflows.staging_deploy(driver="docker-compose"),
+        workflows.staging_teardown(),
+    ]
+    assert configs == typescript["configs"]
+    assert [generate_workflow(config) for config in configs] == typescript["texts"]
+    assert [common_steps.stage_up(), common_steps.stage_up("docker-compose"), common_steps.stage_down()] == typescript["steps"]
