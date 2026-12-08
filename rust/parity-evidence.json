@@ -9018,5 +9018,30 @@
       "rust/crates/http/src/hosted_services.rs"
     ],
     "status": "verified"
+  },
+  "@molecule/api-web-content-readability": {
+    "checks": [
+      {
+        "case": "readability_extracts_metadata_article_markdown_text_and_original_links",
+        "mode": "contract",
+        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+      },
+      {
+        "case": "readability_limits_content_and_link_text_to_complete_unicode_characters",
+        "mode": "contract",
+        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+      },
+      {
+        "case": "readability_fetches_bounded_raw_responses_and_checks_each_destination",
+        "mode": "stub-server",
+        "path": "rust/crates/web-content-readability/tests/readability_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/web-content-readability/src/lib.rs",
+      "rust/crates/web-content-readability/src/extract.rs",
+      "rust/crates/page-metadata/src/fetch.rs"
+    ],
+    "status": "partial"
   }
 }

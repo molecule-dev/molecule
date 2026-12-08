@@ -25,6 +25,7 @@ pub enum FetchCode {
     UnsupportedProtocol,
     HttpError,
     UnsupportedContentType,
+    BodyTooLarge,
     TooManyRedirects,
     Timeout,
     FetchFailed,
@@ -38,6 +39,7 @@ impl FetchCode {
             Self::UnsupportedProtocol => "unsupported-protocol",
             Self::HttpError => "http-error",
             Self::UnsupportedContentType => "unsupported-content-type",
+            Self::BodyTooLarge => "body-too-large",
             Self::TooManyRedirects => "too-many-redirects",
             Self::Timeout => "timeout",
             Self::FetchFailed => "fetch-failed",
@@ -106,6 +108,7 @@ impl fmt::Display for FetchError {
             FetchCode::UnsupportedProtocol => "Unsupported URL protocol",
             FetchCode::HttpError => "Invalid HTTP response",
             FetchCode::UnsupportedContentType => "Unsupported content type",
+            FetchCode::BodyTooLarge => "Response body is too large",
             FetchCode::TooManyRedirects => "Too many redirects",
             FetchCode::Timeout => "Request timed out",
             FetchCode::FetchFailed => "Fetch failed",
@@ -131,7 +134,16 @@ pub struct Fetched {
     pub final_url: Url,
 }
 
-pub(crate) struct Transport {
+/// Response metadata and bytes from a completed bounded page fetch.
+pub struct PageResponse {
+    pub body: Vec<u8>,
+    pub final_url: Url,
+    pub status_code: u16,
+    pub content_type: Option<String>,
+}
+
+/// A page fetcher with an explicit redirect, network, deadline, and body policy.
+pub struct Transport {
     client: Client,
     options: FetchOptions,
     accept: &'static str,
@@ -165,6 +177,64 @@ impl Transport {
     }
 
     pub async fn get(&self, input: &str) -> Result<Fetched, FetchError> {
+        let (response, current, deadline) = self.request(input).await?;
+        let status = response.status();
+        if !status.is_success() {
+            return Err(FetchError::http(&current, status.as_u16()));
+        }
+        let content_type = content_type(&response)
+            .unwrap_or_default()
+            .split(';')
+            .next()
+            .unwrap_or_default()
+            .trim()
+            .to_ascii_lowercase();
+        if content_type.is_empty()
+            || !self
+                .options
+                .accepted_content_types
+                .iter()
+                .any(|accepted| content_type.starts_with(&accepted.to_ascii_lowercase()))
+        {
+            return Err(FetchError::new(
+                FetchCode::UnsupportedContentType,
+                current.as_str(),
+            ));
+        }
+        let bytes = Self::read(response, &current, deadline, self.options.max_body_bytes).await?;
+        Ok(Fetched {
+            body: String::from_utf8_lossy(&bytes).into_owned(),
+            final_url: current,
+        })
+    }
+
+    /// Read a complete document up to the byte limit, including non-success responses.
+    pub async fn read_page(&self, input: &str) -> Result<PageResponse, FetchError> {
+        let (response, current, deadline) = self.request(input).await?;
+        let status_code = response.status().as_u16();
+        let content_type = content_type(&response).map(str::to_owned);
+        let body = Self::read(
+            response,
+            &current,
+            deadline,
+            self.options.max_body_bytes.saturating_add(1),
+        )
+        .await?;
+        if body.len() > self.options.max_body_bytes {
+            return Err(FetchError::new(FetchCode::BodyTooLarge, current.as_str()));
+        }
+        Ok(PageResponse {
+            body,
+            final_url: current,
+            status_code,
+            content_type,
+        })
+    }
+
+    async fn request(
+        &self,
+        input: &str,
+    ) -> Result<(reqwest::Response, Url, tokio::time::Instant), FetchError> {
         let mut current =
             Url::parse(input).map_err(|_| FetchError::new(FetchCode::InvalidUrl, input))?;
         let mut redirects = 0;
@@ -183,14 +253,14 @@ impl Transport {
                 .await
                 .map_err(|_| timed_out(&current))?
                 .map_err(|error| FetchError::from_request(&error, &current))?;
-            let status = response.status();
-            if status.is_redirection() {
-                let location = response
-                    .headers()
-                    .get(header::LOCATION)
-                    .and_then(|header| header.to_str().ok())
-                    .filter(|header| !header.is_empty())
-                    .ok_or_else(|| FetchError::http(&current, status.as_u16()))?;
+            let location = response
+                .headers()
+                .get(header::LOCATION)
+                .and_then(|header| header.to_str().ok())
+                .filter(|header| !header.is_empty());
+            if response.status().is_redirection()
+                && let Some(location) = location
+            {
                 if redirects >= self.options.max_redirects {
                     return Err(FetchError::new(
                         FetchCode::TooManyRedirects,
@@ -199,46 +269,29 @@ impl Transport {
                 }
                 current = current
                     .join(location)
-                    .map_err(|_| FetchError::http(&current, status.as_u16()))?;
+                    .map_err(|_| FetchError::http(&current, response.status().as_u16()))?;
                 redirects += 1;
-                continue;
+            } else {
+                return Ok((response, current, deadline));
             }
-            if !status.is_success() {
-                return Err(FetchError::http(&current, status.as_u16()));
-            }
-            let content_type = response
-                .headers()
-                .get(header::CONTENT_TYPE)
-                .and_then(|value| value.to_str().ok())
-                .unwrap_or_default()
-                .split(';')
-                .next()
-                .unwrap_or_default()
-                .trim()
-                .to_ascii_lowercase();
-            if content_type.is_empty()
-                || !self
-                    .options
-                    .accepted_content_types
-                    .iter()
-                    .any(|accepted| content_type.starts_with(&accepted.to_ascii_lowercase()))
-            {
-                return Err(FetchError::new(
-                    FetchCode::UnsupportedContentType,
-                    current.as_str(),
-                ));
-            }
-            let read = read_prefix(response, self.options.max_body_bytes);
-            let bytes = tokio::time::timeout_at(deadline, read)
-                .await
-                .map_err(|_| timed_out(&current))?
-                .map_err(|error| FetchError::from_request(&error, &current))?;
-            return Ok(Fetched {
-                body: String::from_utf8_lossy(&bytes).into_owned(),
-                final_url: current,
-            });
         }
     }
+
+    async fn read(
+        response: reqwest::Response,
+        url: &Url,
+        deadline: tokio::time::Instant,
+        limit: usize,
+    ) -> Result<Vec<u8>, FetchError> {
+        tokio::time::timeout_at(deadline, read_prefix(response, limit))
+            .await
+            .map_err(|_| timed_out(url))?
+            .map_err(|error| FetchError::from_request(&error, url))
+    }
+}
+
+fn content_type(response: &reqwest::Response) -> Option<&str> {
+    response.headers().get(header::CONTENT_TYPE)?.to_str().ok()
 }
 
 pub fn validate_url(url: &Url, network: NetworkPolicy) -> Result<(), FetchError> {

@@ -11,7 +11,10 @@ use serde::{Deserialize, Serialize};
 use url::Url;
 
 use fetch::Transport;
-pub use fetch::{FetchCode, FetchError, FetchOptions, Fetched, NetworkPolicy, validate_url};
+pub use fetch::{
+    FetchCode, FetchError, FetchOptions, Fetched, NetworkPolicy, PageResponse,
+    Transport as PageTransport, validate_url,
+};
 use html::{Metadata, public_link};
 
 pub const DEFAULT_USER_AGENT: &str = "Mozilla/5.0 (compatible; LinkPreviewBot/1.0)";
