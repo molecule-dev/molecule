@@ -68,6 +68,11 @@ type Queue interface {
 	Purge(context.Context) error
 }
 
+// Subscriber is implemented by queue handles with a native delivery loop.
+type Subscriber interface {
+	Subscribe(context.Context, ReceiveOptions, Handler) (Subscription, error)
+}
+
 // Source resolves queue handles before performing delivery operations.
 type Source interface {
 	Queue(context.Context, string) (Queue, error)
@@ -157,6 +162,9 @@ func Subscribe(ctx context.Context, registry *bond.Registry, name string, option
 	source, err := OpenQueue(ctx, registry, name)
 	if err != nil {
 		return Subscription{}, err
+	}
+	if subscriber, ok := source.(Subscriber); ok {
+		return subscriber.Subscribe(ctx, options, handler)
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	done := make(chan error, 1)

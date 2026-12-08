@@ -14,11 +14,13 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
-// Config sets queue defaults. A zero value uses a 30-second lease and three attempts.
+// Config sets queue defaults. A zero value uses a 30-second lease, three
+// attempts, immediate explicit Nack, and a one-second handler failure delay.
 type Config struct {
-	Visibility     time.Duration
-	MaxDeliveries  int
-	RedeliveryWait time.Duration
+	Visibility         time.Duration
+	MaxDeliveries      int
+	RedeliveryWait     time.Duration
+	HandlerFailureWait time.Duration
 }
 
 // Provider owns independent memory queues. Its zero value is ready to use.
@@ -32,7 +34,7 @@ type Provider struct {
 var _ queue.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.Visibility < 0 || config.RedeliveryWait < 0 || config.MaxDeliveries < 0 {
+	if config.Visibility < 0 || config.RedeliveryWait < 0 || config.HandlerFailureWait < 0 || config.MaxDeliveries < 0 {
 		return nil, errors.New("memory queue: invalid provider defaults")
 	}
 	return &Provider{config: config}, nil
@@ -93,7 +95,7 @@ func (p *Provider) create(name string, options queue.Options) *source {
 	if options.MaxBytes == 0 {
 		options.MaxBytes = 1 << 20
 	}
-	q := &source{provider: p, name: name, options: options, changed: make(chan struct{}), dedup: make(map[string]dedupEntry)}
+	q := &source{provider: p, name: name, options: options, changed: make(chan struct{}), retired: make(chan struct{}), dedup: make(map[string]dedupEntry)}
 	if p.queues == nil {
 		p.queues = make(map[string]*source)
 	}
@@ -190,6 +192,7 @@ type source struct {
 	name     string
 	options  queue.Options
 	changed  chan struct{}
+	retired  chan struct{}
 	closed   bool
 	messages []*stored
 	dedup    map[string]dedupEntry
@@ -209,6 +212,7 @@ func (s *source) Name() string { return s.name }
 func (s *source) close() {
 	s.closed = true
 	close(s.changed)
+	close(s.retired)
 	s.messages = nil
 	clear(s.dedup)
 }
@@ -390,13 +394,15 @@ func (d *delivery) Message() queue.Message {
 	copy, _ := queuewire.Snapshot(d.item.message, 0)
 	return copy
 }
-func (d *delivery) Receipt() string                { return d.receipt }
-func (d *delivery) ReceiveCount() int              { return d.count }
-func (d *delivery) SentAt() time.Time              { return d.item.sentAt }
-func (d *delivery) Ack(ctx context.Context) error  { return d.finish(ctx, true) }
-func (d *delivery) Nack(ctx context.Context) error { return d.finish(ctx, false) }
+func (d *delivery) Receipt() string               { return d.receipt }
+func (d *delivery) ReceiveCount() int             { return d.count }
+func (d *delivery) SentAt() time.Time             { return d.item.sentAt }
+func (d *delivery) Ack(ctx context.Context) error { return d.finish(ctx, true, 0) }
+func (d *delivery) Nack(ctx context.Context) error {
+	return d.finish(ctx, false, d.owner.provider.config.RedeliveryWait)
+}
 
-func (d *delivery) finish(ctx context.Context, acknowledge bool) error {
+func (d *delivery) finish(ctx context.Context, acknowledge bool, redeliveryWait time.Duration) error {
 	queue := d.owner
 	queue.provider.mu.Lock()
 	defer queue.provider.mu.Unlock()
@@ -412,7 +418,7 @@ func (d *delivery) finish(ctx context.Context, acknowledge bool) error {
 		queue.messages = slices.Delete(queue.messages, index, index+1)
 	} else {
 		d.item.leased = time.Time{}
-		d.item.visibleAt = now.Add(queue.provider.config.RedeliveryWait)
+		d.item.visibleAt = now.Add(redeliveryWait)
 		d.item.receipt = ""
 	}
 	queue.signal()
