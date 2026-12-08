@@ -15138,17 +15138,35 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/core/secrets/secrets_test.go",
           "case": "TestSecretReports"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/secrets/secrets_test.go",
+          "case": "TestReportUsesEnvironmentWithoutExposingCredentials"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/secrets/secrets_test.go",
+          "case": "TestProvisionerRegistryStaysApplicationScoped"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/secrets_test.go",
+          "case": "TestAppSecretProviderBinding",
+          "receipt": "go/evidence/local-live-core-secrets-749555c430.json"
         }
       ],
       "implementation": [
         "go/core/secrets/secrets.go",
-        "go/core/secrets/report.go"
+        "go/core/secrets/report.go",
+        "go/core/secrets/provisioner.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-secrets-doppler": {
