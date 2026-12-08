@@ -889,10 +889,11 @@
     ]
   },
   "@molecule/api-ai-email-composer": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/ai/emailcomposer/compose.go",
-      "go/internal/aicompose/chat.go"
+      "go/internal/aicompose/chat.go",
+      "go/ai/emailcomposer/browser_js.go"
     ],
     "checks": [
       {
@@ -905,6 +906,22 @@
         "path": "go/ai/emailcomposer/compose_test.go",
         "case": "TestOpenAIEmailDraftLive",
         "receipt": "go/evidence/vendor-live-openai-composition-6c67c6851c.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/emailcomposer/compose_test.go",
+        "case": "TestEmailDraftPreviewAndProviderContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-email-composer"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/emailcomposer/compose_test.go",
+        "case": "TestOpenAIEmailDraftLive",
+        "receipt": "go/evidence/vendor-live-openai-emailcomposer-f020962bf7.json"
       }
     ]
   },
