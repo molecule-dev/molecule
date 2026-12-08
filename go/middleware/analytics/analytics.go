@@ -17,10 +17,11 @@ import (
 )
 
 type Config struct {
-	ExcludePaths []string
-	QueueSize    int
-	SendTimeout  time.Duration
-	Logger       logger.Logger
+	ExcludePaths       []string
+	IncludeRequestPath bool
+	QueueSize          int
+	SendTimeout        time.Duration
+	Logger             logger.Logger
 }
 
 type Middleware struct {
@@ -61,8 +62,8 @@ func New(sink analytics.Tracker, config Config) (*Middleware, error) {
 	return m, nil
 }
 
-// Wrap captures a registered route pattern. Raw URLs and paths can contain
-// personal identifiers or authentication tokens and are excluded by default.
+// Wrap normally records registered route patterns. IncludeRequestPath explicitly
+// selects the request pathname, which can include personal identifiers.
 func (m *Middleware) Wrap(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if m.exclude[r.URL.Path] {
@@ -72,12 +73,15 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 		start := time.Now()
 		writer := middleware.NewWrapResponseWriter(w, r.ProtoMajor)
 		next.ServeHTTP(writer, r)
-		pattern := ""
+		path := ""
 		if route := chi.RouteContext(r.Context()); route != nil {
-			pattern = route.RoutePattern()
+			path = route.RoutePattern()
 		}
-		if m.exclude[pattern] {
+		if m.exclude[path] {
 			return
+		}
+		if m.config.IncludeRequestPath {
+			path = r.URL.Path
 		}
 		status := writer.Status()
 		if status == 0 {
@@ -88,7 +92,7 @@ func (m *Middleware) Wrap(next http.Handler) http.Handler {
 			method = "UNKNOWN"
 		}
 		m.Record(analytics.Event{Name: "api.request", Properties: analytics.Properties{
-			"method": method, "path": pattern, "status": status, "duration_ms": time.Since(start).Milliseconds(),
+			"method": method, "path": path, "status": status, "duration_ms": time.Since(start).Milliseconds(),
 		}})
 	})
 }
@@ -137,13 +141,27 @@ func (m *Middleware) send() {
 			continue
 		}
 		ctx, cancel := context.WithTimeout(m.life, m.config.SendTimeout)
-		err := m.sink.Track(ctx, event)
+		err := track(ctx, m.sink, event)
 		cancel()
 		if err != nil {
 			m.dropped.Add(1)
 			if m.config.Logger != nil {
-				m.config.Logger.Log(m.life, logger.Debug, "analytics track failed", logger.Field{Key: "event", Value: event.Name})
+				logFailure(m.life, m.config.Logger, event)
 			}
 		}
 	}
+}
+
+func track(ctx context.Context, sink analytics.Tracker, event analytics.Event) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("request analytics: tracker panicked")
+		}
+	}()
+	return sink.Track(ctx, event)
+}
+
+func logFailure(ctx context.Context, sink logger.Logger, event analytics.Event) {
+	defer func() { _ = recover() }()
+	sink.Log(ctx, logger.Debug, "api.request analytics track failed", logger.Field{Key: "event", Value: event.Name})
 }

@@ -886,6 +886,13 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err := registry.Validate(); err != nil {
 		return nil, err
 	}
+	var billingHTTP http.Handler
+	if cfg.BillingTiers != nil {
+		billingHTTP, err = h.newBillingRoutes(cfg)
+		if err != nil {
+			return nil, err
+		}
+	}
 	router := chiserver.NewRouter()
 	router.Use(httpmiddleware.TranslateErrors(translator))
 	if cfg.Logger != nil {
@@ -915,13 +922,6 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	})
 	router.Get("/health/live", h.live)
 	router.Get("/health/ready", h.ready)
-	var billingHTTP http.Handler
-	if cfg.BillingTiers != nil {
-		billingHTTP, err = h.newBillingRoutes(cfg)
-		if err != nil {
-			return nil, err
-		}
-	}
 	router.Group(func(r chi.Router) { h.mount(r, resources) })
 	router.Route("/api", func(r chi.Router) {
 		h.mount(r, resources)

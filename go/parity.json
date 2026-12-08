@@ -8292,7 +8292,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -8308,6 +8308,11 @@
           "mode": "contract",
           "path": "go/app/analytics_test.go",
           "case": "TestAppAnalyticsBinding"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/analytics/analytics_test.go",
+          "case": "TestRequestAnalyticsPathCompatibilityAndFailureIsolation"
         }
       ],
       "implementation": [

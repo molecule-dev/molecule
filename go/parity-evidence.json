@@ -4907,7 +4907,7 @@
     ]
   },
   "@molecule/api-middleware-analytics": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/middleware/analytics/analytics.go",
       "go/app/app.go"
@@ -4927,6 +4927,11 @@
         "mode": "contract",
         "path": "go/app/analytics_test.go",
         "case": "TestAppAnalyticsBinding"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/analytics/analytics_test.go",
+        "case": "TestRequestAnalyticsPathCompatibilityAndFailureIsolation"
       }
     ]
   },

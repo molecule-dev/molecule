@@ -11,12 +11,19 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	requestanalytics "github.com/molecule-dev/molecule/go/middleware/analytics"
 )
 
 type trackerFunc func(context.Context, analytics.Event) error
 
 func (fn trackerFunc) Track(ctx context.Context, event analytics.Event) error { return fn(ctx, event) }
+
+type logFunc func(logger.Level, string, []logger.Field)
+
+func (fn logFunc) Log(_ context.Context, level logger.Level, message string, fields ...logger.Field) {
+	fn(level, message, fields)
+}
 
 func TestRequestAnalyticsContract(t *testing.T) {
 	recorded := make(chan analytics.Event, 2)
@@ -100,5 +107,63 @@ func TestRequestAnalyticsQueueAndCancellation(t *testing.T) {
 	}
 	if err := m.Shutdown(t.Context()); err != nil || m.Dropped() != 3 {
 		t.Fatal("analytics shutdown left an event queued")
+	}
+}
+
+func TestRequestAnalyticsPathCompatibilityAndFailureIsolation(t *testing.T) {
+	recorded := make(chan analytics.Event, 2)
+	logged := make(chan string, 1)
+	m, err := requestanalytics.New(trackerFunc(func(_ context.Context, event analytics.Event) error {
+		recorded <- event
+		if event.Properties["status"] == http.StatusAccepted {
+			panic("go-private-tracker-failure")
+		}
+		return nil
+	}), requestanalytics.Config{
+		IncludeRequestPath: true, ExcludePaths: []string{"/go-excluded/{id}"},
+		Logger: logFunc(func(level logger.Level, message string, fields []logger.Field) {
+			if level != logger.Debug || len(fields) != 1 || fields[0].Value != "api.request" {
+				t.Error("failure log included data beyond the event name")
+			}
+			logged <- message
+			panic("go-private-logger-failure")
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	router := chi.NewRouter()
+	router.Use(m.Wrap)
+	routes := []struct {
+		pattern, path string
+		status        int
+	}{
+		{"/go-excluded/{id}", "/go-excluded/go-demo", http.StatusOK},
+		{"/go-compat/{id}", "/go-compat/go-sample?go-private=query", http.StatusAccepted},
+		{"/go-next/{id}", "/go-next/go-sample", http.StatusNoContent},
+	}
+	for _, route := range routes {
+		router.Get(route.pattern, func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(route.status) })
+	}
+	for _, route := range routes {
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, httptest.NewRequest("GET", route.path, nil))
+		if response.Code != route.status {
+			t.Fatal("analytics failure changed the HTTP response")
+		}
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), time.Second)
+	defer cancel()
+	if err := m.Shutdown(ctx); err != nil || m.Dropped() != 1 || len(recorded) != 2 || len(logged) != 1 {
+		t.Fatal("a tracker or logger failure affected subsequent request analytics")
+	}
+	if message := <-logged; message != "api.request analytics track failed" {
+		t.Fatal("debug log did not use the sanitized request failure message")
+	}
+	for _, path := range []string{"/go-compat/go-sample", "/go-next/go-sample"} {
+		event := <-recorded
+		if event.Properties["path"] != path {
+			t.Fatal("request path compatibility lost the path or included the query string")
+		}
 	}
 }
