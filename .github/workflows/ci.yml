@@ -677,7 +677,9 @@ jobs:
         working-directory: rust
         env:
           MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
-        run: cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
+        run: |
+          cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql_migration_preflight_reports_only_unsupported_real_constraints -- --exact
+          cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
       - name: Run live MySQL external archive contract
         working-directory: rust
         env:

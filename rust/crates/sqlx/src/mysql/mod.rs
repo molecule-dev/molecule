@@ -13,7 +13,9 @@ use crate::FailureReporter;
 use crate::adapter::implement_pool;
 
 mod parameters;
+mod preflight;
 use parameters::{Invalid, Syntax};
+pub use preflight::{MysqlMigrationIssue, MysqlMigrationRestriction};
 
 /// MySQL 8.4 pool with native prepared values.
 pub struct Mysql {

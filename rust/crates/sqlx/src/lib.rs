@@ -12,7 +12,7 @@ mod postgres;
 mod sqlite;
 
 #[cfg(feature = "mysql")]
-pub use mysql::Mysql;
+pub use mysql::{Mysql, MysqlMigrationIssue, MysqlMigrationRestriction};
 pub use postgres::Postgres;
 pub use sqlite::Sqlite;
 

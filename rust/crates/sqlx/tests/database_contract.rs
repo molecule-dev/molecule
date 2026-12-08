@@ -282,6 +282,56 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
 }
 
 #[cfg(feature = "mysql")]
+#[test]
+fn mysql_migration_preflight_reports_only_unsupported_real_constraints() {
+    use molecule_api::database::{migration::MigrationPlan, sql_compatibility::SqlFeature};
+    use molecule_api_sqlx::{Mysql, MysqlMigrationRestriction};
+
+    let scratch = Scratch::new();
+    for (file, sql) in [
+        (
+            "010.sql",
+            r#"
+          -- CREATE UNIQUE INDEX mistaken ON account (label) WHERE active;
+          CREATE UNIQUE INDEX "named WHERE" ON account (label);
+          CREATE INDEX allowed ON account (label) WHERE active;
+          INSERT INTO statements VALUES ($fixture$CREATE UNIQUE INDEX x ON y (z) WHERE test$fixture$);
+          CREATE TABLE comment_check (note TEXT DEFAULT 'ON DELETE SET DEFAULT');
+        "#,
+        ),
+        (
+            "020.sql",
+            "CREATE TABLE customer (id BIGINT REFERENCES parent(id) ON UPDATE SET DEFAULT);",
+        ),
+        (
+            "030.sql",
+            "CREATE UNIQUE INDEX IF NOT EXISTS partial ON account (label) WHERE active AND label = 'rust-fixture-text';",
+        ),
+    ] {
+        std::fs::write(scratch.0.join(file), sql).unwrap();
+    }
+    let plan = MigrationPlan::load(&scratch.0, None).unwrap();
+    let issues = Mysql::migration_issues(&plan);
+    assert_eq!(issues.len(), 2);
+    assert_eq!(issues[0].file, "020.sql");
+    assert_eq!(
+        issues[0].restriction,
+        MysqlMigrationRestriction::SetDefaultReferentialAction
+    );
+    assert_eq!(
+        issues[0].restriction.feature(),
+        SqlFeature::FkReferentialAction
+    );
+    assert_eq!(issues[1].file, "030.sql");
+    assert_eq!(
+        issues[1].restriction.feature(),
+        SqlFeature::UniquePartialIndex
+    );
+    assert!(!format!("{issues:?}").contains("rust-fixture-text"));
+    assert!(!issues[1].to_string().contains("rust-fixture-text"));
+}
+
+#[cfg(feature = "mysql")]
 #[tokio::test]
 #[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
 async fn mysql_bindings_session_modes_errors_and_rollback() {

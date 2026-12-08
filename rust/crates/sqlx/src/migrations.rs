@@ -224,7 +224,7 @@ pub(crate) fn transaction_body(sql: &str, dialect: Dialect) -> Option<&str> {
     }
 }
 
-fn mask(sql: &str, dialect: Dialect) -> String {
+pub(crate) fn mask(sql: &str, dialect: Dialect) -> String {
     mask_tokens(sql, dialect, false)
 }
 
