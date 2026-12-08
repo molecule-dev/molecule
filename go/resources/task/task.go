@@ -351,7 +351,7 @@ func selectTasks(ctx context.Context, store database.DataStore, where []database
 	}
 	tasks := make([]Task, 0, len(rows))
 	for _, row := range rows {
-		item, err := decode(row)
+		item, err := ToTask(row)
 		if err != nil {
 			return nil, err
 		}
@@ -360,7 +360,8 @@ func selectTasks(ctx context.Context, store database.DataStore, where []database
 	return tasks, nil
 }
 
-func decode(row database.Record) (Task, error) {
+// ToTask projects a database row into the public task representation.
+func ToTask(row database.Record) (Task, error) {
 	result := Task{ID: resourcewire.ID(row["id"]), Priority: 4, ParentID: resourcewire.OptionalID(row["parent_id"]),
 		Description: resourcewire.OptionalString(row["description"]), DueDate: resourcewire.OptionalString(row["due_date"]),
 		DueTime: resourcewire.OptionalString(row["due_time"]), RecurrenceRule: resourcewire.OptionalString(row["recurrence_rule"]),
@@ -368,7 +369,11 @@ func decode(row database.Record) (Task, error) {
 		CreatedAt: resourcewire.Time(row["created_at"]), UpdatedAt: resourcewire.Time(row["updated_at"])}
 	result.Title, _ = row["title"].(string)
 	switch number := row["priority"].(type) {
+	case int:
+		result.Priority = number
 	case int64:
+		result.Priority = int(number)
+	case int32:
 		result.Priority = int(number)
 	case int16:
 		result.Priority = int(number)
@@ -376,8 +381,17 @@ func decode(row database.Record) (Task, error) {
 	if result.Priority < 1 || result.Priority > 4 {
 		result.Priority = 4
 	}
-	if raw := resourcewire.OptionalString(row["position"]); raw != nil {
-		result.Position, _ = strconv.ParseFloat(*raw, 64)
+	switch position := row["position"].(type) {
+	case string:
+		result.Position, _ = strconv.ParseFloat(position, 64)
+	case float64:
+		result.Position = position
+	case int64:
+		result.Position = float64(position)
+	}
+	if date, ok := row["due_date"].(time.Time); ok {
+		formatted := date.Format(time.DateOnly)
+		result.DueDate = &formatted
 	}
 	if result.DueDate != nil && len(*result.DueDate) > 10 {
 		*result.DueDate = (*result.DueDate)[:10]
