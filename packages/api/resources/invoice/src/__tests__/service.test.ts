@@ -84,6 +84,12 @@ describe('computeTotals', () => {
   it('returns zeroes for empty item list', () => {
     expect(computeTotals([], 8.25)).toEqual({ subtotal: 0, tax_amount: 0, total: 0 })
   })
+
+  it('rounds a half-cent from fractional quantities before computing the tax', () => {
+    expect(
+      computeTotals([{ description: 'Fractional line', quantity: 0.5, unit_price: 2.01 }], 50),
+    ).toEqual({ subtotal: 1.01, tax_amount: 0.51, total: 1.52 })
+  })
 })
 
 describe('toInvoice', () => {

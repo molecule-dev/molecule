@@ -15,6 +15,7 @@ from pydantic import (
     field_validator,
 )
 
+from molecule_api.config import parse_config_number
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response, parse_resource_input
 from molecule_api.session import Sessions, resource_id
@@ -333,10 +334,7 @@ class Invoices:
 
 
 def _positive_page(value: str | None, default: int) -> int:
-    try:
-        parsed = float(value or 0)
-    except ValueError:
-        return default
+    parsed = parse_config_number(value or "")
     return (
         max(1, min(2**31 - 1, int(parsed))) if parsed and isfinite(parsed) else default
     )

@@ -2948,7 +2948,7 @@
     ]
   },
   "@molecule/api-resource-invoice": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/server.py",
       "python/src/molecule_api/resources/invoices.py",
@@ -2957,12 +2957,12 @@
     "checks": [
       {
         "path": "python/tests/test_invoices.py",
-        "case": "owner-scoped invoice CRUD, fractional line quantities, numeric tax totals, and partial and full payment records on SQLite and PostgreSQL",
+        "case": "Original Express and FastAPI invoice routes sharing live SQLite and PostgreSQL, owner-scoped CRUD and filters, exact half-cent tax and payment rounding, valid due dates, and progress from partial to paid",
         "mode": "local-live"
       },
       {
         "path": "python/tests/test_invoices.py",
-        "case": "parallel invoice numbering and payment recording preserve unique invoice numbers and all recorded amounts",
+        "case": "Simultaneous requests from both runtimes preserve owner-scoped invoice numbering and each payment amount using the same database locks",
         "mode": "contract"
       }
     ]
