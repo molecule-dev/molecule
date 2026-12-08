@@ -2,7 +2,7 @@
 
 import asyncio
 import json
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from math import isfinite
 from urllib.parse import quote, urlsplit
 
@@ -58,6 +58,7 @@ class AccountHttp:
         body: bytes | None = None,
         *,
         limit: int = 8_388_608,
+        http_error: Callable[[httpx.Response], Awaitable[VendorError]] | None = None,
     ) -> bytes:
         try:
             async with (
@@ -67,6 +68,8 @@ class AccountHttp:
                 ) as response,
             ):
                 if not response.is_success:
+                    if http_error is not None:
+                        raise await http_error(response)
                     raise VendorError(
                         "UPSTREAM_ERROR",
                         f"{self._vendor} request returned HTTP {response.status_code}.",
@@ -94,8 +97,10 @@ class AccountHttp:
         path: str,
         headers: Mapping[str, str],
         body: bytes | None = None,
+        *,
+        http_error: Callable[[httpx.Response], Awaitable[VendorError]] | None = None,
     ) -> Mapping[str, object]:
-        raw = await self.send(method, path, headers, body)
+        raw = await self.send(method, path, headers, body, http_error=http_error)
         try:
             parsed = json.loads(raw)
         except (ValueError, RecursionError):

@@ -4196,15 +4196,16 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_inbound_email_bonds.py",
-          "case": "Svix signatures, replay window, minimal webhook hydration, binary attachment download, and persisted-thread reply request shape",
+          "case": "Original AgentMail comparison on an authenticated receiver. Svix replay checks, binary attachment downloads without forwarding authorization, repeated headers, persisted-thread replies, tagged missing configuration and retry metadata match with private error diagnostics.",
           "mode": "stub-server"
         }
       ],
       "implementation": [
+        "python/src/molecule_api/bonds/account_http.py",
         "python/src/molecule_api/bonds/emails_inbound_agentmail.py",
         "python/src/molecule_api/bonds/public_network.py"
       ]
@@ -4241,11 +4242,11 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_inbound_email_bonds.py",
-          "case": "SNS RSA signature versions 1 and 2, pinned notification origin, certificate caching, subscription notices, SES metadata, and raw MIME parsing",
+          "case": "Original SES and stock mailparser comparison for canonical SNS bytes, RSA signature versions 1 and 2, pinned origin and cached certificate, subscription notices, metadata-only and raw MIME normalization, threaded outbound replies and tagged missing configuration.",
           "mode": "contract"
         }
       ],
@@ -11187,6 +11188,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-0f5073c9.json",
+          "case": "Checksum-verified hosted Chromium at backend 15f9d51f and mlcl draft head 0f5073c9. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-be6a4a46.json",
           "case": "Checksum-verified hosted Chromium at backend 1b9b71b4 and mlcl draft head be6a4a46. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11686,6 +11692,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-1b9b71b4.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-15f9d51f.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.",
           "mode": "local-live"
         }
       ],

@@ -22,7 +22,11 @@ export async function loadApiProvider(
         const location = new URL(name.replace(/\.js$/, '.ts'), context.parentURL)
         if (existsSync(location)) return { shortCircuit: true, url: location.href }
       }
-      if (!name.startsWith('.') && !name.includes(':')) {
+      if (
+        !name.startsWith('.') &&
+        !name.includes(':') &&
+        !context.parentURL?.includes('/node_modules/')
+      ) {
         for (const parentURL of parents) {
           try {
             return next(name, { ...context, parentURL })

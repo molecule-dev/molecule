@@ -2,6 +2,7 @@
 
 import hmac
 import json
+import os
 import secrets
 from base64 import b64encode
 from datetime import UTC, datetime, timedelta
@@ -21,8 +22,11 @@ from cryptography.x509.oid import NameOID
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.email_capture import EmailCapture
-from molecule_api.bonds.email_wire import mime_envelope
-from molecule_api.bonds.emails_inbound_agentmail import AgentMailInbound
+from molecule_api.bonds.email_wire import attachment_bytes, mime_envelope
+from molecule_api.bonds.emails_inbound_agentmail import (
+    AgentMailApiError,
+    AgentMailInbound,
+)
 from molecule_api.bonds.emails_inbound_mailgun import MailgunInbound
 from molecule_api.bonds.emails_inbound_ses import (
     SesInbound,
@@ -30,6 +34,8 @@ from molecule_api.bonds.emails_inbound_ses import (
     is_allowed_signing_cert_url,
 )
 from molecule_api.emails_inbound import InboundEmails
+from molecule_api.emails import EmailSendResult
+from molecule_api.http import ApiError
 
 _NOW = 1800000000
 _TOPIC = "arn:aws:sns:us-east-1:000000000000:MailFixture"
@@ -164,7 +170,10 @@ def agentmail_api():
                             "from": "author@example.org",
                             "to": ["team@example.org"],
                             "text": "Hydrated",
-                            "headers": {"X-Received": "yes"},
+                            "headers": {
+                                "X-Received": "yes",
+                                "x-received": ["forwarded", 5],
+                            },
                             "references": ["<prior@example.org>"],
                         }
                     ).encode(),
@@ -180,9 +189,22 @@ def agentmail_api():
                 )
             elif self.path == root + "/reply":
                 status, body = 200, b'{"message_id":"agent-reply"}'
+            elif self.path == "/limited":
+                status, body = (
+                    429,
+                    json.dumps(
+                        {
+                            "code": "rate_limit_exceeded",
+                            "name": "RateLimitError",
+                            "message": key,
+                        }
+                    ).encode(),
+                )
             else:
                 status, body = 404, b"{}"
             self.send_response(status)
+            if status == 429:
+                self.send_header("Retry-After", "17")
             self.send_header("Content-Length", str(len(body)))
             self.end_headers()
             self.wfile.write(body)
@@ -199,7 +221,9 @@ def agentmail_api():
             thread.join()
 
 
-async def test_agentmail_signature_hydration_and_reply(agentmail_api):
+async def test_agentmail_signature_hydration_and_reply(
+    agentmail_api, run_original_provider
+):
     url, key, calls = agentmail_api
     secret = secrets.token_bytes(32)
     async with httpx.AsyncClient() as attachment_transport:
@@ -253,7 +277,7 @@ async def test_agentmail_signature_hydration_and_reply(agentmail_api):
                 email["messageId"] == "agent@example.org"
                 and email["textBody"] == "Hydrated"
             )
-            assert email["headers"] == {"x-received": "yes"} and email[
+            assert email["headers"] == {"x-received": ["yes", "forwarded"]} and email[
                 "references"
             ] == ["prior@example.org"]
             assert (
@@ -261,16 +285,88 @@ async def test_agentmail_signature_hydration_and_reply(agentmail_api):
                 == b64encode(b"fixture attachment\x00").decode()
             )
             assert calls[-1] == ("GET", "/attachment", False, None)
-            assert await provider.reply_to(
-                email, {"textBody": "reply", "attachments": email["attachments"]}
-            ) == {"id": "agent-reply"}
+            reply = {"textBody": "reply", "attachments": email["attachments"]}
+            receipt = await provider.reply_to(email, reply)
+            assert receipt == {"id": "agent-reply"}
             assert calls[-1][3]["attachments"][0]["content_disposition"] == "inline"
             assert calls[-1][3]["to"] == "author@example.org"
+            with pytest.raises(AgentMailApiError) as failure:
+                await provider.request("GET", "/limited")
+            if key in str(failure.value):
+                raise AssertionError("An AgentMail failure exposed its credential")
+            error = failure.value
+            limited = [
+                error.status_code,
+                error.vendor_code,
+                error.error_name,
+                error.retry_after_seconds,
+            ]
+            assert limited == [429, "rate_limit_exceeded", "RateLimitError", 17]
+
+            if fixture := os.getenv("MOLECULE_TEST_MAIL_JS_DIR"):
+                native_calls = calls.copy()
+                original = await run_original_provider(
+                    "bonds/emails-inbound/agentmail",
+                    """
+                    process.env.AGENTMAIL_BASE_URL = data.url;
+                    process.env.AGENTMAIL_API_KEY = data.key;
+                    process.env.AGENTMAIL_WEBHOOK_SECRET = data.secret;
+                    Date.now = () => data.now * 1000;
+                    const headers = data.headers;
+                    const body = Buffer.from(data.body, 'base64');
+                    const signatures = [
+                      await provider.verifySignature(headers, body),
+                      await provider.verifySignature(headers, Buffer.concat([body, Buffer.from(' ')])),
+                      await provider.verifySignature({...headers, 'Webhook-Timestamp': String(data.now - 303)}, body),
+                    ];
+                    const email = await provider.parseWebhookPayload(headers, body);
+                    const receipt = await provider.replyTo(email, {...data.reply, attachments: email.attachments});
+                    let limited;
+                    try { await provider.agentMailRequest('GET', '/limited'); }
+                    catch (error) { limited = [error.statusCode, error.code, error.errorName, error.retryAfterSeconds]; }
+                    delete process.env.AGENTMAIL_WEBHOOK_SECRET;
+                    let missing;
+                    try { await provider.verifySignature(headers, body); }
+                    catch (error) { missing = [error.statusCode, error.errorKey]; }
+                    console.log(JSON.stringify({signatures, email, receipt, limited, missing}));
+                    """,
+                    {
+                        "url": url,
+                        "key": key,
+                        "secret": "whsec_" + b64encode(secret).decode(),
+                        "now": _NOW,
+                        "headers": headers,
+                        "body": b64encode(body).decode(),
+                        "reply": {"textBody": reply["textBody"]},
+                    },
+                    fixtures=(fixture,),
+                )
+                assert original["signatures"] == [True, False, False]
+                assert original["email"] == {
+                    **email,
+                    "receivedAt": email["receivedAt"]
+                    .isoformat(timespec="milliseconds")
+                    .replace("+00:00", "Z"),
+                }
+                assert original["receipt"] == receipt
+                assert original["limited"] == limited
+                unconfigured = AgentMailInbound(webhook_secret="")
+                try:
+                    with pytest.raises(ApiError) as missing:
+                        await unconfigured.verify_signature({}, b"")
+                    assert [missing.value.status, missing.value.key] == original[
+                        "missing"
+                    ]
+                finally:
+                    await unconfigured.close()
+                assert calls == native_calls * 2
         finally:
             await provider.close()
 
 
-async def test_ses_origin_pin_signature_raw_email_and_confirmation():
+async def test_ses_origin_pin_signature_raw_email_and_confirmation(
+    run_original_provider,
+):
     key = rsa.generate_private_key(public_exponent=65537, key_size=2048)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "Synthetic certificate")])
     now = datetime.now(UTC)
@@ -313,7 +409,16 @@ async def test_ses_origin_pin_signature_raw_email_and_confirmation():
         ).decode()
         return data
 
-    provider = SesInbound(topic_arn=_TOPIC, fetch_certificate=certificate)
+    outbound = []
+
+    class Transport:
+        async def send_mail(self, message):
+            outbound.append(message)
+            return EmailSendResult((), message_id="ses-reply-fixture")
+
+    bonds = BondRegistry()
+    bonds.bond("email", Transport())
+    provider = SesInbound(topic_arn=_TOPIC, fetch_certificate=certificate, bonds=bonds)
     try:
         mime = MimeMessage()
         mime["From"] = "Sender <sender@example.org>"
@@ -355,11 +460,12 @@ async def test_ses_origin_pin_signature_raw_email_and_confirmation():
             {}, json.dumps({**packet, "Message": "edited"})
         )
         result = await provider.parse_webhook_payload({}, packet)
+        inbound = result
         assert (
             result["id"] == "ses-generated-id"
             and result["messageId"] == "mime@example.org"
         )
-        assert result["from"] == "Sender <sender@example.org>" and result["to"] == [
+        assert result["from"] == '"Sender" <sender@example.org>' and result["to"] == [
             "team@example.org"
         ]
         assert (
@@ -370,6 +476,14 @@ async def test_ses_origin_pin_signature_raw_email_and_confirmation():
             result["attachments"][0]["contentBase64"]
             == b64encode(b"attachment").decode()
         )
+        reply = {
+            "textBody": "Follow up",
+            "headers": {"X-Workflow": "inbound"},
+            "attachments": inbound["attachments"],
+        }
+        receipt = await provider.reply_to(inbound, reply)
+        assert receipt == {"id": "ses-reply-fixture"}
+        assert len(outbound) == 1
         confirm = envelope({}, kind="SubscriptionConfirmation")
         assert await provider.verify_signature({}, json.dumps(confirm))
         assert (await provider.parse_webhook_payload({}, confirm))[
@@ -394,5 +508,102 @@ async def test_ses_origin_pin_signature_raw_email_and_confirmation():
             result["subject"] == "Metadata"
             and result["messageId"] == "meta@example.org"
         )
+        if fixture := os.getenv("MOLECULE_TEST_MAIL_JS_DIR"):
+            original = await run_original_provider(
+                "bonds/emails-inbound/ses",
+                """
+                process.env.AWS_SES_INBOUND_TOPIC_ARN = data.topic;
+                const fetched = [];
+                globalThis.fetch = async (url) => {
+                  fetched.push(String(url));
+                  if (String(url) !== data.certificateUrl) throw new Error('Unexpected fixture URL');
+                  return new Response(data.certificate);
+                };
+                const verdicts = [];
+                for (const packet of data.verification) {
+                  verdicts.push(await provider.verifySignature({}, JSON.stringify(packet)));
+                }
+                const [packet, , confirm] = data.verification;
+                const full = await provider.parseWebhookPayload({}, packet);
+                const sparse = await provider.parseWebhookPayload({}, data.sparse);
+                const confirmation = await provider.parseWebhookPayload({}, confirm);
+                const {setTransport} = await import('@molecule/api-emails');
+                let outgoing;
+                setTransport({async sendMail(message) {
+                  outgoing = {...message, attachments: message.attachments.map(item => ({
+                    ...item, content: item.content.toString('base64'),
+                  }))};
+                  return {accepted: [], rejected: [], messageId: 'ses-reply-fixture'};
+                }});
+                const receipt = await provider.replyTo(full, {...data.reply, attachments: full.attachments});
+                delete process.env.AWS_SES_INBOUND_TOPIC_ARN;
+                let missing;
+                try { await provider.verifySignature({}, JSON.stringify(packet)); }
+                catch (error) { missing = [error.statusCode, error.errorKey]; }
+                console.log(JSON.stringify({verdicts, fetched, full, sparse, confirmation,
+                  canonical: provider.buildSnsCanonicalString(packet), outgoing, receipt, missing}));
+                """,
+                {
+                    "topic": _TOPIC,
+                    "certificateUrl": _CERT,
+                    "certificate": cert.public_bytes(
+                        serialization.Encoding.PEM
+                    ).decode(),
+                    "verification": [
+                        packet,
+                        envelope(message, version="1"),
+                        confirm,
+                        {
+                            **packet,
+                            "TopicArn": "arn:aws:sns:us-east-1:111111111111:Different",
+                        },
+                        {**packet, "Message": "edited"},
+                    ],
+                    "sparse": sparse,
+                    "reply": {
+                        "textBody": reply["textBody"],
+                        "headers": reply["headers"],
+                    },
+                },
+                fixtures=(fixture,),
+            )
+            assert original["verdicts"] == [True, True, True, False, False]
+            assert original["fetched"] == fetched == [_CERT]
+            assert original["canonical"] == build_sns_canonical_string(packet)
+            assert original["receipt"] == receipt
+            no_topic = SesInbound(topic_arn="", account_id="")
+            try:
+                with pytest.raises(ApiError) as missing:
+                    await no_topic.verify_signature({}, json.dumps(packet))
+                assert [missing.value.status, missing.value.key] == original["missing"]
+            finally:
+                await no_topic.close()
+            message = outbound[0]
+            assert original["outgoing"] == {
+                "from": message.sender,
+                "to": message.to,
+                "subject": message.subject,
+                "text": message.text,
+                "headers": message.headers,
+                "attachments": [
+                    {
+                        "filename": item.filename,
+                        "contentType": item.content_type,
+                        "content": b64encode(attachment_bytes(item)).decode(),
+                    }
+                    for item in message.attachments
+                ],
+            }
+            for source, native in (
+                ("full", inbound),
+                ("sparse", result),
+                ("confirmation", await provider.parse_webhook_payload({}, confirm)),
+            ):
+                assert original[source] == {
+                    **native,
+                    "receivedAt": native["receivedAt"]
+                    .isoformat(timespec="milliseconds")
+                    .replace("+00:00", "Z"),
+                }
     finally:
         await provider.close()

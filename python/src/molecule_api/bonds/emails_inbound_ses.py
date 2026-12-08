@@ -10,6 +10,7 @@ from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from email import policy
+from email.headerregistry import AddressHeader
 from email.parser import BytesParser
 from email.utils import getaddresses, parsedate_to_datetime
 from typing import Self
@@ -36,6 +37,7 @@ from molecule_api.emails_inbound import (
     InboundEmailAttachment,
     InboundHeaders,
 )
+from molecule_api.http import ApiError
 
 _SNS_HOST = re.compile(r"sns\.[a-z]{2}(?:-gov)?-[a-z]+-[0-9]+\.amazonaws\.com(?:\.cn)?")
 _ACCOUNT = re.compile(r"[0-9]{12}")
@@ -50,6 +52,7 @@ _REQUIRED = (
     "SignatureVersion",
 )
 _CERTIFICATE_LIMIT = 1024 * 1024
+_STRUCTURED_HEADERS = {"content-type", "content-disposition", "date", "dkim-signature"}
 _ALGORITHMS: dict[str, hashes.HashAlgorithm] = {
     "1": hashes.SHA1(),
     "2": hashes.SHA256(),
@@ -127,6 +130,31 @@ def _text_list(value: object) -> list[str]:
     )
 
 
+def _quoted_display_name(value: str) -> str:
+    return '"' + value.replace("\\", "\\\\").replace('"', '\\"') + '"'
+
+
+def _mime_header(value: str) -> str:
+    if not isinstance(value, AddressHeader):
+        return str(value)
+    groups = []
+    for group in value.groups:
+        members = ", ".join(
+            (
+                f"{_quoted_display_name(address.display_name)} <{address.addr_spec}>"
+                if address.display_name
+                else address.addr_spec
+            )
+            for address in group.addresses
+        )
+        groups.append(
+            f"{_quoted_display_name(group.display_name)}: {members};"
+            if group.display_name
+            else members
+        )
+    return ", ".join(groups)
+
+
 def _mime(
     raw: bytes | str, identifier: str | None, received: datetime | None
 ) -> InboundEmail:
@@ -137,13 +165,16 @@ def _mime(
         "id": identifier
         or message_id
         or f"ses-{int(datetime.now(UTC).timestamp() * 1000)}",
-        "from": as_text(message.get("From")),
+        "from": _mime_header(message.get("From", "")),
         "to": [
             address for _, address in getaddresses(message.get_all("To", [])) if address
         ],
         "subject": as_text(message.get("Subject")),
         "headers": combine_headers(
-            (name, str(value)) for name, value in message.items()
+            (name, _mime_header(value))
+            for name, value in message.items()
+            if name.lower() not in _STRUCTURED_HEADERS
+            and not name.lower().startswith("list-")
         ),
         "receivedAt": received or _date_header(as_text(message.get("Date"))),
     }
@@ -298,8 +329,10 @@ class SesInbound(OutboundReplies):
             else os.getenv("AWS_SES_INBOUND_ACCOUNT_ID")
         )
         if not topic and not account:
-            raise ValueError(
-                "Configure AWS_SES_INBOUND_TOPIC_ARN or AWS_SES_INBOUND_ACCOUNT_ID for SES inbound verification."
+            raise ApiError(
+                503,
+                "config.notConfigured",
+                "Configure AWS_SES_INBOUND_TOPIC_ARN or AWS_SES_INBOUND_ACCOUNT_ID for SES inbound verification.",
             )
         actual = as_text(data.get("TopicArn"))
         parts = actual.split(":")
@@ -350,9 +383,9 @@ class SesInbound(OutboundReplies):
                 "from": "",
                 "to": [],
                 "subject": "__sns:" + kind,
-                "headers": {"x-sns-subscribe-url": subscription}
-                if subscription
-                else {},
+                "headers": (
+                    {"x-sns-subscribe-url": subscription} if subscription else {}
+                ),
                 "receivedAt": _stamp(data.get("Timestamp")),
             }
         try:

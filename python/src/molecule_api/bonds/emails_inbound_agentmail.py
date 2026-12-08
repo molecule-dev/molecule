@@ -10,7 +10,8 @@ from binascii import Error as Base64Error
 from collections import OrderedDict
 from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
-from math import isfinite
+from email.utils import parsedate_to_datetime
+from math import ceil, isfinite
 from time import time
 from typing import Self
 
@@ -23,6 +24,7 @@ from molecule_api.bonds.account_http import (
     object_data,
     path_segment,
 )
+from molecule_api.bonds.emails_inbound_wire import combine_headers
 from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.private_endpoint import encode_payload
 from molecule_api.bonds.public_network import PublicNetwork
@@ -34,11 +36,74 @@ from molecule_api.emails_inbound import (
     InboundEmailReplyResult,
     InboundHeaders,
 )
+from molecule_api.http import ApiError
+from molecule_api.secrets import SecretDefinition
 
 _DEFAULT_WINDOW = 300
 _MEMO_LIMIT = 1000
 _MAX_ATTACHMENT_BYTES = 64 * 1024 * 1024
 _TIMESTAMP = re.compile(r"[0-9]{1,16}")
+_ERROR_CODES = frozenset(
+    {
+        "unknown_api_key",
+        "invalid_api_key",
+        "rate_limit_exceeded",
+        "not_found",
+        "bad_request",
+        "validation_error",
+        "unauthorized",
+        "forbidden",
+        "conflict",
+    }
+)
+_ERROR_NAMES = frozenset(
+    {
+        "BadRequestError",
+        "UnauthorizedError",
+        "ForbiddenError",
+        "NotFoundError",
+        "ConflictError",
+        "RateLimitError",
+        "RateLimitExceededError",
+        "ValidationError",
+    }
+)
+
+
+class AgentMailApiError(VendorError):
+    """Provide structured vendor diagnostics without retaining raw response text."""
+
+    def __init__(
+        self,
+        status: int,
+        *,
+        code: str | None = None,
+        error_name: str | None = None,
+        retry_after_seconds: int | None = None,
+    ) -> None:
+        super().__init__(
+            "RATE_LIMITED" if status == 429 else "UPSTREAM_ERROR",
+            f"AgentMail request returned HTTP {status}.",
+            status,
+            vendor_code=code,
+            retry_after_seconds=retry_after_seconds,
+        )
+        self.status_code = status
+        self.error_name = error_name
+
+
+def _retry_after(value: str, now: float) -> int | None:
+    cleaned = value.strip()
+    if not cleaned:
+        return None
+    if _TIMESTAMP.fullmatch(cleaned):
+        return int(cleaned)
+    try:
+        date = parsedate_to_datetime(cleaned)
+        date = date.replace(tzinfo=date.tzinfo or UTC)
+        return max(0, ceil(date.timestamp() - now))
+    except (ValueError, OverflowError, OSError):
+        return None
 
 
 def _header(headers: InboundHeaders, name: str) -> str | None:
@@ -74,13 +139,6 @@ def _stamp(value: object) -> datetime | None:
             stamp = datetime.fromisoformat(value)
             return stamp.replace(tzinfo=stamp.tzinfo or UTC).astimezone(UTC)
         except (ValueError, OverflowError):
-            return None
-    if isinstance(value, (int, float)) and not isinstance(value, bool):
-        try:
-            return datetime.fromtimestamp(
-                value / 1000 if abs(value) >= 1e12 else value, UTC
-            )
-        except (ValueError, OverflowError, OSError):
             return None
     return None
 
@@ -155,6 +213,32 @@ async def _public_attachment(value: str) -> bytes:
 
 
 class AgentMailInbound:
+    secret_definitions = (
+        SecretDefinition(
+            "AGENTMAIL_API_KEY",
+            "AgentMail API key.",
+            help_url="https://console.agentmail.to",
+        ),
+        SecretDefinition(
+            "AGENTMAIL_WEBHOOK_SECRET",
+            "AgentMail webhook signing secret.",
+            help_url="https://docs.agentmail.to/webhook-verification",
+        ),
+        SecretDefinition(
+            "AGENTMAIL_INBOX_ID",
+            "Inbox this deployment receives mail for.",
+            required=False,
+        ),
+        SecretDefinition(
+            "AGENTMAIL_BASE_URL", "AgentMail regional endpoint.", required=False
+        ),
+        SecretDefinition(
+            "AGENTMAIL_INBOUND_REPLAY_WINDOW_SECONDS",
+            "Maximum webhook replay window in seconds.",
+            required=False,
+        ),
+    )
+
     def __init__(
         self,
         *,
@@ -194,7 +278,11 @@ class AgentMailInbound:
     def _credential(self, name: str, value: str | None) -> str:
         secret = value if value is not None else os.getenv(name)
         if not secret:
-            raise ValueError(f"Configure {name} for AgentMail inbound email.")
+            raise ApiError(
+                503,
+                "config.notConfigured",
+                f"Configure {name} for AgentMail inbound email.",
+            )
         return secret
 
     async def verify_signature(
@@ -228,9 +316,13 @@ class AgentMailInbound:
             if candidate.startswith("v1,")
         )
 
-    async def _request(
+    async def request(
         self, method: str, path: str, body: object | None = None
     ) -> Mapping[str, object]:
+        if method not in {"GET", "POST"} or not path.startswith("/"):
+            raise ValueError(
+                "AgentMail requires GET or POST and a path beginning with '/'."
+            )
         headers = {
             "Accept": "application/json",
             "Authorization": "Bearer "
@@ -239,15 +331,65 @@ class AgentMailInbound:
         if body is not None:
             headers["Content-Type"] = "application/json"
         return await self._http.json(
-            method, path, headers, encode_payload(body) if body is not None else None
+            method,
+            path,
+            headers,
+            encode_payload(body) if body is not None else None,
+            http_error=self._error,
+        )
+
+    async def _error(self, response: httpx.Response) -> AgentMailApiError:
+        envelope: Mapping[str, object] = {}
+        try:
+            async for chunk in response.aiter_bytes(chunk_size=8192):
+                envelope = object_data(json.loads(chunk))
+                break
+        except (ValueError, RecursionError, httpx.HTTPError):
+            pass
+        code, name = as_text(envelope.get("code")), as_text(envelope.get("name"))
+        return AgentMailApiError(
+            response.status_code,
+            code=code if code in _ERROR_CODES else None,
+            error_name=name if name in _ERROR_NAMES else None,
+            retry_after_seconds=_retry_after(
+                response.headers.get("Retry-After", ""), self._clock()
+            ),
         )
 
     @staticmethod
-    def _message_path(inbox: str, message: str) -> str:
+    def message_path(inbox: str, message: str) -> str:
         return f"/v0/inboxes/{path_segment(inbox)}/messages/{path_segment(message)}"
 
+    async def get_message(self, inbox: str, message: str) -> Mapping[str, object]:
+        return await self.request("GET", self.message_path(inbox, message))
+
+    async def get_attachment_download(
+        self, inbox: str, message: str, attachment: str
+    ) -> Mapping[str, object]:
+        path = self.message_path(inbox, message)
+        return await self.request(
+            "GET", f"{path}/attachments/{path_segment(attachment)}"
+        )
+
+    async def download_attachment(
+        self, inbox: str, message: str, attachment: str
+    ) -> tuple[Mapping[str, object], bytes]:
+        metadata = await self.get_attachment_download(inbox, message, attachment)
+        if not (url := as_text(metadata.get("download_url"))):
+            raise VendorError(
+                "UPSTREAM_ERROR", "AgentMail returned no attachment download URL."
+            )
+        return metadata, await self._download(url)
+
+    async def reply_to_message(
+        self, inbox: str, message: str, body: Mapping[str, object]
+    ) -> Mapping[str, object]:
+        return await self.request(
+            "POST", self.message_path(inbox, message) + "/reply", dict(body)
+        )
+
     async def _attachments(
-        self, message: Mapping[str, object], path: str
+        self, message: Mapping[str, object], inbox: str, message_id: str
     ) -> list[InboundEmailAttachment]:
         raw = message.get("attachments")
         result: list[InboundEmailAttachment] = []
@@ -257,15 +399,7 @@ class AgentMailInbound:
             meta = object_data(item)
             if not (identifier := as_text(meta.get("attachment_id"))):
                 continue
-            download_meta = await self._request(
-                "GET", f"{path}/attachments/{path_segment(identifier)}"
-            )
-            url = as_text(download_meta.get("download_url"))
-            if not url:
-                raise VendorError(
-                    "UPSTREAM_ERROR", "AgentMail returned no attachment download URL."
-                )
-            data = await self._download(url)
+            _, data = await self.download_attachment(inbox, message_id, identifier)
             entry: InboundEmailAttachment = {
                 "name": as_text(meta.get("filename")) or identifier,
                 "contentType": as_text(meta.get("content_type"))
@@ -306,22 +440,24 @@ class AgentMailInbound:
         configured = self._inbox_id()
         if configured is not None and inbox != configured:
             raise ValueError("AgentMail webhook is for a different inbox.")
-        path = self._message_path(inbox, identifier)
         if not isinstance(message.get("text"), str) and not isinstance(
             message.get("html"), str
         ):
-            message = {**message, **await self._request("GET", path)}
-        senders = _addresses(message.get("from", message.get("from_")))
+            message = {**message, **await self.get_message(inbox, identifier)}
+        sender = message.get("from")
+        senders = _addresses(sender if sender is not None else message.get("from_"))
+        headers = combine_headers(
+            (name, entry)
+            for name, value in object_data(message.get("headers")).items()
+            for entry in (value if isinstance(value, list) else [value])
+            if isinstance(name, str) and isinstance(entry, str)
+        )
         result: InboundEmail = {
             "id": identifier,
             "from": senders[0] if senders else "",
             "to": _addresses(message.get("to")),
             "subject": as_text(message.get("subject")),
-            "headers": {
-                name.lower(): value
-                for name, value in object_data(message.get("headers")).items()
-                if isinstance(name, str) and isinstance(value, str)
-            },
+            "headers": headers,
             "receivedAt": _stamp(message.get("timestamp"))
             or _stamp(message.get("created_at"))
             or datetime.fromtimestamp(self._clock(), UTC),
@@ -332,7 +468,7 @@ class AgentMailInbound:
             result["textBody"] = plain
         if isinstance(html := message.get("html"), str):
             result["htmlBody"] = html
-        if attachments := await self._attachments(message, path):
+        if attachments := await self._attachments(message, inbox, identifier):
             result["attachments"] = attachments
         if message_id := _message_id(identifier):
             result["messageId"] = message_id
@@ -384,7 +520,5 @@ class AgentMailInbound:
                 }
                 for attachment in attachments
             ]
-        raw = await self._request(
-            "POST", self._message_path(inbox, email["id"]) + "/reply", body
-        )
+        raw = await self.reply_to_message(inbox, email["id"], body)
         return {"id": as_text(raw.get("message_id"))}
