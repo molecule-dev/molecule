@@ -3801,13 +3801,13 @@
           "mode": "local-live",
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestRedisCacheLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-cache-expiration-98041722dd.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestMemcachedLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-cache-expiration-98041722dd.json"
         },
         {
           "mode": "contract",
@@ -3834,7 +3834,7 @@
           "mode": "local-live",
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestMemcachedLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-cache-expiration-98041722dd.json"
         }
       ],
       "implementation": [
@@ -3848,16 +3848,37 @@
       "dependencies": [
         "@molecule/api-cache"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestMemoryCache"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cache/memory/memory_test.go",
+          "case": "TestMemoryPresenceDoesNotRefreshRecency"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cache/memory/memory_test.go",
+          "case": "TestMemoryPeriodicCleanupAndNoExpiration"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cache/memory/memory_test.go",
+          "case": "TestMemoryDeleteRemovesPendingExpiry"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/cache-memory"
         }
       ],
       "implementation": [
-        "go/bonds/cache/memory/memory.go"
+        "go/bonds/cache/memory/memory.go",
+        "go/bonds/cache/memory/browser_js.go"
       ]
     },
     "@molecule/api-cache-redis": {
@@ -3875,7 +3896,7 @@
           "mode": "local-live",
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestRedisCacheLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-cache-expiration-98041722dd.json"
         }
       ],
       "implementation": [
@@ -6119,12 +6140,22 @@
         "@molecule/api-analytics",
         "@molecule/api-emails"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/emails/capture/capture_test.go",
           "case": "TestCapture"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/emails/capture/capture_test.go",
+          "case": "TestCaptureReportsSanitizedFailuresWithoutChangingDelivery"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/emails-capture"
         },
         {
           "mode": "stub-server",
@@ -6138,7 +6169,9 @@
         }
       ],
       "implementation": [
-        "go/bonds/emails/capture/capture.go"
+        "go/bonds/emails/capture/capture.go",
+        "go/bonds/emails/capture/browser_js.go",
+        "go/utilities/activitycapture/setup.go"
       ]
     },
     "@molecule/api-emails-inbound": {
