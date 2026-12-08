@@ -1,0 +1,161 @@
+package pglite
+
+import (
+	"bufio"
+	"context"
+	"errors"
+	"io"
+	"net"
+	"net/url"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/database"
+)
+
+func TestPGliteSocketPolicy(t *testing.T) {
+	configured, err := connectionURL("postgres://go-user@127.0.0.1:9000/go-pglite?pool_max_conns=90&sslmode=require&application_name=go-fixture")
+	if err != nil {
+		t.Fatal(err)
+	}
+	u, err := url.Parse(configured)
+	if err != nil || u.Query().Get("pool_max_conns") != "1" || u.Query().Get("default_query_exec_mode") != "exec" ||
+		u.Query().Get("sslmode") != "disable" || u.Query().Get("application_name") != "go-fixture" {
+		t.Fatalf("PGlite one-session policy: %v", err)
+	}
+	for _, raw := range []string{
+		"postgres://go-user@go-public.example.test:5432/go-pglite",
+		"postgres://go-user@127.0.0.1:5432/go-pglite?host=go-public.example.test",
+		"postgres://go-user@127.0.0.1:5432/go-pglite?hostaddr=203.0.113.10",
+		"postgres://go-user@127.0.0.1:5432/go-pglite?service=go-saved-service",
+		"postgres://go-user@127.0.0.1/go-pglite",
+	} {
+		if _, err := connectionURL(raw); !errors.Is(err, ErrConfig) {
+			t.Fatalf("unsafe or implicit socket endpoint was accepted: %v", err)
+		}
+	}
+}
+
+const nodeFixture = `
+import { PGlite } from '@electric-sql/pglite'
+import { PGLiteSocketServer } from '@electric-sql/pglite-socket'
+const db = await PGlite.create(process.argv[1])
+const server = new PGLiteSocketServer({db, host:'127.0.0.1', port:0})
+await server.start()
+console.log(server.getServerConn())
+process.once('SIGINT', async () => {
+  await server.stop()
+  await db.close()
+  process.exit(0)
+})
+`
+
+func openFixture(t *testing.T, modules, folder string) (*Pool, func()) {
+	t.Helper()
+	ctx, cancel := context.WithCancel(t.Context())
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "-e", nodeFixture, folder)
+	command.Dir = modules
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "NO_COLOR=1"}
+	command.Stderr = io.Discard
+	command.Cancel = func() error { return command.Process.Signal(os.Interrupt) }
+	command.WaitDelay = 3 * time.Second
+	output, err := command.StdoutPipe()
+	if err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	if err := command.Start(); err != nil {
+		cancel()
+		t.Fatal(err)
+	}
+	ready := make(chan string, 1)
+	done := make(chan struct{})
+	go func() {
+		scanner := bufio.NewScanner(output)
+		address := ""
+		if scanner.Scan() {
+			address = strings.TrimSpace(scanner.Text())
+		}
+		ready <- address
+		_, _ = io.Copy(io.Discard, output)
+		_ = command.Wait()
+		close(done)
+	}()
+	cleanup := func() {
+		cancel()
+		<-done
+	}
+	select {
+	case address := <-ready:
+		host, port, err := net.SplitHostPort(address)
+		if err != nil || host != "127.0.0.1" || port == "" {
+			cleanup()
+			t.Fatal("PGlite fixture did not expose its scoped local socket")
+		}
+		pool, err := OpenConfig(t.Context(), Config{URL: "postgres://postgres@" + address + "/postgres"})
+		if err != nil {
+			cleanup()
+			t.Fatalf("PGlite socket handshake: %v", err)
+		}
+		closeFixture := func() {
+			_ = pool.Close()
+			cleanup()
+		}
+		return pool, closeFixture
+	case <-time.After(15 * time.Second):
+		cleanup()
+		t.Fatal("PGlite fixture did not become ready")
+		return nil, nil
+	}
+}
+
+func TestLivePGliteSocketCRUDAndDurability(t *testing.T) {
+	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
+	if modules == "" {
+		t.Skip("requires the pinned PGlite socket fixture modules")
+	}
+	folder := filepath.Join(t.TempDir(), "go-pglite")
+	ctx := t.Context()
+	pool, cleanup := openFixture(t, modules, folder)
+	closed := false
+	defer func() {
+		if !closed {
+			cleanup()
+		}
+	}()
+	if _, err := pool.Exec(ctx, `CREATE TABLE "go-pglite-records" (id TEXT PRIMARY KEY, label TEXT NOT NULL)`); err != nil {
+		t.Fatal(err)
+	}
+	store := pool.DataStore()
+	created, err := store.Create(ctx, "go-pglite-records", database.Record{"id": "go-row", "label": "go-original"})
+	if err != nil || created.Data["label"] != "go-original" {
+		t.Fatalf("PGlite socket insert: %+v %v", created, err)
+	}
+	forced := errors.New("go-rollback")
+	err = pool.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
+		if _, err := store.UpdateByID(ctx, "go-pglite-records", "go-row", database.Record{"label": "go-rollback"}); err != nil {
+			return err
+		}
+		return forced
+	})
+	if !errors.Is(err, forced) {
+		t.Fatalf("PGlite callback rollback: %v", err)
+	}
+	rows, err := pool.Query(ctx, "SELECT $2::TEXT AS second, $1::TEXT AS first", "go-first", "go-second")
+	if err != nil || !reflect.DeepEqual(rows.Values, [][]any{{"go-second", "go-first"}}) {
+		t.Fatalf("PGlite typed wire parameters: %+v %v", rows, err)
+	}
+	cleanup()
+	closed = true
+	reopened, closeAgain := openFixture(t, modules, folder)
+	defer closeAgain()
+	row, err := reopened.DataStore().FindByID(ctx, "go-pglite-records", "go-row")
+	if err != nil || row["label"] != "go-original" {
+		t.Fatalf("restarting the PGlite engine lost the row or retained a rolled-back write: %+v %v", row, err)
+	}
+}

@@ -4082,9 +4082,22 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/pglite/pglite_test.go",
+          "case": "TestPGliteSocketPolicy"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/pglite/pglite_test.go",
+          "case": "TestLivePGliteSocketCRUDAndDurability"
+        }
+      ],
+      "implementation": [
+        "go/bonds/database/pglite/pglite.go"
+      ]
     },
     "@molecule/api-database-postgresql": {
       "group": "bonds",

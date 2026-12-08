@@ -1,0 +1,87 @@
+// Package pglite connects the PostgreSQL store to a local PGlite socket service.
+package pglite
+
+import (
+	"context"
+	"errors"
+	"net"
+	"net/url"
+	"os"
+	"strings"
+
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/core/database"
+)
+
+var ErrConfig = errors.New("pglite: configure a local PGlite PostgreSQL socket URL")
+
+type Config struct {
+	URL            string
+	ObserveFailure database.Observer
+}
+
+type Pool struct{ *postgresql.Pool }
+
+var (
+	_ database.Pool   = (*Pool)(nil)
+	_ database.Stores = (*Pool)(nil)
+)
+
+func Open(ctx context.Context, address string) (database.Pool, error) {
+	return OpenConfig(ctx, Config{URL: address})
+}
+
+func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
+	if cfg.URL == "" {
+		cfg.URL = os.Getenv("PGLITE_URL")
+	}
+	address, err := connectionURL(cfg.URL)
+	if err != nil {
+		return nil, err
+	}
+	observe := cfg.ObserveFailure
+	if observe != nil {
+		observe = func(failure database.Failure) {
+			failure.Bond = "database-pglite"
+			cfg.ObserveFailure(failure)
+		}
+	}
+	pool, err := postgresql.OpenConfig(ctx, postgresql.Config{URL: address, ObserveFailure: observe})
+	if err != nil {
+		return nil, err
+	}
+	return &Pool{Pool: pool}, nil
+}
+
+func connectionURL(raw string) (string, error) {
+	target, err := url.Parse(raw)
+	if err != nil || target.Hostname() == "" || (target.Scheme != "postgres" && target.Scheme != "postgresql") ||
+		target.Port() == "" || target.Fragment != "" || target.Opaque != "" || target.User == nil {
+		return "", ErrConfig
+	}
+	host := target.Hostname()
+	ip := net.ParseIP(host)
+	if !strings.EqualFold(host, "localhost") && (ip == nil || !ip.IsLoopback()) {
+		return "", ErrConfig
+	}
+	options, err := url.ParseQuery(target.RawQuery)
+	if err != nil {
+		return "", ErrConfig
+	}
+	for key := range options {
+		switch key {
+		case "application_name", "connect_timeout", "statement_timeout", "idle_in_transaction_session_timeout",
+			"pool_min_conns", "pool_max_conns", "default_query_exec_mode", "sslmode":
+		default:
+			return "", ErrConfig
+		}
+	}
+	// A PGlite instance owns one PostgreSQL engine. Keep a single wire session
+	// and send parameterized statements without reusing named prepare state.
+	options.Set("pool_min_conns", "0")
+	options.Set("pool_max_conns", "1")
+	options.Set("default_query_exec_mode", "exec")
+	options.Set("sslmode", "disable")
+	target.RawQuery = options.Encode()
+	return target.String(), nil
+}

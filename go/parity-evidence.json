@@ -2345,6 +2345,24 @@
       }
     ]
   },
+  "@molecule/api-database-pglite": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/database/pglite/pglite.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/pglite/pglite_test.go",
+        "case": "TestPGliteSocketPolicy"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/pglite/pglite_test.go",
+        "case": "TestLivePGliteSocketCRUDAndDurability"
+      }
+    ]
+  },
   "@molecule/api-database-postgresql": {
     "status": "partial",
     "implementation": [
