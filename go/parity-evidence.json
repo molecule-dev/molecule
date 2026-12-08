@@ -11913,6 +11913,12 @@
         "mode": "contract",
         "path": "go/utilities/exportpptx/pptx_test.go",
         "case": "TestHTTPContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestOfficeLive",
+        "receipt": "go/evidence/local-live-powerpoint-libreoffice-329a4019ac.json"
       }
     ]
   }

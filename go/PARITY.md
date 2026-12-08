@@ -26,7 +26,7 @@ Evidence modes count packages and may overlap.
 | browser-e2e | 5 |
 | client-e2e | 29 |
 | contract | 322 |
-| local-live | 161 |
+| local-live | 162 |
 | stub-server | 189 |
 | vendor-live | 97 |
 
