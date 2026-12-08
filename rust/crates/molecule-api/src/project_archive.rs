@@ -123,6 +123,15 @@ pub struct ArchiveResult {
     pub manifest: Manifest,
     pub bytes: u64,
     pub verification: Verification,
+    pub orphan_cleanup: Option<OrphanCleanup>,
+}
+
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+pub struct OrphanCleanup {
+    pub attempted: bool,
+    pub deleted: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub error: Option<String>,
 }
 
 impl ArchiveResult {
@@ -133,13 +142,19 @@ impl ArchiveResult {
 
 impl Serialize for ArchiveResult {
     fn serialize<S: serde::Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
-        let mut state = serializer.serialize_struct("ArchiveResult", 6)?;
+        let mut state = serializer.serialize_struct(
+            "ArchiveResult",
+            6 + usize::from(self.orphan_cleanup.is_some()),
+        )?;
         state.serialize_field("projectId", &self.project_id)?;
         state.serialize_field("storageId", &self.storage_id)?;
         state.serialize_field("manifest", &self.manifest)?;
         state.serialize_field("bytes", &self.bytes)?;
         state.serialize_field("verified", &self.verified())?;
         state.serialize_field("verification", &self.verification)?;
+        if let Some(report) = &self.orphan_cleanup {
+            state.serialize_field("orphanCleanup", report)?;
+        }
         state.end()
     }
 }

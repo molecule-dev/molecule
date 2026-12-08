@@ -1,6 +1,12 @@
-use std::{num::NonZeroU64, path::PathBuf, sync::Arc};
+use std::{
+    io::Cursor,
+    num::{NonZeroU64, NonZeroUsize},
+    path::PathBuf,
+    sync::Arc,
+};
 
 use async_trait::async_trait;
+use aws_sdk_s3::config::Credentials;
 use molecule_api::{
     bond::Registry,
     project_archive::{
@@ -10,7 +16,10 @@ use molecule_api::{
     uploads::{FileStream, UPLOADS, Upload, UploadError, UploadProvider, UploadedFile},
 };
 use molecule_api_project_archive_object_storage::{ObjectStorage, Options};
+use molecule_api_s3::{Connection, Uploads};
 use molecule_api_uploads_filesystem::Filesystem;
+use tokio_util::sync::CancellationToken;
+use url::Url;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -34,6 +43,10 @@ async fn archive_storage_reads_back_and_restores_a_versioned_artifact() {
     assert_eq!(result.manifest.parts.count, 2);
     assert_eq!(result.manifest.parts.sha256.len(), 64);
     assert_eq!(serde_json::to_value(&result).unwrap()["verified"], true);
+    assert_eq!(
+        serde_json::to_value(&result).unwrap()["orphanCleanup"]["attempted"],
+        false
+    );
     let status = provider.status(&result.storage_id).await.unwrap().unwrap();
     assert_eq!(status.project_id, "rust-owned-project");
     assert_eq!(status.manifest.parts.sha256, result.manifest.parts.sha256);
@@ -62,6 +75,53 @@ async fn archive_storage_reads_back_and_restores_a_versioned_artifact() {
     provider.remove(&result.storage_id).await.unwrap();
     assert!(provider.status(&result.storage_id).await.unwrap().is_none());
     assert!(provider.status(&second.storage_id).await.unwrap().is_some());
+}
+
+#[tokio::test]
+async fn archive_storage_restores_an_artifact_written_by_the_typescript_provider() {
+    let root = TestRoot::new();
+    let uploads = Filesystem::open(&root.0, NonZeroU64::new(65536).unwrap())
+        .await
+        .unwrap();
+    // Written and verified by the TypeScript object-storage provider at e406c44e6de7.
+    let archive = include_bytes!("fixtures/rust-typescript-v3.tar.gz");
+    let id = uploads
+        .upload(Upload {
+            stream: Box::pin(Cursor::new(archive)),
+            fieldname: "archive".into(),
+            filename: Some("rust-typescript-v3.tar.gz".into()),
+            encoding: "binary".into(),
+            mime_type: "application/gzip".into(),
+            allow_active_types: false,
+            cancel: CancellationToken::new(),
+        })
+        .await
+        .unwrap()
+        .id;
+    let provider = ObjectStorage::new(Arc::new(uploads), options()).unwrap();
+    let saved = provider.status(&id).await.unwrap().unwrap();
+    assert_eq!(
+        saved.manifest.parts.sha256,
+        "098b3810ce9b04dbbf1a9552ea5b44b2d168b761757081448b85269e6dde1678"
+    );
+    let restored = provider.restore(restore(&id)).await.unwrap();
+    assert_eq!(
+        restored.manifest.project_id,
+        "rust-typescript-fixture-project"
+    );
+    assert_eq!(
+        restored.manifest.metadata.as_ref().unwrap()["revision"],
+        "7"
+    );
+    assert_eq!(restored.parts[0].path, "database/rust-資料.sql");
+    assert_eq!(restored.parts[0].content, b"SELECT 42;");
+    assert_eq!(restored.parts[1].path, "source/rust-é.txt");
+    assert_eq!(restored.parts[1].content, [0, 127, 128, 255]);
+    assert_eq!(restored.parts[1].mode, Some(0o711));
+    assert_eq!(
+        restored.parts[1].meta.as_ref().unwrap()["source"],
+        "typescript"
+    );
 }
 
 #[tokio::test]
@@ -121,13 +181,150 @@ async fn archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_
         storage.restore(restore(&saved.storage_id)).await.err(),
         Some(Error::InvalidArtifact)
     );
-    let no_readback = ObjectStorage::new(Arc::new(NoReadBack(uploads)), options()).unwrap();
+    let no_readback = ObjectStorage::new(Arc::new(NoReadBack(uploads.clone())), options()).unwrap();
     let report = no_readback
         .archive(input(vec![part("source/rust-upload", b"rust", None)]))
         .await
         .unwrap();
     assert!(!report.verified() && !report.verification.downloaded);
     assert!(report.verification.error.is_some());
+    let cleanup = report.orphan_cleanup.unwrap();
+    assert!(cleanup.attempted && cleanup.deleted && cleanup.error.is_none());
+    assert!(
+        uploads
+            .get_file(&report.storage_id)
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
+async fn archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks() {
+    let root = TestRoot::new();
+    let uploads = Filesystem::open(&root.0, NonZeroU64::new(65536).unwrap())
+        .await
+        .unwrap();
+    let default = ObjectStorage::new(Arc::new(uploads.clone()), options()).unwrap();
+    let mut zero = input(vec![part("source/rust-part", b"allowed content", None)]);
+    zero.min_parts = Some(0);
+    assert_eq!(default.archive(zero).await.err(), Some(Error::InvalidInput));
+
+    let empty = ObjectStorage::new(
+        Arc::new(uploads.clone()),
+        Options {
+            allow_empty: true,
+            ..options()
+        },
+    )
+    .unwrap();
+    let saved = empty.archive(input(Vec::new())).await.unwrap();
+    assert!(saved.verified());
+    assert!(
+        empty
+            .restore(restore(&saved.storage_id))
+            .await
+            .unwrap()
+            .parts
+            .is_empty()
+    );
+
+    let skipped = ObjectStorage::new(
+        Arc::new(uploads.clone()),
+        Options {
+            verify_on_archive: false,
+            ..options()
+        },
+    )
+    .unwrap();
+    let saved = skipped
+        .archive(input(vec![part("source/rust-skip", b"kept", None)]))
+        .await
+        .unwrap();
+    assert!(!saved.verified());
+    assert!(!saved.orphan_cleanup.unwrap().attempted);
+    assert!(uploads.get_file(&saved.storage_id).await.unwrap().is_some());
+    assert_eq!(
+        skipped
+            .restore(restore(&saved.storage_id))
+            .await
+            .unwrap()
+            .parts[0]
+            .content,
+        b"kept"
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated loopback MinIO instance"]
+async fn archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive() {
+    let variable = |name: &str| {
+        std::env::var(name).unwrap_or_else(|_| panic!("set {name} for MinIO contract"))
+    };
+    let endpoint = Url::parse(&variable("MOLECULE_TEST_MINIO_URL"))
+        .unwrap_or_else(|_| panic!("invalid MinIO fixture endpoint"));
+    assert_eq!(
+        endpoint.host_str(),
+        Some("127.0.0.1"),
+        "use a loopback MinIO endpoint"
+    );
+    let client = Connection {
+        endpoint: Some(endpoint),
+        region: "us-east-1".into(),
+        credentials: Credentials::new(
+            variable("MOLECULE_TEST_MINIO_ACCESS_KEY"),
+            variable("MOLECULE_TEST_MINIO_SECRET_KEY"),
+            None,
+            None,
+            "rust-archive-fixture",
+        ),
+        force_path_style: true,
+    }
+    .open()
+    .unwrap();
+    let id = Uuid::new_v4().simple();
+    let bucket = format!("rust-archive-{id}");
+    let prefix = format!("rust-archive-{id}/");
+    let uploads = Arc::new(
+        Uploads::new(
+            client.clone(),
+            bucket.clone(),
+            prefix.clone(),
+            NonZeroUsize::new(65536).unwrap(),
+        )
+        .unwrap(),
+    );
+    let provider = ObjectStorage::new(uploads.clone(), options()).unwrap();
+    client
+        .create_bucket()
+        .bucket(&bucket)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not create MinIO archive fixture bucket"));
+    let contents = b"rust MinIO archive fixture";
+    let saved = provider
+        .archive(input(vec![part("source/rust-minio.txt", contents, None)]))
+        .await
+        .unwrap();
+    let metadata = uploads.head_file(&saved.storage_id).await.unwrap().unwrap();
+    let restored = provider.restore(restore(&saved.storage_id)).await.unwrap();
+    let status = provider.status(&saved.storage_id).await.unwrap().unwrap();
+    provider.remove(&saved.storage_id).await.unwrap();
+    let removed = provider.status(&saved.storage_id).await.unwrap();
+    client
+        .delete_bucket()
+        .bucket(bucket)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not remove empty MinIO archive fixture bucket"));
+
+    assert!(saved.storage_id.starts_with(&prefix));
+    assert!(saved.verified());
+    assert_eq!(metadata.bytes, saved.bytes);
+    assert_eq!(status.manifest.parts.sha256, saved.manifest.parts.sha256);
+    assert_eq!(restored.parts[0].content, contents);
+    assert_eq!(restored.parts[0].path, "source/rust-minio.txt");
+    assert!(removed.is_none());
 }
 
 struct NoReadBack(Filesystem);
@@ -183,6 +380,7 @@ fn options() -> Options {
         max_artifact_bytes: 65536,
         max_uncompressed_bytes: 65536,
         allow_empty: false,
+        verify_on_archive: true,
     }
 }
 

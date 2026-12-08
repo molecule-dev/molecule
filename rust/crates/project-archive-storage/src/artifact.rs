@@ -32,9 +32,10 @@ pub(crate) fn encode(input: ArchiveInput, options: Options) -> Result<(Manifest,
     if project_id.is_empty() {
         return Err(Error::InvalidInput);
     }
-    let minimum = min_parts
-        .unwrap_or(1)
-        .max(usize::from(!options.allow_empty));
+    let minimum = min_parts.unwrap_or(usize::from(!options.allow_empty));
+    if minimum == 0 && !options.allow_empty {
+        return Err(Error::InvalidInput);
+    }
     if parts.len() < minimum {
         return Err(Error::MissingPart);
     }
@@ -123,13 +124,16 @@ fn append(
     mode: u32,
     bytes: &[u8],
 ) -> Result<(), Error> {
-    let mut header = Header::new_gnu();
+    let mut header = Header::new_ustar();
+    header.set_path(path).map_err(|_| Error::UnsafePath)?;
     header.set_entry_type(tar::EntryType::Regular);
     header.set_mode(mode);
     header.set_size(bytes.len() as u64);
-    writer
-        .append_data(&mut header, path, bytes)
-        .map_err(codec_error)
+    header.set_uid(0);
+    header.set_gid(0);
+    header.set_mtime(0);
+    header.set_cksum();
+    writer.append(&header, bytes).map_err(codec_error)
 }
 
 fn unpack(bytes: &[u8], options: Options) -> Result<(Manifest, Vec<Part>), Error> {
@@ -151,7 +155,7 @@ fn unpack(bytes: &[u8], options: Options) -> Result<(Manifest, Vec<Part>), Error
     let mut archive = Archive::new(Cursor::new(tar.as_slice()));
     let mut manifest = None;
     let mut parts = Vec::new();
-    for entry in archive.entries().map_err(codec_error)? {
+    for entry in archive.entries().map_err(codec_error)?.raw(true) {
         let mut entry = entry.map_err(codec_error)?;
         if !entry.header().entry_type().is_file() {
             return Err(Error::InvalidArtifact);

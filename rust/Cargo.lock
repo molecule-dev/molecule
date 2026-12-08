@@ -5313,10 +5313,12 @@ name = "molecule-api-project-archive-object-storage"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "aws-sdk-s3",
  "chrono",
  "flate2",
  "hex",
  "molecule-api",
+ "molecule-api-s3",
  "molecule-api-uploads-filesystem",
  "serde_json",
  "sha2 0.10.9",
@@ -5324,6 +5326,7 @@ dependencies = [
  "tokio",
  "tokio-util",
  "unicode-normalization",
+ "url",
  "uuid",
 ]
 

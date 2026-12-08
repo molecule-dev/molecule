@@ -9462,6 +9462,21 @@
         "case": "archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_restorable",
         "mode": "contract",
         "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_restores_an_artifact_written_by_the_typescript_provider",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
+        "mode": "local-live",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
       }
     ],
     "implementation": [
@@ -9479,6 +9494,21 @@
       {
         "case": "archive_storage_refuses_unsafe_parts_and_does_not_report_corruption_as_restorable",
         "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_restores_an_artifact_written_by_the_typescript_provider",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_accepts_explicit_empty_archives_and_keeps_skipped_readbacks",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+      },
+      {
+        "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
+        "mode": "local-live",
         "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
       }
     ],

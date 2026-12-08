@@ -19,7 +19,10 @@ tokio-util.workspace = true
 unicode-normalization.workspace = true
 
 [dev-dependencies]
+aws-sdk-s3.workspace = true
+molecule-api-s3 = { path = "../s3", version = "=0.1.0" }
 molecule-api-uploads-filesystem = { path = "../uploads-filesystem", version = "=0.1.0" }
+url.workspace = true
 uuid.workspace = true
 
 [lints]

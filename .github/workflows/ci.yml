@@ -648,3 +648,4 @@ jobs:
           trap 'kill "$minio_pid" 2>/dev/null || true' EXIT
           curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 1 "$MOLECULE_TEST_MINIO_URL/minio/health/ready" >/dev/null
           cargo +stable test -p molecule-api-s3 --locked --test s3_contract minio_live_ -- --ignored
+          cargo +stable test -p molecule-api-project-archive-object-storage --locked --test archive_contract archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive -- --ignored --exact

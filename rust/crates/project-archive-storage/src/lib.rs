@@ -8,8 +8,8 @@ use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
     project_archive::{
-        ArchiveInput, ArchiveProvider, ArchiveResult, Error, Manifest, Part, RestoreInput,
-        RestoreResult, Status, Verification,
+        ArchiveInput, ArchiveProvider, ArchiveResult, Error, Manifest, OrphanCleanup, Part,
+        RestoreInput, RestoreResult, Status, Verification,
     },
     uploads::{UPLOADS, Upload, UploadError, UploadProvider},
 };
@@ -25,6 +25,7 @@ pub struct Options {
     pub max_artifact_bytes: usize,
     pub max_uncompressed_bytes: usize,
     pub allow_empty: bool,
+    pub verify_on_archive: bool,
 }
 
 impl Default for Options {
@@ -33,6 +34,7 @@ impl Default for Options {
             max_artifact_bytes: DEFAULT_MAX_ARTIFACT_BYTES,
             max_uncompressed_bytes: DEFAULT_MAX_UNCOMPRESSED_BYTES,
             allow_empty: false,
+            verify_on_archive: true,
         }
     }
 }
@@ -130,13 +132,30 @@ impl ArchiveProvider for ObjectStorage {
         if uploaded.id.is_empty() || !uploaded.uploaded {
             return Err(Error::Unavailable);
         }
-        let verification = self.verify(&uploaded.id, checksum).await;
+        let mut cleanup = OrphanCleanup::default();
+        let verification = if self.options.verify_on_archive {
+            let verification = self.verify(&uploaded.id, checksum).await;
+            if !verification.is_complete() {
+                cleanup.attempted = true;
+                match self.storage.delete_file(&uploaded.id).await {
+                    Ok(()) => cleanup.deleted = true,
+                    Err(error) => cleanup.error = Some(transfer_error(error).to_string()),
+                }
+            }
+            verification
+        } else {
+            Verification {
+                error: Some("archive readback verification was skipped by configuration".into()),
+                ..Verification::default()
+            }
+        };
         Ok(ArchiveResult {
             project_id: manifest.project_id.clone(),
             storage_id: uploaded.id,
             manifest,
             bytes,
             verification,
+            orphan_cleanup: Some(cleanup),
         })
     }
 
