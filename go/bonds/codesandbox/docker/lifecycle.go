@@ -24,6 +24,11 @@ type inspection struct {
 		Paused    bool
 		StartedAt time.Time
 	}
+	HostConfig struct {
+		NanoCPUs  int64 `json:"NanoCpus"`
+		Memory    int64
+		PIDsLimit int64 `json:"PidsLimit"`
+	}
 	NetworkSettings struct {
 		Ports map[string][]struct{ HostIP, HostPort string }
 	}

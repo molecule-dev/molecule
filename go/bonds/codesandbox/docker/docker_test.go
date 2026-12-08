@@ -35,10 +35,18 @@ func TestEngineLifecycleContract(t *testing.T) {
 	id := strings.Repeat("a", 64)
 	endpoint := "/containers/" + id
 	var paused atomic.Bool
+	var limitsSupported atomic.Bool
+	var updates atomic.Int32
+	limitsSupported.Store(true)
 	deadline := time.Now().Add(time.Hour).UTC()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch r.Method + " " + r.URL.Path {
+		case "GET /info":
+			supported := limitsSupported.Load()
+			_ = json.NewEncoder(w).Encode(map[string]bool{
+				"CpuCfsPeriod": supported, "CpuCfsQuota": supported, "MemoryLimit": supported, "SwapLimit": supported, "PidsLimit": supported,
+			})
 		case "POST /containers/create":
 			var requested struct {
 				Labels     map[string]string
@@ -49,11 +57,16 @@ func TestEngineLifecycleContract(t *testing.T) {
 					CapDrop        []string
 					SecurityOpt    []string
 					Binds          []string
+					NanoCPUs       int64
+					Memory         int64
+					MemorySwap     int64
+					PIDsLimit      int64
 				}
 			}
 			if json.NewDecoder(r.Body).Decode(&requested) != nil || !strings.HasPrefix(r.URL.Query().Get("name"), scope+"-sandbox-") ||
 				requested.User != "65534:65534" || requested.Labels[labelScope] != scope || requested.HostConfig.NetworkMode != "none" ||
-				!requested.HostConfig.ReadonlyRootfs || !slices.Equal(requested.HostConfig.CapDrop, []string{"ALL"}) ||
+				!requested.HostConfig.ReadonlyRootfs || requested.HostConfig.NanoCPUs != 500_000_000 || requested.HostConfig.Memory != 128<<20 ||
+				requested.HostConfig.MemorySwap != 128<<21 || requested.HostConfig.PIDsLimit != 64 || !slices.Equal(requested.HostConfig.CapDrop, []string{"ALL"}) ||
 				!slices.Contains(requested.HostConfig.SecurityOpt, "no-new-privileges") || len(requested.HostConfig.Binds) != 0 {
 				t.Error("Engine create request is missing the expected isolation")
 				w.WriteHeader(http.StatusBadRequest)
@@ -68,6 +81,16 @@ func TestEngineLifecycleContract(t *testing.T) {
 				"Id": id, "State": map[string]bool{"Running": true, "Paused": paused.Load()},
 				"Config": map[string]any{"Labels": map[string]string{labelScope: scope, labelProject: scope, labelDeadline: deadline.Format(time.RFC3339Nano)}},
 			})
+		case "POST " + endpoint + "/update":
+			var requested map[string]int64
+			if json.NewDecoder(r.Body).Decode(&requested) != nil || len(requested) != 4 || requested["NanoCpus"] != 250_000_000 ||
+				requested["Memory"] != 96<<20 || requested["MemorySwap"] != 96<<21 || requested["PidsLimit"] != 32 {
+				t.Error("Engine update did not preserve the requested resources and swap policy")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			updates.Add(1)
+			_, _ = w.Write([]byte(`{"Warnings":[]}`))
 		case "POST " + endpoint + "/pause":
 			paused.Store(true)
 			w.WriteHeader(http.StatusNoContent)
@@ -89,9 +112,22 @@ func TestEngineLifecycleContract(t *testing.T) {
 		t.Fatal(err)
 	}
 	ctx := t.Context()
-	handle, err := provider.Create(ctx, codesandbox.Create{ProjectID: scope})
+	requested := codesandbox.Create{ProjectID: scope, Resources: codesandbox.ResourceLimits{CPU: .5, MemoryMB: 128, PIDsLimit: 64}}
+	handle, err := provider.Create(ctx, requested)
 	if err != nil {
 		t.Fatal(err)
+	}
+	adjuster := handle.(codesandbox.ResourceAdjuster)
+	adjusted := codesandbox.ResourceLimits{CPU: .25, MemoryMB: 96, PIDsLimit: 32}
+	if err := adjuster.SetResources(ctx, adjusted); err != nil || updates.Load() != 1 {
+		t.Fatalf("supported adjustment failed: %v", err)
+	}
+	limitsSupported.Store(false)
+	if err := adjuster.SetResources(ctx, adjusted); !errors.Is(err, codesandbox.ErrUnsupported) || updates.Load() != 1 {
+		t.Fatalf("unsupported update reached the engine: %v", err)
+	}
+	if _, err := provider.Create(ctx, requested); !errors.Is(err, codesandbox.ErrUnsupported) {
+		t.Fatalf("unsupported create reached the engine: %v", err)
 	}
 	for range 2 {
 		if err := handle.Sleep(ctx); err != nil {
@@ -132,7 +168,20 @@ func TestLiveDockerSandbox(t *testing.T) {
 	if _, err := provider.Create(ctx, codesandbox.Create{ProjectID: scope, VolumeName: scope + "-missing"}); !errors.Is(err, codesandbox.ErrNotFound) {
 		t.Fatal("provider accepted a missing volume")
 	}
-	handle, err := provider.Create(ctx, codesandbox.Create{ProjectID: scope, Env: map[string]string{"GO_FIXTURE": "go-sandbox"}, Labels: map[string]string{"sample": scope}})
+	resources := codesandbox.ResourceLimits{CPU: .5, MemoryMB: 128, PIDsLimit: 64}
+	requested := codesandbox.Create{ProjectID: scope, Env: map[string]string{"GO_FIXTURE": "go-sandbox"}, Labels: map[string]string{"sample": scope}}
+	resourceSupport := provider.checkResourceSupport(ctx, resources)
+	if errors.Is(resourceSupport, codesandbox.ErrUnsupported) {
+		unsupported := requested
+		unsupported.Resources = resources
+		if _, err := provider.Create(ctx, unsupported); !errors.Is(err, codesandbox.ErrUnsupported) {
+			t.Fatalf("unsupported create reached the engine: %v", err)
+		}
+	} else {
+		check("check engine resource support", resourceSupport)
+		requested.Resources = resources
+	}
+	handle, err := provider.Create(ctx, requested)
 	check("start disposable sandbox", err)
 	t.Cleanup(func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -141,6 +190,34 @@ func TestLiveDockerSandbox(t *testing.T) {
 			t.Errorf("delete disposable sandbox: %v", err)
 		}
 	})
+	adjuster, ok := handle.(codesandbox.ResourceAdjuster)
+	if !ok {
+		t.Fatal("Docker did not expose typed resource adjustment")
+	}
+	if err := adjuster.SetResources(ctx, codesandbox.ResourceLimits{CPU: 4}); !errors.Is(err, codesandbox.ErrInput) {
+		t.Fatal("resource adjustment exceeded the configured maximum")
+	}
+	if err := adjuster.SetResources(ctx, codesandbox.ResourceLimits{DiskMB: 500}); !errors.Is(err, codesandbox.ErrUnsupported) {
+		t.Fatal("the provider claimed an unavailable disk limit")
+	}
+	adjusted := codesandbox.ResourceLimits{CPU: .25, MemoryMB: 96, PIDsLimit: 32}
+	if errors.Is(resourceSupport, codesandbox.ErrUnsupported) {
+		if err := adjuster.SetResources(ctx, adjusted); !errors.Is(err, codesandbox.ErrUnsupported) {
+			t.Fatalf("unsupported update reached the engine: %v", err)
+		}
+	} else {
+		inspected, err := provider.inspect(ctx, handle.ID())
+		check("inspect initial engine limits", err)
+		if before := inspected.HostConfig; before.NanoCPUs != 500_000_000 || before.Memory != 128<<20 || before.PIDsLimit != 64 {
+			t.Fatal("engine did not retain the initial resource limits")
+		}
+		check("adjust isolated engine resources", adjuster.SetResources(ctx, adjusted))
+		inspected, err = provider.inspect(ctx, handle.ID())
+		check("read updated engine limits", err)
+		if after := inspected.HostConfig; after.NanoCPUs != 250_000_000 || after.Memory != 96<<20 || after.PIDsLimit != 32 {
+			t.Fatal("the requested resource change was not retained on the engine")
+		}
+	}
 	current, err := provider.Describe(ctx, handle.ID())
 	check("describe started sandbox", err)
 	if current.ProjectID != scope || current.Status != codesandbox.Running || current.Labels["sample"] != scope ||
@@ -156,6 +233,10 @@ func TestLiveDockerSandbox(t *testing.T) {
 	check("initialize independent scope", err)
 	if _, err := other.Get(ctx, handle.ID()); !errors.Is(err, codesandbox.ErrNotFound) {
 		t.Fatal("independent scope could inspect the sandbox")
+	}
+	foreign := &sandbox{provider: other, id: handle.ID()}
+	if err := foreign.SetResources(ctx, codesandbox.ResourceLimits{MemoryMB: 64}); !errors.Is(err, codesandbox.ErrNotFound) {
+		t.Fatal("independent scope could adjust another sandbox's resource limits")
 	}
 	check("independent idempotent destroy", other.Destroy(ctx, handle.ID()))
 	_, err = provider.Get(ctx, handle.ID())

@@ -37,6 +37,56 @@ type Create struct {
 	VolumeMountPath string
 	Lifetime        time.Duration
 	Ephemeral       bool
+	Resources       ResourceLimits
+}
+
+// ResourceLimits are optional requests within the platform's configured maxima.
+// Zero-valued fields use provider defaults on create and keep current values on update.
+type ResourceLimits struct {
+	CPU       float64 `json:"cpu,omitempty"`
+	CPUKind   string  `json:"cpuKind,omitempty"`
+	MemoryMB  int64   `json:"memoryMB,omitempty"`
+	DiskMB    int64   `json:"diskMB,omitempty"`
+	PIDsLimit int64   `json:"pidsLimit,omitempty"`
+}
+
+// ResourceAdjuster can change the supported limits of an existing sandbox.
+type ResourceAdjuster interface {
+	SetResources(context.Context, ResourceLimits) error
+}
+
+// HostingCapabilities describes infrastructure that can serve persistent public workloads.
+type HostingCapabilities struct {
+	LongLived bool `json:"longLived"`
+	Routable  bool `json:"routable"`
+}
+
+// HostingProvider explicitly declares the guarantees needed for deployment.
+type HostingProvider interface {
+	Provider
+	HostingCapabilities() HostingCapabilities
+}
+
+// VolumeInfo reports provider-observed state for a durable named volume.
+type VolumeInfo struct {
+	Name      string     `json:"name"`
+	Attached  bool       `json:"attached"`
+	CreatedAt *time.Time `json:"createdAt"`
+	SizeBytes *int64     `json:"sizeBytes"`
+}
+
+type ListVolumesOptions struct {
+	NamePrefix string
+	Attached   *bool
+}
+
+// VolumeProvider manages durable workspaces without exposing unrelated host storage.
+type VolumeProvider interface {
+	Provider
+	CreateVolume(context.Context, string) error
+	VolumeExists(context.Context, string) (bool, error)
+	ListVolumes(context.Context, ListVolumesOptions) ([]VolumeInfo, error)
+	RemoveVolume(context.Context, string) error
 }
 
 type Query struct {
@@ -132,4 +182,21 @@ func RequireProvider(registry *bond.Registry, name string) (Provider, error) {
 		return provider, nil
 	}
 	return nil, ErrNoProvider
+}
+
+// RequireHostingProvider rejects providers without both documented hosting guarantees.
+func RequireHostingProvider(registry *bond.Registry, name string) (HostingProvider, error) {
+	provider, err := RequireProvider(registry, name)
+	if err != nil {
+		return nil, err
+	}
+	hosting, ok := provider.(HostingProvider)
+	if !ok {
+		return nil, ErrUnsupported
+	}
+	limits := hosting.HostingCapabilities()
+	if !limits.LongLived || !limits.Routable {
+		return nil, ErrUnsupported
+	}
+	return hosting, nil
 }

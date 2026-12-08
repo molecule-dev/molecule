@@ -189,10 +189,20 @@ func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesa
 	labels[labelDeadline] = time.Now().UTC().Add(lifetime).Format(time.RFC3339Nano)
 	host := map[string]any{
 		"NetworkMode": "none", "ReadonlyRootfs": true, "CapDrop": []string{"ALL"}, "SecurityOpt": []string{"no-new-privileges"},
-		"PidsLimit": 128, "Memory": p.config.MemoryMB << 20, "MemorySwap": p.config.MemoryMB << 20,
+		"PidsLimit": 128, "Memory": p.config.MemoryMB << 20, "MemorySwap": p.config.MemoryMB << 21,
 		"NanoCpus": int64(p.config.CPU * 1e9), "Init": true,
 		"LogConfig": map[string]any{"Type": "local", "Config": map[string]string{"max-size": "1m", "max-file": "2"}},
 	}
+	limits, err := p.limits(input.Resources)
+	if err != nil {
+		return nil, err
+	}
+	if len(limits) != 0 {
+		if err := p.checkResourceSupport(ctx, input.Resources); err != nil {
+			return nil, err
+		}
+	}
+	maps.Copy(host, limits)
 	const writable = "rw,noexec,nosuid,nodev,size=256m,mode=0700,uid=65534,gid=65534"
 	tmpfs := map[string]string{"/tmp": writable, "/workspace": "rw,nosuid,nodev,size=256m,mode=0700,uid=65534,gid=65534"}
 	host["Tmpfs"] = tmpfs

@@ -27,6 +27,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/channel"
+	"github.com/molecule-dev/molecule/go/core/codesandbox"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/deploytarget"
 	"github.com/molecule-dev/molecule/go/core/emails"
@@ -200,12 +201,17 @@ type Config struct {
 	ChatProvider ai.Provider
 	// ChatProviders lists named backends available to application code and the catalog.
 	ChatProviders map[string]ai.Provider
-	Decisions     aidecisions.Provider
-	Embeddings    embeddings.Provider
-	Translation   translation.Provider
-	VectorStore   vectorstore.Provider
-	Speech        aispeech.Provider
-	Video         aivideo.Provider
+	// CodeSandbox and CodeSandboxes configure the default and named compute backends.
+	CodeSandbox   codesandbox.Provider
+	CodeSandboxes map[string]codesandbox.Provider
+	// SandboxHostingProvider selects a named backend required to support public hosting.
+	SandboxHostingProvider string
+	Decisions              aidecisions.Provider
+	Embeddings             embeddings.Provider
+	Translation            translation.Provider
+	VectorStore            vectorstore.Provider
+	Speech                 aispeech.Provider
+	Video                  aivideo.Provider
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -455,17 +461,28 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	for _, name := range slices.Sorted(maps.Keys(cfg.CodeSandboxes)) {
+		if err = bond.RegisterNamed(registry, codesandbox.Category, name, cfg.CodeSandboxes[name]); err != nil {
+			return nil, err
+		}
+	}
 	for _, entry := range []struct {
 		category string
 		provider any
 	}{
 		{ai.Category, cfg.ChatProvider}, {aidecisions.Category, cfg.Decisions}, {embeddings.Category, cfg.Embeddings},
 		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
+		{codesandbox.Category, cfg.CodeSandbox},
 	} {
 		if entry.provider != nil {
 			if err = bond.Register(registry, entry.category, entry.provider); err != nil {
 				return nil, err
 			}
+		}
+	}
+	if cfg.SandboxHostingProvider != "" {
+		if _, err := codesandbox.RequireHostingProvider(registry, cfg.SandboxHostingProvider); err != nil {
+			return nil, fmt.Errorf("app: configured sandbox hosting provider is unavailable: %w", err)
 		}
 	}
 	if cfg.Speech != nil {

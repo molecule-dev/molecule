@@ -209,6 +209,9 @@ func (p *Provider) lookup(ctx context.Context, id string) (sandboxWire, error) {
 }
 
 func (p *Provider) Create(ctx context.Context, input codesandbox.Create) (codesandbox.Sandbox, error) {
+	if input.Resources != (codesandbox.ResourceLimits{}) {
+		return nil, codesandbox.ErrUnsupported
+	}
 	if !segmentPattern.MatchString(input.ProjectID) || !validEnvironment(input.Env) || len(input.Labels) > 24 ||
 		(input.VolumeName == "") != (input.VolumeMountPath == "") {
 		return nil, codesandbox.ErrInput

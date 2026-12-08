@@ -58,21 +58,3 @@ func (p *Provider) RemovePreviewNetwork(ctx context.Context) error {
 	}
 	return err
 }
-
-func (p *Provider) requireVolume(ctx context.Context, name string) error {
-	if !nameSyntax.MatchString(name) {
-		return codesandbox.ErrInput
-	}
-	var result struct {
-		Name, Driver string
-		Labels       map[string]string
-		Options      map[string]string
-	}
-	if _, err := p.api(ctx, httpclient.Request{URL: "/volumes/" + name}, &result); err != nil {
-		return err
-	}
-	if result.Name != name || result.Driver != "local" || len(result.Options) != 0 || result.Labels[labelScope] != p.config.Scope {
-		return codesandbox.ErrNotFound
-	}
-	return nil
-}

@@ -227,6 +227,9 @@ func (p *Provider) ensureApp(ctx context.Context, name, project string) error {
 }
 
 func (p *Provider) Create(ctx context.Context, options codesandbox.Create) (codesandbox.Sandbox, error) {
+	if options.Resources != (codesandbox.ResourceLimits{}) {
+		return nil, codesandbox.ErrUnsupported
+	}
 	appName, err := p.appFor(options.ProjectID)
 	if err != nil || !validEnvironment(options.Env) || len(options.Labels) > 128 || options.Lifetime < 0 || options.Lifetime > 30*24*time.Hour {
 		return nil, codesandbox.ErrInput

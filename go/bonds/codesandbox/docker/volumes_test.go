@@ -1,0 +1,160 @@
+package docker
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"os"
+	"sync/atomic"
+	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/codesandbox"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
+)
+
+func TestVolumeEnumerationContract(t *testing.T) {
+	const scope = "go-volume-contract"
+	var primaryBroken atomic.Bool
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var filter map[string][]string
+		if r.Method != http.MethodGet || r.URL.Path != "/volumes" || json.Unmarshal([]byte(r.URL.Query().Get("filters")), &filter) != nil ||
+			len(filter["label"]) != 1 || filter["label"][0] != labelScope+"="+scope {
+			t.Error("incorrect volume list request")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		if len(filter["dangling"]) != 0 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		if primaryBroken.Load() {
+			_, _ = w.Write([]byte(`{}`))
+			return
+		}
+		labels := map[string]string{labelScope: scope}
+		_ = json.NewEncoder(w).Encode(map[string]any{"Volumes": []localVolume{
+			{Name: scope + "-data", Driver: "local", Labels: labels, CreatedAt: "2026-01-01T00:00:00Z"},
+			{Name: scope + "-mount", Driver: "local", Labels: labels, Options: map[string]string{"type": "nfs"}},
+			{Name: scope + "-foreign", Driver: "local", Labels: map[string]string{labelScope: "go-foreign"}},
+		}})
+	}))
+	t.Cleanup(server.Close)
+	client, err := nethttp.New(nethttp.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	provider, err := New(Config{Scope: scope, Client: client})
+	if err != nil {
+		t.Fatal(err)
+	}
+	listed, err := provider.ListVolumes(t.Context(), codesandbox.ListVolumesOptions{NamePrefix: scope})
+	if err != nil || len(listed) != 1 || !listed[0].Attached || listed[0].CreatedAt == nil || listed[0].SizeBytes != nil {
+		t.Fatalf("attachment uncertainty was not handled safely: %+v, %v", listed, err)
+	}
+	detached := false
+	listed, err = provider.ListVolumes(t.Context(), codesandbox.ListVolumesOptions{Attached: &detached})
+	if err != nil || len(listed) != 0 {
+		t.Fatalf("unverified volume was reported as detachable: %+v, %v", listed, err)
+	}
+	primaryBroken.Store(true)
+	if _, err := provider.ListVolumes(t.Context(), codesandbox.ListVolumesOptions{}); !errors.Is(err, codesandbox.ErrOutput) {
+		t.Fatalf("malformed primary listing was reported as empty: %v", err)
+	}
+}
+
+func TestLiveDockerVolumes(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_DOCKER_SANDBOX") != "1" {
+		t.Skip("set MOLECULE_TEST_DOCKER_SANDBOX=1 with a Docker Engine and cached managed volume image")
+	}
+	scope := "go-volume-" + uuid.New()[:12]
+	name := scope + "-data"
+	provider, err := New(Config{Scope: scope, BaseImage: "alpine:3.22"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := provider.RemoveVolume(cleanup, name); err != nil {
+			t.Errorf("remove owned test volume: %v", err)
+		}
+	})
+	for range 2 {
+		if err := provider.CreateVolume(ctx, name); err != nil {
+			t.Fatalf("provision owned volume: %v", err)
+		}
+	}
+	exists, err := provider.VolumeExists(ctx, name)
+	if err != nil || !exists {
+		t.Fatalf("confirm owned volume: %v", err)
+	}
+	other, err := New(Config{Scope: scope + "-other", BaseImage: "alpine:3.22"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if exists, err := other.VolumeExists(ctx, name); err != nil || exists {
+		t.Fatalf("separate scope observed volume: %v", err)
+	}
+	if err := other.RemoveVolume(ctx, name); err != nil {
+		t.Fatalf("independent removal was not idempotent: %v", err)
+	}
+	assertAttachment := func(want bool) {
+		t.Helper()
+		listed, err := provider.ListVolumes(ctx, codesandbox.ListVolumesOptions{NamePrefix: scope, Attached: &want})
+		if err != nil || len(listed) != 1 || listed[0].Name != name || listed[0].Attached != want || listed[0].CreatedAt == nil || listed[0].SizeBytes != nil {
+			t.Fatalf("list owned volume with expected attachment %t: %+v, %v", want, listed, err)
+		}
+	}
+	create := func() codesandbox.Sandbox {
+		t.Helper()
+		handle, err := provider.Create(ctx, codesandbox.Create{ProjectID: scope, VolumeName: name, VolumeMountPath: "/workspace"})
+		if err != nil {
+			t.Fatalf("mount owned volume: %v", err)
+		}
+		t.Cleanup(func() {
+			cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+			defer cancel()
+			if err := provider.Destroy(cleanup, handle.ID()); err != nil {
+				t.Errorf("remove mounted test sandbox: %v", err)
+			}
+		})
+		return handle
+	}
+	assertAttachment(false)
+	first := create()
+	assertAttachment(true)
+	if err := first.WriteFile(ctx, "go-fixture.txt", []byte("go-persistent-volume")); err != nil {
+		t.Fatalf("write volume as the sandbox user: %v", err)
+	}
+	if _, err := provider.api(ctx, httpclient.Request{Method: http.MethodPost, URL: "/containers/" + first.ID() + "/stop"}, nil); err != nil {
+		t.Fatalf("stop mounted sandbox while preserving its attachment: %v", err)
+	}
+	assertAttachment(true)
+	if err := provider.RemoveVolume(ctx, name); err == nil {
+		t.Fatal("allowed removal of a volume used by a stopped sandbox")
+	}
+	if err := provider.Destroy(ctx, first.ID()); err != nil {
+		t.Fatalf("destroy first sandbox: %v", err)
+	}
+	assertAttachment(false)
+	second := create()
+	data, err := second.ReadFile(ctx, "go-fixture.txt")
+	if err != nil || string(data) != "go-persistent-volume" {
+		t.Fatalf("managed volume lost workspace data: %v", err)
+	}
+	if err := provider.Destroy(ctx, second.ID()); err != nil {
+		t.Fatalf("destroy second sandbox: %v", err)
+	}
+	if err := provider.RemoveVolume(ctx, name); err != nil {
+		t.Fatalf("remove detached owned volume: %v", err)
+	}
+	if exists, err := provider.VolumeExists(ctx, name); err != nil || exists {
+		t.Fatalf("volume still present after removal: %v", err)
+	}
+}
