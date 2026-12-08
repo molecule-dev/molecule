@@ -1,0 +1,20 @@
+[package]
+name = "molecule-api-permissions-casbin"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+casbin = { version = "=2.20.0", default-features = false, features = ["runtime-tokio", "incremental"] }
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+tokio = { workspace = true, features = ["sync"] }
+uuid.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+tempfile = "=3.27.0"
+
+[lints]
+workspace = true

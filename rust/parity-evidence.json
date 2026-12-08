@@ -5264,6 +5264,29 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-permissions-casbin": {
+    "checks": [
+      {
+        "case": "casbin_roles_grant_revoke_and_remove_duplicate_permissions_by_id",
+        "mode": "contract",
+        "path": "rust/crates/permissions-casbin/tests/permissions_contract.rs"
+      },
+      {
+        "case": "casbin_refuses_conditional_grants_before_a_batch_changes_policy",
+        "mode": "contract",
+        "path": "rust/crates/permissions-casbin/tests/permissions_contract.rs"
+      },
+      {
+        "case": "casbin_reads_existing_named_roles_from_an_explicit_file_adapter",
+        "mode": "contract",
+        "path": "rust/crates/permissions-casbin/tests/permissions_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/permissions-casbin/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-permissions-custom": {
     "checks": [
       {
