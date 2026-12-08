@@ -1406,7 +1406,18 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_speech_encodes_audio_options_and_preserves_broker_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/hosted-ai/src/lib.rs",
+        "rust/crates/hosted-ai/src/speech.rs"
+      ]
     },
     "@molecule/api-ai-speech-nemo-speech": {
       "group": "bonds",
@@ -1665,7 +1676,23 @@
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "llm_translation_retries_batches_and_keeps_protected_literals",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/translation_contract.rs"
+        },
+        {
+          "case": "llm_translation_markers_are_literal_and_validated",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/translation_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/translation.rs",
+        "rust/crates/molecule-api/src/model_translation_languages.json"
+      ]
     },
     "@molecule/api-ai-translation-madlad": {
       "group": "bonds",
@@ -1684,7 +1711,24 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hosted_translation_preserves_wire_order_and_tracks_accepted_characters",
+          "mode": "stub-server",
+          "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+        },
+        {
+          "case": "all 80 shared hosted and LLM translation language codes and English picker names",
+          "mode": "contract",
+          "path": "rust/scripts/sync-ai-models.mjs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/hosted-ai/src/lib.rs",
+        "rust/crates/hosted-ai/src/translation.rs",
+        "rust/crates/molecule-api/src/model_translation_languages.json"
+      ]
     },
     "@molecule/api-ai-vector-store": {
       "group": "core",

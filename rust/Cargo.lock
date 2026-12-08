@@ -4212,6 +4212,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-hosted-ai"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-http"
 version = "0.1.0"
 dependencies = [

@@ -85,11 +85,30 @@ const successors = MODELS.map(({ id }) => ({
   replacement: resolveSelectableModelId(id) ?? null,
 }))
 
+const translationBonds = new URL('../../packages/api/bonds/ai-translation/', import.meta.url)
+async function translationCodes(name) {
+  const source = await readFile(new URL(name + '/src/provider.ts', translationBonds), 'utf8')
+  const block = source.match(/const LANGUAGE_CODES = \[([^\]]+)\]/)?.[1]
+  if (!block) throw new Error('No translation language list in ' + name)
+  return Array.from(block.matchAll(/'([a-zA-Z-]+)'/g), ([, code]) => code)
+}
+const hostedCodes = await translationCodes('molecule')
+const llmCodes = await translationCodes('llm')
+if (JSON.stringify(hostedCodes) !== JSON.stringify(llmCodes)) {
+  throw new Error('The hosted and LLM translation language lists differ.')
+}
+const display = new Intl.DisplayNames(['en'], { type: 'language' })
+const translationLanguages = hostedCodes.map((language) => ({
+  language,
+  name: display.of(language) ?? language,
+}))
+
 for (const [file, data] of [
-  ['ai-models.json', MODELS],
-  ['ai-pricing-contract.json', { model, pricing, successors }],
+  ['catalogs/data/ai-models.json', MODELS],
+  ['catalogs/data/ai-pricing-contract.json', { model, pricing, successors }],
+  ['molecule-api/src/model_translation_languages.json', translationLanguages],
 ]) {
-  const target = new URL(`../crates/catalogs/data/${file}`, import.meta.url)
+  const target = new URL('../crates/' + file, import.meta.url)
   const content = JSON.stringify(data, null, 2) + '\n'
   if (process.argv.includes('--check')) {
     if ((await readFile(target, 'utf8')) !== content)

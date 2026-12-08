@@ -1,0 +1,171 @@
+use std::sync::{Arc, Mutex};
+
+use futures_util::stream;
+use molecule_api::{
+    ai::{AI, AiProvider, Chat, ChatStream, Content, Event},
+    ai_translation::{LanguageType, Text, TranslateParams, Translator},
+    bond::Registry,
+    http::HttpError,
+};
+use molecule_api_ai_text::translation::{
+    Config, LlmTranslation, mask_text, parse_translations, system_prompt, tokens_intact,
+    unmask_text,
+};
+use serde_json::{Value, json};
+
+#[derive(Default)]
+struct Fixture {
+    requests: Mutex<Vec<Vec<String>>>,
+}
+
+impl AiProvider for Fixture {
+    fn name(&self) -> &str {
+        "rust-translator-fixture"
+    }
+
+    fn chat(&self, params: Chat) -> ChatStream<'_> {
+        assert!(
+            params
+                .system
+                .as_ref()
+                .is_some_and(|text| text.contains("Estonian"))
+        );
+        assert!(
+            params
+                .system
+                .as_ref()
+                .is_some_and(|text| text.contains("Rust standing instructions"))
+        );
+        assert!(!params.stream);
+        assert_eq!(params.model.as_deref(), Some("rust-localizer"));
+        assert_eq!(params.temperature, Some(0.0));
+        let Content::Text(ref body) = params.messages[0].content else {
+            panic!("expected JSON request")
+        };
+        let strings: Vec<String> = serde_json::from_str::<Value>(body)
+            .unwrap()
+            .get("strings")
+            .and_then(Value::as_array)
+            .unwrap()
+            .iter()
+            .map(|text| text.as_str().unwrap().to_owned())
+            .collect();
+        assert!(
+            !strings
+                .iter()
+                .any(|text| text.contains("rust-opaque-token"))
+        );
+        self.requests.lock().unwrap().push(strings.clone());
+        let content = match &strings[..] {
+            [one] if one.starts_with("Rust drop") => {
+                json!({"translations":["Eemaldatud"]}).to_string()
+            }
+            [one] => format!(
+                "Translated:\n```json\n{}\n```",
+                json!({"translations":[format!("Eesti {one}")]})
+            ),
+            _ => json!({"translations":[42]}).to_string(),
+        };
+        Box::pin(stream::iter([Ok(Event::Text { content })]))
+    }
+}
+
+#[tokio::test]
+async fn llm_translation_retries_batches_and_keeps_protected_literals() {
+    let registry = Arc::new(Registry::default());
+    let fixture = Arc::new(Fixture::default());
+    let translator = LlmTranslation::new(
+        &registry,
+        Config {
+            model: Some("rust-localizer".to_owned()),
+            instructions: Some("Rust standing instructions".to_owned()),
+            ..Config::default()
+        },
+    )
+    .unwrap();
+    let mut request = TranslateParams::new(
+        Text::Many(vec![
+            "Rust keep rust-opaque-token and rust-opaque-token".to_owned(),
+            "Rust drop rust-opaque-token".to_owned(),
+        ]),
+        "ET",
+    );
+    request.source_lang = Some("en".to_owned());
+    request.protect = vec!["rust-opaque-token".to_owned()];
+    assert_eq!(
+        translator.translate(&request).await.unwrap_err(),
+        HttpError::InvalidConfiguration
+    );
+    registry.bond(AI, fixture.clone());
+    let responses = translator.translate(&request).await.unwrap();
+    assert_eq!(
+        responses.translations[0].text,
+        "Eesti Rust keep rust-opaque-token and rust-opaque-token"
+    );
+    assert_eq!(
+        responses.translations[1].text,
+        "Rust drop rust-opaque-token"
+    );
+    assert_eq!(responses.translations[0].detected_source_lang, "en");
+    let lengths = fixture
+        .requests
+        .lock()
+        .unwrap()
+        .iter()
+        .map(Vec::len)
+        .collect::<Vec<_>>();
+    assert_eq!(lengths, [2, 1, 1, 1]);
+    assert_eq!(translator.usage().await.unwrap().character_limit, None);
+    assert_eq!(
+        translator.usage().await.unwrap().character_count,
+        request
+            .text
+            .as_slice()
+            .iter()
+            .map(|text| text.encode_utf16().count() as u64)
+            .sum::<u64>()
+    );
+    assert_eq!(
+        translator
+            .supported_languages(Some(LanguageType::Target))
+            .await
+            .unwrap()
+            .len(),
+        80
+    );
+}
+
+#[test]
+fn llm_translation_markers_are_literal_and_validated() {
+    let text = "Rust abc, ab, and ⟦0⟧.";
+    let protected = vec![
+        "ab".to_owned(),
+        "abc".to_owned(),
+        "ab".to_owned(),
+        String::new(),
+    ];
+    let masked = mask_text(text, &protected).unwrap();
+    assert_eq!(masked.masked, "Rust ⟦0⟧, ⟦1⟧, and ⟦2⟧.");
+    assert_eq!(masked.originals, ["abc", "ab", "⟦0⟧"]);
+    assert!(tokens_intact("⟦2⟧, ⟦0⟧, ⟦1⟧", &masked.originals));
+    assert!(!tokens_intact("⟦0⟧, ⟦0⟧, ⟦1⟧", &masked.originals));
+    assert!(!tokens_intact(
+        "⟦0⟧, ⟦1⟧, ⟦999999999999999999999999999999999999⟧",
+        &masked.originals
+    ));
+    assert_eq!(unmask_text(&masked.masked, &masked.originals), text);
+    assert_eq!(
+        parse_translations("prefix {\"translations\":[\"Rust\"]} suffix", 1).unwrap(),
+        ["Rust"]
+    );
+    assert!(parse_translations("{\"translations\":[false]}", 1).is_none());
+    assert!(parse_translations("{\"translations\":[\"Rust\"]}", 2).is_none());
+    let prompt = system_prompt(
+        "de",
+        Some("fr"),
+        Some("Rust context"),
+        Some("Rust instructions"),
+    );
+    assert!(prompt.contains("French") && prompt.contains("German"));
+    assert!(prompt.contains("Rust context") && prompt.ends_with("Rust instructions"));
+}

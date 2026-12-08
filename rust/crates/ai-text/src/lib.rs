@@ -4,6 +4,7 @@ pub mod classification;
 pub mod composer;
 pub mod extraction;
 pub mod summarization;
+pub mod translation;
 
 use std::{
     fmt,

@@ -1,5 +1,7 @@
 //! Text translation, supported languages, and character usage contracts.
 
+use std::sync::LazyLock;
+
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 
@@ -120,6 +122,24 @@ pub struct SupportedLanguage {
     pub name: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub supports_formality: Option<bool>,
+}
+
+static MODEL_LANGUAGES: LazyLock<Vec<SupportedLanguage>> = LazyLock::new(|| {
+    serde_json::from_str(include_str!("model_translation_languages.json"))
+        .expect("catalog of supported translation languages")
+});
+
+/// The language picker catalog shared by the hosted and LLM bonds.
+pub fn supported_model_languages() -> &'static [SupportedLanguage] {
+    &MODEL_LANGUAGES
+}
+
+/// English name for a known model translation language code.
+pub fn language_name(code: &str) -> &str {
+    MODEL_LANGUAGES
+        .iter()
+        .find(|item| item.language.eq_ignore_ascii_case(code))
+        .map_or(code, |item| item.name.as_str())
 }
 
 #[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, Serialize)]
