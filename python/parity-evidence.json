@@ -6274,9 +6274,9 @@
     ]
   },
   "@molecule/api-push-notifications-web-push": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/web_push.py", "python/src/molecule_api/bonds/webhook_transport.py"],
-    "checks": [{"path": "python/tests/test_web_push.py", "case": "RFC 8291 AES-128-GCM payload decryption using browser keys, ES256 VAPID claims and key pairing, TTL and urgency and topic headers, ordered batch outcomes and expired endpoints, and public-only default transport", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_web_push.py", "case": "RFC 8291 AES-128-GCM payload decryption using browser keys, ES256 VAPID claims and key pairing, TTL and urgency and topic headers, ordered batch outcomes and expired endpoints, and public-only default transport", "mode": "stub-server"}, {"path": "python/tests/test_web_push.py", "case": "Original web-push and Python send real TLS requests to the same receiver. Both encrypt the same payload for the subscriber key, sign VAPID claims, match delivery headers, and report 201 and 410 in order.", "mode": "stub-server"}]
   },
   "@molecule/api-activity-capture": {
     "status": "verified",

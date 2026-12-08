@@ -3,7 +3,7 @@
 import json
 from base64 import urlsafe_b64decode, urlsafe_b64encode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from os import urandom
+from os import getenv, urandom
 from threading import Thread
 from urllib.parse import urlsplit
 
@@ -11,8 +11,7 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
-
-from molecule_api.bonds.private_endpoint import PrivateEndpoint
+from httpx import AsyncClient
 from molecule_api.http import ApiError
 from molecule_api.push_notifications import PushDeliveryError, VapidConfig
 
@@ -34,7 +33,7 @@ def _unb64(raw):
 
 
 async def test_web_push_encrypted_wire_and_vapid_interoperate(
-    web_push_class, monkeypatch
+    web_push_class, monkeypatch, loopback_tls, tmp_path, run_original_provider
 ):
     import http_ece
 
@@ -62,22 +61,28 @@ async def test_web_push_encrypted_wire_and_vapid_interoperate(
             pass
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Receiver) as receiver:
+        server_tls, client_tls = loopback_tls
+        receiver.socket = server_tls.wrap_socket(receiver.socket, server_side=True)
         worker = Thread(
             target=receiver.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
         )
         worker.start()
-        wire = PrivateEndpoint(5)
+        origin = f"https://127.0.0.1:{receiver.server_port}"
 
         class LoopbackTransport:
             async def post_response(self, url, body, headers, timeout):
-                return await wire.post(
-                    f"http://127.0.0.1:{receiver.server_port}{urlsplit(url).path}",
-                    body,
-                    headers,
+                parsed = urlsplit(url)
+                assert (
+                    parsed.hostname == "127.0.0.1"
+                    and parsed.port == receiver.server_port
                 )
+                async with AsyncClient(
+                    verify=client_tls, timeout=timeout, trust_env=False
+                ) as client:
+                    return await client.post(url, content=body, headers=headers)
 
             async def close(self):
-                await wire.close()
+                pass
 
         clock = 1_764_547_200
         push = web_push_class(transport=LoopbackTransport(), clock=lambda: clock)
@@ -89,7 +94,7 @@ async def test_web_push_encrypted_wire_and_vapid_interoperate(
             assert push.get_public_key() == keys.public_key
             settings = {"ttl": 0, "urgency": "high", "topic": "news_01"}
             subscription = {
-                "endpoint": "https://push.example.test/subscriber",
+                "endpoint": origin + "/subscriber",
                 "keys": {"p256dh": _b64(raw_browser_key), "auth": _b64(auth)},
             }
             payload = {
@@ -124,7 +129,7 @@ async def test_web_push_encrypted_wire_and_vapid_interoperate(
                     ec.SECP256R1(), _unb64(public_key)
                 ),
                 algorithms=["ES256"],
-                audience="https://push.example.test",
+                audience=origin,
                 options={"verify_exp": False},
             )
             assert (
@@ -135,7 +140,7 @@ async def test_web_push_encrypted_wire_and_vapid_interoperate(
             outcomes = await push.send_many(
                 [
                     subscription,
-                    {**subscription, "endpoint": "https://push.example.test/expired"},
+                    {**subscription, "endpoint": origin + "/expired"},
                 ],
                 payload,
             )
@@ -148,6 +153,67 @@ async def test_web_push_encrypted_wire_and_vapid_interoperate(
             with pytest.raises(ValueError, match="nonnegative integer"):
                 await push.send(subscription, payload, {"ttl": -1})
             assert len(seen) == 3
+            if fixture := getenv("MOLECULE_TEST_WEB_PUSH_JS_DIR"):
+                original = await run_original_provider(
+                    "bonds/push-notifications/web-push",
+                    """
+                    const {setDefaultCACertificates} = await import('node:tls');
+                    setDefaultCACertificates([data.certificate]);
+                    const push = provider.createProvider();
+                    push.configure(data.config);
+                    const cases = [data.subscription,{...data.subscription,endpoint:data.expired}];
+                    const delivered = await push.sendMany(cases,data.payload,data.options);
+                    process.stdout.write(JSON.stringify(delivered.map(
+                      outcome => outcome.result?.statusCode ?? outcome.error?.statusCode
+                    )));
+                    """,
+                    {
+                        "certificate": (tmp_path / "loopback.crt").read_text(),
+                        "config": {
+                            "email": "mailto:push@example.test",
+                            "publicKey": keys.public_key,
+                            "privateKey": keys.private_key,
+                        },
+                        "payload": payload,
+                        "subscription": subscription,
+                        "expired": origin + "/expired",
+                        "options": settings,
+                    },
+                    fixtures=(fixture,),
+                )
+                assert original == [201, 410]
+                assert {path for path, _, _ in seen[3:]} == {"/subscriber", "/expired"}
+                for _, headers, ciphertext in seen[3:]:
+                    headers = {key.lower(): value for key, value in headers.items()}
+                    assert {
+                        k: headers[k]
+                        for k in ("ttl", "urgency", "topic", "content-encoding")
+                    } == {
+                        "ttl": "0",
+                        "urgency": "high",
+                        "topic": "news_01",
+                        "content-encoding": "aes128gcm",
+                    }
+                    plaintext = http_ece.decrypt(
+                        ciphertext,
+                        private_key=browser,
+                        auth_secret=auth,
+                        version="aes128gcm",
+                    )
+                    assert json.loads(plaintext) == payload
+                    token, sender = (
+                        headers["authorization"].removeprefix("vapid t=").split(", k=")
+                    )
+                    assert sender == keys.public_key
+                    signed = jwt.decode(
+                        token,
+                        ec.EllipticCurvePublicKey.from_encoded_point(
+                            ec.SECP256R1(), _unb64(sender)
+                        ),
+                        algorithms=["ES256"],
+                        audience=origin,
+                    )
+                    assert signed["sub"] == claims["sub"]
         finally:
             await push.close()
             receiver.shutdown()
