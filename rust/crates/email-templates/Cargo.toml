@@ -1,0 +1,20 @@
+[package]
+name = "molecule-api-email-templates"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+indexmap.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-catalogs = { path = "../catalogs", version = "=0.1.0" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+molecule-api-i18n-simple = { path = "../i18n", version = "=0.1.0" }
+tokio.workspace = true
+
+[lints]
+workspace = true

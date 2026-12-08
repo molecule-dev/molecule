@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use std::sync::{LazyLock, OnceLock};
 
 use include_dir::{Dir, File, include_dir};
+use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -77,7 +78,7 @@ pub fn ai_models() -> &'static [Value] {
 #[derive(Debug, Deserialize)]
 pub struct EmailDefaults {
     pub keys: BTreeMap<String, String>,
-    pub templates: BTreeMap<String, Value>,
+    pub templates: IndexMap<String, Value>,
 }
 
 static EMAIL_DEFAULTS: LazyLock<EmailDefaults> = LazyLock::new(|| {

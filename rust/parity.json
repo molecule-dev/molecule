@@ -4712,11 +4712,28 @@
           "case": "bundles_upstream_model_definitions_and_email_keys",
           "mode": "contract",
           "path": "rust/crates/catalogs/tests/catalog_contract.rs"
+        },
+        {
+          "case": "templates_resolve_builtin_and_scoped_override_order",
+          "mode": "contract",
+          "path": "rust/crates/email-templates/tests/template_contract.rs"
+        },
+        {
+          "case": "templates_localize_text_and_escape_values_in_their_html_context",
+          "mode": "contract",
+          "path": "rust/crates/email-templates/tests/template_contract.rs"
+        },
+        {
+          "case": "templates_send_rendered_fields_with_bonded_transport_signature",
+          "mode": "contract",
+          "path": "rust/crates/email-templates/tests/template_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/catalogs/src/lib.rs",
-        "rust/crates/catalogs/data/email-templates.json"
+        "rust/crates/catalogs/data/email-templates.json",
+        "rust/crates/email-templates/src/lib.rs",
+        "rust/crates/email-templates/src/render.rs"
       ]
     },
     "@molecule/api-emails": {

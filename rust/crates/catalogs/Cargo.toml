@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+indexmap.workspace = true
 chrono.workspace = true
 include_dir.workspace = true
 serde.workspace = true

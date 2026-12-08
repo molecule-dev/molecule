@@ -4733,6 +4733,7 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "include_dir",
+ "indexmap",
  "serde",
  "serde_json",
 ]
@@ -5171,6 +5172,19 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "molecule-api-email-templates"
+version = "0.1.0"
+dependencies = [
+ "indexmap",
+ "molecule-api",
+ "molecule-api-catalogs",
+ "molecule-api-i18n-simple",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
