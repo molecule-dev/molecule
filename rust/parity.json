@@ -11472,6 +11472,14 @@
           "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
           "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
+        },
+        {
+          "case": "Hosted Chromium injected comment CRUD through both scaffold databases and live Redis",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48114479965/job/147648049303",
+          "runtimeCommit": "09d4783ffd5aec44f32edb0db8b3b9c3d73688be",
+          "url": "https://github.com/molecule-dev/mlcl/blob/97aa28236a9ffa44284edc29e76caf8b2aeb072b/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-zero-unported-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -12978,6 +12986,14 @@
           "case": "postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session",
           "mode": "contract",
           "path": "rust/crates/auth/tests/password_reset_contract.rs"
+        },
+        {
+          "case": "Hosted Chromium signup, reload, profile and session journeys through the published runtime",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48114479965/job/147648049303",
+          "runtimeCommit": "09d4783ffd5aec44f32edb0db8b3b9c3d73688be",
+          "url": "https://github.com/molecule-dev/mlcl/blob/97aa28236a9ffa44284edc29e76caf8b2aeb072b/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-zero-unported-scaffold-live.json"
         }
       ],
       "implementation": [
