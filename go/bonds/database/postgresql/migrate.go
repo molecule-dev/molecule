@@ -15,8 +15,8 @@ func (p *Pool) RunMigrations(ctx context.Context, files fs.FS, dir string, opts 
 
 func (*Pool) SQLCapabilities() database.SQLCapabilities {
 	return database.SQLCapabilities{
-		database.ForeignKeyAction:   {Support: database.SQLNative},
-		database.PartialIndex:       {Support: database.SQLNative},
-		database.UniquePartialIndex: {Support: database.SQLNative},
+		database.ForeignKeyAction:   {Support: database.SQLNative, Note: "PostgreSQL natively enforces the configured foreign-key actions."},
+		database.PartialIndex:       {Support: database.SQLNative, Note: "PostgreSQL applies partial index statements as written."},
+		database.UniquePartialIndex: {Support: database.SQLNative, Note: "PostgreSQL enforces uniqueness only on rows matching the index predicate."},
 	}
 }

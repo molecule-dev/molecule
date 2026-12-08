@@ -31,8 +31,9 @@ type Config struct {
 // Pool owns the SQLite connection. A single physical connection serializes
 // writes and keeps transaction state and in-memory databases isolated.
 type Pool struct {
-	db      *sql.DB
-	observe database.Observer
+	db                 *sql.DB
+	disableForeignKeys bool
+	observe            database.Observer
 }
 
 var (
@@ -58,7 +59,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	}
 	db.SetMaxOpenConns(1)
 	db.SetMaxIdleConns(1)
-	pool := &Pool{db: db, observe: cfg.ObserveFailure}
+	pool := &Pool{db: db, disableForeignKeys: cfg.DisableForeignKeys, observe: cfg.ObserveFailure}
 	if err = pool.Ping(ctx); err != nil {
 		return nil, errors.Join(err, db.Close())
 	}
