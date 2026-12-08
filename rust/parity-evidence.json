@@ -2772,6 +2772,34 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-geolocation-nominatim": {
+    "checks": [
+      {
+        "case": "nominatim_maps_coordinates_and_address_and_biases_self_hosted_search",
+        "mode": "stub-server",
+        "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/geolocation-open/src/nominatim.rs",
+      "rust/crates/geolocation-open/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-geolocation-photon": {
+    "checks": [
+      {
+        "case": "photon_maps_geojson_bbox_country_filter_and_location_bias",
+        "mode": "stub-server",
+        "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/geolocation-open/src/photon.rs",
+      "rust/crates/geolocation-open/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-git-provider": {
     "checks": [
       {
