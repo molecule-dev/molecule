@@ -1272,6 +1272,12 @@
           "case": "openai_speech_transcribes_and_translates_audio_with_exact_multipart_fields",
           "mode": "stub-server",
           "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs"
+        },
+        {
+          "case": "openai_live_speech_synthesizes_transcribes_and_translates_one_synthetic_sample",
+          "mode": "vendor-live",
+          "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs",
+          "receipt": "rust/evidence/openai-speech-live.json"
         }
       ],
       "implementation": [
@@ -1368,7 +1374,7 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "openai_speech_sends_typed_audio_formats_and_retries_only_transient_statuses",
@@ -1379,6 +1385,12 @@
           "case": "openai_speech_transcribes_and_translates_audio_with_exact_multipart_fields",
           "mode": "stub-server",
           "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs"
+        },
+        {
+          "case": "openai_live_speech_synthesizes_transcribes_and_translates_one_synthetic_sample",
+          "mode": "vendor-live",
+          "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs",
+          "receipt": "rust/evidence/openai-speech-live.json"
         }
       ],
       "implementation": [
