@@ -5438,7 +5438,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -5450,6 +5450,23 @@
           "mode": "contract",
           "path": "go/bonds/emails/capture/capture_test.go",
           "case": "TestCapture"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/emails/emails_test.go",
+          "case": "TestEmailTransportContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/smtp/smtp_test.go",
+          "case": "TestMailpitLive",
+          "receipt": "go/evidence/local-live-email-bond-5667b7af32.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/core/emailtemplates/service_test.go",
+          "case": "TestTemplateMailpitLive",
+          "receipt": "go/evidence/local-live-email-bond-5667b7af32.json"
         }
       ],
       "implementation": [
