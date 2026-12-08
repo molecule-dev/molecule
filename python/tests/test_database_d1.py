@@ -7,15 +7,22 @@ import shutil
 import sqlite3
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from importlib.resources import files
 from pathlib import Path
 from threading import Thread
+from uuid import uuid4
 
 import pytest
 
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.d1 import D1Pool, create_provider
 from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.sqlite import SQL_CAPABILITIES as SQLITE_CAPABILITIES
+from molecule_api.bonds.sqlite import translate_ddl
 from molecule_api.default_bonds import DefaultBonds
+from molecule_api.http import ApiError
+from molecule_api.resources.wiki_pages import PageCreate, PagePatch, WikiPages
+from molecule_api.search import Search
 
 
 class _Prepared:
@@ -337,6 +344,31 @@ async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
         # D1 reports the parent and both cascaded mutations in meta.changes.
         assert await store.delete("checks", id=1) == 3
         assert await store.count("children", parent=1) == 0
+
+        wiki_schema = files("molecule_api").joinpath("schemas", "wiki_pages.sql")
+        ddl = translate_ddl(wiki_schema.read_text(encoding="utf-8"))
+        # The Workers connection lacks the host SQLite adapter's UUID function.
+        for command in ddl.replace("DEFAULT (molecule_uuid())", "").split(";"):
+            if command.strip():
+                await pool.query(command)
+        owner, space_id = str(uuid4()), str(uuid4())
+        await store.create(
+            "wiki_spaces", {"id": space_id, "owner_id": owner, "name": "D1 Wiki", "slug": "d1"}
+        )
+        wiki = WikiPages(store, Search(BondRegistry()))
+        root = await wiki.create(PageCreate(space_id=space_id, title="Root"), owner)
+        child_page = await wiki.create(
+            PageCreate(space_id=space_id, title="Child", parent_id=root["id"]), owner
+        )
+        assert [page["id"] for page in await wiki.breadcrumbs(child_page)] == [
+            root["id"], child_page["id"],
+        ]
+        with pytest.raises(ApiError, match="Invalid wiki page parent"):
+            await wiki.update(root, PagePatch(parent_id=child_page["id"]), owner)
+        with pytest.raises(ApiError, match="Page not found"):
+            await wiki.delete(root, str(uuid4()))
+        await wiki.delete(root, owner)
+        assert await wiki.count(space_id) == 0
     finally:
         child.stdin.close()
         try:

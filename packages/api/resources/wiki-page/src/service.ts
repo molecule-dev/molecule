@@ -39,12 +39,31 @@ import type { WikiPageBreadcrumb, WikiPageRow, WikiSpaceRow } from './types.js'
 const PAGES_TABLE = 'wiki_pages'
 const SPACES_TABLE = 'wiki_spaces'
 const pendingHierarchyWrites = new Map<string, Promise<void>>()
+const indexSchema: ApiSearch.IndexSchema = {
+  fields: {
+    title: 'text',
+    body: 'text',
+    space_id: 'keyword',
+    slug: 'keyword',
+    is_published: 'boolean',
+  },
+  searchableFields: ['title', 'body'],
+  filterableFields: ['space_id', 'is_published'],
+}
 
 /** A proposed parent is missing, outside the page's space, or creates a cycle. */
 export class InvalidWikiParentError extends Error {
   constructor() {
     super('Invalid wiki page parent')
     this.name = 'InvalidWikiParentError'
+  }
+}
+
+/** A page already owns the requested slug within the same space. */
+export class WikiSlugConflictError extends Error {
+  constructor() {
+    super('A page already uses this slug')
+    this.name = 'WikiSlugConflictError'
   }
 }
 
@@ -129,6 +148,7 @@ export async function listPagesInSpace(
   const orderBy: OrderBy[] = [
     { field: 'position', direction: 'asc' },
     { field: 'created_at', direction: 'asc' },
+    { field: 'id', direction: 'asc' },
   ]
   return findMany<WikiPageRow>(PAGES_TABLE, { where, orderBy })
 }
@@ -144,6 +164,11 @@ export async function getPageBySlug(spaceId: string, slug: string): Promise<Wiki
     { field: 'space_id', operator: '=', value: spaceId },
     { field: 'slug', operator: '=', value: slug },
   ])
+}
+
+async function assertSlugAvailable(spaceId: string, slug: string, pageId?: string): Promise<void> {
+  const existing = await getPageBySlug(spaceId, slug)
+  if (existing && existing.id !== pageId) throw new WikiSlugConflictError()
 }
 
 /** Walk parent chain to build breadcrumbs (root → page). */
@@ -171,6 +196,7 @@ async function indexPage(page: WikiPageRow): Promise<void> {
   const search = await getOptionalSearch()
   if (!search) return
   try {
+    await search.createIndex(PAGES_TABLE, indexSchema)
     await search.index('wiki_pages', page.id, {
       title: page.title,
       body: page.body,
@@ -195,6 +221,7 @@ export async function createPage(data: {
 }): Promise<WikiPageRow> {
   const parentId = data.parent_id
   const insert = async (): Promise<WikiPageRow> => {
+    await assertSlugAvailable(data.space_id, data.slug)
     if (parentId) await validateParent(data.space_id, parentId)
     const result = await create<WikiPageRow>(PAGES_TABLE, {
       space_id: data.space_id,
@@ -207,7 +234,7 @@ export async function createPage(data: {
     })
     return result.data!
   }
-  const page = parentId ? await writeHierarchy(data.space_id, insert) : await insert()
+  const page = await writeHierarchy(data.space_id, insert)
   await indexPage(page)
   return page
 }
@@ -218,18 +245,22 @@ export async function updatePage(
   patch: Partial<WikiPageRow>,
 ): Promise<WikiPageRow | null> {
   const update = async (): Promise<WikiPageRow | null> => {
-    await updateById(PAGES_TABLE, pageId, patch)
+    await updateById(PAGES_TABLE, pageId, { updated_at: new Date().toISOString(), ...patch })
     return getPageById(pageId)
   }
   let next: WikiPageRow | null
-  if (patch.parent_id !== undefined || patch.space_id !== undefined) {
+  if (patch.parent_id !== undefined || patch.space_id !== undefined || patch.slug !== undefined) {
     const page = await getPageById(pageId)
     if (!page) return null
     next = await writeHierarchy(page.space_id, async () => {
       const current = await getPageById(pageId)
       if (!current) return null
+      const spaceId = patch.space_id ?? current.space_id
+      if (patch.slug !== undefined || patch.space_id !== undefined) {
+        await assertSlugAvailable(spaceId, patch.slug ?? current.slug, pageId)
+      }
       const parentId = patch.parent_id === undefined ? current.parent_id : patch.parent_id
-      if (parentId) await validateParent(patch.space_id ?? current.space_id, parentId, pageId)
+      if (parentId) await validateParent(spaceId, parentId, pageId)
       return update()
     })
   } else {
@@ -243,10 +274,21 @@ export async function updatePage(
 export async function deletePage(pageId: string): Promise<boolean> {
   const page = await getPageById(pageId)
   if (page) {
+    const deleted = new Set<string>()
     await writeHierarchy(page.space_id, async () => {
       const current = await getPageById(pageId)
-      if (current) await deletePageTree(current, new Set())
+      if (current) await deletePageTree(current, deleted)
     })
+    const search = await getOptionalSearch()
+    if (search) {
+      for (const id of deleted) {
+        try {
+          await search.deleteDocument(PAGES_TABLE, id)
+        } catch (_error) {
+          // Keep index cleanup best-effort after committing the database deletion.
+        }
+      }
+    }
   }
   return true
 }

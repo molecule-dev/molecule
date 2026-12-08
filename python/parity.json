@@ -10466,11 +10466,16 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_wiki_pages.py",
-          "case": "all seven wiki routes, space and slug scoping, owner-only writes, atomic cycle rejection, breadcrumbs, legacy-safe subtree deletion, and SQLite and PostgreSQL search index synchronization",
+          "case": "The original Express router and FastAPI share live SQLite and PostgreSQL tables for creation, ordered and published reads, slug updates, owner-only mutations, breadcrumbs, and recursive deletion. Native checks also cover trusted service calls, cycle prevention, and search synchronization.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_database_d1.py",
+          "case": "Real Workers D1 connection verifies the fallback hierarchy writer, owner enforcement, breadcrumb traversal, cycle rejection, and cascaded deletion",
           "mode": "local-live"
         }
       ],

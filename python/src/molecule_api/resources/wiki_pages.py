@@ -1,13 +1,20 @@
 """Space-scoped wiki pages with serialized hierarchy updates and search indexing."""
 
 import logging
+from asyncio import Lock
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from functools import partial
 from typing import Annotated, TypedDict, Unpack
 from uuid import uuid4
+from weakref import WeakValueDictionary
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
+    AfterValidator,
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
@@ -17,9 +24,11 @@ from pydantic import (
 
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.request_validation import UuidString
 from molecule_api.search import IndexSchema, Search
 from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import slugify
+from molecule_api.validation import validate_utf16_limit
 
 _PAGES = "wiki_pages"
 _SPACES = "wiki_spaces"
@@ -36,6 +45,12 @@ _INDEX_SCHEMA: IndexSchema = {
     "searchableFields": ["title", "body"],
     "filterableFields": ["space_id", "is_published"],
 }
+_SUBTREE = """WITH RECURSIVE subtree("id") AS (
+    SELECT "id" FROM "wiki_pages" WHERE "id" = $1 AND "space_id" = $2
+    UNION
+    SELECT page."id" FROM "wiki_pages" page
+    JOIN subtree ON page."parent_id" = subtree."id" WHERE page."space_id" = $2
+)"""
 logger = logging.getLogger(__name__)
 Slug = Annotated[
     str,
@@ -45,9 +60,30 @@ Slug = Annotated[
         pattern=r"^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$",
     ),
 ]
-Title = Annotated[str, StringConstraints(min_length=1, max_length=255)]
-Body = Annotated[str, StringConstraints(max_length=500_000)]
-Position = Annotated[int, Field(ge=-(2**31), le=2**31 - 1)]
+Title = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=255),
+    AfterValidator(partial(validate_utf16_limit, maximum=255)),
+]
+Body = Annotated[
+    str,
+    StringConstraints(max_length=500_000),
+    AfterValidator(partial(validate_utf16_limit, maximum=500_000)),
+]
+SearchQuery = Annotated[
+    str,
+    StringConstraints(min_length=1, max_length=200),
+    AfterValidator(partial(validate_utf16_limit, maximum=200)),
+]
+
+
+def _normalize_integer(value: object) -> object:
+    return int(value) if isinstance(value, float) and value.is_integer() else value
+
+
+Position = Annotated[
+    int, Field(ge=-(2**31), le=2**31 - 1), BeforeValidator(_normalize_integer)
+]
 
 
 def _uuid(value: str | None) -> str | None:
@@ -59,7 +95,7 @@ def _uuid(value: str | None) -> str | None:
 
 class PagePatch(BaseModel):
     model_config = ConfigDict(strict=True)
-    parent_id: str | None = None
+    parent_id: UuidString | None = None
     slug: Slug = ""
     title: Title = ""
     body: Body = ""
@@ -70,17 +106,28 @@ class PagePatch(BaseModel):
 
 
 class PageCreate(PagePatch):
-    space_id: str
+    space_id: UuidString
     title: Title
 
     _space_id = field_validator("space_id")(_uuid)
 
 
+class PageServicePatch(PagePatch):
+    """Additional row fields available to trusted service callers."""
+
+    space_id: UuidString = ""
+    id: UuidString = ""
+    created_at: datetime | str = ""
+    updated_at: datetime | str = ""
+
+    _row_ids = field_validator("space_id", "id")(_uuid)
+
+
 class PageQuery(BaseModel):
-    space_id: str | None = None
-    parent_id: str | None = None
-    is_published: str | None = None
-    q: Annotated[str, StringConstraints(min_length=1, max_length=200)] | None = None
+    space_id: UuidString | None = None
+    parent_id: UuidString | None = None
+    is_published: str | list[str] | None = None
+    q: SearchQuery | None = None
 
     _identifiers = field_validator("space_id", "parent_id")(_uuid)
 
@@ -101,6 +148,27 @@ def _missing(kind: str) -> ApiError:
 class WikiPages:
     def __init__(self, store: DataStore, search: Search) -> None:
         self.store, self.search = store, search
+        self._space_locks: WeakValueDictionary[str, Lock] = WeakValueDictionary()
+
+    @asynccontextmanager
+    async def _write_space(
+        self, space_id: str, owner: str | None, kind: str
+    ) -> AsyncIterator[None]:
+        access = {"id": space_id}
+        if owner is not None:
+            access["owner_id"] = owner
+        if getattr(self.store.database, "provider", None) == "d1":
+            # D1 only offers atomic batches. Mirror the wiki router's process-local
+            # serialization for hierarchy changes that depend on earlier reads.
+            async with self._space_locks.setdefault(space_id, Lock()):
+                if not await self.store.find_one(_SPACES, **access):
+                    raise _missing(kind)
+                yield
+            return
+        async with self.store.transaction():
+            if not await self.store.find_one_for_update(_SPACES, **access):
+                raise _missing(kind)
+            yield
 
     async def accessible_space(
         self,
@@ -137,11 +205,13 @@ class WikiPages:
     async def count(self, space_id: str) -> int:
         return await self.store.count(_PAGES, space_id=space_id)
 
-    async def breadcrumbs(self, page: Row, max_depth: int = 10) -> list[Row]:
+    async def breadcrumbs(self, page: Row | str, max_depth: int = 10) -> list[Row]:
+        current = await self.get(page) if isinstance(page, str) else page
+        if current is None:
+            return []
         seen = set()
         trail: list[Row] = []
-        space_id = page["space_id"]
-        current: Row | None = page
+        space_id = current["space_id"]
         while current and current["id"] not in seen and len(trail) < max_depth:
             seen.add(current["id"])
             trail.append({key: current[key] for key in ("id", "slug", "title")})
@@ -189,13 +259,9 @@ class WikiPages:
         except Exception:  # noqa: BLE001 - database writes are authoritative
             logger.debug("Wiki search indexing failed")
 
-    async def create(self, data: PageCreate, owner: str) -> Row:
+    async def create(self, data: PageCreate, owner: str | None = None) -> Row:
         page_id, slug = str(uuid4()), data.slug or slugify(data.title, max_length=120)
-        async with self.store.transaction():
-            if not await self.store.find_one_for_update(
-                _SPACES, id=data.space_id, owner_id=owner
-            ):
-                raise _missing("space")
+        async with self._write_space(data.space_id, owner, "space"):
             await self._validate_slug(data.space_id, slug, page_id)
             await self._validate_parent(data.space_id, data.parent_id)
             row = await self.store.create(
@@ -205,54 +271,58 @@ class WikiPages:
         await self._index(page)
         return page
 
-    async def update(self, page: Row, data: PagePatch, owner: str) -> Row:
+    async def update(
+        self, page: Row | str, data: PagePatch, owner: str | None = None
+    ) -> Row | None:
+        page = await self.get(page) if isinstance(page, str) else page
+        if page is None:
+            return None
         space_id, page_id = page["space_id"], page["id"]
         changes = data.model_dump(exclude_unset=True)
-        async with self.store.transaction():
-            if not await self.store.find_one_for_update(
-                _SPACES, id=space_id, owner_id=owner
-            ):
-                raise _missing("page")
-            if "parent_id" in changes:
-                await self._validate_parent(space_id, data.parent_id, page_id)
-            if "slug" in changes:
-                await self._validate_slug(space_id, data.slug, page_id)
+        async with self._write_space(space_id, owner, "page"):
+            current = await self.store.find_one(_PAGES, id=page_id, space_id=space_id)
+            if current is None:
+                if owner is not None:
+                    raise _missing("page")
+                return None
+            target_space = changes.get("space_id", space_id)
+            if "parent_id" in changes or "space_id" in changes:
+                await self._validate_parent(
+                    target_space, changes.get("parent_id", current["parent_id"]), page_id
+                )
+            if "slug" in changes or "space_id" in changes:
+                await self._validate_slug(
+                    target_space, changes.get("slug", current["slug"]), page_id
+                )
             row = await self.store.update(
                 _PAGES,
-                {**changes, "updated_at": datetime.now(UTC)},
+                {"updated_at": datetime.now(UTC), **changes},
                 id=page_id,
                 space_id=space_id,
             )
             if row is None:
-                raise _missing("page")
+                if owner is not None:
+                    raise _missing("page")
+                return None
         updated = _page(row)
         await self._index(updated)
         return updated
 
-    async def delete(self, page: Row, owner: str) -> None:
+    async def delete(self, page: Row | str, owner: str | None = None) -> bool:
+        page = await self.get(page) if isinstance(page, str) else page
+        if page is None:
+            return True
         space_id, page_id = page["space_id"], page["id"]
-        async with self.store.transaction():
-            if not await self.store.find_one_for_update(
-                _SPACES, id=space_id, owner_id=owner
-            ):
-                raise _missing("page")
+        async with self._write_space(space_id, owner, "page"):
             children = await self.store.database.query(
-                """WITH RECURSIVE subtree("id") AS (
-                      SELECT "id" FROM "wiki_pages" WHERE "id" = $1 AND "space_id" = $2
-                      UNION
-                      SELECT page."id" FROM "wiki_pages" page
-                      JOIN subtree ON page."parent_id" = subtree."id" WHERE page."space_id" = $2
-                   )
-                   SELECT "id" FROM subtree""",
-                (page_id, space_id),
+                f'{_SUBTREE} SELECT "id" FROM subtree', (page_id, space_id)
             )
             # Legacy schemas may have permitted a foreign-space child.
-            for child in children.rows:
-                await self.store.database.query(
-                    """UPDATE "wiki_pages" SET "parent_id" = NULL
-                       WHERE "parent_id" = $1 AND "space_id" <> $2""",
-                    (child["id"], space_id),
-                )
+            await self.store.database.query(
+                f'{_SUBTREE} UPDATE "wiki_pages" SET "parent_id" = NULL '
+                'WHERE "space_id" <> $2 AND "parent_id" IN (SELECT "id" FROM subtree)',
+                (page_id, space_id),
+            )
             await self.store.delete(_PAGES, id=page_id, space_id=space_id)
         if self.search.has_provider():
             for child in children.rows:
@@ -260,6 +330,7 @@ class WikiPages:
                     await self.search.delete_document(_PAGES, child["id"])
                 except Exception:  # noqa: BLE001 - index cleanup is best-effort
                     logger.debug("Wiki search deletion failed")
+        return True
 
 
 class WikiPageRoutes:
@@ -291,8 +362,12 @@ class WikiPageRoutes:
 
     async def list(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
+        raw = {}
+        for name in request.query_params:
+            values = request.query_params.getlist(name)
+            raw[name] = values[0] if len(values) == 1 else values
         try:
-            query = PageQuery.model_validate(dict(request.query_params))
+            query = PageQuery.model_validate(raw)
         except ValidationError as error:
             raise ApiError(400, _VALIDATION_KEY, "Invalid wiki page query") from error
         if not query.space_id:
@@ -333,6 +408,7 @@ class WikiPageRoutes:
             PageCreate,
             validation_key=_VALIDATION_KEY,
             message="Invalid wiki page",
+            report_fields=True,
         )
         return json_response(await self.service.create(data, session.user_id), 201)
 
@@ -344,6 +420,7 @@ class WikiPageRoutes:
             PagePatch,
             validation_key=_VALIDATION_KEY,
             message="Invalid wiki page update",
+            report_fields=True,
         )
         return json_response(await self.service.update(page, data, session.user_id))
 

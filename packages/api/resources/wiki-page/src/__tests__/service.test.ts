@@ -9,6 +9,8 @@ const {
   mockUpdateMany,
   mockHasSearch,
   mockIndex,
+  mockCreateIndex,
+  mockDeleteDocument,
 } = vi.hoisted(() => ({
   mockCount: vi.fn(),
   mockCreate: vi.fn(),
@@ -20,6 +22,8 @@ const {
   mockUpdateMany: vi.fn(),
   mockHasSearch: vi.fn(),
   mockIndex: vi.fn(),
+  mockCreateIndex: vi.fn(),
+  mockDeleteDocument: vi.fn(),
 }))
 
 vi.mock('@molecule/api-database', async (importOriginal) => ({
@@ -38,6 +42,8 @@ vi.mock('@molecule/api-search', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   hasProvider: mockHasSearch,
   index: mockIndex,
+  createIndex: mockCreateIndex,
+  deleteDocument: mockDeleteDocument,
 }))
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -53,6 +59,7 @@ import {
   InvalidWikiParentError,
   listPagesInSpace,
   updatePage,
+  WikiSlugConflictError,
 } from '../service.js'
 import type { WikiPageRow, WikiSpaceRow } from '../types.js'
 
@@ -147,12 +154,13 @@ describe('listPagesInSpace', () => {
     expect(where).toContainEqual({ field: 'is_published', operator: '=', value: true })
   })
 
-  it('orders by position asc then created_at asc', async () => {
+  it('orders by position, creation time, and id', async () => {
     mockFindMany.mockResolvedValue([])
     await listPagesInSpace('sp-1')
     expect(mockFindMany.mock.calls[0][1].orderBy).toEqual([
       { field: 'position', direction: 'asc' },
       { field: 'created_at', direction: 'asc' },
+      { field: 'id', direction: 'asc' },
     ])
   })
 })
@@ -228,6 +236,14 @@ describe('getBreadcrumbs', () => {
 })
 
 describe('createPage', () => {
+  it('rejects a duplicate slug in the same space', async () => {
+    mockFindOne.mockResolvedValue(makePage())
+    await expect(
+      createPage({ space_id: 'sp-1', slug: 'home', title: 'Home' }),
+    ).rejects.toBeInstanceOf(WikiSlugConflictError)
+    expect(mockCreate).not.toHaveBeenCalled()
+  })
+
   it('defaults body="", position=0, is_published=false, parent_id=null', async () => {
     mockCreate.mockResolvedValue({ data: makePage() })
     await createPage({ space_id: 'sp-1', slug: 'x', title: 'X' })
@@ -285,6 +301,10 @@ describe('createPage', () => {
       'p-new',
       expect.objectContaining({ title: 'New' }),
     )
+    expect(mockCreateIndex).toHaveBeenCalledWith(
+      'wiki_pages',
+      expect.objectContaining({ filterableFields: ['space_id', 'is_published'] }),
+    )
   })
 
   it('swallows search indexing errors (best-effort)', async () => {
@@ -316,7 +336,10 @@ describe('updatePage', () => {
       .mockResolvedValueOnce(makePage({ id: 'parent' }))
       .mockResolvedValueOnce(updated)
     expect(await updatePage('p-1', { parent_id: 'parent' })).toEqual(updated)
-    expect(mockUpdateById).toHaveBeenCalledWith('wiki_pages', 'p-1', { parent_id: 'parent' })
+    expect(mockUpdateById).toHaveBeenCalledWith('wiki_pages', 'p-1', {
+      parent_id: 'parent',
+      updated_at: expect.any(String),
+    })
   })
 
   it('serializes competing reparent operations within a space', async () => {
@@ -364,6 +387,7 @@ describe('updatePage', () => {
 
 describe('deletePage', () => {
   it('recursively deletes children before parent', async () => {
+    mockHasSearch.mockReturnValue(true)
     // p-1 has children c1, c2; c1 has grandchild gc1; c2 has none.
     mockFindById.mockResolvedValueOnce(makePage()).mockResolvedValueOnce(makePage())
     mockFindMany.mockImplementation((_table: string, q: { where: Array<{ value: string }> }) => {
@@ -379,6 +403,9 @@ describe('deletePage', () => {
     expect(deletedOrder.indexOf('gc1')).toBeLessThan(deletedOrder.indexOf('c1'))
     expect(deletedOrder.indexOf('c1')).toBeLessThan(deletedOrder.indexOf('p-1'))
     expect(deletedOrder.indexOf('c2')).toBeLessThan(deletedOrder.indexOf('p-1'))
+    expect(mockDeleteDocument.mock.calls).toEqual(
+      ['p-1', 'c1', 'gc1', 'c2'].map((id) => ['wiki_pages', id]),
+    )
   })
 
   it('detaches legacy foreign-space children before deletion can cascade', async () => {
