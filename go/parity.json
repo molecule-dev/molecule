@@ -11006,7 +11006,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -11040,6 +11040,11 @@
           "path": "go/bonds/queue/redis/redis_test.go",
           "case": "TestRedisQueueLive",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/queue/queue_test.go",
+          "case": "TestQueueRegistrySubscriptionAndSettlement"
         }
       ],
       "implementation": [

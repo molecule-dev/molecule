@@ -2,8 +2,11 @@ package capture
 
 import (
 	"context"
+	"crypto/ecdh"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"os"
 	"strings"
 	"testing"
 
@@ -19,6 +22,27 @@ type rejecting struct{ pushnotifications.Provider }
 
 func (rejecting) Send(context.Context, pushnotifications.Subscription, pushnotifications.Payload, *pushnotifications.Options) (pushnotifications.Result, error) {
 	return pushnotifications.Result{}, &pushnotifications.DeliveryError{Result: pushnotifications.Result{StatusCode: 410}}
+}
+
+func TestCaptureConfiguredVAPIDPublicKeyLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_PUSH_CREDENTIALS") != "1" {
+		t.Skip("requires the explicitly enabled configured VAPID fixture")
+	}
+	key := os.Getenv("VAPID_PUBLIC_KEY")
+	if key == "" {
+		t.Skip("configured VAPID public key is absent")
+	}
+	encoded, err := base64.RawURLEncoding.DecodeString(strings.TrimRight(key, "="))
+	if err != nil {
+		t.Fatal("configured VAPID public key is not URL-safe Base64")
+	}
+	if _, err := ecdh.P256().NewPublicKey(encoded); err != nil {
+		t.Fatal("configured VAPID public key is not a valid P-256 point")
+	}
+	provider := New(Config{})
+	if published, err := provider.FetchPublicKey(t.Context()); err != nil || published != key || provider.PublicKey() != key {
+		t.Fatal("capture did not expose the configured key through both methods")
+	}
 }
 
 func TestPushCapturePreservesPrivatePayloadAndDeadEndpoints(t *testing.T) {

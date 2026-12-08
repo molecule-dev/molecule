@@ -6567,7 +6567,7 @@
     ]
   },
   "@molecule/api-queue": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/queue/queue.go"
     ],
@@ -6604,6 +6604,11 @@
         "path": "go/bonds/queue/redis/redis_test.go",
         "case": "TestRedisQueueLive",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/queue/queue_test.go",
+        "case": "TestQueueRegistrySubscriptionAndSettlement"
       }
     ]
   },
