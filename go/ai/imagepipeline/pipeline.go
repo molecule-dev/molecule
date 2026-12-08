@@ -2,8 +2,15 @@
 package imagepipeline
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
+	"image"
+	_ "image/gif"
+	_ "image/jpeg"
+	_ "image/png"
+	"net/http"
 	"net/url"
 	"strings"
 
@@ -11,6 +18,8 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aiimage"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
+	_ "golang.org/x/image/webp"
 )
 
 type Status string
@@ -31,7 +40,9 @@ type Outcome struct {
 type Options struct {
 	Prompt, Size, Style, Model, Provider string
 	StylePromptModifier                  string
-	ResolveModel                         func(brandModel, provider string) string
+	// ModelProvider supplies the brand-model mapping name without changing the selected bond.
+	ModelProvider string
+	ResolveModel  func(brandModel, provider string) string
 }
 
 type Pipeline struct{ registry *bond.Registry }
@@ -80,51 +91,72 @@ func (p *Pipeline) Run(ctx context.Context, options Options) Outcome {
 	if options.ResolveModel == nil {
 		options.ResolveModel = DefaultModel
 	}
+	if options.ModelProvider == "" {
+		options.ModelProvider = provider.Name()
+	}
+	if ctx.Err() != nil {
+		return imageFailure("Image generation was cancelled")
+	}
 	result, err := provider.Generate(ctx, aiimage.Generate{Prompt: ApplyStyle(options.Prompt, options.StylePromptModifier), Size: options.Size,
-		Style: options.Style, Model: options.ResolveModel(options.Model, provider.Name())})
+		Style: options.Style, Model: options.ResolveModel(options.Model, options.ModelProvider)})
 	if err != nil {
-		message := "Image generation failed"
 		if ctx.Err() != nil {
-			message = "Image generation was cancelled"
+			return imageFailure("Image generation was cancelled")
 		}
-		return Outcome{Status: Failed, Error: &message}
-	}
-	if len(result.Images) > 0 {
-		first := result.Images[0]
-		if image := normalizeImage(first); image != "" {
-			out := Outcome{ImageURL: &image, Status: Succeeded}
-			if first.RevisedPrompt != "" {
-				out.RevisedPrompt = &first.RevisedPrompt
-			}
-			return out
+		if errors.Is(err, aiimage.ErrNoImages) {
+			return imageFailure("Provider returned no image")
 		}
+		var response *vendorwire.Failure
+		if errors.As(err, &response) && response.Status == http.StatusTooManyRequests {
+			return imageFailure("rate limited")
+		}
+		return imageFailure("Image generation failed")
 	}
-	message := "Provider returned no image"
-	return Outcome{Status: Failed, Error: &message}
+	out := imageFailure("Provider returned no image")
+	if len(result.Images) == 0 {
+		return out
+	}
+	first := result.Images[0]
+	if first.RevisedPrompt != "" {
+		out.RevisedPrompt = &first.RevisedPrompt
+	}
+	if imageURL := normalizeImage(first); imageURL != "" {
+		out.ImageURL, out.Status, out.Error = &imageURL, Succeeded, nil
+	}
+	return out
 }
 
-func normalizeImage(image aiimage.Generated) string {
-	if link, err := url.Parse(image.URL); err == nil && link.Hostname() != "" && link.Scheme == "https" && link.User == nil {
+func imageFailure(message string) Outcome { return Outcome{Status: Failed, Error: &message} }
+
+func normalizeImage(result aiimage.Generated) string {
+	if link, err := url.Parse(result.URL); err == nil && link.Hostname() != "" && link.Scheme == "https" && link.User == nil {
 		return link.String()
 	}
-	mime := image.MIMEType
-	switch mime {
-	case "image/png", "image/jpeg", "image/webp", "image/gif":
-	default:
-		mime = "image/png"
-	}
 	const maxImage = 32 << 20
-	encoded := image.Base64
-	if encoded == "" && len(image.Data) > 0 && len(image.Data) <= maxImage {
-		encoded = base64.StdEncoding.EncodeToString(image.Data)
+	data := result.Data
+	if result.Base64 != "" {
+		if len(result.Base64) > base64.StdEncoding.EncodedLen(maxImage) {
+			return ""
+		}
+		var err error
+		data, err = base64.StdEncoding.DecodeString(result.Base64)
+		if err != nil {
+			return ""
+		}
 	}
-	if len(encoded) == 0 || len(encoded) > base64.StdEncoding.EncodedLen(maxImage) {
+	if len(data) == 0 || len(data) > maxImage {
 		return ""
 	}
-	if _, err := base64.StdEncoding.DecodeString(encoded); err != nil {
+	config, format, err := image.DecodeConfig(bytes.NewReader(data))
+	if err != nil || config.Width <= 0 || config.Height <= 0 || int64(config.Width)*int64(config.Height) > 64<<20 {
 		return ""
 	}
-	return "data:" + mime + ";base64," + encoded
+	switch format {
+	case "png", "jpeg", "webp", "gif":
+		return "data:image/" + format + ";base64," + base64.StdEncoding.EncodeToString(data)
+	default:
+		return ""
+	}
 }
 
 type EnhanceOptions struct {
@@ -151,7 +183,7 @@ func (p *Pipeline) Enhance(ctx context.Context, options EnhanceOptions) Enhancem
 		return fallback
 	}
 	if options.System == "" {
-		options.System = "Rewrite the image prompt with specific composition, lighting and materials. Keep the subject unchanged. Reply only with the rewritten prompt."
+		options.System = "You are an expert prompt engineer for AI image generators. Rewrite the user-supplied prompt so it produces a more striking image. Keep the subject identical; add concrete composition, lighting, lens and material direction. Respond with ONLY the rewritten prompt, no preamble."
 	}
 	if options.MaxTokens == 0 {
 		options.MaxTokens = 600

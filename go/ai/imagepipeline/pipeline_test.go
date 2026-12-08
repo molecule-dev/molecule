@@ -1,15 +1,24 @@
 package imagepipeline
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"errors"
+	"image"
+	"image/png"
+	"net/http"
+	"os"
 	"strings"
 	"testing"
+	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
+	"github.com/molecule-dev/molecule/go/bonds/aiimage/openai"
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/aiimage"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type fixtureImages struct {
@@ -52,14 +61,17 @@ func TestImagePipelineDefaultsAndNamedProvider(t *testing.T) {
 	if err := bond.Register[aiimage.Provider](registry, aiimage.Category, fallback); err != nil {
 		t.Fatal(err)
 	}
-	data := []byte{0x89, 'P', 'N', 'G', 0x0d, 0x0a, 0x1a, 0x0a}
-	named := &fixtureImages{name: "go-minimax", image: aiimage.Generated{URL: "javascript:alert(1)", Data: data, MIMEType: "image/png", RevisedPrompt: "go-revised"}}
+	var imageData bytes.Buffer
+	if err := png.Encode(&imageData, image.NewRGBA(image.Rect(0, 0, 1, 1))); err != nil {
+		t.Fatal(err)
+	}
+	named := &fixtureImages{name: "go-minimax", image: aiimage.Generated{URL: "javascript:alert(1)", Data: imageData.Bytes(), MIMEType: "image/jpeg", RevisedPrompt: "go-revised"}}
 	if err := bond.RegisterNamed[aiimage.Provider](registry, aiimage.Category, "go-alt", named); err != nil {
 		t.Fatal(err)
 	}
 	result := pipeline.Run(t.Context(), Options{Prompt: "go-square", Provider: "go-alt", StylePromptModifier: " clean lines ", Model: "concept",
 		ResolveModel: func(model, provider string) string { return provider + "/" + model }})
-	expected := "data:image/png;base64," + base64.StdEncoding.EncodeToString(data)
+	expected := "data:image/png;base64," + base64.StdEncoding.EncodeToString(imageData.Bytes())
 	if result.Status != Succeeded || result.ImageURL == nil || *result.ImageURL != expected || result.RevisedPrompt == nil ||
 		*result.RevisedPrompt != "go-revised" || named.params.Model != "go-minimax/concept" || named.params.Size != "1024x1024" ||
 		named.params.Style != "natural" || named.params.Prompt != "go-square, clean lines" || fallback.params.Prompt != "" {
@@ -69,15 +81,65 @@ func TestImagePipelineDefaultsAndNamedProvider(t *testing.T) {
 	if result.Status != Succeeded || fallback.params.Model != "dall-e-3" || *result.ImageURL != "https://images.example.test/go-result" {
 		t.Fatal("missing named image provider did not fall back to default")
 	}
-	fallback.image = aiimage.Generated{Base64: "!"}
+	result = pipeline.Run(t.Context(), Options{Prompt: "go-model-hint", Model: "reverie-print", ModelProvider: "go-other"})
+	if result.Status != Succeeded || fallback.params.Prompt != "go-model-hint" || fallback.params.Model != "" {
+		t.Fatal("a custom model mapping name changed the selected generation bond")
+	}
+	fallback.image = aiimage.Generated{Base64: base64.StdEncoding.EncodeToString([]byte("go-plain-text")), RevisedPrompt: "go-reviewable"}
 	result = pipeline.Run(t.Context(), Options{Prompt: "go-malformed"})
-	if result.Status != Failed || result.Error == nil || result.ImageURL != nil {
+	if result.Status != Failed || result.Error == nil || *result.Error != "Provider returned no image" || result.ImageURL != nil ||
+		result.RevisedPrompt == nil || *result.RevisedPrompt != "go-reviewable" {
 		t.Fatal("malformed generated image was presented as successful")
 	}
 	fallback.err = errors.New("go-private-upstream-response")
 	result = pipeline.Run(t.Context(), Options{Prompt: "go-failed"})
 	if result.Status != Failed || result.Error == nil || strings.Contains(*result.Error, "go-private-upstream-response") {
 		t.Fatal("expected sanitized provider failure")
+	}
+	fallback.err = &vendorwire.Failure{Status: http.StatusTooManyRequests, Cause: fallback.err}
+	result = pipeline.Run(t.Context(), Options{Prompt: "go-rate-limited"})
+	if result.Status != Failed || result.Error == nil || *result.Error != "rate limited" {
+		t.Fatal("known vendor rate limits lost their public failure text")
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	result = pipeline.Run(canceled, Options{Prompt: "go-must-not-run"})
+	if result.Status != Failed || result.Error == nil || *result.Error != "Image generation was cancelled" || fallback.params.Prompt == "go-must-not-run" {
+		t.Fatal("cancelled image generation called the vendor")
+	}
+}
+
+func TestOpenAIImagePipelineLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_AI_PIPELINE") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("OpenAI pipeline verification requires configured credentials and explicit opt-in")
+	}
+	registry := new(bond.Registry)
+	generator, err := openai.New(openai.Config{BaseURL: "https://api.openai.com", DefaultModel: "gpt-image-2", DefaultQuality: "low", Timeout: 150 * time.Second})
+	if err != nil {
+		t.Fatal("could not initialize the OpenAI image bond")
+	}
+	chat, err := opencompat.New(opencompat.Config{Name: "openai", Endpoint: "https://api.openai.com/v1/chat/completions",
+		APIKey: os.Getenv("OPENAI_API_KEY"), DefaultModel: "gpt-4.1-mini"})
+	if err != nil {
+		t.Fatal("could not initialize the OpenAI chat bond")
+	}
+	if err := errors.Join(bond.Register[aiimage.Provider](registry, aiimage.Category, generator), bond.Register[ai.Provider](registry, ai.Category, chat)); err != nil {
+		t.Fatal(err)
+	}
+	pipeline := New(registry)
+	const prompt = "A blue paper square centered on a flat yellow background. No text."
+	rewrite := pipeline.Enhance(t.Context(), EnhanceOptions{Prompt: prompt, System: "Preserve the words blue and square. Add one sentence about composition and lighting. Return only the finished image description."})
+	if !rewrite.Enhanced || !strings.Contains(strings.ToLower(rewrite.Text), "blue") || !strings.Contains(strings.ToLower(rewrite.Text), "square") {
+		t.Fatal("live prompt enhancement did not preserve the fixture subject")
+	}
+	result := pipeline.Run(t.Context(), Options{Prompt: rewrite.Text, StylePromptModifier: "simple abstract shapes"})
+	if result.Status != Succeeded || result.ImageURL == nil || result.Error != nil {
+		t.Fatal("live pipeline did not produce an image")
+	}
+	encoded, found := strings.CutPrefix(*result.ImageURL, "data:image/png;base64,")
+	config, format, err := image.DecodeConfig(base64.NewDecoder(base64.StdEncoding, strings.NewReader(encoded)))
+	if !found || err != nil || format != "png" || config.Width != 1024 || config.Height != 1024 {
+		t.Fatal("live pipeline output was not a usable 1024px inline PNG")
 	}
 }
 
