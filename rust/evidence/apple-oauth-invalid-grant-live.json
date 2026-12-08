@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "apple_oauth_live_accepts_the_application_and_rejects_the_synthetic_code",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T01:19:26Z",
+  "runtimeCommit": "48c9d3599a17f52195b2cc89d36f0ef395459e40",
+  "sourceTree": "de7dc3e1ecbebf3f03ca43ce4e2a886d19df1fed",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-p",
+    "molecule-api-oauth-apple",
+    "--test",
+    "apple_oauth_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "Read Apple public signing keys and use the configured Sign in with Apple application to submit one isolated invalid authorization code. Apple returned invalid_grant. No account was accessed."
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

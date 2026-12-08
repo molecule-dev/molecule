@@ -26,9 +26,9 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | client-e2e | 39 |
 | contract | 216 |
-| credential-live | 5 |
+| credential-live | 6 |
 | local-live | 68 |
 | stub-server | 112 |
-| vendor-live | 58 |
+| vendor-live | 59 |
 
 Package-level implementation and test references are in [parity.json](parity.json).
