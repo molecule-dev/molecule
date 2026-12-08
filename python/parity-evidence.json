@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2159,6 +2159,11 @@
       {
         "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
         "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-e40fd18f.json",
+        "case": "Checksum-verified hosted Chromium at backend 8cd47dd8 and mlcl draft head e40fd18f. Three live configurations passed nine browser and CLI checks and six generated scaffold tests with zero uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
       },
       {
@@ -5926,9 +5931,9 @@
     "checks": [{"path": "python/tests/test_oauth_client.py", "case": "app-scoped OAuth client selection and delegation of authorization, token exchange, authenticated requests, refresh, and revocation", "mode": "contract"}]
   },
   "@molecule/api-oauth-client-generic": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/generic_oauth_client.py", "python/src/molecule_api/bonds/private_endpoint.py"],
-    "checks": [{"path": "python/tests/test_oauth_client.py", "case": "OAuth 2.0 authorization parameters, PKCE and client authentication in form or Basic header, JSON and form responses, token refresh and revocation, authenticated PATCH and GET, and credential-safe HTTP failure handling without redirects", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_oauth_client.py", "case": "Original Node and Python use the same authenticated OAuth 2.0 receiver. They agree on authorization and PKCE, form and Basic authentication, JSON and form tokens, expiry, refresh, revocation, resource calls, rejected redirects, and private diagnostics.", "mode": "stub-server"}]
   },
   "@molecule/api-push-notifications": {
     "status": "verified",

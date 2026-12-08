@@ -2,7 +2,10 @@
 
 import asyncio
 import json
+import os
+import shutil
 from base64 import b64encode
+from pathlib import Path
 from urllib.parse import parse_qs, urlencode, urlsplit
 from uuid import uuid4
 
@@ -18,6 +21,78 @@ from molecule_api.oauth_client import (
     RequestOptions,
     TokenExchangeOptions,
 )
+
+
+async def _verify_node_oauth(payload):
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/oauth-client/generic/src/provider.ts"
+    if not node or not source.is_file():
+        if os.getenv("CI"):
+            pytest.fail("The Node OAuth provider is required in CI", pytrace=False)
+        return False
+    probe = """
+    import assert from 'node:assert/strict';
+    import {readFileSync} from 'node:fs';
+    const {createProvider} = await import(process.argv[1]);
+    const data = JSON.parse(readFileSync(0,'utf8'));
+    Date.now = () => 1764547200000;
+    const provider = createProvider({clientAuthMethod:data.authMethod,userAgent:'OAuth-Test'});
+    const config = {
+      id:'sample', clientId:'client', clientSecret:data.secret,
+      authorizationUrl:data.endpoint+'/auth?source=fixture', tokenUrl:data.endpoint+'/token',
+      revocationUrl:data.endpoint+'/revoke', redirectUri:data.redirect,
+      scopes:['read','write'], scopeDelimiter:',',
+    };
+    const url = new URL(provider.getAuthorizationUrl(config,{
+      state:data.state, codeChallenge:'challenge', additionalParams:{prompt:'consent',empty:''},
+    }));
+    assert.deepEqual(Object.fromEntries(url.searchParams),{
+      source:'fixture',client_id:'client',redirect_uri:data.redirect,response_type:'code',
+      scope:'read,write',state:data.state,code_challenge:'challenge',code_challenge_method:'S256',
+      prompt:'consent',empty:'',
+    });
+    const token = await provider.getToken(config,data.code,{
+      codeVerifier:'pkce',additionalParams:{audience:'local receiver'},
+    });
+    assert.deepEqual(token,{accessToken:data.token,refreshToken:data.refresh,tokenType:'Bearer',
+      expiresIn:60,expiresAt:'2025-12-01T00:01:00.000Z',scope:'read write'});
+    const refreshed = await provider.refreshToken(config,data.refresh);
+    assert.deepEqual(refreshed,{accessToken:data.token,tokenType:'Bearer',expiresIn:60,
+      expiresAt:token.expiresAt});
+    assert.deepEqual(await provider.request(token,data.endpoint+'/resource',{
+      method:'PATCH',headers:{'X-Parity':'true'},body:{title:'fixture'},
+    }),{ok:true});
+    assert.equal(await provider.request(token,data.endpoint+'/text'),'normal text');
+    await provider.revokeToken(config,data.refresh);
+    function safeError(pattern) {
+      return error => pattern.test(String(error)) &&
+        [data.secret,data.token,data.refresh,data.code].every(value => !String(error).includes(value));
+    }
+    await assert.rejects(provider.getToken(config,'vendor-error'),safeError(/reported an error/));
+    await assert.rejects(provider.getToken(config,'missing'),safeError(/missing access_token/));
+    await assert.rejects(provider.getToken(config,'refused'),safeError(/403/));
+    await assert.rejects(provider.getToken(config,'bad-json'),safeError(/invalid JSON/));
+    await assert.rejects(provider.getToken(config,'bad-expiry'),safeError(/invalid expiration/));
+    await assert.rejects(provider.request(token,data.endpoint+'/redirect'),safeError(/307/));
+    const zero = await provider.getToken(config,'zero-expiry');
+    assert.equal(zero.expiresIn,0);
+    assert.equal(zero.expiresAt,'2025-12-01T00:00:00.000Z');
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", probe, source.as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL, env={"PATH": os.environ.get("PATH", os.defpath)},
+    )
+    try:
+        await asyncio.wait_for(child.communicate(json.dumps(payload).encode()), 15)
+    except TimeoutError:
+        if child.returncode is None:
+            child.kill()
+            await child.wait()
+        pytest.fail("The isolated Node OAuth wire fixture timed out", pytrace=False)
+    if child.returncode != 0:
+        pytest.fail("The Node OAuth wire fixture disagreed with the contract", pytrace=False)
+    return True
 
 
 @pytest.mark.parametrize("auth_method", ("body", "header"))
@@ -89,6 +164,12 @@ async def test_generic_oauth_against_local_provider(auth_method, caplog, monkeyp
                     ).encode()
                 elif fields.get("code") == ["refused"]:
                     status, payload = 403, secret.encode()
+                elif fields.get("code") == ["bad-json"]:
+                    payload = ('{"' + secret).encode()
+                elif fields.get("code") == ["bad-expiry"]:
+                    payload = json.dumps({"access_token": token, "expires_in": secret}).encode()
+                elif fields.get("code") == ["zero-expiry"]:
+                    payload = json.dumps({"access_token": token, "expires_in": 0}).encode()
             elif (
                 path == "/resource"
                 and method == "PATCH"
@@ -196,7 +277,19 @@ async def test_generic_oauth_against_local_provider(auth_method, caplog, monkeyp
                 await scope.get_token(config, "refused")
             with pytest.raises(OAuthTransportError, match="returned HTTP 307"):
                 await scope.request(issued, endpoint + "/redirect")
+            with pytest.raises(OAuthTransportError, match="invalid JSON"):
+                await scope.get_token(config, "bad-json")
+            with pytest.raises(OAuthTransportError, match="invalid expiration"):
+                await scope.get_token(config, "bad-expiry")
+            zero = await scope.get_token(config, "zero-expiry")
+            assert zero.expires_in == 0 and zero.expires_at == "2025-12-01T00:00:00.000Z"
             assert verified == {"code", "refresh", "resource", "revoke"}
+            verified.clear()
+            if await _verify_node_oauth({
+                "endpoint": endpoint, "redirect": redirect, "authMethod": auth_method,
+                "secret": secret, "token": token, "refresh": refresh, "code": code, "state": state,
+            }):
+                assert verified == {"code", "refresh", "resource", "revoke"}
             if any(
                 value in caplog.text or value in repr(config) or value in repr(issued)
                 for value in (secret, token, refresh, code)

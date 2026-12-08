@@ -7547,11 +7547,11 @@
       "dependencies": [
         "@molecule/api-oauth-client"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_oauth_client.py",
-          "case": "OAuth 2.0 authorization parameters, PKCE and client authentication in form or Basic header, JSON and form responses, token refresh and revocation, authenticated PATCH and GET, and credential-safe HTTP failure handling without redirects",
+          "case": "Original Node and Python use the same authenticated OAuth 2.0 receiver. They agree on authorization and PKCE, form and Basic authentication, JSON and form tokens, expiry, refresh, revocation, resource calls, rejected redirects, and private diagnostics.",
           "mode": "stub-server"
         }
       ],
@@ -11137,6 +11137,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-e40fd18f.json",
+          "case": "Checksum-verified hosted Chromium at backend 8cd47dd8 and mlcl draft head e40fd18f. Three live configurations passed nine browser and CLI checks and six generated scaffold tests with zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-9d53e9c8.json",
           "case": "Checksum-verified hosted Playwright against exact backend 515901fb and mlcl draft head 9d53e9c8. Three live configurations passed all nine browser and CLI checks and all six generated scaffold cases with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11576,6 +11581,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-515901fb.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-8cd47dd8.json",
+          "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.",
           "mode": "local-live"
         }
       ],
