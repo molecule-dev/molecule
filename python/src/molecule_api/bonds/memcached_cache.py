@@ -5,7 +5,7 @@ import json
 import math
 import os
 import time
-from collections.abc import Awaitable, Callable, Iterable
+from collections.abc import Awaitable, Callable, Iterable, Sequence
 from hashlib import sha256
 from typing import Any, TypeVar
 from urllib.parse import urlsplit
@@ -15,6 +15,7 @@ from aiomcache import Client
 from aiomcache.exceptions import ClientException
 
 from molecule_api.cache import DEFAULT_CACHE_OPTIONS, CacheOptions
+from molecule_api.secrets import SecretDefinition
 
 T = TypeVar("T")
 _MISSING = object()
@@ -25,41 +26,63 @@ _MAX_RELATIVE_TTL = 30 * 24 * 60 * 60
 class MemcachedCache:
     """Share a namespace across processes without clearing unrelated keys."""
 
+    secret_definitions = (
+        SecretDefinition(
+            "MEMCACHED_SERVERS",
+            "Memcached servers — Comma-separated host:port list of memcached servers. "
+            "molecule.dev runs a Memcached inside your app's container automatically (dev and production) "
+            "— set this only to use an external/managed instance. Provisioned automatically in molecule.dev sandboxes.",
+            required=False,
+            example="localhost:11211",
+            default="localhost:11211",
+        ),
+    )
+
     def __init__(
         self,
-        servers: str = "127.0.0.1:11211",
+        servers: str | Sequence[str] | None = None,
         *,
+        host: str | None = None,
+        port: int | None = None,
         prefix: str = "molecule:",
         timeout: float = 2,
     ) -> None:
-        targets = [urlsplit(f"//{target.strip()}") for target in servers.split(",")]
-        if any(
-            not target.hostname
-            or target.path
-            or target.username
-            or target.query
-            or target.fragment
-            for target in targets
-        ):
+        if servers is None and host is None and port is None:
+            servers = os.getenv("MEMCACHED_SERVERS") or None
+        if servers is None:
+            address = os.getenv("MEMCACHED_HOST", "localhost") if host is None else host
+            listen_port = os.getenv("MEMCACHED_PORT", "11211") if port is None else port
+            if ":" in address and not address.startswith("["):
+                address = f"[{address}]"
+            servers = f"{address}:{listen_port}"
+        supplied = servers.split(",") if isinstance(servers, str) else servers
+        clients = []
+        try:
+            for server in supplied:
+                target = urlsplit(f"//{server.strip()}")
+                if (
+                    not target.hostname
+                    or target.path
+                    or target.username is not None
+                    or target.query
+                    or target.fragment
+                    or target.port == 0
+                ):
+                    raise ValueError
+                clients.append(Client(target.hostname, target.port or 11211))
+            if not clients:
+                raise ValueError
+        except ValueError:
             raise ValueError(
                 "Memcached servers must be comma-separated host:port values"
-            )
-        self._clients = tuple(
-            Client(target.hostname, target.port or 11211) for target in targets
-        )
+            ) from None
+        self._clients = tuple(clients)
         self._root = sha256(prefix.encode()).hexdigest().encode()
         self._timeout = timeout
 
     @classmethod
     def from_environment(cls) -> "MemcachedCache":
-        servers = os.getenv("MEMCACHED_SERVERS")
-        if not servers:
-            host = os.getenv("MEMCACHED_HOST", "127.0.0.1")
-            port = os.getenv("MEMCACHED_PORT", "11211")
-            if ":" in host and not host.startswith("["):
-                host = f"[{host}]"
-            servers = f"{host}:{port}"
-        return cls(servers)
+        return cls()
 
     def _client(self, key: bytes) -> Client:
         digest = sha256(key).digest()

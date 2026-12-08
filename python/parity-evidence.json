@@ -1978,7 +1978,7 @@
     "checks": [
       {
         "path": "python/tests/test_cache.py",
-        "case": "live Memcached get, set, bulk operations, TTL, tagged writes, scoped clear across independent clients, outage handling and cache-aside",
+        "case": "live Memcached explicit host, port and server list precedence, optional environment configuration report, get, set, bulk operations, TTL, tagged writes, scoped clears, outages and cache-aside",
         "mode": "local-live"
       }
     ]

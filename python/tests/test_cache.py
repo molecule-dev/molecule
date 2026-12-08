@@ -9,7 +9,6 @@ from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.memory_cache import MemoryCache
 from molecule_api.cache import Cache, CacheOptions
@@ -224,13 +223,53 @@ async def test_memcached_shared_namespace_and_tag_invalidation():
         await unavailable.close()
 
 
+async def test_memcached_explicit_connection_takes_precedence_and_registers_default(
+    monkeypatch,
+):
+    servers = os.getenv("MOLECULE_TEST_MEMCACHED_SERVERS")
+    if not servers:
+        pytest.skip(
+            "MOLECULE_TEST_MEMCACHED_SERVERS is required for Memcached option checks"
+        )
+    from molecule_api.bonds.memcached_cache import MemcachedCache
+    from molecule_api.bonds.sqlite import SQLitePool
+    from molecule_api.project import from_environment
+    from molecule_api.secrets import Secrets
+
+    configured = urlsplit(f"//{servers.split(',')[0]}")
+    monkeypatch.setenv("MEMCACHED_SERVERS", "127.0.0.1:1")
+    monkeypatch.setenv("MEMCACHED_HOST", configured.hostname or "127.0.0.1")
+    requested = MemcachedCache(port=configured.port)
+    explicit = MemcachedCache(servers.split(","), host="127.0.0.1", port=1)
+    with pytest.raises(ValueError, match="Memcached servers must be"):
+        MemcachedCache([])
+    try:
+        await requested.ping()
+        await explicit.ping()
+        monkeypatch.delenv("MEMCACHED_SERVERS")
+        app = from_environment(
+            SQLitePool(":memory:"), [], providers={"cache": explicit}
+        )
+        report = await Secrets(app.state.bonds).build_config_report(
+            ["MEMCACHED_SERVERS"]
+        )
+        assert report.ok
+        assert [
+            (entry.key, entry.status, entry.required) for entry in report.entries
+        ] == [
+            ("MEMCACHED_SERVERS", "default", False),
+        ]
+    finally:
+        await requested.close()
+        await explicit.close()
+
+
 async def test_redis_clear_is_prefix_scoped_and_ping_is_strict():
     url = os.getenv("MOLECULE_TEST_REDIS_URL")
     if not url:
         pytest.skip("MOLECULE_TEST_REDIS_URL is required for prefix isolation")
-    from redis.exceptions import RedisError
-
     from molecule_api.bonds.redis_cache import RedisCache
+    from redis.exceptions import RedisError
 
     prefix = f"scope:{uuid4().hex}"
     first = RedisCache.from_url(url, prefix=f"{prefix}[one]:")
@@ -259,9 +298,8 @@ async def test_redis_reads_legacy_tags_and_preserves_prefix_like_user_keys():
     url = os.getenv("MOLECULE_TEST_REDIS_URL")
     if not url:
         pytest.skip("MOLECULE_TEST_REDIS_URL is required for tag compatibility")
-    from redis.asyncio import Redis
-
     from molecule_api.bonds.redis_cache import RedisCache
+    from redis.asyncio import Redis
 
     prefix = f"parity:{uuid4().hex}:"
     redis = Redis.from_url(url)
