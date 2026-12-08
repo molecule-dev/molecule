@@ -5728,9 +5728,9 @@
     "checks": [{"path": "python/tests/test_scheduler.py", "case": "immediate and staggered starts, replacement of pending timers, skip overlapping runs, restart, failure counters, and exception-class diagnostics", "mode": "contract"}]
   },
   "@molecule/api-scheduler-cloudflare": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/cloudflare_scheduler.py", "python/src/molecule_api/bonds/scheduler_runtime.py"],
-    "checks": [{"path": "python/tests/test_scheduler.py", "case": "simulated Cloudflare scheduled callback, sequential dispatch, optional interval gate, disabled tasks, and exception isolation within an isolate", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_scheduler.py", "case": "Real Workerd scheduled events and the Python callback agree on start and stop, sequential dispatch, nested overlap, default and interval-gated triggers, disabled tasks, counters, and sanitized failure and recovery status.", "mode": "contract"}]
   },
   "@molecule/api-scheduler-postgresql": {
     "status": "partial",

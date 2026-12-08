@@ -124,6 +124,123 @@ async def test_cloudflare_cron_dispatch_runs_tasks_sequentially_and_isolates_fai
     assert await provider.run_due_tasks() == []
 
 
+async def test_cloudflare_scheduler_matches_real_workerd_scheduled_events():
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_WORKER_SCHEDULER_JS_DIR")
+    wrangler = os.getenv("MOLECULE_TEST_ARCHIVE_D1_WRANGLER")
+    if not node or not fixture or not wrangler:
+        pytest.skip("The pinned Workers runtime and TypeScript scheduler fixture are required")
+    oracle = Path(wrangler).resolve().parents[1] / "package.json"
+    private = uuid4().hex
+
+    def normalized(status):
+        stable_fields = (
+            "name", "nextRunAt", "isRunning", "lastError", "totalRuns", "totalFailures", "enabled"
+        )
+        return {
+            **{name: status[name] for name in stable_fields},
+            "finished": status["lastRunAt"] is not None,
+            "succeeded": status["lastSuccessAt"] is not None,
+        }
+
+    async def simulate(gated):
+        provider = CloudflareScheduler(respect_interval_within_isolate=gated)
+        calls, overlapping = [], []
+
+        async def flaky():
+            calls.append("first")
+            overlapping.append((await provider.run_due_tasks())[0]["isRunning"])
+            if calls == ["first"]:
+                raise ValueError(private)
+
+        async def after():
+            calls.append("after")
+
+        provider.schedule(ScheduledTask("first", 60_000, flaky))
+        provider.schedule(ScheduledTask("after", 60_000, after))
+        provider.schedule(ScheduledTask("off", 60_000, after, enabled=False))
+        snapshots = [await provider.run_due_tasks()]
+        provider.start()
+        for _ in range(2):
+            snapshots.append([normalized(status) for status in await provider.run_due_tasks()])
+        provider.stop()
+        snapshots.append(await provider.run_due_tasks())
+        return {"calls": calls, "overlapping": overlapping, "snapshots": snapshots}
+
+    source = """
+import { createProvider } from './dist/provider.js';
+function testScheduler(gated, privateMessage) {
+  const scheduler = createProvider({respectIntervalWithinIsolate: gated});
+  const observations = {calls: [], overlapping: [], snapshots: []};
+  class ValueError extends Error {}
+  scheduler.schedule({name:'first', intervalMs:60000, async handler() {
+    observations.calls.push('first');
+    observations.overlapping.push((await scheduler.runDueTasks())[0].isRunning);
+    if (observations.calls.length === 1) throw new ValueError(privateMessage);
+  }});
+  const handler = async () => { observations.calls.push('after'); };
+  scheduler.schedule({name:'after', intervalMs:60000, handler});
+  scheduler.schedule({name:'off', intervalMs:60000, handler, enabled:false});
+  return {scheduler, observations};
+}
+let cases;
+export default {
+  async scheduled(_event, env) {
+    cases ??= [testScheduler(false, env.TEST_MARKER), testScheduler(true, env.TEST_MARKER)];
+    for (const {scheduler, observations} of cases) {
+      if (observations.snapshots.length === 1) scheduler.start();
+      if (observations.snapshots.length === 3) scheduler.stop();
+      observations.snapshots.push((await scheduler.runDueTasks()).map(state => {
+        const { lastRunAt, lastSuccessAt, durationMs, ...status } = state;
+        return {...status, finished:lastRunAt !== null, succeeded:lastSuccessAt !== null};
+      }));
+    }
+  },
+  async fetch() { return Response.json(cases.map(({observations}) => observations)); },
+};
+"""
+    script = """
+import { createRequire } from 'node:module';
+import { readFileSync } from 'node:fs';
+import { build } from 'esbuild';
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const requireRuntime = createRequire(process.argv[1]);
+const {Miniflare, convertV4MiniflareOptions} = requireRuntime('miniflare');
+const bundle = await build({
+  stdin: {contents:fixture.source, resolveDir:process.cwd()},
+  bundle:true, format:'esm', platform:'neutral', external:['node:*'], write:false,
+});
+const options = { modules:true, script:bundle.outputFiles[0].text,
+  compatibilityDate:'2025-01-01', compatibilityFlags:['nodejs_compat'],
+  unsafeTriggerHandlers:true, bindings:{TEST_MARKER:fixture.marker} };
+const worker = new Miniflare(convertV4MiniflareOptions?.(options) ?? options);
+try {
+  for (let time = 0; time < 4; time++) {
+    const result = await worker.dispatchFetch('http://localhost/cdn-cgi/local/scheduled?format=json&time=' + (time * 1000));
+    if (!result.ok || (await result.json()).outcome !== 'ok') {
+      throw new Error(`Worker trigger returned HTTP ${result.status}`);
+    }
+  }
+  const status = await worker.dispatchFetch('http://localhost/');
+  process.stdout.write(JSON.stringify(await status.json()) + '\\n');
+} finally { await worker.dispose(); }
+"""
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, str(oracle),
+        cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath), "WRANGLER_SEND_METRICS": "false"},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"source": source, "marker": private}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 25)
+    assert process.returncode == 0, "The original scheduler's Workers cron fixture did not complete"
+    leaked = private.encode() in output + diagnostics
+    assert not leaked
+    expected = [await simulate(False), await simulate(True)]
+    assert json.loads(output.splitlines()[-1]) == expected
+
+
 async def test_postgres_scheduler_fails_closed_and_reports_only_won_runs(monkeypatch):
     pytest.importorskip("asyncpg")
     from molecule_api.bonds.postgres_scheduler import (

@@ -1,10 +1,13 @@
 """Dispatch scheduled tasks from a Cloudflare Worker Cron Trigger."""
 
 import asyncio
+import logging
 from datetime import UTC, datetime
 
 from molecule_api.bonds.scheduler_runtime import TaskBook
 from molecule_api.scheduler import TaskStatus
+
+_LOG = logging.getLogger(__name__)
 
 
 class CloudflareScheduler(TaskBook):
@@ -15,9 +18,12 @@ class CloudflareScheduler(TaskBook):
 
     async def run_due_tasks(self) -> list[TaskStatus]:
         """Run enabled tasks in registration order from the platform callback."""
+        if not self._started:
+            _LOG.warning("Cloudflare scheduler: run_due_tasks() called before start(); nothing ran")
+            return []
+        if self._sweep.locked():
+            return self.get_all_statuses()
         async with self._sweep:
-            if not self._started:
-                return []
             now = datetime.now(UTC)
             for item in list(self._tasks.values()):
                 if not self._started:

@@ -10538,11 +10538,11 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_scheduler.py",
-          "case": "simulated Cloudflare scheduled callback, sequential dispatch, optional interval gate, disabled tasks, and exception isolation within an isolate",
+          "case": "Real Workerd scheduled events and the Python callback agree on start and stop, sequential dispatch, nested overlap, default and interval-gated triggers, disabled tasks, counters, and sanitized failure and recovery status.",
           "mode": "contract"
         }
       ],

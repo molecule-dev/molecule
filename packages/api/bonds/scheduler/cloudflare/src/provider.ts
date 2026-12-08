@@ -54,6 +54,7 @@ export const createProvider = (options?: CloudflareSchedulerOptions): Cloudflare
   const tasks = new Map<string, TaskEntry>()
   const logger = getLogger()
   let started = false
+  let sweeping = false
 
   const toStatus = (entry: TaskEntry): TaskStatus => ({
     name: entry.task.name,
@@ -77,18 +78,18 @@ export const createProvider = (options?: CloudflareSchedulerOptions): Cloudflare
       return
     }
     entry.isRunning = true
-    const startTime = Date.now()
+    const startTime = performance.now()
     try {
       await entry.task.handler()
       entry.lastError = null
       entry.lastSuccessAt = new Date().toISOString()
     } catch (error) {
-      entry.lastError = error instanceof Error ? error.message : String(error)
+      entry.lastError = error instanceof Error ? error.constructor.name : 'Error'
       logger.error(`Scheduler task '${entry.task.name}' failed: ${entry.lastError}`)
       entry.totalFailures++
     } finally {
       entry.isRunning = false
-      entry.durationMs = Date.now() - startTime
+      entry.durationMs = Math.floor(performance.now() - startTime)
       entry.totalRuns++
       entry.lastRunAt = new Date().toISOString()
     }
@@ -136,15 +137,22 @@ export const createProvider = (options?: CloudflareSchedulerOptions): Cloudflare
         logger.warn('Cloudflare scheduler: runDueTasks() called before start(); nothing ran')
         return []
       }
-      const now = Date.now()
-      for (const entry of tasks.values()) {
-        if (entry.task.enabled === false) continue
-        if (respectInterval && entry.lastRunAt) {
-          if (now - new Date(entry.lastRunAt).getTime() < entry.task.intervalMs) continue
+      if (sweeping) return [...tasks.values()].map(toStatus)
+      sweeping = true
+      try {
+        const now = Date.now()
+        for (const entry of [...tasks.values()]) {
+          if (!started) break
+          if (entry.task.enabled === false || tasks.get(entry.task.name) !== entry) continue
+          if (respectInterval && entry.lastRunAt) {
+            if (now - new Date(entry.lastRunAt).getTime() < entry.task.intervalMs) continue
+          }
+          await runTask(entry)
         }
-        await runTask(entry)
+        return [...tasks.values()].map(toStatus)
+      } finally {
+        sweeping = false
       }
-      return [...tasks.values()].map(toStatus)
     },
   }
 }
