@@ -9,6 +9,12 @@ use serde_json::{Map, Value};
 use crate::bond::Category;
 use crate::http::HttpError;
 
+mod client;
+mod failures;
+
+pub use client::{AnalyticsClient, ClientError};
+pub use failures::{BondFailure, BondFailures};
+
 /// Application analytics provider category.
 pub const ANALYTICS: Category<dyn Analytics> = Category::new("analytics");
 

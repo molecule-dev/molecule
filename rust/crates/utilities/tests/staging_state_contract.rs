@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Barrier};
 
 use molecule_api::staging::Urls;
-use molecule_api_utilities::staging_state::{Environment, Ports, StateError, Status, Store};
+use molecule_api_utilities::staging_state::{Environment, Ports, State, StateError, Status, Store};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -104,6 +104,50 @@ fn staging_state_roundtrips_typescript_shape_and_refuses_corrupt_updates() {
         store.load(),
         Err(StateError::UnsupportedVersion(2))
     ));
+}
+
+#[test]
+fn staging_state_reopens_upserts_and_persists_typescript_inventory() {
+    let fixture = Fixture::new();
+    let store = Store::new(&fixture.0);
+    assert!(store.get("rust-absent").unwrap().is_none());
+    store.remove("rust-absent").unwrap();
+    assert_eq!(
+        fs::read_to_string(store.state_path()).unwrap(),
+        "{\n  \"version\": 1,\n  \"environments\": {}\n}\n"
+    );
+
+    fs::write(
+        store.state_path(),
+        r#"{"version":1,"environments":{
+          "rust-z":{"slug":"rust-z","branch":"preview/rust-z","driver":"docker-compose",
+          "createdAt":"2026-12-07T08:00:00.000Z","updatedAt":"2026-12-07T08:00:01.000Z",
+          "urls":{},"ports":{"app":42001,"db":42003},"status":"creating"},
+          "rust-a":{"slug":"rust-a","branch":"preview/rust-a","driver":"docker-compose",
+          "createdAt":"2026-12-07T08:00:02.000Z","updatedAt":"2026-12-07T08:00:03.000Z",
+          "urls":{},"ports":{},"status":"stopped"}}}"#,
+    )
+    .unwrap();
+    let mut state = store.load().unwrap();
+    assert_eq!(state.version(), 1);
+    assert_eq!(
+        state.environments.keys().collect::<Vec<_>>(),
+        ["rust-z", "rust-a"]
+    );
+    assert_eq!(
+        store.allocate_ports(port(42_000)..=port(42_004)).unwrap(),
+        Ports {
+            api: Some(port(42_000)),
+            app: Some(port(42_002)),
+            db: Some(port(42_004))
+        }
+    );
+
+    state.environments["rust-z"].status = Status::Running;
+    store.add(state.environments["rust-z"].clone()).unwrap();
+    assert_eq!(Store::new(&fixture.0).load().unwrap(), state);
+    store.save(&State::default()).unwrap();
+    assert!(Store::new(&fixture.0).list().unwrap().is_empty());
 }
 
 #[test]

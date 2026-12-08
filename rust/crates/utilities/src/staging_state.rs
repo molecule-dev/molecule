@@ -66,6 +66,12 @@ pub struct State {
     pub environments: IndexMap<String, Environment>,
 }
 
+impl State {
+    pub fn version(&self) -> u8 {
+        self.version
+    }
+}
+
 impl Default for State {
     fn default() -> Self {
         Self {
@@ -175,10 +181,8 @@ impl Store {
     pub fn remove(&self, slug: &str) -> Result<(), StateError> {
         let _lock = self.lock()?;
         let mut state = self.load()?;
-        if state.environments.shift_remove(slug).is_some() {
-            self.write(&state)?;
-        }
-        Ok(())
+        state.environments.shift_remove(slug);
+        self.write(&state)
     }
 
     pub fn get(&self, slug: &str) -> Result<Option<Environment>, StateError> {

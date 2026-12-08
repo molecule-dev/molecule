@@ -2545,16 +2545,33 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "request_analytics_is_bounded_safe_and_independent_of_response",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+        },
+        {
+          "case": "analytics_core_localizes_absence_and_delegates_to_the_current_application_provider",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/analytics_core_contract.rs"
+        },
+        {
+          "case": "bond_failures_are_silent_when_unbound_and_throttled_per_safe_class",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/analytics_core_contract.rs"
+        },
+        {
+          "case": "reporting_failure_in_a_sync_context_is_a_nonblocking_no_op",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/analytics_core_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/analytics.rs"
+        "rust/crates/molecule-api/src/analytics.rs",
+        "rust/crates/molecule-api/src/analytics/client.rs",
+        "rust/crates/molecule-api/src/analytics/failures.rs"
       ]
     },
     "@molecule/api-analytics-axiom": {
@@ -14453,7 +14470,7 @@
       "source": "packages/api/utilities/staging-state",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "staging_state_roundtrips_typescript_shape_and_refuses_corrupt_updates",
@@ -14462,6 +14479,11 @@
         },
         {
           "case": "staging_reservations_allocate_unique_ports_under_contention",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/staging_state_contract.rs"
+        },
+        {
+          "case": "staging_state_reopens_upserts_and_persists_typescript_inventory",
           "mode": "contract",
           "path": "rust/crates/utilities/tests/staging_state_contract.rs"
         }
