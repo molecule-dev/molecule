@@ -8180,8 +8180,13 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "streaming_core_delegates_bytes_files_and_options_and_localizes_missing_provider",
+          "mode": "contract",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        },
         {
           "case": "media_provider_rejects_input_and_output_outside_configured_scope",
           "mode": "contract",

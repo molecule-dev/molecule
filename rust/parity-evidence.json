@@ -6087,6 +6087,11 @@
   "@molecule/api-media-streaming": {
     "checks": [
       {
+        "case": "streaming_core_delegates_bytes_files_and_options_and_localizes_missing_provider",
+        "mode": "contract",
+        "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+      },
+      {
         "case": "media_provider_rejects_input_and_output_outside_configured_scope",
         "mode": "contract",
         "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
@@ -6101,7 +6106,7 @@
     "implementation": [
       "rust/crates/media-streaming/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-media-streaming-hls": {
     "checks": [

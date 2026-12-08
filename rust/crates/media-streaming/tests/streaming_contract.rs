@@ -5,18 +5,157 @@ use std::{
     sync::Arc,
 };
 
-use molecule_api::bond::Registry;
+use async_trait::async_trait;
+use molecule_api::{
+    bond::{Configure, Registry},
+    i18n::{I18N, TranslateOptions, Translator, Values},
+};
 use molecule_api_media_streaming::{
-    LocalMedia, MediaError, MediaInput, StreamOptions, StreamProtocol, StreamSegment,
-    TranscodeProfile, TranscodeVariant, create_stream, generate_manifest, get_provider,
-    get_segment, has_provider,
+    LocalMedia, MEDIA_STREAMING, MediaError, MediaInput, StreamManifest, StreamOptions,
+    StreamProtocol, StreamSegment, StreamingConfig, StreamingProvider, TranscodeProfile,
+    TranscodeResult, TranscodeVariant, create_stream, expect_provider, generate_manifest,
+    get_provider, get_segment, has_provider,
     hls::{
         HlsConfig, HlsProvider, PlaylistOptions, PlaylistType, master_playlist, media_playlist,
         resolve_within_base, safe_component,
     },
-    set_provider, transcode,
+    register_provider, set_provider, transcode,
 };
+use serde_json::json;
 use uuid::Uuid;
+
+struct Translations;
+
+impl Translator for Translations {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
+
+struct TestStreaming;
+
+#[async_trait]
+impl StreamingProvider for TestStreaming {
+    async fn create_stream(
+        &self,
+        input: MediaInput<'_>,
+        options: StreamOptions,
+    ) -> Result<StreamManifest, MediaError> {
+        assert!(matches!(input, MediaInput::Bytes(b"rust-media")));
+        assert_eq!(options.protocol, Some(StreamProtocol::Dash));
+        assert_eq!(options.segment_duration, Some(3.0));
+        assert_eq!(options.output_path, Some(PathBuf::from("rust-dir")));
+        Ok(StreamManifest {
+            id: "rust-media".into(),
+            protocol: StreamProtocol::Dash,
+            manifest_uri: "/rust-media/index.mpd".into(),
+            duration: 3.0,
+            segments: vec![StreamSegment {
+                index: 0,
+                duration: 3.0,
+                uri: "/rust-media/segment.m4s".into(),
+            }],
+        })
+    }
+
+    async fn transcode(
+        &self,
+        input: MediaInput<'_>,
+        profiles: &[TranscodeProfile],
+    ) -> Result<TranscodeResult, MediaError> {
+        assert!(matches!(input, MediaInput::File(_)));
+        assert_eq!(profiles, &[profile("rust-small", 64, 48)]);
+        Err(MediaError::Timeout)
+    }
+
+    fn generate_manifest(
+        &self,
+        segments: &[StreamSegment],
+        options: StreamOptions,
+    ) -> Result<String, MediaError> {
+        assert_eq!(options, StreamOptions::default());
+        assert_eq!(segments[0].uri, "/rust-media/segment.m4s");
+        Ok("rust-generated-manifest".into())
+    }
+
+    async fn get_segment(&self, stream_id: &str, index: usize) -> Result<Vec<u8>, MediaError> {
+        assert_eq!((stream_id, index), ("rust-media", 0));
+        Ok(b"rust-segment".to_vec())
+    }
+}
+
+#[tokio::test]
+async fn streaming_core_delegates_bytes_files_and_options_and_localizes_missing_provider() {
+    let registry = Registry::default();
+    expect_provider(&registry);
+    assert!(registry.validate_bonds().is_err());
+    assert_eq!(
+        get_provider(&registry).err().unwrap().to_string(),
+        "Media streaming provider not configured. Bond one first using bond('media-streaming', provider)."
+    );
+    registry.bond(I18N, Arc::new(Translations));
+    assert_eq!(
+        get_segment(&registry, "rust-media", 0)
+            .await
+            .unwrap_err()
+            .to_string(),
+        "rust-mediaStreaming.error.noProvider"
+    );
+    let provider: Arc<dyn StreamingProvider> = Arc::new(TestStreaming);
+    registry.bond(MEDIA_STREAMING, provider.clone());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(has_provider(&registry));
+    assert!(Arc::ptr_eq(&get_provider(&registry).unwrap(), &provider));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(register_provider(&registry, Arc::new(TestStreaming)).is_err());
+    assert!(!has_provider(&Registry::default()));
+
+    let options = serde_json::from_value(
+        json!({"protocol":"dash","segmentDuration":3.0,"outputPath":"rust-dir"}),
+    )
+    .unwrap();
+    let manifest = create_stream(&registry, MediaInput::Bytes(b"rust-media"), options)
+        .await
+        .unwrap();
+    assert_eq!(
+        serde_json::to_value(&manifest).unwrap(),
+        json!({
+            "id":"rust-media","protocol":"dash","manifestUri":"/rust-media/index.mpd","duration":3.0,
+            "segments":[{"index":0,"duration":3.0,"uri":"/rust-media/segment.m4s"}]
+        })
+    );
+    assert_eq!(
+        generate_manifest(&registry, &manifest.segments, StreamOptions::default()).unwrap(),
+        "rust-generated-manifest"
+    );
+    assert_eq!(
+        get_segment(&registry, "rust-media", 0).await.unwrap(),
+        b"rust-segment"
+    );
+
+    let temp = TempRoot::new();
+    let input = temp.0.join("rust-source");
+    fs::write(&input, b"rust-media").unwrap();
+    let input = LocalMedia::open(&temp.0, &input).await.unwrap();
+    assert_eq!(
+        transcode(
+            &registry,
+            MediaInput::File(&input),
+            &[profile("rust-small", 64, 48)]
+        )
+        .await,
+        Err(MediaError::Timeout)
+    );
+    let config = json!({"segmentDuration":3.0,"protocol":"hls","outputBasePath":"rust-dir"});
+    assert_eq!(
+        serde_json::to_value(serde_json::from_value::<StreamingConfig>(config.clone()).unwrap())
+            .unwrap(),
+        config
+    );
+}
 
 #[test]
 fn hls_playlists_match_wire_text_and_reject_invalid_atoms() {

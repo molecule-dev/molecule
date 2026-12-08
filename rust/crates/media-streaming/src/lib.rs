@@ -9,10 +9,13 @@ use std::{
 };
 
 use async_trait::async_trait;
-use molecule_api::bond::{Category, Registry};
+use molecule_api::bond::{AlreadyBonded, Category, Registry};
+use molecule_api::i18n::{I18N, TranslateOptions, translate};
 use serde::{Deserialize, Serialize};
 
 pub const MEDIA_STREAMING: Category<dyn StreamingProvider> = Category::new("media-streaming");
+
+const MISSING_PROVIDER_MESSAGE: &str = "Media streaming provider not configured. Bond one first using bond('media-streaming', provider).";
 
 pub enum MediaInput<'a> {
     Bytes(&'a [u8]),
@@ -129,9 +132,10 @@ pub struct StreamingConfig {
     pub output_base_path: Option<PathBuf>,
 }
 
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum MediaError {
     MissingProvider,
+    LocalizedMissingProvider(String),
     InvalidInput,
     InvalidOutput,
     InvalidProfile,
@@ -148,7 +152,8 @@ pub enum MediaError {
 impl fmt::Display for MediaError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         output.write_str(match self {
-            Self::MissingProvider => "Media streaming provider not configured",
+            Self::MissingProvider => MISSING_PROVIDER_MESSAGE,
+            Self::LocalizedMissingProvider(message) => message,
             Self::InvalidInput => {
                 "Input must be a local file in the configured input directory or media bytes"
             }
@@ -188,14 +193,40 @@ pub trait StreamingProvider: Send + Sync {
     async fn get_segment(&self, stream_id: &str, index: usize) -> Result<Vec<u8>, MediaError>;
 }
 
+/// Require streaming to be configured when the application validates its bonds.
+pub fn expect_provider(registry: &Registry) {
+    registry.expect_bond(MEDIA_STREAMING);
+}
+
+/// Explicitly replace the active provider.
 pub fn set_provider(registry: &Registry, provider: Arc<dyn StreamingProvider>) {
     registry.bond(MEDIA_STREAMING, provider);
 }
 
+/// Register a streaming provider while respecting strict startup configuration.
+pub fn register_provider(
+    registry: &Registry,
+    provider: Arc<dyn StreamingProvider>,
+) -> Result<(), AlreadyBonded> {
+    registry.register(MEDIA_STREAMING, provider).map(|_| ())
+}
+
 pub fn get_provider(registry: &Registry) -> Result<Arc<dyn StreamingProvider>, MediaError> {
-    registry
-        .require(MEDIA_STREAMING)
-        .map_err(|_| MediaError::MissingProvider)
+    registry.require(MEDIA_STREAMING).map_err(|_| {
+        if registry.is_bonded(I18N) {
+            MediaError::LocalizedMissingProvider(translate(
+                registry,
+                "mediaStreaming.error.noProvider",
+                None,
+                TranslateOptions {
+                    default_value: Some(MISSING_PROVIDER_MESSAGE),
+                    ..TranslateOptions::default()
+                },
+            ))
+        } else {
+            MediaError::MissingProvider
+        }
+    })
 }
 
 pub fn has_provider(registry: &Registry) -> bool {

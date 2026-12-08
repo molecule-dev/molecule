@@ -12,5 +12,8 @@ serde.workspace = true
 tokio = { workspace = true, features = ["fs", "process"] }
 uuid.workspace = true
 
+[dev-dependencies]
+serde_json.workspace = true
+
 [lints]
 workspace = true

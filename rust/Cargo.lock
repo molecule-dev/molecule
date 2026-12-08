@@ -6061,6 +6061,7 @@ dependencies = [
  "async-trait",
  "molecule-api",
  "serde",
+ "serde_json",
  "tokio",
  "uuid",
 ]
