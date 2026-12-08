@@ -8,5 +8,7 @@ export const mn: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} устгах боломжгүй.',
   'resource.error.notFound': 'Олдсонгүй.',
   'resource.error.badRequest': 'Буруу хүсэлт.',
+  'resource.error.invalidPageParent': 'Викигийн дээд түвшний хуудас хүчингүй байна',
+  'resource.error.pageSlugConflict': 'Энэ URL танигчийг нэг хуудас аль хэдийн ашиглаж байна',
   'resource.error.unauthorized': 'Зөвшөөрөлгүй.',
 }

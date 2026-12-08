@@ -8,5 +8,7 @@ export const th: ResourceTranslations = {
   'resource.error.unableToDelete': 'ไม่สามารถลบ {{name}} ได้',
   'resource.error.notFound': 'ไม่พบ',
   'resource.error.badRequest': 'คำขอไม่ถูกต้อง',
+  'resource.error.invalidPageParent': 'หน้าหลักของหน้านี้ในวิกิไม่ถูกต้อง',
+  'resource.error.pageSlugConflict': 'มีหน้าอื่นใช้ตัวระบุ URL นี้อยู่แล้ว',
   'resource.error.unauthorized': 'ไม่ได้รับอนุญาต',
 }

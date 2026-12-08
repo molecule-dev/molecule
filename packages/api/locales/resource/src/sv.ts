@@ -8,5 +8,7 @@ export const sv: ResourceTranslations = {
   'resource.error.unableToDelete': 'Kan inte ta bort {{name}}.',
   'resource.error.notFound': 'Hittades inte.',
   'resource.error.badRequest': 'Ogiltig begäran.',
+  'resource.error.invalidPageParent': 'Ogiltig överordnad wikisida',
+  'resource.error.pageSlugConflict': 'En sida använder redan denna URL-identifierare',
   'resource.error.unauthorized': 'Obehörig.',
 }

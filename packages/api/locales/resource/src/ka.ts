@@ -8,5 +8,7 @@ export const ka: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} tsashla ver mokherkhda.',
   'resource.error.notFound': 'Ver moidzebna.',
   'resource.error.badRequest': 'Tsudi motkhovna.',
+  'resource.error.invalidPageParent': 'ვიკის მშობელი გვერდი არასწორია',
+  'resource.error.pageSlugConflict': 'ეს URL იდენტიფიკატორი უკვე გამოიყენება ერთ-ერთ გვერდზე',
   'resource.error.unauthorized': 'Araautorisebuli.',
 }

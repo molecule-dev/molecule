@@ -8,5 +8,7 @@ export const he: ResourceTranslations = {
   'resource.error.unableToDelete': 'לא ניתן למחוק את {{name}}.',
   'resource.error.notFound': 'לא נמצא.',
   'resource.error.badRequest': 'בקשה שגויה.',
+  'resource.error.invalidPageParent': 'דף האב בוויקי אינו תקין',
+  'resource.error.pageSlugConflict': 'דף כבר משתמש במזהה כתובת זה',
   'resource.error.unauthorized': 'לא מורשה.',
 }

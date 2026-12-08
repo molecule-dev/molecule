@@ -8,5 +8,7 @@ export const ky: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} өчүрүү мүмкүн эмес.',
   'resource.error.notFound': 'Табылган жок.',
   'resource.error.badRequest': 'Жаман суроо.',
+  'resource.error.invalidPageParent': 'Викинин жогорку барагы жараксыз',
+  'resource.error.pageSlugConflict': 'Бир барак бул URL идентификаторун колдонуп жатат',
   'resource.error.unauthorized': 'Уруксатсыз.',
 }
