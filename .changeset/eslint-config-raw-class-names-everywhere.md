@@ -13,3 +13,4 @@ The fix and the call it names read a colour the app defines once the app declare
 A template with holes and a list joined from an array are rewritten as the parts they join (`[cm.flex(), size].join(' ')`), and a list joined from an array is now reported where a class attribute takes it, which it never was.
 A getter is written only where nothing reads the value as the module loads; elsewhere the value stays what it was and the report names the calls.
 An argument of a call on the class map is a value, under a condition as without one (`cm.when({ on: 'hover' }).bgColor('border-secondary')`), so a colour whose name is also a class stays in quotes.
+A constant a module declares for its own use (`const focusRing = 'focus:ring-2'`) becomes a function that reads the class map (`const focusRing = () => getClassMap().when({ on: 'focus' }).ring(2)`) and each read of it in the module a call; a list of such class lists holds a function an element at a time.

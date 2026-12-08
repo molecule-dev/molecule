@@ -92,7 +92,10 @@
  *   literal becomes a getter (`{ get error() { return getClassMap().bgColor('error') } }`), which
  *   runs when the value is first read, where nothing reads it sooner: the literal is what a
  *   module-level declaration or a class field holds, and no code at the top of the module reads
- *   what the declaration holds. Anything else there is named and left.
+ *   what the declaration holds. A constant the module declares for its own use becomes a function
+ *   (`const focusRing = () => getClassMap().outline()`), and each read of it in the module a call
+ *   (`focusRing()`); a list of such strings holds a function an element at a time, where it is read
+ *   an element at a time. Anything else there is named and left.
  *
  * An argument of a composer (`cm.cn(cm.card, 'gap-4 p-4')`) becomes the calls as separate
  * arguments; any other string becomes one call, or the arguments of the class map's own composer
@@ -675,6 +678,10 @@ export const noRawClassNames = {
         'CSS class "{{text}}" is written as text in a value the module builds as it loads, before the app has a class map, so no call can stand there. Write {{calls}} instead, inside the function that uses the value. Only ClassMap bond packages may contain class names (molecule AGENTS.md Rule 5).',
       tailwindConstant:
         'Tailwind class "{{text}}" is written as text in a value the module builds as it loads, before the app has a class map, so no call can stand there. Write {{calls}} instead, inside the function that uses the value. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
+      rawDeferred:
+        'CSS class "{{text}}" is written as text in a value the module builds as it loads, before the app has a class map. Write {{calls}} instead: a function, called where the value is used. Only ClassMap bond packages may contain class names (molecule AGENTS.md Rule 5).',
+      tailwindDeferred:
+        'Tailwind class "{{text}}" is written as text in a value the module builds as it loads, before the app has a class map. Write {{calls}} instead: a function, called where the value is used. Class names belong only in the Tailwind bond packages (molecule AGENTS.md Rule 5).',
       tailwindPartly:
         'Tailwind class "{{text}}" is written as text, and the class map has no call that returns it: add one to UIClassMap in @molecule/app-ui and the ClassMap bonds. The other classes of its string are {{calls}}.',
       built:
@@ -794,10 +801,14 @@ export const noRawClassNames = {
         })
       }
       // A value the module builds as it loads has no class map to call: the calls are named for
-      // the function the value belongs in.
+      // the function the value belongs in, or the fix makes the value a function of its own.
       context.report({
         node,
-        messageId: read.loadTime ? `${kind}Constant` : `${kind}Calls`,
+        messageId: read.deferred
+          ? `${kind}Deferred`
+          : read.loadTime
+            ? `${kind}Constant`
+            : `${kind}Calls`,
         data: { text: shown, calls: read.shown },
         fix: read.fix ?? null,
       })
@@ -877,6 +888,10 @@ export const noRawClassNames = {
       // its map.
       const lazy = target && access === null ? getterFor(target) : null
       if (lazy) access = lazy.access
+      // A constant the module declares for its own use can return the calls from a function, which
+      // runs where the value was used; so can each element of a list of such strings.
+      const deferred = target && access === null ? deferredFor(target) : null
+      if (deferred) access = deferred.access
       // Whitespace that joins the string to a value beside it is not the class map's to write: it
       // stays, as text of its own, so the two are joined as they were. Named too, where the string
       // is only named: read as what to write in the string's place, the calls alone would drop it.
@@ -895,11 +910,16 @@ export const noRawClassNames = {
       // text is named on its own; for the rest, the calls alone are named.
       const reach = access?.text ?? 'cm.'
       const list = replacementFor(target, reach, parts, joined, merges)
+      const inPlace = replacementFor(target, reach, parts, null, merges)
       const shown = unread.length
         ? calls.map((part) => `${reach}${part.call}`).join(', ')
         : lazy
-          ? `get ${lazy.name}() { return ${replacementFor(target, reach, parts, null, merges)} }`
-          : list
+          ? `get ${lazy.name}() { return ${inPlace} }`
+          : deferred
+            ? deferred.list
+              ? `() => ${inPlace}`
+              : `const ${deferred.name} = () => ${inPlace}`
+            : list
       // A bare word (`'transition'`, `'hidden'`) is spelled the same as values of other kinds. Where
       // only a name says the string is a class list, writing the call could change what the value
       // is for: it is named, and left.
@@ -910,11 +930,12 @@ export const noRawClassNames = {
         !access.outOfScope &&
         !(named && bare) &&
         parts.every((part) => part.call || quoted(part.text)) &&
-        (unread.length ? separate || joined || lazy : true)
+        (unread.length ? separate || joined || lazy || !!deferred : true)
       return {
         shown,
         unread,
         joined: !!joined,
+        deferred,
         // The value is built as the module loads, before the app has a class map.
         loadTime: access === null && (target !== null || node.type === 'TemplateElement'),
         fix: !written
@@ -924,9 +945,13 @@ export const noRawClassNames = {
               const edits = [
                 lazy
                   ? fixer.replaceText(lazy.property, `get ${lazy.name}() { return ${expression} }`)
-                  : // A JSX attribute's string becomes an expression, which stands in braces.
-                    fixer.replaceText(target.node, target.jsx ? `{${expression}}` : expression),
+                  : deferred
+                    ? fixer.replaceText(target.node, `() => ${expression}`)
+                    : // A JSX attribute's string becomes an expression, which stands in braces.
+                      fixer.replaceText(target.node, target.jsx ? `{${expression}}` : expression),
               ]
+              // Where the value was read, the function is called.
+              if (deferred) edits.push(...deferred.edits(fixer))
               if (access.declaration)
                 edits.push(
                   fixer.insertTextBeforeRange(access.declaration.range, access.declaration.text),
@@ -978,6 +1003,127 @@ export const noRawClassNames = {
       }
     }
 
+    /** An account a scope gives of a reference: a function under the plain-JavaScript parser, a value under the TypeScript one. */
+    const account = (reference, key) =>
+      typeof reference[key] === 'function' ? reference[key]() : reference[key]
+
+    /** Where a read of a value cannot become a call without changing what it does (`typeof X`, `...X`). */
+    const NOT_A_CALL = new Set([
+      'UnaryExpression',
+      'UpdateExpression',
+      'SpreadElement',
+      'TaggedTemplateExpression',
+      'TSTypeQuery',
+      'ExportDefaultDeclaration',
+      'ExportSpecifier',
+    ])
+
+    /** A file that is a template with a script in it, whose template reads what the script declares. */
+    const TEMPLATE_FILE = /\.(vue|svelte|astro)$/
+
+    /**
+     * The constant at the top of a module that a string is, or the list of strings it is an element
+     * of, for its value to become a function: the calls are returned when the function is called,
+     * where the value was used, after the app has bonded its map.
+     *
+     * Only where nothing depends on the value being a string as the module loads: the constant is
+     * declared for the module alone (not exported, with no type written for it, in a file that is
+     * one script and not a template), and every read of it in the module is inside a function. A
+     * list is read an element at a time (`HEIGHTS[i]`), so every element becomes a function, and
+     * each must be a class list the map has a call for every class of.
+     *
+     * @param {{ node: import('estree').Node, jsx: boolean }} target - The string literal, or a
+     *   template with no hole.
+     * @returns {{ name: string, list: boolean, access: { text: string, addImport: boolean }, edits: (fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[] } | null}
+     *   The constant's name, whether it is a list, how the class map is reached, and the edits that
+     *   call the function where the value was read; or `null`.
+     */
+    function deferredFor(target) {
+      const node = target.node
+      // What a template reads of the script beside it (`:class="tone"` in a `.vue` or `.svelte`
+      // file) is outside the script's scopes, so its reads cannot be written.
+      if (TEMPLATE_FILE.test(context.filename ?? context.physicalFilename ?? '')) return null
+      const list = node.parent.type === 'ArrayExpression' ? node.parent : null
+      const holder = (list ?? node).parent
+      if (holder.type !== 'VariableDeclarator' || holder.init !== (list ?? node)) return null
+      // A constant at the top of the module that no other module reads.
+      const declaration = holder.parent
+      if (
+        declaration.type !== 'VariableDeclaration' ||
+        declaration.kind !== 'const' ||
+        declaration.parent.type !== 'Program'
+      )
+        return null
+      if (holder.id.type !== 'Identifier' || holder.id.typeAnnotation) return null
+      const name = holder.id.name
+      // An element made a function by an earlier pass already is one.
+      const isThunk = (element) => element?.type === 'ArrowFunctionExpression'
+      if (
+        list &&
+        !list.elements.every(
+          (element) =>
+            isThunk(element) ||
+            (element?.type === 'Literal' &&
+              typeof element.value === 'string' &&
+              element.value
+                .trim()
+                .split(/\s+/)
+                .every((token) => classCallSource(token))),
+        )
+      )
+        return null
+      let scope
+      try {
+        scope = sourceCode.getScope(holder)
+      } catch (_error) {
+        return null
+      }
+      const variable = scope.set.get(name)
+      if (!variable) return null
+      const edits = []
+      for (const reference of variable.references) {
+        const identifier = reference.identifier
+        if (identifier === holder.id || account(reference, 'isWrite')) continue
+        // A type that names the constant (`typeof HEIGHTS`) would change with its value.
+        if (account(reference, 'isTypeReference')) return null
+        const read = identifier.parent
+        if (!enclosingFunction(identifier)) return null
+        if (list) {
+          if (read.type !== 'MemberExpression' || read.object !== identifier || !read.computed)
+            return null
+          // A read a pass before already calls.
+          if (read.parent?.type === 'CallExpression' && read.parent.callee === read) continue
+          edits.push((fixer) => fixer.insertTextAfterRange(read.range, '()'))
+          continue
+        }
+        // A shorthand property names the constant and its value: `{ tone }` becomes `{ tone: tone() }`.
+        if (read.type === 'Property' && read.value === identifier && read.shorthand) {
+          edits.push((fixer) => fixer.replaceText(identifier, `${name}: ${name}()`))
+          continue
+        }
+        const callee =
+          read.callee === identifier && ['CallExpression', 'NewExpression'].includes(read.type)
+        const member = read.type === 'MemberExpression' && read.object === identifier
+        const assigned =
+          (read.type === 'AssignmentExpression' && read.left === identifier) ||
+          (read.type === 'AssignmentPattern' && read.left === identifier)
+        if (NOT_A_CALL.has(read.type) || callee || member || assigned) return null
+        edits.push((fixer) => fixer.replaceText(identifier, `${name}()`))
+      }
+      return {
+        name,
+        list: list !== null,
+        access: { text: 'getClassMap().', addImport: !bindingOf(scope, 'getClassMap') },
+        // The reads are written once: by the report of a list's first element, whichever pass
+        // rewrites it (an element made a function by an earlier pass is one already).
+        edits: (fixer) =>
+          list &&
+          list.elements.slice(0, list.elements.indexOf(node)).some((element) => !isThunk(element))
+            ? []
+            : edits.map((edit) => edit(fixer)),
+      }
+    }
+
     /**
      * Whether the values of an object literal are first read after the app has bonded its map, so
      * that a property of it can be a getter. The literal, or the list or object it is nested in, is
@@ -991,11 +1137,13 @@ export const noRawClassNames = {
      */
     function readLaterThanBoot(object) {
       // The outermost list or object the literal is nested in: through the property that holds an
-      // inner one, and through a list.
+      // inner one, through a list, and through what a declaration wraps its value in (`[…] as
+      // const`, `{…} satisfies Tones`).
       let whole = object
       for (let p = whole.parent; p; p = whole.parent) {
         if (p.type === 'Property' && p.value === whole) whole = p.parent
         else if (p.type === 'ArrayExpression') whole = p
+        else if (WRAPPERS.has(p.type) && p.expression === whole) whole = p
         else break
       }
       const holder = whole.parent
@@ -1015,10 +1163,6 @@ export const noRawClassNames = {
       // A read of what the declaration holds at the top of the module runs as the module loads. One
       // inside a function runs when the function is called, after the app has started. The
       // declaration itself is no read, nor is a type's mention, nor handing the map out as default.
-      // An account of a reference is a function under the plain-JavaScript parser, a value under
-      // the TypeScript one.
-      const account = (reference, key) =>
-        typeof reference[key] === 'function' ? reference[key]() : reference[key]
       return (
         !!variable &&
         variable.references.every(

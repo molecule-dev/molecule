@@ -62,6 +62,11 @@ const constant = (text: string, named: string) => ({
   messageId: 'tailwindConstant',
   data: { text, calls: named },
 })
+/** A report of a class in a constant the module declares for its own use, which the fix makes a function. */
+const deferred = (text: string, named: string) => ({
+  messageId: 'tailwindDeferred',
+  data: { text, calls: named },
+})
 /**
  * The reading of a workspace whose composer merges, for the lists given: its merger drops the
  * earlier class of each, as `tailwind-merge` drops `pt-6` before `p-4`.
@@ -119,6 +124,11 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
     {
       name: 'an argument of a call under a condition is a value: a colour whose name is a class of its own stays in quotes',
       code: "const tone = {\n  get className() {\n    return getClassMap().cn(getClassMap().bgColor('rounded-xl'), getClassMap().when({ on: 'hover' }).bgColor('rounded-xl'), getClassMap().when({ on: 'hover' }).when({ dark: true }).bgColor('rounded-xl'))\n  },\n}",
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant made a function, and the calls where it was read, report nothing more',
+      code: "import { getClassMap } from '@molecule/app-ui'\nconst TONE = () => getClassMap().bgColor('error')\nconst HEIGHTS = [() => getClassMap().gap(4)]\nfunction badge(i) {\n  const { TONE: tone } = { TONE: TONE() }\n  return <div className={tone ?? HEIGHTS[i]()} />\n}",
       options: tailwindMode,
     },
   ],
@@ -550,15 +560,22 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'at the top of a module no call is written: getClassMap() would run before a map is bonded',
+      name: 'a bare word at the top of a module that only a name vouches for is named, as the function it could be, and never written',
       code: "const iconClass = 'flex'",
-      errors: [constant('flex', 'cm.flex()')],
+      errors: [deferred('flex', 'const iconClass = () => getClassMap().flex()')],
       options: tailwindMode,
     },
     {
-      name: 'that `getClassMap` is imported already changes nothing: the call would run as the module loads, before the app has a map',
+      name: 'that `getClassMap` is imported already changes nothing: a call as the module loads would run before the app has a map',
       code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return null\n}\n\nconst KEY_BASE = 'flex gap-4'",
-      errors: [constant('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return null\n}\n\nconst KEY_BASE = () => getClassMap().cn(getClassMap().flex(), getClassMap().gap(4))",
+      errors: [
+        deferred(
+          'flex gap-4',
+          'const KEY_BASE = () => getClassMap().cn(getClassMap().flex(), getClassMap().gap(4))',
+        ),
+      ],
       options: tailwindMode,
     },
     {
@@ -606,9 +623,16 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
-      name: 'a value at the top of a module that is no property of an object literal has nothing to be read later through: it is named and left',
+      name: 'a value at the top of a module that is no property of an object literal is a function the module calls where it was read',
       code: "const TILE_EMPTY = 'flex gap-4'",
-      errors: [constant('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TILE_EMPTY = () => getClassMap().cn(getClassMap().flex(), getClassMap().gap(4))",
+      errors: [
+        deferred(
+          'flex gap-4',
+          'const TILE_EMPTY = () => getClassMap().cn(getClassMap().flex(), getClassMap().gap(4))',
+        ),
+      ],
       options: tailwindMode,
     },
     {
@@ -831,6 +855,65 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
+      name: 'a constant the module declares for its own use becomes a function, called wherever it was read',
+      code: "const TONE = 'bg-error'\nfunction badge(tone) {\n  return <div className={TONE} title={tone ?? TONE} data-tone={['x', TONE]} />\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONE = () => getClassMap().bgColor('error')\nfunction badge(tone) {\n  return <div className={TONE()} title={tone ?? TONE()} data-tone={['x', TONE()]} />\n}",
+      errors: [deferred('bg-error', "const TONE = () => getClassMap().bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant of several classes returns them through the composer',
+      code: "const CARD = 'bg-error gap-4'\nfunction card() {\n  return CARD\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst CARD = () => getClassMap().cn(getClassMap().bgColor('error'), getClassMap().gap(4))\nfunction card() {\n  return CARD()\n}",
+      errors: [
+        deferred(
+          'bg-error gap-4',
+          "const CARD = () => getClassMap().cn(getClassMap().bgColor('error'), getClassMap().gap(4))",
+        ),
+      ],
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant read as a shorthand property names both the property and the call',
+      code: "const TONE = 'bg-error'\nfunction badge() {\n  return { TONE, other: TONE, [TONE]: 1 }\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONE = () => getClassMap().bgColor('error')\nfunction badge() {\n  return { TONE: TONE(), other: TONE(), [TONE()]: 1 }\n}",
+      errors: [deferred('bg-error', "const TONE = () => getClassMap().bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: "a constant another module may read is another module's string: it is named and left",
+      code: "export const TONE = 'bg-error'\nfunction badge() {\n  return TONE\n}",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant the module reads as it loads has no later moment to be a function in: it is named and left',
+      code: "const TONE = 'bg-error'\nconst TONES = [TONE]\nfunction badge() {\n  return TONES\n}",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant read in a way a call would change is named and left',
+      code: "const TONE = 'bg-error'\nfunction badge() {\n  return TONE.length\n}",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list the module reads as a whole is named and left',
+      code: "const SIZES = ['gap-4', 'bg-error']\nfunction bars() {\n  return SIZES.map((size) => size)\n}",
+      errors: [constant('gap-4', 'cm.gap(4)'), constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list with an element that is no class list is named and left: the elements are read alike',
+      code: "const SIZES = ['gap-4', 'label']\nfunction bars(i) {\n  return SIZES[i]\n}",
+      errors: [constant('gap-4', 'cm.gap(4)')],
+      options: tailwindMode,
+    },
+    {
       name: 'a static class attribute inside an inline template is markup: reported, never rewritten',
       code: 'const template = \'<div class="flex"></div>\'',
       errors: [noCall('flex')],
@@ -871,9 +954,21 @@ typescriptTester.run('no-raw-class-names (the calls, in TypeScript)', noRawClass
   ],
   invalid: [
     {
-      name: 'a class at the top of a module inside an array has nothing to be read later through: it is named and left',
-      code: "const SIZES = ['p-4', 'flex']",
+      name: 'a list at the top of a module that the module itself reads as it loads has nothing to be read later through: it is named and left',
+      code: "const SIZES = ['p-4', 'flex']\nconst FIRST = SIZES[0]",
       errors: [constant('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant a type names stays a string: it is named and left',
+      code: "const TONE = 'bg-error'\nfunction badge() {\n  type Name = typeof TONE\n  return TONE\n}",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a constant with a type written for it is named and left',
+      code: "const TONE: string = 'bg-error'\nfunction badge() {\n  return TONE\n}",
+      errors: [constant('bg-error', "cm.bgColor('error')")],
       options: tailwindMode,
     },
     {
@@ -1141,5 +1236,69 @@ describe('a tone map at the top of a module', () => {
     expect(read).toBe('bg-error')
     // Each read asks the class map once.
     expect(second.asked()).toBe(1)
+  })
+})
+
+describe('a constant or a list at the top of a module', () => {
+  /** What the fix writes of code parsed as TypeScript, in as many passes as it takes. */
+  function fixedAsTypeScript(code: string): string {
+    const linter = new Linter()
+    return linter.verifyAndFix(code, {
+      plugins: { standin: { rules: { raw: noRawClassNames } } },
+      languageOptions: { ...languageOptions, parser: tseslint.parser },
+      settings,
+      rules: { 'standin/raw': ['error', { classes: 'tailwind' }] },
+    }).output
+  }
+
+  /**
+   * Loads a module's code with a class map that counts how often it is asked for, and reads its
+   * constant and its list once the caller asks: as the code writes each read.
+   */
+  function loaded(code: string, calls: boolean): { asked: () => number; read: () => string[] } {
+    let asked = 0
+    const later: { read?: () => string[] } = {}
+    const read = calls ? 'TONE(), HEIGHTS[1](), HEIGHTS[0]()' : 'TONE, HEIGHTS[1], HEIGHTS[0]'
+    const body = code.replace(/^import .*$/m, '').concat(`\nlater.read = () => [${read}]`)
+    new Function('getClassMap', 'later', body)(() => {
+      asked += 1
+      return classMapOf(false)
+    }, later)
+    return { asked: () => asked, read: () => later.read?.() ?? [] }
+  }
+
+  const before =
+    "const TONE = 'bg-error'\nconst HEIGHTS = ['gap-4', 'bg-error']\nfunction bars(i) {\n  return <div className={HEIGHTS[i]} style={{ height: HEIGHTS[0] }} />\n}"
+  // The same, without markup, for a JavaScript loader to run.
+  const plain =
+    "const TONE = 'bg-error'\nconst HEIGHTS = ['gap-4', 'bg-error']\nfunction bars(i) {\n  return [TONE, HEIGHTS[i], HEIGHTS[0]]\n}"
+
+  it('makes the constant a function, and each element of a list of class lists one, called where each was read', () => {
+    const after = fixed(before)
+    expect(fixed(after)).toBe(after)
+    expect(after).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nconst TONE = () => getClassMap().bgColor('error')\nconst HEIGHTS = [() => getClassMap().gap(4), () => getClassMap().bgColor('error')]\nfunction bars(i) {\n  return <div className={HEIGHTS[i]()} style={{ height: HEIGHTS[0]() }} />\n}",
+    )
+  })
+
+  it('asks for the class map when a function is called, never as the module loads, and gives the same values', () => {
+    const first = loaded(plain, false)
+    const second = loaded(fixed(plain), true)
+    expect(second.asked()).toBe(0)
+    const read = second.read()
+    expect(read).toEqual(first.read())
+    expect(read).toEqual(['bg-error', 'bg-error', 'gap-4'])
+    // Each call asks the class map once.
+    expect(second.asked()).toBe(3)
+  })
+
+  it('gives the objects of a list a declaration wraps in `as const` getters', () => {
+    const after = fixedAsTypeScript(
+      "const PRESETS = [{ key: 'a', tone: 'bg-error' }, { key: 'b', tone: 'bg-error' }] as const",
+    )
+    expect(fixedAsTypeScript(after)).toBe(after)
+    expect(after).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nconst PRESETS = [{ key: 'a', get tone() { return getClassMap().bgColor('error') } }, { key: 'b', get tone() { return getClassMap().bgColor('error') } }] as const",
+    )
   })
 })
