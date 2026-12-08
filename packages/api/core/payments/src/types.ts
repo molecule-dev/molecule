@@ -195,6 +195,8 @@ export interface WebhookEvent {
   type: string
   subscription?: {
     customerId?: string
+    /** The provider transaction or subscription identifier carried by the event. */
+    transactionId?: string
     productId?: string
     /**
      * The provider's PRICE identifier for the subscribed plan (e.g. a Stripe

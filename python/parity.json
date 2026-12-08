@@ -8313,7 +8313,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_paypal_payments.py",
@@ -8323,6 +8323,11 @@
         {
           "path": "python/tests/test_paypal_payments.py",
           "case": "approved one-time order capture behind account ownership, idempotent same-order verification, verified webhook transmission and authoritative sale-subscription lookup",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_paypal_payments.py",
+          "case": "Original TypeScript and Python issue equal quantity-aware checkout requests and idempotency headers, reuse access tokens, and return equal subscription, captured order, verified webhook, and rejected webhook responses.",
           "mode": "stub-server"
         }
       ],
