@@ -915,6 +915,142 @@ async def test_vllm_omni_diffusion_edits_and_native_h3_controls(
     assert len(calls) == 5 and key not in str(unavailable.value)
 
 
+@pytest.mark.parametrize("package", ["minimax", "vllm-omni"])
+async def test_native_image_model_providers_match_original_transport(
+    package, image_receiver, run_original_provider
+):
+    url, key, calls = image_receiver
+    if package == "minimax":
+        base = f"{url}/mini/v1"
+        config = {"baseUrl": base, "disablePromptEnhanced": True}
+        adapter = MiniMaxImageGeneration(
+            api_key=key, base_url=base, disable_prompt_enhanced=True
+        )
+        image = {
+            "image": " mm_file://reference-id ",
+            "images": ["https://images.example/input", "data:image/png;base64,cG5n"],
+            "prompt": "Two references",
+            "size": " 640x512 ",
+            "responseFormat": "base64",
+            "n": 2,
+        }
+        cases = [
+            (
+                "generate",
+                {
+                    "prompt": "Still life",
+                    "model": "MiniMax-H3-Image-Highspeed",
+                    "responseFormat": "url",
+                },
+            ),
+            ("edit", image),
+            ("edit", {**image, "mask": "bWFzaw=="}),
+            ("edit", {**image, "images": ["cG5n"] * 16}),
+            ("edit", {**image, "size": "landscape"}),
+            ("generate", {"prompt": "failure", "size": "auto", "quality": "high"}),
+            ("generate", {"prompt": "unavailable"}),
+        ]
+    else:
+        base = f"{url}/omni/v1/"
+        config = {"baseUrl": base}
+        adapter = VllmOmniImageGeneration(api_key=key, base_url=base)
+        cases = [
+            (
+                "generate",
+                {"prompt": "Studio", "size": "1920x1080", "responseFormat": "url"},
+            ),
+            (
+                "generateImage",
+                {
+                    "prompt": "A small desk",
+                    "negativePrompt": "blur",
+                    "width": 1920,
+                    "height": 1080,
+                    "guidanceScale": 1.3,
+                    "steps": 22,
+                    "seed": 0,
+                },
+            ),
+            (
+                "edit",
+                {
+                    "image": "data:image/jpeg;base64,/9j/c2FtcGxl",
+                    "images": ["data:image/png;base64,cG5n"],
+                    "mask": "bWFzaw==",
+                    "prompt": "Blend",
+                    "size": "1600x900",
+                },
+            ),
+            (
+                "imageToImage",
+                {
+                    "image": "aW5wdXQ=",
+                    "prompt": "Refine",
+                    "model": "custom",
+                    "strength": 0.1,
+                    "steps": 2,
+                    "guidanceScale": 1.2,
+                    "outputFormat": "webp",
+                },
+            ),
+            (
+                "generateImage",
+                {
+                    "prompt": "Studio",
+                    "model": MINIMAX_H3_IMAGE_MODEL,
+                    "steps": 6,
+                    "guidanceScale": 1,
+                },
+            ),
+            (
+                "generateImage",
+                {"prompt": "Studio", "model": MINIMAX_H3_IMAGE_MODEL, "steps": 7},
+            ),
+            (
+                "edit",
+                {
+                    "image": "aW5wdXQ=",
+                    "mask": "bWFzaw==",
+                    "prompt": "Masked",
+                    "model": MINIMAX_H3_IMAGE_MODEL,
+                },
+            ),
+            ("generate", {"prompt": "unavailable"}),
+        ]
+    reference = await run_original_provider(
+        f"bonds/ai-image-generation/{package}",
+        """
+        const model = provider.createProvider({...data.config,apiKey:data.key});
+        const results = [];
+        for (const [method, args] of data.cases) {
+          try { results.push(await model[method](args)); }
+          catch (error) { results.push({rejected:true,status:error.code ? error.status : null,code:error.code ?? null}); }
+        }
+        process.stdout.write(JSON.stringify(results));
+        """,
+        {"config": config, "key": key, "cases": cases},
+        fixtures=(os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"),),
+    )
+    expected_wire = calls.copy()
+    calls.clear()
+    actual = []
+    methods = {"generateImage": "generate_image", "imageToImage": "image_to_image"}
+    for method, params in cases:
+        try:
+            actual.append(await getattr(adapter, methods.get(method, method))(params))
+        except (MiniMaxImageError, VllmOmniImageError) as error:
+            assert key not in str(error)
+            actual.append(
+                {
+                    "rejected": True,
+                    "status": error.status if error.code else None,
+                    "code": error.code,
+                }
+            )
+    assert calls == expected_wire
+    assert actual == reference
+
+
 def test_vllm_native_sizes_and_alpha_prompt_match_typescript():
     node = shutil.which("node")
     folder = (

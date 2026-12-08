@@ -2,18 +2,17 @@
 
 import json
 import os
+from base64 import b64encode
 from hashlib import sha256
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.deploy_target import DeployTargets
 
 pytest.importorskip("boto3")
 
 from botocore.exceptions import ClientError
-
 from molecule_api.bonds.s3_deploy_target import (
     DeployTargetError,
     S3DeployTarget,
@@ -212,6 +211,98 @@ async def test_s3_deploy_target_live():
         assert len(keys) == 8 and f"sites/{site}/second/manifest.json" in keys
         await target.remove(site, {"keepReleaseIds": ["second"]})
         assert len(await target._list_keys(f"sites/{site}/")) == 4
+    finally:
+        await target.remove(site)
+        await target.close()
+
+
+async def test_s3_deploy_targets_share_one_live_release_store(run_original_provider):
+    endpoint = os.getenv("MOLECULE_TEST_S3_ENDPOINT")
+    fixture = os.getenv("MOLECULE_TEST_S3_DEPLOY_JS_DIR")
+    if not endpoint or not fixture:
+        pytest.skip("Live S3 and the pinned original S3 SDK fixture are required")
+    bucket = os.environ["MOLECULE_TEST_S3_BUCKET"]
+    credentials = {
+        "accessKeyId": os.environ["MOLECULE_TEST_S3_ACCESS_KEY"],
+        "secretAccessKey": os.environ["MOLECULE_TEST_S3_SECRET_KEY"],
+    }
+    public_url = "https://fixtures.example.test"
+    target = S3DeployTarget(
+        S3DeployTargetConfig(
+            bucket=bucket,
+            endpoint=endpoint,
+            region="garage",
+            public_base_url=public_url,
+            force_path_style=True,
+            credentials=credentials,
+        )
+    )
+    site = uuid4().hex
+    python_request = request(site, "python")
+    node_request = request(site, "node")
+    for file in node_request["files"]:
+        file["body"] = b64encode(file["body"]).decode()
+    try:
+        published = await target.deploy(python_request)
+        reference = await run_original_provider(
+            "bonds/deploy-target/s3",
+            """
+            const {S3Client, GetObjectCommand} = await import('@aws-sdk/client-s3');
+            const target = provider.createS3DeployTarget({...data.config,...data.credentials});
+            const storage = new S3Client({endpoint:data.config.endpoint, region:data.config.region,
+              credentials:data.credentials, forcePathStyle:true});
+            const request = {...data.request,files:data.request.files.map(
+              file => ({...file,body:Buffer.from(file.body,'base64')}))};
+            const read = async release => JSON.parse(await (await storage.send(new GetObjectCommand({
+              Bucket:data.config.bucket,Key:`sites/${request.siteId}/${release}/manifest.json`,
+            }))).Body.transformToString());
+            try {
+              const origin = await read('python');
+              let duplicate;
+              try { await target.deploy({...request,releaseId:'python'}); }
+              catch (error) { duplicate = error.code; }
+              const created = await target.deploy(request);
+              const node = await read('node');
+              process.stdout.write(JSON.stringify({origin,duplicate,created,node}));
+            } finally { storage.destroy(); }
+            """,
+            {
+                "config": {
+                    "bucket": bucket,
+                    "endpoint": endpoint,
+                    "region": "garage",
+                    "publicBaseUrl": public_url,
+                    "forcePathStyle": True,
+                },
+                "credentials": credentials,
+                "request": node_request,
+            },
+            fixtures=(fixture,),
+        )
+        assert reference["duplicate"] == "release-exists"
+        node = reference["created"]
+        assert {
+            **node,
+            "releaseId": "python",
+            "origin": {
+                key: value.replace("/node/", "/python/")
+                for key, value in node["origin"].items()
+            },
+        } == published
+        first, second = reference["origin"], reference["node"]
+        assert first.pop("publishedAt").endswith("Z") and second.pop(
+            "publishedAt"
+        ).endswith("Z")
+        assert {**second, "releaseId": "python"} == first
+        assert len(await target._list_keys(f"sites/{site}/")) == 8
+        with pytest.raises(DeployTargetError) as duplicate:
+            await target.deploy(request(site, "node"))
+        assert duplicate.value.code == "release-exists"
+        await target.remove(site, {"keepReleaseIds": ["node"]})
+        keys = await target._list_keys(f"sites/{site}/")
+        assert len(keys) == 4 and all(
+            key.startswith(f"sites/{site}/node/") for key in keys
+        )
     finally:
         await target.remove(site)
         await target.close()

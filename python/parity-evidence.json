@@ -178,9 +178,13 @@
     "checks": [{"path": "python/tests/test_deploy_target.py", "case": "application-level names, explicit target selection, release manifests, and removal options", "mode": "contract"}]
   },
   "@molecule/api-deploy-target-s3": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/s3_deploy_target.py", "python/src/molecule_api/bonds/s3_uploads.py"],
-    "checks": [{"path": "python/evidence/local-garage-deploy-target-s3.json", "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/evidence/local-garage-deploy-target-s3.json", "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup", "mode": "local-live"},
+      {"path": "python/tests/test_deploy_target.py", "case": "Original AWS SDK and boto3 publish into the same live Garage bucket, agree on release metadata and manifests, refuse duplicate releases across runtimes, and preserve the release selected during removal", "mode": "local-live"},
+      {"path": "packages/api/bonds/deploy-target/s3/src/__tests__/provider.test.ts", "case": "Conditional writes preserve already published objects and clean up only the failed attempt's own files after a collision", "mode": "contract"}
+    ]
   },
   "@molecule/api-payroll-tax-us": {
     "status": "verified",
@@ -6629,16 +6633,20 @@
     ]
   },
   "@molecule/api-ai-image-generation-minimax": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/minimax_images.py", "python/src/molecule_api/bonds/image_wire.py"],
-    "checks": [{"path": "python/tests/test_image_generation.py", "case": "late key configuration, H3 size and reference caps, ordered URLs and inline image data, partial success and no retry on billable failures", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_image_generation.py", "case": "late key configuration, H3 size and reference caps, ordered URLs and inline image data, partial success and no retry on billable failures", "mode": "stub-server"},
+      {"path": "python/tests/test_image_generation.py", "case": "Original TypeScript matches hosted H3 model selection, `/v1` endpoint normalization, ordered edit references, request caps, partial results, and stable error details without replaying billable requests", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-ai-image-generation-vllm-omni": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/vllm_omni_images.py", "python/src/molecule_api/bonds/image_wire.py"],
     "checks": [
       {"path": "python/tests/test_image_generation.py", "case": "native Qwen and H3 image sizes and transparent prompt template compared against original TypeScript", "mode": "contract"},
-      {"path": "python/tests/test_image_generation.py", "case": "self-hosted GPU API request shapes, diffusion controls, multipart references and masks, H3 model restrictions, optional authentication and engine refusal without retries", "mode": "stub-server"}
+      {"path": "python/tests/test_image_generation.py", "case": "self-hosted GPU API request shapes, diffusion controls, multipart references and masks, H3 model restrictions, optional authentication and engine refusal without retries", "mode": "stub-server"},
+      {"path": "python/tests/test_image_generation.py", "case": "Original TypeScript matches generated JSON, decoded multipart reference and mask bytes, image-to-image options, constrained H3 controls, normalized image metadata, and GPU readiness refusal on the same fixture server", "mode": "stub-server"}
     ]
   },
   "@molecule/api-ai-workflow-engine": {
