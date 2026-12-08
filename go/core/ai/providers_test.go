@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"strings"
 	"testing"
 
@@ -125,5 +126,28 @@ func TestChatMessageWire(t *testing.T) {
 		if err != nil || string(unchanged) != fixture {
 			t.Fatal("an invalid replacement changed the original message")
 		}
+	}
+}
+
+func TestChatDefaultsAndToolDeclaration(t *testing.T) {
+	zero := 0.0
+	config := Config{DefaultModel: "go-default", MaxTokens: 640, Temperature: &zero}
+	call, err := config.Apply(Chat{Model: "go-request"})
+	if err != nil || call.Model != "go-request" || call.MaxTokens != 640 || call.Temperature == nil || *call.Temperature != 0 {
+		t.Fatal("chat lost an explicit model or default parameters")
+	}
+	invalid := math.Inf(1)
+	if _, err = config.Apply(Chat{Temperature: &invalid}); !errors.Is(err, ErrProviderConfig) {
+		t.Fatal("chat accepted an unserializable temperature")
+	}
+	executed := false
+	tool := Tool{Name: "go-tool", Description: "Go fixture", Schema: json.RawMessage(`{"type":"object"}`),
+		Execute: func(context.Context, json.RawMessage) (json.RawMessage, error) {
+			executed = true
+			return json.RawMessage(`{"ok":true}`), nil
+		}}
+	wire, err := json.Marshal(tool)
+	if err != nil || executed || string(wire) != `{"name":"go-tool","description":"Go fixture","parameters":{"type":"object"}}` {
+		t.Fatal("tool declaration exposed or ran its application callback")
 	}
 }

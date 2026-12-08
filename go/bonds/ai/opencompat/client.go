@@ -6,7 +6,6 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"math"
 	"mime"
 	"net/http"
 	"net/url"
@@ -116,11 +115,11 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if input.RequestID == "" {
 		input.RequestID = uuid.New()
 	}
-	model := input.Model
-	if model == "" {
-		model = p.cfg.DefaultModel
+	input, err := (ai.Config{DefaultModel: p.cfg.DefaultModel}).Apply(input)
+	if err != nil {
+		return err
 	}
-	model = p.upstreamModel(model)
+	model := p.upstreamModel(input.Model)
 	request, err := p.request(input, model)
 	if err != nil {
 		return err
@@ -242,9 +241,6 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		payload[field] = input.MaxTokens
 	}
 	if input.Temperature != nil {
-		if math.IsNaN(*input.Temperature) || math.IsInf(*input.Temperature, 0) {
-			return httpclient.Request{}, errors.New("ai: temperature must be finite")
-		}
 		payload["temperature"] = *input.Temperature
 	}
 	if input.Thinking != nil && input.Thinking.Effort != "" {

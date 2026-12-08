@@ -1,8 +1,9 @@
 //go:build !js
 
-package payments
+package serveronly
 
 import (
+	"fmt"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -16,19 +17,27 @@ func TestBrowserImportGuard(t *testing.T) {
 	if err != nil {
 		t.Skip("Node is required to run the JavaScript WebAssembly fixture")
 	}
+	for _, module := range []string{"ai", "payments"} {
+		t.Run(module, func(t *testing.T) { verifyModuleGuard(t, node, module) })
+	}
+}
+
+func verifyModuleGuard(t *testing.T, node, module string) {
+	t.Helper()
 	directory := t.TempDir()
 	main := filepath.Join(directory, "main.go")
-	wasm := filepath.Join(directory, "payment.wasm")
-	if err := os.WriteFile(main, []byte(`package main
-import _ "github.com/molecule-dev/molecule/go/core/payments"
+	wasm := filepath.Join(directory, "module.wasm")
+	fixture := fmt.Sprintf(`package main
+import _ "github.com/molecule-dev/molecule/go/core/%s"
 func main() {}
-`), 0600); err != nil {
+`, module)
+	if err := os.WriteFile(main, []byte(fixture), 0600); err != nil {
 		t.Fatal(err)
 	}
 	build := exec.CommandContext(t.Context(), "go", "build", "-o", wasm, main)
 	build.Env = append(os.Environ(), "GOOS=js", "GOARCH=wasm", "CGO_ENABLED=0")
 	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("could not build payment WebAssembly fixture: %s", output)
+		t.Fatalf("could not build server module WebAssembly fixture: %s", output)
 	}
 	const runner = `
 const host = process;
@@ -48,10 +57,10 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 	for _, mode := range []string{"browser", "node"} {
 		t.Run(mode, func(t *testing.T) {
 			output, err := exec.CommandContext(t.Context(), node, "-e", runner, wasmExec, wasm, mode).CombinedOutput()
-			const guardMessage = "molecule payments is server-only"
+			guardMessage := "molecule " + module + " is server-only"
 			if mode == "browser" {
 				if err == nil || !strings.Contains(string(output), guardMessage) {
-					t.Fatal("browser import was not rejected by the payments guard")
+					t.Fatal("browser import was not rejected by the server guard")
 				}
 			} else if err != nil {
 				t.Fatalf("server-side WebAssembly import failed: %s", output)

@@ -6,10 +6,36 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"math"
 	"net/http"
 	"regexp"
 	"strings"
 )
+
+// Config provides application defaults for common chat settings.
+type Config struct {
+	DefaultModel string
+	MaxTokens    int
+	Temperature  *float64
+}
+
+// Apply fills absent chat settings and validates numeric values before dispatch.
+func (config Config) Apply(call Chat) (Chat, error) {
+	if call.Model == "" {
+		call.Model = config.DefaultModel
+	}
+	if call.MaxTokens == 0 {
+		call.MaxTokens = config.MaxTokens
+	}
+	if call.Temperature == nil {
+		call.Temperature = config.Temperature
+	}
+	if strings.TrimSpace(call.Model) != call.Model || call.MaxTokens < 0 ||
+		call.Temperature != nil && (math.IsNaN(*call.Temperature) || math.IsInf(*call.Temperature, 0)) {
+		return Chat{}, ErrProviderConfig
+	}
+	return call, nil
+}
 
 // ToolChoiceMode controls how a model selects one of the declared tools.
 type ToolChoiceMode string

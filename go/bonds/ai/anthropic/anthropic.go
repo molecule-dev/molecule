@@ -124,6 +124,10 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 }
 
 func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
+	input, err := (ai.Config{DefaultModel: p.cfg.Model, MaxTokens: 4096}).Apply(input)
+	if err != nil {
+		return httpclient.Request{}, err
+	}
 	messages := make([]map[string]any, 0, len(input.Messages))
 	system := make([]map[string]any, 0)
 	if input.System != "" {
@@ -149,18 +153,10 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 			messages = append(messages, map[string]any{"role": message.Role, "content": blocks})
 		}
 	}
-	tokens := input.MaxTokens
-	if tokens == 0 {
-		tokens = 4096
-	}
-	if len(messages) == 0 || tokens < 1 {
+	if len(messages) == 0 || input.MaxTokens < 1 {
 		return httpclient.Request{}, errors.New("anthropic: conversation and token limit required")
 	}
-	model := input.Model
-	if model == "" {
-		model = p.cfg.Model
-	}
-	payload := map[string]any{"model": model, "messages": messages, "max_tokens": tokens, "stream": !input.NonStreaming}
+	payload := map[string]any{"model": input.Model, "messages": messages, "max_tokens": input.MaxTokens, "stream": !input.NonStreaming}
 	if input.CachePrompt {
 		payload["cache_control"] = map[string]string{"type": "ephemeral"}
 	}

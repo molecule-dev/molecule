@@ -51,8 +51,11 @@ type Message struct {
 
 // Tool declares a model-callable function and its JSON parameter schema.
 type Tool struct {
-	Name, Description string
-	Schema            json.RawMessage
+	Name        string          `json:"name"`
+	Description string          `json:"description"`
+	Schema      json.RawMessage `json:"parameters"`
+	// Execute belongs to the application that owns the tool.
+	Execute func(context.Context, json.RawMessage) (json.RawMessage, error) `json:"-"`
 }
 
 // Thinking requests a native effort level or an explicit token budget.
