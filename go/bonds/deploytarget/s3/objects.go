@@ -22,6 +22,13 @@ const (
 	immutable     = "public, max-age=31536000, immutable"
 )
 
+func (p *Provider) requestContext(ctx context.Context) (context.Context, context.CancelFunc) {
+	if p.timeout > 0 {
+		return context.WithTimeout(ctx, p.timeout)
+	}
+	return context.WithCancel(ctx)
+}
+
 type ownership uint8
 
 const (
@@ -32,7 +39,7 @@ const (
 )
 
 func (p *Provider) put(ctx context.Context, key, token, contentType, cacheControl string, body []byte) error {
-	request, done := context.WithTimeout(ctx, p.timeout)
+	request, done := p.requestContext(ctx)
 	defer done()
 	_, err := p.client.PutObject(request, &native.PutObjectInput{
 		Bucket: aws.String(p.bucket), Key: aws.String(key), ContentType: aws.String(contentType), CacheControl: aws.String(cacheControl),
@@ -61,7 +68,7 @@ func (p *Provider) put(ctx context.Context, key, token, contentType, cacheContro
 }
 
 func (p *Provider) owner(ctx context.Context, key, token string) ownership {
-	request, done := context.WithTimeout(ctx, p.timeout)
+	request, done := p.requestContext(ctx)
 	defer done()
 	output, err := p.client.HeadObject(request, &native.HeadObjectInput{Bucket: aws.String(p.bucket), Key: aws.String(key)}, checksum)
 	if status(err, 404) {
@@ -111,7 +118,7 @@ func (p *Provider) list(ctx context.Context, prefix string) ([]string, error) {
 	var token *string
 	tokens := make(map[string]bool)
 	for {
-		request, done := context.WithTimeout(ctx, p.timeout)
+		request, done := p.requestContext(ctx)
 		page, err := p.client.ListObjectsV2(request, &native.ListObjectsV2Input{
 			Bucket: aws.String(p.bucket), Prefix: aws.String(prefix), ContinuationToken: token,
 		}, checksum)
@@ -148,7 +155,7 @@ func (p *Provider) deleteKeys(ctx context.Context, keys []string) error {
 			}
 			objects = append(objects, types.ObjectIdentifier{Key: aws.String(key)})
 		}
-		request, done := context.WithTimeout(ctx, p.timeout)
+		request, done := p.requestContext(ctx)
 		output, err := p.client.DeleteObjects(request, &native.DeleteObjectsInput{
 			Bucket: aws.String(p.bucket), Delete: &types.Delete{Objects: objects, Quiet: aws.Bool(true)},
 		}, checksum)

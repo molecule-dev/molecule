@@ -7,8 +7,11 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net"
+	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"os"
 	"sort"
@@ -35,6 +38,57 @@ func sample(release string) deploytarget.Request {
 		Routing: deploytarget.Routing{BasePath: &base, UnmatchedPaths: deploytarget.ServeIndex},
 		Files: []deploytarget.File{{Path: "/index.html", Body: []byte("<h1>Go release</h1>")},
 			{Path: "/assets/go ör.js", Body: []byte("void 0")}}}
+}
+
+func TestStorageClientTimeoutsAndCredentialRedaction(t *testing.T) {
+	started := make(chan struct{}, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(_ http.ResponseWriter, request *http.Request) {
+		select {
+		case started <- struct{}{}:
+		default:
+		}
+		<-request.Context().Done()
+	}))
+	t.Cleanup(server.Close)
+	config := Config{Bucket: "go-config-bucket", PublicBaseURL: "https://example.test", Endpoint: server.URL,
+		PathStyle: true, AccessKeyID: "go-fixture-id", SecretAccessKey: "go-fixture-key", SessionToken: "go-fixture-token",
+		ConnectTimeout: 3 * time.Second, SocketTimeout: 80 * time.Millisecond}
+	data, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal("the deployment configuration could not be encoded")
+	}
+	for _, format := range []string{string(data), fmt.Sprintf("%+v", config), fmt.Sprintf("%#v", config)} {
+		if strings.Contains(format, "go-fixture-") {
+			t.Fatal("deployment configuration disclosed a credential")
+		}
+	}
+	provider, err := New(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	client := provider.client.(*native.Client)
+	transport := client.Options().HTTPClient.(*http.Client).Transport.(*http.Transport)
+	if transport.TLSHandshakeTimeout != config.ConnectTimeout || transport.ResponseHeaderTimeout != config.SocketTimeout {
+		t.Fatal("connection and inactivity budgets were not passed to the storage transport")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	request, done := provider.requestContext(ctx)
+	defer done()
+	outer, _ := ctx.Deadline()
+	if inner, ok := request.Deadline(); !ok || !outer.Equal(inner) {
+		t.Fatal("the native transport added a total time cap")
+	}
+	_, err = client.HeadObject(request, &native.HeadObjectInput{Bucket: aws.String(config.Bucket), Key: aws.String("go-stalled")},
+		func(options *native.Options) { options.Retryer = aws.NopRetryer{} })
+	var timeout net.Error
+	if !errors.As(err, &timeout) || !timeout.Timeout() || ctx.Err() != nil || len(started) != 1 {
+		t.Fatal("the storage transport did not stop a stalled live connection")
+	}
+	config.SocketTimeout = -time.Second
+	if _, err := New(t.Context(), config); err == nil {
+		t.Fatal("a negative inactivity timeout was accepted")
+	}
 }
 
 func TestStaticDeploymentProtocol(t *testing.T) {
@@ -78,7 +132,8 @@ func TestStaticDeploymentProtocol(t *testing.T) {
 	manifestKey := "go-deploy/go-site/go-a/manifest.json"
 	assertStaticManifest(t, mock.objects[manifestKey].body, request)
 	if mock.objects[manifestKey].cache != immutable || mock.objects["go-deploy/go-site/go-a/files/index.html"].mime != "text/html; charset=utf-8" ||
-		provider.publicURL("go-deploy/go-site/go-a/files/assets/go ör.js") != "https://example.test/go-files/go-deploy/go-site/go-a/files/assets/go%20%C3%B6r.js" {
+		provider.publicURL("go-deploy/go-site/go-a/files/assets/go ör.js") != "https://example.test/go-files/go-deploy/go-site/go-a/files/assets/go%20%C3%B6r.js" ||
+		provider.publicURL("go-deploy/go-site/go-a/files/go!~*'()+%#.js") != "https://example.test/go-files/go-deploy/go-site/go-a/files/go!~*'()%2B%25%23.js" {
 		t.Fatal("immutable cache or public file URL contract failed")
 	}
 	request.Files[0].Body = []byte("must not overwrite")
@@ -108,6 +163,40 @@ func TestStaticDeploymentProtocol(t *testing.T) {
 	}
 	if err := provider.Remove(t.Context(), "go-site", deploytarget.RemoveOptions{}); err != nil {
 		t.Fatal("empty site removal was not idempotent")
+	}
+}
+
+func TestAssetPathAndContentTypeContract(t *testing.T) {
+	for _, test := range []struct {
+		path, problem string
+	}{
+		{"index.html", `must start with "/"`},
+		{"/" + strings.Repeat("🍏", 400), "is longer than 800 characters"},
+		{"/assets/", "names a directory, not a file"},
+		{`/assets\script.js`, "contains a backslash"},
+		{"/go\n.js", "contains a control character"},
+		{"/assets/../index.html", `contains an empty, "." or ".." segment`},
+		{"/assets//script.js", `contains an empty, "." or ".." segment`},
+	} {
+		if err := InvalidSitePath(test.path); !errors.Is(err, deploytarget.ErrInput) || err.Error() != test.problem {
+			t.Errorf("asset path reported %v, want %s", err, test.problem)
+		}
+	}
+	if err := InvalidSitePath("/" + strings.Repeat("🍏", 399) + "a"); err != nil {
+		t.Fatal("a path of exactly 800 UTF-16 code units was rejected")
+	}
+	for _, test := range []struct {
+		path, override, mediaType string
+	}{
+		{"/assets/Go.JS", "", "text/javascript; charset=utf-8"},
+		{"/assets/Go.JS/", "", "application/octet-stream"},
+		{"/assets/.json", "", "application/octet-stream"},
+		{"/assets/go.webmanifest", "\t \uFEFF", "application/manifest+json"},
+		{"/assets/go.txt", " application/x-go ", "application/x-go"},
+	} {
+		if got := ContentTypeFor(test.path, test.override); got != test.mediaType {
+			t.Errorf("content type for %s = %s, want %s", test.path, got, test.mediaType)
+		}
 	}
 }
 

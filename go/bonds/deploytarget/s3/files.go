@@ -5,8 +5,8 @@ import (
 	"encoding/hex"
 	"fmt"
 	"net/url"
-	"path"
 	"strings"
+	"unicode"
 	"unicode/utf16"
 	"unicode/utf8"
 
@@ -15,18 +15,33 @@ import (
 
 const maxPathUnits = 800
 
+type pathProblem string
+
+func (p pathProblem) Error() string { return string(p) }
+func (pathProblem) Unwrap() error   { return deploytarget.ErrInput }
+
+// InvalidSitePath reports why a site-relative asset path cannot be published.
 func InvalidSitePath(name string) error {
-	if !strings.HasPrefix(name, "/") || strings.HasSuffix(name, "/") || !utf8.ValidString(name) || len(utf16.Encode([]rune(name))) > maxPathUnits {
-		return deploytarget.ErrInput
+	switch {
+	case !strings.HasPrefix(name, "/"):
+		return pathProblem(`must start with "/"`)
+	case !utf8.ValidString(name):
+		return pathProblem("is not valid UTF-8")
+	case len(name) > maxPathUnits*utf8.UTFMax || len(utf16.Encode([]rune(name))) > maxPathUnits:
+		return pathProblem("is longer than 800 characters")
+	case strings.HasSuffix(name, "/"):
+		return pathProblem("names a directory, not a file")
+	case strings.ContainsRune(name, '\\'):
+		return pathProblem("contains a backslash")
 	}
 	for _, r := range name {
-		if r < 32 || r == 127 || r == '\\' {
-			return deploytarget.ErrInput
+		if r < 32 || r == 127 {
+			return pathProblem("contains a control character")
 		}
 	}
 	for segment := range strings.SplitSeq(name[1:], "/") {
 		if segment == "" || segment == "." || segment == ".." {
-			return deploytarget.ErrInput
+			return pathProblem(`contains an empty, "." or ".." segment`)
 		}
 	}
 	return nil
@@ -44,18 +59,23 @@ var contentTypes = map[string]string{
 	".ogg": "audio/ogg", ".mp4": "video/mp4", ".webm": "video/webm", ".pdf": "application/pdf", ".zip": "application/zip",
 }
 
+// The JavaScript encodeURIComponent contract leaves these path characters unescaped.
+var publicPathEscapes = strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
+
 func ContentTypeFor(name, supplied string) string {
-	if supplied = strings.TrimSpace(supplied); supplied != "" {
+	if supplied = strings.TrimFunc(supplied, siteSpace); supplied != "" {
 		return supplied
 	}
-	base := path.Base(name)
-	if ext := path.Ext(base); len(ext) < len(base) {
-		if known := contentTypes[strings.ToLower(ext)]; known != "" {
+	base := name[strings.LastIndexByte(name, '/')+1:]
+	if dot := strings.LastIndexByte(base, '.'); dot > 0 {
+		if known := contentTypes[strings.ToLower(base[dot:])]; known != "" {
 			return known
 		}
 	}
 	return "application/octet-stream"
 }
+
+func siteSpace(char rune) bool { return char == '\uFEFF' || char != '\u0085' && unicode.IsSpace(char) }
 
 func (p *Provider) validate(req deploytarget.Request) (string, deploytarget.Manifest, int64, error) {
 	if !idPattern.MatchString(req.SiteID) || !idPattern.MatchString(req.ReleaseID) || len(req.Files) == 0 {
@@ -65,7 +85,7 @@ func (p *Provider) validate(req deploytarget.Request) (string, deploytarget.Mani
 	manifest := deploytarget.Manifest{Format: deploytarget.StaticManifestFormat, SiteID: req.SiteID, ReleaseID: req.ReleaseID,
 		Routing: req.Routing, Files: make(map[string]deploytarget.ManifestEntry, len(req.Files))}
 	if base := req.Routing.BasePath; base != nil {
-		trimmed := strings.TrimRight(strings.TrimSpace(*base), "/")
+		trimmed := strings.TrimRight(strings.TrimFunc(*base, siteSpace), "/")
 		switch {
 		case trimmed == "":
 			manifest.Routing.BasePath = nil
@@ -103,7 +123,7 @@ func (p *Provider) validate(req deploytarget.Request) (string, deploytarget.Mani
 func (p *Provider) publicURL(key string) string {
 	segments := strings.Split(key, "/")
 	for i, segment := range segments {
-		segments[i] = strings.ReplaceAll(url.QueryEscape(segment), "+", "%20")
+		segments[i] = publicPathEscapes.Replace(url.QueryEscape(segment))
 	}
 	return p.public + "/" + strings.Join(segments, "/")
 }

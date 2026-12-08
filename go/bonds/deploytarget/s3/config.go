@@ -28,14 +28,21 @@ type Client interface {
 type Config struct {
 	Bucket, PublicBaseURL          string
 	Endpoint, Region, Prefix, Name string
-	AccessKeyID, SecretAccessKey   string
-	SessionToken                   string
+	AccessKeyID                    string `json:"-"`
+	SecretAccessKey                string `json:"-"`
+	SessionToken                   string `json:"-"`
 	PathStyle                      bool
 	Concurrency                    int
-	Timeout                        time.Duration
-	Clock                          func() time.Time
-	Client                         Client
+	// ConnectTimeout bounds the TCP and TLS handshake. SocketTimeout bounds I/O inactivity.
+	ConnectTimeout, SocketTimeout time.Duration
+	// Timeout optionally caps the total duration of an individual S3 operation.
+	Timeout time.Duration
+	Clock   func() time.Time `json:"-"`
+	Client  Client           `json:"-"`
 }
+
+func (Config) String() string     { return "S3 deployment settings" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	client       Client
@@ -53,7 +60,8 @@ var idPattern = regexp.MustCompile(`^[A-Za-z0-9_-]{1,128}$`)
 
 func New(ctx context.Context, cfg Config) (*Provider, error) {
 	if cfg.Bucket == "" || strings.ContainsAny(cfg.Bucket, "\\/\x00\r\n") || !safeEndpoint(cfg.PublicBaseURL) ||
-		cfg.Endpoint != "" && !safeEndpoint(cfg.Endpoint) || cfg.Timeout < 0 || cfg.Concurrency < 0 {
+		cfg.Endpoint != "" && !safeEndpoint(cfg.Endpoint) || cfg.Timeout < 0 || cfg.ConnectTimeout < 0 ||
+		cfg.SocketTimeout < 0 || cfg.Concurrency < 0 {
 		return nil, errors.New("s3 deploy target: invalid bucket, endpoint, timeout, or concurrency")
 	}
 	if cfg.Prefix == "" {
@@ -69,9 +77,6 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	if !idPattern.MatchString(cfg.Name) {
 		return nil, errors.New("s3 deploy target: invalid name")
 	}
-	if cfg.Timeout == 0 {
-		cfg.Timeout = time.Minute
-	}
 	if cfg.Region == "" {
 		cfg.Region = "auto"
 	}
@@ -84,10 +89,13 @@ func New(ctx context.Context, cfg Config) (*Provider, error) {
 	if cfg.Client == nil {
 		var err error
 		cfg.Client, err = uploads.Client(ctx, uploads.Config{Region: cfg.Region, Endpoint: cfg.Endpoint, PathStyle: cfg.PathStyle,
-			AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, SessionToken: cfg.SessionToken})
+			AccessKeyID: cfg.AccessKeyID, SecretAccessKey: cfg.SecretAccessKey, SessionToken: cfg.SessionToken,
+			ConnectTimeout: cfg.ConnectTimeout, SocketTimeout: cfg.SocketTimeout, MaxAttempts: 3})
 		if err != nil {
 			return nil, errors.New("s3 deploy target: could not initialize storage client")
 		}
+	} else if cfg.Timeout == 0 {
+		cfg.Timeout = time.Minute
 	}
 	return &Provider{cfg.Client, cfg.Bucket, strings.TrimRight(cfg.PublicBaseURL, "/"), prefix + "/", cfg.Name, cfg.Concurrency, cfg.Timeout, cfg.Clock}, nil
 }
