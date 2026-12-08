@@ -16,6 +16,7 @@ import (
 type replyFixture struct {
 	chat ai.Chat
 	raw  string
+	err  bool
 }
 
 func (*replyFixture) Name() string { return "go-email" }
@@ -25,7 +26,45 @@ func (f *replyFixture) Chat(_ context.Context, call ai.Chat, emit ai.Emit) error
 	if err := emit(ai.Event{Type: "text", Content: f.raw}); err != nil {
 		return err
 	}
+	if f.err {
+		return emit(ai.Event{Type: "error", Content: "go-private-chat-error"})
+	}
 	return emit(ai.Event{Type: "done"})
+}
+
+func TestEmailDraftPreviewAndProviderContract(t *testing.T) {
+	primary := &replyFixture{raw: "Go draft in plain text, for review."}
+	registry := new(bond.Registry)
+	if err := errors.Join(
+		bond.RegisterNamed[ai.Provider](registry, ai.Category, "go-primary", primary),
+		bond.RegisterNamed[ai.Provider](registry, ai.Category, "go-secondary", &replyFixture{}),
+	); err != nil {
+		t.Fatal(err)
+	}
+	composer := New(registry, nil)
+	input := Options{Brief: "Go draft request", InReplyTo: &Reply{Body: "Go prior text"}}
+	if _, err := composer.ComposePreview(t.Context(), input); !errors.Is(err, aicompose.ErrProvider) {
+		t.Fatal("preview silently picked an ambiguous default provider")
+	}
+	if err := bond.Register[ai.Provider](registry, ai.Category, primary); err != nil {
+		t.Fatal(err)
+	}
+	preview, err := composer.ComposePreview(t.Context(), input)
+	if err != nil || preview.Subject != "(draft failed)" || preview.Body != primary.raw || preview.Reasoning != "malformed JSON" {
+		t.Fatal("review did not retain the public plain-text fallback")
+	}
+	if input.InReplyTo.From != "" || input.InReplyTo.Subject != "" || len(primary.chat.Messages) != 2 ||
+		!strings.Contains(*primary.chat.Messages[1].Text, `(unknown)`) || !strings.Contains(*primary.chat.Messages[1].Text, `(no subject)`) ||
+		!strings.Contains(*primary.chat.Messages[0].Text, "measured, neutral, polite") {
+		t.Fatal("preview lost default guidance or mutated the caller's reply")
+	}
+	if result, err := composer.Compose(t.Context(), input); !errors.Is(err, ErrDraft) || result.Body != "" {
+		t.Fatal("review-only content passed strict draft validation")
+	}
+	primary.err = true
+	if result, err := composer.ComposePreview(t.Context(), input); err != nil || result.Subject != "(draft failed)" || result.Body != "" || result.Reasoning != "malformed JSON" {
+		t.Fatal("provider error did not produce a safe failed preview")
+	}
 }
 
 func TestEmailDraftComposition(t *testing.T) {
