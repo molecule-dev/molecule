@@ -7699,6 +7699,11 @@
           "mode": "contract",
           "path": "go/core/i18n/formats_test.go",
           "case": "TestLocaleConjunctionContext"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/number_test.go",
+          "case": "TestLocaleNumberFormatting"
         }
       ],
       "implementation": [
@@ -7707,7 +7712,8 @@
         "go/core/i18n/plural.go",
         "go/core/i18n/formats.go",
         "go/core/i18n/formats.json",
-        "go/scripts/sync-locale-formats.mjs"
+        "go/scripts/sync-locale-formats.mjs",
+        "go/core/i18n/number.go"
       ]
     },
     "@molecule/api-i18n-simple": {
@@ -7748,6 +7754,11 @@
           "mode": "contract",
           "path": "go/core/i18n/formats_test.go",
           "case": "TestLocaleConjunctionContext"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/i18n/number_test.go",
+          "case": "TestLocaleNumberFormatting"
         }
       ],
       "implementation": [
@@ -7756,7 +7767,8 @@
         "go/core/i18n/plural.go",
         "go/core/i18n/formats.go",
         "go/core/i18n/formats.json",
-        "go/scripts/sync-locale-formats.mjs"
+        "go/scripts/sync-locale-formats.mjs",
+        "go/core/i18n/number.go"
       ]
     },
     "@molecule/api-image": {

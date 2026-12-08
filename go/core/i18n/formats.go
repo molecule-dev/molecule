@@ -24,6 +24,7 @@ type localeFormats struct {
 	List      map[ListType][][]string
 	Alternate map[ListType][][]string
 	Relative  map[RelativeUnit]relativeFormat
+	Number    numericFormats
 }
 
 type relativeFormat struct {
