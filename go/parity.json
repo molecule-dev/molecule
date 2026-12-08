@@ -3212,7 +3212,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -3235,23 +3235,36 @@
           "case": "TestPostgreSQLFrontendBillingHTTP"
         },
         {
+          "mode": "contract",
+          "path": "go/middleware/billingroutes/routes_test.go",
+          "case": "TestBillingRouteStartupAndConfigurationContract"
+        },
+        {
           "mode": "local-live",
           "path": "go/app/billing_routes_test.go",
           "case": "TestPostgreSQLFrontendBillingHTTP",
-          "receipt": "go/evidence/local-live-frontend-billing-43b66fe80f.json"
+          "receipt": "go/evidence/local-live-billing-complete-2dfafd747a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/billing_routes_test.go",
+          "case": "TestSQLiteFrontendBillingHTTP",
+          "receipt": "go/evidence/local-live-billing-complete-2dfafd747a.json"
         },
         {
           "mode": "vendor-live",
           "path": "go/bonds/payments/stripe/subscription_live_test.go",
           "case": "TestStripeSandboxPlanChangeAndCancellation",
-          "receipt": "go/evidence/vendor-live-stripe-subscription-dc4f3d7ad2.json"
+          "receipt": "go/evidence/vendor-live-billing-complete-2dfafd747a.json"
         }
       ],
       "implementation": [
         "go/middleware/billingroutes/tiers.go",
         "go/middleware/billingroutes/routes.go",
         "go/app/billing_routes.go",
-        "go/bonds/payments/stripe/stripe.go"
+        "go/bonds/payments/stripe/stripe.go",
+        "go/middleware/billingroutes/plans.go",
+        "go/middleware/billingroutes/secrets.go"
       ]
     },
     "@molecule/api-bond": {
