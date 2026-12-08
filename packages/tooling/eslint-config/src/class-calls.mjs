@@ -204,19 +204,35 @@ function declaredIn(configUrl, bond) {
 }
 
 /**
- * The font family a class names, where it names one: the name after `font-`, in quotes where the
- * family is one the app loads by name (`font-['Inter']`), with a space in the name written as the
- * underscore a class takes in place of one; `null` for any other class.
+ * The font family a class names, where it names one: the name after `font-`, the family between
+ * the quotes of `font-['Inter']` (a family the app loads by name, with a space in the name written
+ * as the underscore a class takes in place of one), or the name of the variable a class reads its
+ * family from (`[font-family:var(--font-data)]`); `null` for any other class.
  *
  * @param {string} token - One class, with any conditions.
  * @returns {string | null} The family's name as the app declares it.
  */
 function familyNameOf(token) {
   const rest = token.replace(/^(?:[\w-]+:)+/, '')
-  const family = rest.match(/^font-(?:\['([^'\\]+)'\]|([a-z][a-z0-9-]*))$/)
+  const quoted = rest.match(/^font-\['([^'\\]+)'\]$/)?.[1]
   // A family in quotes is the app's, with each underscore a space of its name.
-  return family ? (family[1] !== undefined ? family[1].replaceAll('_', ' ') : family[2]) : null
+  if (quoted !== undefined) return quoted.replaceAll('_', ' ')
+  return (
+    rest.match(/^font-([a-z][a-z0-9-]*)$/)?.[1] ??
+    rest.match(/^\[font-family:var\(--font-([\w-]+)\)\]$/)?.[1] ??
+    null
+  )
 }
+
+/**
+ * A class that reads its family from the theme's variable for it, as the family's own class
+ * writes it (`[font-family:var(--font-data)]` is `font-data`); any other class as it is.
+ *
+ * @param {string} token - One class, with any conditions.
+ * @returns {string} The class to ask the class map about.
+ */
+const asFamilyClass = (token) =>
+  token.replace(/^((?:[\w-]+:)*)\[font-family:var\(--font-([\w-]+)\)\]$/, '$1font-$2')
 
 /**
  * The bond's reading, for one workspace.
@@ -270,12 +286,14 @@ function forWorkspace(bond, defined, names, compose, same) {
         const name = familyNameOf(token)
         // A family of the theme's, or one the app has declared, is read as the class stands.
         if (name === null || names.fonts.has(name)) continue
+        // A class that reads its family from a variable is asked for as the family's own class.
+        const family = asFamilyClass(token)
         // A weight (`font-bold`) is read as the class stands too, and so is any class the bond
         // reads without a family of the app's: it names none.
-        if (bond.classCallSource(token, colours, same ?? undefined, app)) continue
+        if (bond.classCallSource(family, colours, same ?? undefined, app)) continue
         // The bond reads the class with that family alone, so it is the family the class names.
         if (
-          bond.classCallSource(token, colours, same ?? undefined, {
+          bond.classCallSource(family, colours, same ?? undefined, {
             ...app,
             fonts: new Set([...names.fonts, name]),
           })

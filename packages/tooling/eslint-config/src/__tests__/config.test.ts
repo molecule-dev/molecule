@@ -528,9 +528,12 @@ export const classMap = { cn: (...tokens) => (globalThis.__merger && tokens.incl
         'font-handwriting',
         "font-['Inter']",
         "hover:font-['Noto_Sans_JP']",
+        // A family the class reads from the theme's variable for it, as an app writes one of its own.
+        '[font-family:var(--font-data)]',
+        'md:[font-family:var(--font-data)]',
         'p-4',
       ]),
-    ).toEqual(['handwriting', 'Inter', 'Noto Sans JP'])
+    ).toEqual(['handwriting', 'Inter', 'Noto Sans JP', 'data'])
     expect(reading?.undeclaredFonts?.(['font-bold', 'font-black', 'font-mono', 'p-4'])).toBeNull()
   })
 
