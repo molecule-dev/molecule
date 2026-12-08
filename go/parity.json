@@ -12939,7 +12939,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/templating/handlebars/handlebars_test.go",
-          "case": "TestHandlebarsNodeCompatibilityLive"
+          "case": "TestHandlebarsNodeCompatibilityLive",
+          "receipt": "go/evidence/local-live-templating-ea69270768.json"
         }
       ],
       "implementation": [
@@ -12958,7 +12959,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/templating/mjml/mjml_test.go",
-          "case": "TestMJMLNodeResponsiveHTMLLive"
+          "case": "TestMJMLNodeResponsiveHTMLLive",
+          "receipt": "go/evidence/local-live-templating-ea69270768.json"
         }
       ],
       "implementation": [
