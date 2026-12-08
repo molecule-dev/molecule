@@ -50,48 +50,61 @@ type Result struct {
 	Data        []byte
 }
 
-// Generate encodes text and renders a bounded bitmap or vector image.
-func Generate(value string, options Options) (Result, error) {
+// Matrix holds the QR modules and the quiet-zone margin used by both renderers.
+type Matrix struct {
+	modules [][]bool
+	margin  int
+}
+
+func (m Matrix) ModuleCount() int { return len(m.modules) }
+func (m Matrix) Margin() int      { return m.margin }
+
+func (m Matrix) IsDark(row, column int) bool {
+	return row >= 0 && row < len(m.modules) && column >= 0 && column < len(m.modules[row]) && m.modules[row][column]
+}
+
+// BuildMatrix encodes text using the smallest QR version that fits.
+func BuildMatrix(value string, correction Correction, quietZone *int) (Matrix, error) {
 	if value == "" {
-		return Result{}, errors.New("value must be a non-empty string")
-	}
-	if options.Size == 0 {
-		options.Size = 200
-	}
-	if options.Size < 1 || options.Size > maxSize {
-		return Result{}, fmt.Errorf("size must be between 1 and %d", maxSize)
-	}
-	if options.Foreground == "" {
-		options.Foreground = "#000"
-	}
-	if options.Background == "" {
-		options.Background = "#fff"
+		return Matrix{}, errors.New("value must be a non-empty string")
 	}
 	margin := 2
-	if options.Margin != nil {
-		margin = *options.Margin
+	if quietZone != nil {
+		margin = *quietZone
 	}
 	if margin < 0 || margin > maxMargin {
-		return Result{}, fmt.Errorf("margin must be between 0 and %d", maxMargin)
+		return Matrix{}, fmt.Errorf("margin must be between 0 and %d", maxMargin)
 	}
-	level, ok := map[Correction]qr.RecoveryLevel{"": qr.Medium, Low: qr.Low, Medium: qr.Medium, Quartile: qr.High, High: qr.Highest}[options.ErrorCorrection]
+	level, ok := map[Correction]qr.RecoveryLevel{"": qr.Medium, Low: qr.Low, Medium: qr.Medium, Quartile: qr.High, High: qr.Highest}[correction]
 	if !ok {
-		return Result{}, errors.New("errorCorrection must be one of: L, M, Q, H")
-	}
-	if options.Format != "" && options.Format != SVG && options.Format != PNG && options.Format != DataURL {
-		return Result{}, errors.New("format must be one of: svg, png, dataUrl")
+		return Matrix{}, errors.New("errorCorrection must be one of: L, M, Q, H")
 	}
 	code, err := qr.New(value, level)
 	if err != nil {
-		return Result{}, errors.New("value does not fit the requested QR code")
+		return Matrix{}, errors.New("value does not fit the requested QR code")
 	}
 	code.DisableBorder = true
-	matrix := code.Bitmap()
+	return Matrix{modules: code.Bitmap(), margin: margin}, nil
+}
+
+// Generate encodes text and renders a bounded bitmap or vector image.
+func Generate(value string, options Options) (Result, error) {
+	if options.Format != "" && options.Format != SVG && options.Format != PNG && options.Format != DataURL {
+		return Result{}, errors.New("format must be one of: svg, png, dataUrl")
+	}
+	options, err := renderOptions(options)
+	if err != nil {
+		return Result{}, err
+	}
+	matrix, err := BuildMatrix(value, options.ErrorCorrection, options.Margin)
+	if err != nil {
+		return Result{}, err
+	}
 	if options.Format == PNG {
-		data, err := renderPNG(matrix, margin, options)
+		data, err := RenderPNG(matrix, options)
 		return Result{ContentType: PNGContentType, Data: data}, err
 	}
-	data, err := renderSVG(matrix, margin, options)
+	data, err := RenderSVG(matrix, options)
 	if err != nil {
 		return Result{}, err
 	}
@@ -101,17 +114,45 @@ func Generate(value string, options Options) (Result, error) {
 	return Result{ContentType: SVGContentType, Data: data}, nil
 }
 
+func renderOptions(options Options) (Options, error) {
+	if options.Size == 0 {
+		options.Size = 200
+	}
+	if options.Size < 1 || options.Size > maxSize {
+		return Options{}, fmt.Errorf("size must be between 1 and %d", maxSize)
+	}
+	if options.Foreground == "" {
+		options.Foreground = "#000"
+	}
+	if options.Background == "" {
+		options.Background = "#fff"
+	}
+	return options, nil
+}
+
 var cssColor = regexp.MustCompile(`^(#(?:[[:xdigit:]]{3,4}|[[:xdigit:]]{6}|[[:xdigit:]]{8})|[a-zA-Z]+|(?:rgb|hsl)a?\([0-9.,% +/\-]+\))$`)
 
-func renderSVG(matrix [][]bool, margin int, options Options) ([]byte, error) {
+func RenderSVG(matrix Matrix, options Options) ([]byte, error) {
+	if matrix.ModuleCount() == 0 {
+		return nil, errors.New("QR matrix is empty")
+	}
+	options, err := renderOptions(options)
+	if err != nil {
+		return nil, err
+	}
 	if !cssColor.MatchString(options.Foreground) || !cssColor.MatchString(options.Background) {
 		return nil, errors.New("SVG colors must be hex, named colors, or RGB/HSL values")
 	}
-	var svg strings.Builder
-	total := len(matrix) + margin*2
-	fmt.Fprintf(&svg, `<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" shape-rendering="crispEdges"><rect x="0" y="0" width="%d" height="%d" fill="%s"/><path d="`,
-		options.Size, options.Size, total, total, total, total, options.Background)
-	for y, row := range matrix {
+	total := matrix.ModuleCount() + matrix.margin*2
+	markup := fmt.Sprintf(`<svg xmlns="http://www.w3.org/2000/svg" width="%d" height="%d" viewBox="0 0 %d %d" shape-rendering="crispEdges"><rect x="0" y="0" width="%d" height="%d" fill="%s"/><path d="%s" fill="%s"/></svg>`,
+		options.Size, options.Size, total, total, total, total, options.Background, BuildSVGPath(matrix), options.Foreground)
+	return []byte(markup), nil
+}
+
+// BuildSVGPath collapses each horizontal run into one rectangular path segment.
+func BuildSVGPath(matrix Matrix) string {
+	var path strings.Builder
+	for y, row := range matrix.modules {
 		for x := 0; x < len(row); {
 			if !row[x] {
 				x++
@@ -121,28 +162,34 @@ func renderSVG(matrix [][]bool, margin int, options Options) ([]byte, error) {
 			for x < len(row) && row[x] {
 				x++
 			}
-			fmt.Fprintf(&svg, "M%d %dh%dv1h-%dz", start+margin, y+margin, x-start, x-start)
+			fmt.Fprintf(&path, "M%d %dh%dv1h-%dz", start+matrix.margin, y+matrix.margin, x-start, x-start)
 		}
 	}
-	fmt.Fprintf(&svg, `" fill="%s"/></svg>`, options.Foreground)
-	return []byte(svg.String()), nil
+	return path.String()
 }
 
-func renderPNG(matrix [][]bool, margin int, options Options) ([]byte, error) {
-	foreground, err := parseHex(options.Foreground)
+func RenderPNG(matrix Matrix, options Options) ([]byte, error) {
+	if matrix.ModuleCount() == 0 {
+		return nil, errors.New("QR matrix is empty")
+	}
+	options, err := renderOptions(options)
 	if err != nil {
 		return nil, err
 	}
-	background, err := parseHex(options.Background)
+	foreground, err := ParseColor(options.Foreground)
 	if err != nil {
 		return nil, err
 	}
-	total := len(matrix) + margin*2
+	background, err := ParseColor(options.Background)
+	if err != nil {
+		return nil, err
+	}
+	total := matrix.ModuleCount() + matrix.margin*2
 	module := max(1, options.Size/total)
 	size := max(options.Size, total*module)
-	origin := (size-total*module)/2 + margin*module
+	origin := (size-total*module)/2 + matrix.margin*module
 	picture := image.NewPaletted(image.Rect(0, 0, size, size), color.Palette{background, foreground})
-	for y, row := range matrix {
+	for y, row := range matrix.modules {
 		for x, dark := range row {
 			if !dark {
 				continue
@@ -159,12 +206,9 @@ func renderPNG(matrix [][]bool, margin int, options Options) ([]byte, error) {
 	return output.Bytes(), err
 }
 
-func parseHex(raw string) (color.RGBA, error) {
+func ParseColor(raw string) (color.RGBA, error) {
 	failure := errors.New("PNG colors must be three- or six-digit hexadecimal values")
-	if !strings.HasPrefix(raw, "#") {
-		return color.RGBA{}, failure
-	}
-	raw = strings.TrimPrefix(raw, "#")
+	raw = strings.TrimPrefix(strings.TrimSpace(raw), "#")
 	if len(raw) == 3 {
 		raw = string([]byte{raw[0], raw[0], raw[1], raw[1], raw[2], raw[2]})
 	}

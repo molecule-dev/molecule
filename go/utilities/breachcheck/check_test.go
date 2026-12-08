@@ -75,6 +75,36 @@ func TestBreachCheckFailsClosed(t *testing.T) {
 	}
 }
 
+func TestPasswordRangeRedirectAndExplicitOptions(t *testing.T) {
+	const fixture = "go-breach-public-test"
+	prefix, suffix := breachcheck.SplitDigest(fixture)
+	var forwarded atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/range/" + prefix:
+			http.Redirect(w, r, "/go-redirect", http.StatusTemporaryRedirect)
+		case "/go-redirect":
+			forwarded.Add(1)
+			fmt.Fprintf(w, "%s:0\r\n", suffix)
+		case "/honest/" + prefix:
+			if r.Header.Get("Add-Padding") != "" || r.Header.Get("User-Agent") != "go-fixture-agent" || r.URL.RawQuery != "" {
+				t.Error("explicit padding or user-agent options changed the range contract")
+			}
+			fmt.Fprintf(w, "%s:0\r\n", suffix)
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+	if _, err := breachcheck.CheckPassword(t.Context(), fixture, breachcheck.Config{Endpoint: server.URL + "/range"}); err == nil || forwarded.Load() != 0 {
+		t.Fatal("password range lookup followed an upstream redirect")
+	}
+	result, err := breachcheck.CheckPassword(t.Context(), fixture, breachcheck.Config{Endpoint: server.URL + "/honest", UserAgent: "go-fixture-agent", DisablePadding: true})
+	if err != nil || result.Pwned || result.Count != 0 {
+		t.Fatal("one-shot password range check did not honor its options")
+	}
+}
+
 func TestPublicPasswordRangeLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_LIVE_BREACH") != "1" {
 		t.Skip("set MOLECULE_TEST_LIVE_BREACH=1 to call the public password range endpoint")

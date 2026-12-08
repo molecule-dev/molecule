@@ -42,6 +42,8 @@ type Result struct {
 // Checker sends only the first five digest characters and checks the rest locally.
 type Checker struct{ config Config }
 
+const maxRangeBytes = 512 << 10
+
 // New configures HIBP with padded responses and bounded timeouts by default.
 func New(config Config) (*Checker, error) {
 	if config.Endpoint == "" {
@@ -68,7 +70,9 @@ func New(config Config) (*Checker, error) {
 		return nil, errors.New("breach-check: endpoint requires HTTPS outside loopback")
 	}
 	if config.Client == nil {
-		config.Client, err = nethttp.New(nethttp.Config{BaseURL: config.Endpoint, Timeout: config.Timeout, MaxResponseBytes: 512 << 10})
+		config.Client, err = nethttp.New(nethttp.Config{
+			BaseURL: config.Endpoint, Timeout: config.Timeout, MaxResponseBytes: maxRangeBytes, RejectRedirects: true,
+		})
 		if err != nil {
 			return nil, err
 		}
@@ -108,9 +112,19 @@ func FindCount(body, suffix string) int64 {
 	return count
 }
 
+// CheckPassword performs one password range lookup. Use a Checker for repeated
+// calls sharing a connection pool or an application-owned cache.
+func CheckPassword(ctx context.Context, password string, config Config) (Result, error) {
+	checker, err := New(config)
+	if err != nil {
+		return Result{}, err
+	}
+	return checker.Check(ctx, password)
+}
+
 // Check returns an error when the service fails or returns no valid range data.
 func (c *Checker) Check(ctx context.Context, password string) (Result, error) {
-	if c.config.Client == nil {
+	if c == nil || c.config.Client == nil {
 		return Result{}, errors.New("breach-check: configure a checker first")
 	}
 	prefix, suffix := SplitDigest(password)
@@ -135,6 +149,9 @@ func (c *Checker) Check(ctx context.Context, password string) (Result, error) {
 			}
 			return nil, &httpclient.Error{Code: "BREACH_CHECK_FAILED", Status: response.Status}
 		}
+		if len(response.Body) > maxRangeBytes {
+			return nil, errors.New("breach-check: range response is too large")
+		}
 		if _, valid := parseRange(string(response.Body), suffix); valid == 0 {
 			return nil, errors.New("breach-check: invalid range response")
 		}
@@ -148,7 +165,17 @@ func (c *Checker) Check(ctx context.Context, password string) (Result, error) {
 		data, err = c.config.Cache.GetOrSet(ctx, cacheKey, fetch, cache.Options{TTL: c.config.CacheTTL})
 	}
 	if err != nil {
-		return Result{}, err
+		var refusal *httpclient.Error
+		if errors.As(err, &refusal) && refusal.Code == "BREACH_CHECK_FAILED" {
+			return Result{}, &httpclient.Error{Code: "BREACH_CHECK_FAILED", Status: refusal.Status}
+		}
+		if ctx.Err() != nil {
+			return Result{}, ctx.Err()
+		}
+		return Result{}, errors.New("breach-check: range check failed")
+	}
+	if len(data) > maxRangeBytes {
+		return Result{}, errors.New("breach-check: range response is too large")
 	}
 	count, valid := parseRange(string(data), suffix)
 	if valid == 0 {

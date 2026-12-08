@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/xml"
 	"errors"
+	"image/color"
 	"image/png"
 	"net/http"
 	"net/http/httptest"
@@ -14,6 +15,41 @@ import (
 
 	"github.com/molecule-dev/molecule/go/utilities/qrcode"
 )
+
+func TestMatrixAndDirectRendering(t *testing.T) {
+	margin := 3
+	const value = "go-direct-qr"
+	matrix, err := qrcode.BuildMatrix(value, qrcode.Medium, &margin)
+	if err != nil || matrix.ModuleCount() < 21 || matrix.Margin() != margin || !matrix.IsDark(0, 0) || matrix.IsDark(-1, 0) || matrix.IsDark(0, matrix.ModuleCount()) {
+		t.Fatal("QR matrix lost its finder pattern, module bounds, or margin")
+	}
+	pattern := qrcode.BuildSVGPath(matrix)
+	if !strings.HasPrefix(pattern, "M3 3h7v1h-7z") {
+		t.Fatal("SVG path did not offset and combine the top finder run")
+	}
+	options := qrcode.Options{Size: 180, Margin: &margin, Foreground: "#abc", Background: "#fff"}
+	image, err := qrcode.RenderSVG(matrix, options)
+	combined, directErr := qrcode.Generate(value, options)
+	if err != nil || directErr != nil || !bytes.Equal(image, combined.Data) || !bytes.Contains(image, []byte(pattern)) {
+		t.Fatal("direct SVG renderer differs from combined generation")
+	}
+	options.Foreground = " AaB "
+	options.Format = qrcode.PNG
+	image, err = qrcode.RenderPNG(matrix, options)
+	combined, directErr = qrcode.Generate(value, options)
+	if err != nil || directErr != nil || !bytes.Equal(image, combined.Data) {
+		t.Fatal("direct PNG renderer did not accept and render trimmed hex shorthand")
+	}
+	if colorValue, err := qrcode.ParseColor(" aabbcc "); err != nil || colorValue != (color.RGBA{R: 170, G: 187, B: 204, A: 255}) {
+		t.Fatal("hex color conversion did not produce the expected opaque channels")
+	}
+	if _, err := qrcode.RenderPNG(qrcode.Matrix{}, options); err == nil {
+		t.Fatal("uninitialized matrix was accepted by the PNG renderer")
+	}
+	if _, err := qrcode.RenderSVG(matrix, qrcode.Options{Foreground: `" go-invalid`}); err == nil {
+		t.Fatal("unsafe SVG color was accepted by the direct renderer")
+	}
+}
 
 func TestRenderFormats(t *testing.T) {
 	const value = "go-ticket-701"
