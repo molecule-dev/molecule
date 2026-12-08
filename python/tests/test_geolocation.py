@@ -4,13 +4,14 @@ import asyncio
 import json
 import os
 import secrets
+import shutil
 from dataclasses import dataclass, field
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.google_geolocation import GoogleGeolocation
 from molecule_api.bonds.json_http import VendorError
@@ -323,13 +324,91 @@ async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stu
         ("/services/geocoding/geocode", {"address": "Tallinn"}, True),
         ("/services/geocoding/reverse", _POINT, True),
     ]
-    for address, status in (("", 400), ("x" * 301, 413)):
+    invalid_cases = []
+    for address, status in (("\ufeff\u00a0", 400), ("🌎" * 150 + "x", 413)):
         with pytest.raises(MoleculeServiceError) as invalid:
             await hosted.geocode(address)
         assert invalid.value.status == status
+        invalid_cases.append([status, invalid.value.error_key, str(invalid.value)])
     with pytest.raises(MoleculeServiceError) as invalid_coordinate:
         await hosted.reverse_geocode(91, 24)
     assert invalid_coordinate.value.error_key == "hostedServices.error.invalidInput"
+    invalid_cases.append(
+        [
+            invalid_coordinate.value.status,
+            invalid_coordinate.value.error_key,
+            str(invalid_coordinate.value),
+        ]
+    )
+
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/geolocation/molecule/src/provider.ts"
+    )
+    if node is not None and source.is_file():
+        script = r"""
+          import {readFileSync} from 'node:fs';
+          const {createProvider, GEOCODING_SERVICE_LIMITS} = await import(process.argv[1]);
+          const {apiKey, servicesUrl, point, destination} = JSON.parse(readFileSync(0, 'utf8'));
+          const provider = createProvider({apiKey, servicesUrl});
+          const geocode = await provider.geocode('Tallinn');
+          const reverse = await provider.reverseGeocode(point.lat, point.lng);
+          const failures = [];
+          for (const run of [
+            () => provider.geocode('\ufeff\u00a0'),
+            () => provider.geocode('🌎'.repeat(150) + 'x'),
+            () => provider.reverseGeocode(91, 24),
+          ]) {
+            try { await run(); } catch (error) {
+              failures.push([error.status, error.errorKey, error.message]);
+            }
+          }
+          process.stdout.write(JSON.stringify({
+            geocode, reverse, failures,
+            name: provider.name,
+            limits: GEOCODING_SERVICE_LIMITS,
+            miles: provider.distance(point, destination, 'mi'),
+          }));
+        """
+        destination = {"lat": 56.9496, "lng": 24.1052}
+        process = await asyncio.create_subprocess_exec(
+            node,
+            "--input-type=module",
+            "-e",
+            script,
+            source.as_uri(),
+            env={},
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        node_data, _ = await asyncio.wait_for(
+            process.communicate(
+                json.dumps(
+                    {
+                        "apiKey": credential,
+                        "servicesUrl": f"{endpoint}/services",
+                        "point": _POINT,
+                        "destination": destination,
+                    }
+                ).encode()
+            ),
+            12,
+        )
+        assert process.returncode == 0
+        observed = json.loads(node_data)
+        assert observed.pop("miles") == pytest.approx(
+            hosted.distance(_POINT, destination, "mi"), rel=1e-9
+        )
+        assert observed == {
+            "geocode": [_RESULT],
+            "reverse": [_RESULT],
+            "failures": invalid_cases,
+            "name": hosted.name,
+            "limits": {"maxAddressChars": 300, "maxLat": 90, "maxLng": 180},
+        }
+        assert state["requests"][:2] == state["requests"][2:]
 
     state["status"] = 402
     with pytest.raises(MoleculeServiceError) as exhausted:
@@ -338,7 +417,8 @@ async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stu
         exhausted.value.status == 402
         and exhausted.value.error_key == "broker.error.budgetExceeded"
     )
-    assert credential not in str(exhausted.value)
+    if credential in str(exhausted.value):
+        raise AssertionError("A project credential appeared in the geocoding refusal")
     for url in ("http://8.8.8.8", "http://127.example.test"):
         with pytest.raises(ValueError, match="HTTPS"):
             MoleculeGeolocation(services_url=url, api_key=credential)

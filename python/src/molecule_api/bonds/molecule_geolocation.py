@@ -1,9 +1,10 @@
 """Molecule hosted geocoding with private-network credential handling."""
 
 import os
+import re
 from typing import cast
 
-from molecule_api.bonds.geo_data import coordinates, haversine_distance
+from molecule_api.bonds.geo_data import haversine_distance
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.bonds.molecule_service import (
     DEFAULT_SERVICES_URL,
@@ -13,8 +14,10 @@ from molecule_api.bonds.molecule_service import (
     validate_services_url,
 )
 from molecule_api.geolocation import GeoResult
+from molecule_api.js_values import JS_SPACE_CLASS
 
 GEOCODING_SERVICE_LIMITS = {"maxAddressChars": 300, "maxLat": 90, "maxLng": 180}
+_BLANK_ADDRESS = re.compile(rf"[{JS_SPACE_CLASS}]*")
 _HINTS = {
     401: "Check MOLECULE_API_KEY and its broker or broker:maps scope.",
     402: "The project's geocoding allowance is exhausted.",
@@ -52,32 +55,32 @@ class MoleculeGeolocation:
         )
 
     async def geocode(self, address: str) -> list[GeoResult]:
-        if not isinstance(address, str) or not address.strip():
+        if not isinstance(address, str) or _BLANK_ADDRESS.fullmatch(address):
             raise MoleculeServiceError(
                 "The address must be non-empty text.",
                 400,
                 "hostedServices.error.invalidInput",
             )
-        if (
-            len(address.encode("utf-16-le", errors="surrogatepass")) // 2
-            > GEOCODING_SERVICE_LIMITS["maxAddressChars"]
-        ):
+        length = len(address.encode("utf-16-le", errors="surrogatepass")) // 2
+        if length > GEOCODING_SERVICE_LIMITS["maxAddressChars"]:
             raise MoleculeServiceError(
-                _HINTS[413], 413, "hostedServices.error.inputTooLarge"
+                f"The address is {length} characters. {_HINTS[413]}",
+                413,
+                "hostedServices.error.inputTooLarge",
             )
         return await self._request("geocode", {"address": address})
 
     async def reverse_geocode(self, lat: float, lng: float) -> list[GeoResult]:
-        if (
-            type(lat) not in (int, float)
-            or type(lng) not in (int, float)
-            or coordinates(lat, lng) is None
+        for axis, value, limit in (
+            ("lat", lat, GEOCODING_SERVICE_LIMITS["maxLat"]),
+            ("lng", lng, GEOCODING_SERVICE_LIMITS["maxLng"]),
         ):
-            raise MoleculeServiceError(
-                "Latitude and longitude are out of range.",
-                400,
-                "hostedServices.error.invalidInput",
-            )
+            if type(value) not in (int, float) or not -limit <= value <= limit:
+                raise MoleculeServiceError(
+                    f'"{axis}" must be a number between -{limit} and {limit}.',
+                    400,
+                    "hostedServices.error.invalidInput",
+                )
         return await self._request("reverse", {"lat": lat, "lng": lng})
 
     async def _request(

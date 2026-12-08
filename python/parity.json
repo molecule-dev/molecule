@@ -4866,11 +4866,11 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_geolocation.py",
-          "case": "project Bearer authentication, address and coordinate limits, private HTTP configuration, and credential-free broker refusals",
+          "case": "The original TypeScript and Python providers agree against an authenticated loopback service on both request paths, response order, Unicode address and coordinate validation, and Haversine distance, with private HTTP endpoint rules and redacted broker refusals",
           "mode": "stub-server"
         }
       ],
