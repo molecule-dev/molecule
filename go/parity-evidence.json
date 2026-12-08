@@ -14248,7 +14248,8 @@
     "status": "partial",
     "implementation": [
       "go/ai/ragqa/chunk.go",
-      "go/ai/ragqa/pipeline.go"
+      "go/ai/ragqa/pipeline.go",
+      "go/ai/ragqa/browser_js.go"
     ],
     "checks": [
       {
@@ -14260,6 +14261,22 @@
         "mode": "contract",
         "path": "go/ai/ragqa/pipeline_test.go",
         "case": "TestRAGQARetrievesCitesAndDeletesChunks"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/ragqa/pipeline_test.go",
+        "case": "TestRAGQARejectsUngroundedAndExpandedPrompts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-rag-qa"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/ragqa/pipeline_test.go",
+        "case": "TestRAGQAOpenAIAndPgvector",
+        "receipt": "go/evidence/vendor-live-openai-pgvector-rag-9ec141f84d.json"
       }
     ]
   },
