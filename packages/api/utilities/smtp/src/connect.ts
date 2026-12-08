@@ -79,23 +79,29 @@ function validateConfig(config: SmtpConfig): void {
  *
  * @param err - Error raised by nodemailer.
  * @param fallbackCode - Code to use when the error is not recognized.
+ * @param sanitize - Removes transport credentials from SMTP diagnostics.
  * @returns Normalized {@link SmtpError}.
  */
-function normalizeError(err: unknown, fallbackCode: SmtpErrorCode): SmtpError {
-  if (err instanceof SmtpError) return err
+function normalizeError(
+  err: unknown,
+  fallbackCode: SmtpErrorCode,
+  sanitize: (message: string) => string,
+): SmtpError {
+  if (err instanceof SmtpError)
+    return new SmtpError(err.code, sanitize(err.message), err.responseCode)
   const candidate = err as {
     code?: string
     responseCode?: number
     message?: string
     command?: string
   }
-  const message = candidate?.message ?? 'SMTP error'
+  const message = sanitize(candidate?.message ?? 'SMTP error')
   const responseCode = candidate?.responseCode
 
   // Auth failures: nodemailer surfaces these via response codes 535,
   // 530 and a 'EAUTH' code on the error object.
   if (candidate?.code === 'EAUTH' || responseCode === 535 || responseCode === 530) {
-    return new SmtpError('auth-failed', message, responseCode)
+    return new SmtpError('auth-failed', 'SMTP authentication failed.', responseCode)
   }
 
   // Connection-level failures.
@@ -236,24 +242,46 @@ export async function connectSmtp(
   const create = internals.createTransport ?? nodemailer.createTransport
   const options = buildTransportOptions(config)
   const transporter = create(options)
+  const auth = config.auth
+  const credential = auth ? ('accessToken' in auth ? auth.accessToken : auth.pass) : ''
+  const secrets = credential
+    ? [
+        credential,
+        Buffer.from(credential).toString('base64'),
+        Buffer.from(`\0${auth?.user}\0${credential}`).toString('base64'),
+        Buffer.from(`user=${auth?.user}\x01auth=Bearer ${credential}\x01\x01`).toString('base64'),
+      ].sort((a, b) => b.length - a.length)
+    : []
+  const marker = secrets.some((secret) => '[REDACTED]'.includes(secret)) ? '' : '[REDACTED]'
+  const sanitize = (message: string): string => {
+    let clean = message
+    for (const secret of secrets) clean = clean.replaceAll(secret, marker)
+    return clean
+  }
+  let disconnected = false
+  const assertConnected = (): void => {
+    if (disconnected) throw new SmtpError('disconnected', 'SMTP client is disconnected.')
+  }
 
   return {
     async verify() {
+      assertConnected()
       try {
         await transporter.verify()
       } catch (err) {
-        throw normalizeError(err, 'connection-failed')
+        throw normalizeError(err, 'connection-failed', sanitize)
       }
     },
 
     async sendMail(message: SmtpMessage): Promise<SendResult> {
+      assertConnected()
       let info: SMTPTransport.SentMessageInfo
       try {
         info = (await transporter.sendMail(
           toSendMailOptions(message),
         )) as SMTPTransport.SentMessageInfo
       } catch (err) {
-        throw normalizeError(err, 'send-failed')
+        throw normalizeError(err, 'send-failed', sanitize)
       }
 
       return {
@@ -264,15 +292,17 @@ export async function connectSmtp(
         rejected: (info.rejected ?? []).map((address) =>
           typeof address === 'string' ? address : (address as { address: string }).address,
         ),
-        response: info.response ?? '',
+        response: sanitize(info.response ?? ''),
       }
     },
 
     async disconnect() {
+      if (disconnected) return
       try {
         transporter.close?.()
+        disconnected = true
       } catch (err) {
-        throw normalizeError(err, 'disconnected')
+        throw normalizeError(err, 'disconnected', sanitize)
       }
     },
   }

@@ -1,9 +1,13 @@
 """Exercise SMTP and STARTTLS against a local relay with test-only credentials."""
 
 import asyncio
+import json
+import os
+import shutil
 from base64 import b64decode
 from email import policy
 from email.parser import BytesParser
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -89,6 +93,9 @@ async def test_smtp_auth_tls_and_partial_recipients(
                             lines.append(line[1:] if line.startswith(b"..") else line)
                         delivered.append(b"".join(lines))
                         await send(f"250 Message queued {credential}\r\n".encode())
+                    case b"QUIT":
+                        await send(b"221 Closing connection\r\n")
+                        break
                     case _:
                         await send(b"500 Unexpected command\r\n")
         finally:
@@ -157,6 +164,30 @@ async def test_smtp_auth_tls_and_partial_recipients(
         await client.disconnect()
         with pytest.raises(SmtpError, match="disconnected"):
             await client.verify()
+
+        node = shutil.which("node")
+        fixture = os.getenv("MOLECULE_TEST_SMTP_JS_DIR")
+        if node and fixture and Path(fixture, "dist/index.js").is_file():
+            previously_verified = len(verified)
+            original = await _original_smtp(
+                node, fixture, tmp_path / "loopback.crt", port, mailbox, credential,
+                secure, require_tls,
+            )
+            assert original == {
+                "accepted": list(result.accepted),
+                "rejected": list(result.rejected),
+                "response": result.response,
+                "disconnected": "disconnected",
+                "authError": ["auth-failed", 535],
+            }
+            assert verified[previously_verified:] == [True, True, False]
+            original_message = BytesParser(policy=policy.default).parsebytes(delivered[-1])
+            assert original_message["Subject"] == mime["Subject"]
+            assert original_message["Bcc"] is None
+            assert original_message.get_all("X-Service-Test") == ["one", "two"]
+            assert original_message.get_body(preferencelist=("plain",)).get_content().strip() == ".A dot-stuffed line"
+            assert next(original_message.iter_attachments()).get_payload(decode=True) == b"Sample attachment"
+
         wrong_auth = (
             SmtpPasswordAuth(mailbox, "incorrect")
             if secure
@@ -175,6 +206,54 @@ async def test_smtp_auth_tls_and_partial_recipients(
         )
         if credential in str(failure.value) or credential in repr(auth):
             raise AssertionError("SMTP exposed authentication material")
+
+
+async def _original_smtp(node, fixture, ca_path, port, mailbox, credential, secure, require_tls):
+    script = r"""
+        import { readFileSync } from 'node:fs';
+        import { connectSmtp } from './dist/index.js';
+        const { port, mailbox, credential, secure, requireTLS } = JSON.parse(readFileSync(0, 'utf8'));
+        const auth = secure ? {user: mailbox, pass: credential} : {user: mailbox, accessToken: credential};
+        const client = await connectSmtp({host: '127.0.0.1', port, secure, requireTLS, auth});
+        await client.verify();
+        const { accepted, rejected, response } = await client.sendMail({
+          from: mailbox,
+          to: ['recipient@example.test', 'rejected@example.test'],
+          bcc: 'blind@example.test',
+          subject: 'Fixture message',
+          text: '.A dot-stuffed line',
+          attachments: [{filename: 'sample.txt', content: Buffer.from('Sample attachment')}],
+          headers: {'X-Service-Test': ['one', 'two']},
+        });
+        await client.disconnect();
+        await client.disconnect();
+        let disconnected;
+        try { await client.verify(); }
+        catch (error) { disconnected = error.code; }
+        const wrongAuth = secure ? {user: mailbox, pass: 'incorrect'} : {user: mailbox, accessToken: 'incorrect'};
+        const wrong = await connectSmtp({host: '127.0.0.1', port, secure, requireTLS, auth: wrongAuth});
+        let authError;
+        try { await wrong.verify(); }
+        catch (error) {
+          if (error.message.includes(credential)) throw Error('SMTP returned an authentication credential');
+          authError = [error.code, error.responseCode];
+        } finally {
+          await wrong.disconnect();
+        }
+        process.stdout.write(JSON.stringify({accepted, rejected, response, disconnected, authError}));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, cwd=fixture,
+        env={"NODE_EXTRA_CA_CERTS": str(ca_path)},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"port": port, "mailbox": mailbox, "credential": credential,
+                          "secure": secure, "requireTLS": require_tls}).encode()
+    output, diagnostics = await asyncio.wait_for(child.communicate(payload), 20)
+    assert child.returncode == 0, "The original SMTP client did not complete"
+    assert credential.encode() not in output + diagnostics
+    return json.loads(output)
 
 
 async def test_smtp_rejects_missing_starttls_and_invalid_configuration():

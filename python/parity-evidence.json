@@ -709,6 +709,11 @@
         "mode": "local-live"
       },
       {
+        "path": "python/evidence/local-python-suite-e7cbb5f6.json",
+        "case": "The exact 348-Verified native suite recorded 1,258 passes, 62 skips and zero failures, including the original TypeScript model clients and the configured Docker services.",
+        "mode": "local-live"
+      },
+      {
         "path": "python/evidence/local-python-suite-5c81f9ef.json",
         "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
         "mode": "local-live"
@@ -5894,9 +5899,9 @@
     "checks": [{"path": "python/tests/test_email_transports.py", "case": "Boto3 and the original AWS SDK and Nodemailer target the same authenticated SESv2 receiver. Signed region and session credentials, named senders, recipients and private Bcc, MIME, attachment bytes, acceptance receipts, and safe error classes match.", "mode": "stub-server"}]
   },
   "@molecule/api-smtp": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/smtp.py", "python/src/molecule_api/bonds/email_wire.py"],
-    "checks": [{"path": "python/tests/test_smtp.py", "case": "Local SMTP relay with implicit TLS and STARTTLS, password and XOAUTH2 authentication, SMTPUTF8 addresses, partial recipient acceptance, MIME attachments and custom headers, Bcc privacy, credential-redacted acceptance replies and distinct greeting failures and timeouts", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_smtp.py", "case": "Original Nodemailer and Python talk to the same implicit TLS and STARTTLS receivers with password and XOAUTH2 authentication. Tests verify SMTPUTF8, partial delivery, MIME attachments, repeated headers, hidden Bcc, dot stuffing, credential-safe replies, and distinct connection failures.", "mode": "stub-server"}]
   },
   "@molecule/api-upstream-balancer": {
     "status": "verified",
