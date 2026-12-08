@@ -9986,11 +9986,16 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_medications.py",
           "case": "account-scoped schedule CRUD, inactive schedules, dose statuses, time-window adherence, and log cascades on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_medications.py",
+          "case": "Original Express and SQLite router comparison for 18 authenticated and anonymous requests, schedule defaults and ownership, dose defaults, inactive schedules, timestamp filtering and adherence, observer isolation and cascading deletion on FastAPI with SQLite and live PostgreSQL",
           "mode": "local-live"
         }
       ],
@@ -11944,6 +11949,16 @@
         {
           "path": "python/evidence/hosted-python-deployment-934d0a71.json",
           "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head 934d0a71.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-236c3ef9.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle at Molecule draft head 236c3ef9.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-python-deployment-236c3ef9.json",
+          "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head 236c3ef9.",
           "mode": "local-live"
         }
       ],

@@ -1059,7 +1059,8 @@ def create_app(
             medications = Medications(store)
             bonds.bond("medication", medications)
             app.include_router(
-                MedicationRoutes(medications, sessions).router(), prefix="/api"
+                MedicationRoutes(medications, sessions, I18n(bonds)).router(),
+                prefix="/api",
             )
         if FIRMWARE in selected:
             devices = bonds.get("firmware-devices")

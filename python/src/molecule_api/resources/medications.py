@@ -9,6 +9,7 @@ from pydantic import BaseModel, Field, StringConstraints, field_validator
 
 from molecule_api.database import DataStore, Row
 from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.i18n import I18nProvider
 from molecule_api.session import Sessions, resource_id
 
 _MEDICATIONS = "medications"
@@ -88,6 +89,13 @@ class DoseInput(BaseModel):
     taken_at: str | None = None
     status: LogStatus = "taken"
     notes: Notes | None = None
+
+    @field_validator("taken_at", mode="before")
+    @classmethod
+    def supplied_log_time_requires_value(cls, value: object) -> object:
+        if value is None:
+            raise ValueError("taken_at requires a value")
+        return value
 
 
 def _medication(row: Row) -> Row:
@@ -245,13 +253,21 @@ class Medications:
         }
 
 
-def _not_found() -> Response:
-    return json_response({"error": "Medication not found"}, 404)
-
-
 class MedicationRoutes:
-    def __init__(self, medications: Medications, sessions: Sessions) -> None:
+    def __init__(
+        self,
+        medications: Medications,
+        sessions: Sessions,
+        i18n: I18nProvider | None = None,
+    ) -> None:
         self.medications, self.sessions = medications, sessions
+        self.i18n = i18n
+
+    def _not_found(self) -> Response:
+        message = "Medication not found"
+        if self.i18n is not None:
+            message = self.i18n.translate("medication.notFound", default=message)
+        return json_response({"error": message}, 404)
 
     def router(self) -> APIRouter:
         router = APIRouter(prefix="/medications")
@@ -284,7 +300,9 @@ class MedicationRoutes:
     async def get(self, request: Request, id: str) -> Response:
         owner = (await self.sessions.authenticate(request)).user_id
         medication = await self.medications.get_for_owner(id, owner)
-        return json_response(medication) if medication is not None else _not_found()
+        return (
+            json_response(medication) if medication is not None else self._not_found()
+        )
 
     async def update(self, request: Request, id: str) -> Response:
         owner = (await self.sessions.authenticate(request)).user_id
@@ -295,12 +313,14 @@ class MedicationRoutes:
             message="Invalid medication update",
         )
         medication = await self.medications.update_for_owner(id, owner, body)
-        return json_response(medication) if medication is not None else _not_found()
+        return (
+            json_response(medication) if medication is not None else self._not_found()
+        )
 
     async def delete(self, request: Request, id: str) -> Response:
         owner = (await self.sessions.authenticate(request)).user_id
         removed = await self.medications.delete_for_owner(id, owner)
-        return Response(status_code=204) if removed else _not_found()
+        return Response(status_code=204) if removed else self._not_found()
 
     async def logs(self, request: Request, id: str) -> Response:
         owner = (await self.sessions.authenticate(request)).user_id
@@ -310,7 +330,7 @@ class MedicationRoutes:
             start=request.query_params.get("from"),
             end=request.query_params.get("to"),
         )
-        return json_response(logs) if logs is not None else _not_found()
+        return json_response(logs) if logs is not None else self._not_found()
 
     async def log(self, request: Request, id: str) -> Response:
         owner = (await self.sessions.authenticate(request)).user_id
@@ -321,7 +341,7 @@ class MedicationRoutes:
             message="Invalid dose log",
         )
         log = await self.medications.log_dose(id, owner, body)
-        return json_response(log, 201) if log is not None else _not_found()
+        return json_response(log, 201) if log is not None else self._not_found()
 
     async def adherence(self, request: Request) -> Response:
         owner = (await self.sessions.authenticate(request)).user_id
