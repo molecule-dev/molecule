@@ -8,7 +8,12 @@ from playwright.async_api import FloatRect
 
 from molecule_api.bonds.chromium import Chromium, ChromiumConfig
 from molecule_api.bonds.public_network import PublicAddressError
-from molecule_api.bonds.screenshot_capture import MAX_FULL_PAGE_HEIGHT, plan_capture
+from molecule_api.bonds.screenshot_capture import (
+    MAX_FULL_PAGE_HEIGHT,
+    MAX_PIXELS,
+    ScreenshotInputError,
+    plan_capture,
+)
 from molecule_api.public_ip import resolve_public_addresses
 from molecule_api.screenshots import CaptureSource, ScreenshotOptions
 
@@ -78,10 +83,16 @@ class PuppeteerScreenshots:
                     claimed = await page.evaluate(
                         "document.documentElement.scrollHeight"
                     )
-                height = plan.height
+                scroll_height = plan.height
                 if type(claimed) in (int, float) and isfinite(claimed):
-                    height = min(MAX_FULL_PAGE_HEIGHT, max(1, floor(claimed)))
-                plan.check_budget(height)
+                    scroll_height = max(1, floor(claimed))
+                height = min(MAX_FULL_PAGE_HEIGHT, scroll_height)
+                if plan.width * height * plan.scale**2 > MAX_PIXELS:
+                    raise ScreenshotInputError(
+                        f"The page is {scroll_height}px tall — a full-page capture at width "
+                        f"{plan.width} and scale {plan.scale:g} is over the {MAX_PIXELS}-pixel "
+                        "budget. Reduce the width or the scale."
+                    )
                 clip = {"x": 0, "y": 0, "width": plan.width, "height": height}
             return await page.screenshot(
                 type=plan.format,

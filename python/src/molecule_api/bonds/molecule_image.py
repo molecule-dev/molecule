@@ -6,6 +6,7 @@ from collections.abc import Mapping
 from typing import TypedDict, cast
 
 from molecule_api.bonds.molecule_service import (
+    MOLECULE_API_KEY_DEFINITION,
     HostedMoleculeClient,
     MoleculeServiceError,
 )
@@ -41,6 +42,7 @@ class TransformResult(TypedDict):
 
 class MoleculeImageProvider:
     name = "molecule"
+    secret_definitions = (MOLECULE_API_KEY_DEFINITION,)
 
     def __init__(
         self,

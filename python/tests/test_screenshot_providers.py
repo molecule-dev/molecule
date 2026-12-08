@@ -11,7 +11,6 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.molecule_screenshots import MoleculeScreenshots
 from molecule_api.bonds.molecule_service import MoleculeServiceError
@@ -216,3 +215,121 @@ async def test_chromium_screenshot_dimensions_formats_and_egress(screenshot_orig
     finally:
         await provider.close()
         await private.close()
+
+
+async def test_screenshots_match_original_chromium_output(run_original_provider):
+    fixtures = os.getenv("MOLECULE_TEST_BROWSER_JS_DIR")
+    binary = os.getenv("MOLECULE_TEST_CHROMIUM_PATH")
+    if not fixtures or not binary:
+        pytest.skip("The pinned Puppeteer and Chromium fixtures are required")
+    pytest.importorskip("playwright")
+    image = pytest.importorskip("PIL.Image")
+    from molecule_api.bonds.puppeteer_screenshots import (
+        PuppeteerScreenshots,
+        PuppeteerScreenshotsConfig,
+        image_dimensions,
+    )
+
+    source = {
+        "html": """<!doctype html><style>
+        body {margin: 0; background: #eecc88}
+        div {width: 90px; height: 186px; background: linear-gradient(#880022, #003366)}
+        </style><div></div>"""
+    }
+    captures = [
+        {"width": 134, "height": 78},
+        {"width": 134, "height": 78, "scale": 1.5, "delayMs": 180},
+        {"width": 134, "height": 78, "scale": 2, "fullPage": True},
+        {"width": 134, "height": 78, "fullPage": True, "format": "jpeg", "quality": 73},
+    ]
+    sources = [
+        {
+            "html": source["html"] + "<script>setTimeout(() => { "
+            "document.body.style.background = '#abc123' }, 80)</script>"
+        }
+        if "delayMs" in options
+        else source
+        for options in captures
+    ]
+    reference = await run_original_provider(
+        "bonds/screenshots/puppeteer",
+        """
+        const subject = provider.createProvider({
+          executablePath: data.binary, reuseBrowser: false,
+        });
+        const samples = [];
+        for (const [index, options] of data.captures.entries()) {
+          const result = await subject.capture(data.sources[index], options);
+          samples.push({data: result.toString('base64'), ...provider.imageDimensions(result)});
+        }
+        process.stdout.write(JSON.stringify(samples));
+        """,
+        {"binary": binary, "sources": sources, "captures": captures},
+        fixtures=(fixtures,),
+    )
+    provider = PuppeteerScreenshots(PuppeteerScreenshotsConfig(executable_path=binary))
+    try:
+        for source, options, expected in zip(sources, captures, reference, strict=True):
+            actual = await provider.capture(source, options)
+            assert image_dimensions(actual) == (expected["width"], expected["height"])
+            with (
+                image.open(BytesIO(actual)) as rendered,
+                image.open(BytesIO(base64.b64decode(expected["data"]))) as original,
+            ):
+                assert rendered.format == original.format
+                assert (
+                    rendered.convert("RGB").tobytes()
+                    == original.convert("RGB").tobytes()
+                )
+    finally:
+        await provider.close()
+
+
+async def test_hosted_screenshots_match_original_loopback(
+    screenshot_origin,
+    run_original_provider,
+    monkeypatch,
+):
+    fixtures = os.getenv("MOLECULE_TEST_BROWSER_JS_DIR")
+    if not fixtures:
+        pytest.skip("The original provider dependencies are required")
+    origin, requests, _ = screenshot_origin
+    monkeypatch.delenv("MOLECULE_API_KEY", raising=False)
+    services = f"{origin}/services///"
+    cases = [
+        [{"html": "<p>Fixture</p>"}, {"width": 120, "height": 90, "scale": 2}],
+        [{"url": "https://example.test/"}],
+        [{"html": "fixture"}, {"fullPage": True}],
+        [{"url": "ftp://example.test/"}],
+        [{"html": "refused"}],
+    ]
+    reference = await run_original_provider(
+        "bonds/screenshots/molecule",
+        """
+        const subject = new provider.MoleculeScreenshotProvider({
+          servicesUrl: data.services, apiKey: 'screenshot-fixture',
+        });
+        const result = [];
+        for (const args of data.cases) {
+          try {
+            result.push(await subject.captureWithMeta(...args));
+          } catch (error) {
+            result.push({status: error.status, errorKey: error.errorKey});
+          }
+        }
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {"services": services, "cases": cases},
+        fixtures=(fixtures,),
+    )
+    original_requests = requests.copy()
+    requests.clear()
+    provider = MoleculeScreenshots(api_key="screenshot-fixture", services_url=services)
+    actual = []
+    for args in cases:
+        try:
+            actual.append(await provider.capture_with_meta(*args))
+        except MoleculeServiceError as error:
+            actual.append({"status": error.status, "errorKey": error.error_key})
+    assert actual == reference
+    assert requests == original_requests

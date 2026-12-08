@@ -5455,11 +5455,16 @@
         "@molecule/api-image",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_image.py",
           "case": "project bearer authentication, exact base64 and operation pipeline request, returned dimensions and format, operation limits, and redacted refusals",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_image.py",
+          "case": "Original hosted provider and Python match all eight one-operation transformation requests and results, custom pipelines, and refused metadata-only requests at a loopback HTTP fixture",
           "mode": "stub-server"
         }
       ],
@@ -8275,11 +8280,16 @@
         "@molecule/api-pdf",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_pdf_providers.py",
           "case": "hosted render, merge and watermark request encoding, local metadata, limits, bearer authorization and redacted rate limits",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_pdf_providers.py",
+          "case": "Original hosted provider and Python match live HTTP request bodies, returned document bytes, local PDF metadata and page counts, limits, and stable error keys",
           "mode": "stub-server"
         }
       ],
@@ -8321,6 +8331,11 @@
         {
           "path": "python/tests/test_pdf_providers.py",
           "case": "real Chromium pagination, escaped templates, browser resource policy with a controlled HTTP receiver, and real PDFium selected-page rasterization",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_pdf_providers.py",
+          "case": "Identical original Puppeteer and Python printed text, page sizes, page ranges, scripts and raster dimensions and selection. PDFium preserves document content where headless Puppeteer produces a blank PDF-viewer surface.",
           "mode": "local-live"
         }
       ],
@@ -10793,11 +10808,16 @@
         "@molecule/api-screenshots",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_screenshot_providers.py",
           "case": "bearer authorization and request paths, URL and HTML payloads, decoded bytes and image metadata, UTF-16 and raster limits, and redacted quota errors",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_screenshot_providers.py",
+          "case": "Original hosted provider and Python issue identical requests to an HTTP fixture and return identical dimensions, base64, limits and stable error keys",
           "mode": "stub-server"
         }
       ],
@@ -10815,11 +10835,16 @@
         "@molecule/api-screenshots",
         "@molecule/api-uptime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_screenshot_providers.py",
           "case": "real Chromium PNG and full-page JPEG dimensions, device scaling, script-rendered pixels, bounded rasters, and local URL redirects and stylesheet isolation",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_screenshot_providers.py",
+          "case": "Exact decoded viewport PNG, delayed fractional-scale capture, and full-page PNG and JPEG pixels from Python Playwright and the original pinned Puppeteer on the same Chromium binary",
           "mode": "local-live"
         },
         {
@@ -11246,6 +11271,11 @@
         {
           "path": "python/evidence/browser-e2e-local-9bc350b6.json",
           "case": "Pinned local Chromium at exact backend 57eb978f and CLI 9bc350b6 with the same three live configurations and zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-293d4d65.json",
+          "case": "Checksum-verified Chromium at backend 5fb030bb and mlcl draft head 293d4d65. Nine journey and CLI checks and six scaffold tests passed across live SQLite and two PostgreSQL service configurations.",
           "mode": "browser-e2e"
         },
         {

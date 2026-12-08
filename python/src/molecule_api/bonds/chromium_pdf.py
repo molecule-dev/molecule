@@ -4,6 +4,7 @@ from asyncio import timeout, to_thread
 from collections.abc import Mapping
 from dataclasses import dataclass
 from io import BytesIO
+from math import floor, isfinite
 from threading import Lock as ThreadLock
 
 import pypdfium2
@@ -42,30 +43,35 @@ def _print_options(options: PDFOptions) -> dict[str, object]:
             if source in options
         }
     )
-    if "header_template" in result or "footer_template" in result:
+    if result.get("header_template") or result.get("footer_template"):
         result["display_header_footer"] = True
     return result
 
 
 def _images(data: bytes, options: RenderOptions) -> list[bytes]:
     dpi = options.get("dpi", 150)
-    if not 1 <= dpi <= 1200:
+    if not isfinite(dpi) or not 1 <= dpi <= 1200:
         raise ValueError("PDF rasterization DPI must be between 1 and 1200.")
     format = options.get("format", "png")
     quality = options.get("quality", 80)
-    if not 1 <= quality <= 100:
-        raise ValueError("JPEG quality must be between 1 and 100.")
+    if format == "jpeg" and not 0 <= quality <= 100:
+        raise ValueError("JPEG quality must be between 0 and 100.")
     with _PDFIUM_LOCK, pypdfium2.PdfDocument(data) as document:
         pages = options.get("pages", range(1, len(document) + 1))
         result = []
         for number in pages:
             if type(number) is not int or not 1 <= number <= len(document):
-                raise ValueError("A requested PDF page is outside the document.")
+                continue
             page = document[number - 1]
             try:
-                bitmap = page.render(scale=dpi / 72)
+                scale = dpi / 96
+                width, height = (
+                    max(1, floor(side * scale + 0.5)) for side in page.get_size()
+                )
+                bitmap = page.render(scale=scale)
                 try:
-                    image = bitmap.to_pil()
+                    # The browser provider rounds the pixel extent. PDFium rounds up.
+                    image = bitmap.to_pil().crop((0, 0, width, height))
                     output = BytesIO()
                     if format == "jpeg":
                         image.convert("RGB").save(output, "JPEG", quality=quality)
@@ -92,9 +98,10 @@ class ChromiumPDF(LocalPDFDocument):
         await self._chromium.close()
 
     async def from_html(self, html: str, options: PDFOptions | None = None) -> bytes:
-        async with self._chromium.page() as page:
+        async with self._chromium.page(java_script_enabled=True) as page:
             await page.set_content(html, wait_until="load")
             async with timeout(self.config.timeout_ms / 1000):
+                await page.evaluate("document.fonts.ready.then(() => undefined)")
                 return await page.pdf(**_print_options(options or {}))  # type: ignore[arg-type]
 
     async def to_images(

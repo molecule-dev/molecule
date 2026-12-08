@@ -9,7 +9,6 @@ from io import BytesIO
 from threading import Thread
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.pdf import PDFs
@@ -229,15 +228,13 @@ async def test_chromium_pdf_page_ranges_rasterization_and_private_asset_policy()
                 and "Second page <content>" in page.extract_text()
             )
             output = await base.to_images(
-                whole, {"dpi": 36, "pages": [2, 1], "format": "jpeg", "quality": 75}
+                whole,
+                {"dpi": 36, "pages": [2, 0, 1, 3], "format": "jpeg", "quality": 75},
             )
             assert len(output) == 2
             with image.open(BytesIO(output[0])) as raster:
-                assert (
-                    raster.format == "JPEG"
-                    and raster.width > 290
-                    and raster.height > 410
-                )
+                assert raster.format == "JPEG" and raster.size == (223, 316)
+                assert len(raster.getcolors(100_000)) > 1
             await configured.from_html(
                 f'<head><link rel="stylesheet" href="{url}"></head><p>Owned local stylesheet</p>'
             )
@@ -247,3 +244,162 @@ async def test_chromium_pdf_page_ranges_rasterization_and_private_asset_policy()
             await configured.close()
             server.shutdown()
             worker.join()
+
+
+async def test_chromium_pdf_matches_original_output_contract(run_original_provider):
+    fixtures = os.getenv("MOLECULE_TEST_BROWSER_JS_DIR")
+    binary = os.getenv("MOLECULE_TEST_CHROMIUM_PATH")
+    if not fixtures or not binary:
+        pytest.skip("The pinned Puppeteer and Chromium fixtures are required")
+    pytest.importorskip("playwright")
+    pytest.importorskip("pypdfium2")
+    image = pytest.importorskip("PIL.Image")
+    from molecule_api.bonds.chromium_pdf import ChromiumPDF, ChromiumPDFConfig
+
+    html = """<!doctype html>
+    <body style="background:#f65">
+    <h1>[[document.title]]</h1><p id="caption"></p>
+    <script>document.getElementById('caption').textContent = 'Script included';</script>
+    <p style="break-before:page">Second page</p>
+    </body>"""
+    variables = {"document": {"title": "<Reference & contract>"}}
+    options = {
+        "format": "A5",
+        "landscape": True,
+        "printBackground": True,
+        "margin": {"top": "1.2cm", "bottom": "1.2cm"},
+        "headerTemplate": '<span style="font-size:10pt">Receipt header</span>',
+        "footerTemplate": '<span style="font-size:10pt">Page <span class="pageNumber"></span></span>',
+    }
+    raster = {"dpi": 36, "pages": [2, 0, 1, 50]}
+    reference = await run_original_provider(
+        "bonds/pdf/puppeteer",
+        """
+        const subject = provider.createProvider({
+          executablePath: data.binary, reuseBrowser: false,
+          templateOpenDelimiter: '[[', templateCloseDelimiter: ']]',
+        });
+        const bytes = await subject.fromTemplate(data.html, data.variables, data.options);
+        const page = await subject.fromTemplate(
+          data.html, data.variables, {...data.options, pageRanges: '2'},
+        );
+        const sizes = (await subject.toImages(bytes, data.raster))
+          .map(bytes => [bytes.readUInt32BE(16), bytes.readUInt32BE(20)]);
+        process.stdout.write(JSON.stringify({
+          full: bytes.toString('base64'), page: page.toString('base64'), sizes,
+        }));
+        """,
+        {
+            "binary": binary,
+            "html": html,
+            "variables": variables,
+            "options": options,
+            "raster": raster,
+        },
+        fixtures=(fixtures,),
+    )
+    provider = ChromiumPDF(
+        ChromiumPDFConfig(
+            executable_path=binary,
+            template_open_delimiter="[[",
+            template_close_delimiter="]]",
+        ),
+    )
+    try:
+        document = await provider.from_template(html, variables, options)
+        page = await provider.from_template(
+            html, variables, {**options, "pageRanges": "2"}
+        )
+        for rendered, key in [(document, "full"), (page, "page")]:
+            expected = list(reader(base64.b64decode(reference[key])).pages)
+            actual = list(reader(rendered).pages)
+            assert len(actual) == len(expected)
+            for actual_page, expected_page in zip(actual, expected, strict=True):
+                assert tuple(actual_page.mediabox) == tuple(expected_page.mediabox)
+                assert (
+                    actual_page.extract_text().split()
+                    == expected_page.extract_text().split()
+                )
+        assert "Script included" in reader(document).pages[0].extract_text()
+        output = await provider.to_images(document, raster)
+        sizes = []
+        for item in output:
+            with image.open(BytesIO(item)) as rendered:
+                sizes.append(list(rendered.size))
+                assert len(rendered.getcolors(100_000)) > 1
+        assert sizes == reference["sizes"]
+    finally:
+        await provider.close()
+
+
+async def test_molecule_pdf_matches_original_loopback(
+    hosted_pdf, run_original_provider
+):
+    fixtures = os.getenv("MOLECULE_TEST_BROWSER_JS_DIR")
+    if not fixtures:
+        pytest.skip("The pinned pdf-lib fixture is required")
+    from molecule_api.bonds.molecule_pdf import MoleculePDF
+
+    services, requests, sample = hosted_pdf
+    reference = await run_original_provider(
+        "bonds/pdf/molecule",
+        """
+        const subject = new provider.MoleculePdfProvider({
+          apiKey: 'pdf-fixture', servicesUrl: data.services,
+        });
+        const pdf = Buffer.from(data.paper, 'base64');
+        const result = {};
+        result.render = await subject.render('<p>Receipt</p>', {format: 'A5'});
+        result.html = (await subject.fromHTML('<p>Receipt</p>')).toString('base64');
+        result.merge = (await subject.merge([pdf, pdf])).toString('base64');
+        result.stamp = (await subject.addWatermark(pdf, 'Approved', {opacity: 0.2})).toString('base64');
+        result.metadata = await subject.getMetadata(pdf);
+        result.count = await subject.getPageCount(pdf);
+        result.errors = [];
+        for (const action of [
+          () => subject.fromHTML(''),
+          () => subject.fromHTML('refused'),
+          () => subject.fromTemplate('fixture', {}),
+          () => subject.merge([pdf, ...Array(20).fill(pdf)]),
+          () => subject.addWatermark(pdf, '😀'.repeat(101)),
+        ]) {
+          try { await action() }
+          catch (error) { result.errors.push([error.status, error.errorKey]); }
+        }
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {"services": services, "paper": base64.b64encode(sample).decode()},
+        fixtures=(fixtures,),
+    )
+    original_requests = requests.copy()
+    requests.clear()
+    provider = MoleculePDF(api_key="pdf-fixture", services_url=services)
+    assert (
+        await provider.render("<p>Receipt</p>", {"format": "A5"}) == reference["render"]
+    )
+    assert await provider.from_html("<p>Receipt</p>") == base64.b64decode(
+        reference["html"]
+    )
+    assert await provider.merge([sample, sample]) == base64.b64decode(
+        reference["merge"]
+    )
+    assert await provider.add_watermark(
+        sample, "Approved", {"opacity": 0.2}
+    ) == base64.b64decode(reference["stamp"])
+    assert await provider.get_metadata(sample) == reference["metadata"]
+    assert await provider.get_page_count(sample) == reference["count"]
+    for operation, (status, key) in zip(
+        [
+            provider.from_html(""),
+            provider.from_html("refused"),
+            provider.from_template("fixture", {}),
+            provider.merge([sample] * 21),
+            provider.add_watermark(sample, "😀" * 101),
+        ],
+        reference["errors"],
+        strict=True,
+    ):
+        with pytest.raises(MoleculeServiceError) as caught:
+            await operation
+        assert (caught.value.status, caught.value.error_key) == (status, key)
+    assert requests == original_requests

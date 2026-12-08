@@ -291,7 +291,9 @@ async def test_exact_resize_pixels_and_metadata_from_original_provider(name):
         assert actual_photo[1] == expected_photo[1]
 
 
-async def test_hosted_transform_wire_contract_and_private_diagnostics():
+async def test_hosted_transform_wire_contract_and_private_diagnostics(
+    run_original_provider,
+):
     received = []
 
     class Receiver(BaseHTTPRequestHandler):
@@ -339,9 +341,10 @@ async def test_hosted_transform_wire_contract_and_private_diagnostics():
         worker = Thread(target=server.serve_forever, daemon=True)
         worker.start()
         try:
+            services_url = f"http://127.0.0.1:{server.server_port}/services/"
             provider = MoleculeImageProvider(
                 api_key="image-fixture",
-                services_url=f"http://127.0.0.1:{server.server_port}/services/",
+                services_url=services_url,
             )
             assert await provider.convert(b"source", "png", 70) == b"transformed"
             assert await provider.flip(b"source") == b"transformed"
@@ -386,8 +389,92 @@ async def test_hosted_transform_wire_contract_and_private_diagnostics():
                     await awaitable
                 assert refusal.value.status == status
             assert len(received) == 4
+            if fixtures := os.getenv("MOLECULE_TEST_BROWSER_JS_DIR"):
+                await _compare_original_hosted_image(
+                    provider,
+                    received,
+                    run_original_provider,
+                    services_url,
+                    ops,
+                    fixtures,
+                )
         finally:
             server.shutdown()
             worker.join()
     with pytest.raises(ValueError, match="requires HTTPS"):
         MoleculeImageProvider(services_url="http://example.org/image")
+
+
+async def _compare_original_hosted_image(
+    provider,
+    received,
+    run_original_provider,
+    services_url,
+    ops,
+    fixtures,
+):
+    received.clear()
+    reference = await run_original_provider(
+        "bonds/image/molecule",
+        """
+                const subject = new provider.MoleculeImageProvider({
+                  apiKey: 'image-fixture', servicesUrl: data.services,
+                });
+                const image = Buffer.from('source');
+                const ops = [
+                  ['crop', {left: 0, top: 0, width: 3, height: 2}],
+                  ['rotate', {angle: 37, background: 'transparent'}],
+                  ['convert', 'png'],
+                  ['convert', 'png', 70],
+                  ['thumbnail', 4],
+                  ['optimize'],
+                  ['optimize', {quality: 70, stripMetadata: true}],
+                  ['flip'],
+                  ['flop'],
+                  ['resize', {width: 1}],
+                  ['getMetadata'],
+                  ['transform', data.ops],
+                ];
+                const results = [];
+                for (const [method, ...args] of ops) {
+                  try {
+                    const output = await subject[method](image, ...args);
+                    results.push(Buffer.isBuffer(output) ? output.toString('base64') : output);
+                  } catch (error) {
+                    results.push({status: error.status, errorKey: error.errorKey});
+                  }
+                }
+                process.stdout.write(JSON.stringify(results));
+                """,
+        {"services": services_url, "ops": ops},
+        fixtures=(fixtures,),
+    )
+    original_requests = received.copy()
+    received.clear()
+    actual = []
+    for method, args in [
+        (provider.crop, ({"left": 0, "top": 0, "width": 3, "height": 2},)),
+        (provider.rotate, ({"angle": 37, "background": "transparent"},)),
+        (provider.convert, ("png",)),
+        (provider.convert, ("png", 70)),
+        (provider.thumbnail, (4,)),
+        (provider.optimize, ()),
+        (provider.optimize, ({"quality": 70, "stripMetadata": True},)),
+        (provider.flip, ()),
+        (provider.flop, ()),
+        (provider.resize, ({"width": 1},)),
+        (provider.get_metadata, ()),
+        (provider.transform, (ops,)),
+    ]:
+        try:
+            output = await method(b"source", *args)
+        except MoleculeServiceError as error:
+            actual.append({"status": error.status, "errorKey": error.error_key})
+        else:
+            actual.append(
+                base64.b64encode(output).decode()
+                if isinstance(output, bytes)
+                else output
+            )
+    assert actual == reference
+    assert received == original_requests
