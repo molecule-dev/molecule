@@ -3483,7 +3483,7 @@
         },
         {
           "path": "python/tests/test_database_conformance.py",
-          "case": "PostgreSQL database conformance including rollback, row and field metadata, pool statistics and timeouts, verified TLS settings, raw transaction cleanup, connection-loss callbacks, and concurrent provisioning a disposable database from eager and lazy pools and explicit credential-safe connection configuration",
+          "case": "PostgreSQL database conformance including rollback, row and field metadata, pool statistics and timeouts, verified TLS settings, raw transaction cleanup, connection-loss callbacks, and concurrent provisioning a disposable database from eager and lazy pools, and credential-safe connection configuration and secret registration",
           "mode": "local-live"
         },
         {
@@ -3564,7 +3564,7 @@
         },
         {
           "path": "python/tests/test_database_conformance.py",
-          "case": "SQLite database conformance including pragmas, row counts, rollback, error codes, pool statistics, raw transaction cleanup, trigger-body boundaries, conditional column drops and owner-scoped reconciliation, PostgreSQL cast syntax and index access methods",
+          "case": "SQLite database conformance including lazy explicit and environment-backed pools, WAL and foreign key pragmas, redacted config reports, row counts, rollback, pool statistics, trigger-body boundaries, conditional column drops and owner-scoped reconciliation, PostgreSQL casts and index methods",
           "mode": "local-live"
         },
         {

@@ -56,6 +56,7 @@ def setup_default_hono_bonds(
         databases = Databases(registry)
         databases.set_pool(pool)
         databases.set_store(store)
+        Secrets(registry).register_provider_definitions(pool)
     registry.bond("device", DeviceService(store, registry))
     Jwt(registry).set_async_provider(tokens)
     Secrets(registry).register_provider_definitions(tokens)

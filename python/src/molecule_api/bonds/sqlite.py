@@ -2,10 +2,12 @@
 
 import asyncio
 import json
+import os
 import re
 import sqlite3
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
+from dataclasses import dataclass
 from datetime import datetime
 from pathlib import Path
 from uuid import uuid4
@@ -20,6 +22,7 @@ from molecule_api.database import (
     SqlCapabilities,
     Values,
 )
+from molecule_api.secrets import SecretDefinition
 from molecule_api.sql_script import migration_body, rewrite_sql_code, sql_code_mask
 
 SQL_CAPABILITIES: SqlCapabilities = {
@@ -208,10 +211,28 @@ class _SQLiteConnection(DriverConnection):
                 await self._migrate_statement(script[start:])
 
 
+@dataclass(frozen=True)
+class SQLiteConfig:
+    """Options for opening a SQLite file or a pool-owned memory database."""
+
+    path: str | None = None
+    wal_mode: bool = True
+    foreign_keys: bool = True
+
+
 class SQLitePool(SqlPool):
     """Serialize use of one SQLite connection, including in-memory databases."""
 
     provider = "sqlite"
+    secret_definitions = (
+        SecretDefinition(
+            "SQLITE_PATH",
+            "SQLite database path — Filesystem path of the SQLite database file (created on first run).",
+            required=False,
+            example="./data/app.db",
+            default="./data/app.db",
+        ),
+    )
 
     def __init__(
         self,
@@ -296,3 +317,16 @@ class SQLitePool(SqlPool):
                 "note": "This pool was configured with foreign key enforcement disabled.",
             },
         }
+
+
+def create_pool(config: SQLiteConfig | None = None) -> SQLitePool:
+    """Build a lazy SQLite pool using explicit options before the environment."""
+    options = config or SQLiteConfig()
+    path = (
+        os.getenv("SQLITE_PATH", "./data/app.db")
+        if options.path is None
+        else options.path
+    )
+    return SQLitePool(
+        path, wal_mode=options.wal_mode, foreign_keys=options.foreign_keys
+    )

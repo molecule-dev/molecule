@@ -45,6 +45,7 @@ def from_environment(
     registry.bond("database", database)
     registry.bond("cors", cors_from_environment())
     secrets = Secrets(registry)
+    secrets.register_provider_definitions(database)
     instances = []
     for role, provider in (providers or {}).items():
         registry.bond(role, provider)

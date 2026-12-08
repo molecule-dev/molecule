@@ -25,6 +25,7 @@ from molecule_api.database import (
     SqlCapabilities,
     Values,
 )
+from molecule_api.secrets import SecretDefinition
 from molecule_api.sql_script import migration_body
 
 _LOG = logging.getLogger(__name__)
@@ -188,6 +189,15 @@ class PostgreSQLPool(SqlPool):
     """Lease PostgreSQL connections and keep credentials out of diagnostics."""
 
     provider = "postgresql"
+    secret_definitions = (
+        SecretDefinition(
+            "DATABASE_URL",
+            "PostgreSQL connection URL — Postgres connection string; locally, use the Docker Compose default. "
+            "Provisioned automatically in molecule.dev sandboxes.",
+            example="postgres://user:pass@localhost:5432/myapp",
+            default="postgres://molecule:molecule@127.0.0.1:5432/myapp",
+        ),
+    )
     sql_capabilities = SQL_CAPABILITIES
 
     def __init__(

@@ -121,6 +121,34 @@ async def test_native_migration_capabilities_match_the_source_and_live_engine(da
         await pool.query(f"DROP TABLE IF EXISTS {parents}")
 
 
+async def test_sqlite_factory_honors_explicit_options_and_declares_optional_path(
+    tmp_path,
+    monkeypatch,
+):
+    from molecule_api.bonds.sqlite import SQLiteConfig, create_pool
+    from molecule_api.project import from_environment
+    from molecule_api.secrets import Secrets
+
+    configured = tmp_path / "database.sqlite3"
+    monkeypatch.setenv("SQLITE_PATH", str(configured))
+    pool = create_pool(SQLiteConfig(wal_mode=False, foreign_keys=False))
+    other = create_pool(SQLiteConfig(path=":memory:"))
+    assert pool.path == str(configured) and other.path == ":memory:"
+    assert not configured.exists() and pool.stats()["total"] == 0
+    app = from_environment(pool, [])
+    report = await Secrets(app.state.bonds).build_config_report(["SQLITE_PATH"])
+    assert [(entry.key, entry.status, entry.required) for entry in report.entries] == [
+        ("SQLITE_PATH", "set", False)
+    ]
+    assert str(configured) not in repr(report)
+    async with app.router.lifespan_context(app):
+        keys = await pool.query("PRAGMA foreign_keys")
+        journal = await pool.query("PRAGMA journal_mode")
+        assert keys.rows == [{"foreign_keys": 0}]
+        assert journal.rows == [{"journal_mode": "delete"}]
+    assert configured.is_file() and pool.stats()["total"] == 0
+
+
 async def test_postgresql_factory_connects_with_explicit_secure_configuration():
     from molecule_api.bonds.postgresql import create_pool
 
