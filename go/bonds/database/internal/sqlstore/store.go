@@ -11,6 +11,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/google/uuid"
+
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -19,6 +21,7 @@ import (
 type Store struct {
 	db                 database.Pool
 	offsetWithoutLimit string
+	needsGeneratedID   func(context.Context, database.Executor, string) (bool, error)
 }
 
 var _ database.TransactionalDataStore = (*Store)(nil)
@@ -28,6 +31,11 @@ var _ database.PoolScopedStore = (*Store)(nil)
 // for offset-only queries.
 func New(db database.Pool, offsetWithoutLimit string) *Store {
 	return &Store{db: db, offsetWithoutLimit: offsetWithoutLimit}
+}
+
+// NewWithGeneratedIDs fills an omitted ID only when the active schema requires it.
+func NewWithGeneratedIDs(db database.Pool, offsetWithoutLimit string, inspect func(context.Context, database.Executor, string) (bool, error)) *Store {
+	return &Store{db: db, offsetWithoutLimit: offsetWithoutLimit, needsGeneratedID: inspect}
 }
 
 func (s *Store) TransactionPool() database.Pool { return s.db }
@@ -280,18 +288,33 @@ func (s *Store) Count(ctx context.Context, table string, filters []database.Cond
 
 // Create inserts a record and returns the actual database row.
 func (s *Store) Create(ctx context.Context, table string, data database.Record) (database.Mutation, error) {
-	table, err := tableIdentifier(table)
+	quotedTable, err := tableIdentifier(table)
 	if err != nil {
 		return database.Mutation{}, err
+	}
+	if _, supplied := data["id"]; !supplied && s.needsGeneratedID != nil {
+		generate, err := s.needsGeneratedID(ctx, transaction.Executor(ctx, s.db), table)
+		if err != nil {
+			return database.Mutation{}, err
+		}
+		if generate {
+			id, err := uuid.NewRandom()
+			if err != nil {
+				return database.Mutation{}, err
+			}
+			withID := database.Record{"id": id.String()}
+			maps.Copy(withID, data)
+			data = withID
+		}
 	}
 	stmt := statement{db: s.db}
 	columns, values, err := stmt.values(data)
 	if err != nil {
 		return database.Mutation{}, err
 	}
-	sql := "INSERT INTO " + table + " DEFAULT VALUES"
+	sql := "INSERT INTO " + quotedTable + " DEFAULT VALUES"
 	if len(columns) > 0 {
-		sql = "INSERT INTO " + table + " (" + strings.Join(columns, ", ") + ") VALUES (" + strings.Join(values, ", ") + ")"
+		sql = "INSERT INTO " + quotedTable + " (" + strings.Join(columns, ", ") + ") VALUES (" + strings.Join(values, ", ") + ")"
 	}
 	return s.returning(ctx, stmt, sql)
 }

@@ -22,8 +22,10 @@ import (
 
 // Config configures a file or private in-memory database.
 type Config struct {
-	Path           string
-	ObserveFailure database.Observer
+	Path               string
+	DisableWAL         bool
+	DisableForeignKeys bool
+	ObserveFailure     database.Observer
 }
 
 // Pool owns the SQLite connection. A single physical connection serializes
@@ -46,7 +48,7 @@ func Open(ctx context.Context, path string) (database.Pool, error) {
 
 // OpenConfig opens a pool with optional failure telemetry.
 func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
-	dsn, err := dataSource(cfg.Path)
+	dsn, err := dataSource(cfg)
 	if err != nil {
 		return nil, err
 	}
@@ -63,13 +65,19 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	return pool, nil
 }
 
-func dataSource(path string) (string, error) {
+func dataSource(cfg Config) (string, error) {
+	path := cfg.Path
 	if strings.TrimSpace(path) == "" {
 		return "", fmt.Errorf("sqlite: a database path is required")
 	}
 	args := url.Values{
-		"_pragma": {"busy_timeout(5000)", "foreign_keys(1)"},
+		"_pragma": {"busy_timeout(5000)"},
 		"_txlock": {"immediate"},
+	}
+	if cfg.DisableForeignKeys {
+		args.Add("_pragma", "foreign_keys(0)")
+	} else {
+		args.Add("_pragma", "foreign_keys(1)")
 	}
 	if path == ":memory:" {
 		return "file::memory:?" + args.Encode(), nil
@@ -78,12 +86,24 @@ func dataSource(path string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	args.Add("_pragma", "journal_mode(WAL)")
+	if !cfg.DisableWAL {
+		args.Add("_pragma", "journal_mode(WAL)")
+	}
 	return (&url.URL{Scheme: "file", Path: filepath.ToSlash(absolute), RawQuery: args.Encode()}).String(), nil
 }
 
 // DataStore returns a database-agnostic CRUD adapter over this pool.
-func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, " LIMIT -1") }
+func (p *Pool) DataStore() database.DataStore {
+	return sqlstore.NewWithGeneratedIDs(p, " LIMIT -1", needsGeneratedID)
+}
+
+func needsGeneratedID(ctx context.Context, executor database.Executor, table string) (bool, error) {
+	// Inspect through the current executor so transactional DDL cannot leave stale metadata.
+	rows, err := executor.Query(ctx, `SELECT 1 FROM pragma_table_xinfo($1)
+		WHERE name = 'id' AND hidden = 0 AND dflt_value IS NULL
+		AND (upper(trim(type)) IN ('TEXT', 'UUID', 'VARCHAR') OR upper(trim(type)) LIKE 'VARCHAR(%')`, table)
+	return len(rows.Values) > 0, err
+}
 
 // TimestampExpression normalizes SQLite timestamps, whose textual fractional
 // fields may have unequal widths even when stored in RFC 3339 format.

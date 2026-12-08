@@ -20,6 +20,7 @@ func TestBrowserImportGuard(t *testing.T) {
 	for _, module := range []struct{ name, path string }{
 		{"ai", "core/ai"}, {"payments", "core/payments"},
 		{"payments-stripe", "bonds/payments/stripe"},
+		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"event-type", "resources/eventtype"},
 		{"status-page", "resources/statuspage"},

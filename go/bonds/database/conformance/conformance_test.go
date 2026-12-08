@@ -9,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 	native "github.com/ncruces/go-sqlite3"
@@ -52,6 +53,7 @@ func TestSQLiteConformance(t *testing.T) {
 		}
 	}
 	smokeTransactions(t, p)
+	testRolledBackColumn(t, p, p.DataStore())
 	if _, err := p.Exec(t.Context(), `INSERT INTO things (id, name) VALUES (6, $1), (6, $1)`, "private row"); !errors.Is(err, native.CONSTRAINT_PRIMARYKEY) {
 		t.Fatalf("expected native unique error, got %v", err)
 	}
@@ -96,6 +98,7 @@ func TestPostgreSQLConformance(t *testing.T) {
 		t.Fatalf("native bound result: %v %v", rows, err)
 	}
 	smokeTransactions(t, p)
+	testRolledBackColumn(t, p, p.DataStore())
 	tx, err := p.Begin(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -188,6 +191,41 @@ func smokeTransactions(t *testing.T, pool transactionalPool) {
 	}
 	if _, err = pool.Exec(ctx, `INSERT INTO things (id, name) VALUES (5, 'existing')`); err != nil {
 		t.Fatal(err)
+	}
+}
+
+func testRolledBackColumn(t *testing.T, pool transactionalPool, store database.DataStore) {
+	t.Helper()
+	ctx := t.Context()
+	const table = "go_schema_change"
+	if _, err := pool.Exec(ctx, `CREATE TABLE go_schema_change (label TEXT)`); err != nil {
+		t.Fatal(err)
+	}
+	failure := errors.New("cancel schema change")
+	if err := pool.WithinTransaction(ctx, func(ctx context.Context, tx database.Transaction) error {
+		if _, err := tx.Exec(ctx, `ALTER TABLE go_schema_change ADD COLUMN id TEXT`); err != nil {
+			return err
+		}
+		record := database.Record{"label": "temporary"}
+		inserted, err := store.Create(ctx, table, record)
+		id, _ := inserted.Data["id"].(string)
+		if err != nil || uuid.Validate(id) != nil || len(record) != 1 {
+			t.Errorf("transactional insert did not generate a UUID without altering the input: %v", err)
+		}
+		return failure
+	}); !errors.Is(err, failure) {
+		t.Fatalf("rollback lost the callback error: %v", err)
+	}
+	inserted, err := store.Create(ctx, table, database.Record{"label": "permanent"})
+	if err != nil || !reflect.DeepEqual(inserted.Data, database.Record{"label": "permanent"}) {
+		t.Fatalf("rolled-back schema affected the next insert: %v %v", inserted, err)
+	}
+	if _, err := pool.Exec(ctx, `CREATE TABLE go_database_default (id TEXT PRIMARY KEY DEFAULT 'database-id')`); err != nil {
+		t.Fatal(err)
+	}
+	inserted, err = store.Create(ctx, "go_database_default", nil)
+	if err != nil || inserted.Data["id"] != "database-id" {
+		t.Fatalf("insert overrode a database default: %v %v", inserted, err)
 	}
 }
 

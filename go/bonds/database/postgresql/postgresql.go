@@ -20,9 +20,13 @@ import (
 
 // Config configures the PostgreSQL connection pool.
 type Config struct {
-	URL            string
+	URL            string `json:"-"`
+	MaxConnections int32
 	ObserveFailure database.Observer
 }
+
+func (Config) String() string       { return "PostgreSQL pool configuration" }
+func (cfg Config) GoString() string { return cfg.String() }
 
 // Pool owns the PostgreSQL connections and their operation observer.
 type Pool struct {
@@ -66,6 +70,15 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if err != nil {
 		return nil, fmt.Errorf("postgresql: invalid connection configuration")
 	}
+	if cfg.MaxConnections < 0 {
+		return nil, errors.New("postgresql: maximum connections cannot be negative")
+	}
+	if cfg.MaxConnections > 0 {
+		config.MaxConns = cfg.MaxConnections
+	}
+	if config.MinConns > config.MaxConns || config.MinIdleConns > config.MaxConns {
+		return nil, errors.New("postgresql: minimum connections exceed maximum connections")
+	}
 	for key, value := range map[string]string{
 		"statement_timeout":                   "30s",
 		"idle_in_transaction_session_timeout": "60s",
@@ -90,7 +103,18 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 }
 
 // DataStore returns a database-agnostic CRUD adapter over this pool.
-func (p *Pool) DataStore() database.DataStore { return sqlstore.New(p, "") }
+func (p *Pool) DataStore() database.DataStore {
+	return sqlstore.NewWithGeneratedIDs(p, "", needsGeneratedID)
+}
+
+func needsGeneratedID(ctx context.Context, executor database.Executor, table string) (bool, error) {
+	// Use the same search path and transaction snapshot as the subsequent INSERT.
+	rows, err := executor.Query(ctx, `SELECT 1 FROM pg_catalog.pg_attribute
+		WHERE attrelid = pg_catalog.to_regclass(pg_catalog.quote_ident($1)) AND attname = 'id'
+		AND NOT attisdropped AND NOT atthasdef AND attidentity = '' AND attgenerated = ''
+		AND atttypid IN ('text'::regtype, 'varchar'::regtype, 'uuid'::regtype)`, table)
+	return len(rows.Values) > 0, err
+}
 
 // Ping verifies database availability.
 func (p *Pool) Ping(ctx context.Context) error {
