@@ -1427,6 +1427,31 @@
       }
     ]
   },
+  "@molecule/api-ai-video-generation-ltx": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aivideo/ltx/ltx.go",
+      "go/bonds/aivideo/ltx/request.go",
+      "go/bonds/aivideo/ltx/upload.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aivideo/ltx/ltx_test.go",
+        "case": "TestLTXVideoSubmitAndPoll"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aivideo/ltx/ltx_test.go",
+        "case": "TestLTXImageStorageUploadWithScopedHeaders"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aivideo/ltx/ltx_test.go",
+        "case": "TestLTXTypedFailuresAndConfiguration"
+      }
+    ]
+  },
   "@molecule/api-ai-video-generation-minimax": {
     "status": "partial",
     "implementation": [

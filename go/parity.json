@@ -2441,9 +2441,29 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/ltx/ltx_test.go",
+          "case": "TestLTXVideoSubmitAndPoll"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/ltx/ltx_test.go",
+          "case": "TestLTXImageStorageUploadWithScopedHeaders"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/ltx/ltx_test.go",
+          "case": "TestLTXTypedFailuresAndConfiguration"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aivideo/ltx/ltx.go",
+        "go/bonds/aivideo/ltx/request.go",
+        "go/bonds/aivideo/ltx/upload.go"
+      ]
     },
     "@molecule/api-ai-video-generation-minimax": {
       "group": "bonds",
