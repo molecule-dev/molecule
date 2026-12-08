@@ -854,7 +854,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -865,6 +865,17 @@
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestSystemOneDecisionProtocols"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/bond/registry_test.go",
+          "case": "TestRegistryConcurrent"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/ai_bonds_test.go",
+          "case": "TestAppAIProviderBonds",
+          "receipt": "go/evidence/local-live-decisions-dcfe2b0451.json"
         }
       ],
       "implementation": [
@@ -939,7 +950,7 @@
           "mode": "vendor-live",
           "path": "go/bonds/aidecisions/conformance/decisions_test.go",
           "case": "TestJevSyntheticDecisionLive",
-          "receipt": "go/evidence/vendor-live-jev-20bf1f9d87.json"
+          "receipt": "go/evidence/vendor-live-decisions-dcfe2b0451.json"
         }
       ],
       "implementation": [
@@ -1038,7 +1049,7 @@
           "mode": "vendor-live",
           "path": "go/bonds/aidecisions/conformance/backends_test.go",
           "case": "TestLLMDecisionLive",
-          "receipt": "go/evidence/vendor-live-llm-decisions-b290d98856.json"
+          "receipt": "go/evidence/vendor-live-decisions-dcfe2b0451.json"
         }
       ],
       "implementation": [

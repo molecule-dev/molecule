@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "dcfe2b04510e2c5c11d307f712b481766624a1d8",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T13:44:18Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/aidecisions/conformance/decisions_test.go",
+      "case": "TestJevSyntheticDecisionLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aidecisions/conformance/backends_test.go",
+      "case": "TestLLMDecisionLive",
+      "status": "passed"
+    }
+  ]
+}
