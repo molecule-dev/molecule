@@ -35,23 +35,37 @@ describe('StyleBond swappability', () => {
     expect(getStyleBond()).toBe(plainBond)
     await loadReferenceStylesheet(plainBond)
 
-    const buttonRun = await reactAdapter.run('Button', {
-      name: 'plain-css-button',
-      props: { children: 'Save changes', variant: 'solid', color: 'primary', size: 'md' },
-    })
-    const cardRun = await reactAdapter.run('Card', {
-      name: 'plain-css-card',
-      props: { children: 'Card body' },
-    })
-    const badgeRun = await reactAdapter.run('Badge', {
-      name: 'plain-css-badge',
-      props: { children: 'Active', color: 'success' },
-    })
+    const specs = [
+      [
+        'Button',
+        {
+          name: 'plain-css-button',
+          props: { children: 'Save changes', variant: 'solid', color: 'primary', size: 'md' },
+        },
+      ],
+      ['Card', { name: 'plain-css-card', props: { children: 'Card body' } }],
+      ['Badge', { name: 'plain-css-badge', props: { children: 'Active', variant: 'success' } }],
+      [
+        'Alert',
+        { name: 'plain-css-alert', props: { title: 'Notice', children: 'Saved', status: 'info' } },
+      ],
+      ['Separator', { name: 'plain-css-separator', props: { orientation: 'horizontal' } }],
+      ['Input', { name: 'plain-css-input', props: { placeholder: 'Email' } }],
+      [
+        'Flex',
+        {
+          name: 'plain-css-flex',
+          props: { direction: 'row', align: 'center', gap: 'md', children: 'Row' },
+        },
+      ],
+      ['Grid', { name: 'plain-css-grid', props: { columns: 2, gap: 'md', children: 'Cell' } }],
+    ] as const
 
-    for (const run of [buttonRun, cardRun, badgeRun]) {
+    for (const [component, testCase] of specs) {
+      const run = await reactAdapter.run(component, testCase)
       const snap = run.snapshots[0] ?? ''
       const classAttrs = [...snap.matchAll(/class="([^"]+)"/g)].map((m) => m[1]!)
-      expect(classAttrs.length).toBeGreaterThan(0)
+      expect(classAttrs.length, `${component} should emit class attributes`).toBeGreaterThan(0)
       for (const attr of classAttrs) {
         for (const token of attr.split(/\s+/).filter(Boolean)) {
           expect(token).not.toMatch(TAILWIND_CLASS_RE)

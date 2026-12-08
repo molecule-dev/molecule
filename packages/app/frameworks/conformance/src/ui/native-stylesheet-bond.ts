@@ -316,5 +316,108 @@ export function createNativeStylesheetBond(): UIClassMap {
       regView('rn:surface', { backgroundColor: NATIVE_COLORS.surface }),
       regText('rn:surface-text', { color: NATIVE_COLORS.foreground }),
     ),
+    stack: (scale: SpacingScale) =>
+      regView(
+        `rn:stack:${scale}`,
+        { display: 'flex', flexDirection: 'column', gap: scale * 4 },
+        'flex',
+      ),
+    minW: (value: unknown) => {
+      const dp = toDp(value as number | string | Measure)
+      return dp !== undefined ? regView(`rn:min-w:${String(dp)}`, { minWidth: dp }) : ''
+    },
+    minH: (value: unknown) => {
+      const dp = toDp(value as number | string | Measure)
+      return dp !== undefined ? regView(`rn:min-h:${String(dp)}`, { minHeight: dp }) : ''
+    },
+    maxW: (value: unknown) => {
+      const dp = toDp(value as number | string | Measure)
+      return dp !== undefined ? regView(`rn:max-w:${String(dp)}`, { maxWidth: dp }) : ''
+    },
+    maxH: (value: unknown) => {
+      const dp = toDp(value as number | string | Measure)
+      return dp !== undefined ? regView(`rn:max-h:${String(dp)}`, { maxHeight: dp }) : ''
+    },
+    overflow: (value: string) =>
+      regView(`rn:overflow:${value}`, { overflow: value === 'hidden' ? 'hidden' : 'visible' }),
+    position: (value: string) =>
+      regView(`rn:pos:${value}`, { position: value === 'absolute' ? 'absolute' : 'relative' }),
+    zIndex: (value: number) => regView(`rn:z:${value}`, { zIndex: value }),
+    flex1: regView('rn:flex-1', { flex: 1 }),
+    shrink0: regView('rn:shrink-0', { flexShrink: 0 }),
+    flexGrow: (value = 1) => regView(`rn:flex-grow:${value}`, { flexGrow: value }),
+    card: () =>
+      joinTokens(
+        regView('rn:card', {
+          backgroundColor: NATIVE_COLORS.surface,
+          borderWidth: 1,
+          borderColor: NATIVE_COLORS.border,
+          borderRadius: 8,
+        }),
+        regText('rn:card-text', { color: NATIVE_COLORS.foreground }),
+      ),
+    cardHeader: regView(
+      'rn:card-header',
+      { display: 'flex', flexDirection: 'column', gap: 6, padding: 24 },
+      'flex',
+    ),
+    cardTitle: regText('rn:card-title', { fontSize: 18, lineHeight: 18, fontWeight: '600' }),
+    cardDescription: regText('rn:card-desc', {
+      fontSize: 14,
+      lineHeight: 20,
+      color: NATIVE_COLORS['foreground-muted'],
+    }),
+    cardContent: regView('rn:card-content', { padding: 24, paddingTop: 0 }),
+    cardFooter: regView(
+      'rn:card-footer',
+      { display: 'flex', flexDirection: 'row', alignItems: 'center', padding: 24, paddingTop: 0 },
+      'flex',
+    ),
+    button: (opts = {}) => {
+      const color = opts.color ?? 'primary'
+      const bg = NATIVE_COLORS[color] ?? NATIVE_COLORS.primary
+      const fg = NATIVE_COLORS[`on-${color}`] ?? NATIVE_COLORS.white
+      return joinTokens(
+        regView(
+          `rn:btn-${color}`,
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            paddingHorizontal: 12,
+            height: 36,
+            borderRadius: 6,
+            backgroundColor: bg,
+          },
+          'flex',
+        ),
+        regText(`rn:btn-text-${color}`, { color: fg, fontSize: 15, fontWeight: '500' }),
+      )
+    },
+    badge: (opts = {}) => {
+      const variant = opts.variant ?? 'primary'
+      const bg = NATIVE_COLORS[variant] ?? NATIVE_COLORS.primary
+      return joinTokens(
+        regView(
+          `rn:badge-${variant}`,
+          {
+            display: 'flex',
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingHorizontal: 10,
+            paddingVertical: 2,
+            borderRadius: 9999,
+            backgroundColor: bg,
+          },
+          'flex',
+        ),
+        regText(`rn:badge-text-${variant}`, {
+          color: NATIVE_COLORS.white,
+          fontSize: 12,
+          fontWeight: '600',
+        }),
+      )
+    },
   })
 }

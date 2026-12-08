@@ -12,13 +12,16 @@
  */
 
 import {
+  type AlertClassOptions,
   type BadgeClassOptions,
   type ButtonClassOptions,
   type CardClassOptions,
   type ClassMapValue,
   createEchoClassMap,
   type FlexClassOptions,
+  type GridClassOptions,
   type Measure,
+  type SeparatorClassOptions,
   type SpacingProperty,
   type SpacingScale,
   type StyleCondition,
@@ -48,13 +51,22 @@ const THEME_COLORS: Readonly<Record<string, string>> = {
   border: '#e0e0e0',
   outline: '#e0e0e0',
   error: '#d02000',
+  'error-light': '#fee2e2',
   'on-error': '#ffffff',
   success: '#309000',
+  'success-light': '#dcfce7',
   'on-success': '#ffffff',
   warning: '#e0e040',
+  'warning-light': '#fef3c7',
   'on-warning': '#ffffff',
   info: '#17a2b8',
+  'info-light': '#cffafe',
   'on-info': '#ffffff',
+  'primary-text': 'color-mix(in srgb, #4070e0 45%, #333333)',
+  'secondary-text': 'color-mix(in srgb, #808080 45%, #333333)',
+  'success-text': 'color-mix(in srgb, #309000 45%, #333333)',
+  'warning-text': 'color-mix(in srgb, #e0e040 34%, #333333)',
+  'error-text': 'color-mix(in srgb, #d02000 45%, #333333)',
   white: '#ffffff',
   black: '#000000',
   transparent: 'transparent',
@@ -434,30 +446,40 @@ export function createPlainCssBond(): StyleBond {
         }
         return joinClasses(...classes)
       },
+      grid: (opts: GridClassOptions = {}) => {
+        const cols = typeof opts.cols === 'number' ? opts.cols : 1
+        const classes = [
+          define('display-grid', 'display: grid'),
+          define(`layout-cols-${cols}`, `grid-template-columns: repeat(${cols}, minmax(0, 1fr))`),
+        ]
+        if (opts.gap !== undefined) {
+          const step = typeof opts.gap === 'number' ? opts.gap : (FLEX_GAPS[opts.gap] ?? 0)
+          classes.push(prims.gap!(step as SpacingScale))
+        }
+        return joinClasses(...classes)
+      },
       button: (opts: ButtonClassOptions = {}) => {
         const variant = opts.variant ?? 'solid'
         const color = opts.color ?? 'primary'
         const size = opts.size ?? 'md'
-        const pad =
+        const sizeDecl =
           size === 'xs'
-            ? 'padding: 0.25rem 0.5rem; font-size: 0.75rem; line-height: 1rem'
+            ? 'height: 22px; padding-left: 0.5rem; padding-right: 0.5rem; font-size: 12px; line-height: 1.5'
             : size === 'sm'
-              ? 'padding: 0.375rem 0.75rem; font-size: 0.875rem; line-height: 1.25rem'
+              ? 'height: 26px; padding-left: 0.625rem; padding-right: 0.625rem; font-size: 15px; line-height: 1.5'
               : size === 'lg'
-                ? 'padding: 0.625rem 1.25rem; font-size: 1rem; line-height: 1.5rem'
-                : 'padding: 0.5rem 1rem; font-size: 0.875rem; line-height: 1.25rem'
+                ? 'height: 36px; padding-left: 1rem; padding-right: 1rem; font-size: 16px; line-height: 1.5'
+                : 'height: 30px; padding-left: 0.625rem; padding-right: 0.625rem; font-size: 15px; line-height: 1.5'
         const look =
-          variant === 'solid'
-            ? `background-color: ${colorToCss(color)}; color: ${colorToCss(`on-${color}`)}; border: 1px solid transparent`
-            : variant === 'outline'
-              ? `background-color: transparent; color: ${colorToCss(color)}; border: 1px solid ${colorToCss(color)}`
-              : `background-color: transparent; color: ${colorToCss(color)}; border: 1px solid transparent`
+          variant === 'ghost' || variant === 'link'
+            ? `background-color: transparent; color: ${colorToCss(`${color}-text`)}; border: 1px solid transparent`
+            : `background-color: ${colorToCss(color, 25)}; color: ${colorToCss(`${color}-text`)}; border: 1px solid ${colorToCss(color, 50)}`
         return joinClasses(
           define(
             'btn-base',
-            'display: inline-flex; align-items: center; justify-content: center; gap: 0.5rem; font-weight: 500; border-radius: 0.375rem; cursor: pointer',
+            'display: inline-flex; align-items: center; justify-content: center; gap: 0.25rem; border-radius: 3px; font-weight: 400; cursor: pointer',
           ),
-          define(`btn-size-${size}`, pad),
+          define(`btn-size-${size}`, sizeDecl),
           define(`btn-${variant}-${color}`, look),
         )
       },
@@ -465,25 +487,91 @@ export function createPlainCssBond(): StyleBond {
         const variant = opts.variant ?? 'primary'
         return define(
           `badge-${variant}`,
-          `display: inline-flex; align-items: center; padding: 0.125rem 0.625rem; font-size: 0.75rem; line-height: 1rem; font-weight: 600; border-radius: 9999px; background-color: ${colorToCss(variant)}; color: ${colorToCss(`on-${variant}`)}`,
+          `display: inline-flex; align-items: center; padding: 0.125rem 0.625rem; font-size: 0.75rem; line-height: 1rem; font-weight: 600; border-radius: calc(infinity * 1px); border: 1px solid transparent; background-color: ${colorToCss(variant)}; color: ${colorToCss('white')}`,
         )
       },
       card: (opts: CardClassOptions = {}) => {
         const variant = opts.variant ?? 'default'
+        const look =
+          variant === 'elevated'
+            ? `border: 1px solid transparent; box-shadow: 0 10px 15px -3px rgb(0 0 0 / 0.1), 0 4px 6px -4px rgb(0 0 0 / 0.1)`
+            : variant === 'ghost'
+              ? `border: 1px solid transparent`
+              : `border: 1px solid ${colorToCss('border')}; box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1)`
         return define(
           `card-${variant}`,
-          `background-color: ${colorToCss('surface')}; color: ${colorToCss('foreground')}; border: 1px solid ${colorToCss('border')}; border-radius: 0.5rem`,
+          `background-color: ${colorToCss('surface')}; color: ${colorToCss('foreground')}; border-radius: 0.5rem; ${look}`,
         )
+      },
+      cardPadding: (size = 'md') => {
+        const pad =
+          size === 'none' ? '0px' : size === 'sm' ? '0.75rem' : size === 'lg' ? '1.5rem' : '1rem'
+        return define(`card-pad-${size}`, `padding: ${pad}`)
       },
       cardHeader: define(
         'card-header',
-        'display: flex; flex-direction: column; gap: 0.375rem; padding: 1.5rem',
+        'display: flex; flex-direction: column; row-gap: 0.375rem; padding: 1.5rem',
+      ),
+      cardTitle: define(
+        'card-title',
+        'font-size: 1.125rem; line-height: 1; font-weight: 600; letter-spacing: -0.025em',
+      ),
+      cardDescription: define(
+        'card-description',
+        `font-size: 0.875rem; line-height: 1.25rem; color: ${colorToCss('foreground-secondary')}`,
       ),
       cardContent: define('card-content', 'padding: 1.5rem; padding-top: 0'),
       cardFooter: define(
         'card-footer',
         'display: flex; align-items: center; padding: 1.5rem; padding-top: 0',
       ),
+      alert: (opts: AlertClassOptions = {}) => {
+        const variant = opts.variant ?? 'info'
+        const bgKey = variant === 'default' ? 'surface' : `${variant}-light`
+        const fgKey = variant === 'default' ? 'foreground' : variant
+        const borderDecl = variant === 'default' ? colorToCss('border') : colorToCss(variant, 20)
+        return define(
+          `alert-${variant}`,
+          `position: relative; width: 100%; border-radius: 0.5rem; border: 1px solid ${borderDecl}; padding: 1rem; background-color: ${colorToCss(bgKey)}; color: ${colorToCss(fgKey)}`,
+        )
+      },
+      alertIconWrapper: define('alert-icon-wrap', 'flex-shrink: 0'),
+      alertContent: define('alert-content', 'flex: 1 1 0%'),
+      alertTitle: define(
+        'alert-title',
+        'margin-bottom: 0.25rem; font-weight: 500; line-height: 1; letter-spacing: -0.025em',
+      ),
+      alertDescription: define('alert-description', 'font-size: 0.875rem; line-height: 1.25rem'),
+      iconXs: define('icon-xs', 'height: 0.75rem; width: 0.75rem'),
+      iconSm: define('icon-sm', 'height: 1rem; width: 1rem'),
+      iconMd: define('icon-md', 'height: 1.25rem; width: 1.25rem'),
+      flex1: define('flex-one', 'flex: 1 1 0%'),
+      separator: (opts: SeparatorClassOptions = {}) => {
+        const orientation = opts.orientation ?? 'horizontal'
+        return orientation === 'vertical'
+          ? define(
+              'sep-vertical',
+              `flex-shrink: 0; background-color: ${colorToCss('border')}; width: 1px; height: 100%`,
+            )
+          : define(
+              'sep-horizontal',
+              `flex-shrink: 0; background-color: ${colorToCss('border')}; height: 1px; width: 100%`,
+            )
+      },
+      label: () => define('field-label', 'font-size: 0.875rem; font-weight: 500; line-height: 1'),
+      formError: define(
+        'form-error',
+        `font-size: 0.875rem; line-height: 1.25rem; color: ${colorToCss('error')}; margin-top: 0.25rem`,
+      ),
+      formHint: define(
+        'form-hint',
+        `font-size: 0.875rem; line-height: 1.25rem; color: ${colorToCss('foreground-secondary')}; margin-top: 0.25rem`,
+      ),
+      input: () =>
+        define(
+          'field-input',
+          `display: flex; width: 100%; border: 1px solid transparent; border-bottom-color: rgba(170,170,170,0.33); background-color: transparent; border-radius: 1px; padding: 22px 3px 5px; height: 45px; font-size: 18px; line-height: 1; color: ${colorToCss('foreground')}`,
+        ),
       srOnly: define(
         'visually-hidden',
         'position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border-width: 0',
@@ -500,6 +588,7 @@ export function createPlainCssBond(): StyleBond {
     '}',
     'html, body, #root { height: 100%; line-height: 1.5; background-color: var(--color-background); color: var(--color-foreground); font-family: var(--mol-font-sans, system-ui, sans-serif); margin: 0 auto; padding: 0; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }',
     'h1, h2, h3, h4, h5, h6, p { margin: 0; font-size: inherit; font-weight: inherit; }',
+    'img, svg, video, canvas { display: block; vertical-align: middle; }',
     'button { font: inherit; font-feature-settings: inherit; font-variation-settings: inherit; letter-spacing: inherit; color: inherit; background-color: transparent; margin: 0; padding: 0; }',
   ].join('\n')
 
