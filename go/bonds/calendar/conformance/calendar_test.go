@@ -142,15 +142,18 @@ func TestCalendarProviderLifecycle(t *testing.T) {
 			if err = calendar.SetProvider(&registry, provider); err != nil || !calendar.HasProvider(&registry) || calendar.HasProvider(nil) {
 				t.Fatal("calendar bond did not register")
 			}
+			if _, err := calendar.ListCalendars(t.Context(), new(bond.Registry), calendar.Credentials{}); !errors.Is(err, calendar.ErrProvider) || attempts.Load() != 0 {
+				t.Fatal("another application could reach the bonded calendar")
+			}
 			credentials := calendar.Credentials{AccessToken: "go-expired", RefreshToken: "go-refresh"}
-			listed, err := provider.ListCalendars(t.Context(), credentials)
+			listed, err := calendar.ListCalendars(t.Context(), &registry, credentials)
 			if err != nil || len(listed.Data) != 1 || listed.Data[0].AccessRole != "writer" || listed.Credentials == nil ||
 				listed.Credentials.RefreshToken != "go-rotated" || listed.Credentials.ExpiresAt == nil || refreshes.Load() != 1 || attempts.Load() != 2 {
 				t.Fatal("calendar did not retry once with refreshed credentials")
 			}
 			credentials = *listed.Credentials
 			limit := 4
-			events, err := provider.ListEvents(t.Context(), credentials, calendarID, calendar.ListOptions{TimeMin: windowStart,
+			events, err := calendar.ListEvents(t.Context(), &registry, credentials, calendarID, calendar.ListOptions{TimeMin: windowStart,
 				TimeMax: windowEnd, MaxResults: &limit, OrderBy: calendar.Updated})
 			if err != nil || len(events.Data) != 1 || events.Credentials != nil {
 				t.Fatal("calendar event listing did not preserve the current credentials")
@@ -161,25 +164,28 @@ func TestCalendarProviderLifecycle(t *testing.T) {
 				event.HangoutLink != "https://example.test/meet" || string(event.Metadata["custom"]) != `"go-extra"` {
 				t.Fatal("calendar event normalization changed")
 			}
-			if created, err := provider.CreateEvent(t.Context(), credentials, calendarID, event); err != nil || created.Data.ID != eventID || creates.Load() != 1 {
+			if created, err := calendar.CreateEvent(t.Context(), &registry, credentials, calendarID, event); err != nil || created.Data.ID != eventID || creates.Load() != 1 {
 				t.Fatal("event creation failed")
 			}
 			empty := ""
 			attendees := []calendar.Attendee{}
-			if _, err := provider.UpdateEvent(t.Context(), credentials, calendarID, eventID, calendar.Update{Summary: &empty, Attendees: &attendees}); err != nil {
+			generatedLink := "https://example.test/go-generated-meeting"
+			update := calendar.Update{Summary: &empty, Attendees: &attendees,
+				HangoutLink: &generatedLink, Metadata: map[string]json.RawMessage{"opaque": json.RawMessage(`"go-metadata"`)}}
+			if _, err := calendar.UpdateEvent(t.Context(), &registry, credentials, calendarID, eventID, update); err != nil {
 				t.Fatal(err)
 			}
-			if _, err := provider.DeleteEvent(t.Context(), credentials, calendarID, eventID); err != nil || deletes.Load() != 1 {
+			if _, err := calendar.DeleteEvent(t.Context(), &registry, credentials, calendarID, eventID); err != nil || deletes.Load() != 1 {
 				t.Fatal("event deletion failed")
 			}
-			availability, err := provider.FindFreeSlots(t.Context(), credentials, []string{calendarID}, calendar.FreeBusyOptions{
+			availability, err := calendar.FindFreeSlots(t.Context(), &registry, credentials, []string{calendarID}, calendar.FreeBusyOptions{
 				TimeMin: windowStart, TimeMax: windowEnd, DurationMinutes: 45, TimeZone: "Europe/Tallinn"})
 			if err != nil || len(availability.Data.Busy) != 3 || len(availability.Data.FreeSlots) != 1 ||
 				availability.Data.FreeSlots[0] != (calendar.Slot{Start: "2026-12-07T12:00:00.000Z", End: "2026-12-07T15:00:00.000Z"}) {
 				t.Fatalf("availability should exclude merged and clamped events: %v", err)
 			}
 			before := attempts.Load()
-			if _, err := provider.DeleteEvent(t.Context(), credentials, ".", ".."); !errors.Is(err, calendar.ErrInput) || attempts.Load() != before {
+			if _, err := calendar.DeleteEvent(t.Context(), &registry, credentials, ".", ".."); !errors.Is(err, calendar.ErrInput) || attempts.Load() != before {
 				t.Fatal("invalid identifier reached the provider")
 			}
 		})

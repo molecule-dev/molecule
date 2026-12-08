@@ -1985,7 +1985,7 @@
     ]
   },
   "@molecule/api-calendar": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/calendar/calendar.go",
       "go/internal/calendarwire/time.go"
@@ -1995,6 +1995,11 @@
         "mode": "contract",
         "path": "go/bonds/calendar/conformance/calendar_test.go",
         "case": "TestCalendarProviderLifecycle"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure"
       }
     ]
   },

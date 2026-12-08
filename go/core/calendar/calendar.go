@@ -71,15 +71,17 @@ type Event struct {
 
 // Update preserves explicitly empty values and distinguishes them from omissions.
 type Update struct {
-	Summary     *string     `json:"summary,omitempty"`
-	Description *string     `json:"description,omitempty"`
-	Location    *string     `json:"location,omitempty"`
-	Start       *string     `json:"start,omitempty"`
-	End         *string     `json:"end,omitempty"`
-	TimeZone    *string     `json:"timeZone,omitempty"`
-	AllDay      *bool       `json:"allDay,omitempty"`
-	Attendees   *[]Attendee `json:"attendees,omitempty"`
-	Status      *string     `json:"status,omitempty"`
+	Summary     *string                    `json:"summary,omitempty"`
+	Description *string                    `json:"description,omitempty"`
+	Location    *string                    `json:"location,omitempty"`
+	Start       *string                    `json:"start,omitempty"`
+	End         *string                    `json:"end,omitempty"`
+	TimeZone    *string                    `json:"timeZone,omitempty"`
+	AllDay      *bool                      `json:"allDay,omitempty"`
+	Attendees   *[]Attendee                `json:"attendees,omitempty"`
+	Status      *string                    `json:"status,omitempty"`
+	HangoutLink *string                    `json:"hangoutLink,omitempty"`
+	Metadata    map[string]json.RawMessage `json:"metadata,omitempty"`
 }
 
 type Order string
@@ -149,4 +151,52 @@ func GetOptionalProvider(registry *bond.Registry) (Provider, bool) {
 func HasProvider(registry *bond.Registry) bool {
 	_, exists := GetOptionalProvider(registry)
 	return exists
+}
+
+func ListCalendars(ctx context.Context, registry *bond.Registry, credentials Credentials) (Result[[]Summary], error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result[[]Summary]{}, err
+	}
+	return provider.ListCalendars(ctx, credentials)
+}
+
+func ListEvents(ctx context.Context, registry *bond.Registry, credentials Credentials, calendarID string, options ListOptions) (Result[[]Event], error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result[[]Event]{}, err
+	}
+	return provider.ListEvents(ctx, credentials, calendarID, options)
+}
+
+func CreateEvent(ctx context.Context, registry *bond.Registry, credentials Credentials, calendarID string, event Event) (Result[Event], error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result[Event]{}, err
+	}
+	return provider.CreateEvent(ctx, credentials, calendarID, event)
+}
+
+func UpdateEvent(ctx context.Context, registry *bond.Registry, credentials Credentials, calendarID, eventID string, updates Update) (Result[Event], error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result[Event]{}, err
+	}
+	return provider.UpdateEvent(ctx, credentials, calendarID, eventID, updates)
+}
+
+func DeleteEvent(ctx context.Context, registry *bond.Registry, credentials Credentials, calendarID, eventID string) (Deleted, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Deleted{}, err
+	}
+	return provider.DeleteEvent(ctx, credentials, calendarID, eventID)
+}
+
+func FindFreeSlots(ctx context.Context, registry *bond.Registry, credentials Credentials, calendarIDs []string, options FreeBusyOptions) (Result[FreeBusy], error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Result[FreeBusy]{}, err
+	}
+	return provider.FindFreeSlots(ctx, credentials, calendarIDs, options)
 }

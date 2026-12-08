@@ -3453,12 +3453,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/calendar/conformance/calendar_test.go",
           "case": "TestCalendarProviderLifecycle"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/calendar/conformance/calendar_test.go",
+          "case": "TestCalendarProactiveRefreshRetainsRotationOnFailure"
         }
       ],
       "implementation": [
