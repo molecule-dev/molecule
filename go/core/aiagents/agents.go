@@ -26,16 +26,20 @@ type Tool struct {
 }
 
 type Input struct {
-	Task        string
-	Messages    []ai.Message
-	System      string
-	Tools       []Tool
-	MaxSteps    int
-	Model       string
-	MaxTokens   int
-	Provider    string
-	Temperature *float64
-	OnEvent     ai.Emit
+	Task                             string
+	Messages                         []ai.Message
+	System                           string
+	Tools                            []Tool
+	MaxSteps                         int
+	Model                            string
+	MaxTokens                        int
+	Provider                         string
+	Temperature                      *float64
+	OnEvent                          ai.Emit
+	Thinking                         *ai.Thinking
+	NonStreaming, CachePrompt        bool
+	MaxToolResultChars               *int
+	FinalSynthesisOnBudgetExhaustion bool
 }
 
 func (i Input) Validate() error {

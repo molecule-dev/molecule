@@ -662,9 +662,28 @@
         "@molecule/api-ai-agents",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiagents/llm/llm_test.go",
+          "case": "TestLLMAgentPreservesToolHistoryAndBoundedSynthesis"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiagents/llm/llm_test.go",
+          "case": "TestLLMAgentRejectsInvalidToolInputsAndKeepsFailureUsage"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiagents/llm/llm_test.go",
+          "case": "TestLLMAgentProviderFailureAndSynthesisToolGuard"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aiagents/llm/llm.go",
+        "go/core/aiagents/agents.go"
+      ]
     },
     "@molecule/api-ai-alibaba": {
       "group": "bonds",
@@ -708,6 +727,11 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/ai/anthropic/anthropic_test.go",
+          "case": "TestAnthropicPromptCacheAndThinkingWire"
+        },
         {
           "mode": "stub-server",
           "path": "go/bonds/ai/conformance/native_test.go",

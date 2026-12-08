@@ -162,6 +162,30 @@
       }
     ]
   },
+  "@molecule/api-ai-agents-llm": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aiagents/llm/llm.go",
+      "go/core/aiagents/agents.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiagents/llm/llm_test.go",
+        "case": "TestLLMAgentPreservesToolHistoryAndBoundedSynthesis"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiagents/llm/llm_test.go",
+        "case": "TestLLMAgentRejectsInvalidToolInputsAndKeepsFailureUsage"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aiagents/llm/llm_test.go",
+        "case": "TestLLMAgentProviderFailureAndSynthesisToolGuard"
+      }
+    ]
+  },
   "@molecule/api-ai": {
     "status": "partial",
     "implementation": [
@@ -306,6 +330,11 @@
       "go/bonds/ai/anthropic/anthropic.go"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/ai/anthropic/anthropic_test.go",
+        "case": "TestAnthropicPromptCacheAndThinkingWire"
+      },
       {
         "mode": "stub-server",
         "path": "go/bonds/ai/conformance/native_test.go",

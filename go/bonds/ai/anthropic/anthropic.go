@@ -153,10 +153,28 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 		model = p.cfg.Model
 	}
 	payload := map[string]any{"model": model, "messages": messages, "max_tokens": tokens, "stream": !input.NonStreaming}
+	if input.CachePrompt {
+		payload["cache_control"] = map[string]string{"type": "ephemeral"}
+	}
 	if len(system) > 0 {
+		if input.CachePrompt {
+			system[len(system)-1]["cache_control"] = payload["cache_control"]
+		}
 		payload["system"] = system
 	}
-	if input.Temperature != nil {
+	manualThinking := false
+	if input.Thinking != nil {
+		if input.Thinking.Effort != "" {
+			payload["thinking"] = map[string]string{"type": "adaptive"}
+			payload["output_config"] = map[string]string{"effort": input.Thinking.Effort}
+		} else {
+			if input.Thinking.BudgetTokens < 1 {
+				return httpclient.Request{}, errors.New("anthropic: thinking requires a positive token budget")
+			}
+			payload["thinking"] = map[string]any{"type": "enabled", "budget_tokens": input.Thinking.BudgetTokens}
+			manualThinking = true
+		}
+	} else if input.Temperature != nil {
 		payload["temperature"] = *input.Temperature
 	}
 	if len(input.Tools) > 0 {
@@ -167,11 +185,17 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 			}
 			tools = append(tools, map[string]any{"name": tool.Name, "description": tool.Description, "input_schema": tool.Schema})
 		}
+		if input.CachePrompt {
+			tools[len(tools)-1]["cache_control"] = payload["cache_control"]
+		}
 		payload["tools"] = tools
 	}
 	header := make(http.Header)
 	header.Set("X-Api-Key", p.cfg.APIKey)
 	header.Set("Anthropic-Version", "2023-06-01")
+	if manualThinking {
+		header.Set("Anthropic-Beta", "interleaved-thinking-2025-05-14")
+	}
 	if !input.NonStreaming {
 		header.Set("Accept", "text/event-stream")
 	}

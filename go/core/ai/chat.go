@@ -54,6 +54,12 @@ type Tool struct {
 	Schema            json.RawMessage
 }
 
+// Thinking requests a native effort level or an explicit token budget.
+type Thinking struct {
+	BudgetTokens int
+	Effort       string
+}
+
 // Chat configures one model request.
 type Chat struct {
 	Model        string
@@ -63,6 +69,9 @@ type Chat struct {
 	MaxTokens    int
 	RequestID    string
 	NonStreaming bool
+	Thinking     *Thinking
+	// CachePrompt requests ephemeral caching where the selected provider supports it.
+	CachePrompt bool
 }
 
 // Usage is the latest metering snapshot.
