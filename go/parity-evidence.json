@@ -2554,10 +2554,13 @@
     ]
   },
   "@molecule/api-calendar-google": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/calendar/google/google.go",
-      "go/internal/calendarwire/auth.go"
+      "go/internal/calendarwire/auth.go",
+      "go/internal/calendarwire/time.go",
+      "go/bonds/calendar/google/browser_js.go",
+      "go/bonds/calendar/google/secrets.go"
     ],
     "checks": [
       {
@@ -2575,14 +2578,43 @@
         "path": "go/bonds/calendar/conformance/calendar_test.go",
         "case": "TestCalendarClientCredentialsLive/google",
         "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarPureFreeSlots/google"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarSecretDefinitionsSupportValueFreeStartupReports/google"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/calendar-google"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarClientCredentialsLive/google",
+        "receipt": "go/evidence/vendor-live-calendar-oauth-6ba9b347b7.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestGoogleCalendarRecurringEventsQuery"
       }
     ]
   },
   "@molecule/api-calendar-microsoft": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/calendar/microsoft/microsoft.go",
-      "go/internal/calendarwire/auth.go"
+      "go/internal/calendarwire/auth.go",
+      "go/internal/calendarwire/time.go",
+      "go/bonds/calendar/microsoft/browser_js.go",
+      "go/bonds/calendar/microsoft/secrets.go"
     ],
     "checks": [
       {
@@ -2600,6 +2632,27 @@
         "path": "go/bonds/calendar/conformance/calendar_test.go",
         "case": "TestCalendarClientCredentialsLive/microsoft",
         "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarPureFreeSlots/microsoft"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarSecretDefinitionsSupportValueFreeStartupReports/microsoft"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/calendar-microsoft"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/calendar/conformance/calendar_test.go",
+        "case": "TestCalendarClientCredentialsLive/microsoft",
+        "receipt": "go/evidence/vendor-live-calendar-oauth-6ba9b347b7.json"
       }
     ]
   },
