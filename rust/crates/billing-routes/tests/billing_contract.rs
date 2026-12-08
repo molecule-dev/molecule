@@ -16,7 +16,8 @@ use molecule_api::payments::{
 use molecule_api::secrets::{ConfigNotConfigured, Definitions};
 use molecule_api_auth::{Auth, AuthConfig, AuthenticationError};
 use molecule_api_billing_routes::{
-    Options, TierError, Tiers, UserResolver, register_secrets, router, router_with_user_resolver,
+    BillingStatus, Options, Period, ResolveStatusError, StatusResolver, TierError, Tiers,
+    UserResolver, register_secrets, router, router_with_user_resolver,
 };
 use molecule_api_payment_resource::Plans;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -176,6 +177,30 @@ async fn billing_authentication_can_use_trusted_application_identity_and_public_
         }
     }
 
+    struct ResolveStatus;
+
+    #[async_trait]
+    impl StatusResolver<serde_json::Map<String, Value>> for ResolveStatus {
+        async fn status(&self, _: Uuid) -> Result<Option<BillingStatus>, ResolveStatusError> {
+            Ok(None)
+        }
+
+        async fn status_for_request(
+            &self,
+            user: Uuid,
+            request: &Parts,
+        ) -> Result<Option<BillingStatus>, ResolveStatusError> {
+            assert_eq!(request.extensions.get::<TrustedIdentity>().unwrap().0, user);
+            Ok(Some(BillingStatus {
+                plan_key: "rust-custom".into(),
+                category: "rust-custom".into(),
+                name: "Application plan".into(),
+                limits: serde_json::Map::new(),
+                is_free: false,
+            }))
+        }
+    }
+
     let definitions = Definitions::default();
     register_secrets(&definitions);
     let stripe = definitions.get("STRIPE_SECRET_KEY").unwrap();
@@ -189,14 +214,22 @@ async fn billing_authentication_can_use_trusted_application_identity_and_public_
     let bonds = Arc::new(Registry::default());
     let provider = Arc::new(Provider::default());
     bonds.bond_named(PAYMENTS, "stripe", provider.clone());
-    let api = router_with_user_resolver(
-        Arc::new(ResolveUser),
-        bonds,
-        Options::new(tiers(), AppOrigin::new("https://app.example").unwrap()),
-    );
+    let mut options = Options::new(tiers(), AppOrigin::new("https://app.example").unwrap());
+    let prefix = "rust-display-".to_owned();
+    options.format_price = Arc::new(move |minor, period| {
+        let suffix = match period {
+            Period::Month => "mo",
+            Period::Year => "yr",
+        };
+        format!("{prefix}{minor}/{suffix}")
+    });
+    options.resolve_status = Some(Arc::new(ResolveStatus));
+    let api = router_with_user_resolver(Arc::new(ResolveUser), bonds, options);
+    let (status, catalogue) = request(&api, "GET", "/tiers", None, Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
     assert_eq!(
-        request(&api, "GET", "/tiers", None, Value::Null).await.0,
-        StatusCode::OK
+        catalogue["data"][1]["prices"][0]["price"],
+        "rust-display-12050/yr"
     );
     let checkout = json!({"priceId":"price_rust_pro"});
     let (status, refusal) = request(
@@ -216,6 +249,13 @@ async fn billing_authentication_can_use_trusted_application_identity_and_public_
 
     let id = Uuid::new_v4();
     let trusted = api.layer(Extension(TrustedIdentity(id)));
+    assert_eq!(
+        request(&trusted, "GET", "/status", None, Value::Null).await,
+        (
+            StatusCode::OK,
+            json!({"planKey":"rust-custom","category":"rust-custom","name":"Application plan","limits":{},"isFree":false})
+        )
+    );
     let (status, reply) = request(&trusted, "POST", "/checkout", None, checkout).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(
@@ -303,6 +343,7 @@ async fn billing_contract(database: Arc<dyn Database>, postgres: bool) {
         .find_by_provider_product("stripe", "price_rust_pro")
         .unwrap();
     assert_eq!(bridged.plan_key, "rust-pro");
+    assert_eq!(json!(bridged.alias), "rust-pro");
     assert_eq!(bridged.price, "$120.5");
     assert!(bridged.capabilities.premium);
     assert_eq!(

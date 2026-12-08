@@ -4,14 +4,36 @@ use crate::bond::Category;
 
 pub const PLANS: Category<dyn PlanService> = Category::new("plans");
 
-#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
-#[serde(rename_all = "lowercase")]
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(from = "String", into = "String")]
 pub enum PlanAlias {
     #[default]
-    #[serde(rename = "")]
     None,
     Monthly,
     Yearly,
+    Named(String),
+}
+
+impl From<String> for PlanAlias {
+    fn from(value: String) -> Self {
+        match value.as_str() {
+            "" => Self::None,
+            "monthly" => Self::Monthly,
+            "yearly" => Self::Yearly,
+            _ => Self::Named(value),
+        }
+    }
+}
+
+impl From<PlanAlias> for String {
+    fn from(value: PlanAlias) -> Self {
+        match value {
+            PlanAlias::None => String::new(),
+            PlanAlias::Monthly => "monthly".to_owned(),
+            PlanAlias::Yearly => "yearly".to_owned(),
+            PlanAlias::Named(name) => name,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]

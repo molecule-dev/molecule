@@ -16,6 +16,7 @@ use chrono::{DateTime, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::data_store::{DataStore, Identifier};
 use molecule_api::database::{Cell, DATABASE, Parameter};
+use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::payments::{
     AppOrigin, Capabilities, PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, PlanPeriod,
     SubscriptionChange,
@@ -50,6 +51,14 @@ pub fn register_secrets(definitions: &Definitions) {
 pub trait StatusResolver<Limits>: Send + Sync {
     async fn status(&self, user: Uuid)
     -> Result<Option<BillingStatus<Limits>>, ResolveStatusError>;
+
+    async fn status_for_request(
+        &self,
+        user: Uuid,
+        _request: &Parts,
+    ) -> Result<Option<BillingStatus<Limits>>, ResolveStatusError> {
+        self.status(user).await
+    }
 }
 
 #[derive(Debug)]
@@ -63,14 +72,17 @@ impl std::fmt::Display for ResolveStatusError {
 
 impl std::error::Error for ResolveStatusError {}
 
+pub type PricingCatalog<Limits> = dyn Fn() -> Vec<PricingTier<Limits>> + Send + Sync;
+pub type PriceFormatter = dyn Fn(u64, Period) -> String + Send + Sync;
+
 /// Billing configuration with explicit application origin and tier definitions.
 pub struct Options<Limits> {
     pub tiers: Tiers<Limits>,
     pub origin: AppOrigin,
     pub provider: Option<Arc<dyn PaymentProvider>>,
     pub provider_name: Option<String>,
-    pub public_pricing: Option<fn() -> Vec<PricingTier<Limits>>>,
-    pub format_price: fn(u64, Period) -> String,
+    pub public_pricing: Option<Arc<PricingCatalog<Limits>>>,
+    pub format_price: Arc<PriceFormatter>,
     pub resolve_status: Option<Arc<dyn StatusResolver<Limits>>>,
 }
 
@@ -82,7 +94,7 @@ impl<Limits> Options<Limits> {
             provider: None,
             provider_name: None,
             public_pricing: None,
-            format_price: tiers::format_usd,
+            format_price: Arc::new(tiers::format_usd),
             resolve_status: None,
         }
     }
@@ -95,6 +107,32 @@ struct Billing<Limits> {
 }
 
 impl<Limits> Billing<Limits> {
+    fn warn_unpriced_catalogue(&self) {
+        if self.options.public_pricing.is_some() {
+            return;
+        }
+        let paid: Vec<_> = self
+            .options
+            .tiers
+            .get_pricing_tiers()
+            .iter()
+            .filter(|tier| !tier.is_free())
+            .collect();
+        if !paid.is_empty()
+            && paid
+                .iter()
+                .all(|tier| tier.stripe_price_id.as_deref().is_none_or(str::is_empty))
+        {
+            let ids: Vec<_> = paid.iter().map(|tier| &tier.id).collect();
+            let fields = serde_json::Map::from_iter([("tiers".to_owned(), json!(ids))]);
+            self.bonds.logger().emit(Entry {
+                level: Level::Warn,
+                message: "billing-routes: no paid tier has a Stripe price ID",
+                fields: &fields,
+            });
+        }
+    }
+
     fn payment_failure(&self, error: PaymentError, fallback: impl FnOnce() -> Failure) -> Failure {
         match error {
             PaymentError::NotConfigured(config) => Failure::new(
@@ -145,8 +183,8 @@ impl<Limits> Billing<Limits> {
                     .stripe_price_id
                     .as_deref()
                     .filter(|price| !price.is_empty())?;
-                let yearly =
-                    tier.price_yearly.is_some() && tier.price_monthly.unwrap_or_default() == 0;
+                let yearly = tier.price_yearly.is_some_and(|price| price > 0)
+                    && tier.price_monthly.unwrap_or_default() == 0;
                 let minor = tier.price_monthly.or(tier.price_yearly).unwrap_or_default();
                 let mut display_price = tiers::format_amount(minor);
                 if minor % 100 != 0 && minor % 10 == 0 {
@@ -154,6 +192,7 @@ impl<Limits> Billing<Limits> {
                 }
                 Some(Plan {
                     plan_key: tier.id.clone(),
+                    alias: tier.id.clone().into(),
                     platform_key: provider.clone(),
                     platform_product_id: price.to_owned(),
                     platform_price_ids: vec![price.to_owned()],
@@ -228,6 +267,7 @@ where
         secrets,
     };
     billing.register_tiers();
+    billing.warn_unpriced_catalogue();
     Router::new()
         .route("/checkout", post(checkout::<Limits>))
         .route("/cancel", post(cancel::<Limits>))
@@ -401,13 +441,13 @@ async fn pricing<Limits: Clone + Default + Serialize + Send + Sync>(
         .provider()
         .is_some_and(|provider| provider.billing().checkout.is_some());
     let options = &billing.options;
-    let mut data = options.public_pricing.map_or_else(
+    let mut data = options.public_pricing.as_ref().map_or_else(
         || {
             options
                 .tiers
                 .get_pricing_tiers()
                 .iter()
-                .map(|tier| tier.pricing(options.format_price))
+                .map(|tier| tier.pricing(options.format_price.as_ref()))
                 .collect()
         },
         |pricing| pricing(),
@@ -423,10 +463,12 @@ async fn pricing<Limits: Clone + Default + Serialize + Send + Sync>(
 async fn status<Limits: Clone + Default + Serialize + Send + Sync>(
     State(billing): State<Arc<Billing<Limits>>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
+    request: Request,
 ) -> Result<Json<BillingStatus<Limits>>, Failure> {
     if let Some(resolver) = &billing.options.resolve_status {
+        let (parts, _) = request.into_parts();
         if let Some(status) = resolver
-            .status(user)
+            .status_for_request(user, &parts)
             .await
             .map_err(|_| Failure::status_unavailable())?
         {
