@@ -1,7 +1,11 @@
 // Package search defines full-text indexing, queries, and suggestions.
 package search
 
-import "context"
+import (
+	"context"
+	"encoding/json"
+	"errors"
+)
 
 // Category is the search provider bond category.
 const Category = "search"
@@ -20,16 +24,16 @@ const (
 
 // Schema describes indexed fields and their supported roles.
 type Schema struct {
-	Fields     map[string]FieldType
-	Searchable []string
-	Filterable []string
-	Sortable   []string
+	Fields     map[string]FieldType `json:"fields"`
+	Searchable []string             `json:"searchableFields,omitempty"`
+	Filterable []string             `json:"filterableFields,omitempty"`
+	Sortable   []string             `json:"sortableFields,omitempty"`
 }
 
 // Document supplies a stable ID alongside fields.
 type Document struct {
-	ID     string
-	Fields map[string]any
+	ID     string         `json:"id"`
+	Fields map[string]any `json:"document"`
 }
 
 // BulkResult records the per-document outcome.
@@ -45,15 +49,46 @@ type Sort struct {
 	Descending bool
 }
 
+type sortWire struct {
+	Field     string `json:"field"`
+	Direction string `json:"direction"`
+}
+
+func (sort Sort) MarshalJSON() ([]byte, error) {
+	direction := "asc"
+	if sort.Descending {
+		direction = "desc"
+	}
+	return json.Marshal(sortWire{Field: sort.Field, Direction: direction})
+}
+
+func (sort *Sort) UnmarshalJSON(payload []byte) error {
+	var value struct {
+		sortWire
+		Descending bool `json:"descending"`
+	}
+	if err := json.Unmarshal(payload, &value); err != nil {
+		return err
+	}
+	switch value.Direction {
+	case "", "asc", "desc":
+		*sort = Sort{Field: value.Field, Descending: value.Direction == "desc" || value.Direction == "" && value.Descending}
+		return nil
+	default:
+		return errors.New("search: sort direction must be asc or desc")
+	}
+}
+
 // Query is a full-text or browse request with filters and optional facets.
 type Query struct {
-	Text          string
-	Filters       map[string]any
-	Facets        []string
-	Sort          []Sort
-	Page, PerPage int
-	Highlight     bool
-	Fields        []string
+	Text      string         `json:"text"`
+	Filters   map[string]any `json:"filters,omitempty"`
+	Facets    []string       `json:"facets,omitempty"`
+	Sort      []Sort         `json:"sort,omitempty"`
+	Page      int            `json:"page,omitempty"`
+	PerPage   int            `json:"perPage,omitempty"`
+	Highlight bool           `json:"highlight,omitempty"`
+	Fields    []string       `json:"fields,omitempty"`
 }
 
 // Hit is a single ranked matching document.
@@ -82,9 +117,9 @@ type Result struct {
 
 // SuggestOptions controls typeahead output.
 type SuggestOptions struct {
-	Limit  int
-	Fields []string
-	Fuzzy  bool
+	Limit  int      `json:"limit,omitempty"`
+	Fields []string `json:"fields,omitempty"`
+	Fuzzy  bool     `json:"fuzzy,omitempty"`
 }
 
 // Suggestion is a suggested text match.

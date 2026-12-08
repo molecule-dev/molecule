@@ -43,6 +43,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/realtime"
+	"github.com/molecule-dev/molecule/go/core/search"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -204,6 +205,8 @@ type Config struct {
 	PushNotifications pushnotifications.Provider
 	// Uploads is the optional storage provider for multipart routes.
 	Uploads uploads.Provider
+	// Search supplies the application-scoped full-text search provider.
+	Search search.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
 	Realtime realtime.Publisher
 	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
@@ -647,6 +650,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.Uploads != nil {
 		if err = uploads.SetProvider(registry, cfg.Uploads); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Search != nil {
+		if err = search.SetProvider(registry, cfg.Search); err != nil {
 			return nil, err
 		}
 	}

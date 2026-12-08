@@ -3,16 +3,61 @@ package conformance_test
 import (
 	"context"
 	"crypto/rand"
+	"errors"
 	"net"
 	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 	"time"
 
+	dbsqlite "github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/search/meilisearch"
+	searchsqlite "github.com/molecule-dev/molecule/go/bonds/search/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/search/typesense"
 	"github.com/molecule-dev/molecule/go/core/search"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
+
+func TestSearchSQLiteScopedSwap(t *testing.T) {
+	open := func(name string) search.Provider {
+		t.Helper()
+		pool, err := dbsqlite.Open(t.Context(), filepath.Join(t.TempDir(), name+".sqlite"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = pool.Close() })
+		provider, err := searchsqlite.New(pool)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return provider
+	}
+	var application, independent bond.Registry
+	initial, replacement := open("go-initial"), open("go-replacement")
+	service := search.NewService(&application)
+	const index = "go-scoped"
+	for _, seed := range []struct {
+		provider search.Provider
+		title    string
+	}{{initial, "go-initial"}, {replacement, "go-replacement"}} {
+		if err := seed.provider.CreateIndex(t.Context(), index, search.Schema{Searchable: []string{"title"}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := seed.provider.Index(t.Context(), index, search.Document{ID: "go-document", Fields: map[string]any{"title": seed.title}}); err != nil {
+			t.Fatal(err)
+		}
+		if err := search.SetProvider(&application, seed.provider); err != nil {
+			t.Fatal(err)
+		}
+		if document, err := service.Get(t.Context(), index, "go-document"); err != nil || document["title"] != seed.title {
+			t.Fatal("search service retained the previous provider after swapping")
+		}
+	}
+	if _, err := search.NewService(&independent).Get(t.Context(), index, "go-document"); !errors.Is(err, search.ErrProvider) {
+		t.Fatal("swapped provider escaped its original application")
+	}
+}
 
 func TestMeilisearchLive(t *testing.T) {
 	address := os.Getenv("MEILISEARCH_URL")
@@ -57,6 +102,18 @@ func exercise(t *testing.T, p search.Provider) {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(t.Context(), 60*time.Second)
 	defer cancel()
+	var registry, independent bond.Registry
+	service := search.NewService(&registry)
+	if search.HasProvider(&registry) {
+		t.Fatal("search inherited a provider from another registry")
+	}
+	if _, err := service.Search(ctx, "go-missing", search.Query{}); !errors.Is(err, search.ErrProvider) {
+		t.Fatal("missing search bond was not reported")
+	}
+	if err := search.SetProvider(&registry, p); err != nil || !search.HasProvider(&registry) || search.HasProvider(&independent) {
+		t.Fatal("search configuration did not stay scoped to the selected registry")
+	}
+	p = service
 	name := "contract-" + strings.ToLower(rand.Text())
 	schema := search.Schema{
 		Fields:     map[string]search.FieldType{"title": search.Text, "category": search.Keyword, "rank": search.Number},
