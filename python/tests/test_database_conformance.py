@@ -3,6 +3,7 @@
 import asyncio
 import os
 import sqlite3
+import ssl
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -126,6 +127,66 @@ async def test_sqlite_migration_translates_pg_casts_and_index_methods():
         await pool.close()
 
 
+def test_postgresql_tls_defaults_to_verified_remote_connections(
+    monkeypatch, tmp_path, loopback_tls
+):
+    from molecule_api.bonds.postgresql import derive_ssl, is_local_url
+
+    monkeypatch.delenv("PGSSLROOTCERT", raising=False)
+    monkeypatch.delenv("DATABASE_SSL_REJECT_UNAUTHORIZED", raising=False)
+    assert all(
+        is_local_url(dsn)
+        for dsn in (
+            "postgresql://localhost/fixture",
+            "postgresql://[::1]/fixture",
+            "postgresql://127.0.0.1/fixture",
+            "postgresql:///fixture?host=%2Fvar%2Frun%2Fpostgresql",
+            "postgresql://db.example.test/fixture?sslmode=disable",
+        )
+    )
+    dsn = "postgresql://db.example.test/fixture?application_name=localhost"
+    assert not is_local_url(dsn)
+    assert not is_local_url("postgresql://127.0.0.1,db.example.test/fixture")
+    context = derive_ssl(dsn)
+    assert context.check_hostname and context.verify_mode == ssl.CERT_REQUIRED
+    monkeypatch.setenv("PGSSLROOTCERT", str(tmp_path / "loopback.crt"))
+    monkeypatch.setenv("DATABASE_SSL_REJECT_UNAUTHORIZED", "false")
+    private_ca = derive_ssl(dsn)
+    assert private_ca.check_hostname and private_ca.verify_mode == ssl.CERT_REQUIRED
+    assert private_ca.cert_store_stats()["x509"] >= 1
+    monkeypatch.delenv("PGSSLROOTCERT")
+    relaxed = derive_ssl(dsn)
+    assert not relaxed.check_hostname and relaxed.verify_mode == ssl.CERT_NONE
+    assert derive_ssl("postgresql://127.0.0.1/fixture") is False
+
+
+async def test_postgresql_pool_honors_maximum_timeout_and_idle_limit(monkeypatch):
+    dsn = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
+    if not dsn:
+        pytest.skip(
+            "A live PostgreSQL service is required for pool configuration tests"
+        )
+    from molecule_api.bonds.postgresql import PostgreSQLPool
+
+    monkeypatch.setenv("DATABASE_POOL_MAX", "1")
+    pool = PostgreSQLPool(dsn, min_size=0, connection_timeout=0.5, idle_timeout=0.02)
+    await pool.open()
+    try:
+        assert pool.stats() == {"total": 0, "idle": 0, "waiting": 0}
+        async with pool.connect() as lease:
+            assert (await lease.query("SELECT 7 AS value")).rows == [{"value": 7}]
+            with pytest.raises(TimeoutError):
+                async with pool.connect():
+                    pytest.fail("PostgreSQL exceeded the configured pool maximum")
+            assert pool.stats() == {"total": 1, "idle": 0, "waiting": 0}
+        async with asyncio.timeout(2):
+            while pool.stats()["total"]:
+                await asyncio.sleep(0.01)
+        assert (await pool.query("SELECT 8 AS value")).rows == [{"value": 8}]
+    finally:
+        await pool.close()
+
+
 async def test_sqlite_reconciles_only_columns_declared_by_the_table_owner(tmp_path):
     pool = SQLitePool(str(tmp_path / "ownership.sqlite"))
     owner = tmp_path / "01.sql"
@@ -162,7 +223,10 @@ async def test_sqlite_reconciles_only_columns_declared_by_the_table_owner(tmp_pa
         await pool.close()
 
 
-async def test_postgresql_migrator_provisions_an_explicit_missing_database(tmp_path):
+@pytest.mark.parametrize("minimum", [0, 1])
+async def test_postgresql_migrator_provisions_an_explicit_missing_database(
+    tmp_path, minimum
+):
     url = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
     if not url:
         pytest.skip("The disposable PostgreSQL service is unavailable")
@@ -181,7 +245,9 @@ async def test_postgresql_migrator_provisions_an_explicit_missing_database(tmp_p
         ]
     )
     pool = PostgreSQLPool(
-        urlunsplit(target._replace(path=f"/{name}", query=query)), max_size=1
+        urlunsplit(target._replace(path=f"/{name}", query=query)),
+        min_size=minimum,
+        max_size=1,
     )
     admin = await asyncpg.connect(url, database="postgres")
     try:
@@ -190,6 +256,7 @@ async def test_postgresql_migrator_provisions_an_explicit_missing_database(tmp_p
         )
         with pytest.raises(asyncpg.InvalidCatalogNameError):
             await pool.open()
+            await pool.query("SELECT 1")
         migrate = create_migrator(pool, tmp_path)
         await asyncio.gather(migrate(), migrate())
         assert (await pool.query("SELECT current_database() AS name")).rows == [

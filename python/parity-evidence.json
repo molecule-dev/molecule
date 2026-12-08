@@ -619,7 +619,7 @@
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "PostgreSQL database conformance including rollback, row and field metadata, pool statistics, raw transaction cleanup, connection-loss callbacks and concurrent provisioning of a disposable configured database",
+        "case": "PostgreSQL database conformance including rollback, row and field metadata, pool statistics and timeouts, verified TLS settings, raw transaction cleanup, connection-loss callbacks, and concurrent provisioning a disposable database from eager and lazy pools",
         "mode": "local-live"
       },
       {

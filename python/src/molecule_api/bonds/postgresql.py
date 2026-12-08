@@ -5,8 +5,12 @@ import json
 import logging
 import os
 import re
+import ssl
 from collections.abc import AsyncIterator, Callable, Sequence
 from contextlib import asynccontextmanager, suppress
+from functools import cache
+from ipaddress import ip_address
+from math import isfinite
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import asyncpg
@@ -16,6 +20,62 @@ from molecule_api.database import Field, PoolStatistics, QueryResult, Values
 from molecule_api.sql_script import migration_body
 
 _LOG = logging.getLogger(__name__)
+
+
+def is_local_url(dsn: str) -> bool:
+    """Recognize Unix sockets, loopback addresses and explicit libpq TLS opt-out."""
+    parsed = urlsplit(dsn)
+    options = parse_qs(parsed.query)
+    if options.get("sslmode", [None])[-1] == "disable":
+        return True
+    addresses = (options.get("host") or [parsed.netloc.rsplit("@", 1)[-1]])[-1]
+    for entry in addresses.split(","):
+        host = unquote(entry)
+        if not host or host.startswith("/"):
+            continue
+        if host.count(":") <= 1 or host.startswith("["):
+            host = urlsplit(f"postgres://{host}").hostname
+        if host is None:
+            return False
+        if host == "localhost":
+            continue
+        try:
+            if ip_address(host).is_loopback:
+                continue
+        except ValueError:
+            pass
+        return False
+    return True
+
+
+@cache
+def _warn_unverified_tls() -> None:
+    _LOG.warning(
+        "PostgreSQL TLS certificate verification is disabled by configuration."
+    )
+
+
+def derive_ssl(dsn: str) -> bool | ssl.SSLContext:
+    """Verify remote servers using their private CA bundle or system trust roots."""
+    if is_local_url(dsn):
+        return False
+    options = parse_qs(urlsplit(dsn).query)
+    ca = (options.get("sslrootcert") or [os.getenv("PGSSLROOTCERT")])[-1]
+    if ca:
+        try:
+            return ssl.create_default_context(cafile=ca)
+        except OSError:
+            _LOG.warning("The PostgreSQL CA bundle could not be loaded.")
+            return ssl.create_default_context()
+    context = ssl.create_default_context()
+    if (
+        options.get("sslmode", [None])[-1] == "no-verify"
+        or os.getenv("DATABASE_SSL_REJECT_UNAUTHORIZED") == "false"
+    ):
+        context.check_hostname = False
+        context.verify_mode = ssl.CERT_NONE
+        _warn_unverified_tls()
+    return context
 
 
 async def _configure(connection: asyncpg.Connection) -> None:
@@ -102,15 +162,50 @@ class PostgreSQLPool(SqlPool):
         self,
         dsn: str | None = None,
         *,
-        max_size: int = 10,
+        max_size: int | None = None,
+        min_size: int = 1,
+        connection_timeout: float = 10,
+        idle_timeout: float = 30,
+        tls: ssl.SSLContext | bool | None = None,
         on_failure: FailureSink | None = None,
     ) -> None:
         super().__init__(on_failure)
         self._dsn = dsn
+        if max_size is None:
+            try:
+                max_size = int(os.getenv("DATABASE_POOL_MAX", "10"))
+            except ValueError:
+                raise ValueError(
+                    "DATABASE_POOL_MAX must be a positive integer."
+                ) from None
         self._max_size = max_size
+        if (
+            type(min_size) is not int
+            or type(self._max_size) is not int
+            or not 0 <= min_size <= self._max_size
+            or self._max_size < 1
+        ):
+            raise ValueError(
+                "PostgreSQL pool sizes must satisfy 0 <= min_size <= max_size and max_size >= 1."
+            )
+        if not isfinite(connection_timeout) or connection_timeout <= 0:
+            raise ValueError(
+                "The PostgreSQL connection timeout must be positive and finite."
+            )
+        if not isfinite(idle_timeout) or idle_timeout < 0:
+            raise ValueError(
+                "The PostgreSQL idle timeout must be non-negative and finite."
+            )
+        self._min_size = min_size
+        self._connection_timeout = connection_timeout
+        self._idle_timeout = idle_timeout
+        self._tls = tls
         self._lock = asyncio.Lock()
         self._pool: asyncpg.Pool | None = None
         self._waiting = 0
+
+    def _tls_options(self) -> ssl.SSLContext | bool | None:
+        return derive_ssl(self._dsn) if self._tls is None and self._dsn else self._tls
 
     async def open(self) -> None:
         """Connect to PostgreSQL using explicit configuration or standard PG environment variables."""
@@ -118,8 +213,11 @@ class PostgreSQLPool(SqlPool):
             if self._pool is None:
                 self._pool = await asyncpg.create_pool(
                     self._dsn,
-                    min_size=1,
+                    min_size=self._min_size,
                     max_size=self._max_size,
+                    ssl=self._tls_options(),
+                    timeout=self._connection_timeout,
+                    max_inactive_connection_lifetime=self._idle_timeout,
                     init=_configure,
                     statement_cache_size=0,
                 )
@@ -128,6 +226,9 @@ class PostgreSQLPool(SqlPool):
         """Provision an explicitly configured database before applying migrations."""
         try:
             await self.open()
+            if self._min_size == 0:
+                async with self.connect():
+                    pass
         except asyncpg.InvalidCatalogNameError:
             parsed = urlsplit(self._dsn or "")
             query = parse_qs(parsed.query)
@@ -138,7 +239,12 @@ class PostgreSQLPool(SqlPool):
             )
             if not database:
                 raise
-            admin = await asyncpg.connect(self._dsn, database="postgres")
+            admin = await asyncpg.connect(
+                self._dsn,
+                database="postgres",
+                ssl=self._tls_options(),
+                timeout=self._connection_timeout,
+            )
             exists = "SELECT 1 FROM pg_catalog.pg_database WHERE datname = $1"
             try:
                 if not await admin.fetchval(exists, database):
@@ -169,7 +275,7 @@ class PostgreSQLPool(SqlPool):
             raise RuntimeError("The PostgreSQL pool is closed")
         self._waiting += 1
         try:
-            driver = await pool.acquire()
+            driver = await pool.acquire(timeout=self._connection_timeout)
         finally:
             self._waiting -= 1
         try:
