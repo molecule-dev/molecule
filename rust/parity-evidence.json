@@ -4863,6 +4863,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-model-hosting": {
+    "checks": [
+      {
+        "case": "model_hosting_checks_names_scaling_hardware_and_private_endpoint_access",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/model_hosting_contract.rs"
+      },
+      {
+        "case": "model_hosting_registry_keeps_named_providers_and_validates_before_deployment",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/model_hosting_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/model_hosting.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-monitoring": {
     "checks": [
       {

@@ -51,6 +51,7 @@ pub mod jwt;
 pub mod kyc;
 pub mod logger;
 pub mod middleware;
+pub mod model_hosting;
 pub mod moderation;
 pub mod monitoring;
 pub mod notification_center;
