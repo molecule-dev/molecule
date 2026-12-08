@@ -11234,6 +11234,16 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-5802122c.json",
+          "case": "Checksum-verified hosted Chromium at backend ef7ba4bc and mlcl draft head 5802122c. Nine journey and CLI checks and six scaffold tests passed.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-local-5802122c.json",
+          "case": "Pinned local Chromium at exact backend ef7ba4bc and CLI 5802122c across three live configurations with all six scaffold cases passing.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
           "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11699,7 +11709,7 @@
       "dependencies": [
         "@molecule/api-staging"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_docker_compose_staging.py",
@@ -11769,6 +11779,16 @@
         {
           "path": "python/evidence/hosted-docker-compose-57eb978f.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 57eb978f.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-ef7ba4bc.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ef7ba4bc.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-python-deployment-48c40130.json",
+          "case": "The exact implementation commit passed a native Docker build of a locked Python workspace, a non-root FastAPI health request, and the local PostgreSQL Compose lifecycle.",
           "mode": "local-live"
         }
       ],
@@ -12795,7 +12815,7 @@
         "@molecule/api-logger",
         "@molecule/api-webhook"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_webhook.py",
@@ -12806,6 +12826,11 @@
           "path": "python/tests/test_webhook.py",
           "case": "non-public origin rejection, DNS pinning, original Host header, and redirects returned without replay",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_webhook.py",
+          "case": "Original TypeScript and loopback receiver comparison of the signed JavaScript JSON bytes, custom signature and event headers, ordered retries, attempt and replay results, and registration removal.",
+          "mode": "stub-server"
         }
       ],
       "implementation": [
@@ -12821,11 +12846,16 @@
       "dependencies": [
         "@molecule/api-webhook"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_webhook.py",
           "case": "asynchronous acceptance, signed delivery, per-registration retry caps, true final response, and manual requeue against a local receiver",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_webhook.py",
+          "case": "Original TypeScript and loopback receiver comparison of signed JavaScript JSON bytes, acceptance and eventual delivery receipts, requeue, and deterministic suppression of retries after unregister.",
           "mode": "stub-server"
         }
       ],

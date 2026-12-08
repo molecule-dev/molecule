@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "48c401304bad9f362705c66f3162b77b2a1faa74",
+  "service": "docker-buildkit",
+  "test": "python/tests/test_docker_compose_staging.py::test_live_generated_python_api_image",
+  "result": "passed",
+  "pythonImage": "python:3.12.14-slim",
+  "uvImage": "ghcr.io/astral-sh/uv:0.13.9",
+  "runtimeUser": 10001,
+  "operations": [
+    "locked-image-build",
+    "non-root-fastapi-health"
+  ]
+}

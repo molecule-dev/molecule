@@ -253,9 +253,9 @@
     "checks": [{"path": "python/tests/test_docker_sandbox.py", "case": "isolated named and default provider selection and feature detection for optional capabilities", "mode": "contract"}]
   },
   "@molecule/api-staging-docker-compose": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-ecf1f49f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-57eb978f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 57eb978f.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-ecf1f49f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-57eb978f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 57eb978f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-ef7ba4bc.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ef7ba4bc.", "mode": "local-live"}, {"path": "python/evidence/local-python-deployment-48c40130.json", "case": "The exact implementation commit passed a native Docker build of a locked Python workspace, a non-root FastAPI health request, and the local PostgreSQL Compose lifecycle.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2193,6 +2193,16 @@
       {
         "path": "python/evidence/browser-e2e-local-9bc350b6.json",
         "case": "Pinned local Chromium at exact backend 57eb978f and CLI 9bc350b6 with the same three live configurations and zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-5802122c.json",
+        "case": "Checksum-verified hosted Chromium at backend ef7ba4bc and mlcl draft head 5802122c. Nine journey and CLI checks and six scaffold tests passed.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-5802122c.json",
+        "case": "Pinned local Chromium at exact backend ef7ba4bc and CLI 5802122c across three live configurations with all six scaffold cases passing.",
         "mode": "browser-e2e"
       },
       {
@@ -5188,7 +5198,7 @@
     ]
   },
   "@molecule/api-webhook-http": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/http_webhook.py",
       "python/src/molecule_api/bonds/webhook_delivery.py",
@@ -5204,11 +5214,12 @@
         "path": "python/tests/test_webhook.py",
         "case": "non-public origin rejection, DNS pinning, original Host header, and redirects returned without replay",
         "mode": "contract"
-      }
+      },
+      {"path": "python/tests/test_webhook.py", "case": "Original TypeScript and loopback receiver comparison of the signed JavaScript JSON bytes, custom signature and event headers, ordered retries, attempt and replay results, and registration removal.", "mode": "stub-server"}
     ]
   },
   "@molecule/api-webhook-queue": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/queue_webhook.py",
       "python/src/molecule_api/bonds/webhook_delivery.py",
@@ -5219,7 +5230,8 @@
         "path": "python/tests/test_webhook.py",
         "case": "asynchronous acceptance, signed delivery, per-registration retry caps, true final response, and manual requeue against a local receiver",
         "mode": "stub-server"
-      }
+      },
+      {"path": "python/tests/test_webhook.py", "case": "Original TypeScript and loopback receiver comparison of signed JavaScript JSON bytes, acceptance and eventual delivery receipts, requeue, and deterministic suppression of retries after unregister.", "mode": "stub-server"}
     ]
   },
   "@molecule/api-cron": {

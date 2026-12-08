@@ -443,6 +443,17 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             )
         ):
             raise ValueError(f"Invalid Docker Engine verification data: {relative}")
+    elif receipt.get("service") == "docker-buildkit":
+        if (
+            receipt.keys() != common | {"service", "pythonImage", "uvImage", "runtimeUser"}
+            or case != "test_live_generated_python_api_image"
+            or not re.fullmatch(r"python:3\.\d+\.\d+-slim", receipt["pythonImage"])
+            or not re.fullmatch(r"ghcr\.io/astral-sh/uv:\d+\.\d+\.\d+", receipt["uvImage"])
+            or type(receipt["runtimeUser"]) is not int
+            or receipt["runtimeUser"] <= 0
+            or operations != ["locked-image-build", "non-root-fastapi-health"]
+        ):
+            raise ValueError(f"Invalid Python deployment image verification data: {relative}")
     elif receipt.get("service") == "docker-compose":
         if (
             receipt.keys()
