@@ -43,5 +43,7 @@
     "passed": 1,
     "failed": 0,
     "ignored": 0
-  }
+  },
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48183380956/job/147891958817",
+  "hostedRuntimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d"
 }

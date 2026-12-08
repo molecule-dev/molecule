@@ -1665,12 +1665,13 @@
         "case": "chroma_live_vector_contract",
         "mode": "local-live",
         "path": "rust/crates/vector/tests/vector_contract.rs",
-        "receipt": "rust/evidence/docker-live.json"
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       },
       {
         "case": "pgvector_live_collection_and_similarity_contract",
         "mode": "local-live",
-        "path": "rust/crates/vector/tests/pgvector_contract.rs"
+        "path": "rust/crates/vector/tests/pgvector_contract.rs",
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       }
     ],
     "implementation": [
@@ -1684,7 +1685,7 @@
         "case": "chroma_live_vector_contract",
         "mode": "local-live",
         "path": "rust/crates/vector/tests/vector_contract.rs",
-        "receipt": "rust/evidence/docker-live.json"
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       }
     ],
     "implementation": [
@@ -1711,7 +1712,7 @@
         "case": "pgvector_live_collection_and_similarity_contract",
         "mode": "local-live",
         "path": "rust/crates/vector/tests/pgvector_contract.rs",
-        "receipt": "rust/evidence/docker-live.json"
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       }
     ],
     "implementation": [
@@ -2114,7 +2115,8 @@
       {
         "case": "postgres_billing_status_reads_existing_typescript_users_with_native_uuid_keys",
         "mode": "local-live",
-        "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+        "path": "rust/crates/billing-routes/tests/billing_contract.rs",
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       }
     ],
     "implementation": [
@@ -2968,12 +2970,14 @@
       {
         "case": "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/mysql-portable-store-live.json"
       },
       {
         "case": "mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_transaction",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/mysql-store-mutations-live.json"
       },
       {
         "case": "sqlite_enforces_declared_sql_features",
@@ -3148,17 +3152,20 @@
       {
         "case": "mysql_provisions_the_selected_database_for_concurrent_migration_startup",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/mysql-provisioning-live.json"
       },
       {
         "case": "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/mysql-portable-store-live.json"
       },
       {
         "case": "mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_transaction",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/mysql-store-mutations-live.json"
       }
     ],
     "implementation": [
@@ -11287,7 +11294,8 @@
       {
         "case": "staging_compose_live_status_logs_and_teardown_of_an_isolated_project",
         "mode": "local-live",
-        "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs",
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       },
       {
         "case": "staging_compose_projects_have_distinct_ports_and_sanitized_runtime_env",
@@ -11302,7 +11310,8 @@
       {
         "case": "staging_compose_live_cli_validates_standalone_and_react_plans",
         "mode": "local-live",
-        "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs",
+        "receipt": "rust/evidence/native-backing-contracts-live.json"
       }
     ],
     "implementation": [
