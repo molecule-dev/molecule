@@ -10514,18 +10514,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/notifications_test.go",
-          "case": "TestSQLiteNotificationsHTTP"
+          "case": "TestSQLiteNotificationsHTTP",
+          "receipt": "go/evidence/local-live-notification-preferences-reputation-5c3a429ca8.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/notifications_test.go",
           "case": "TestPostgreSQLNotificationsHTTP",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-notification-preferences-reputation-5c3a429ca8.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/notifications-preferences"
         },
         {
           "mode": "contract",
@@ -10535,6 +10541,7 @@
       ],
       "implementation": [
         "go/resources/notificationpreferences/preferences.go",
+        "go/resources/notificationpreferences/browser_js.go",
         "go/app/notifications.go"
       ]
     },
@@ -13447,18 +13454,29 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/app/reputation_test.go",
-          "case": "TestSQLiteReputationHTTP"
+          "case": "TestSQLiteReputationHTTP",
+          "receipt": "go/evidence/local-live-notification-preferences-reputation-5c3a429ca8.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/reputation_test.go",
           "case": "TestPostgreSQLReputationHTTP",
-          "receipt": "go/evidence/local-live-reputation-leaderboard-508dde7d24.json"
+          "receipt": "go/evidence/local-live-notification-preferences-reputation-5c3a429ca8.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/reputation_test.go",
+          "case": "TestReputationLevelContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/reputation"
         },
         {
           "mode": "client-e2e",
@@ -13478,6 +13496,7 @@
       ],
       "implementation": [
         "go/resources/reputation/reputation.go",
+        "go/resources/reputation/browser_js.go",
         "go/app/reputation.go"
       ]
     },
