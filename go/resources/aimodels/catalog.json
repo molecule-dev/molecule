@@ -1994,6 +1994,7 @@
       }
     },
     "knowledgeCutoff": "2025-09-01",
+    "disabled": true,
     "deprecatedAt": "2026-07-28",
     "supersededBy": "minimax-m3.1-flash"
   },
@@ -2018,6 +2019,7 @@
       "cn"
     ],
     "knowledgeCutoff": "2025-01-01",
+    "disabled": true,
     "deprecatedAt": "2026-03-18",
     "supersededBy": "minimax-m3.1-flash"
   },
@@ -2047,10 +2049,10 @@
     "supportsVision": true,
     "supportsPromptCaching": true,
     "supportsTools": true,
-    "inputPricePerMTok": 1.5,
-    "outputPricePerMTok": 4.5,
-    "cacheReadPricePerMTok": 0.075,
-    "cacheWritePricePerMTok": 1.5,
+    "inputPricePerMTok": 1.413,
+    "outputPricePerMTok": 4.24,
+    "cacheReadPricePerMTok": 0.071,
+    "cacheWritePricePerMTok": 1.767,
     "regions": [
       "us",
       "cn"
@@ -2090,10 +2092,10 @@
     "supportsVision": false,
     "supportsPromptCaching": true,
     "supportsTools": true,
-    "inputPricePerMTok": 2,
-    "outputPricePerMTok": 6,
-    "cacheReadPricePerMTok": 0.25,
-    "cacheWritePricePerMTok": 2,
+    "inputPricePerMTok": 1.65,
+    "outputPricePerMTok": 4.951,
+    "cacheReadPricePerMTok": 0.206,
+    "cacheWritePricePerMTok": 2.063,
     "regions": [
       "us",
       "cn"
@@ -2135,10 +2137,10 @@
     "supportsVision": true,
     "supportsPromptCaching": true,
     "supportsTools": true,
-    "inputPricePerMTok": 0.15,
-    "outputPricePerMTok": 0.47,
-    "cacheReadPricePerMTok": 0.016,
-    "cacheWritePricePerMTok": 0.15,
+    "inputPricePerMTok": 0.113,
+    "outputPricePerMTok": 0.382,
+    "cacheReadPricePerMTok": 0.014,
+    "cacheWritePricePerMTok": 0.177,
     "regions": [
       "cn"
     ],
@@ -2173,7 +2175,7 @@
     "inputPricePerMTok": 2.5,
     "outputPricePerMTok": 7.5,
     "cacheReadPricePerMTok": 0.5,
-    "cacheWritePricePerMTok": 2.5,
+    "cacheWritePricePerMTok": 3.125,
     "regions": [
       "us",
       "cn"
