@@ -6749,6 +6749,11 @@
   "@molecule/api-multi-tenancy": {
     "checks": [
       {
+        "case": "tenancy_core_scopes_routes_and_localizes_missing_provider_in_each_application",
+        "mode": "contract",
+        "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
+      },
+      {
         "case": "tenancy_bond_delegates_lifecycle_and_isolates_nested_scopes",
         "mode": "contract",
         "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
@@ -6757,7 +6762,7 @@
     "implementation": [
       "rust/crates/multi-tenancy/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-multi-tenancy-schema": {
     "checks": [

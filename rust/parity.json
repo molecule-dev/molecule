@@ -9004,8 +9004,13 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "tenancy_core_scopes_routes_and_localizes_missing_provider_in_each_application",
+          "mode": "contract",
+          "path": "rust/crates/multi-tenancy/tests/tenancy_contract.rs"
+        },
         {
           "case": "tenancy_bond_delegates_lifecycle_and_isolates_nested_scopes",
           "mode": "contract",

@@ -9,10 +9,12 @@ use axum::{
     middleware::from_fn_with_state,
     routing::get,
 };
-use molecule_api::bond::Registry;
+use molecule_api::bond::{Configure, Registry};
+use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api_multi_tenancy::{
-    AccessError, CreateTenant, TenancyError, TenancyProvider, TenantStatus, create_tenant,
-    delete_tenant, get_provider, get_tenant, has_provider, list_tenants, run_with_tenant,
+    AccessError, Config, CreateTenant, TenancyClient, TenancyError, TenancyProvider, Tenant,
+    TenantStatus, create_tenant, delete_tenant, get_provider, get_tenant, has_provider,
+    list_tenants, run_with_tenant,
     schema::{
         AuthorizationUnavailable, AuthorizedTenantResolver, SchemaConfig, SchemaProvider,
         VerifiedTenant,
@@ -21,6 +23,94 @@ use molecule_api_multi_tenancy::{
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
+
+struct Localized;
+
+impl Translator for Localized {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
+
+#[tokio::test]
+async fn tenancy_core_scopes_routes_and_localizes_missing_provider_in_each_application() {
+    let registry = Registry::default();
+    let client = TenancyClient::new(&registry);
+    assert!(!client.has_provider());
+    assert!(registry.validate_bonds().is_err());
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "Multi-tenancy provider not configured. Bond one first using bond('multi-tenancy', provider)."
+    );
+    registry.bond(I18N, Arc::new(Localized));
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "rust-multiTenancy.error.noProvider"
+    );
+    let provider: Arc<dyn TenancyProvider> = Arc::new(SchemaProvider::default());
+    client.set_provider(provider.clone()).unwrap();
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &provider));
+    assert!(client.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(provider.clone()).is_err());
+    assert!(!TenancyClient::new(&Registry::default()).has_provider());
+
+    let tenant = client.create(input("rust-tenant-core")).await.unwrap();
+    assert_eq!(
+        client.list().await.unwrap().as_slice(),
+        std::slice::from_ref(&tenant)
+    );
+    assert_eq!(client.tenant().unwrap(), None);
+    run_with_tenant(tenant.id.clone(), async {
+        assert_eq!(
+            client.tenant().unwrap().as_deref(),
+            Some(tenant.id.as_str())
+        );
+        client.set_tenant("rust-context".into()).unwrap();
+        assert_eq!(client.tenant().unwrap().as_deref(), Some("rust-context"));
+    })
+    .await;
+    let app = client
+        .scoped_router(
+            Router::new()
+                .route("/", get(show_scope))
+                .with_state(provider),
+        )
+        .unwrap();
+    assert_eq!(
+        call(
+            &app,
+            Some(("x-tenant-id", &tenant.id)),
+            Some(VerifiedTenant(tenant.id.clone()))
+        )
+        .await,
+        (StatusCode::OK, json!(tenant.id))
+    );
+    assert_eq!(client.tenant().unwrap(), None);
+    client.delete(&tenant.id).await.unwrap();
+    assert!(client.list().await.unwrap().is_empty());
+
+    let config = json!({"defaultTenantId":"rust-public","strictMode":true});
+    assert_eq!(
+        serde_json::to_value(serde_json::from_value::<Config>(config.clone()).unwrap()).unwrap(),
+        config
+    );
+    assert!(
+        serde_json::from_value::<Config>(json!({}))
+            .unwrap()
+            .strict_mode
+    );
+    let tenant = json!({"id":"rust-known","name":"Rust Tenant","status":"active","metadata":{"plan":"free"},
+        "createdAt":"2026-12-01T00:00:00.000Z","updatedAt":"2026-12-08T07:30:00.120Z"});
+    assert_eq!(
+        serde_json::to_value(serde_json::from_value::<Tenant>(tenant.clone()).unwrap()).unwrap(),
+        tenant
+    );
+}
 
 #[tokio::test]
 async fn tenancy_bond_delegates_lifecycle_and_isolates_nested_scopes() {

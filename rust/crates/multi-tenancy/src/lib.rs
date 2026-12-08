@@ -6,18 +6,96 @@ use std::{cell::RefCell, fmt, future::Future, sync::Arc};
 
 use async_trait::async_trait;
 use axum::{
-    Json,
+    Json, Router,
     extract::{Request, State},
     http::{StatusCode, request::Parts},
     middleware::Next,
     response::{IntoResponse, Response},
 };
 use chrono::{DateTime, Utc};
-use molecule_api::bond::{Category, MissingBond, Registry};
+use molecule_api::bond::{AlreadyBonded, Category, MissingBond, Registry};
+use molecule_api::i18n::{TranslateOptions, translate};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
 pub const MULTI_TENANCY: Category<dyn TenancyProvider> = Category::new("multi-tenancy");
+
+/// Common provider settings. Missing tenant context is rejected by default.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Config {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub default_tenant_id: Option<String>,
+    pub strict_mode: bool,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            default_tenant_id: None,
+            strict_mode: true,
+        }
+    }
+}
+
+/// Tenant operations supplied by the current application's registered provider.
+pub struct TenancyClient<'a>(&'a Registry);
+
+impl<'a> TenancyClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(MULTI_TENANCY);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn TenancyProvider>) -> Result<(), AlreadyBonded> {
+        self.0.register(MULTI_TENANCY, provider).map(|_| ())
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.is_bonded(MULTI_TENANCY)
+    }
+
+    pub fn provider(&self) -> Result<Arc<dyn TenancyProvider>, AccessError> {
+        get_provider(self.0).map_err(|source| AccessError::NotConfigured {
+            message: translate(
+                self.0, "multiTenancy.error.noProvider", None, TranslateOptions {
+                    default_value: Some("Multi-tenancy provider not configured. Bond one first using bond('multi-tenancy', provider)."),
+                    ..TranslateOptions::default()
+                },
+            ),
+            source,
+        })
+    }
+
+    pub fn set_tenant(&self, id: String) -> Result<(), AccessError> {
+        Ok(self.provider()?.set_tenant(id)?)
+    }
+
+    pub fn tenant(&self) -> Result<Option<String>, AccessError> {
+        Ok(self.provider()?.get_tenant())
+    }
+
+    pub async fn create(&self, tenant: CreateTenant) -> Result<Tenant, AccessError> {
+        Ok(self.provider()?.create_tenant(tenant).await?)
+    }
+
+    pub async fn delete(&self, id: &str) -> Result<(), AccessError> {
+        Ok(self.provider()?.delete_tenant(id).await?)
+    }
+
+    pub async fn list(&self) -> Result<Vec<Tenant>, AccessError> {
+        Ok(self.provider()?.list_tenants().await?)
+    }
+
+    /// Scope the supplied routes after the application authenticates each request.
+    pub fn scoped_router(&self, router: Router) -> Result<Router, AccessError> {
+        let provider = self.provider()?;
+        Ok(router.layer(axum::middleware::from_fn_with_state(
+            provider,
+            scoped_request,
+        )))
+    }
+}
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -36,7 +114,9 @@ pub struct Tenant {
     pub status: TenantStatus,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub metadata: Option<Map<String, Value>>,
+    #[serde(serialize_with = "molecule_api::timestamp::serialize_iso_millis")]
     pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "molecule_api::timestamp::serialize_iso_millis")]
     pub updated_at: DateTime<Utc>,
 }
 
@@ -160,6 +240,10 @@ pub async fn list_tenants(registry: &Registry) -> Result<Vec<Tenant>, AccessErro
 #[derive(Debug)]
 pub enum AccessError {
     Missing(MissingBond),
+    NotConfigured {
+        message: String,
+        source: MissingBond,
+    },
     Tenancy(TenancyError),
 }
 
@@ -167,6 +251,7 @@ impl fmt::Display for AccessError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Missing(error) => fmt::Display::fmt(error, output),
+            Self::NotConfigured { message, .. } => output.write_str(message),
             Self::Tenancy(error) => fmt::Display::fmt(error, output),
         }
     }
@@ -176,6 +261,7 @@ impl std::error::Error for AccessError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
             Self::Missing(error) => Some(error),
+            Self::NotConfigured { source, .. } => Some(source),
             Self::Tenancy(error) => Some(error),
         }
     }
