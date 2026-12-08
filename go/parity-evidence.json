@@ -11096,7 +11096,8 @@
       "go/core/uploads/uploads.go",
       "go/middleware/httpmiddleware/upload.go",
       "go/bonds/uploads/internal/stream/stream.go",
-      "go/app/app.go"
+      "go/app/app.go",
+      "go/core/uploads/lifecycle.go"
     ],
     "checks": [
       {
@@ -11128,13 +11129,21 @@
         "path": "go/middleware/httpmiddleware/body_test.go",
         "case": "TestScopedUploadReceiveAndDiscard",
         "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestUploadLifecycleReportsOptionalStorage",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
       }
     ]
   },
   "@molecule/api-uploads-filesystem": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/uploads/filesystem/filesystem.go"
+      "go/bonds/uploads/filesystem/filesystem.go",
+      "go/core/uploads/lifecycle.go",
+      "go/bonds/uploads/internal/stream/stream.go"
     ],
     "checks": [
       {
@@ -11147,13 +11156,34 @@
         "path": "go/bonds/uploads/conformance/conformance_test.go",
         "case": "TestFilesystemUploads",
         "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestFilesystemUploads",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestFilesystemUploadPathAndRegularFiles",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestUploadLifecycleReportsOptionalStorage",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
       }
     ]
   },
   "@molecule/api-uploads-s3": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/uploads/s3/s3.go"
+      "go/bonds/uploads/s3/s3.go",
+      "go/bonds/uploads/s3/config.go",
+      "go/bonds/uploads/s3/protection.go",
+      "go/bonds/uploads/s3/transfer.go"
     ],
     "checks": [
       {
@@ -11167,6 +11197,28 @@
         "path": "go/bonds/uploads/conformance/conformance_test.go",
         "case": "TestMinIOUploadsLive",
         "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestMinIOUploadsLive",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
+      },
+      {
+        "mode": "vendor-live",
+        "case": "TestS3UploadsAWSLive",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "receipt": "go/evidence/vendor-live-s3-uploads-8f2494dfe9.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/s3/s3_test.go",
+        "case": "TestS3EnvironmentAliasesAndSecrets"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/uploads/s3/s3_test.go",
+        "case": "TestS3ProtectionAndMultipartRollback"
       }
     ]
   },
@@ -12964,6 +13016,12 @@
         "path": "go/bonds/uploads/encrypted/encrypted_test.go",
         "case": "TestEncryptedMinIOLive",
         "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestEncryptedMinIOLive",
+        "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
       }
     ]
   },
@@ -13000,6 +13058,12 @@
         "path": "go/bonds/uploads/mirror/mirror_test.go",
         "case": "TestMirrorMinIOAndFilesystemLive",
         "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+      },
+      {
+        "mode": "local-live",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
       }
     ]
   },
