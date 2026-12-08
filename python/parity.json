@@ -6975,7 +6975,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_monitoring.py",
@@ -6984,7 +6984,7 @@
         },
         {
           "path": "python/tests/test_monitoring.py",
-          "case": "HTTP GET probes with one timeout budget across same-origin redirects, explicit status checks, degraded latency, localized status messages, and private response headers",
+          "case": "direct TypeScript comparison for database, cache, named bond, custom and HTTP checks, with same-origin redirects, exact terminal HTTP status, safe redirect boundaries, one timeout budget and localized, private diagnostics",
           "mode": "stub-server"
         }
       ],

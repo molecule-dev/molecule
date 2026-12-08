@@ -5027,7 +5027,7 @@
     ]
   },
   "@molecule/api-monitoring": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/monitoring.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
@@ -5037,7 +5037,7 @@
       },
       {
         "path": "python/tests/test_monitoring.py",
-        "case": "HTTP GET probes with one timeout budget across same-origin redirects, explicit status checks, degraded latency, localized status messages, and private response headers",
+        "case": "direct TypeScript comparison for database, cache, named bond, custom and HTTP checks, with same-origin redirects, exact terminal HTTP status, safe redirect boundaries, one timeout budget and localized, private diagnostics",
         "mode": "stub-server"
       }
     ]

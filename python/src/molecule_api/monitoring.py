@@ -198,10 +198,7 @@ def create_http_check(
         current = endpoint
         for _ in range(21):
             response = await transport.get(str(current), read_body=False)
-            if (
-                response.status_code == expected_status
-                or not response.has_redirect_location
-            ):
+            if not response.has_redirect_location:
                 return response
             redirect = current.join(response.headers["location"])
             if (
