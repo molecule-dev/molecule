@@ -114,12 +114,10 @@ pub(super) fn interpolate(
             break;
         };
         let mut path = name.trim().split('.');
-        if let Some(key) = path.next()
-            && let Some(value) = path
-                .try_fold(data.get(key).unwrap_or(&Value::Null), |value, key| {
-                    value.get(key)
-                })
-        {
+        let value = path
+            .next()
+            .and_then(|key| path.try_fold(data.get(key)?, |value, key| value.get(key)));
+        if let Some(value) = value {
             let text = match value {
                 Value::String(text) => text.clone(),
                 Value::Null => String::new(),

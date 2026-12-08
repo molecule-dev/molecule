@@ -170,29 +170,34 @@ fn color(value: &str) -> (f32, f32, f32, f32) {
             1.0,
         );
     }
-    if let Some(rgb) = value
+    let fallback = (0.0, 0.0, 0.0, 0.15);
+    let Some(rgb) = value
         .strip_prefix("rgb(")
         .or_else(|| value.strip_prefix("rgba("))
         .and_then(|value| value.strip_suffix(')'))
-    {
-        let numbers = rgb
-            .split(',')
-            .map(|value| value.trim().parse::<f32>())
-            .collect::<std::result::Result<Vec<_>, _>>();
-        if let Ok(numbers) = numbers
-            && let [r, g, b] | [r, g, b, _] = numbers.as_slice()
-            && numbers.iter().all(|value| value.is_finite())
-        {
-            let unit = |number: &f32| number.clamp(0.0, 255.0) / 255.0;
-            return (
-                unit(r),
-                unit(g),
-                unit(b),
-                numbers.get(3).copied().unwrap_or(1.0).clamp(0.0, 1.0),
-            );
-        }
+    else {
+        return fallback;
+    };
+    let Ok(numbers) = rgb
+        .split(',')
+        .map(|value| value.trim().parse::<f32>())
+        .collect::<std::result::Result<Vec<_>, _>>()
+    else {
+        return fallback;
+    };
+    let ([r, g, b] | [r, g, b, _]) = numbers.as_slice() else {
+        return fallback;
+    };
+    if !numbers.iter().all(|value| value.is_finite()) {
+        return fallback;
     }
-    (0.0, 0.0, 0.0, 0.15)
+    let unit = |number: &f32| number.clamp(0.0, 255.0) / 255.0;
+    (
+        unit(r),
+        unit(g),
+        unit(b),
+        numbers.get(3).copied().unwrap_or(1.0).clamp(0.0, 1.0),
+    )
 }
 
 pub(super) fn select_pages(ranges: &str, pages: &[ObjectId]) -> Result<Vec<ObjectId>> {

@@ -193,7 +193,7 @@ fn file_diff(tool: &str, path: &str, body: Vec<&str>) -> Option<FileWrite> {
             if let Some(text) = visible {
                 lines.push(text.to_owned());
             }
-        } else if kept && let Some(last) = lines.last_mut() {
+        } else if let Some(last) = lines.last_mut().filter(|_| kept) {
             last.push_str(line.trim());
         }
     }
