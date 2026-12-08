@@ -6518,10 +6518,11 @@
     ]
   },
   "@molecule/api-permissions": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/permissions/permissions.go",
-      "go/app/app.go"
+      "go/app/app.go",
+      "go/core/permissions/provider.go"
     ],
     "checks": [
       {
@@ -6544,6 +6545,35 @@
         "path": "go/app/tags_test.go",
         "case": "TestPostgreSQLTagsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/permissions/provider_test.go",
+        "case": "TestPermissionProviderLifecycle"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/trash_test.go",
+        "case": "TestPostgreSQLTrashHTTP",
+        "receipt": "go/evidence/local-live-permissions-7b65bd2668.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/trash_test.go",
+        "case": "TestSQLiteTrashHTTP",
+        "receipt": "go/evidence/local-live-permissions-7b65bd2668.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/version_history_test.go",
+        "case": "TestPostgreSQLVersionHistoryHTTP",
+        "receipt": "go/evidence/local-live-permissions-7b65bd2668.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/version_history_test.go",
+        "case": "TestSQLiteVersionHistoryHTTP",
+        "receipt": "go/evidence/local-live-permissions-7b65bd2668.json"
       }
     ]
   },
