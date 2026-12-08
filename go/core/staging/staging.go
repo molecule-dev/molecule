@@ -6,6 +6,8 @@ import (
 	"encoding/json"
 	"regexp"
 	"strings"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "staging"
@@ -37,11 +39,14 @@ type PortRange struct {
 }
 
 type Config struct {
-	Name         string
-	ProjectPath  string
-	PortRange    *PortRange
-	EnvOverrides map[string]string
+	Name         string            `json:"name"`
+	ProjectPath  string            `json:"projectPath"`
+	PortRange    *PortRange        `json:"portRange,omitempty"`
+	EnvOverrides map[string]string `json:"envOverrides,omitempty"`
 }
+
+func (Config) String() string     { return "Staging driver configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type URLs struct {
 	API string `json:"api,omitempty"`
@@ -68,9 +73,9 @@ const (
 )
 
 type LogOptions struct {
-	Service Service
-	Tail    int
-	Follow  bool
+	Service Service `json:"service,omitempty"`
+	Tail    int     `json:"tail,omitempty"`
+	Follow  bool    `json:"follow,omitempty"`
 }
 
 type Logs struct {
@@ -91,6 +96,19 @@ type Driver interface {
 	Health(context.Context, Environment, Config) (Health, error)
 	Logs(context.Context, Environment, Config, LogOptions) (Logs, error)
 	List(context.Context, Config) ([]Environment, error)
+}
+
+func SetProvider(registry *bond.Registry, driver Driver) error {
+	return bond.Bind(registry, Category, driver)
+}
+
+func GetProvider(registry *bond.Registry) (Driver, bool) {
+	return bond.GetSingleton[Driver](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetProvider(registry)
+	return found
 }
 
 var separator = regexp.MustCompile(`[^a-z0-9]+`)

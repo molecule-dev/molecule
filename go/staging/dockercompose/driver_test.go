@@ -167,7 +167,17 @@ func TestLiveDockerComposeConfig(t *testing.T) {
 		}
 		return runDocker(ctx, directory, args, variables)
 	}
-	driver := New(runner, nil)
+	var registry, independent bond.Registry
+	if staging.HasProvider(&registry) {
+		t.Fatal("empty staging registry already contained a driver")
+	}
+	if err := staging.SetProvider(&registry, New(runner, nil)); err != nil || staging.HasProvider(&independent) {
+		t.Fatal("staging driver was not isolated to the application")
+	}
+	driver, found := staging.GetProvider(&registry)
+	if !found {
+		t.Fatal("Go Compose driver was not available through the staging registry")
+	}
 	if prerequisites, err := driver.CheckPrerequisites(t.Context()); err != nil || !prerequisites.Met {
 		t.Fatal("local Docker Compose prerequisites did not pass")
 	}
