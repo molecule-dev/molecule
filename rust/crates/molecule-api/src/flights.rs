@@ -8,6 +8,9 @@ use crate::{bond::Category, timestamp::serialize_iso_millis, travel::TravelError
 
 pub const FLIGHTS: Category<dyn FlightsProvider> = Category::new("flights");
 
+/// Flight operations through one application's flight provider.
+pub type FlightsClient<'a> = crate::travel::FlightProviderClient<'a>;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum CabinClass {
@@ -87,11 +90,17 @@ pub struct SearchFlights {
     pub origin: String,
     pub destination: String,
     pub departure_date: NaiveDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub return_date: Option<NaiveDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub adults: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub infants: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub cabin: Option<CabinClass>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_results: Option<u32>,
 }
 

@@ -1,5 +1,10 @@
 //! Composable travel planning across flights, hotels, cars and activities.
 
+mod clients;
+
+pub(crate) use clients::{FlightProviderClient, HotelProviderClient};
+pub use clients::{TravelClient, TravelClientError};
+
 use std::fmt;
 
 use async_trait::async_trait;
@@ -71,8 +76,11 @@ pub struct GeoLocation {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct TravelerCounts {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub adults: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub children: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub infants: Option<u32>,
 }
 
@@ -155,12 +163,19 @@ pub struct SearchTrip {
     pub origin: String,
     pub destination: String,
     pub departure_date: NaiveDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub return_date: Option<NaiveDate>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub travelers: Option<TravelerCounts>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub include_flights: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub include_hotels: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub include_cars: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub include_activities: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_results_per_category: Option<u32>,
 }
 
@@ -189,7 +204,9 @@ pub struct DateRange {
 #[serde(rename_all = "camelCase")]
 pub struct SearchActivities {
     pub destination: Destination,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dates: Option<DateRange>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_results: Option<u32>,
 }
 
@@ -199,7 +216,9 @@ pub struct SearchCars {
     pub pickup_location: String,
     pub pickup_date: String,
     pub return_date: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub dropoff_location: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub max_results: Option<u32>,
 }
 

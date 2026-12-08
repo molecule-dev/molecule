@@ -11,15 +11,23 @@ use crate::{
 
 pub const HOTELS: Category<dyn HotelsProvider> = Category::new("hotels");
 
+/// Hotel operations through one application's hotel provider.
+pub type HotelsClient<'a> = crate::travel::HotelProviderClient<'a>;
+
 #[derive(Clone, Debug, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HotelSearch {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub city_code: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<GeoLocation>,
     pub check_in_date: NaiveDate,
     pub check_out_date: NaiveDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub adults: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub rooms: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub ratings: Option<Vec<u8>>,
 }
 
@@ -28,6 +36,7 @@ pub struct HotelSearch {
 pub struct HotelOffers {
     pub check_in_date: NaiveDate,
     pub check_out_date: NaiveDate,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub adults: Option<u32>,
 }
 

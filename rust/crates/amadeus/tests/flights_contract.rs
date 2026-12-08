@@ -15,11 +15,11 @@ use axum::{
 };
 use chrono::NaiveDate;
 use molecule_api::{
-    bond::Registry,
-    flights::{CabinClass, FLIGHTS, FlightsProvider, SearchFlights, TravelerType},
+    bond::{Configure, Registry},
+    flights::{CabinClass, FlightsClient, FlightsProvider, SearchFlights, TravelerType},
     http::HttpError,
     secrets::SecretValue,
-    travel::TravelError,
+    travel::{TravelClientError, TravelError},
 };
 use molecule_api_amadeus::{AmadeusConfig, AmadeusFlights, AmadeusGateway};
 use serde_json::{Value, json};
@@ -185,14 +185,36 @@ async fn amadeus_flights_cache_access_token_and_reprice_original_offer() {
     let (base, recorder, server) = fixture().await;
     let gateway = Arc::new(AmadeusGateway::new(config(base, Some("rust-app"))).unwrap());
     let registry = Registry::default();
-    registry.bond(FLIGHTS, Arc::new(AmadeusFlights::with_capacity(gateway, 1)));
-    let flights = registry.require(FLIGHTS).unwrap();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let flights = FlightsClient::new(&registry);
+    assert!(!flights.has_provider());
     assert_eq!(
-        flights.get_offer("rust-unknown").await,
-        Err(TravelError::UnknownOffer)
+        flights
+            .get_offer("rust-unknown")
+            .await
+            .unwrap_err()
+            .to_string(),
+        "Flights provider not configured. Bond one first using bond('flights', provider)."
     );
+    let provider = Arc::new(AmadeusFlights::with_capacity(gateway, 1));
+    flights.set_provider(provider.clone()).unwrap();
+    assert!(flights.set_provider(provider).is_err());
+    assert!(flights.has_provider());
+    assert!(!FlightsClient::new(&Registry::default()).has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(matches!(
+        flights.get_offer("rust-unknown").await,
+        Err(TravelClientError::Provider(TravelError::UnknownOffer))
+    ));
     assert_eq!(recorder.tokens.load(Ordering::Relaxed), 0);
     let options = options();
+    let wire = serde_json::to_value(&options).unwrap();
+    assert_eq!(wire["cabin"], "premium-economy");
+    assert_eq!(wire["infants"], 0);
+    assert!(wire.get("adults").is_none());
     let (one, two) = tokio::join!(
         flights.search_flights(&options),
         flights.search_flights(&options)
@@ -204,10 +226,10 @@ async fn amadeus_flights_cache_access_token_and_reprice_original_offer() {
     assert_eq!(offers[1].segments[0].aircraft.as_deref(), Some("32N"));
     assert_eq!(offers[1].segments[0].arrival.terminal, None);
     assert_eq!(offers[1].price, 122.50);
-    assert_eq!(
+    assert!(matches!(
         flights.price_offer("rust-old").await,
-        Err(TravelError::UnknownOffer)
-    );
+        Err(TravelClientError::Provider(TravelError::UnknownOffer))
+    ));
     let detail = flights.get_offer("rust-current").await.unwrap();
     assert_eq!(detail.offer.price, 129.50);
     let travelers = detail.traveler_pricings.as_ref().unwrap();
@@ -217,6 +239,10 @@ async fn amadeus_flights_cache_access_token_and_reprice_original_offer() {
     let priced = flights.price_offer("rust-current").await.unwrap();
     assert_eq!(priced.price, 129.50);
     assert_eq!(priced.offer_id, "rust-current");
+    let wire = serde_json::to_value(&priced).unwrap();
+    let priced_at = wire["pricedAt"].as_str().unwrap();
+    assert!(priced_at.ends_with('Z'));
+    assert_eq!(priced_at.len(), 24);
     assert_eq!(recorder.tokens.load(Ordering::Relaxed), 1);
     assert_eq!(recorder.pricing.load(Ordering::Relaxed), 2);
     server.abort();

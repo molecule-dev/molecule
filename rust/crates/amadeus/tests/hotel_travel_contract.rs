@@ -16,11 +16,11 @@ use axum::{
 use chrono::NaiveDate;
 use molecule_api::{
     bond::Registry,
-    hotels::{Guest, HOTELS, HotelOffers, HotelSearch},
+    hotels::{Guest, HotelOffers, HotelSearch, HotelsClient},
     secrets::SecretValue,
     travel::{
-        Destination, GeoLocation, SearchActivities, SearchCars, SearchTrip, TRAVEL, TravelError,
-        TravelerCounts,
+        Destination, GeoLocation, SearchActivities, SearchCars, SearchTrip, TravelClient,
+        TravelClientError, TravelError, TravelerCounts,
     },
 };
 use molecule_api_amadeus::{AmadeusConfig, AmadeusGateway, AmadeusHotels, AmadeusTravel};
@@ -228,8 +228,17 @@ fn dates() -> HotelOffers {
 async fn amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory() {
     let (gateway, state, server) = fixture().await;
     let registry = Registry::default();
-    registry.bond(HOTELS, Arc::new(AmadeusHotels::new(gateway)));
-    let hotels = registry.require(HOTELS).unwrap();
+    let hotels = HotelsClient::new(&registry);
+    assert!(!hotels.has_provider());
+    assert_eq!(
+        hotels.provider().err().unwrap().to_string(),
+        "Hotels provider not configured. Bond one first using bond('hotels', provider)."
+    );
+    hotels
+        .set_provider(Arc::new(AmadeusHotels::new(gateway)))
+        .unwrap();
+    assert!(hotels.has_provider());
+    assert!(registry.validate_bonds().is_ok());
     let date = dates();
     let search = HotelSearch {
         city_code: Some("FRA".to_owned()),
@@ -240,6 +249,10 @@ async fn amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory() {
         rooms: Some(3),
         ratings: None,
     };
+    let wire = serde_json::to_value(&search).unwrap();
+    assert_eq!(wire["cityCode"], "FRA");
+    assert!(wire.get("location").is_none());
+    assert!(wire.get("ratings").is_none());
     let rows = hotels.search_hotels(&search).await.unwrap();
     assert_eq!(rows.len(), 21);
     assert_eq!(rows[0].rating, Some(4.0));
@@ -282,7 +295,7 @@ async fn amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory() {
     assert_eq!(geo[0].name, "rust-geo");
     assert!(geo[0].rating.is_none());
     assert!(geo[0].address.is_none());
-    assert_eq!(
+    assert!(matches!(
         hotels
             .book_hotel(
                 "rust-offer",
@@ -295,8 +308,10 @@ async fn amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory() {
             )
             .await
             .err(),
-        Some(TravelError::BookingNotSupported)
-    );
+        Some(TravelClientError::Provider(
+            TravelError::BookingNotSupported
+        ))
+    ));
     assert_eq!(state.auth.load(Ordering::Relaxed), 1);
     server.abort();
 }
@@ -305,8 +320,17 @@ async fn amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory() {
 async fn amadeus_combines_requested_trip_categories_and_limits_activity_results() {
     let (gateway, state, server) = fixture().await;
     let registry = Registry::default();
-    registry.bond(TRAVEL, Arc::new(AmadeusTravel::new(gateway)));
-    let travel = registry.require(TRAVEL).unwrap();
+    let travel = TravelClient::new(&registry);
+    assert!(!travel.has_provider());
+    assert_eq!(
+        travel.provider().err().unwrap().to_string(),
+        "Travel provider not configured. Bond one first using bond('travel', provider)."
+    );
+    travel
+        .set_provider(Arc::new(AmadeusTravel::new(gateway)))
+        .unwrap();
+    assert!(travel.has_provider());
+    assert!(registry.validate_bonds().is_ok());
     let date = dates();
     let search = SearchTrip {
         origin: "TLL".to_owned(),
@@ -323,7 +347,11 @@ async fn amadeus_combines_requested_trip_categories_and_limits_activity_results(
         include_activities: Some(true),
         max_results_per_category: Some(2),
     };
-    let combined = travel.search_trip(&search).await.unwrap();
+    let wire = serde_json::to_value(&search).unwrap();
+    assert_eq!(wire["travelers"], json!({"adults":2}));
+    assert_eq!(wire["includeActivities"], true);
+    assert!(wire.get("includeFlights").is_none());
+    let combined = travel.search_trip_options(&search).await.unwrap();
     assert_eq!(combined.flights[0].price.total, 128.00);
     assert!(
         !serde_json::to_value(&combined.flights[0].segments[0])
@@ -338,7 +366,7 @@ async fn amadeus_combines_requested_trip_categories_and_limits_activity_results(
     assert_eq!(combined.activities.len(), 2);
     assert!(combined.cars.is_empty());
     let empty = travel
-        .search_trip(&SearchTrip {
+        .search_trip_options(&SearchTrip {
             include_flights: Some(false),
             include_activities: None,
             return_date: None,
