@@ -61,6 +61,47 @@ impl fmt::Display for SecretError {
 
 impl std::error::Error for SecretError {}
 
+/// Actionable provider configuration failure containing only public configuration metadata.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ConfigNotConfigured {
+    key: &'static str,
+    capability: Option<&'static str>,
+}
+
+impl ConfigNotConfigured {
+    pub const fn new(key: &'static str, capability: Option<&'static str>) -> Self {
+        Self { key, capability }
+    }
+
+    pub fn describe(self, definitions: &Definitions) -> String {
+        let mut message = self.to_string();
+        if let Some(definition) = definitions.get(self.key) {
+            if !definition.description.is_empty() {
+                message.push(' ');
+                message.push_str(&definition.description);
+            }
+            if let Some(url) = definition.help_url.filter(|url| !url.is_empty()) {
+                message.push_str(" Get it at ");
+                message.push_str(&url);
+                message.push_str(" and add it to api/.env.");
+            }
+        }
+        message
+    }
+}
+
+impl fmt::Display for ConfigNotConfigured {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(formatter, "{} is not set", self.key)?;
+        if let Some(capability) = self.capability.filter(|name| !name.is_empty()) {
+            write!(formatter, " — {capability} is disabled")?;
+        }
+        formatter.write_str(".")
+    }
+}
+
+impl std::error::Error for ConfigNotConfigured {}
+
 pub type SecretValues = BTreeMap<String, Option<SecretValue>>;
 
 #[async_trait]

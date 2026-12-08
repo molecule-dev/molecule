@@ -190,7 +190,14 @@ pub enum PaymentError {
     InvalidSignature,
     ExpiredSignature,
     InvalidEvent,
+    NotConfigured(crate::secrets::ConfigNotConfigured),
     Transport(HttpError),
+}
+
+impl From<crate::secrets::ConfigNotConfigured> for PaymentError {
+    fn from(error: crate::secrets::ConfigNotConfigured) -> Self {
+        Self::NotConfigured(error)
+    }
 }
 
 impl From<HttpError> for PaymentError {
@@ -217,6 +224,7 @@ impl fmt::Display for PaymentError {
                 formatter.write_str("payment webhook signature is outside the allowed window")
             }
             Self::InvalidEvent => formatter.write_str("invalid payment webhook event"),
+            Self::NotConfigured(error) => fmt::Display::fmt(error, formatter),
             Self::Transport(error) => fmt::Display::fmt(error, formatter),
         }
     }

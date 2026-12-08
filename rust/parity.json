@@ -9777,6 +9777,11 @@
           "mode": "local-live",
           "path": "rust/crates/payment-resource/tests/verification_contract.rs",
           "receipt": "rust/evidence/docker-postgres-payment-live.json"
+        },
+        {
+          "case": "billing_authentication_can_use_trusted_application_identity_and_public_secret_metadata",
+          "mode": "contract",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs"
         }
       ],
       "implementation": [
@@ -13830,6 +13835,11 @@
           "case": "doppler_caches_reads_and_invalidates_on_scoped_fixture_writes_without_leaking_values",
           "mode": "contract",
           "path": "rust/crates/secrets-doppler/tests/doppler_contract.rs"
+        },
+        {
+          "case": "billing_authentication_can_use_trusted_application_identity_and_public_secret_metadata",
+          "mode": "contract",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs"
         }
       ],
       "implementation": [

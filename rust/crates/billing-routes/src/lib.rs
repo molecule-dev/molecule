@@ -17,7 +17,8 @@ use molecule_api::bond::Registry;
 use molecule_api::data_store::{DataStore, Identifier};
 use molecule_api::database::{Cell, DATABASE, Parameter};
 use molecule_api::payments::{
-    AppOrigin, Capabilities, PAYMENTS, PLANS, PaymentProvider, Plan, PlanPeriod, SubscriptionChange,
+    AppOrigin, Capabilities, PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, PlanPeriod,
+    SubscriptionChange,
 };
 use molecule_api::secrets::{Definition, Definitions};
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
@@ -90,9 +91,21 @@ impl<Limits> Options<Limits> {
 struct Billing<Limits> {
     options: Options<Limits>,
     bonds: Arc<Registry>,
+    secrets: Definitions,
 }
 
 impl<Limits> Billing<Limits> {
+    fn payment_failure(&self, error: PaymentError, fallback: impl FnOnce() -> Failure) -> Failure {
+        match error {
+            PaymentError::NotConfigured(config) => Failure::new(
+                StatusCode::SERVICE_UNAVAILABLE,
+                "config.notConfigured",
+                config.describe(&self.secrets),
+            ),
+            _ => fallback(),
+        }
+    }
+
     fn provider(&self) -> Option<Arc<dyn PaymentProvider>> {
         self.named_provider().map(|(_, provider)| provider)
     }
@@ -207,7 +220,13 @@ fn build_router<Limits>(auth: BillingAuth, bonds: Arc<Registry>, options: Option
 where
     Limits: Clone + Default + Serialize + Send + Sync + 'static,
 {
-    let billing = Billing { options, bonds };
+    let secrets = Definitions::default();
+    register_secrets(&secrets);
+    let billing = Billing {
+        options,
+        bonds,
+        secrets,
+    };
     billing.register_tiers();
     Router::new()
         .route("/checkout", post(checkout::<Limits>))
@@ -279,6 +298,13 @@ async fn checkout<Limits: Send + Sync>(
         .billing()
         .checkout
         .ok_or_else(Failure::provider_unavailable)?;
+    let fail = || {
+        Failure::new(
+            StatusCode::BAD_GATEWAY,
+            "billing.checkoutFailed",
+            "Could not start checkout. Try again later.",
+        )
+    };
     match checkout.checkout(user, price).await {
         Ok(SubscriptionChange::Checkout { url }) if !url.is_empty() => {
             Ok(Json(json!({"checkoutUrl": url})))
@@ -289,11 +315,8 @@ async fn checkout<Limits: Send + Sync>(
         Ok(SubscriptionChange::Updated { subscription: None }) => {
             Ok(Json(json!({"updated": true})))
         }
-        _ => Err(Failure::new(
-            StatusCode::BAD_GATEWAY,
-            "billing.checkoutFailed",
-            "Could not start checkout. Try again later.",
-        )),
+        Ok(_) => Err(fail()),
+        Err(error) => Err(billing.payment_failure(error, fail)),
     }
 }
 
@@ -310,18 +333,18 @@ async fn cancel<Limits: Send + Sync>(
         .ok_or_else(Failure::provider_unavailable)?;
     match cancel.cancel(user).await {
         Ok(true) => Ok(Json(json!({"canceled": true}))),
-        other => {
-            let status = if other.is_ok() {
-                StatusCode::BAD_REQUEST
-            } else {
-                StatusCode::BAD_GATEWAY
-            };
-            Err(Failure::new(
-                status,
+        Ok(false) => Err(Failure::new(
+            StatusCode::BAD_REQUEST,
+            "billing.cancelFailed",
+            "No active subscription to cancel.",
+        )),
+        Err(error) => Err(billing.payment_failure(error, || {
+            Failure::new(
+                StatusCode::BAD_GATEWAY,
                 "billing.cancelFailed",
                 "No active subscription to cancel.",
-            ))
-        }
+            )
+        })),
     }
 }
 
@@ -360,7 +383,7 @@ async fn portal<Limits: Send + Sync>(
     let session = portal
         .portal(user, &return_url)
         .await
-        .map_err(|_| fail())?
+        .map_err(|error| billing.payment_failure(error, fail))?
         .filter(|session| !session.url.is_empty())
         .ok_or_else(fail)?;
     Ok(Json(json!({"url": session.url})))

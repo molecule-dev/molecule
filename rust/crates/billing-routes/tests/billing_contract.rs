@@ -1,4 +1,7 @@
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex,
+    atomic::{AtomicBool, Ordering},
+};
 
 use async_trait::async_trait;
 use axum::body::{Body, to_bytes};
@@ -10,7 +13,7 @@ use molecule_api::payments::{
     AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal, PAYMENTS,
     PLANS, PaymentError, PaymentProvider, PlanService, PortalSession, SubscriptionChange,
 };
-use molecule_api::secrets::Definitions;
+use molecule_api::secrets::{ConfigNotConfigured, Definitions};
 use molecule_api_auth::{Auth, AuthConfig, AuthenticationError};
 use molecule_api_billing_routes::{
     Options, TierError, Tiers, UserResolver, register_secrets, router, router_with_user_resolver,
@@ -24,6 +27,16 @@ use uuid::Uuid;
 #[derive(Default)]
 struct Provider {
     calls: Mutex<Vec<(Uuid, String)>>,
+    missing_configuration: AtomicBool,
+}
+
+impl Provider {
+    fn ensure_configured(&self) -> Result<(), PaymentError> {
+        if self.missing_configuration.load(Ordering::Relaxed) {
+            return Err(ConfigNotConfigured::new("STRIPE_SECRET_KEY", Some("billing")).into());
+        }
+        Ok(())
+    }
 }
 
 #[async_trait]
@@ -33,6 +46,7 @@ impl BillingCheckout for Provider {
         user: Uuid,
         product: &str,
     ) -> Result<SubscriptionChange, PaymentError> {
+        self.ensure_configured()?;
         self.calls.lock().unwrap().push((user, product.to_owned()));
         Ok(SubscriptionChange::Checkout {
             url: "https://checkout.example/rust-checkout".to_owned(),
@@ -43,6 +57,7 @@ impl BillingCheckout for Provider {
 #[async_trait]
 impl BillingCancellation for Provider {
     async fn cancel(&self, user: Uuid) -> Result<bool, PaymentError> {
+        self.ensure_configured()?;
         self.calls
             .lock()
             .unwrap()
@@ -58,6 +73,7 @@ impl BillingPortal for Provider {
         user: Uuid,
         return_url: &str,
     ) -> Result<Option<PortalSession>, PaymentError> {
+        self.ensure_configured()?;
         self.calls
             .lock()
             .unwrap()
@@ -210,6 +226,26 @@ async fn billing_authentication_can_use_trusted_application_identity_and_public_
         *provider.calls.lock().unwrap(),
         [(id, "price_rust_pro".to_owned())]
     );
+
+    provider
+        .missing_configuration
+        .store(true, Ordering::Relaxed);
+    for (path, payload) in [
+        ("/checkout", json!({"priceId":"price_rust_pro"})),
+        ("/cancel", Value::Null),
+        ("/portal", json!({"returnPath":"/rust-billing"})),
+    ] {
+        let (status, refusal) = request(&trusted, "POST", path, None, payload).await;
+        assert_eq!(status, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(
+            refusal,
+            json!({
+                "code":"config.notConfigured",
+                "message":"STRIPE_SECRET_KEY is not set — billing is disabled. Stripe secret key — Stripe Dashboard → Developers → API keys; use the sk_test_ key in test mode, sk_live_ in production. Get it at https://dashboard.stripe.com/apikeys and add it to api/.env."
+            })
+        );
+    }
+    assert_eq!(provider.calls.lock().unwrap().len(), 1);
 }
 
 #[tokio::test]
