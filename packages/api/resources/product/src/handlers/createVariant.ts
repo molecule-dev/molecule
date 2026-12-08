@@ -5,6 +5,7 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { isProductAdmin } from '../authorizers/index.js'
 import type { CreateVariantInput, Product, ProductVariant } from '../types.js'
+import { normalizePrice } from './price.js'
 
 /**
  * Creates a variant for a given product.
@@ -69,7 +70,7 @@ export async function createVariant(req: MoleculeRequest, res: MoleculeResponse)
     })
 
     logger.debug('Product variant created', { productId, variantId: result.data?.id })
-    res.status(201).json(result.data)
+    res.status(201).json(normalizePrice(result.data))
   } catch (error) {
     logger.error('Failed to create product variant', { productId, error })
     res.status(500).json({

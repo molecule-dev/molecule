@@ -470,3 +470,69 @@ def test_grade_admin_and_student_scoping_averages_and_transcript(resource_databa
         assert client.delete(detail, headers=student).status_code == 403
         assert client.delete(detail, headers=admin).status_code == 204
         assert client.get(detail, headers=student).status_code == 404
+
+
+async def test_grade_routes_match_original_express(compare_mounted_resource):
+    ids = _identifiers("enrollmentId", "assignmentId", "courseId")
+    scale = {
+        "name": "Fixture",
+        "rungs": [
+            {"letter": "Pass", "minPercent": 70, "gpaPoints": 3},
+            {"letter": "Honors", "minPercent": 95, "gpaPoints": 4},
+        ],
+    }
+    new_grade = {
+        **ids,
+        "userId": ":owner",
+        "scorePoints": 100,
+        "maxPoints": 100,
+        "scale": scale,
+        "comment": "Nice work",
+    }
+    grades = "/grades"
+    grade = grades + "/:id"
+    grades_for_student = grades + "?userId=:owner"
+    enrollment = f"/enrollments/{ids['enrollmentId']}/grade-average"
+    transcript = "/users/:owner/transcript"
+    gpa = "/users/:owner/gpa"
+    await compare_mounted_resource(
+        "grade",
+        None,
+        "grades.sql",
+        GRADE,
+        [
+            ["GET", grades, "none", None],
+            ["POST", grades, "owner", new_grade],
+            ["POST", grades, "moderator", {**new_grade, "maxPoints": 0}],
+            ["POST", grades, "moderator", new_grade, "id"],
+            ["GET", grade, "observer", None],
+            ["GET", grade, "owner", None],
+            ["PATCH", grade, "owner", {"scorePoints": 93}],
+            [
+                "PATCH",
+                grade,
+                "moderator",
+                {"scorePoints": 99, "scale": scale, "comment": None},
+            ],
+            [
+                "POST",
+                grades,
+                "moderator",
+                {**new_grade, **_identifiers("assignmentId"), "scorePoints": 85},
+                "other",
+            ],
+            ["GET", grades_for_student, "moderator", None],
+            ["GET", enrollment, "observer", None],
+            ["GET", enrollment, "owner", None],
+            ["GET", gpa, "owner", None],
+            ["GET", transcript, "observer", None],
+            ["GET", transcript, "moderator", None],
+            ["GET", transcript + "?scale=raw", "owner", None],
+            ["DELETE", grade, "owner", None],
+            ["DELETE", grade, "moderator", None],
+            ["GET", grade, "owner", None],
+        ],
+        same_database_engine=True,
+        path_prefix="",
+        administration_permission="grade:manage",
+    )

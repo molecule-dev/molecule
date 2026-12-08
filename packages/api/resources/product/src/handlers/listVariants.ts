@@ -4,6 +4,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import type { Product, ProductVariant } from '../types.js'
+import { normalizePrice } from './price.js'
 
 /**
  * Lists all variants for a given product.
@@ -28,7 +29,7 @@ export async function listVariants(req: MoleculeRequest, res: MoleculeResponse):
       orderBy: [{ field: 'createdAt', direction: 'asc' }],
     })
 
-    res.json(variants)
+    res.json(variants.map(normalizePrice))
   } catch (error) {
     logger.error('Failed to list product variants', { productId, error })
     res.status(500).json({

@@ -4,7 +4,6 @@ import asyncio
 import secrets
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.custom_permissions import CustomPermissions
@@ -162,3 +161,45 @@ def test_product_routes_signed_admin_and_permissions_public_reads_and_soft_delet
         )
         assert client.get(path, params={"status": "active"}).json()["data"] == []
         assert client.delete(item, headers=admin).status_code == 404
+
+
+async def test_product_routes_match_original_express(compare_mounted_resource):
+    product = {"name": " Café Mug ", "price": 1299, "sku": "MUG-1", "inventory": 4}
+    variant = {"name": " Blue ", "sku": "MUG-1-B", "price": 2**53 - 1}
+    await compare_mounted_resource(
+        "product",
+        None,
+        "products.sql",
+        PRODUCT,
+        [
+            ["GET", "", "none", None],
+            ["POST", "", "none", product],
+            ["POST", "", "observer", {**product, "isAdmin": True}],
+            ["POST", "", "moderator", {"price": 0}],
+            ["POST", "", "moderator", {**product, "price": -1}],
+            ["POST", "", "moderator", {"name": "🎧", "price": 0}],
+            ["POST", "", "moderator", product],
+            ["GET", "/:id", "none", None],
+            ["GET", "?status=draft&perPage=1", "none", None],
+            ["GET", "?status=active", "none", None],
+            ["PATCH", "/:id", "observer", {"price": 1}],
+            ["POST", "/:id/variants", "observer", variant],
+            ["DELETE", "/:id", "observer", None],
+            [
+                "PATCH",
+                "/:id",
+                "moderator",
+                {"name": "Renamed Mug", "inventory": None, "status": "active"},
+            ],
+            ["POST", "/:id/variants", "moderator", variant, "variant"],
+            ["GET", "/:id/variants", "none", None],
+            ["DELETE", "/:id", "moderator", None],
+            ["GET", "/:id", "none", None],
+            ["GET", "/:id/variants", "none", None],
+            ["POST", "/:id/variants", "moderator", variant, "missing"],
+            ["GET", "?status=active", "none", None],
+            ["DELETE", "/:id", "moderator", None],
+        ],
+        same_database_engine=True,
+        administration_permission="product:manage",
+    )

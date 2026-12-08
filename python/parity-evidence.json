@@ -3139,7 +3139,7 @@
     ]
   },
   "@molecule/api-resource-product": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/server.py",
       "python/src/molecule_api/resources/products.py",
@@ -3154,6 +3154,11 @@
       {
         "path": "python/tests/test_products.py",
         "case": "concurrent slug allocation within the original column width, validation, and denial of anonymous or non-admin writes",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_products.py",
+        "case": "Twenty-two requests against original Express per database verify admin write gating, valid and invalid catalog inputs, variant prices including a safe-integer boundary, reads, and soft deletion.",
         "mode": "contract"
       }
     ]
@@ -3376,6 +3381,11 @@
       {
         "path": "python/tests/test_course_grades.py",
         "case": "parallel grade submissions maintain unique assignments and enrollment ownership",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_course_grades.py",
+        "case": "Nineteen requests against original Express per database cover signed grade administration, scoped reads, custom scales, weighted averages, raw transcripts, GPA, and deletion.",
         "mode": "contract"
       }
     ]
@@ -6365,11 +6375,12 @@
     "checks": [{"path": "python/tests/test_web_content.py", "case": "app-scoped registry, fetch and extract method delegation, source and options validation, and URL, hyperlink, and format data contracts", "mode": "contract"}]
   },
   "@molecule/api-web-content-readability": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/readability_web_content.py", "python/src/molecule_api/bonds/public_network.py", "python/pyproject.toml"],
     "checks": [
       {"path": "python/tests/test_web_content.py", "case": "local inert Readability extraction, Markdown table and emphasis output, plain text, descriptions, deduplicated links, fallback text, and output caps", "mode": "contract"},
-      {"path": "python/tests/test_web_content.py", "case": "bounded HTML fetch via local receiver, relative links resolved after redirects, source and response size, metadata, and public-only default dial", "mode": "stub-server"}
+      {"path": "python/tests/test_web_content.py", "case": "bounded HTML fetch via local receiver, relative links resolved after redirects, source and response size, metadata, and public-only default dial", "mode": "stub-server"},
+      {"path": "python/tests/test_web_content.py", "case": "Original Mozilla Readability and Turndown agree on Markdown, plaintext, links, metadata, fenced code, title handling, app-shell fallback, and real redirected and gzip-compressed HTTP responses.", "mode": "contract"}
     ]
   },
   "@molecule/api-web-content-molecule": {

@@ -2979,6 +2979,7 @@
           "crypto"
         ],
         "globals": [
+          "Buffer",
           "process"
         ],
         "moleculeImports": [

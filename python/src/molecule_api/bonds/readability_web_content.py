@@ -1,6 +1,8 @@
 """Extract readable articles and Markdown from inert, bounded HTML documents."""
 
 import asyncio
+import re
+import zlib
 from urllib.parse import urljoin
 
 import httpcore
@@ -28,6 +30,8 @@ from molecule_api.web_content import (
 MAX_FETCH_BYTES = 3 * 1024 * 1024
 MAX_REDIRECTS = 20
 _REDIRECTS = {301, 302, 303, 307, 308}
+_HTML_WHITESPACE = re.compile(r"[ \t\r\n\f]+")
+_TITLE_TOKEN = re.compile(r"[A-Za-z0-9_]+")
 
 
 def _text(value: str) -> str:
@@ -62,6 +66,15 @@ def _links(document: BeautifulSoup, base: str) -> list[WebContentLink]:
 def _clean(document: BeautifulSoup) -> None:
     for tag in document.select("script, style, template, iframe, object, embed"):
         tag.decompose()
+
+
+def _duplicates_title(heading: str, title: str) -> bool:
+    heading_words = _TITLE_TOKEN.findall(heading.lower())
+    title_words = set(_TITLE_TOKEN.findall(title.lower()))
+    if not heading_words or not title_words:
+        return heading == title
+    uncommon = " ".join(word for word in heading_words if word not in title_words)
+    return 4 * len(uncommon) < len(" ".join(heading_words))
 
 
 def extract_readable(
@@ -101,14 +114,22 @@ def extract_readable(
         except Unparseable:
             article = BeautifulSoup("", "html.parser")
     _clean(article)
-    heading = article.find("h1")
+    heading = article.find(["h1", "h2"] if title else "h1")
     if heading is not None:
-        title = title or _text(heading.get_text())
-        if _text(heading.get_text()) == _text(title):
+        heading_text = _text(heading.get_text())
+        title = title or heading_text
+        if _duplicates_title(heading_text, title):
             heading.decompose()
     for node in article.select("a[href], img[src]"):
         field = "href" if node.name == "a" else "src"
-        target = _safe_link(node.get(field), base_url)
+        raw = node.get(field)
+        if (
+            field == "href"
+            and isinstance(raw, str)
+            and raw.strip().lower().startswith(("mailto:", "tel:"))
+        ):
+            continue
+        target = _safe_link(raw, base_url)
         if target is None:
             del node[field]
         else:
@@ -116,6 +137,11 @@ def extract_readable(
 
     article_text = _text(article.get_text())
     if article_text and format == "markdown":
+        for node in article.find_all(string=True):
+            if node.find_parent(["pre", "code", "textarea"]) is None:
+                normalized = _HTML_WHITESPACE.sub(" ", node)
+                if normalized != node:
+                    node.replace_with(normalized)
         content = (
             MarkdownConverter(heading_style="ATX", table_infer_header=True)
             .convert_soup(article)
@@ -169,7 +195,7 @@ class ReadabilityWebContent:
         self._headers = {
             "User-Agent": user_agent,
             "Accept": "text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1",
-            "Accept-Encoding": "identity",
+            "Accept-Encoding": "gzip, deflate",
         }
         self._pool = httpcore.AsyncConnectionPool(
             max_keepalive_connections=0,
@@ -196,20 +222,33 @@ class ReadabilityWebContent:
                                 )
                             current = validate_content_url(str(current.join(location)))
                             continue
-                        if (
-                            headers.get("content-encoding", "identity").lower()
-                            != "identity"
-                        ):
+                        encoding = headers.get("content-encoding", "identity").lower()
+                        if encoding in {"gzip", "x-gzip"}:
+                            decoder = zlib.decompressobj(16 + zlib.MAX_WBITS)
+                        elif encoding == "deflate":
+                            decoder = zlib.decompressobj()
+                        elif encoding == "identity":
+                            decoder = None
+                        else:
                             raise ValueError(
                                 "The page returned an unsupported content encoding."
                             )
                         body = bytearray()
                         async for chunk in response.aiter_stream():
-                            if len(body) + len(chunk) > self._maximum:
+                            remaining = self._maximum - len(body)
+                            if decoder is not None:
+                                chunk = decoder.decompress(chunk, remaining + 1)
+                            if len(chunk) > remaining:
                                 raise WebContentTooLarge(
                                     f"The page exceeded the {self._maximum} byte limit."
                                 )
                             body.extend(chunk)
+                        if decoder is not None and (
+                            not decoder.eof or decoder.unused_data
+                        ):
+                            raise ValueError(
+                                "The page returned invalid compressed content."
+                            )
                         return (
                             bytes(body),
                             str(current),
@@ -220,6 +259,8 @@ class ReadabilityWebContent:
             raise TimeoutError("The web content request timed out.") from None
         except PublicAddressError:
             raise ValueError("The page did not resolve to a public address.") from None
+        except zlib.error:
+            raise ValueError("The page returned invalid compressed content.") from None
         except (httpcore.NetworkError, httpcore.ProtocolError, OSError) as error:
             raise OSError(
                 f"The web content request failed ({type(error).__name__})."

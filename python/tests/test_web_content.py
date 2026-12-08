@@ -1,5 +1,6 @@
 """Check readable HTML output and both providers against local HTTP receivers."""
 
+import gzip
 import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -70,6 +71,61 @@ def test_readability_extraction_metadata_links_markup_and_limits():
     assert capped["truncated"] and len(capped["content"]) == 50
 
 
+async def test_readability_matches_original_markup_and_loopback(
+    run_original_provider, content_receiver
+):
+    fixture = os.getenv("MOLECULE_TEST_READABILITY_JS_DIR")
+    if not fixture:
+        pytest.skip("Pinned jsdom, Readability, and Turndown fixtures are required")
+    base, _, _requests = content_receiver
+    origin = "https://blog.example.test/posts/1"
+    code = (
+        "<!doctype html><html><head><title>Example | Site</title></head>"
+        "<body><main><section><h1>Example</h1><p>First paragraph.</p>"
+        "<pre><code>n = 1</code></pre><p>Last paragraph.</p></section></main>"
+        "</body></html>"
+    )
+    cases = [
+        [
+            {"html": ARTICLE, "baseUrl": origin},
+            {"format": "text", "includeLinks": True},
+        ],
+        [
+            {"html": ARTICLE, "baseUrl": origin},
+            {"format": "markdown", "includeLinks": True},
+        ],
+        [{"html": "<html><body><noscript>enable JS</noscript></body></html>"}, {}],
+        [{"html": code, "baseUrl": origin}, {"includeLinks": True}],
+    ]
+    expected = await run_original_provider(
+        "bonds/web-content/readability",
+        """
+        const reader = provider.createProvider({allowPrivateNetworks:true});
+        const result = [];
+        for (const [source, options] of data.cases) {
+          result.push(await reader.extract(source, options));
+        }
+        result.push(await reader.fetch({url:data.url}, {includeLinks:true}));
+        result.push(await reader.fetch({url:data.gzip}, {includeLinks:true}));
+        process.stdout.write(JSON.stringify(result));
+        """,
+        {"url": base + "/original", "gzip": base + "/gzip", "cases": cases},
+        fixtures=(fixture,),
+    )
+    reader = ReadabilityWebContent(allow_private_targets=True)
+    try:
+        actual = [await reader.extract(source, options) for source, options in cases]
+        actual.append(
+            await reader.fetch({"url": base + "/original"}, {"includeLinks": True})
+        )
+        actual.append(
+            await reader.fetch({"url": base + "/gzip"}, {"includeLinks": True})
+        )
+    finally:
+        await reader.close()
+    assert actual == expected
+
+
 @pytest.fixture
 def content_receiver():
     key = uuid4().hex
@@ -92,6 +148,19 @@ def content_receiver():
                 self.respond(302, b"", {"Location": "/posts/final"})
             elif self.path == "/large":
                 self.respond(200, b"x" * 1025, {})
+            elif self.path == "/gzip":
+                self.respond(
+                    200,
+                    gzip.compress(ARTICLE.encode()),
+                    {
+                        "Content-Encoding": "gzip",
+                        "Content-Type": "text/html; charset=utf-8",
+                    },
+                )
+            elif self.path == "/large-gzip":
+                self.respond(
+                    200, gzip.compress(b"x" * 1025), {"Content-Encoding": "gzip"}
+                )
             else:
                 self.respond(
                     200, ARTICLE.encode(), {"Content-Type": "text/html; charset=utf-8"}
@@ -161,6 +230,8 @@ async def test_readability_local_url_and_app_registry(content_receiver):
         assert out["bytes"] == len(ARTICLE.encode())
         with pytest.raises(WebContentTooLarge, match="1024 byte"):
             await contents.fetch_content({"url": origin + "/large"})
+        with pytest.raises(WebContentTooLarge, match="1024 byte"):
+            await contents.fetch_content({"url": origin + "/large-gzip"})
         with pytest.raises(ValueError, match="browser engine"):
             await contents.fetch_content({"url": origin}, {"mode": "browser"})
         with pytest.raises(ValueError, match="exactly one"):
@@ -172,9 +243,10 @@ async def test_readability_local_url_and_app_registry(content_receiver):
         )
         assert extracted["url"] == origin and "finalUrl" not in extracted
         assert requests == [
-            ("/original", "identity"),
-            ("/posts/final", "identity"),
-            ("/large", "identity"),
+            ("/original", "gzip, deflate"),
+            ("/posts/final", "gzip, deflate"),
+            ("/large", "gzip, deflate"),
+            ("/large-gzip", "gzip, deflate"),
         ]
     finally:
         await guarded.close()

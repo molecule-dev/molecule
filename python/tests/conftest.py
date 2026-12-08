@@ -226,6 +226,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         moderation_bond=None,
         same_database_engine=False,
         path_prefix=None,
+        administration_permission=None,
     ):
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
@@ -239,12 +240,16 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
               owner: '11111111-2222-4555-8222-111111111111',
               observer: '22222222-3333-4555-8222-222222222222',
             };
-            if (data.moderation) personas.moderator = '33333333-4444-4555-8222-333333333333';
+            if (data.moderation || data.permission) personas.moderator = '33333333-4444-4555-8222-333333333333';
             const app = express();
             app.use(express.json());
             app.use((req, res, next) => {
-              const userId = personas[req.get('x-fixture-persona')];
+              const persona = req.get('x-fixture-persona');
+              const userId = personas[persona];
               if (userId) res.locals.session = {userId};
+              if (persona === 'moderator' && data.permission) {
+                res.locals.session.permissions = [data.permission];
+              }
               next();
             });
             if (data.router) {
@@ -253,6 +258,17 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             } else {
               for (const route of provider.routes) {
                 const middlewares = (route.middlewares ?? []).map(name => {
+                  if (data.permission && provider.requestHandlerMap[name] && name !== 'authenticate') {
+                    return (req, res, next) => provider.requestHandlerMap[name](req, res, error => {
+                      if (!error) return next();
+                      const authenticated = Boolean(res.locals.session);
+                      res.status(authenticated ? 403 : 401).json({
+                        error:String(error),
+                        errorKey:authenticated ? data.permission.split(':')[0] + '.error.forbidden'
+                          : 'resource.error.unauthorized',
+                      });
+                    });
+                  }
                   if (name !== 'authenticate') throw new Error('Unknown fixture middleware ' + name);
                   return (_req, res, next) => {
                     if (res.locals.session) next();
@@ -304,6 +320,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 "prefix": prefix,
                 "router": router,
                 "moderation": moderation_bond is not None,
+                "permission": administration_permission,
             },
             same_database_engine=same_database_engine,
         )
@@ -328,7 +345,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             actors = {"none": {}}
             for persona in (
                 ("owner", "observer", "moderator")
-                if moderation_bond
+                if moderation_bond or administration_permission
                 else ("owner", "observer")
             ):
                 signup = await client.post(
@@ -341,7 +358,14 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 assert signup.status_code == 201
                 account = signup.json()
                 identifiers[persona] = account["props"]["id"]
-                actors[persona] = {"Authorization": "Bearer " + account["accessToken"]}
+                token = account["accessToken"]
+                if persona == "moderator" and administration_permission:
+                    jwt = bonds.require("jwt", as_type=JwtSessionTokens)
+                    claims = jwt.verify(token)
+                    token = jwt.sign(
+                        {**claims, "permissions": [administration_permission]}, 300
+                    )
+                actors[persona] = {"Authorization": "Bearer " + token}
                 if persona == "moderator":
                     moderators.add(identifiers[persona])
             client.cookies.clear()
@@ -405,6 +429,7 @@ def _normalize_resource_fixture(value, identifiers):
                 "userId",
                 "createdAt",
                 "updatedAt",
+                "postedAt",
             }
         }
     return value
