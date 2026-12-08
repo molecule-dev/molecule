@@ -699,6 +699,11 @@
         "mode": "local-live"
       },
       {
+        "path": "python/evidence/local-python-suite-e0b83134.json",
+        "case": "Exact native suite on e0b83134 with 1,221 first-run passes and 19 successful replays after local disk recovery. The runs cover 1,240 distinct passes and 62 skips with live services.",
+        "mode": "local-live"
+      },
+      {
         "path": "python/evidence/local-python-suite-5c81f9ef.json",
         "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
         "mode": "local-live"
