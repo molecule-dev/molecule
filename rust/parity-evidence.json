@@ -5633,6 +5633,46 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-reporting": {
+    "checks": [
+      {
+        "case": "sqlite_reporting_contract",
+        "mode": "contract",
+        "path": "rust/crates/reporting-database/tests/reporting_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/reporting.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-reporting-database": {
+    "checks": [
+      {
+        "case": "sqlite_reporting_contract",
+        "mode": "contract",
+        "path": "rust/crates/reporting-database/tests/reporting_contract.rs"
+      },
+      {
+        "case": "reporting_cron_uses_utc_and_vixie_day_matching",
+        "mode": "contract",
+        "path": "rust/crates/reporting-database/tests/reporting_contract.rs"
+      },
+      {
+        "case": "postgres_reporting_contract",
+        "mode": "local-live",
+        "path": "rust/crates/reporting-database/tests/reporting_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/reporting-database/src/lib.rs",
+      "rust/crates/reporting-database/src/query.rs",
+      "rust/crates/reporting-database/src/export.rs",
+      "rust/crates/reporting-database/src/cron.rs",
+      "rust/crates/reporting-database/src/schedule.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-reputation": {
     "checks": [
       {

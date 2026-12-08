@@ -4827,6 +4827,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-reporting-database"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "molecule-api",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-reputation"
 version = "0.1.0"
 dependencies = [
