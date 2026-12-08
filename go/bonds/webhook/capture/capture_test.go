@@ -3,6 +3,7 @@ package capture_test
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/bonds/webhook/capture"
@@ -17,6 +18,82 @@ func (fn sinkFunc) Record(ctx context.Context, event activity.Event) error { ret
 type dispatchOnly struct {
 	webhook.Provider
 	err error
+}
+
+type lifecycleDelegate struct {
+	webhook.Provider
+	removed string
+	page    webhook.Page
+}
+
+func (*lifecycleDelegate) Register(_ context.Context, address string, events []string, options webhook.Options) (webhook.Registration, error) {
+	return webhook.Registration{ID: "go-webhook", URL: address, Events: events, Secret: options.Secret, Active: true}, nil
+}
+
+func (d *lifecycleDelegate) Unregister(_ context.Context, id string) error {
+	d.removed = id
+	return nil
+}
+
+func (*lifecycleDelegate) List(context.Context) ([]webhook.Registration, error) {
+	return []webhook.Registration{{ID: "go-webhook"}}, nil
+}
+
+func (d *lifecycleDelegate) GetDeliveryLog(_ context.Context, id string, page webhook.Page) ([]webhook.Delivery, error) {
+	d.page = page
+	return []webhook.Delivery{{ID: "go-delivery", WebhookID: id}}, nil
+}
+
+func (*lifecycleDelegate) Retry(_ context.Context, id string) (webhook.Result, error) {
+	return webhook.Result{DeliveryID: id, WebhookID: "go-webhook", Status: 202, Success: true, DurationMS: 1}, nil
+}
+
+func TestWebhookCaptureRegistrationAndRetry(t *testing.T) {
+	const endpoint = "https://example.com/go-hook"
+	ctx := t.Context()
+	intercept := capture.New(capture.Config{})
+	input := []string{"go-report.ready"}
+	registered, err := intercept.Register(ctx, endpoint, input, webhook.Options{Secret: "go-synthetic-secret"})
+	if err != nil || !strings.HasPrefix(registered.ID, "captured-") || registered.URL != endpoint || !registered.Active || registered.CreatedAt.IsZero() ||
+		registered.Secret != "go-synthetic-secret" || len(registered.Events) != 1 {
+		t.Fatal("intercept-only registration did not return the synthetic contract")
+	}
+	input[0] = "go-mutated"
+	if registered.Events[0] != "go-report.ready" {
+		t.Fatal("capture registration retained mutable event options")
+	}
+	if registered, err := intercept.List(ctx); err != nil || registered == nil || len(registered) != 0 {
+		t.Fatal("intercept-only listing persisted a synthetic registration")
+	}
+	if deliveries, err := intercept.GetDeliveryLog(ctx, registered.ID, webhook.Page{}); err != nil || deliveries == nil || len(deliveries) != 0 {
+		t.Fatal("intercept-only log did not return an empty list")
+	}
+	if receipt, err := intercept.Retry(ctx, "go-delivery"); err != nil || receipt.DeliveryID != "go-delivery" || !receipt.Success ||
+		receipt.Status != 200 || receipt.DurationMS != 0 || !strings.HasPrefix(receipt.WebhookID, "captured-") {
+		t.Fatal("intercept-only retry did not return a synthetic receipt")
+	}
+	if err := intercept.Unregister(ctx, registered.ID); err != nil {
+		t.Fatal("intercept-only removal was not idempotent")
+	}
+	delegate := &lifecycleDelegate{}
+	tee := capture.New(capture.Config{Delegate: delegate})
+	registered, err = tee.Register(ctx, endpoint, input, webhook.Options{})
+	if err != nil || registered.ID != "go-webhook" || registered.URL != endpoint {
+		t.Fatal("registration did not preserve the delegate result")
+	}
+	if list, err := tee.List(ctx); err != nil || len(list) != 1 || list[0].ID != registered.ID {
+		t.Fatal("listing did not preserve the delegated registration")
+	}
+	page := webhook.Page{Limit: 3, Offset: 5}
+	if deliveries, err := tee.GetDeliveryLog(ctx, registered.ID, page); err != nil || len(deliveries) != 1 || deliveries[0].WebhookID != registered.ID || delegate.page != page {
+		t.Fatal("delivery listing did not forward the query or preserve results")
+	}
+	if receipt, err := tee.Retry(ctx, "go-delivery"); err != nil || receipt.Status != 202 || receipt.DeliveryID != "go-delivery" || receipt.DurationMS != 1 {
+		t.Fatal("retry did not preserve the real delivery outcome")
+	}
+	if err := tee.Unregister(ctx, registered.ID); err != nil || delegate.removed != registered.ID {
+		t.Fatal("unregistration did not forward the registration identifier")
+	}
 }
 
 func (d dispatchOnly) Dispatch(context.Context, string, any) ([]webhook.Result, error) {

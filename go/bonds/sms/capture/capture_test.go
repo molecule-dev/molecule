@@ -18,10 +18,18 @@ func (f sinkFunc) Record(ctx context.Context, event activity.Event) error { retu
 type rejecting struct{ sms.Provider }
 
 func (rejecting) Send(_ context.Context, to, message string, _ sms.Options) (sms.Result, error) {
-	if message == "go-error" {
+	switch message {
+	case "go-error":
 		return sms.Result{}, errors.New("go-fixture-sensitive-message")
+	case "go-delivered":
+		return sms.Result{ID: "go-delivered-id", Status: sms.Delivered, To: to}, nil
+	default:
+		return sms.Result{ID: "go-real", Status: sms.Failed, To: to}, nil
 	}
-	return sms.Result{ID: "go-real", Status: sms.Failed, To: to}, nil
+}
+
+func (rejecting) GetStatus(_ context.Context, id string) (sms.Delivery, error) {
+	return sms.Delivery{ID: id, Status: sms.Delivered}, nil
 }
 
 func TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate(t *testing.T) {
@@ -40,10 +48,19 @@ func TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate(t *testing.T) {
 	if err != nil || strings.Contains(string(encoded), recipient) || strings.Contains(string(encoded), "go-body") {
 		t.Fatal("capture exposed private SMS payload without explicit opt-in")
 	}
+	if status, err := p.GetStatus(t.Context(), passed.ID); err != nil || status.ID != passed.ID || status.Status != sms.Sent {
+		t.Fatal("intercepted status did not preserve its synthetic identity")
+	}
 	p = New(Config{Sink: sink, Delegate: rejecting{}, IncludePayload: true})
-	out := p.SendBulk(t.Context(), []sms.Message{{To: recipient, Message: "go-rejected"}, {To: recipient, Message: "go-error"}})
-	if out.Failed != 2 || events[1].Status != activity.Failed || events[2].Status != activity.Failed ||
-		events[1].Recipient != recipient || events[1].Payload == nil {
+	out := p.SendBulk(t.Context(), []sms.Message{
+		{To: recipient, Message: "go-rejected"}, {To: recipient, Message: "go-error"}, {To: recipient, Message: "go-delivered"},
+	})
+	if out.Total != 3 || out.Failed != 2 || out.Successful != 1 || len(events) != 4 || events[1].Status != activity.Failed ||
+		events[2].Status != activity.Failed || events[3].Status != activity.Sent || events[1].Recipient != recipient || events[1].Payload == nil ||
+		out.Results[1].ID != "" || out.Results[2].Status != sms.Delivered {
 		t.Fatal("capture did not preserve delegate rejection, thrown error and requested payload")
+	}
+	if status, err := p.GetStatus(t.Context(), "go-real"); err != nil || status.ID != "go-real" || status.Status != sms.Delivered {
+		t.Fatal("delegated status lookup changed the transport outcome")
 	}
 }

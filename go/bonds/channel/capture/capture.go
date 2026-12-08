@@ -33,6 +33,9 @@ func (p *Provider) Name() string {
 }
 
 func (p *Provider) SendMessage(ctx context.Context, to string, message channel.Outbound) (channel.SendResult, error) {
+	if err := ctx.Err(); err != nil {
+		return channel.SendResult{}, err
+	}
 	now := time.Now().UTC()
 	id := uuid.New()
 	result := channel.SendResult{MessageID: "captured-" + id, DeliveredAt: now}

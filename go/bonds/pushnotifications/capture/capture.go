@@ -47,6 +47,9 @@ func (p *Provider) PublicKey() string {
 }
 
 func (p *Provider) FetchPublicKey(ctx context.Context) (string, error) {
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
 	if fetch, ok := p.config.Delegate.(pushnotifications.PublicKeyFetcher); ok {
 		return fetch.FetchPublicKey(ctx)
 	}
@@ -78,6 +81,8 @@ func (p *Provider) Send(ctx context.Context, subscription pushnotifications.Subs
 	}
 	if p.config.IncludePayload {
 		event.Recipient, event.Summary = subscription.Endpoint, payload.Title
+		// The subscription authentication key belongs only in the push transport.
+		subscription.Keys.Auth = ""
 		event.Payload = struct {
 			Subscription pushnotifications.Subscription `json:"subscription"`
 			Payload      pushnotifications.Payload      `json:"payload"`
@@ -89,5 +94,13 @@ func (p *Provider) Send(ctx context.Context, subscription pushnotifications.Subs
 }
 
 func (p *Provider) SendMany(ctx context.Context, subscriptions []pushnotifications.Subscription, payload pushnotifications.Payload, options *pushnotifications.Options) []pushnotifications.BatchResult {
-	return pushnotifications.SendMany(ctx, p, subscriptions, payload, options)
+	results := make([]pushnotifications.BatchResult, len(subscriptions))
+	for index, subscription := range subscriptions {
+		result, err := p.Send(ctx, subscription, payload, options)
+		results[index] = pushnotifications.BatchResult{Subscription: subscription, Error: err}
+		if err == nil {
+			results[index].Result = &result
+		}
+	}
+	return results
 }

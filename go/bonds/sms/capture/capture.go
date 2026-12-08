@@ -35,13 +35,9 @@ func (p *Provider) Send(ctx context.Context, to, message string, options sms.Opt
 	status := activity.Captured
 	if p.config.Delegate != nil {
 		result, err = p.config.Delegate.Send(ctx, to, message, options)
-		switch {
-		case err != nil || result.Status == sms.Failed:
+		status = activity.Sent
+		if err != nil || result.Status == sms.Failed {
 			status = activity.Failed
-		case result.Status == sms.Delivered:
-			status = activity.Delivered
-		default:
-			status = activity.Sent
 		}
 	}
 	event := activity.Event{ID: id, Type: activity.SMS, Status: status,
@@ -56,6 +52,9 @@ func (p *Provider) Send(ctx context.Context, to, message string, options sms.Opt
 	if p.config.IncludePayload {
 		event.Recipient, event.Summary = to, message
 		event.Payload = sms.Message{To: to, Message: message, Options: options}
+		if err == nil {
+			event.Result = result
+		}
 	}
 	activity.Record(ctx, p.config.Sink, event)
 	return result, err

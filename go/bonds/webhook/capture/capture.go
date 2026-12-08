@@ -3,6 +3,7 @@ package capture
 
 import (
 	"context"
+	"slices"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/activity"
@@ -23,13 +24,19 @@ var _ webhook.Provider = (*Provider)(nil)
 func New(config Config) *Provider { return &Provider{config: config} }
 
 func (p *Provider) Register(ctx context.Context, address string, events []string, config webhook.Options) (webhook.Registration, error) {
+	if err := ctx.Err(); err != nil {
+		return webhook.Registration{}, err
+	}
 	if p.config.Delegate != nil {
 		return p.config.Delegate.Register(ctx, address, events, config)
 	}
-	return webhook.Registration{ID: "captured-" + uuid.New(), URL: address, Events: events, Secret: config.Secret, Active: true, CreatedAt: time.Now().UTC()}, nil
+	return webhook.Registration{ID: "captured-" + uuid.New(), URL: address, Events: slices.Clone(events), Secret: config.Secret, Active: true, CreatedAt: time.Now().UTC()}, nil
 }
 
 func (p *Provider) Unregister(ctx context.Context, id string) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
 	if p.config.Delegate != nil {
 		return p.config.Delegate.Unregister(ctx, id)
 	}
@@ -37,6 +44,9 @@ func (p *Provider) Unregister(ctx context.Context, id string) error {
 }
 
 func (p *Provider) Dispatch(ctx context.Context, event string, payload any) ([]webhook.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	id := uuid.New()
 	status := activity.Captured
 	var results []webhook.Result
@@ -51,7 +61,7 @@ func (p *Provider) Dispatch(ctx context.Context, event string, payload any) ([]w
 		results = []webhook.Result{{WebhookID: "captured-" + id, DeliveryID: "captured-" + uuid.New(), Status: 200, Success: true}}
 	}
 	item := activity.Event{ID: id, Type: activity.Webhook, Status: status, Recipient: event, Summary: "Webhook dispatch: " + event,
-		Timestamp: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Result: results,
+		Timestamp: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Result: slices.Clone(results),
 	}
 	if err != nil {
 		item.Result = map[string]string{"error": "Webhook delivery could not be dispatched."}
@@ -67,6 +77,9 @@ func (p *Provider) Dispatch(ctx context.Context, event string, payload any) ([]w
 }
 
 func (p *Provider) List(ctx context.Context) ([]webhook.Registration, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if p.config.Delegate != nil {
 		return p.config.Delegate.List(ctx)
 	}
@@ -74,6 +87,9 @@ func (p *Provider) List(ctx context.Context) ([]webhook.Registration, error) {
 }
 
 func (p *Provider) GetDeliveryLog(ctx context.Context, id string, page webhook.Page) ([]webhook.Delivery, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if p.config.Delegate != nil {
 		return p.config.Delegate.GetDeliveryLog(ctx, id, page)
 	}
@@ -81,6 +97,9 @@ func (p *Provider) GetDeliveryLog(ctx context.Context, id string, page webhook.P
 }
 
 func (p *Provider) Retry(ctx context.Context, id string) (webhook.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return webhook.Result{}, err
+	}
 	if p.config.Delegate != nil {
 		return p.config.Delegate.Retry(ctx, id)
 	}
