@@ -23,6 +23,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/emailsinbound"
 	"github.com/molecule-dev/molecule/go/core/emailtemplates"
 	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/encryption"
@@ -247,6 +248,7 @@ type Config struct {
 	OAuthProviders      map[string]oauth.Provider
 	OAuthOrigin         string
 	Emails              emails.Transport
+	InboundEmail        emailsinbound.Provider
 	EmailFrom           mail.Address
 	PasswordResetOrigin string
 	AppName             string
@@ -596,6 +598,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	reset := resetEmail{transport: cfg.Emails, from: cfg.EmailFrom, appName: cfg.AppName, translator: translator, log: cfg.Logger}
 	if reset.appName == "" {
 		reset.appName = "App"
+	}
+	if cfg.InboundEmail != nil {
+		if err = bond.Register(registry, emailsinbound.Category, cfg.InboundEmail); err != nil {
+			return nil, err
+		}
 	}
 	if cfg.Emails != nil {
 		if err = bond.Register(registry, emails.Category, cfg.Emails); err != nil {

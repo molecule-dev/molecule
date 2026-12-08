@@ -2,12 +2,14 @@
 package emailsinbound
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/i18n"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
@@ -40,6 +42,7 @@ func (values HeaderValues) MarshalJSON() ([]byte, error) {
 }
 
 func (values *HeaderValues) UnmarshalJSON(data []byte) error {
+	data = bytes.TrimSpace(data)
 	var many []string
 	if len(data) != 0 && data[0] == '"' {
 		var single string
@@ -70,6 +73,15 @@ type Message struct {
 	References  []string                `json:"references,omitempty"`
 }
 
+// MarshalJSON keeps the inbound timestamp compatible with Date.toJSON across runtimes.
+func (message Message) MarshalJSON() ([]byte, error) {
+	type fields Message
+	return json.Marshal(struct {
+		fields
+		ReceivedAt string `json:"receivedAt"`
+	}{fields(message), message.ReceivedAt.UTC().Format("2006-01-02T15:04:05.000Z")})
+}
+
 type Reply struct {
 	Subject     *string           `json:"subject,omitempty"`
 	TextBody    string            `json:"textBody,omitempty"`
@@ -98,17 +110,17 @@ func SetProvider(registry *bond.Registry, provider Provider) error {
 }
 
 func GetProvider(registry *bond.Registry) (Provider, error) {
-	if registry != nil {
-		if provider, ok := bond.Get[Provider](registry, Category); ok {
-			return provider, nil
-		}
+	provider, err := bond.RequireSingleton[Provider](registry, Category)
+	if err == nil {
+		return provider, nil
 	}
-	return nil, ErrProvider
+	return nil, localizedError(registry, ErrProvider, err, "emailsInbound.error.noProvider",
+		"Inbound-emails provider not configured. Bond one first using bond('emails-inbound', provider).")
 }
 
 func HasProvider(registry *bond.Registry) bool {
-	_, err := GetProvider(registry)
-	return err == nil
+	_, found := bond.GetSingleton[Provider](registry, Category)
+	return found
 }
 
 func VerifySignature(ctx context.Context, registry *bond.Registry, headers http.Header, body []byte) (bool, error) {
@@ -144,12 +156,18 @@ func Receive(ctx context.Context, registry *bond.Registry, headers http.Header, 
 }
 
 func SupportsReply(registry *bond.Registry) bool {
+	supported, _ := ReplyCapability(registry)
+	return supported
+}
+
+// ReplyCapability distinguishes an unconfigured inbound provider from one that only receives messages.
+func ReplyCapability(registry *bond.Registry) (bool, error) {
 	provider, err := GetProvider(registry)
 	if err != nil {
-		return false
+		return false, err
 	}
 	reply, ok := provider.(ReplyProvider)
-	return ok && reply.SupportsReply()
+	return ok && reply.SupportsReply(), nil
 }
 
 func ReplyTo(ctx context.Context, registry *bond.Registry, email Message, input Reply) (ReplyResult, error) {
@@ -159,7 +177,23 @@ func ReplyTo(ctx context.Context, registry *bond.Registry, email Message, input 
 	}
 	reply, ok := provider.(ReplyProvider)
 	if !ok || !reply.SupportsReply() {
-		return ReplyResult{}, ErrReplySupport
+		return ReplyResult{}, localizedError(registry, ErrReplySupport, nil, "emailsInbound.error.replyNotSupported",
+			"Bonded inbound-emails provider does not support reply dispatch. Use the outbound @molecule/api-emails bond instead.")
 	}
 	return reply.ReplyTo(ctx, email, input)
+}
+
+type configurationError struct {
+	message  string
+	category error
+	cause    error
+}
+
+func (e configurationError) Error() string        { return e.message }
+func (e configurationError) Unwrap() error        { return e.cause }
+func (e configurationError) Is(target error) bool { return target == e.category }
+
+func localizedError(registry *bond.Registry, category, cause error, key, fallback string) error {
+	translator, _ := bond.GetSingleton[i18n.Provider](registry, i18n.Category)
+	return configurationError{message: i18n.Translate(translator, key, nil, i18n.Options{Fallback: fallback}), category: category, cause: cause}
 }

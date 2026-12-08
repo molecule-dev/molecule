@@ -7,6 +7,8 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/emails/capture"
+	"github.com/molecule-dev/molecule/go/bonds/emailsinbound/mailgun"
+	"github.com/molecule-dev/molecule/go/core/emailsinbound"
 	"github.com/molecule-dev/molecule/go/core/emailtemplates"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
@@ -34,5 +36,19 @@ func TestAppEmailTemplateBinding(t *testing.T) {
 	}
 	if records := transport.Messages(); len(records) != 1 || records[0].Subject != "go-welcome Go" || records[0].Text != "Hi Go" || records[0].HTML != "" {
 		t.Fatal("runtime delivery did not use the registered plain-text override")
+	}
+}
+
+func TestAppInboundMailBinding(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-inbound-emails.sqlite"))
+	if err != nil {
+		t.Fatal("could not open the inbound email test application database")
+	}
+	provider := mailgun.New(mailgun.Config{SigningKey: "go-inbound-test-key"})
+	fixture := newResourceFixture(t, Config{Database: pool, Resources: []Resource{}, InboundEmail: provider,
+		RequiredSingletons: []string{emailsinbound.Category}})
+	active, err := emailsinbound.GetProvider(fixture.runtime.Registry())
+	if err != nil || active != provider || !emailsinbound.HasProvider(fixture.runtime.Registry()) || emailsinbound.SupportsReply(fixture.runtime.Registry()) {
+		t.Fatal("application did not preserve the configured receive-only provider")
 	}
 }
