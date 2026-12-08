@@ -17,6 +17,7 @@ type Registry struct {
 	singleton  map[string]any
 	named      map[string]map[string]any
 	namedOrder map[string][]string
+	expected   map[string]struct{}
 }
 
 // Register bonds a default provider in the category. Replace explicitly to
@@ -100,6 +101,10 @@ func set(providers map[string]any, key string, provider any, replace bool) error
 // Get resolves the default provider. When no explicit default was registered,
 // the sole named provider acts as the default. Multiple names are ambiguous.
 func Get[T any](r *Registry, category string) (T, bool) {
+	if r == nil {
+		var zero T
+		return zero, false
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	provider, present := r.singleton[category]
@@ -112,8 +117,32 @@ func Get[T any](r *Registry, category string) (T, bool) {
 	return typed, ok
 }
 
+// GetSingleton resolves only an explicitly registered default.
+func GetSingleton[T any](r *Registry, category string) (T, bool) {
+	if r == nil {
+		var zero T
+		return zero, false
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	provider, ok := r.singleton[category].(T)
+	return provider, ok
+}
+
+func RequireSingleton[T any](r *Registry, category string) (T, error) {
+	provider, ok := GetSingleton[T](r, category)
+	if !ok {
+		return provider, fmt.Errorf("bond: no explicit default %q provider implementing %v", category, reflect.TypeFor[T]())
+	}
+	return provider, nil
+}
+
 // GetNamed resolves only the requested category and provider name.
 func GetNamed[T any](r *Registry, category, name string) (T, bool) {
+	if r == nil {
+		var zero T
+		return zero, false
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	value, ok := r.named[category][name].(T)
@@ -140,6 +169,9 @@ func RequireNamed[T any](r *Registry, category, name string) (T, error) {
 
 // Named returns a snapshot of named providers where all implement T.
 func Named[T any](r *Registry, category string) (map[string]T, error) {
+	if r == nil {
+		return map[string]T{}, nil
+	}
 	r.mu.RLock()
 	snapshot := maps.Clone(r.named[category])
 	r.mu.RUnlock()
@@ -164,6 +196,9 @@ type NamedProvider[T any] struct {
 // NamedList returns a typed snapshot in registration order. Replacing an
 // existing bond retains its position.
 func NamedList[T any](r *Registry, category string) ([]NamedProvider[T], error) {
+	if r == nil {
+		return []NamedProvider[T]{}, nil
+	}
 	r.mu.RLock()
 	defer r.mu.RUnlock()
 	result := make([]NamedProvider[T], 0, len(r.namedOrder[category]))
@@ -179,6 +214,9 @@ func NamedList[T any](r *Registry, category string) ([]NamedProvider[T], error) 
 
 // Remove unbonds the explicit default for the category.
 func (r *Registry) Remove(category string) bool {
+	if r == nil {
+		return false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	_, present := r.singleton[category]
@@ -188,6 +226,9 @@ func (r *Registry) Remove(category string) bool {
 
 // RemoveNamed unbonds one named provider and reports whether it was registered.
 func (r *Registry) RemoveNamed(category, name string) bool {
+	if r == nil {
+		return false
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	providers := r.named[category]
@@ -205,9 +246,102 @@ func (r *Registry) RemoveNamed(category, name string) bool {
 
 // Clear removes all bonds in the category.
 func (r *Registry) Clear(category string) {
+	if r == nil {
+		return
+	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	delete(r.singleton, category)
 	delete(r.named, category)
 	delete(r.namedOrder, category)
+}
+
+func (r *Registry) IsBonded(category string) bool {
+	_, ok := GetSingleton[any](r, category)
+	return ok
+}
+
+func (r *Registry) IsNamedBonded(category, name string) bool {
+	_, ok := GetNamed[any](r, category, name)
+	return ok
+}
+
+// Reset removes providers while retaining the declared startup requirements.
+func (r *Registry) Reset() {
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	clear(r.singleton)
+	clear(r.named)
+	clear(r.namedOrder)
+}
+
+// ExpectSingleton declares a provider that must be registered explicitly.
+func (r *Registry) ExpectSingleton(category string) error {
+	if r == nil || !validKey(category) {
+		return fmt.Errorf("bond: registry and category are required")
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if r.expected == nil {
+		r.expected = make(map[string]struct{})
+	}
+	r.expected[category] = struct{}{}
+	return nil
+}
+
+func (r *Registry) UnexpectSingleton(category string) bool {
+	if r == nil {
+		return false
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	_, present := r.expected[category]
+	delete(r.expected, category)
+	return present
+}
+
+// UnsatisfiedRequirements lists missing categories and categories that only have named providers.
+type UnsatisfiedRequirements struct {
+	Missing   []string
+	NamedOnly []string
+}
+
+func (e *UnsatisfiedRequirements) Error() string {
+	var problems []string
+	if len(e.Missing) > 0 {
+		problems = append(problems, "missing required bond providers: "+strings.Join(e.Missing, ", "))
+	}
+	if len(e.NamedOnly) > 0 {
+		problems = append(problems, "required defaults have only named providers: "+strings.Join(e.NamedOnly, ", "))
+	}
+	return "bond: " + strings.Join(problems, ". ")
+}
+
+// Validate reports every unmet startup requirement together.
+func (r *Registry) Validate() error {
+	if r == nil {
+		return fmt.Errorf("bond: registry is required")
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var result UnsatisfiedRequirements
+	for category := range r.expected {
+		if _, ok := r.singleton[category]; ok {
+			continue
+		}
+		if len(r.named[category]) > 0 {
+			result.NamedOnly = append(result.NamedOnly, category)
+		} else {
+			result.Missing = append(result.Missing, category)
+		}
+	}
+	if len(result.Missing)+len(result.NamedOnly) == 0 {
+		return nil
+	}
+	slices.Sort(result.Missing)
+	slices.Sort(result.NamedOnly)
+	return &result
 }

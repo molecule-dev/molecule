@@ -20,9 +20,9 @@ func Database(registry *bond.Registry, name, category string) Check {
 		if registry == nil {
 			return Result{Status: Down, Message: "Database bond not configured."}, nil
 		}
-		provider, ok := bond.Get[database.Pool](registry, database.Category)
+		provider, ok := bond.GetSingleton[database.Pool](registry, database.Category)
 		if !ok {
-			if _, registered := bond.Get[any](registry, database.Category); registered {
+			if registry.IsBonded(database.Category) {
 				return Result{Status: Down, Message: "Database pool unavailable."}, nil
 			}
 			return Result{Status: Down, Message: "Database bond not configured."}, nil
@@ -42,9 +42,9 @@ func Cache(registry *bond.Registry, name, category string) Check {
 		if registry == nil {
 			return Result{Status: Down, Message: "Cache bond not configured."}, nil
 		}
-		provider, ok := bond.Get[cache.Provider](registry, cache.Category)
+		provider, ok := bond.GetSingleton[cache.Provider](registry, cache.Category)
 		if !ok {
-			if _, registered := bond.Get[any](registry, cache.Category); registered {
+			if registry.IsBonded(cache.Category) {
 				return Result{Status: Down, Message: "Cache provider unavailable."}, nil
 			}
 			return Result{Status: Down, Message: "Cache bond not configured."}, nil
@@ -114,10 +114,8 @@ func HTTP(provider uptime.Provider, name, category string, spec uptime.Spec) (Ch
 
 func Bond(registry *bond.Registry, category, name, group string) Check {
 	return Custom(defaultText(name, "bond:"+category), defaultText(group, "bonds"), func(context.Context) (Result, error) {
-		if registry != nil {
-			if _, exists := bond.Get[any](registry, category); exists {
-				return Result{Status: Operational}, nil
-			}
+		if registry.IsBonded(category) {
+			return Result{Status: Operational}, nil
 		}
 		return Result{Status: Down, Message: fmt.Sprintf("Bond '%s' is not registered.", category)}, nil
 	})

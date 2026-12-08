@@ -8,6 +8,7 @@ import (
 	"encoding/base32"
 	"encoding/binary"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net"
 	"net/http"
@@ -16,6 +17,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -34,6 +36,30 @@ import (
 type testResponse struct {
 	*httptest.ResponseRecorder
 	body object
+}
+
+func TestApplicationEnforcesRequiredBonds(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-required-bonds.sqlite"))
+	if err != nil {
+		t.Fatal("SQLite fixture could not open")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	config := Config{Database: pool, JWTSecret: strings.Repeat("x", 40), Resources: []Resource{},
+		RequiredSingletons: []string{database.Category, "go-custom-required"}}
+	application, err := New(t.Context(), config)
+	var missing *bond.UnsatisfiedRequirements
+	if application != nil || !errors.As(err, &missing) || !slices.Equal(missing.Missing, []string{"go-custom-required"}) {
+		t.Fatal("application started with an unmet bond requirement or rejected the supplied database")
+	}
+	config.RequiredSingletons = []string{database.Category}
+	application, err = New(t.Context(), config)
+	if err != nil || application == nil {
+		t.Fatal("correcting startup requirements could not reuse the caller-owned database")
+	}
+	t.Cleanup(func() { _ = application.Close() })
+	if err := application.Registry().Validate(); err != nil {
+		t.Fatal("started application was missing an explicit required provider")
+	}
 }
 
 func TestSQLiteHTTPContract(t *testing.T) {

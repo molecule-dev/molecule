@@ -3153,10 +3153,21 @@
           "mode": "contract",
           "path": "go/infrastructure/bond/registry_test.go",
           "case": "TestRegistryConcurrent"
+        },
+        {
+          "mode": "contract",
+          "path": "go/infrastructure/bond/registry_test.go",
+          "case": "TestRegistryStartupRequirements"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/app_test.go",
+          "case": "TestApplicationEnforcesRequiredBonds"
         }
       ],
       "implementation": [
-        "go/infrastructure/bond/registry.go"
+        "go/infrastructure/bond/registry.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-bonds-default-express": {

@@ -157,6 +157,8 @@ type Config struct {
 	DataStore      database.DataStore
 	JWTSecret      string
 	AllowedOrigins []string
+	// RequiredSingletons lists explicit bond categories startup must validate.
+	RequiredSingletons []string
 	// Optional provider overrides are registered as application-scoped bonds.
 	Tokens    jwt.Provider
 	Passwords password.Provider
@@ -270,6 +272,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		return nil, fmt.Errorf("app: billing tiers require the payment resource")
 	}
 	registry := new(bond.Registry)
+	for _, category := range cfg.RequiredSingletons {
+		if err := registry.ExpectSingleton(category); err != nil {
+			return nil, err
+		}
+	}
 	if err := bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.BodyParser); err != nil {
 		return nil, err
 	}
@@ -850,6 +857,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		if err = bond.Register(registry, deviceauthtoken.Category, h.deviceTokens); err != nil {
 			return nil, err
 		}
+	}
+	if err := registry.Validate(); err != nil {
+		return nil, err
 	}
 	router := chiserver.NewRouter()
 	router.Use(httpmiddleware.TranslateErrors(translator))

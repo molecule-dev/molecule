@@ -1,12 +1,48 @@
 package bond_test
 
 import (
+	"errors"
 	"fmt"
+	"slices"
 	"sync"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
+
+func TestRegistryStartupRequirements(t *testing.T) {
+	registry := new(bond.Registry)
+	for _, name := range []string{"go-z", "go-a", "go-named"} {
+		if err := registry.ExpectSingleton(name); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := bond.RegisterNamed(registry, "go-named", "go-provider", "go-value"); err != nil {
+		t.Fatal(err)
+	}
+	if registry.IsBonded("go-named") || !registry.IsNamedBonded("go-named", "go-provider") {
+		t.Fatal("an optional named provider satisfied an explicit singleton requirement")
+	}
+	if _, err := bond.RequireSingleton[string](registry, "go-named"); err == nil {
+		t.Fatal("singleton lookup accepted a named-only provider")
+	}
+	var result *bond.UnsatisfiedRequirements
+	if err := registry.Validate(); !errors.As(err, &result) || !slices.Equal(result.Missing, []string{"go-a", "go-z"}) ||
+		!slices.Equal(result.NamedOnly, []string{"go-named"}) {
+		t.Fatal("startup did not report all missing categories deterministically")
+	}
+	if err := bond.Register(registry, "go-named", "go-default"); err != nil || !registry.UnexpectSingleton("go-a") ||
+		!registry.UnexpectSingleton("go-z") || registry.Validate() != nil {
+		t.Fatal("removing optional requirements and installing an explicit default did not satisfy startup")
+	}
+	registry.Reset()
+	if registry.IsNamedBonded("go-named", "go-provider") || registry.IsBonded("go-named") || registry.Validate() == nil {
+		t.Fatal("reset did not clear registered providers while preserving required categories")
+	}
+	if err := new(bond.Registry).Validate(); err != nil {
+		t.Fatal("startup requirements crossed into an independent application")
+	}
+}
 
 func TestRegistry(t *testing.T) {
 	var registry bond.Registry
