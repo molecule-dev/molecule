@@ -1,5 +1,9 @@
 //! In-memory translations and CLDR plural selection for the bundled locale catalogs.
 
+mod formats;
+
+pub use formats::{FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit};
+
 use std::fmt;
 use std::sync::RwLock;
 

@@ -4527,10 +4527,21 @@
         "case": "all_synced_locale_bundles_render_through_the_bond",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "localized_numbers_and_lists_match_intl_examples",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "relative_time_uses_raw_thresholds_and_explicit_units",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/i18n/src/lib.rs"
+      "rust/crates/i18n/src/lib.rs",
+      "rust/crates/i18n/src/formats.rs"
     ],
     "status": "partial"
   },

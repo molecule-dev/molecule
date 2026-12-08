@@ -6,7 +6,9 @@ use molecule_api::i18n::{
     interpolate, translate,
 };
 use molecule_api_catalogs::{locale_catalog, locale_packages};
-use molecule_api_i18n_simple::{Simple, plural_category};
+use molecule_api_i18n_simple::{
+    FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit, Simple, plural_category,
+};
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
     entries
@@ -212,4 +214,85 @@ fn all_synced_locale_bundles_render_through_the_bond() {
     }
     assert!(rendered > 24_000);
     assert!(Simple::bundled().exists("user.payment.verificationFailed", Some("zh-TW")));
+}
+
+#[test]
+fn localized_numbers_and_lists_match_intl_examples() {
+    let fr = Simple::new("fr", Vec::new());
+    assert_eq!(
+        fr.format_number(1234.5, NumberOptions::default()).unwrap(),
+        "1\u{202f}234,5"
+    );
+    assert_eq!(
+        fr.format_number(
+            0.125,
+            NumberOptions {
+                style: NumberStyle::Percent,
+                minimum_fraction_digits: Some(1),
+                ..NumberOptions::default()
+            }
+        )
+        .unwrap(),
+        "12,5\u{a0}%"
+    );
+    let en = Simple::default();
+    assert_eq!(
+        en.format_number(
+            -1234.125,
+            NumberOptions {
+                minimum_fraction_digits: Some(2),
+                maximum_fraction_digits: Some(2),
+                use_grouping: Some(false),
+                ..NumberOptions::default()
+            }
+        )
+        .unwrap(),
+        "-1234.13"
+    );
+    assert_eq!(
+        en.format_list(&["red", "blue"], ListKind::Disjunction),
+        "red or blue"
+    );
+    let es = Simple::new("es", Vec::new());
+    assert_eq!(
+        es.format_list(&["España", "Suiza", "Italia"], ListKind::Conjunction),
+        "España, Suiza e Italia"
+    );
+    assert_eq!(
+        en.format_number(f64::NAN, NumberOptions::default()),
+        Err(FormatError::NonFiniteNumber)
+    );
+    assert_eq!(
+        en.format_number(
+            1.0,
+            NumberOptions {
+                minimum_fraction_digits: Some(4),
+                maximum_fraction_digits: Some(3),
+                ..NumberOptions::default()
+            }
+        ),
+        Err(FormatError::FractionDigits)
+    );
+}
+
+#[test]
+fn relative_time_uses_raw_thresholds_and_explicit_units() {
+    let provider = Simple::default();
+    let reference = 1_700_000_000_000;
+    for (delta, unit, expected) in [
+        (0, None, "now"),
+        (59_999, None, "in 60 seconds"),
+        (60_000, None, "in 1 minute"),
+        (-86_400_000, None, "yesterday"),
+        (-129_600_000, Some(RelativeUnit::Day), "yesterday"),
+        (-172_800_000, Some(RelativeUnit::Day), "2 days ago"),
+        (1_209_600_000, Some(RelativeUnit::Week), "in 2 weeks"),
+    ] {
+        assert_eq!(
+            provider
+                .format_relative_time_at(reference + delta, reference, unit)
+                .unwrap(),
+            expected
+        );
+    }
 }
