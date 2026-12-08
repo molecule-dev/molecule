@@ -7001,6 +7001,37 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-secrets-env": {
+    "checks": [
+      {
+        "case": "env_layers_keep_precedence_and_persist_private_updates_atomically",
+        "mode": "contract",
+        "path": "rust/crates/secrets-env/tests/env_contract.rs"
+      },
+      {
+        "case": "env_at_a_symbolic_link_replaces_the_target_without_replacing_the_link",
+        "mode": "contract",
+        "path": "rust/crates/secrets-env/tests/env_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/secrets-env/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-secrets-molecule": {
+    "checks": [
+      {
+        "case": "molecule_vault_protocol_scopes_cache_busts_mutations_and_fails_closed_on_denial",
+        "mode": "stub-server",
+        "path": "rust/crates/secrets-molecule/tests/vault_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/secrets-molecule/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-sms": {
     "checks": [
       {
