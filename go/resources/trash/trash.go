@@ -187,14 +187,14 @@ func (s *Service) List(ctx context.Context, owner string, options Options) (Page
 }
 
 func (s *Service) list(ctx context.Context, owner string, options Options) (Page, error) {
-	limit, offset := options.Limit, max(0, options.Offset)
+	limit, offset := options.Limit, options.Offset
 	if limit == 0 {
 		limit = 20
 	}
-	limit = max(1, min(100, limit))
+	limit = max(1, min(500, limit))
 	where := filter(owner, options)
 	rows, err := s.store.FindMany(ctx, table, database.FindOptions{Select: columns, AsText: []string{"snapshot"},
-		Where: where, Order: []database.Order{{Field: "trashedAt", Descending: true}, {Field: "id"}}, Limit: &limit, Offset: offset,
+		Where: where, Order: []database.Order{{Field: "trashedAt", Descending: true}, {Field: "id"}}, Limit: &limit, Offset: max(0, offset),
 	})
 	if err != nil {
 		return Page{}, err

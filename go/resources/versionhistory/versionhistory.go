@@ -5,21 +5,23 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"maps"
 	"strconv"
 	"time"
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
+const Category = "version-history"
 const table = "versions"
 
 var ErrNotFound = errors.New("version history: version not found")
 var ErrInvalidSnapshot = errors.New("version history: invalid snapshot")
 var ErrInvalidReason = errors.New("version history: invalid reason")
+var ErrInvalidResolver = errors.New("version history: invalid ownership resolver")
 
 var columns = []string{"id", "resourceType", "resourceId", "version", "userId", "snapshot", "changes", "reason", "createdAt"}
 
@@ -53,7 +55,7 @@ type Comparison struct {
 
 type Service struct {
 	store  database.DataStore
-	owners map[string]OwnerResolver
+	owners resourcewire.OwnerRegistry
 	clock  func() time.Time
 }
 
@@ -61,31 +63,58 @@ func New(store database.DataStore, owners map[string]OwnerResolver, clock func()
 	if clock == nil {
 		clock = time.Now
 	}
-	return &Service{store: store, owners: maps.Clone(owners), clock: clock}
+	return &Service{store: store, owners: resourcewire.NewOwnerRegistry(owners), clock: clock}
 }
+
+func (s *Service) SetOwnerResolver(resourceType string, resolver OwnerResolver) error {
+	if !s.owners.Set(resourceType, resolver) {
+		return ErrInvalidResolver
+	}
+	return nil
+}
+
+func (s *Service) GetOwnerResolver(resourceType string) (OwnerResolver, bool) {
+	return s.owners.Get(resourceType)
+}
+
+func (s *Service) RemoveOwnerResolver(resourceType string) bool {
+	return s.owners.Remove(resourceType)
+}
+
+func (s *Service) ClearOwnerResolvers() { s.owners.Clear() }
 
 // Resource binds all subsequent operations to one authorized parent.
 type Resource struct {
-	service *Service
-	parent  OwnerContext
+	service  *Service
+	parent   OwnerContext
+	provider permissions.Provider
 }
 
 func (s *Service) ForResource(ctx context.Context, parent OwnerContext) (*Resource, error) {
-	if !resourcewire.Authorized(ctx, s.owners[parent.ResourceType], parent) {
+	return s.forResource(ctx, parent, nil)
+}
+
+func (s *Service) forResource(ctx context.Context, parent OwnerContext, provider permissions.Provider) (*Resource, error) {
+	resource := &Resource{service: s, parent: parent, provider: provider}
+	if !resource.authorized(ctx) {
 		return nil, ErrNotFound
 	}
-	return &Resource{service: s, parent: parent}, nil
+	return resource, nil
 }
 
 func (s *Service) ByID(ctx context.Context, actor, id string) (Version, error) {
-	if actor == "" || !uuid.Valid(id) {
+	return s.ForActor(actor, nil).ByID(ctx, id)
+}
+
+func (access Access) ByID(ctx context.Context, id string) (Version, error) {
+	if access.service == nil || access.actor == "" || !uuid.Valid(id) {
 		return Version{}, ErrNotFound
 	}
-	record, err := s.first(ctx, []database.Condition{equal("id", id)}, nil)
+	record, err := access.service.first(ctx, []database.Condition{equal("id", id)}, nil)
 	if err != nil {
 		return Version{}, err
 	}
-	_, err = s.ForResource(ctx, OwnerContext{UserID: actor, ResourceType: record.ResourceType, ResourceID: record.ResourceID})
+	_, err = access.ForResource(ctx, record.ResourceType, record.ResourceID)
 	if err != nil {
 		return Version{}, err
 	}
@@ -93,11 +122,15 @@ func (s *Service) ByID(ctx context.Context, actor, id string) (Version, error) {
 }
 
 func (s *Service) Compare(ctx context.Context, actor, leftID, rightID string) (Comparison, error) {
-	left, err := s.ByID(ctx, actor, leftID)
+	return s.ForActor(actor, nil).Compare(ctx, leftID, rightID)
+}
+
+func (access Access) Compare(ctx context.Context, leftID, rightID string) (Comparison, error) {
+	left, err := access.ByID(ctx, leftID)
 	if err != nil {
 		return Comparison{}, err
 	}
-	right, err := s.ByID(ctx, actor, rightID)
+	right, err := access.ByID(ctx, rightID)
 	if err != nil {
 		return Comparison{}, err
 	}
@@ -112,7 +145,11 @@ func (s *Service) Compare(ctx context.Context, actor, leftID, rightID string) (C
 }
 
 func (s *Service) Restore(ctx context.Context, actor, id string, reason *string) (Version, error) {
-	record, err := s.ByID(ctx, actor, id)
+	return s.ForActor(actor, nil).Restore(ctx, id, reason)
+}
+
+func (access Access) Restore(ctx context.Context, id string, reason *string) (Version, error) {
+	record, err := access.ByID(ctx, id)
 	if err != nil {
 		return Version{}, err
 	}
@@ -120,14 +157,29 @@ func (s *Service) Restore(ctx context.Context, actor, id string, reason *string)
 		message := "Restored from version " + strconv.FormatInt(record.Number, 10)
 		reason = &message
 	}
-	resource := Resource{service: s, parent: OwnerContext{UserID: actor, ResourceType: record.ResourceType, ResourceID: record.ResourceID}}
+	resource := Resource{service: access.service, provider: access.provider,
+		parent: OwnerContext{UserID: access.actor, ResourceType: record.ResourceType, ResourceID: record.ResourceID}}
 	return resource.Append(ctx, record.Snapshot, reason)
 }
 
 func (r *Resource) Append(ctx context.Context, snapshot json.RawMessage, reason *string) (Version, error) {
-	if r == nil || r.service == nil {
+	if !r.authorized(ctx) {
 		return Version{}, ErrNotFound
 	}
+	actor := r.parent.UserID
+	return r.service.append(ctx, r.parent.ResourceType, r.parent.ResourceID, &actor, snapshot, reason)
+}
+
+// RecordSystemSnapshot records work done by the application itself with a null author.
+// Request handlers use ForActor and Append to enforce parent ownership and record the session user.
+func (s *Service) RecordSystemSnapshot(ctx context.Context, resourceType, resourceID string, snapshot json.RawMessage, reason *string) (Version, error) {
+	if !resourcewire.ReferenceSegment(resourceType) || !resourcewire.ReferenceSegment(resourceID) {
+		return Version{}, ErrNotFound
+	}
+	return s.append(ctx, resourceType, resourceID, nil, snapshot, reason)
+}
+
+func (s *Service) append(ctx context.Context, resourceType, resourceID string, actor *string, snapshot json.RawMessage, reason *string) (Version, error) {
 	var value any
 	if json.Unmarshal(snapshot, &value) != nil {
 		return Version{}, ErrInvalidSnapshot
@@ -135,8 +187,9 @@ func (r *Resource) Append(ctx context.Context, snapshot json.RawMessage, reason 
 	if reason != nil && len(utf16.Encode([]rune(*reason))) > 2000 {
 		return Version{}, ErrInvalidReason
 	}
+	scope := []database.Condition{equal("resourceType", resourceType), equal("resourceId", resourceID)}
 	for range 24 {
-		previous, err := r.service.first(ctx, r.scope(), []database.Order{{Field: "version", Descending: true}})
+		previous, err := s.first(ctx, scope, []database.Order{{Field: "version", Descending: true}})
 		if err != nil && !errors.Is(err, ErrNotFound) {
 			return Version{}, err
 		}
@@ -152,9 +205,9 @@ func (r *Resource) Append(ctx context.Context, snapshot json.RawMessage, reason 
 			}
 			changes = string(encoded)
 		}
-		result, err := r.service.store.Create(ctx, table, database.Record{"id": uuid.New(), "resourceType": r.parent.ResourceType,
-			"resourceId": r.parent.ResourceID, "version": previous.Number + 1, "userId": r.parent.UserID,
-			"snapshot": string(snapshot), "changes": changes, "reason": reason, "createdAt": r.service.clock().UTC(),
+		result, err := s.store.Create(ctx, table, database.Record{"id": uuid.New(), "resourceType": resourceType,
+			"resourceId": resourceID, "version": previous.Number + 1, "userId": actor,
+			"snapshot": string(snapshot), "changes": changes, "reason": reason, "createdAt": s.clock().UTC(),
 		})
 		if err == nil {
 			if result.Data == nil {
@@ -172,34 +225,34 @@ func (r *Resource) Append(ctx context.Context, snapshot json.RawMessage, reason 
 }
 
 func (r *Resource) ByNumber(ctx context.Context, number int64) (Version, error) {
-	if r == nil || r.service == nil {
+	if !r.authorized(ctx) {
 		return Version{}, ErrNotFound
 	}
 	return r.service.first(ctx, append(r.scope(), equal("version", number)), nil)
 }
 
 func (r *Resource) Count(ctx context.Context) (int64, error) {
-	if r == nil || r.service == nil {
+	if !r.authorized(ctx) {
 		return 0, ErrNotFound
 	}
 	return r.service.store.Count(ctx, table, r.scope())
 }
 
 func (r *Resource) List(ctx context.Context, limit, offset int) (Page, error) {
-	if r == nil || r.service == nil {
+	if !r.authorized(ctx) {
 		return Page{}, ErrNotFound
 	}
 	if limit == 0 {
 		limit = 20
 	}
-	limit, offset = min(100, max(1, limit)), max(0, offset)
+	limit = min(500, max(1, limit))
 	rows, err := r.service.store.FindMany(ctx, table, database.FindOptions{Select: columns, AsText: []string{"snapshot", "changes"},
-		Where: r.scope(), Order: []database.Order{{Field: "version", Descending: true}}, Limit: &limit, Offset: offset,
+		Where: r.scope(), Order: []database.Order{{Field: "version", Descending: true}}, Limit: &limit, Offset: max(0, offset),
 	})
 	if err != nil {
 		return Page{}, err
 	}
-	total, err := r.Count(ctx)
+	total, err := r.service.store.Count(ctx, table, r.scope())
 	if err != nil {
 		return Page{}, err
 	}
@@ -212,6 +265,23 @@ func (r *Resource) List(ctx context.Context, limit, offset int) (Page, error) {
 		page.Data = append(page.Data, version)
 	}
 	return page, nil
+}
+
+// Latest returns the highest version for this parent.
+func (r *Resource) Latest(ctx context.Context) (Version, error) {
+	if !r.authorized(ctx) {
+		return Version{}, ErrNotFound
+	}
+	return r.service.first(ctx, r.scope(), []database.Order{{Field: "version", Descending: true}})
+}
+
+// Delete removes this parent's history when the current actor is still authorized.
+func (r *Resource) Delete(ctx context.Context) (int64, error) {
+	if !r.authorized(ctx) {
+		return 0, ErrNotFound
+	}
+	result, err := r.service.store.DeleteMany(ctx, table, r.scope())
+	return result.Affected, err
 }
 
 func (r *Resource) scope() []database.Condition {

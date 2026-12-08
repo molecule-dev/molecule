@@ -196,6 +196,8 @@ type Config struct {
 	TagOwners map[string]tag.OwnerResolver
 	// VersionOwners authorizes access to snapshots for explicitly registered resource types.
 	VersionOwners map[string]versionhistory.OwnerResolver
+	// VersionHistoryAdmin enables cross-owner version operations for authorized staff.
+	VersionHistoryAdmin bool
 	// TrashOwners authorizes snapshot creation and TrashRestore restores each registered type.
 	TrashOwners  map[string]trash.OwnerResolver
 	TrashRestore map[string]trash.RestoreCallback
@@ -275,6 +277,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.TrashAdmin && (!resources[ResourceTrash] || cfg.Permissions == nil) {
 		return nil, fmt.Errorf("app: trash administration requires the trash resource and a permissions provider")
+	}
+	if cfg.VersionHistoryAdmin && (!resources[ResourceVersionHistory] || cfg.Permissions == nil) {
+		return nil, fmt.Errorf("app: version history administration requires its resource and a permissions provider")
 	}
 	registry := new(bond.Registry)
 	for _, category := range cfg.RequiredSingletons {
@@ -832,6 +837,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceVersionHistory] {
 		h.versions = versionhistory.New(dataStore, cfg.VersionOwners, clock)
+		if cfg.VersionHistoryAdmin {
+			h.versionHistoryAdmin = cfg.Permissions
+		}
+		if err := bond.Register(registry, versionhistory.Category, h.versions); err != nil {
+			return nil, err
+		}
 	}
 	if resources[ResourceTrash] {
 		h.trash = trash.New(transactionalStore, cfg.TrashOwners, cfg.TrashRestore, clock)
@@ -1031,6 +1042,7 @@ type handlers struct {
 	forum                   *forumthread.Service
 	forumPath               string
 	versions                *versionhistory.Service
+	versionHistoryAdmin     permissions.Provider
 	trash                   *trash.Service
 	trashAdmin              permissions.Provider
 	reset                   resetEmail

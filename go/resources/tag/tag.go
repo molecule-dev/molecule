@@ -4,9 +4,7 @@ package tag
 import (
 	"context"
 	"errors"
-	"maps"
 	"strings"
-	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -80,52 +78,35 @@ type Service struct {
 	store       database.DataStore
 	db          database.Executor
 	permissions permissions.Provider
-	ownersMu    sync.RWMutex
-	owners      map[string]OwnerResolver
+	owners      resourcewire.OwnerRegistry
 	clock       func() time.Time
 }
 
 // SetOwnerResolver installs the ownership policy for one parent resource type.
 func (s *Service) SetOwnerResolver(resourceType string, resolver OwnerResolver) error {
-	if !resourcewire.ReferenceSegment(resourceType) || len(resourceType) > 50 || resolver == nil {
+	if len(resourceType) > 50 || !s.owners.Set(resourceType, resolver) {
 		return ErrInvalidValues
 	}
-	s.ownersMu.Lock()
-	defer s.ownersMu.Unlock()
-	if s.owners == nil {
-		s.owners = make(map[string]OwnerResolver)
-	}
-	s.owners[resourceType] = resolver
 	return nil
 }
 
 func (s *Service) GetOwnerResolver(resourceType string) (OwnerResolver, bool) {
-	s.ownersMu.RLock()
-	defer s.ownersMu.RUnlock()
-	resolver, found := s.owners[resourceType]
-	return resolver, found
+	return s.owners.Get(resourceType)
 }
 
 func (s *Service) RemoveOwnerResolver(resourceType string) bool {
-	s.ownersMu.Lock()
-	defer s.ownersMu.Unlock()
-	_, existed := s.owners[resourceType]
-	delete(s.owners, resourceType)
-	return existed
+	return s.owners.Remove(resourceType)
 }
 
 func (s *Service) ClearOwnerResolvers() {
-	s.ownersMu.Lock()
-	defer s.ownersMu.Unlock()
-	clear(s.owners)
+	s.owners.Clear()
 }
 
 func (s *Service) IsWriteAuthorized(ctx context.Context, owner OwnerContext) bool {
 	if !uuid.Valid(owner.ResourceID) || len(owner.ResourceType) > 50 {
 		return false
 	}
-	resolver, _ := s.GetOwnerResolver(owner.ResourceType)
-	return resourcewire.Authorized(ctx, resolver, owner)
+	return s.owners.Authorize(ctx, owner)
 }
 
 func New(config Config) *Service {
@@ -133,7 +114,7 @@ func New(config Config) *Service {
 		config.Clock = time.Now
 	}
 	return &Service{store: config.Store, db: config.Database, permissions: config.Permissions,
-		owners: maps.Clone(config.Owners), clock: config.Clock}
+		owners: resourcewire.NewOwnerRegistry(config.Owners), clock: config.Clock}
 }
 
 // Editor is scoped to a verified administrator and exposes taxonomy mutations.

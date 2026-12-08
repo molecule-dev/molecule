@@ -12,6 +12,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var versionSchema = []string{
@@ -36,9 +37,8 @@ func (h handlers) mountVersions(r chi.Router) {
 }
 
 func (h handlers) versionOwner(w http.ResponseWriter, r *http.Request, viewer identity) *versionhistory.Resource {
-	resource, err := h.versions.ForResource(r.Context(), versionhistory.OwnerContext{
-		UserID: viewer.UserID, ResourceType: chi.URLParam(r, "resourceType"), ResourceID: chi.URLParam(r, "resourceId"),
-	})
+	resource, err := h.versions.ForActor(viewer.UserID, h.versionHistoryAdmin).ForResource(r.Context(),
+		chi.URLParam(r, "resourceType"), chi.URLParam(r, "resourceId"))
 	if err != nil {
 		versionResponse(w, 200, nil, err, "readFailed", "Failed to read version")
 	}
@@ -50,11 +50,11 @@ func (h handlers) createVersion(w http.ResponseWriter, r *http.Request, viewer i
 	if resource == nil {
 		return
 	}
-	body, reason, ok := versionInput(w, r)
+	input, ok := versionInput(w, r, true)
 	if !ok {
 		return
 	}
-	result, err := resource.Append(r.Context(), body["snapshot"], reason)
+	result, err := resource.Append(r.Context(), input.Snapshot, input.Reason)
 	versionResponse(w, 201, result, err, "createFailed", "Failed to create version")
 }
 
@@ -92,21 +92,21 @@ func (h handlers) readVersionNumber(w http.ResponseWriter, r *http.Request, view
 }
 
 func (h handlers) readVersion(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.versions.ByID(r.Context(), viewer.UserID, chi.URLParam(r, "versionId"))
+	result, err := h.versions.ForActor(viewer.UserID, h.versionHistoryAdmin).ByID(r.Context(), chi.URLParam(r, "versionId"))
 	versionResponse(w, 200, result, err, "readFailed", "Failed to read version")
 }
 
 func (h handlers) restoreVersion(w http.ResponseWriter, r *http.Request, viewer identity) {
-	_, reason, ok := versionInput(w, r)
+	input, ok := versionInput(w, r, false)
 	if !ok {
 		return
 	}
-	result, err := h.versions.Restore(r.Context(), viewer.UserID, chi.URLParam(r, "versionId"), reason)
+	result, err := h.versions.ForActor(viewer.UserID, h.versionHistoryAdmin).Restore(r.Context(), chi.URLParam(r, "versionId"), input.Reason)
 	versionResponse(w, 201, result, err, "restoreFailed", "Failed to restore version")
 }
 
 func (h handlers) diffVersions(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.versions.Compare(r.Context(), viewer.UserID, chi.URLParam(r, "versionId"), chi.URLParam(r, "otherVersionId"))
+	result, err := h.versions.ForActor(viewer.UserID, h.versionHistoryAdmin).Compare(r.Context(), chi.URLParam(r, "versionId"), chi.URLParam(r, "otherVersionId"))
 	if errors.Is(err, versionhistory.ErrNotFound) {
 		httpmiddleware.WriteError(w, 404, "versionHistory.error.diffNotFound", "One or both versions not found, or they belong to different resources")
 		return
@@ -114,20 +114,18 @@ func (h handlers) diffVersions(w http.ResponseWriter, r *http.Request, viewer id
 	versionResponse(w, 200, result, err, "diffFailed", "Failed to diff versions")
 }
 
-func versionInput(w http.ResponseWriter, r *http.Request) (map[string]json.RawMessage, *string, bool) {
+func versionInput(w http.ResponseWriter, r *http.Request, snapshotRequired bool) (versionhistory.Input, bool) {
 	var body map[string]json.RawMessage
-	if r.Body == nil || r.Body == http.NoBody || r.ContentLength == 0 {
-		return body, nil, true
+	if r.Body != nil && r.Body != http.NoBody && r.ContentLength != 0 && !httpmiddleware.ParseJSON(r, w, &body) {
+		return versionhistory.Input{}, false
 	}
-	if !httpmiddleware.ParseJSON(r, w, &body) {
-		return nil, nil, false
+	input, issues := versionhistory.ParseInput(body, snapshotRequired)
+	if len(issues) != 0 {
+		details := (&validation.IssuesError{Issues: issues}).Error()
+		httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{Error: details, ErrorKey: "versionHistory.error.validationFailed"})
+		return versionhistory.Input{}, false
 	}
-	var reason *string
-	if raw, present := body["reason"]; present && json.Unmarshal(raw, &reason) != nil {
-		versionResponse(w, 400, nil, versionhistory.ErrInvalidReason, "", "")
-		return nil, nil, false
-	}
-	return body, reason, true
+	return input, true
 }
 
 func versionResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {
@@ -169,5 +167,5 @@ func boundedPage(params url.Values) (limit, offset int) {
 	if limitValue == 0 {
 		limitValue = 20
 	}
-	return int(min(100, max(1, limitValue))), int(min(2147483647, max(0, offsetValue)))
+	return int(min(500, max(1, limitValue))), int(min(2147483647, max(-2147483648, offsetValue)))
 }

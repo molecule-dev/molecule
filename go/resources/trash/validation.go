@@ -3,7 +3,6 @@ package trash
 import (
 	"encoding/json"
 	"math"
-	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
@@ -15,13 +14,9 @@ func ParseInput(data map[string]json.RawMessage) (Input, []validation.Issue) {
 	if !json.Valid(input.Snapshot) {
 		issues = append(issues, validation.Issue{Field: "snapshot", Code: "invalid_union", Message: "Invalid input"})
 	}
-	if raw, present := data["reason"]; present {
-		if json.Unmarshal(raw, &input.Reason) != nil {
-			issues = append(issues, invalidType("reason", "string", validation.JSONType(raw)))
-		} else if input.Reason != nil && len(utf16.Encode([]rune(*input.Reason))) > 2000 {
-			issues = append(issues, validation.Issue{Field: "reason", Code: "too_big", Message: "Too big: expected string to have <=2000 characters"})
-		}
-	}
+	reason, problems := validation.OptionalString(data["reason"], "reason", 2000)
+	input.Reason = reason
+	issues = append(issues, problems...)
 	if raw, present := data["ttlMs"]; present && validation.JSONType(raw) != "null" {
 		if kind := validation.JSONType(raw); kind != "number" {
 			issues = append(issues, invalidType("ttlMs", "number", kind))

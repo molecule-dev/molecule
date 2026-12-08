@@ -194,6 +194,10 @@ func trashHTTP(t *testing.T, pool database.Pool) {
 		len(page.Data) != 1 || page.Data[0].ID != untimed.ID || page.Total != 3 || page.Limit != 1 {
 		t.Fatal("trash page did not preserve total, order and pagination")
 	}
+	if err := json.Unmarshal(f.call(200, "GET", entries+"?limit=999rows&offset=-2&includeInactive=true", owner, "").Body.Bytes(), &page); err != nil ||
+		len(page.Data) != 3 || page.Data[0].ID != untimed.ID || page.Limit != 500 || page.Offset != -2 {
+		t.Fatal("trash pagination did not preserve the canonical limit and offset envelope")
+	}
 	callback, ok := service.GetRestoreCallback("go-projects")
 	if !ok || !service.RemoveRestoreCallback("go-projects") || service.RemoveRestoreCallback("go-projects") {
 		t.Fatal("registered restore callback could not be removed once")

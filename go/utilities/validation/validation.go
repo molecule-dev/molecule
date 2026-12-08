@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf16"
 )
 
 // Issue is a public validation diagnostic with a field path and stable code.
@@ -39,6 +40,21 @@ func JSONType(value json.RawMessage) string {
 	default:
 		return "number"
 	}
+}
+
+// OptionalString accepts an omitted or null string and measures length in UTF-16 units.
+func OptionalString(value json.RawMessage, field string, maxUnits int) (*string, []Issue) {
+	if len(value) == 0 {
+		return nil, nil
+	}
+	var result *string
+	if json.Unmarshal(value, &result) != nil {
+		return nil, []Issue{{Field: field, Code: "invalid_type", Message: "Invalid input: expected string, received " + JSONType(value)}}
+	}
+	if result != nil && len(utf16.Encode([]rune(*result))) > maxUnits {
+		return nil, []Issue{{Field: field, Code: "too_big", Message: fmt.Sprintf("Too big: expected string to have <=%d characters", maxUnits)}}
+	}
+	return result, nil
 }
 
 // SafeParse validates input and returns the detailed failure when invalid.
