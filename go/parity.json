@@ -13377,10 +13377,28 @@
           "path": "go/bonds/queue/sqs/sqs_test.go",
           "case": "TestSQSLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSExplicitAutoCreationAndAccountScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/queue-sqs"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSLive",
+          "receipt": "go/evidence/vendor-live-sqs-ea59c1e9f2.json"
         }
       ],
       "implementation": [
-        "go/bonds/queue/sqs/sqs.go"
+        "go/bonds/queue/sqs/sqs.go",
+        "go/bonds/queue/sqs/secrets.go",
+        "go/bonds/queue/sqs/browser_js.go"
       ]
     },
     "@molecule/api-quiz-grading": {

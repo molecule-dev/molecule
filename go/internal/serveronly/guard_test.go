@@ -88,10 +88,10 @@ func main() {}
 const host = process;
 const fs = require('node:fs');
 globalThis.crypto ??= require('node:crypto').webcrypto;
+if (host.argv[3] === 'browser') globalThis.process = undefined;
 require(host.argv[1]);
 globalThis.window = {};
 globalThis.document = {};
-if (host.argv[3] === 'browser') globalThis.process = {};
 const go = new Go();
 go.exit = (code) => { host.exitCode = code; };
 WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
