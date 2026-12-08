@@ -4907,6 +4907,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-paracrine-file"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "sqlx",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-password-bcrypt"
 version = "0.1.0"
 dependencies = [

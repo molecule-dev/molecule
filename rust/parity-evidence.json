@@ -9291,5 +9291,44 @@
       "rust/crates/ai-text/src/teleocr/output.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-paracrine": {
+    "checks": [
+      {
+        "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      },
+      {
+        "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/paracrine.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-paracrine-file": {
+    "checks": [
+      {
+        "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      },
+      {
+        "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/paracrine-file/src/lib.rs",
+      "rust/crates/paracrine-file/src/delivery.rs",
+      "rust/crates/paracrine-file/src/filesystem.rs",
+      "rust/crates/paracrine-file/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }

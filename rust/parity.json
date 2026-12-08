@@ -8092,7 +8092,22 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+        },
+        {
+          "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/paracrine.rs"
+      ]
     },
     "@molecule/api-paracrine-file": {
       "group": "bonds",
@@ -8101,7 +8116,25 @@
       "dependencies": [
         "@molecule/api-paracrine"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "file_mailboxes_keep_explicit_non_destructive_receipts_and_retention",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+        },
+        {
+          "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/paracrine-file/src/lib.rs",
+        "rust/crates/paracrine-file/src/delivery.rs",
+        "rust/crates/paracrine-file/src/filesystem.rs",
+        "rust/crates/paracrine-file/src/schema.sql"
+      ]
     },
     "@molecule/api-password": {
       "group": "core",

@@ -58,6 +58,7 @@ pub mod nutrition;
 pub mod oauth;
 pub mod oauth_client;
 pub mod ocr;
+pub mod paracrine;
 pub mod password;
 pub mod payments;
 pub mod permissions;
