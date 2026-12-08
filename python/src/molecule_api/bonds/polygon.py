@@ -29,7 +29,13 @@ _RANGES = {
 
 
 def _number(value: object) -> float | None:
-    return value if type(value) in {int, float} and math.isfinite(value) else None
+    if type(value) not in {int, float}:
+        return None
+    try:
+        number = float(value)
+    except OverflowError:
+        return None
+    return number if math.isfinite(number) else None
 
 
 class PolygonEquityPrices:
@@ -76,7 +82,7 @@ class PolygonEquityPrices:
         observed = _number(data.get("t"))
         try:
             timestamp = (
-                datetime.fromtimestamp((observed // 1_000_000) / 1000, UTC)
+                datetime.fromtimestamp(math.floor(observed / 1_000_000) / 1000, UTC)
                 if observed is not None
                 else datetime.now(UTC)
             )

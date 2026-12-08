@@ -1,11 +1,15 @@
 """Verify equity bond wire contracts and safe handling of vendor credentials."""
 
+import asyncio
 import json
 import os
 import secrets
+import shutil
+from collections import Counter
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
+from pathlib import Path
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
@@ -143,6 +147,12 @@ def vendor_stub():
             expected_key = "apikey" if path == "/query" else "apiKey"
             authenticated = params.pop(expected_key, None) == credential
             observed.append((path, params, authenticated))
+            if params.get("symbol") == "REDIRECT" or path.endswith("/REDIRECT"):
+                self.send_response(302)
+                self.send_header("Location", "/redirect-must-not-be-followed")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             status, body = alpha(params) if path == "/query" else polygon(path)
             encoded = json.dumps(body).encode()
             self.send_response(status)
@@ -253,6 +263,95 @@ async def test_polygon_wire_contract_and_optional_quote(vendor_stub, monkeypatch
     sanitized = credential not in str(error.value)
     assert sanitized and error.value.code == "UPSTREAM_ERROR"
     assert all(record[2] for record in observed)
+
+
+@pytest.mark.parametrize(
+    ("name", "factory"),
+    [("alpha-vantage", AlphaVantageEquityPrices), ("polygon", PolygonEquityPrices)],
+)
+async def test_original_equity_provider_uses_the_same_authenticated_requests(
+    vendor_stub, name, factory,
+):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / f"packages/api/bonds/equity-prices/{name}/src/provider.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip("The original TypeScript equity provider is required")
+    origin, key, observed = vendor_stub
+    provider = factory(key, base_url=origin)
+    results = [
+        await provider.get_quote("XYZ"),
+        await provider.get_historical("A/B", "5d"),
+        await provider.get_historical("XYZ", "max"),
+        await provider.search_symbol("Example & more"),
+        await provider.get_fundamentals("XYZ"),
+        await provider.list_supported_exchanges(),
+    ]
+    if name == "polygon":
+        results.append(await provider.get_fundamentals("NOQUOTE"))
+    errors = []
+    for symbol in ("THROTTLED", "BAD", "REDIRECT"):
+        with pytest.raises(VendorError) as caught:
+            await provider.get_quote(symbol)
+        failure = caught.value
+        assert key not in str(failure)
+        errors.append([failure.code, failure.retry_after_seconds])
+    native = list(observed)
+    observed.clear()
+    script = """
+        import { registerHooks } from 'node:module';
+        import { readFileSync } from 'node:fs';
+        registerHooks({ resolve(name, context, next) {
+          if (name === '@molecule/api-secrets') {
+            return {url:'data:text/javascript,export function registerSecrets(){}', shortCircuit:true};
+          }
+          if (name.startsWith('./') && name.endsWith('.js')) {
+            return next(name.slice(0, -2) + 'ts', context);
+          }
+          return next(name, context);
+        }});
+        const {createProvider} = await import(process.argv[1]);
+        const {origin, name} = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({baseUrl:origin});
+        const results = [
+          await provider.getQuote('XYZ'), await provider.getHistorical('A/B', '5d'),
+          await provider.getHistorical('XYZ', 'max'), await provider.searchSymbol('Example & more'),
+          await provider.getFundamentals('XYZ'), await provider.listSupportedExchanges(),
+        ];
+        if (name === 'polygon') results.push(await provider.getFundamentals('NOQUOTE'));
+        const errors = [];
+        for (const symbol of ['THROTTLED', 'BAD', 'REDIRECT']) {
+          try { await provider.getQuote(symbol); }
+          catch (error) {
+            const key = process.env.POLYGON_API_KEY ?? process.env.ALPHA_VANTAGE_API_KEY;
+            if (error.message.includes(key)) throw Error('A vendor credential reached a diagnostic');
+            errors.push([error.cause?.code, error.cause?.retryAfterSeconds ?? null]);
+          }
+        }
+        process.stdout.write(JSON.stringify({results, errors}));
+    """
+    key_name = "POLYGON_API_KEY" if name == "polygon" else "ALPHA_VANTAGE_API_KEY"
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, source.as_uri(),
+        env={"PATH": os.environ.get("PATH", os.defpath), key_name: key, "TZ": "Pacific/Auckland"},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"origin": origin, "name": name}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 15)
+    assert process.returncode == 0, "The original equity provider fixture failed"
+    assert key.encode() not in output + diagnostics
+    expected = json.dumps(
+        {"results": results, "errors": errors},
+        default=lambda value: value.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
+    )
+    assert json.loads(output) == json.loads(expected)
+    assert Counter(json.dumps(row, sort_keys=True) for row in observed) == Counter(
+        json.dumps(row, sort_keys=True) for row in native
+    )
+    assert all(authenticated for _, _, authenticated in observed)
 
 
 @pytest.mark.parametrize(

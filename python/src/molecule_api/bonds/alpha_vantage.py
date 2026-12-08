@@ -2,9 +2,10 @@
 
 import math
 import os
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
+from molecule_api.config import parse_config_number
 from molecule_api.equity_prices import (
     EquityFundamentals,
     EquityHistoricalBar,
@@ -28,13 +29,13 @@ _RANGES = {
 
 
 def _number(value: object) -> float | None:
-    if not isinstance(value, str | float | int) or isinstance(value, bool):
+    if not isinstance(value, str | float | int) or isinstance(value, bool) or value == "":
         return None
     try:
-        number = float(value)
-    except (OverflowError, ValueError):
+        number = parse_config_number(value) if isinstance(value, str) else float(value)
+    except OverflowError:
         return None
-    return number if math.isfinite(number) else None
+    return number if number is not None and math.isfinite(number) else None
 
 
 class AlphaVantageEquityPrices:
@@ -84,7 +85,7 @@ class AlphaVantageEquityPrices:
             raise VendorError(
                 "RATE_LIMITED", "Alpha Vantage rate limit reached. Try again shortly."
             )
-        if body.get("Error Message"):
+        if isinstance(message := body.get("Error Message"), str) and message:
             raise VendorError("UPSTREAM_ERROR", "Alpha Vantage rejected the request.")
         return body
 
@@ -97,11 +98,11 @@ class AlphaVantageEquityPrices:
             raise VendorError(
                 "UPSTREAM_ERROR", "Alpha Vantage returned a quote with no price."
             )
-        date = quote.get("07. latest trading day")
+        trading_day = quote.get("07. latest trading day")
         try:
             timestamp = (
-                datetime.fromisoformat(date).replace(tzinfo=UTC)
-                if date
+                datetime.combine(date.fromisoformat(trading_day), datetime.min.time(), UTC)
+                if trading_day
                 else datetime.now(UTC)
             )
         except (TypeError, ValueError):

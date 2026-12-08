@@ -4396,11 +4396,11 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_equity_providers.py",
-          "case": "authentication, daily and intraday requests, ascending bounded bars, fundamentals, search, HTTP 200 rate-limit body and redacted errors",
+          "case": "Original TypeScript and Python requests to the same authenticated receiver, normalized UTC quotes and daily and intraday bars, bounded history, fundamentals and symbol search, HTTP 200 rate limits, redacted failures, and refusal to follow redirects",
           "mode": "stub-server"
         }
       ],
@@ -4436,11 +4436,11 @@
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_equity_providers.py",
-          "case": "authentication, quote units and timestamps, aggregation windows, reference data, optional quote in fundamentals, rounded retry-after and redacted errors",
+          "case": "Original TypeScript and Python requests to the same authenticated receiver, timestamps and aggregation windows, active symbol reference data, optional trade prices in fundamentals, rounded Retry-After, redacted failures, and refusal to follow redirects",
           "mode": "stub-server"
         }
       ],

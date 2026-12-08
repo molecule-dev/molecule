@@ -295,7 +295,7 @@ describe('polygon equity-prices provider', () => {
       } catch (error) {
         caught = error as Error
       }
-      expect(caught?.message).toContain('Unknown ticker XYZ')
+      expect(caught?.message).toBe('Polygon rejected the request.')
       const cause = caught?.cause as { code?: string } | undefined
       expect(cause?.code).toBe('UPSTREAM_ERROR')
     })
@@ -334,7 +334,7 @@ describe('polygon equity-prices provider', () => {
 
       expect(caught).toBeDefined()
       expect(caught?.message).not.toContain('super-secret-key')
-      expect(caught?.message).toContain('apiKey=REDACTED')
+      expect(caught?.message).not.toContain('apiKey=')
       expect(caught?.message).toContain('status 500')
     })
   })
