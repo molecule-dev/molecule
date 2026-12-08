@@ -10779,16 +10779,16 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-search"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_elasticsearch.py",
-          "case": "Docker Elasticsearch index lifecycle and prefix, mapping constraints, NDJSON bulk outcomes, facets, filtering, sorting, browse mode, highlights, typeahead and missing documents",
+          "case": "Live Elasticsearch 8.17.10 with the pinned TypeScript 9.5.1 client and Python on the same index. Both agree on idempotent creation, NDJSON partial outcomes, filtering, sorted and browsing pagination, facets, escaped snippets, suggestions, missing documents and cross-runtime writes and deletion.",
           "mode": "local-live"
         },
         {
           "path": "python/tests/test_elasticsearch.py",
-          "case": "API-key precedence, basic authentication and sanitized unauthorized errors against a loopback stub",
+          "case": "Original and Python clients both use API-key precedence and basic authentication, and sanitize a reflected unauthorized payload against the same loopback receiver.",
           "mode": "stub-server"
         }
       ],

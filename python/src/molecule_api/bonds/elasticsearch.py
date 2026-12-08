@@ -131,13 +131,6 @@ class Elasticsearch:
             }
         path = self._index(name)
         try:
-            await self._request("HEAD", path)
-        except VendorError as error:
-            if error.status != 404:
-                raise
-        else:
-            return
-        try:
             await self._request("PUT", path, body)
         except VendorError as error:
             if error.vendor_code != "resource_already_exists_exception":
