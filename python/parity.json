@@ -1284,11 +1284,11 @@
         "@molecule/api-bond",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_openai_ai.py",
-          "case": "Responses and Chat Completions mode selection, scoped tool and server search requests, encrypted reasoning replay bound to the producing model, streamed usage and function calls, private quota errors, and truncated stream detection",
+          "case": "Original TypeScript and Python match authenticated Responses and Chat Completions requests, developer instructions, function calls, model-bound reasoning replay and terminal metering. Native checks cover scoped server searches, quota handling, and interrupted streams",
           "mode": "stub-server"
         }
       ],

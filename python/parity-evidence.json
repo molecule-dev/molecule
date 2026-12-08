@@ -6034,9 +6034,9 @@
     "checks": [{"path": "python/tests/test_local_ai.py", "case": "Original TypeScript and Python match keyless and authenticated OpenAI-compatible requests, protected request fields, streamed thinking and tool arguments, request attribution, and metering. Native tests cover tool and image history, retry and early cancellation, and incomplete streams", "mode": "stub-server"}]
   },
   "@molecule/api-ai-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/openai_ai.py", "python/src/molecule_api/bonds/openai_responses.py", "python/src/molecule_api/bonds/openai_compatible.py"],
-    "checks": [{"path": "python/tests/test_openai_ai.py", "case": "Responses and Chat Completions mode selection, scoped tool and server search requests, encrypted reasoning replay bound to the producing model, streamed usage and function calls, private quota errors, and truncated stream detection", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_openai_ai.py", "case": "Original TypeScript and Python match authenticated Responses and Chat Completions requests, developer instructions, function calls, model-bound reasoning replay and terminal metering. Native checks cover scoped server searches, quota handling, and interrupted streams", "mode": "stub-server"}]
   },
   "@molecule/api-ai-xai": {
     "status": "verified",

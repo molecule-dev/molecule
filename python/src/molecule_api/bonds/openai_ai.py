@@ -5,11 +5,12 @@ from typing import Literal
 
 import httpx
 
-from molecule_api.ai import AiRateLimitCallback
+from molecule_api.ai import AiRateLimitCallback, ChatParams
 from molecule_api.bonds.openai_compatible import OpenAICompatible
 from molecule_api.secrets import SecretDefinition
 
 type OpenAIApi = Literal["responses", "chat-completions"]
+type OpenAIQuotaSemantics = Literal["openai", "retryable"]
 
 
 class OpenAIChat(OpenAICompatible):
@@ -34,13 +35,15 @@ class OpenAIChat(OpenAICompatible):
         max_tokens: int = 4096,
         timeout_ms: float = 300_000,
         api: OpenAIApi | None = None,
+        quota_semantics: OpenAIQuotaSemantics | None = None,
         on_rate_limit: AiRateLimitCallback | None = None,
     ) -> None:
         base = (
             base_url or os.getenv("OPENAI_BASE_URL") or "https://api.openai.com"
         ).rstrip("/")
         try:
-            official_host = httpx.URL(base).host.rstrip(".") == "api.openai.com"
+            host = httpx.URL(base).host.rstrip(".")
+            official_host = host == "api.openai.com"
         except httpx.InvalidURL:
             raise ValueError("The OpenAI endpoint is invalid.") from None
         mode = (
@@ -68,5 +71,23 @@ class OpenAIChat(OpenAICompatible):
             official=True,
             required_key="OPENAI_API_KEY" if official_host else None,
             use_responses=mode == "responses",
-            check_openai_quota=official_host or mode == "responses",
+            check_openai_quota=(
+                quota_semantics == "openai"
+                if quota_semantics is not None
+                else official_host or host.endswith(".openai.azure.com")
+            ),
         )
+
+    def _body(self, params: ChatParams, model: str, stream: bool) -> dict[str, object]:
+        if self._use_responses and (system := params.get("system")):
+            request = params.copy()
+            request.pop("system", None)
+            body = super()._body(request, model, stream)
+            messages = body.get("input")
+            if isinstance(messages, list):
+                messages.insert(0, {"role": "developer", "content": system})
+        else:
+            body = super()._body(params, model, stream)
+        if not stream:
+            body.pop("stream", None)
+        return body

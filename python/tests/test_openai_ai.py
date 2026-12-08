@@ -1,8 +1,11 @@
 """Verify OpenAI Responses and compatible Chat Completions protocols."""
 
+import asyncio
 import json
 import os
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from uuid import uuid4
 
@@ -87,7 +90,7 @@ def openai_receiver():
                 }
                 self.reply(200, "application/json", json.dumps(payload))
                 return
-            if not request["stream"]:
+            if not request.get("stream"):
                 payload = RESPONSE | {
                     "output": [
                         REASONING,
@@ -199,14 +202,15 @@ async def test_responses_wire_and_provider_bound_replay(openai_receiver):
         assert (path, authorized, request_id) == ("/v1/responses", True, "fixture-id")
         assert body == {
             "model": "fixture",
-            "input": [{"role": "user", "content": "Fixture"}],
-            "stream": False,
+            "input": [
+                {"role": "developer", "content": "Instructions"},
+                {"role": "user", "content": "Fixture"},
+            ],
             "store": False,
             "truncation": "auto",
             "max_output_tokens": 90,
             "include": ["reasoning.encrypted_content"],
             "safety_identifier": "fixture-user",
-            "instructions": "Instructions",
             "reasoning": {"effort": "low"},
             "tools": [
                 {
@@ -271,7 +275,8 @@ async def test_openai_quota_failure_and_compatible_default(openai_receiver, capl
     origin, key, calls = openai_receiver
     waits = []
     openai = OpenAIChat(
-        base_url=origin, api_key=key, api="responses", on_rate_limit=waits.append
+        base_url=origin, api_key=key, api="responses", quota_semantics="openai",
+        on_rate_limit=waits.append,
     )
     compatible = OpenAIChat(base_url=origin, api_key="")
     try:
@@ -308,6 +313,66 @@ async def test_openai_quota_failure_and_compatible_default(openai_receiver, capl
     finally:
         await openai.close()
         await compatible.close()
+
+
+@pytest.mark.parametrize(
+    ("mode", "stream"),
+    [("responses", True), ("responses", False), ("chat-completions", False)],
+)
+async def test_openai_wire_and_output_match_typescript(openai_receiver, mode, stream):
+    fixture = os.getenv("MOLECULE_TEST_OPENAI_JS_DIR")
+    node = shutil.which("node")
+    if not fixture or not node or not Path(fixture, "dist/index.js").is_file():
+        pytest.skip("The compiled original OpenAI adapter is required")
+    origin, key, calls = openai_receiver
+    params = {
+        "model": "fixture",
+        "requestId": "exact-wire-request",
+        "endUserId": "opaque-user",
+        "stream": stream,
+        "messages": [{"role": "user", "content": "Fixture"}],
+        "system": "Fixture instructions",
+        "maxTokens": 90,
+        "thinking": {"type": "enabled", "budgetTokens": 20, "effort": "low"},
+        "extraBody": {"model": "ignored", "store": False},
+    }
+    if mode == "responses":
+        params["serverTools"] = [{"type": "web_search", "name": "search"}]
+    provider = OpenAIChat(base_url=origin, api_key=key, api=mode)
+    try:
+        expected = [event async for event in provider.chat(params)]
+        assert expected[-1]["type"] == "done"
+    finally:
+        await provider.close()
+    expected_calls = list(calls)
+    calls.clear()
+    script = r"""
+        import {readFileSync} from 'node:fs';
+        import {createProvider} from './dist/index.js';
+        const {baseUrl, key, params, api} = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({apiKey: key, baseUrl, api});
+        const events = [];
+        for await (const event of provider.chat(params)) events.push(event);
+        process.stdout.write(JSON.stringify(events));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, cwd=fixture, env={},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    wire = json.dumps({"baseUrl": origin, "key": key, "params": params, "api": mode}).encode()
+    output, diagnostics = await asyncio.wait_for(child.communicate(wire), 15)
+    assert child.returncode == 0, "The original OpenAI fixture did not complete"
+    assert key.encode() not in output + diagnostics
+    assert calls == expected_calls
+
+    def delivered(events):
+        return [
+            {key: value for key, value in event.items() if key != "provider" or stream}
+            for event in events if event["type"] not in {"keep_alive", "usage"}
+        ]
+
+    assert delivered(json.loads(output)) == delivered(expected)
 
 
 async def test_credentialed_openai_response():
