@@ -62,7 +62,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	if strings.TrimSpace(cfg.URL) == "" {
 		return nil, fmt.Errorf("postgresql: a connection URL is required")
 	}
-	config, err := pgxpool.ParseConfig(cfg.URL)
+	config, err := connectionConfig(cfg.URL)
 	if err != nil {
 		return nil, fmt.Errorf("postgresql: invalid connection configuration")
 	}
@@ -84,7 +84,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 	pool := &Pool{pool: native, observe: cfg.ObserveFailure}
 	if err = pool.Ping(ctx); err != nil {
 		native.Close()
-		return nil, err
+		return nil, &connectionFailure{cause: err}
 	}
 	return pool, nil
 }
