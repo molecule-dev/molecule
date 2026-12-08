@@ -494,6 +494,29 @@ jobs:
           export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
           cargo +stable test -p molecule-api-video-render --locked --test video_contract video_ffmpeg_renders_local_fixture_and_preserves_completed_output -- --exact --ignored
           cargo +stable test -p molecule-api-audio-render --locked --test audio_render_contract audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output -- --exact --ignored
+      - name: Transcribe synthetic speech with the pinned Whistle engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          fixture="$(mktemp -d)"
+          trap 'rm -rf "$fixture"' EXIT
+          engine=https://huggingface.co/Cactus-Compute/needle3/resolve/d6c7d6a2e9655505e0f8e23339356dd1705900eb/wasm
+          weights=https://huggingface.co/Cactus-Compute/whistle/resolve/88cb00eeb8928ddbcd410b491584f938ba030b07
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "$engine/needle.js" -o "$fixture/needle.js"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "$engine/needle.wasm" -o "$fixture/needle.wasm"
+          curl --fail --silent --show-error --location --retry 3 --max-time 60 "$weights/whistle.cact" -o "$fixture/whistle.cact"
+          (
+            cd "$fixture"
+            sha256sum --check <<'CHECKSUMS'
+          a675c66f506a1b6f922d852c0cc0b82a843ce9d0fab6a80a408106f516df126f  needle.js
+          7b73d09c17923bf81d6bdb82e19b3c343b8994f83d512ddec52eec9f6b029802  needle.wasm
+          b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb  whistle.cact
+          CHECKSUMS
+          )
+          export MOLECULE_TEST_WHISTLE_ASSETS="$fixture"
+          export MOLECULE_TEST_WHISTLE_NODE="$(command -v node)"
+          export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
+          cargo +stable test -p molecule-api-ai-speech-whistle --locked --test whistle_contract -- --ignored
       - name: Render PDF and screenshots with pinned Chromium
         working-directory: rust
         timeout-minutes: 8

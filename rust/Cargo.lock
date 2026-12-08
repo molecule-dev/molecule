@@ -2944,6 +2944,12 @@ dependencies = [
 ]
 
 [[package]]
+name = "hound"
+version = "3.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "62adaabb884c94955b19907d60019f4e145d091c75345379e70d1ee696f7854f"
+
+[[package]]
 name = "htmd"
 version = "0.7.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -4364,6 +4370,18 @@ dependencies = [
  "url",
  "uuid",
  "zeroize",
+]
+
+[[package]]
+name = "molecule-api-ai-speech-whistle"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "hound",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

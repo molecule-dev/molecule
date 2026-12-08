@@ -1902,7 +1902,24 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "whistle_live_transcribes_synthetic_speech_with_word_timestamps",
+          "mode": "contract",
+          "path": "rust/crates/speech-whistle/tests/whistle_contract.rs"
+        },
+        {
+          "case": "stereo_pcm_mixes_channels_and_resamples_with_fractional_positions",
+          "mode": "contract",
+          "path": "rust/crates/speech-whistle/src/wav.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/speech-whistle/src/lib.rs",
+        "rust/crates/speech-whistle/src/wav.rs",
+        "rust/crates/speech-whistle/src/worker.mjs"
+      ]
     },
     "@molecule/api-ai-summarization": {
       "group": "core",
