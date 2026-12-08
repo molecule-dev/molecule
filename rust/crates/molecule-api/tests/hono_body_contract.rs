@@ -1,8 +1,9 @@
 use std::{
-    io::Write,
+    io::{Error, Write},
     num::NonZeroUsize,
     path::Path,
     process::{Command, Stdio},
+    sync::Arc,
 };
 
 use axum::{
@@ -12,7 +13,11 @@ use axum::{
     http::header,
     routing::post,
 };
-use molecule_api::middleware::body::{BodyParser, JsonOptions, MAX_JSON_BYTES, ParsedBody};
+use molecule_api::{
+    bond::Registry,
+    i18n::{I18N, TranslateOptions, Translator, Values},
+    middleware::body::{BodyParser, JsonOptions, MAX_JSON_BYTES, ParsedBody},
+};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -53,32 +58,45 @@ async fn rust_observation(case: &Value) -> Value {
     }
     let router = Router::new().route(
         "/rust-body-contract",
-        post(|Extension(body): Extension<ParsedBody>| async { Json(body.value) }),
+        post(|Extension(body): Extension<ParsedBody>| async move {
+            Json(json!({"data": body.value, "rawBody": body.raw_body_text()}))
+        }),
     );
+    let body = if let Some(body) = case["body"].as_str() {
+        Body::from(body.to_owned())
+    } else {
+        let chunks: Vec<Vec<u8>> = serde_json::from_value(case["rawChunks"].clone()).unwrap();
+        Body::from_stream(futures_util::stream::iter(
+            chunks.into_iter().map(Ok::<_, Error>),
+        ))
+    };
     let reply = parser
         .mount(router)
-        .oneshot(
-            request
-                .body(Body::from(case["body"].as_str().unwrap().to_owned()))
-                .unwrap(),
-        )
+        .oneshot(request.body(body).unwrap())
         .await
         .unwrap();
     let (head, body) = reply.into_parts();
     let response: Value =
         serde_json::from_slice(&to_bytes(body, MAX_JSON_BYTES).await.unwrap()).unwrap();
-    json!({"status":head.status.as_u16(),"data":response})
+    if head.status.is_success() {
+        json!({"status":head.status.as_u16(),"data":response["data"],"rawBody":response["rawBody"]})
+    } else {
+        json!({"status":head.status.as_u16(),"data":response,"rawBody":null})
+    }
 }
 
 #[tokio::test]
 async fn hono_body_parser_matches_the_typescript_source_for_wire_formats_and_limits() {
     let cases = [
         json!({"type":"application/json; charset=utf-8","body":"\u{feff}{\"name\":\"rust-雪\"}"}),
+        json!({"type":"application/json","rawChunks":[b"{\"name\":\"rust-".as_slice(), &[0xe9, 0x9b], &[0xaa], b"\"}"]}),
         json!({"type":"application/json","body":""}),
+        json!({"type":"application/json","body":"\u{feff}"}),
         json!({"type":"application/json","body":"null"}),
         json!({"type":"application/json","body":"{\"private\":"}),
         json!({"type":"application/json","body":"{}","declaredLength":MAX_JSON_BYTES + 1}),
         json!({"type":"application/x-www-form-urlencoded","body":"name=old&name=rust+test&count=12&flags=%5Btrue%5D&odd=%Z9"}),
+        json!({"type":"application/x-www-form-urlencoded","rawChunks":[b"name=".as_slice(), &[0xc3], b"%A9"]}),
         json!({"type":"application/x-www-form-urlencoded","body":"name=rust","declaredLength":MAX_JSON_BYTES + 1}),
         json!({"type":"application/x-www-form-urlencoded","body":"name=rust&".repeat(101)}),
         json!({"type":"multipart/form-data; boundary=rust-form","body":"--rust-form\r\n..."}),
@@ -86,6 +104,8 @@ async fn hono_body_parser_matches_the_typescript_source_for_wire_formats_and_lim
         json!({"type":"application/x-www-form-urlencoded","body":"name=rust","route":true}),
         json!({"type":"application/vnd.rust+json","body":"true","route":true,"options":{"limit":16,"strict":false,"type":"application/*+json"}}),
         json!({"type":"application/vnd.rust+json","body":"{\"too_long\":true}","route":true,"options":{"limit":4,"strict":false,"type":"application/*+json"}}),
+        json!({"type":"application/json","body":"{\"rust\":true}","route":true,"options":{"limit":32,"strict":true,"type":" application/json"}}),
+        json!({"type":"MULTIPART/FORM-DATA; boundary=rust-form","body":"{\"rust\":true}","route":true,"options":{"limit":32,"strict":true,"type":"*/*"}}),
     ];
     let expected = typescript_observations(&cases);
     assert_eq!(expected.len(), cases.len());
@@ -125,4 +145,46 @@ async fn hono_global_parser_preserves_unread_streams_for_route_consumers() {
         .await
         .unwrap();
     assert_eq!(to_bytes(reply.into_body(), 100).await.unwrap(), body);
+}
+
+#[tokio::test]
+async fn hono_global_parser_uses_bonded_form_error_translation() {
+    struct FormTranslations;
+    impl Translator for FormTranslations {
+        fn translate(
+            &self,
+            key: &str,
+            _: Option<&Values>,
+            options: TranslateOptions<'_>,
+        ) -> String {
+            assert_eq!(key, "middleware.error.payloadTooLarge");
+            assert_eq!(options.default_value, Some("The request is too large."));
+            "La solicitud es demasiado grande.".to_owned()
+        }
+    }
+
+    let bonds = Arc::new(Registry::default());
+    bonds.bond(I18N, Arc::new(FormTranslations));
+    let router = BodyParser::hono()
+        .mount(Router::new().route("/rust-form", post(|| async { "unreached" })))
+        .layer(Extension(bonds));
+    let reply = router
+        .oneshot(
+            Request::post("/rust-form")
+                .header(header::CONTENT_TYPE, "application/x-www-form-urlencoded")
+                .body(Body::from("name=rust&".repeat(101)))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(reply.status(), 413);
+    let actual: Value =
+        serde_json::from_slice(&to_bytes(reply.into_body(), 512).await.unwrap()).unwrap();
+    assert_eq!(
+        actual,
+        json!({
+            "error": "La solicitud es demasiado grande.",
+            "errorKey": "middleware.error.payloadTooLarge"
+        })
+    );
 }

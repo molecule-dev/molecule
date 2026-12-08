@@ -5993,12 +5993,17 @@
         "case": "hono_global_parser_preserves_unread_streams_for_route_consumers",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/hono_body_contract.rs"
+      },
+      {
+        "case": "hono_global_parser_uses_bonded_form_error_translation",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/hono_body_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/middleware/body.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-middleware-cookie-parser": {
     "checks": [

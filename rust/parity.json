@@ -8112,7 +8112,7 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "hono_body_parser_matches_the_typescript_source_for_wire_formats_and_limits",
@@ -8121,6 +8121,11 @@
         },
         {
           "case": "hono_global_parser_preserves_unread_streams_for_route_consumers",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/hono_body_contract.rs"
+        },
+        {
+          "case": "hono_global_parser_uses_bonded_form_error_translation",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/hono_body_contract.rs"
         }

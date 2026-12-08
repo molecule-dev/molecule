@@ -1,5 +1,6 @@
 //! Bounded JSON and form extraction with access to the unchanged wire bytes.
 
+use std::borrow::Cow;
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
@@ -14,6 +15,7 @@ use serde::de::DeserializeOwned;
 use serde_json::{Map, Value, json};
 
 use crate::bond::{Category, MissingBond, Registry};
+use crate::i18n::{TranslateOptions, translate};
 
 pub const BODY_PARSER: Category<BodyParser> = Category::new("middleware:body-parser");
 pub const JSON_PARSER_FACTORY: Category<dyn JsonParserFactory> =
@@ -58,38 +60,61 @@ struct ValidationIssue {
 
 impl IntoResponse for BodyRejection {
     fn into_response(self) -> Response {
-        let (status, body) = match self {
+        self.answer(None)
+    }
+}
+
+impl BodyRejection {
+    fn answer(self, bonds: Option<&Registry>) -> Response {
+        let (status, key, fallback) = match self {
             Self::TooLarge => (
                 StatusCode::PAYLOAD_TOO_LARGE,
-                json!({
-                    "error": "The request is too large.", "errorKey": "middleware.error.payloadTooLarge"
-                }),
+                "middleware.error.payloadTooLarge",
+                "The request is too large.",
             ),
             Self::UnsupportedMediaType => (
                 StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                json!({
-                    "error": "Unsupported media type.", "errorKey": "middleware.error.unsupportedMediaType"
-                }),
+                "middleware.error.unsupportedMediaType",
+                "Unsupported media type.",
             ),
             Self::BadRequest => (
                 StatusCode::BAD_REQUEST,
-                json!({
-                    "error": "Bad request.", "errorKey": "middleware.error.badRequest"
-                }),
+                "middleware.error.badRequest",
+                "Bad request.",
             ),
-            Self::HonoJsonFailure => (
-                StatusCode::INTERNAL_SERVER_ERROR,
-                json!({"error": "Internal Server Error"}),
-            ),
-            Self::InvalidField { field, code } => (
-                StatusCode::BAD_REQUEST,
-                json!({
-                    "error": "Validation failed",
-                    "errors": [ValidationIssue { field, code, message: "Invalid request field" }]
-                }),
-            ),
+            Self::HonoJsonFailure => {
+                return (
+                    StatusCode::INTERNAL_SERVER_ERROR,
+                    Json(json!({"error": "Internal Server Error"})),
+                )
+                    .into_response();
+            }
+            Self::InvalidField { field, code } => {
+                return (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error": "Validation failed",
+                        "errors": [ValidationIssue { field, code, message: "Invalid request field" }]
+                    })),
+                )
+                    .into_response();
+            }
         };
-        (status, Json(body)).into_response()
+        let message = bonds.map_or_else(
+            || fallback.to_owned(),
+            |bonds| {
+                translate(
+                    bonds,
+                    key,
+                    None,
+                    TranslateOptions {
+                        default_value: Some(fallback),
+                        ..TranslateOptions::default()
+                    },
+                )
+            },
+        );
+        (status, Json(json!({"error": message, "errorKey": key}))).into_response()
     }
 }
 
@@ -198,25 +223,57 @@ pub struct ParsedBody {
     pub raw: Option<Bytes>,
     pub value: Value,
     format: Option<Format>,
+    raw_text: Option<RawText>,
+}
+
+#[derive(Clone, Copy)]
+enum RawText {
+    Utf8,
+    FetchUtf8,
+}
+
+impl ParsedBody {
+    /// The global JSON parser's decoded body for consumers of the legacy rawBody contract.
+    pub fn raw_body_text(&self) -> Option<Cow<'_, str>> {
+        let raw = self.raw.as_deref()?;
+        let raw = match self.raw_text? {
+            RawText::Utf8 => raw,
+            RawText::FetchUtf8 => raw.strip_prefix(UTF8_BOM).unwrap_or(raw),
+        };
+        (!raw.is_empty()).then(|| String::from_utf8_lossy(raw))
+    }
 }
 
 async fn parse_request(
     State(parser): State<Arc<BodyParser>>,
     request: Request,
     next: Next,
+) -> Response {
+    let bonds = request.extensions().get::<Arc<Registry>>().cloned();
+    parse_request_body(&parser, request, next)
+        .await
+        .unwrap_or_else(|error| error.answer(bonds.as_deref()))
+}
+
+async fn parse_request_body(
+    parser: &BodyParser,
+    request: Request,
+    next: Next,
 ) -> Result<Response, BodyRejection> {
     if parser.hono && request.extensions().get::<ParsedBody>().is_some() {
         return Ok(next.run(request).await);
     }
-    let media = content_type(request.headers()).unwrap_or_default();
-    let format = if parser.forms && media.eq_ignore_ascii_case("application/x-www-form-urlencoded")
-    {
+    let media = content_type(request.headers())
+        .unwrap_or_default()
+        .to_ascii_lowercase();
+    let format = if parser.forms && media == "application/x-www-form-urlencoded" {
         Some(Format::Form)
-    } else if !media.to_ascii_lowercase().starts_with("multipart/")
+    } else if (!parser.forms || !media.starts_with("multipart/"))
         && parser.json.media_types.iter().any(|pattern| {
-            match (parser.hono, pattern.contains('/')) {
-                (true, false) => media.eq_ignore_ascii_case(pattern),
-                _ => matches_media(media, pattern),
+            if parser.hono {
+                matches_hono_media(&media, pattern)
+            } else {
+                matches_media(&media, pattern)
             }
         })
     {
@@ -265,6 +322,11 @@ async fn parse_request(
                     raw: Some(raw),
                     value,
                     format: Some(format),
+                    raw_text: (parser.forms && format == Format::Json).then_some(if parser.hono {
+                        RawText::FetchUtf8
+                    } else {
+                        RawText::Utf8
+                    }),
                 },
             )
         }
@@ -274,6 +336,7 @@ async fn parse_request(
                 raw: None,
                 value: Value::Object(Map::new()),
                 format: None,
+                raw_text: None,
             },
         ),
     };
@@ -290,7 +353,7 @@ impl BodyParser {
         };
         if format == Format::Form {
             return if self.hono {
-                form_fields(bytes, false)
+                form_fields(String::from_utf8_lossy(bytes).as_bytes(), false)
             } else {
                 parse_form(bytes)
             };
@@ -308,6 +371,26 @@ impl BodyParser {
             return Err(BodyRejection::BadRequest);
         }
         Ok(value)
+    }
+}
+
+fn matches_hono_media(media: &str, pattern: &str) -> bool {
+    let pattern = pattern.to_ascii_lowercase();
+    let mut groups = pattern.split('/');
+    let mut actual = media.split('/');
+    match (groups.next(), groups.next(), actual.next(), actual.next()) {
+        (Some(kind), Some(subtype), Some(actual_kind), Some(actual_subtype))
+            if !kind.is_empty()
+                && !subtype.is_empty()
+                && !actual_kind.is_empty()
+                && !actual_subtype.is_empty() =>
+        {
+            (kind == "*" || kind == actual_kind)
+                && (subtype == "*"
+                    || subtype == actual_subtype
+                    || subtype.starts_with("*+") && actual_subtype.ends_with(&subtype[1..]))
+        }
+        _ => media == pattern,
     }
 }
 

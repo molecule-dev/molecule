@@ -14,14 +14,23 @@ hooks.deregister()
 
 const cases = JSON.parse((await Array.fromAsync(process.stdin.setEncoding('utf8'))).join(''))
 const observations = []
-for (const { type, body, declaredLength, route, options } of cases) {
+for (const { type, body, rawChunks, declaredLength, route, options } of cases) {
   const headers = { 'content-type': type }
   if (declaredLength !== undefined) headers['content-length'] = String(declaredLength)
+  const stream = rawChunks
+    ? new ReadableStream({
+        start(controller) {
+          for (const bytes of rawChunks) controller.enqueue(new Uint8Array(bytes))
+          controller.close()
+        },
+      })
+    : body
   const request = {
     fetchRequest: new Request('http://127.0.0.1/rust-body-contract', {
       method: 'POST',
       headers,
-      body,
+      body: stream,
+      duplex: 'half',
     }),
   }
   let status = 200
@@ -44,6 +53,6 @@ for (const { type, body, declaredLength, route, options } of cases) {
     }
   }
   await (route ? jsonParserFactory(options) : provider)(request, response, next)
-  observations.push({ status, data })
+  observations.push({ status, data, rawBody: status === 200 ? (request.rawBody ?? null) : null })
 }
 process.stdout.write(JSON.stringify(observations))
