@@ -643,7 +643,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/local-python-suite-962b3aff.json",
+        "path": "python/evidence/local-python-suite-67174336.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
@@ -684,7 +684,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/local-python-suite-962b3aff.json",
+        "path": "python/evidence/local-python-suite-67174336.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
@@ -3789,7 +3789,7 @@
     ]
   },
   "@molecule/api-resource-reaction": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/reactions.py",
       "python/src/molecule_api/resources/access.py",
@@ -3798,7 +3798,7 @@
     "checks": [
       {
         "path": "python/tests/test_reactions.py",
-        "case": "idempotent concurrent reactions, complete summaries beyond one page, authenticated writes and parent draft visibility on SQLite and live PostgreSQL",
+        "case": "Concurrent idempotent reactions, complete summaries, all three route failures and validation envelopes, UTF-16 input bounds, authenticated writes and parent visibility on SQLite and live PostgreSQL",
         "mode": "local-live"
       },
       {

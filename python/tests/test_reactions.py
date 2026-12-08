@@ -4,13 +4,14 @@ import asyncio
 import secrets
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.access import ResourceAccess, ResourceAccessPolicies
-from molecule_api.resources.reactions import Reactions
+from molecule_api.resources.reactions import ReactionRemovalInput, Reactions
 from molecule_api.server import ARTICLE, REACTION, USER, create_app
+from pydantic import ValidationError
 
 
 def _bonds(database):
@@ -184,3 +185,68 @@ def test_article_favorites_and_reaction_routes_apply_parent_visibility(
         service = bonds.require("reaction", as_type=Reactions)
         assert client.portal is not None
         assert client.portal.call(service.counts, "article", article["id"]) == {}
+
+
+def test_reaction_validation_uses_javascript_string_length(resource_database):
+    bonds = _bonds(resource_database)
+    with TestClient(create_app(bonds, [USER, REACTION])) as client:
+        signed_up = client.post(
+            "/api/users", json={"username": "viewer", "password": "valid-password"}
+        )
+        assert signed_up.status_code == 201
+        headers = {"Authorization": signed_up.headers["authorization"]}
+        client.cookies.clear()
+        url = f"/api/issue/{uuid4()}/reactions"
+        for payload, expected in (
+            ({}, "type: Invalid input: expected string, received undefined"),
+            ({"type": True}, "type: Invalid input: expected string, received boolean"),
+            ({"type": ""}, "type: Too small: expected string to have >=1 characters"),
+            (
+                {"type": "🙂" * 26},
+                "type: Too big: expected string to have <=50 characters",
+            ),
+        ):
+            response = client.post(url, headers=headers, json=payload)
+            assert response.status_code == 400
+            assert response.json() == {
+                "error": expected,
+                "errorKey": "reaction.error.validationFailed",
+            }
+        accepted = client.post(url, headers=headers, json={"type": "🙂" * 25})
+        assert accepted.status_code == 201 and accepted.json()["type"] == "🙂" * 25
+    assert ReactionRemovalInput().type is None
+    with pytest.raises(ValidationError):
+        ReactionRemovalInput(type="🙂" * 26)
+
+
+def test_reaction_errors_preserve_public_operation_keys(resource_database, monkeypatch):
+    bonds = _bonds(resource_database)
+    app = create_app(bonds, [USER, REACTION])
+    fixture_detail = f"database fixture detail {uuid4().hex}"
+
+    async def fail(*args, **kwargs):
+        raise RuntimeError(fixture_detail)
+
+    with TestClient(app) as client:
+        signed_up = client.post(
+            "/api/users", json={"username": "viewer", "password": "valid-password"}
+        )
+        assert signed_up.status_code == 201
+        headers = {"Authorization": signed_up.headers["authorization"]}
+        client.cookies.clear()
+        url = f"/api/issue/{uuid4()}/reactions"
+        service = bonds.require("reaction", as_type=Reactions)
+        for method, operation, key, message in (
+            ("POST", "add", "createFailed", "Failed to add reaction"),
+            ("DELETE", "remove", "deleteFailed", "Failed to remove reaction"),
+            ("GET", "summary", "listFailed", "Failed to get reactions"),
+        ):
+            monkeypatch.setattr(service, operation, fail)
+            response = client.request(
+                method, url, headers=headers, json={"type": "love"}
+            )
+            assert response.status_code == 500
+            assert response.json() == {
+                "error": message,
+                "errorKey": f"reaction.error.{key}",
+            }

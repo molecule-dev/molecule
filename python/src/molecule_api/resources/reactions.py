@@ -2,18 +2,42 @@
 
 from collections import Counter
 from collections.abc import Sequence
+from typing import Annotated
 
 from fastapi import APIRouter, Request, Response
-from pydantic import BaseModel, Field
+from pydantic import AfterValidator, BaseModel, Field
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import (
+    ApiError,
+    json_response,
+    parse_resource_input,
+    resource_operation,
+)
 from molecule_api.resources.access import ResourceAccess, ResourceAccessPolicies
 from molecule_api.session import Sessions
 
 DEFAULT_REACTION_TYPES = ("like", "love", "laugh", "wow", "sad", "angry")
 _TABLE = "reactions"
 _KEY = ("resourceType", "resourceId", "userId", "type")
+
+
+def _validate_type(value: str) -> str:
+    if len(value.encode("utf-16-le", "surrogatepass")) > 100:
+        raise ValueError("A reaction type can contain at most 50 UTF-16 code units")
+    return value
+
+
+def _require_resource(resource_type: str, resource_id: str) -> None:
+    if not resource_type or not resource_id:
+        raise ApiError(
+            400, "reaction.error.missingResource", "Resource type and ID are required"
+        )
+
+
+ReactionType = Annotated[
+    str, Field(min_length=1, max_length=50), AfterValidator(_validate_type)
+]
 
 
 class ReactionAccessError(ApiError):
@@ -26,7 +50,13 @@ class ReactionAccessError(ApiError):
 class ReactionInput(BaseModel):
     """The reaction type is an app-supplied label of up to 50 characters."""
 
-    type: str = Field(min_length=1, max_length=50)
+    type: ReactionType
+
+
+class ReactionRemovalInput(BaseModel):
+    """A specific reaction to remove, or all the viewer's types when omitted."""
+
+    type: ReactionType | None = None
 
 
 class Reactions:
@@ -140,37 +170,50 @@ class ReactionRoutes:
         self, request: Request, resource_type: str, resource_id: str
     ) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
+        _require_resource(resource_type, resource_id)
         body = await parse_resource_input(
             request,
             ReactionInput,
             validation_key="reaction.error.validationFailed",
             message="Invalid reaction type.",
+            report_fields=True,
         )
-        reaction = await self.reactions.add(resource_type, resource_id, user, body.type)
-        return json_response(reaction, 201)
+        with resource_operation(
+            "reaction.error.createFailed", "Failed to add reaction"
+        ):
+            reaction = await self.reactions.add(
+                resource_type, resource_id, user, body.type
+            )
+            return json_response(reaction, 201)
 
     async def delete(
         self, request: Request, resource_type: str, resource_id: str
     ) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
-        async with self.reactions.store.transaction():
-            if not await self.reactions.policies.allows(
-                ResourceAccess(resource_type, resource_id, "read", user)
-            ):
-                raise ReactionAccessError()
-            await self.reactions.remove(
-                resource_type, resource_id, user, request.query_params.get("type")
-            )
+        _require_resource(resource_type, resource_id)
+        with resource_operation(
+            "reaction.error.deleteFailed", "Failed to remove reaction"
+        ):
+            async with self.reactions.store.transaction():
+                if not await self.reactions.policies.allows(
+                    ResourceAccess(resource_type, resource_id, "read", user)
+                ):
+                    raise ReactionAccessError()
+                await self.reactions.remove(
+                    resource_type, resource_id, user, request.query_params.get("type")
+                )
         return Response(status_code=204)
 
     async def list(
         self, request: Request, resource_type: str, resource_id: str
     ) -> Response:
+        _require_resource(resource_type, resource_id)
         user = await self.sessions.viewer(request)
-        if not await self.reactions.policies.allows(
-            ResourceAccess(resource_type, resource_id, "read", user)
-        ):
-            raise ReactionAccessError()
-        return json_response(
-            await self.reactions.summary(resource_type, resource_id, user)
-        )
+        with resource_operation("reaction.error.listFailed", "Failed to get reactions"):
+            if not await self.reactions.policies.allows(
+                ResourceAccess(resource_type, resource_id, "read", user)
+            ):
+                raise ReactionAccessError()
+            return json_response(
+                await self.reactions.summary(resource_type, resource_id, user)
+            )
