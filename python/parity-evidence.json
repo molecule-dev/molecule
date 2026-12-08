@@ -5461,9 +5461,9 @@
     "checks": [{"path": "python/tests/test_web_search.py", "case": "app-scoped provider registration, missing provider behavior, query delegation, localization, and ranked result types", "mode": "contract"}]
   },
   "@molecule/api-web-search-brave": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/brave_web_search.py", "python/src/molecule_api/bonds/json_http.py"],
-    "checks": [{"path": "python/tests/test_web_search.py", "case": "Brave REST path and subscription token, localized and Unicode query parameters, count bounds, ordered result normalization, rate limits, redaction, and redirect refusal", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_web_search.py", "case": "original TypeScript REST path, authentication, localized and Unicode query parameters, count bounds, ordered results and typed non-JSON failures, plus rate limits, credential-safe errors and redirect refusal on a local receiver", "mode": "stub-server"}]
   },
   "@molecule/api-web-search-molecule": {
     "status": "partial",

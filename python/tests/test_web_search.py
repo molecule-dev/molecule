@@ -3,13 +3,15 @@
 import asyncio
 import json
 import os
+import shutil
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.brave_web_search import BraveWebSearch, BraveWebSearchError
 from molecule_api.bonds.molecule_service import MoleculeServiceError
@@ -40,7 +42,11 @@ def search_fixture():
             calls.append(
                 (url.path, self.headers.get("X-Subscription-Token") == key, params)
             )
-            if params.get("q") == ["redirect"]:
+            if params.get("q") == ["malformed-json"]:
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"not JSON")
+            elif params.get("q") == ["redirect"]:
                 self.respond(307, {}, Location="/escaped")
             elif params.get("q") == ["limited"]:
                 self.respond(429, {"error": key}, **{"Retry-After": "2"})
@@ -164,6 +170,72 @@ async def test_brave_search_defaults_and_provider_registry(search_fixture):
     assert [path for path, _, _ in calls] == ["/res/v1/web/search"] * 5
     with pytest.raises(ValueError, match="HTTPS"):
         BraveWebSearch(base_url="http://example.test", api_key=key)
+
+
+async def test_brave_search_request_and_results_match_original_typescript(
+    search_fixture,
+):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/web-search/brave/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original Brave web search provider are required")
+    endpoint, fixture_key, calls = search_fixture
+    config = {
+        "baseUrl": endpoint,
+        "apiKey": fixture_key,
+        "country": "ee",
+        "searchLang": "et",
+        "count": 3,
+    }
+    reference = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { readFileSync } from 'node:fs';
+        const { createProvider } = await import(process.argv[1]);
+        const config = JSON.parse(readFileSync(0, 'utf8'));
+        const search = createProvider(config);
+        const result = await search.search('Tartu & Tallinn ☀', { count: 30, searchLang: 'en' });
+        const errors = [];
+        for (const q of ['malformed-json', '🌱'.repeat(201), ' ']) {
+          try { await search.search(q); }
+          catch (error) { errors.push([error.status, error.message]); }
+        }
+        console.log(JSON.stringify({ result, errors }));
+        """,
+            source.as_uri(),
+        ],
+        input=json.dumps(config),
+        env={**os.environ, "NO_PROXY": "127.0.0.1"},
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(reference.stdout)
+    wire = calls.copy()
+    calls.clear()
+    provider = BraveWebSearch(
+        base_url=endpoint,
+        api_key=fixture_key,
+        defaults={"country": "ee", "searchLang": "et", "count": 3},
+    )
+    result = await provider.search(
+        "Tartu & Tallinn ☀", {"count": 30, "searchLang": "en"}
+    )
+    errors = []
+    for query in ("malformed-json", "🌱" * 201, " "):
+        with pytest.raises(BraveWebSearchError) as failure:
+            await provider.search(query)
+        errors.append([failure.value.status, str(failure.value)])
+    assert calls == wire
+    assert {"result": result, "errors": errors} == expected
 
 
 async def test_molecule_search_wire_and_local_validation(search_fixture):
