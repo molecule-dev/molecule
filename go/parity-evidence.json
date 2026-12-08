@@ -1949,6 +1949,12 @@
         "mode": "contract",
         "path": "go/utilities/canvasrender/canvas_test.go",
         "case": "TestCanvasSVGShapesAndScopedImageResolution"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/canvasrender/canvas_test.go",
+        "case": "TestCanvasChromiumPNGAndPDFLive",
+        "receipt": "go/evidence/local-live-canvas-chromium-8057f17c8b.json"
       }
     ]
   },
