@@ -29,6 +29,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"logger-console", "bonds/logger/console"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"feed", "utilities/feed"},
+		{"ci-github-actions", "ci/githubactions"},
 	} {
 		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}
