@@ -7205,7 +7205,7 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_model_hosting.py",
@@ -7218,8 +7218,18 @@
           "mode": "stub-server"
         },
         {
+          "path": "python/tests/test_model_hosting.py",
+          "case": "Exact original TypeScript container request for image resolution, GPU selection, CPU rounding, memory, command and environment precedence with no values returned by the probe",
+          "mode": "contract"
+        },
+        {
           "path": "python/evidence/local-docker-model-hosting.json",
           "case": "secret-free live Docker Engine lifecycle receipt for a content-addressed CPU image",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-docker-model-hosting-58cbd391.json",
+          "case": "The original TypeScript and Python providers deployed the same pinned CPU image on a live Engine and matched health, endpoint metadata, managed listing, start, stop and idempotent removal",
           "mode": "local-live"
         }
       ],
@@ -11879,6 +11889,16 @@
         {
           "path": "python/evidence/hosted-python-deployment-f526fc07.json",
           "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head f526fc07.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-934d0a71.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle at Molecule draft head 934d0a71.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-python-deployment-934d0a71.json",
+          "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head 934d0a71.",
           "mode": "local-live"
         }
       ],

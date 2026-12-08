@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "58cbd391aa313dc9769e8dc2f8f71ec794a5a3cf",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+  "test": "python/tests/test_model_hosting.py::test_live_docker_model_hosting_matches_original",
+  "operations": [
+    "original-and-python-deploy",
+    "published-health-check",
+    "managed-list",
+    "no-platform-authentication",
+    "scale-down",
+    "scale-up",
+    "idempotent-remove"
+  ],
+  "result": "passed"
+}
