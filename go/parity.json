@@ -4090,9 +4090,19 @@
         "@molecule/api-bond",
         "@molecule/api-cron"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/bullmq/bullmq_test.go",
+          "case": "TestBullMQOptionsRejectMalformedInputs"
+        }
+      ],
+      "implementation": [
+        "go/bonds/cron/bullmq/bullmq.go",
+        "go/bonds/cron/bullmq/process.go",
+        "go/bonds/cron/bullmq/bridge.mjs"
+      ]
     },
     "@molecule/api-cron-node-cron": {
       "group": "bonds",

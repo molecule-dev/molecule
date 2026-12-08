@@ -1,0 +1,321 @@
+// Package bullmq coordinates durable Redis schedules with Go job handlers.
+package bullmq
+
+import (
+	"context"
+	"errors"
+	"net/url"
+	"os"
+	"path/filepath"
+	"regexp"
+	"slices"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/core/cron"
+)
+
+var ErrConfig = errors.New("bullmq cron: invalid configuration or schedule")
+var identifier = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{0,127}$`)
+
+type Config struct {
+	RedisURL       string `json:"-"`
+	QueueName      string
+	Prefix         string
+	Timezone       string
+	NodeDir        string
+	Concurrency    int
+	RequestTimeout time.Duration
+	HandlerTimeout time.Duration
+}
+
+func (Config) String() string       { return "BullMQ cron configuration" }
+func (cfg Config) GoString() string { return cfg.String() }
+
+type registered struct {
+	job     cron.Job
+	fn      func(context.Context) error
+	options cron.Options
+	running int
+}
+
+type Provider struct {
+	remote         *bridge
+	life           context.Context
+	stop           context.CancelFunc
+	zone           string
+	requestTimeout time.Duration
+	handlerTimeout time.Duration
+	ops            sync.Mutex
+	mu             sync.Mutex
+	jobs           map[string]*registered
+	closed         bool
+}
+
+var _ cron.Provider = (*Provider)(nil)
+
+func New(ctx context.Context, cfg Config) (*Provider, error) {
+	if cfg.RedisURL == "" {
+		cfg.RedisURL = os.Getenv("REDIS_URL")
+	}
+	if cfg.RedisURL == "" {
+		cfg.RedisURL = "redis://localhost:6379/0"
+	}
+	destination, err := url.Parse(cfg.RedisURL)
+	if err != nil || len(cfg.RedisURL) > 4096 || destination.Hostname() == "" || destination.Fragment != "" ||
+		destination.Scheme != "redis" && destination.Scheme != "rediss" {
+		return nil, ErrConfig
+	}
+	if cfg.QueueName == "" {
+		cfg.QueueName = "molecule-cron"
+	}
+	if cfg.Prefix == "" {
+		cfg.Prefix = "bull"
+	}
+	if cfg.Timezone == "" {
+		cfg.Timezone = "UTC"
+	}
+	if _, err := time.LoadLocation(cfg.Timezone); err != nil || !identifier.MatchString(cfg.QueueName) || !identifier.MatchString(cfg.Prefix) ||
+		cfg.Concurrency < 0 || cfg.Concurrency > 32 || cfg.RequestTimeout < 0 || cfg.HandlerTimeout < 0 || cfg.HandlerTimeout > 24*time.Hour {
+		return nil, ErrConfig
+	}
+	if cfg.Concurrency == 0 {
+		cfg.Concurrency = 1
+	}
+	if cfg.RequestTimeout == 0 {
+		cfg.RequestTimeout = 10 * time.Second
+	}
+	if cfg.HandlerTimeout == 0 {
+		cfg.HandlerTimeout = 2 * time.Minute
+	}
+	if cfg.NodeDir == "" {
+		cfg.NodeDir = os.Getenv("MOLECULE_BULLMQ_NODE_DIR")
+	}
+	directory, err := filepath.Abs(cfg.NodeDir)
+	if err != nil {
+		return nil, ErrConfig
+	}
+	life, stop := context.WithCancel(context.Background())
+	provider := &Provider{life: life, stop: stop, zone: cfg.Timezone, requestTimeout: cfg.RequestTimeout, handlerTimeout: cfg.HandlerTimeout,
+		jobs: make(map[string]*registered)}
+	remote, err := startBridge(life, directory, provider.onTick)
+	if err != nil {
+		stop()
+		return nil, err
+	}
+	provider.mu.Lock()
+	provider.remote = remote
+	provider.mu.Unlock()
+	config := map[string]any{"redis": cfg.RedisURL, "queue": cfg.QueueName, "prefix": cfg.Prefix, "concurrency": cfg.Concurrency,
+		"handlerTimeout": max(1, cfg.HandlerTimeout.Milliseconds())}
+	if _, err := provider.request(ctx, map[string]any{"op": "init", "config": config}); err != nil {
+		stop()
+		return nil, err
+	}
+	return provider, nil
+}
+
+func (p *Provider) request(ctx context.Context, fields map[string]any) (response, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.requestTimeout)
+	defer cancel()
+	return p.remote.invoke(ctx, fields)
+}
+
+func (p *Provider) Schedule(ctx context.Context, name, expression string, fn func(context.Context) error, options cron.Options) (string, error) {
+	if !identifier.MatchString(name) || fn == nil || strings.TrimSpace(expression) == "" || len(expression) > 240 ||
+		options.MaxRuns < 0 || !options.End.IsZero() && !options.Start.IsZero() && !options.End.After(options.Start) {
+		return "", ErrConfig
+	}
+	zone := options.Timezone
+	if zone == "" {
+		zone = p.zone
+	}
+	if _, err := time.LoadLocation(zone); err != nil {
+		return "", ErrConfig
+	}
+	repeat := map[string]any{"pattern": expression, "tz": zone}
+	if options.MaxRuns > 0 {
+		repeat["limit"] = options.MaxRuns
+	}
+	if !options.Start.IsZero() {
+		repeat["startDate"] = options.Start.UnixMilli()
+	}
+	if !options.End.IsZero() {
+		repeat["endDate"] = options.End.UnixMilli()
+	}
+	entry := &registered{job: cron.Job{ID: name, Name: name, Expression: expression, Status: cron.Active}, fn: fn, options: options}
+	if err := p.register(ctx, entry, repeat); err != nil {
+		return "", err
+	}
+	if options.RunOnInit {
+		return name, p.RunNow(ctx, name)
+	}
+	return name, nil
+}
+
+func (p *Provider) register(ctx context.Context, entry *registered, repeat map[string]any) error {
+	p.ops.Lock()
+	defer p.ops.Unlock()
+	name := entry.job.ID
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return cron.ErrClosed
+	}
+	prior := p.jobs[name]
+	p.jobs[name] = entry
+	p.mu.Unlock()
+	result, err := p.request(ctx, map[string]any{"op": "schedule", "name": name, "repeat": repeat})
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if err != nil {
+		if prior == nil {
+			delete(p.jobs, name)
+		} else {
+			p.jobs[name] = prior
+		}
+		return err
+	}
+	if result.Result.Paused {
+		entry.job.Status = cron.Paused
+	}
+	return nil
+}
+
+func (p *Provider) onTick(tick, name string) {
+	go func() {
+		p.mu.Lock()
+		remote := p.remote
+		p.mu.Unlock()
+		if remote == nil {
+			return
+		}
+		err := p.execute(p.life, name, true)
+		_ = remote.write(map[string]any{"ack": tick, "ok": err == nil || errors.Is(err, cron.ErrBusy) || errors.Is(err, cron.ErrComplete) || errors.Is(err, cron.ErrNotFound)})
+	}()
+}
+
+func (p *Provider) execute(ctx context.Context, name string, scheduled bool) error {
+	p.mu.Lock()
+	if p.closed || ctx.Err() != nil {
+		p.mu.Unlock()
+		if err := ctx.Err(); err != nil {
+			return err
+		}
+		return cron.ErrClosed
+	}
+	entry := p.jobs[name]
+	if entry == nil {
+		p.mu.Unlock()
+		return cron.ErrNotFound
+	}
+	if entry.options.MaxRuns > 0 && entry.job.RunCount >= entry.options.MaxRuns {
+		p.mu.Unlock()
+		return cron.ErrComplete
+	}
+	if entry.options.NoOverlap && entry.running != 0 {
+		p.mu.Unlock()
+		return cron.ErrBusy
+	}
+	if scheduled {
+		entry.job.Status = cron.Active
+	}
+	entry.running++
+	entry.job.RunCount++
+	entry.job.LastRun = time.Now().UTC()
+	p.mu.Unlock()
+	ctx, cancel := context.WithTimeout(ctx, p.handlerTimeout)
+	defer cancel()
+	stop := context.AfterFunc(p.life, cancel)
+	defer stop()
+	err := invoke(ctx, entry.fn)
+	p.mu.Lock()
+	entry.running--
+	if entry.options.MaxRuns > 0 && entry.job.RunCount >= entry.options.MaxRuns && entry.running == 0 {
+		entry.job.Status = cron.Completed
+	}
+	p.mu.Unlock()
+	return err
+}
+
+func invoke(ctx context.Context, fn func(context.Context) error) (err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("cron: handler panicked")
+		}
+	}()
+	return fn(ctx)
+}
+
+func (p *Provider) RunNow(ctx context.Context, name string) error { return p.execute(ctx, name, false) }
+
+func (p *Provider) List() []cron.Job {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	jobs := make([]cron.Job, 0, len(p.jobs))
+	for _, entry := range p.jobs {
+		jobs = append(jobs, entry.job)
+	}
+	slices.SortFunc(jobs, func(a, b cron.Job) int { return strings.Compare(a.ID, b.ID) })
+	return jobs
+}
+
+func (p *Provider) Cancel(name string) error {
+	return p.alter(name, "cancel", "")
+}
+
+func (p *Provider) Pause(name string) error {
+	return p.alter(name, "pause", cron.Paused)
+}
+
+func (p *Provider) Resume(name string) error {
+	return p.alter(name, "resume", cron.Active)
+}
+
+func (p *Provider) alter(name, operation string, state cron.Status) error {
+	if !identifier.MatchString(name) {
+		return ErrConfig
+	}
+	p.ops.Lock()
+	defer p.ops.Unlock()
+	p.mu.Lock()
+	closed, entry := p.closed, p.jobs[name]
+	p.mu.Unlock()
+	if closed {
+		return cron.ErrClosed
+	}
+	if entry == nil && operation != "cancel" {
+		return cron.ErrNotFound
+	}
+	result, err := p.request(p.life, map[string]any{"op": operation, "name": name})
+	if err != nil {
+		return err
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if operation == "cancel" {
+		if entry == nil && !result.Result.Removed {
+			return cron.ErrNotFound
+		}
+		delete(p.jobs, name)
+	} else if entry.job.Status != cron.Completed {
+		entry.job.Status = state
+	}
+	return nil
+}
+
+func (p *Provider) Close(ctx context.Context) error {
+	p.ops.Lock()
+	defer p.ops.Unlock()
+	p.mu.Lock()
+	if p.closed {
+		p.mu.Unlock()
+		return nil
+	}
+	p.closed = true
+	p.mu.Unlock()
+	defer p.stop()
+	_, err := p.request(ctx, map[string]any{"op": "close"})
+	return err
+}

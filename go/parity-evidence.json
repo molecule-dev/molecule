@@ -12033,5 +12033,20 @@
         "receipt": "go/evidence/local-live-video-worker-377e33c19a.json"
       }
     ]
+  },
+  "@molecule/api-cron-bullmq": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/cron/bullmq/bullmq.go",
+      "go/bonds/cron/bullmq/process.go",
+      "go/bonds/cron/bullmq/bridge.mjs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/bullmq/bullmq_test.go",
+        "case": "TestBullMQOptionsRejectMalformedInputs"
+      }
+    ]
   }
 }
