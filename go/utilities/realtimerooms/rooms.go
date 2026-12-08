@@ -178,7 +178,7 @@ func (s *Service) Join(ctx context.Context, roomID, actor, code string) (Member,
 		return Member{}, err
 	}
 	if initial == nil {
-		return Member{}, ErrNotFound
+		return Member{}, &RoomNotFoundError{RoomID: roomID}
 	}
 	persistedCode := resourcewire.ID(initial["join_code"])
 	if persistedCode != "" {
@@ -187,7 +187,7 @@ func (s *Service) Join(ctx context.Context, roomID, actor, code string) (Member,
 			return Member{}, err
 		}
 		if !valid {
-			return Member{}, ErrJoinCode
+			return Member{}, &InvalidJoinCodeError{RoomID: roomID}
 		}
 	}
 	var result Member
@@ -197,7 +197,7 @@ func (s *Service) Join(ctx context.Context, roomID, actor, code string) (Member,
 			return err
 		}
 		if resourcewire.ID(room["join_code"]) != persistedCode {
-			return ErrJoinCode
+			return &InvalidJoinCodeError{RoomID: roomID}
 		}
 		current, err := tx.FindOne(ctx, MembersTable, memberWhere(roomID, actor))
 		if err != nil {
@@ -208,7 +208,7 @@ func (s *Service) Join(ctx context.Context, roomID, actor, code string) (Member,
 			return nil
 		}
 		if !readBool(room["is_public"]) && persistedCode == "" {
-			return ErrForbidden
+			return &UnauthorizedRoomActionError{RoomID: roomID, UserID: actor, RequiredRole: Guest}
 		}
 		if capacity := readCapacity(room["capacity"]); capacity > 0 {
 			count, err := tx.Count(ctx, MembersTable, []database.Condition{equal("room_id", roomID)})
@@ -216,7 +216,7 @@ func (s *Service) Join(ctx context.Context, roomID, actor, code string) (Member,
 				return err
 			}
 			if count >= int64(capacity) {
-				return ErrCapacity
+				return &RoomCapacityExceededError{RoomID: roomID, Capacity: capacity}
 			}
 		}
 		result = Member{RoomID: roomID, UserID: actor, Role: Guest, JoinedAt: stamp(s.clock())}
@@ -301,7 +301,7 @@ func (s *Service) ListMembers(ctx context.Context, roomID, actor string) ([]Memb
 
 func (s *Service) listMembers(ctx context.Context, roomID, actor string, minimum Role) ([]Member, error) {
 	if !validID(roomID) || !validID(actor) {
-		return nil, ErrForbidden
+		return nil, &UnauthorizedRoomActionError{RoomID: roomID, UserID: actor, RequiredRole: minimum}
 	}
 	var members []Member
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -331,7 +331,7 @@ func (s *Service) AssertCanAct(ctx context.Context, roomID, actor string, minimu
 
 func assertCanAct(ctx context.Context, store database.DataStore, roomID, actor string, minimum Role) (Member, error) {
 	if !validID(roomID) || !validID(actor) || (minimum != "" && minimum != Host && minimum != Guest) {
-		return Member{}, ErrForbidden
+		return Member{}, &UnauthorizedRoomActionError{RoomID: roomID, UserID: actor, RequiredRole: minimum}
 	}
 	row, err := store.FindOne(ctx, MembersTable, memberWhere(roomID, actor))
 	if err != nil {
@@ -339,7 +339,7 @@ func assertCanAct(ctx context.Context, store database.DataStore, roomID, actor s
 	}
 	member := decodeMember(row)
 	if member.Role != Host && member.Role != Guest || minimum == Host && member.Role != Host {
-		return Member{}, ErrForbidden
+		return Member{}, &UnauthorizedRoomActionError{RoomID: roomID, UserID: actor, RequiredRole: minimum}
 	}
 	return member, nil
 }
@@ -353,7 +353,7 @@ func lockRoom(ctx context.Context, tx database.DataStore, id string) (database.R
 		return nil, err
 	}
 	if room == nil {
-		return nil, ErrNotFound
+		return nil, &RoomNotFoundError{RoomID: id}
 	}
 	return room, nil
 }

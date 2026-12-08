@@ -84,10 +84,14 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	if err != nil || record == nil || record["join_code"] == code || record["join_code"] == nil {
 		t.Fatal("room join credential was not stored as a verifier")
 	}
-	if _, err := service.Join(ctx, roomID, "go-wrong-joiner", "go-wrong-code"); !errors.Is(err, realtimerooms.ErrJoinCode) {
+	var invalidCode *realtimerooms.InvalidJoinCodeError
+	if _, err := service.Join(ctx, roomID, "go-wrong-joiner", "go-wrong-code"); !errors.Is(err, realtimerooms.ErrJoinCode) ||
+		!errors.As(err, &invalidCode) || invalidCode.RoomID != roomID || strings.Contains(err.Error(), "go-wrong-code") {
 		t.Fatalf("join with invalid code = %v", err)
 	}
-	if _, err := service.ListMembers(ctx, roomID, "go-wrong-joiner"); !errors.Is(err, realtimerooms.ErrForbidden) {
+	var denied *realtimerooms.UnauthorizedRoomActionError
+	if _, err := service.ListMembers(ctx, roomID, "go-wrong-joiner"); !errors.Is(err, realtimerooms.ErrForbidden) ||
+		!errors.As(err, &denied) || denied.RoomID != roomID || denied.UserID != "go-wrong-joiner" || denied.RequiredRole != realtimerooms.Guest {
 		t.Fatalf("nonmember list = %v", err)
 	}
 	elapsed.Store(int64(time.Second))
@@ -106,8 +110,11 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 					t.Error("accepted room join did not create a guest")
 				}
 				names <- user
-			} else if !errors.Is(err, realtimerooms.ErrCapacity) {
-				t.Errorf("join returned unexpected error, %v", err)
+			} else {
+				var full *realtimerooms.RoomCapacityExceededError
+				if !errors.Is(err, realtimerooms.ErrCapacity) || !errors.As(err, &full) || full.RoomID != roomID || full.Capacity != capacity {
+					t.Errorf("join returned an unexpected capacity error: %v", err)
+				}
 			}
 		})
 	}
@@ -125,7 +132,8 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	if err != nil || len(members) != 2 || members[0].UserID != owner || members[1].UserID != guest {
 		t.Fatalf("room membership ordering failed, %v", err)
 	}
-	if err := service.Close(ctx, roomID, guest); !errors.Is(err, realtimerooms.ErrForbidden) {
+	if err := service.Close(ctx, roomID, guest); !errors.Is(err, realtimerooms.ErrForbidden) ||
+		!errors.As(err, &denied) || denied.RoomID != roomID || denied.UserID != guest || denied.RequiredRole != realtimerooms.Host {
 		t.Fatalf("guest close = %v", err)
 	}
 	if _, err := service.Broadcast(ctx, roomID, guest, realtimerooms.BroadcastOptions{Kind: "go-forged"}); !errors.Is(err, realtimerooms.ErrForbidden) {
@@ -240,7 +248,9 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	if err := service.Close(ctx, roomID, owner); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := service.Join(ctx, roomID, guest, code); !errors.Is(err, realtimerooms.ErrNotFound) {
+	var missing *realtimerooms.RoomNotFoundError
+	if _, err := service.Join(ctx, roomID, guest, code); !errors.Is(err, realtimerooms.ErrNotFound) ||
+		!errors.As(err, &missing) || missing.RoomID != roomID {
 		t.Fatalf("closed room still joinable, %v", err)
 	}
 }
