@@ -28,6 +28,7 @@ uuid.workspace = true
 [dev-dependencies]
 async-trait.workspace = true
 molecule-api-email = { path = "../email", version = "=0.1.0" }
+molecule-api-push-notifications-web-push = { path = "../web-push", version = "=0.1.0" }
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 reqwest.workspace = true
 totp-rs.workspace = true

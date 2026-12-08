@@ -4808,6 +4808,7 @@ dependencies = [
  "molecule-api-catalogs",
  "molecule-api-email",
  "molecule-api-password-bcrypt",
+ "molecule-api-push-notifications-web-push",
  "molecule-api-sqlx",
  "molecule-api-two-factor",
  "percent-encoding",
