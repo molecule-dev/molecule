@@ -9,7 +9,10 @@ use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get};
 use axum::{Extension, Json, Router};
 use molecule_api::database::{Database, DatabaseError};
-use molecule_api::middleware::body::{BodyRejection, JsonBody};
+use molecule_api::middleware::{
+    body::{BodyRejection, JsonBody},
+    validation::coerce_number,
+};
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
 use serde_json::json;
@@ -86,15 +89,39 @@ fn page_size(
     let Some(supplied) = supplied else {
         return Ok(default);
     };
-    let n = supplied
-        .trim()
-        .parse::<f64>()
-        .map_err(|_| Fault::invalid(field, "invalid_type", "Expected a positive integer"))?;
-    if !n.is_finite() || n.fract() != 0.0 || n < 1.0 || n > f64::from(max) {
+    let n = coerce_number(&json!(supplied));
+    if !n.is_finite() {
+        let message = if n.is_nan() {
+            "Invalid input: expected number, received NaN"
+        } else if n.is_sign_negative() {
+            "Invalid input: expected number, received -Infinity"
+        } else {
+            "Invalid input: expected number, received Infinity"
+        };
+        return Err(Fault::invalid(field, "invalid_type", message));
+    }
+    if n.fract() != 0.0 {
         return Err(Fault::invalid(
             field,
             "invalid_type",
-            "Expected a page value within range",
+            "Invalid input: expected int, received number",
+        ));
+    }
+    if n < 1.0 {
+        return Err(Fault::invalid(
+            field,
+            "too_small",
+            "Too small: expected number to be >=1",
+        ));
+    }
+    if n > f64::from(max) {
+        return Err(Fault::invalid(
+            field,
+            "too_big",
+            match max {
+                200 => "Too big: expected number to be <=200",
+                _ => "Too big: expected number to be <=4294967295",
+            },
         ));
     }
     Ok(NonZeroU32::new(n as u32).expect("validated page size is positive"))

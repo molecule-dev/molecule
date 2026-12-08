@@ -115,7 +115,7 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
     let filtered = request(
         &app,
         "GET",
-        &format!("/flags?project_id={project}&limit=1"),
+        &format!("/flags?project_id={project}&limit=0x1&page=0b1"),
         token,
         Value::Null,
     )
@@ -127,12 +127,40 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
             json!({"data":[scoped.1],"total":1,"page":1,"limit":1})
         )
     );
-    assert_eq!(
-        request(&app, "GET", "/flags?limit=201", token, Value::Null)
-            .await
-            .0,
-        StatusCode::BAD_REQUEST
-    );
+    for (limit, code, message) in [
+        ("201", "too_big", "Too big: expected number to be <=200"),
+        ("0", "too_small", "Too small: expected number to be >=1"),
+        (
+            "1.5",
+            "invalid_type",
+            "Invalid input: expected int, received number",
+        ),
+        (
+            "x",
+            "invalid_type",
+            "Invalid input: expected number, received NaN",
+        ),
+        (
+            "Infinity",
+            "invalid_type",
+            "Invalid input: expected number, received Infinity",
+        ),
+    ] {
+        assert_eq!(
+            request(
+                &app,
+                "GET",
+                &format!("/flags?limit={limit}"),
+                token,
+                Value::Null
+            )
+            .await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed","errors":[{"field":"limit","code":code,"message":message}]})
+            )
+        );
+    }
 
     let missing = (StatusCode::NOT_FOUND, json!({"error":"Flag not found"}));
     assert_eq!(
