@@ -15,7 +15,7 @@
 # secret-scanner copies that drifted into three versions). A permanently-failing
 # scan is worth strictly less than a sharp one.
 #
-# Scope is deliberately narrow — test files and the generated key directory only.
+# Exemptions cover test fixtures, generated keys, and one Cargo metadata match.
 # Application and package source is still fully scanned, and a real credential in
 # any non-test file still fails the build. Every commit ALSO passes through
 # `scripts/precommit-secret-scan.mjs` (the workspace canonical), which carries its
@@ -24,7 +24,7 @@
 [extend]
 useDefault = true
 
-[allowlist]
+[[allowlists]]
 description = "Test fixtures and generated dev keys — verified non-secret"
 paths = [
   # Test suites: fake keys/tokens are the point of the fixture.
@@ -35,3 +35,11 @@ paths = [
   # them); listed so a LOCAL run is clean too and nobody learns to ignore output.
   '''(^|/)\.keys/''',
 ]
+
+[[allowlists]]
+description = "Two adjacent public workspace dependency names in rust/Cargo.lock"
+condition = "AND"
+targetRules = ["generic-api-key"]
+paths = ['''(^|/)rust/Cargo\.lock$''']
+regexTarget = "match"
+regexes = ['''\Amolecule-api",\r?\n "molecule-api-s3"\z''']
