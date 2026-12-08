@@ -4010,7 +4010,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "deploy_rollout_bond_runs_both_topologies_and_is_application_scoped",
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/deploy_rollout.rs"
+      ]
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
@@ -4019,7 +4029,32 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "deploy_rollout_bond_runs_both_topologies_and_is_application_scoped",
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
+        },
+        {
+          "case": "grow_then_shrink_restarts_a_flapping_soak_and_resumes_a_healthy_target",
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
+        },
+        {
+          "case": "rollover_refuses_unsafe_capacity_and_unroutes_a_readiness_failure_in_reverse",
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
+        },
+        {
+          "case": "in_place_restore_is_reverse_order_and_can_be_explicitly_disabled",
+          "mode": "contract",
+          "path": "rust/crates/deploy-rollout-default/tests/rollout_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/deploy-rollout-default/src/lib.rs"
+      ]
     },
     "@molecule/api-deploy-rollout-fly": {
       "group": "bonds",
@@ -5797,7 +5832,22 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sharp_rejects_invalid_codecs_and_limits_before_starting_an_image_process",
+          "mode": "contract",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs"
+        },
+        {
+          "case": "sharp_native_preserves_geometry_across_formats_and_strips_exif_on_optimize",
+          "mode": "local-live",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-sharp/src/lib.rs"
+      ]
     },
     "@molecule/api-imap": {
       "group": "utilities",

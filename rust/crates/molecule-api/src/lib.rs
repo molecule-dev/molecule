@@ -24,6 +24,7 @@ pub mod cron;
 pub mod crypto_prices;
 pub mod data_store;
 pub mod database;
+pub mod deploy_rollout;
 pub mod deploy_target;
 pub mod document_text;
 pub mod drug_database;
