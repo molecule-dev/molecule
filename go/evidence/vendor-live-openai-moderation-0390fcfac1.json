@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "0390fcfac192d9131a46e476b0a7105de82738df",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T20:12:15Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/moderationpipeline/pipeline_test.go",
+      "case": "TestOpenAIModerationPipelineLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -1238,11 +1238,12 @@
     ]
   },
   "@molecule/api-ai-moderation-pipeline": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/ai/moderationpipeline/pipeline.go",
       "go/ai/moderationpipeline/schema.go",
-      "go/internal/aicompose/chat.go"
+      "go/internal/aicompose/chat.go",
+      "go/ai/moderationpipeline/browser_js.go"
     ],
     "checks": [
       {
@@ -1272,6 +1273,34 @@
         "path": "go/ai/moderationpipeline/pipeline_test.go",
         "case": "TestModerationAuditSQLite",
         "receipt": "go/evidence/local-live-moderation-audit-6d976dacc1.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationPreservesFirstThresholdTieAndRejectsAmbiguousScores"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-moderation-pipeline"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestOpenAIModerationPipelineLive",
+        "receipt": "go/evidence/vendor-live-openai-moderation-0390fcfac1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationAuditSQLite",
+        "receipt": "go/evidence/local-live-moderation-audit-0390fcfac1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/ai/moderationpipeline/pipeline_test.go",
+        "case": "TestModerationAuditPostgreSQL",
+        "receipt": "go/evidence/local-live-moderation-audit-0390fcfac1.json"
       }
     ]
   },
