@@ -2013,6 +2013,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-ba8bab87.json",
+        "case": "Checksum-verified GitHub Actions Chromium UI and six scaffold Playwright tests on the exact 55939ac7 backend and ba8bab87 CLI pair",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/cli-contracts-local-29af1217.json",
         "case": "The exact public 524-package catalog and unchanged-client CLI contract suite passed with live local services",
         "mode": "client-e2e"
