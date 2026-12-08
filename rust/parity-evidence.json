@@ -117,6 +117,19 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-agent-transcript-cursor": {
+    "checks": [
+      {
+        "case": "cursor_export_retains_version_prose_and_same_speaker_message_order",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/editor_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/cursor.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-agent-transcript-markdown-chat": {
     "checks": [
       {
@@ -129,6 +142,24 @@
       "rust/crates/agent-transcript/src/markdown.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-agent-transcript-molecule-ide": {
+    "checks": [
+      {
+        "case": "molecule_ide_transcript_distinguishes_user_prompts_and_stored_file_writes",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/editor_contract.rs"
+      },
+      {
+        "case": "molecule_ide_detects_bare_rows_with_ide_markers_and_rejects_generic_conversations",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/editor_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/molecule_ide.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-ai": {
     "checks": [

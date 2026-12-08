@@ -1,11 +1,15 @@
 //! Transcript readers for explicit inputs.
 
 mod codex;
+mod cursor;
 mod markdown;
+mod molecule_ide;
 mod patch;
 
 pub use codex::CodexReader;
+pub use cursor::CursorReader;
 pub use markdown::{ASSISTANT_NAMES, ChatStyle, MarkdownChat, USER_NAMES, chat_style};
+pub use molecule_ide::MoleculeIdeReader;
 
 use std::sync::Arc;
 

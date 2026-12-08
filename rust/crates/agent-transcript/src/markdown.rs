@@ -119,7 +119,7 @@ pub fn chat_style(text: &str) -> Option<ChatStyle> {
     normalized_style(&normalize(text))
 }
 
-fn normalize(text: &str) -> Cow<'_, str> {
+pub(crate) fn normalize(text: &str) -> Cow<'_, str> {
     if text.contains('\r') {
         Cow::Owned(text.replace("\r\n", "\n").replace('\r', "\n"))
     } else {
