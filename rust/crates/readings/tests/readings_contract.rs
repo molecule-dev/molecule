@@ -185,6 +185,99 @@ async fn exercise(database: Arc<dyn Database>, dialect: AggregationDialect) {
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(body["errors"][0]["field"], "granularity");
     assert_eq!(body["errors"][1]["code"], "too_big");
+
+    for encoded in ["0x2", "0b10", "2e0"] {
+        let (status, result) = call(
+            &app,
+            "GET",
+            &format!("/readings?limit={encoded}"),
+            Some(&token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::OK, "{result}");
+        assert_eq!(result.as_array().unwrap().len(), 2);
+    }
+    for (encoded, code, message) in [
+        (
+            "limit=",
+            "too_small",
+            "Too small: expected number to be >=1",
+        ),
+        (
+            "limit=cat",
+            "invalid_type",
+            "Invalid input: expected number, received NaN",
+        ),
+        (
+            "limit=1.5",
+            "invalid_type",
+            "Invalid input: expected int, received number",
+        ),
+        (
+            "limit=Infinity",
+            "invalid_type",
+            "Invalid input: expected number, received Infinity",
+        ),
+        (
+            "limit=-Infinity",
+            "invalid_type",
+            "Invalid input: expected number, received -Infinity",
+        ),
+        (
+            "limit=1&limit=2",
+            "invalid_type",
+            "Invalid input: expected number, received NaN",
+        ),
+    ] {
+        let (status, result) = call(
+            &app,
+            "GET",
+            &format!("/readings?{encoded}"),
+            Some(&token),
+            Value::Null,
+        )
+        .await;
+        assert_eq!(status, StatusCode::BAD_REQUEST, "{result}");
+        assert_eq!(
+            result,
+            json!({"error":"Validation failed","errors":[{"field":"limit","code":code,"message":message}]})
+        );
+    }
+    let (status, result) = call(
+        &app,
+        "GET",
+        "/readings?limit=9007199254740992",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        result["errors"],
+        json!([
+            {"field":"limit","code":"too_big","message":"Too big: expected int to be <=9007199254740991"},
+            {"field":"limit","code":"too_big","message":"Too big: expected number to be <=10000"},
+        ])
+    );
+    let (status, result) = call(
+        &app,
+        "GET",
+        "/readings?sensor_id=a&sensor_id=b&metric=a&metric=b&granularity=foo&limit=cat",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        result["errors"],
+        json!([
+            {"field":"sensor_id","code":"invalid_type","message":"Invalid input: expected string, received array"},
+            {"field":"metric","code":"invalid_type","message":"Invalid input: expected string, received array"},
+            {"field":"granularity","code":"invalid_value","message":"Invalid option: expected one of \"raw\"|\"5min\"|\"hour\"|\"day\""},
+            {"field":"limit","code":"invalid_type","message":"Invalid input: expected number, received NaN"},
+        ])
+    );
     let bad_batch: Vec<ReadingInput> = serde_json::from_value(json!([
         reading(55.0, "2026-01-02T00:08:00Z"),
         reading(56.0, "invalid-timestamp")

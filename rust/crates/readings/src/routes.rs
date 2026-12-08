@@ -8,11 +8,14 @@ use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use chrono::{DateTime, Utc};
 use molecule_api::database::DatabaseError;
-use molecule_api::middleware::body::JsonBody;
+use molecule_api::middleware::{
+    body::JsonBody,
+    validation::{coerce_number, query_values},
+};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 
 use crate::{Granularity, ReadingInput, ReadingQuery, ReadingStore, parse_timestamp};
 
@@ -59,16 +62,6 @@ async fn authenticate_readings(state: State<Auth>, request: Request, next: Next)
 #[derive(Deserialize)]
 struct Bulk {
     readings: Vec<ReadingInput>,
-}
-
-#[derive(Default, Deserialize)]
-struct Query {
-    sensor_id: Option<String>,
-    metric: Option<String>,
-    from: Option<String>,
-    to: Option<String>,
-    granularity: Option<String>,
-    limit: Option<String>,
 }
 
 struct Issues(Vec<Value>);
@@ -156,14 +149,76 @@ fn validate_date(
     None
 }
 
-fn parse_query(query: Query) -> Result<(Granularity, ReadingQuery), Issues> {
-    let mut issues = Issues(Vec::new());
-    let granularity = match query.granularity.as_deref() {
-        None | Some("raw") => Granularity::Raw,
-        Some("5min") => Granularity::FiveMinutes,
-        Some("hour") => Granularity::Hour,
-        Some("day") => Granularity::Day,
+fn query_string<'a>(
+    query: &'a Map<String, Value>,
+    issues: &mut Issues,
+    field: &'static str,
+) -> Option<&'a str> {
+    match query.get(field) {
+        None => None,
+        Some(Value::String(value)) => Some(value),
         Some(_) => {
+            issues.add(
+                field,
+                "invalid_type",
+                "Invalid input: expected string, received array",
+            );
+            None
+        }
+    }
+}
+
+fn query_limit(value: &Value, issues: &mut Issues) -> Option<u32> {
+    const MAX_SAFE_INT: f64 = 9_007_199_254_740_991.0;
+    let limit = coerce_number(value);
+    let invalid = match limit {
+        n if n.is_nan() => Some("Invalid input: expected number, received NaN"),
+        f64::INFINITY => Some("Invalid input: expected number, received Infinity"),
+        f64::NEG_INFINITY => Some("Invalid input: expected number, received -Infinity"),
+        n if n.fract() != 0.0 => Some("Invalid input: expected int, received number"),
+        _ => None,
+    };
+    if let Some(message) = invalid {
+        issues.add("limit", "invalid_type", message);
+        return None;
+    }
+    if limit > MAX_SAFE_INT {
+        issues.add(
+            "limit",
+            "too_big",
+            "Too big: expected int to be <=9007199254740991",
+        );
+    } else if limit < -MAX_SAFE_INT {
+        issues.add(
+            "limit",
+            "too_small",
+            "Too small: expected int to be >=-9007199254740991",
+        );
+    }
+    if limit < 1.0 {
+        issues.add("limit", "too_small", "Too small: expected number to be >=1");
+    } else if limit > 10_000.0 {
+        issues.add("limit", "too_big", "Too big: expected number to be <=10000");
+    } else {
+        return Some(limit as u32);
+    }
+    None
+}
+
+fn parse_query(query: &str) -> Result<(Granularity, ReadingQuery), Issues> {
+    let query = query_values(query);
+    let mut issues = Issues(Vec::new());
+    let sensor_id = query_string(&query, &mut issues, "sensor_id").map(str::to_owned);
+    let metric = query_string(&query, &mut issues, "metric").map(str::to_owned);
+    let from = query_string(&query, &mut issues, "from");
+    let to = query_string(&query, &mut issues, "to");
+    let granularity = match query.get("granularity") {
+        None => Granularity::Raw,
+        Some(value) if value == "raw" => Granularity::Raw,
+        Some(value) if value == "5min" => Granularity::FiveMinutes,
+        Some(value) if value == "hour" => Granularity::Hour,
+        Some(value) if value == "day" => Granularity::Day,
+        _ => {
             issues.add(
                 "granularity",
                 "invalid_value",
@@ -172,34 +227,17 @@ fn parse_query(query: Query) -> Result<(Granularity, ReadingQuery), Issues> {
             Granularity::Raw
         }
     };
-    let limit = query.limit.as_deref().and_then(|limit| {
-        let number = if limit.trim().is_empty() {
-            Some(0.0)
-        } else {
-            limit.trim().parse::<f64>().ok()
-        };
-        match number {
-            Some(value) if value.is_finite() && value.fract() == 0.0 => {
-                if value < 1.0 {
-                    issues.add("limit", "too_small", "Too small: expected number to be >=1");
-                } else if value > 10000.0 {
-                    issues.add("limit", "too_big", "Too big: expected number to be <=10000");
-                } else {
-                    return Some(value as u32);
-                }
-            }
-            _ => issues.add("limit", "invalid_type", "Invalid input: expected int"),
-        }
-        None
-    });
-    let from = validate_date(&mut issues, "from", query.from.as_deref());
-    let to = validate_date(&mut issues, "to", query.to.as_deref());
+    let limit = query
+        .get("limit")
+        .and_then(|value| query_limit(value, &mut issues));
+    let from = validate_date(&mut issues, "from", from);
+    let to = validate_date(&mut issues, "to", to);
     issues.finish()?;
     Ok((
         granularity,
         ReadingQuery {
-            sensor_id: query.sensor_id,
-            metric: query.metric,
+            sensor_id,
+            metric,
             from,
             to,
             limit,
@@ -262,12 +300,8 @@ async fn list(
     Extension(ResourceUser(owner)): Extension<ResourceUser>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, Response> {
-    let query = serde_urlencoded::from_str(query.as_deref().unwrap_or_default()).map_err(|_| {
-        let mut issues = Issues(Vec::new());
-        issues.add("", "invalid_type", "Invalid query parameters");
-        issues.into_response()
-    })?;
-    let (granularity, query) = parse_query(query).map_err(IntoResponse::into_response)?;
+    let (granularity, query) =
+        parse_query(query.as_deref().unwrap_or_default()).map_err(IntoResponse::into_response)?;
     if granularity == Granularity::Raw {
         let data = store
             .list_raw(owner, &query)
