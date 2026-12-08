@@ -175,7 +175,9 @@ func TestLivePolyrepoReconstruction(t *testing.T) {
 	if err := RestoreRepo(ctx, f.run, archives[0].BundlePath, destination, RestoreOptions{}); !errors.Is(err, ErrDestination) {
 		t.Fatal("existing checkout did not block restoration")
 	}
-	f.git(workspace, "update-index", "--assume-unchanged", "--", "go-app.txt")
+	// Git can refresh a same-second index entry here. Disable the deliberately
+	// failing clean filter for this fixture command alone.
+	f.git(workspace, "-c", "filter.fixture.required=false", "-c", "filter.fixture.clean=", "update-index", "--assume-unchanged", "--", "go-app.txt")
 	f.write(filepath.Join(workspace, "go-app.txt"), "go-change\n", 0600)
 	unsafe, err := VerifyWorkspaceReconstruction(ctx, f.run, workspace, archives, scratch)
 	if err != nil || unsafe.OK || !hasMismatch(unsafe, "unattestable-content") || !hasMismatch(unsafe, "content-mismatch") {
