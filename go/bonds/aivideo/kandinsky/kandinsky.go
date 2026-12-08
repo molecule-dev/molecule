@@ -35,21 +35,21 @@ const (
 )
 
 type Config struct {
-	BaseURL, APIKey, DefaultModel string
-	Timeout                       time.Duration
-	Client                        httpclient.Client
+	BaseURL      string `json:"-"`
+	APIKey       string `json:"-"`
+	DefaultModel string
+	Timeout      time.Duration
+	Client       httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Kandinsky video generation configuration" }
 func (c Config) GoString() string { return c.String() }
 
 func RegisterSecrets(service *secrets.Service) error {
-	optional := false
-	return service.Register(
-		secrets.Definition{Key: baseEnv, Description: "Kandinsky vLLM-Omni base URL"},
-		secrets.Definition{Key: keyEnv, Description: "Kandinsky Videos API bearer key", Required: &optional},
-		secrets.Definition{Key: "KANDINSKY_MODEL", Description: "Kandinsky registered model ID", Required: &optional},
-	)
+	if service == nil {
+		return badInput()
+	}
+	return service.Register(SecretDefinitions()...)
 }
 
 type Provider struct {
@@ -59,7 +59,11 @@ type Provider struct {
 
 var _ aivideo.Provider = (*Provider)(nil)
 
-func New(config Config) *Provider    { return &Provider{config: config} }
+func New(config Config) *Provider { return &Provider{config: config} }
+
+// Default resolves configuration from the environment when used.
+func Default() *Provider { return New(Config{}) }
+
 func (*Provider) Name() string       { return "kandinsky" }
 func (*Provider) String() string     { return "Kandinsky video generation provider" }
 func (p *Provider) GoString() string { return p.String() }

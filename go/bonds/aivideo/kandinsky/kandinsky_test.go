@@ -3,6 +3,7 @@ package kandinsky
 import (
 	"bytes"
 	"encoding/base64"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
@@ -198,5 +199,40 @@ func TestKandinskyInputGuardsAndStateMapping(t *testing.T) {
 	registry := secrets.New(nil)
 	if err := RegisterSecrets(registry); err != nil || len(registry.Definitions(nil)) != 3 {
 		t.Fatal("Kandinsky secret registration is incomplete")
+	}
+}
+
+func TestKandinskyDefaultAndSecretDefinitions(t *testing.T) {
+	t.Setenv(baseEnv, "")
+	t.Setenv(keyEnv, "")
+	provider := Default()
+	_, err := provider.GetStatus(t.Context(), "go-job")
+	var missing *secrets.ConfigError
+	if !errors.As(err, &missing) || missing.ErrorKey() != "config.notConfigured" {
+		t.Fatal("the default provider did not report the missing server URL")
+	}
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1/videos/go-job" || r.Header.Get("Authorization") != "" {
+			t.Error("the provider changed the late-bound endpoint or sent empty credentials")
+		}
+		_, _ = io.WriteString(w, `{"status":"queued"}`)
+	}))
+	defer server.Close()
+	t.Setenv(baseEnv, server.URL+"/v1/")
+	if state, err := provider.GetStatus(t.Context(), "go-job"); err != nil || state.ID != "go-job" || state.Status != aivideo.Pending {
+		t.Fatal("the default provider did not use the environment set after construction")
+	}
+	config := Config{BaseURL: "https://go-private.example.test", APIKey: "go-synthetic-key", DefaultModel: DefaultModel}
+	encoded, err := json.Marshal(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if fields := string(encoded) + fmt.Sprintf("%+v %#v", config, config); strings.Contains(fields, config.BaseURL) || strings.Contains(fields, config.APIKey) {
+		t.Fatal("provider configuration exposed private settings")
+	}
+	defs := SecretDefinitions()
+	if len(defs) != 3 || defs[0].Key != baseEnv || defs[0].Required == nil || !*defs[0].Required || defs[1].Key != keyEnv ||
+		defs[1].Required == nil || *defs[1].Required || defs[2].Key != "KANDINSKY_MODEL" || defs[2].Example != DefaultModel {
+		t.Fatal("Kandinsky secret definitions did not identify the required settings")
 	}
 }
