@@ -7420,7 +7420,7 @@
     ]
   },
   "@molecule/api-resource-ai-models": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/aimodels/catalog.go",
       "go/resources/aimodels/catalog.json",
@@ -7465,6 +7465,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-ai-models"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/aimodels/pricing_test.go",
+        "case": "TestTypeScriptModelCatalogContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_models_test.go",
+        "case": "TestPostgreSQLAIModelCatalogHTTP",
+        "receipt": "go/evidence/local-live-ai-model-catalog-contract-76e2e7f678.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_models_test.go",
+        "case": "TestSQLiteAIModelCatalogHTTP",
+        "receipt": "go/evidence/local-live-ai-model-catalog-contract-76e2e7f678.json"
       }
     ]
   },

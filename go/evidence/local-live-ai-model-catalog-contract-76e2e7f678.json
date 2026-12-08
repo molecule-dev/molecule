@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "76e2e7f6782bf2eaad088bd51b64b5d10fe06f5e",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T11:56:49Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/ai_models_test.go",
+      "case": "TestPostgreSQLAIModelCatalogHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/ai_models_test.go",
+      "case": "TestSQLiteAIModelCatalogHTTP",
+      "status": "passed"
+    }
+  ]
+}
