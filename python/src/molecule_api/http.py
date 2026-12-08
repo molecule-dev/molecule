@@ -116,7 +116,9 @@ def validation_input_type(value: object) -> str:
     return "object"
 
 
-def _resource_validation_messages(model: type[BaseModel], payload: object) -> list[str]:
+def _resource_validation_messages(
+    model: type[BaseModel], payload: object, rejected_fields: set[str | int]
+) -> list[str]:
     """Describe simple public schema failures without echoing the request values."""
     if not isinstance(payload, dict):
         return [
@@ -131,8 +133,10 @@ def _resource_validation_messages(model: type[BaseModel], payload: object) -> li
         value = payload.get(field, _UNDEFINED)
         variants = property_schema.get("anyOf", ())
         if variants:
-            if value is None and any(
-                branch.get("type") == "null" for branch in variants
+            if (
+                value is None
+                and field not in rejected_fields
+                and any(branch.get("type") == "null" for branch in variants)
             ):
                 continue
             property_schema = next(
@@ -207,19 +211,23 @@ async def parse_resource_input[T: BaseModel](
         return model.model_validate_json(body)
     except ValidationError as error:
         if report_fields:
+            issues = error.errors(
+                include_input=False, include_context=False, include_url=False
+            )
             try:
                 payload = json.loads(body)
                 details = (
                     report_fields(payload)
                     if callable(report_fields)
-                    else _resource_validation_messages(model, payload)
+                    else _resource_validation_messages(
+                        model,
+                        payload,
+                        {issue["loc"][0] for issue in issues if issue["loc"]},
+                    )
                 )
             except (ValueError, RecursionError):
                 details = []
             if not details:
-                issues = error.errors(
-                    include_input=False, include_context=False, include_url=False
-                )
                 details = [
                     f"{'.'.join(map(str, issue['loc']))}: {issue['msg']}"
                     for issue in issues
