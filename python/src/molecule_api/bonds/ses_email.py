@@ -8,14 +8,21 @@ import boto3
 from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError, NoCredentialsError
 
-from molecule_api.bonds.email_wire import MimeEnvelope, mime_envelope
+from molecule_api.analytics import Analytics
+from molecule_api.bonds.email_wire import MimeEnvelope, mailbox, mime_envelope
 from molecule_api.bonds.private_aws import private_aws_request
 from molecule_api.emails import EmailMessage, EmailSendResult, materialize_attachments
 from molecule_api.http import ApiError
 from molecule_api.secrets import SecretDefinition
 
 
+class _SesClientMetadata(Protocol):
+    region_name: str
+
+
 class _SesClient(Protocol):
+    meta: _SesClientMetadata
+
     def send_email(self, **fields: object) -> dict[str, object]: ...
 
     def close(self) -> None: ...
@@ -38,12 +45,22 @@ class SESEmail:
         region: str | None = None,
         endpoint: str | None = None,
         timeout: float = 10,
+        analytics: Analytics | None = None,
     ) -> None:
         self._region = region
         self._endpoint = endpoint
         self._timeout = timeout
+        self._analytics = analytics
         self._client: _SesClient | None = None
         self._setup = asyncio.Lock()
+
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        if self._analytics is None:
+            self._analytics = analytics
+
+    def _track_failure(self, name: str = "SesError") -> None:
+        if self._analytics is not None:
+            self._analytics.track_bond_failure("emails-ses", "send", error_name=name)
 
     def _create_client(self) -> _SesClient:
         return boto3.session.Session().client(
@@ -53,28 +70,29 @@ class SESEmail:
             config=Config(
                 connect_timeout=self._timeout,
                 read_timeout=self._timeout,
-                retries={"total_max_attempts": 1},
             ),
         )
 
-    async def _send(self, message: MimeEnvelope) -> dict:
+    async def _send(self, message: MimeEnvelope, sender: str) -> tuple[dict[str, object], str]:
         async with self._setup:
             if self._client is None:
                 self._client = await asyncio.to_thread(self._create_client)
             client = self._client
-        return await asyncio.to_thread(
+        result = await asyncio.to_thread(
             client.send_email,
-            FromEmailAddress=message.sender,
+            FromEmailAddress=sender,
             Destination={"ToAddresses": list(message.recipients)},
             Content={"Raw": {"Data": message.content}},
         )
+        return result, client.meta.region_name
 
     async def send_mail(self, message: EmailMessage) -> EmailSendResult:
-        envelope = mime_envelope(await materialize_attachments(message), use_crlf=True)
         try:
+            envelope = mime_envelope(await materialize_attachments(message), use_crlf=True)
             with private_aws_request():
-                result = await self._send(envelope)
+                result, region = await self._send(envelope, mailbox(message.sender))
         except NoCredentialsError:
+            self._track_failure()
             raise ApiError(
                 503,
                 "config.notConfigured",
@@ -82,22 +100,24 @@ class SESEmail:
             ) from None
         except ClientError as error:
             status = error.response.get("ResponseMetadata", {}).get("HTTPStatusCode")
-            error_message = (
-                f"AWS SES email request returned HTTP {status}."
-                if isinstance(status, int)
-                else "AWS SES email request failed."
-            )
-            raise RuntimeError(error_message) from None
-        except (BotoCoreError, ValueError, OSError) as error:
-            raise RuntimeError(
-                f"AWS SES email request failed ({type(error).__name__})."
-            ) from None
+            if isinstance(status, int) and 300 <= status < 600:
+                self._track_failure(f"SesHttp{status}")
+                raise RuntimeError(f"AWS SES email request returned HTTP {status}.") from None
+            self._track_failure()
+            raise RuntimeError("AWS SES email request failed.") from None
+        except (BotoCoreError, ValueError, OSError):
+            self._track_failure()
+            raise RuntimeError("AWS SES email request failed.") from None
         identifier = result.get("MessageId")
+        if not isinstance(identifier, str) or not identifier:
+            self._track_failure()
+            raise RuntimeError("AWS SES email response did not contain a message ID.")
+        domain = "email" if region == "us-east-1" else region
+        message_id = identifier if "@" in identifier else f"{identifier}@{domain}.amazonses.com"
         return EmailSendResult(
             envelope.recipients,
-            message_id=identifier
-            if isinstance(identifier, str)
-            else envelope.message_id,
+            message_id=f"<{message_id}>",
+            response=identifier,
         )
 
     async def close(self) -> None:

@@ -328,12 +328,21 @@ async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
     monkeypatch.setenv("AWS_SES_REGION", "eu-west-1")
     monkeypatch.setenv("AWS_SES_ENDPOINT", base)
     monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
-    provider = SESEmail()
+    events = asyncio.Queue()
+
+    class Recorder(NoopAnalytics):
+        async def track(self, event):
+            await events.put(event)
+
+    analytics = Analytics(BondRegistry())
+    analytics.set_provider(Recorder())
+    provider = SESEmail(analytics=analytics)
     caplog.set_level(logging.DEBUG, logger="botocore")
     try:
         replies.append((200, {}, {"MessageId": "ses-receipt"}))
         receipt = await provider.send_mail(_message())
-        assert receipt.message_id == "ses-receipt"
+        assert receipt.message_id == "<ses-receipt@eu-west-1.amazonses.com>"
+        assert receipt.response == "ses-receipt"
         assert receipt.accepted == (
             "recipient@example.test",
             "another@example.test",
@@ -352,7 +361,7 @@ async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
                 "SES did not send the expected AWS signature or session header"
             )
         payload = json.loads(request.payload)
-        assert payload["FromEmailAddress"] == "sender@example.test"
+        assert payload["FromEmailAddress"] == '"Project, Inc." <sender@example.test>'
         assert payload["Destination"]["ToAddresses"] == list(receipt.accepted)
         message = BytesParser(policy=policy.default).parsebytes(
             b64decode(payload["Content"]["Raw"]["Data"])
@@ -365,6 +374,11 @@ async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
         replies.append((400, {}, {"message": private}))
         with pytest.raises(RuntimeError, match="HTTP 400") as error:
             await provider.send_mail(_message())
+        event = await asyncio.wait_for(events.get(), 2)
+        assert event == {
+            "name": "bond.failure",
+            "properties": {"bond": "emails-ses", "operation": "send", "errorName": "SesHttp400"},
+        }
         if any(
             value in caplog.text or value in str(error.value)
             for value in (access, private, session)
@@ -372,6 +386,111 @@ async def test_ses_v2_sends_signed_raw_mime_without_exposing_credentials(
             raise AssertionError("The SES failure exposed AWS credentials")
     finally:
         await provider.close()
+
+
+async def test_ses_signatures_recipients_mime_and_receipts_match_nodemailer(
+    mail_server, monkeypatch
+):
+    pytest.importorskip("boto3")
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_SES_MAIL_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The pinned TypeScript SES SDK and mailer fixture is required")
+    from molecule_api.bonds.ses_email import SESEmail
+
+    endpoint, records, replies = mail_server
+    access, secret, session = (uuid4().hex for _ in range(3))
+    credentials = {
+        "AWS_ACCESS_KEY_ID": access,
+        "AWS_SECRET_ACCESS_KEY": secret,
+        "AWS_SESSION_TOKEN": session,
+        "AWS_SES_REGION": "eu-west-1",
+        "AWS_SES_ENDPOINT": endpoint,
+        "AWS_EC2_METADATA_DISABLED": "true",
+        "NO_PROXY": "127.0.0.1",
+    }
+    for name, value in credentials.items():
+        monkeypatch.setenv(name, value)
+    for _ in range(2):
+        replies.extend([(200, {}, {"MessageId": "same-receipt"}), (400, {}, {"message": secret})])
+
+    provider = SESEmail()
+    try:
+        accepted = await provider.send_mail(_message())
+        with pytest.raises(RuntimeError) as delivery_error:
+            await provider.send_mail(_message())
+    finally:
+        await provider.close()
+
+    script = """
+import { sendMail } from './dist/provider.js';
+const message = {
+  from:{address:'sender@example.test',name:'Project, Inc.'},
+  to:[{address:'recipient@example.test',name:'Recipient'},'another@example.test'],
+  subject:'Project notice', text:'Plain text', html:"<p>Rich text</p><img src='cid:cover'>",
+  cc:'copy@example.test', bcc:'private@example.test', replyTo:'reply@example.test',
+  attachments:[
+    {filename:'image.png',content:Buffer.from('sample image'),contentType:'image/png',cid:'cover'},
+    {filename:'notes.txt',content:'SGVsbG8=',contentType:'text/plain',encoding:'base64'},
+  ],
+};
+const receipt = await sendMail(message);
+let error;
+try { await sendMail(message); } catch (failure) { error = failure.message; }
+process.stdout.write(JSON.stringify({receipt,error}) + '\\n');
+"""
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "--eval",
+        script,
+        cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath), **credentials},
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, diagnostics = await asyncio.wait_for(process.communicate(), 25)
+    assert process.returncode == 0, "The TypeScript AWS SES fixture did not complete"
+    material = output + diagnostics + str(delivery_error.value).encode()
+    leaked = any(value.encode() in material for value in (access, secret, session))
+    assert not leaked
+    assert json.loads(output.splitlines()[-1]) == {
+        "receipt": {
+            "accepted": list(accepted.accepted),
+            "rejected": list(accepted.rejected),
+            "messageId": accepted.message_id,
+            "response": accepted.response,
+        },
+        "error": str(delivery_error.value),
+    }
+    assert len(records) == 4
+    for request in records:
+        assert request.path == "/v2/email/outbound-emails"
+        authenticated = (
+            f"Credential={access}/" in request.headers.get("authorization", "")
+            and "/eu-west-1/ses/aws4_request" in request.headers.get("authorization", "")
+            and request.headers.get("x-amz-security-token") == session
+        )
+        assert authenticated
+
+    def wire(request):
+        payload = json.loads(request.payload)
+        raw = BytesParser(policy=policy.default).parsebytes(
+            b64decode(payload["Content"]["Raw"]["Data"])
+        )
+        assert raw["Bcc"] is None
+        return {
+            "from": payload["FromEmailAddress"], "destination": payload["Destination"],
+            "headers": {name: str(raw[name]) for name in ("From", "To", "Cc", "Reply-To", "Subject")},
+            "text": raw.get_body(preferencelist=("plain",)).get_content().strip(),
+            "html": raw.get_body(preferencelist=("html",)).get_content().strip(),
+            "attachments": sorted(
+                (part.get_filename(), part.get_content_type(), part.get_payload(decode=True))
+                for part in raw.walk() if part.get_filename()
+            ),
+        }
+
+    assert wire(records[0]) == wire(records[2])
 
 
 async def test_sendmail_uses_argument_vector_and_omits_bcc_from_mime(tmp_path):

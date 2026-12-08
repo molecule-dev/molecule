@@ -4251,11 +4251,11 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_email_transports.py",
-          "case": "AWS SESv2 signed SendEmail using raw MIME, regional selection, session credentials, owner-invisible blind copies, acceptance and redacted SDK diagnostics",
+          "case": "Boto3 and the original AWS SDK and Nodemailer target the same authenticated SESv2 receiver. Signed region and session credentials, named senders, recipients and private Bcc, MIME, attachment bytes, acceptance receipts, and safe error classes match.",
           "mode": "stub-server"
         }
       ],

@@ -128,18 +128,34 @@ export const provider: EmailTransport = {
  */
 export const transport = {
   async sendMail(msg: nodemailerTypes.SendMailOptions) {
+    let result
     try {
-      return await getTransport().sendMail(msg)
+      result = await getTransport().sendMail(msg)
     } catch (error) {
-      const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
-        ?.httpStatusCode
-      const name =
-        typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600
-          ? `SesHttp${status}`
-          : 'SesError'
-      trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name } })
-      throw error
+      const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } } | null
+      const status = failure?.$metadata?.httpStatusCode
+      if (typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600) {
+        trackBondFailure({
+          bond: 'emails-ses',
+          operation: 'send',
+          error: { name: `SesHttp${status}` },
+        })
+        throw new Error(`AWS SES email request returned HTTP ${status}.`)
+      }
+      trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name: 'SesError' } })
+      if (failure?.name === 'CredentialsProviderError') {
+        throw Object.assign(new Error('AWS SES credentials are required for email delivery.'), {
+          status: 503,
+          errorKey: 'config.notConfigured',
+        })
+      }
+      throw new Error('AWS SES email request failed.')
     }
+    if (typeof result.response !== 'string' || !result.response) {
+      trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name: 'SesError' } })
+      throw new Error('AWS SES email response did not contain a message ID.')
+    }
+    return result
   },
 }
 
