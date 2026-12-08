@@ -2378,7 +2378,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/database/pglite/pglite_test.go",
-        "case": "TestLivePGliteSocketCRUDAndDurability"
+        "case": "TestLivePGliteSocketCRUDAndDurability",
+        "receipt": "go/evidence/local-live-pglite-28521209fb.json"
       }
     ]
   },
