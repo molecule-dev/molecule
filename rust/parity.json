@@ -4073,7 +4073,22 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sandbox_rollout_checks_http_readiness_before_joining_and_draining_old_copies",
+          "mode": "stub-server",
+          "path": "rust/crates/deploy-rollout-sandbox/tests/sandbox_contract.rs"
+        },
+        {
+          "case": "sandbox_rollout_refuses_unowned_origins_and_does_not_fallback_on_an_unhealthy_instance",
+          "mode": "stub-server",
+          "path": "rust/crates/deploy-rollout-sandbox/tests/sandbox_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/deploy-rollout-sandbox/src/lib.rs"
+      ]
     },
     "@molecule/api-deploy-target": {
       "group": "core",

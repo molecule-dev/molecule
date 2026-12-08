@@ -4416,6 +4416,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-deploy-rollout-sandbox"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-deploy-rollout-default",
+ "molecule-api-http",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-device-auth-token"
 version = "0.1.0"
 dependencies = [
