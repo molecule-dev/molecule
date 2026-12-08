@@ -6891,16 +6891,16 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_body_parser.py",
-          "case": "JSON and form normalization, raw bytes, request body replay, compression, size limits and multipart pass-through",
+          "case": "Original Express and Python comparisons for JSON and form normalization, raw bytes, gzip, duplicate fields, strict versus custom media types and limits, empty input and multipart pass-through.",
           "mode": "contract"
         },
         {
           "path": "python/tests/test_uploads.py",
-          "case": "multipart route limits, permitted fields and media types, required files, upload ownership and safe downloads",
+          "case": "Original multipart parser on an Express listener compared with the native filesystem flow. Exact boundary-size acceptance, field and file limits, missing or misplaced parts, MIME checks, stable refusal keys, retained bytes and deletion on rejected routes match.",
           "mode": "contract"
         }
       ],
@@ -11075,8 +11075,18 @@
         "@molecule/api-process-lifecycle-express",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "path": "python/tests/test_express_project.py",
+          "case": "Original Express factory on an actual listener. Startup hook order, raw body access, router precedence, typed and generic errors, lifecycle toggles, security headers and unhandled routes match.",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_express_project.py",
+          "case": "Four real ASGI HTTP and HTTPS listener combinations exercise SQLite and PostgreSQL, one-shot server-created hooks, certificate trust and removal, readiness during draining, Connection: close and ordered shutdown with exit status zero.",
+          "mode": "local-live"
+        },
         {
           "path": "python/tests/test_server.py",
           "case": "equivalent ASGI mount, resource envelopes and database readiness",
@@ -11185,6 +11195,11 @@
         {
           "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
           "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
+          "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
         },
         {
@@ -11329,6 +11344,7 @@
         }
       ],
       "implementation": [
+        "python/src/molecule_api/express_project.py",
         "python/src/molecule_api/server.py"
       ]
     },
@@ -11697,6 +11713,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-15f9d51f.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-b00778eb.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.",
           "mode": "local-live"
         }
       ],

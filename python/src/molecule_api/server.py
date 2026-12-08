@@ -8,6 +8,7 @@ from datetime import UTC, datetime
 from functools import partial
 from importlib.resources import files
 from inspect import isawaitable
+from typing import Literal
 
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
@@ -59,7 +60,11 @@ from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
 from molecule_api.payments import PaymentBondsAware, Payments
 from molecule_api.permissions import Permissions
-from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
+from molecule_api.process_lifecycle import (
+    LifecycleCheck,
+    ProcessLifecycle,
+    ProcessLifecycleProvider,
+)
 from molecule_api.project_archive import ArchiveBondsAware
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.realtime import ASGIRealtimeProvider, Realtime
@@ -250,6 +255,39 @@ def health_response() -> Response:
     return json_response({"status": "ok", "timestamp": timestamp})
 
 
+async def lifecycle_live_response(lifecycle: ProcessLifecycleProvider) -> Response:
+    report = await lifecycle.is_live()
+    response = json_response(
+        {
+            "status": "live" if report["live"] else "not_live",
+            "uptimeMs": report["uptimeMs"],
+            "checks": report["checks"],
+        },
+        200 if report["live"] else 503,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+async def lifecycle_ready_response(lifecycle: ProcessLifecycleProvider) -> Response:
+    report = await lifecycle.is_ready()
+    status = "ready" if report["ready"] else "not_ready"
+    if report["draining"]:
+        status = "draining"
+    response = json_response(
+        {
+            "status": status,
+            "state": report["state"],
+            "warm": report["warm"],
+            "inFlightRequests": report["inFlightRequests"],
+            "checks": report["checks"],
+        },
+        200 if report["ready"] else 503,
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 def create_app(
     bonds: BondRegistry,
     resources: Iterable[str] = (),
@@ -263,6 +301,9 @@ def create_app(
     email_from: str | None = None,
     allow_guest_comments: bool = False,
     portable_errors: bool = False,
+    framework: str | None = None,
+    use_bond_middleware: bool = True,
+    lifecycle_mode: Literal["internal", "external", "disabled"] = "internal",
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     databases = Databases(bonds)
@@ -283,7 +324,11 @@ def create_app(
     if isinstance(email_transport, ActivityAware):
         email_transport.set_default_activity(Activity(bonds))
     process = ProcessLifecycle(bonds)
-    lifecycle = process.get_provider() if process.has_provider() else None
+    lifecycle = (
+        process.get_provider()
+        if lifecycle_mode != "disabled" and process.has_provider()
+        else None
+    )
     if not databases.has_store():
         databases.set_store(DataStore(database))
     store = databases.get_store()
@@ -594,7 +639,10 @@ def create_app(
                 context["url"] = route
             app_errors.capture_exception(
                 RuntimeError("An API request failed.") if portable_errors else error,
-                {"tags": {"source": "hono" if portable_errors else "fastapi"}, "request": context},
+                {
+                    "tags": {"source": framework or ("hono" if portable_errors else "fastapi")},
+                    "request": context,
+                },
             )
             if app_logs.has_logger():
                 try:
@@ -633,18 +681,18 @@ def create_app(
         return response
 
     body_parser = BodyParser(bonds)
-    if body_parser.has_provider():
+    if use_bond_middleware and body_parser.has_provider():
         body_parser.get_provider()
         app.add_middleware(body_parser.wrap)
     cors = Cors(bonds)
-    if cors.has_cors():
+    if use_bond_middleware and cors.has_cors():
         app.add_middleware(cors.get_cors())
-    elif auth.trusted_origins:
+    elif use_bond_middleware and auth.trusted_origins:
         app.add_middleware(
             create_cors(CorsOptions(origins=auth.trusted_origins, methods=("*",)))
         )
     cookie_parsers = CookieParsers(bonds)
-    if cookie_parsers.has_cookie_parser():
+    if use_bond_middleware and cookie_parsers.has_cookie_parser():
         cookie_parsers.get_cookie_parser()
         app.add_middleware(cookie_parsers.wrap)
     request_logging = bonds.get("request-logging")
@@ -658,7 +706,7 @@ def create_app(
         app.add_middleware(
             create_analytics_middleware(bonds, request_analytics, analytics_tasks)
         )
-    if lifecycle is not None:
+    if lifecycle is not None and lifecycle_mode == "internal":
         app.add_middleware(LifecycleMiddleware, provider=lifecycle)
 
     @app.exception_handler(ApiError)
@@ -679,47 +727,24 @@ def create_app(
     async def health() -> Response:
         return health_response()
 
-    @app.get("/health/live")
     async def live() -> Response:
         if lifecycle is None:
             return json_response({"status": "ok"})
-        report = await lifecycle.is_live()
-        response = json_response(
-            {
-                "status": "live" if report["live"] else "not_live",
-                "uptimeMs": report["uptimeMs"],
-                "checks": report["checks"],
-            },
-            200 if report["live"] else 503,
-        )
-        response.headers["Cache-Control"] = "no-store"
-        return response
+        return await lifecycle_live_response(lifecycle)
 
-    @app.get("/health/ready")
     async def ready() -> Response:
         if lifecycle is not None:
-            report = await lifecycle.is_ready()
-            status = "ready" if report["ready"] else "not_ready"
-            if report["draining"]:
-                status = "draining"
-            response = json_response(
-                {
-                    "status": status,
-                    "state": report["state"],
-                    "warm": report["warm"],
-                    "inFlightRequests": report["inFlightRequests"],
-                    "checks": report["checks"],
-                },
-                200 if report["ready"] else 503,
-            )
-            response.headers["Cache-Control"] = "no-store"
-            return response
+            return await lifecycle_ready_response(lifecycle)
         try:
             await check_database()
         except Exception as error:  # noqa: BLE001 - any failed driver round trip means unavailable
             logger.warning("Database readiness check failed (%s)", type(error).__name__)
             return json_response({"status": "unavailable"}, 503)
         return json_response({"status": "ok"})
+
+    if lifecycle_mode != "disabled":
+        app.add_api_route("/health/live", live, methods=["GET"])
+        app.add_api_route("/health/ready", ready, methods=["GET"])
 
     billing_routes = bonds.get("billing-routes")
     if billing_routes is not None:

@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2046,11 +2046,22 @@
     ]
   },
   "@molecule/api-server-default-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
+      "python/src/molecule_api/express_project.py",
       "python/src/molecule_api/server.py"
     ],
     "checks": [
+      {
+        "path": "python/tests/test_express_project.py",
+        "case": "Original Express factory on an actual listener. Startup hook order, raw body access, router precedence, typed and generic errors, lifecycle toggles, security headers and unhandled routes match.",
+        "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_express_project.py",
+        "case": "Four real ASGI HTTP and HTTPS listener combinations exercise SQLite and PostgreSQL, one-shot server-created hooks, certificate trust and removal, readiness during draining, Connection: close and ordered shutdown with exit status zero.",
+        "mode": "local-live"
+      },
       {
         "path": "python/tests/test_server.py",
         "case": "equivalent ASGI mount, resource envelopes and database readiness",
@@ -2159,6 +2170,11 @@
       {
         "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
         "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
+        "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
       },
       {
@@ -4618,7 +4634,7 @@
     ]
   },
   "@molecule/api-middleware-body-parser-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/asgi_body_parser.py",
       "python/src/molecule_api/bonds/multipart_uploads.py"
@@ -4626,12 +4642,12 @@
     "checks": [
       {
         "path": "python/tests/test_body_parser.py",
-        "case": "JSON and form normalization, raw bytes, request body replay, compression, size limits and multipart pass-through",
+        "case": "Original Express and Python comparisons for JSON and form normalization, raw bytes, gzip, duplicate fields, strict versus custom media types and limits, empty input and multipart pass-through.",
         "mode": "contract"
       },
       {
         "path": "python/tests/test_uploads.py",
-        "case": "multipart route limits, permitted fields and media types, required files, upload ownership and safe downloads",
+        "case": "Original multipart parser on an Express listener compared with the native filesystem flow. Exact boundary-size acceptance, field and file limits, missing or misplaced parts, MIME checks, stable refusal keys, retained bytes and deletion on rejected routes match.",
         "mode": "contract"
       }
     ]

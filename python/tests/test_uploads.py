@@ -3,8 +3,10 @@
 import asyncio
 import errno
 import json
+import os
 import shutil
 import subprocess
+from base64 import b64encode
 from pathlib import Path
 from secrets import token_hex
 from typing import Annotated
@@ -434,8 +436,123 @@ def test_multipart_uploads_are_owned_by_the_route_until_it_succeeds(tmp_path):
         }
 
 
+async def test_multipart_retention_matches_original_express(
+    tmp_path, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_EXPRESS_SERVER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Express upload parser fixture is required")
+    boundary = "contract"
+    headers = {"Content-Type": f"multipart/form-data; boundary={boundary}"}
 
-def test_encrypted_multipart_refuses_truncated_and_oversized_forms_before_writing(tmp_path):
+    def multipart(field="document", content=b"data", mime="text/plain", reject=False):
+        text = b'--contract\r\nContent-Disposition: form-data; name="result"\r\n\r\n'
+        text += (b"reject" if reject else b"keep") + b"\r\n"
+        if field:
+            text += (
+                (
+                    f'--contract\r\nContent-Disposition: form-data; name="{field}"; filename="fixture.txt"\r\n'
+                    f"Content-Type: {mime}\r\n\r\n"
+                ).encode()
+                + content
+                + b"\r\n"
+            )
+        return text + b"--contract--\r\n"
+
+    cases = [
+        multipart(),
+        multipart(content=b"drop", reject=True),
+        multipart(content=b"large"),
+        multipart(field="wrong"),
+        multipart(field=""),
+        multipart(mime="image/png"),
+        multipart()[: -len(b"--contract--\r\n")] + multipart(field="wrong"),
+        multipart()[: -len(b"--contract--\r\n")] + multipart(),
+    ]
+    original = await run_original_provider(
+        "bonds/middleware/body-parser-express",
+        """
+        const {default: express} = await import('express');
+        const {once} = await import('node:events');
+        const {getParsedUploads} = await import('@molecule/api-middleware-body-parser');
+        const app = express();
+        const stored = new Map();
+        let sequence = 0;
+        const storage = {
+          upload(_name, stream, info) {
+            const file = {id:String(++sequence), filename:info.filename};
+            file.uploadPromise = (async () => {
+              const chunks = [];
+              for await (const chunk of stream) chunks.push(chunk);
+              stored.set(file.id, Buffer.concat(chunks));
+            })();
+            return file;
+          },
+          async abortUpload() {},
+          async deleteFile(id) { stored.delete(id); },
+        };
+        app.use(provider.provider);
+        app.post('/file', provider.uploadParserFactory({field:'document', maxFileBytes:4,
+          types:['text/*'], storage:()=>storage}), (req,res) => {
+          const file = getParsedUploads(req,'document')[0];
+          if (req.body.result === 'reject') { res.status(400).end(); return; }
+          res.status(201).json({filename:file.filename, size:stored.get(file.id).length});
+        });
+        const server = app.listen(0,'127.0.0.1');
+        if (!server.listening) await once(server,'listening');
+        try {
+          const results = [];
+          for (const content of data.cases) {
+            const response = await fetch(`http://127.0.0.1:${server.address().port}/file`, {
+              method:'POST', headers: data.headers, body: Buffer.from(content,'base64'),
+            });
+            const text = await response.text();
+            results.push([response.status,text ? JSON.parse(text) : null]);
+          }
+          console.log(JSON.stringify({results, saved:[...stored.values()].map(value=>value.toString())}));
+        } finally {
+          await new Promise((ok,fail) => server.close(error => error ? fail(error) : ok()));
+        }
+        """,
+        {"headers": headers, "cases": [b64encode(body).decode() for body in cases]},
+        fixtures=(fixture,),
+    )
+    storage = FilesystemUploads(tmp_path)
+    bonds = BondRegistry()
+    bonds.bond("database", SQLitePool(":memory:"))
+    bonds.bond("body-parser", AsgiBodyParser())
+    bonds.bond("uploads", storage)
+    app = create_app(bonds)
+    receive = receive_uploads(
+        ReceiveUploadsOptions("document", max_file_bytes=4, types=("text/*",))
+    )
+
+    @app.post("/file", status_code=201)
+    async def upload(
+        request: Request, files: Annotated[list[UploadedFile], Depends(receive)]
+    ):
+        if request.state.body.get("result") == "reject":
+            return Response(status_code=400)
+        return {"filename": files[0].filename, "size": files[0].size}
+
+    with TestClient(app) as client:
+        for content, (status, payload) in zip(cases, original["results"], strict=True):
+            result = client.post("/file", headers=headers, content=content)
+            assert result.status_code == status
+            if payload is None:
+                assert not result.content
+            else:
+                assert result.json() == payload
+    assert (
+        [path.read_text() for path in tmp_path.iterdir() if path.name != ".gitignore"]
+        == original["saved"]
+        == ["data"]
+    )
+
+
+def test_encrypted_multipart_refuses_truncated_and_oversized_forms_before_writing(
+    tmp_path,
+):
     provider = EncryptedUploads(
         FilesystemUploads(tmp_path), encryption=AesEncryption(token_hex(32))
     )

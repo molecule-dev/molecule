@@ -1,16 +1,18 @@
 """Bounded route-level multipart parsing and rejected-upload cleanup."""
 
 import asyncio
-from collections.abc import AsyncGenerator, AsyncIterator
-from fnmatch import fnmatchcase
+from collections.abc import AsyncGenerator, AsyncIterator, Mapping
 
 from fastapi import Request
-from starlette.datastructures import UploadFile
+from python_multipart.exceptions import MultipartParseError
+from starlette.datastructures import FormData, UploadFile
 from starlette.formparsers import MultiPartException, MultiPartParser
 from starlette.requests import ClientDisconnect
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from molecule_api.bond import BondRegistry
 from molecule_api.http import ApiError
+from molecule_api.i18n import I18n
 from molecule_api.uploads import (
     FileInfo,
     ReceiveUploadsOptions,
@@ -22,19 +24,71 @@ from molecule_api.uploads import (
 )
 
 
-def _failure(status: int, code: str, message: str) -> ApiError:
-    return ApiError(status, f"uploads.error.{code}", message)
+def _failure(
+    request: Request,
+    status: int,
+    code: str,
+    message: str,
+    values: Mapping[str, str | int] | None = None,
+) -> ApiError:
+    key = f"middleware.error.{code}"
+    app = request.scope.get("app")
+    bonds = getattr(getattr(app, "state", None), "bonds", None)
+    if isinstance(bonds, BondRegistry):
+        message = I18n(bonds).translate(key, values, default=message)
+    return ApiError(status, key, message)
+
+
+def format_byte_limit(count: int) -> str:
+    for unit, divisor in (("MB", 1024 * 1024), ("KB", 1024)):
+        if count >= divisor:
+            whole, tenths = divmod((count * 10 + divisor // 2) // divisor, 10)
+            return f"{whole}.{tenths} {unit}" if tenths else f"{whole} {unit}"
+    return f"{count} B"
+
+
+def accepts_type(allowed: tuple[str, ...] | None, mime_type: str) -> bool:
+    declared = base_upload_type(mime_type)
+    return not allowed or any(
+        (
+            declared.startswith(pattern[:-1])
+            if pattern.endswith("/*")
+            else declared == pattern
+        )
+        for pattern in (entry.strip().lower() for entry in allowed)
+    )
+
+
+def _unexpected_file(request: Request, field: str, expected: str) -> ApiError:
+    return _failure(
+        request,
+        400,
+        "unexpectedFile",
+        f'Send the file in the "{expected}" field, not "{field}".',
+        {"field": field, "expected": expected},
+    )
+
+
+def _too_many_files(request: Request, limit: int) -> ApiError:
+    return _failure(
+        request,
+        413,
+        "tooManyFiles",
+        f"Too many files. The limit is {limit}.",
+        {"max": limit},
+    )
 
 
 class _LimitedMultipartParser(MultiPartParser):
     def __init__(self, request: Request, options: ReceiveUploadsOptions) -> None:
         self.options = options
+        self.request = request
         self.file_bytes = 0
         self.finished = False
         super().__init__(
             request.headers,
             self._bounded_stream(request),
-            max_files=options.max_files,
+            max_files=options.max_files + 1,
             max_fields=options.max_fields,
             max_part_size=options.max_field_bytes,
         )
@@ -51,10 +105,12 @@ class _LimitedMultipartParser(MultiPartParser):
         async for chunk in for_chunk:
             total += len(chunk)
             if total > maximum:
-                raise _failure(413, "fileTooLarge", "The upload is too large.")
+                raise _failure(
+                    request, 413, "payloadTooLarge", "The request is too large."
+                )
             yield chunk
         if not self.finished:
-            raise _failure(400, "badRequest", "The upload did not finish.")
+            raise _failure(request, 400, "badRequest", "Bad request.")
 
     def on_end(self) -> None:
         self.finished = True
@@ -63,12 +119,36 @@ class _LimitedMultipartParser(MultiPartParser):
         self.file_bytes = 0
         super().on_part_begin()
 
+    def on_headers_finished(self) -> None:
+        super().on_headers_finished()
+        if self._current_part.file is not None:
+            field = self._current_part.field_name
+            if field != self.options.field:
+                raise _unexpected_file(self.request, field, self.options.field)
+            if self._current_files > self.options.max_files:
+                raise _too_many_files(self.request, self.options.max_files)
+
     def on_part_data(self, data: bytes, start: int, end: int) -> None:
         if self._current_part.file is not None:
             self.file_bytes += end - start
             if self.file_bytes > self.options.max_file_bytes:
-                raise _failure(413, "fileTooLarge", "The uploaded file is too large.")
+                limit = format_byte_limit(self.options.max_file_bytes)
+                raise _failure(
+                    self.request,
+                    413,
+                    "fileTooLarge",
+                    f"The file is larger than {limit}.",
+                    {"limit": limit},
+                )
         super().on_part_data(data, start, end)
+
+    async def parse(self) -> FormData:
+        try:
+            return await super().parse()
+        except (ApiError, ClientDisconnect, MultipartParseError):
+            for file in self._files_to_close_on_error:
+                file.close()
+            raise
 
 
 async def _chunks(file: UploadFile) -> AsyncIterator[bytes]:
@@ -84,17 +164,25 @@ async def receive_multipart(
         base_upload_type(request.headers.get("content-type", ""))
         != "multipart/form-data"
     ):
-        raise _failure(415, "expectedMultipart", "Expected a multipart form upload.")
+        raise _failure(
+            request,
+            415,
+            "notMultipart",
+            f'Send the file as multipart/form-data in the "{options.field}" field.',
+            {"field": options.field},
+        )
     try:
         form = await _LimitedMultipartParser(request, options).parse()
     except MultiPartException as error:
+        if error.message.startswith("Too many files"):
+            raise _too_many_files(request, options.max_files) from None
         if error.message.startswith(("Too many", "Part exceeded")):
             raise _failure(
-                413, "fileTooLarge", "The upload exceeds the route's limits."
+                request, 413, "payloadTooLarge", "The request is too large."
             ) from None
-        raise _failure(400, "badRequest", "Invalid multipart form.") from None
-    except ClientDisconnect:
-        raise _failure(400, "badRequest", "The upload did not finish.") from None
+        raise _failure(request, 400, "badRequest", "Bad request.") from None
+    except (ClientDisconnect, MultipartParseError):
+        raise _failure(request, 400, "badRequest", "Bad request.") from None
     fields = {}
     files: list[UploadedFile] = []
     request.state.uploads = files
@@ -104,15 +192,15 @@ async def receive_multipart(
             if not isinstance(part, UploadFile):
                 fields[field] = part
                 continue
-            if field != options.field:
-                raise _failure(400, "unexpectedField", "Unexpected file field.")
             mime_type = part.content_type or "application/octet-stream"
-            if options.types is not None and not any(
-                fnmatchcase(base_upload_type(mime_type), pattern.lower())
-                for pattern in options.types
-            ):
+            if not accepts_type(options.types, mime_type):
+                allowed = ", ".join(options.types or ())
                 raise _failure(
-                    415, "fileTypeNotAllowed", "This file type is not accepted."
+                    request,
+                    415,
+                    "fileTypeNotAllowed",
+                    f"This file type is not allowed. Allowed types: {allowed}.",
+                    {"types": allowed},
                 )
             metadata = FileInfo(
                 part.filename,
@@ -126,7 +214,13 @@ async def receive_multipart(
             files.append(file)
             await file.wait()
         if not files and options.required:
-            raise _failure(400, "fileRequired", "An upload file is required.")
+            raise _failure(
+                request,
+                400,
+                "fileMissing",
+                f'Send a file in the "{options.field}" field.',
+                {"field": options.field},
+            )
         request.state.body = fields
         return files
     except BaseException:

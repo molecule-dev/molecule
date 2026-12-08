@@ -1,6 +1,8 @@
 """Verify the body parser through actual FastAPI requests and configurable JSON middleware."""
 
 import gzip
+import os
+from base64 import b64encode
 
 import pytest
 from fastapi import Request
@@ -128,3 +130,94 @@ def test_configured_json_factory_limits_only_its_declared_media_type():
             headers={"Content-Type": "text/plain"},
         )
         assert passthrough.json()["parsed"] == {}
+
+
+@pytest.mark.parametrize("custom", [False, True])
+async def test_body_parser_matches_pinned_express(custom, run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_EXPRESS_SERVER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Express parser fixture is required")
+    payload = b'{ "example": [1, true] }'
+    multipart = b"--sample\r\nContent-Disposition: form-data; name=note\r\n\r\nHi\r\n--sample--\r\n"
+    if custom:
+        cases = [
+            ({"Content-Type": "application/vnd.example+json"}, b"123"),
+            (
+                {"Content-Type": "application/vnd.example+json"},
+                b'{"label":"this JSON body is too long"}',
+            ),
+            ({"Content-Type": "application/json"}, payload),
+        ]
+    else:
+        cases = [
+            ({"Content-Type": "application/json"}, payload),
+            ({"Content-Type": "application/json"}, b"true"),
+            ({"Content-Type": "application/json"}, b""),
+            (
+                {"Content-Type": "application/json", "Content-Encoding": "gzip"},
+                gzip.compress(payload),
+            ),
+            (
+                {"Content-Type": "application/x-www-form-urlencoded"},
+                b"a=one&a=two&items=%5B1%2C2%5D",
+            ),
+            (
+                {"Content-Type": "application/x-www-form-urlencoded"},
+                b"&".join(f"field-{i}=value".encode() for i in range(101)),
+            ),
+            ({"Content-Type": "multipart/form-data; boundary=sample"}, multipart),
+        ]
+
+    original = await run_original_provider(
+        "bonds/middleware/body-parser-express",
+        """
+        const {default: express} = await import('express');
+        const {once} = await import('node:events');
+        const app = express();
+        if (data.custom) {
+          app.use(provider.jsonParserFactory({type:'application/vnd.example+json', limit:24, strict:false}));
+        } else {
+          app.use(provider.provider);
+        }
+        app.post('/inspect', (request, response) => response.json({
+          parsed: request.body ?? {}, raw: request.rawBody?.toString() ?? '',
+        }));
+        app.use((error, _request, response, _next) => {
+          const status = error.status ?? 500;
+          response.status(status).json({errorKey: status === 413
+            ? 'middleware.error.payloadTooLarge' : 'middleware.error.badRequest'});
+        });
+        const server = app.listen(0, '127.0.0.1');
+        if (!server.listening) await once(server, 'listening');
+        try {
+          const results = [];
+          for (const [headers, content] of data.cases) {
+            const response = await fetch(`http://127.0.0.1:${server.address().port}/inspect`, {
+              method:'POST', headers, body:Buffer.from(content, 'base64'),
+            });
+            results.push([response.status, await response.json()]);
+          }
+          console.log(JSON.stringify(results));
+        } finally {
+          await new Promise((ok,fail) => server.close(error => error ? fail(error) : ok()));
+        }
+        """,
+        {
+            "custom": custom,
+            "cases": [
+                [headers, b64encode(content).decode()] for headers, content in cases
+            ],
+        },
+        fixtures=(fixture,),
+    )
+    with TestClient(_app(custom=custom)) as client:
+        for (headers, content), (status, expected) in zip(cases, original, strict=True):
+            result = client.post("/inspect", content=content, headers=headers)
+            assert result.status_code == status
+            payload = result.json()
+            if status >= 400:
+                assert payload["errorKey"] == expected["errorKey"]
+            else:
+                assert payload["parsed"] == expected["parsed"]
+                if not custom:
+                    assert payload["raw"] == expected["raw"]
