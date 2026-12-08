@@ -1,7 +1,12 @@
 """Verify environment configuration coercion and safe validation diagnostics."""
 
-import pytest
+import json
+import shutil
+import subprocess
+from dataclasses import asdict
+from pathlib import Path
 
+import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.env_config import EnvConfig
 from molecule_api.config import Config, ConfigRule
@@ -59,3 +64,93 @@ def test_config_validation_accumulates_errors_without_secret_values():
     ]
     assert private not in repr(invalid)
     assert config.validate([ConfigRule("NUMBER", type="number", minimum=50)]).valid
+
+
+def test_environment_binding_stringification_and_validation_match_typescript():
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/config/env/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original environment configuration bond are required")
+    supplied = {
+        "OBJECT": {"nested": True},
+        "ARRAY": ["a", None, [False, 12.0], {"key": 3}],
+        "NULL": None,
+        "THRESHOLD": 1e21,
+        "FRACTION": 1e-7,
+        "DECIMAL": 1e-6,
+        "NUMBER": "0x20",
+        "BOOLEAN": "false ",
+        "JSON": "NaN",
+    }
+    schema = [
+        {"key": "MISSING", "required": True},
+        {"key": "NUMBER", "type": "number", "min": 33.0, "max": 31.0},
+        {"key": "BOOLEAN", "type": "boolean"},
+        {"key": "JSON", "type": "json"},
+        {"key": "OBJECT", "pattern": "^allowed$", "enum": [False, 3.0, None]},
+        {"key": "DECIMAL", "type": "number", "min": 0.0},
+    ]
+    oracle = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        registerHooks({ resolve(name, context, next) {
+          return name === '@molecule/api-i18n'
+            ? next('data:text/javascript,' + encodeURIComponent(`
+                export const t = (_key, values, options) => options.defaultValue.replace(
+                  /[{][{]([A-Za-z]+)[}][}]/g, (_, name) => values[name]);
+              `), context)
+            : next(name, context);
+        }});
+        const { supplied, schema } = JSON.parse(readFileSync(0, 'utf8'));
+        const { createProvider } = await import(process.argv[1]);
+        const provider = createProvider({ EMPTY: '' });
+        for (const [key, value] of Object.entries(supplied)) provider.set(key, value);
+        console.log(JSON.stringify({ all: provider.getAll(), empty: provider.getRequired('EMPTY'),
+          missing: provider.has('MISSING'), fallback: provider.get('MISSING', false),
+          validation: provider.validate(schema) }));
+        """,
+            source.as_uri(),
+        ],
+        input=json.dumps({"supplied": supplied, "schema": schema}),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    provider = EnvConfig({"EMPTY": ""})
+    for key, value in supplied.items():
+        provider.set(key, value)
+    rules = [
+        ConfigRule(
+            **{
+                {"min": "minimum", "max": "maximum", "enum": "choices"}.get(
+                    key, key
+                ): value
+                for key, value in rule.items()
+            }
+        )
+        for rule in schema
+    ]
+    expected = json.loads(oracle.stdout)
+    assert {
+        "all": provider.get_all(),
+        "empty": provider.get_required("EMPTY"),
+        "missing": provider.has("MISSING"),
+        "fallback": provider.get("MISSING", False),
+        "validation": asdict(provider.validate(rules)),
+    } == {
+        **expected,
+        "validation": {
+            **expected["validation"],
+            "errors": tuple(expected["validation"]["errors"]),
+            "warnings": tuple(expected["validation"]["warnings"]),
+        },
+    }

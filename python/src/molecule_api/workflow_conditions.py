@@ -4,7 +4,8 @@ import operator
 import re
 from math import isnan
 
-UNDEFINED = object()
+from molecule_api.js_values import UNDEFINED, js_string
+
 BLOCKED_KEYS = frozenset({"__proto__", "constructor", "prototype"})
 _SPACE = re.compile(r"[ \t\n\r]+")
 _TOKEN = re.compile(
@@ -43,31 +44,6 @@ def _tokens(expression: str) -> list[tuple[str, str]]:
         tokens.append((token.lastgroup, token.group()))
         position = token.end()
     return tokens
-
-
-def js_string(value: object) -> str:
-    if value is UNDEFINED:
-        return "undefined"
-    if value is None:
-        return "null"
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, str):
-        return value
-    if isinstance(value, (list, tuple)):
-        return ",".join(
-            "" if item is None or item is UNDEFINED else js_string(item)
-            for item in value
-        )
-    if type(value) is int:
-        return str(value)
-    if type(value) is float:
-        if isnan(value):
-            return "NaN"
-        if value in (float("inf"), float("-inf")):
-            return "Infinity" if value > 0 else "-Infinity"
-        return str(int(value)) if value.is_integer() else str(value)
-    return "[object Object]"
 
 
 def _number(value: object) -> float:

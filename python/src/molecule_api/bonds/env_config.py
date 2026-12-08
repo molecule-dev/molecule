@@ -12,15 +12,15 @@ from molecule_api.config import (
     parse_config_json,
     parse_config_number,
 )
+from molecule_api.i18n import interpolate
+from molecule_api.js_values import js_string
 from molecule_api.locales import translations
 
 
 def _issue(rule: ConfigRule, kind: str, **values: object) -> ConfigIssue:
     catalog = translations("@molecule/api-locales-config", "en")
     text = catalog[f"config.error.{kind}"]
-    for key, value in {"key": rule.key, **values}.items():
-        text = text.replace("{{" + key + "}}", str(value))
-    return ConfigIssue(rule.key, text)
+    return ConfigIssue(rule.key, interpolate(text, {"key": rule.key, **values}))
 
 
 class EnvConfig:
@@ -49,10 +49,7 @@ class EnvConfig:
 
     def set(self, key: str, value: Any) -> None:
         """Set a string configuration value for this environment."""
-        if isinstance(value, bool):
-            self._env[key] = str(value).lower()
-        else:
-            self._env[key] = "null" if value is None else str(value)
+        self._env[key] = js_string(value)
 
     def validate(self, rules: Sequence[ConfigRule]) -> ConfigValidation:
         """Report all schema violations while omitting the configured values."""
@@ -82,14 +79,19 @@ class EnvConfig:
             if rule.type == "json":
                 try:
                     parse_config_json(value)
-                except ValueError:
+                except (ValueError, RecursionError):
                     errors.append(_issue(rule, "mustBeJson"))
             if rule.pattern and not re.search(rule.pattern, value):
                 errors.append(_issue(rule, "patternMismatch", pattern=rule.pattern))
             if rule.choices is not None and value not in rule.choices:
                 errors.append(
                     _issue(
-                        rule, "invalidEnum", values=", ".join(map(str, rule.choices))
+                        rule,
+                        "invalidEnum",
+                        values=", ".join(
+                            "" if choice is None else js_string(choice)
+                            for choice in rule.choices
+                        ),
                     )
                 )
         return ConfigValidation(not errors, tuple(errors))

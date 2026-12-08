@@ -586,12 +586,13 @@
   "@molecule/api-config-env": {
     "status": "partial",
     "implementation": [
-      "python/src/molecule_api/bonds/env_config.py"
+      "python/src/molecule_api/bonds/env_config.py",
+      "python/src/molecule_api/js_values.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_config.py",
-        "case": "environment configuration, validation and redaction",
+        "case": "original TypeScript comparison for explicit environments, snapshots, boolean, number, array and object coercion, defaults and validation messages, with separate checks for omission of private input values",
         "mode": "contract"
       }
     ]
