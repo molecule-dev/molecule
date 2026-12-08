@@ -786,6 +786,11 @@ export interface ParsedPrimitive {
 /**
  * Reads a class into the primitive call that emits it.
  *
+ * @remarks
+ * A class the table reads under another spelling (`flex-shrink-0`, `z-[60]`) is read as the class
+ * the table writes for it. Whether the app's own build writes the two the same way is for that
+ * build to say, so {@link classCallOf} takes a class read so only when the caller's build says so.
+ *
  * @param className - One class, with any conditions.
  * @returns The member, its arguments and its condition, or `null` for a class the interface
  *   does not express (an app's own colour, a rule for a pseudo-element).
@@ -794,6 +799,32 @@ export function parsePrimitive(
   className: string,
   colours?: ReadonlySet<string>,
 ): ParsedPrimitive | null {
+  return primitiveReadings(className, colours)[0] ?? null
+}
+
+/**
+ * Every reading of a class: the one the table and the older members give under its own spelling,
+ * or else one for each other spelling of it the table reads.
+ *
+ * @param className - One class, with any conditions.
+ * @returns The readings, the table's first; empty for a class none of them reads.
+ */
+export function primitiveReadings(
+  className: string,
+  colours?: ReadonlySet<string>,
+): readonly ParsedPrimitive[] {
+  const own = readTable(className, colours)
+  if (own) return [own]
+  const readings: ParsedPrimitive[] = []
+  for (const other of spellingsOf(className)) {
+    const parsed = readTable(other, colours)
+    if (parsed) readings.push(parsed)
+  }
+  return readings
+}
+
+/** The class as the table and the older members read it: under its own spelling only. */
+function readTable(className: string, colours?: ReadonlySet<string>): ParsedPrimitive | null {
   const split = splitCondition(className)
   if (!split) return null
   const { condition, rest } = split
@@ -812,31 +843,66 @@ export function parsePrimitive(
     const args = readSpec(spec, rest, colours)
     if (args) return { method, args, condition }
   }
-  return legacy(rest, condition) ?? equivalent(rest, condition, colours)
+  return legacy(rest, condition)
 }
+
+/** A number in a class, as written: with its sign, and as a whole number or a fraction. */
+const BRACKET_NUMBER = /^([a-z][a-z-]*?)-\[(-?\d+(?:\.\d+)?)(px|deg|rem|em)?\]$/
+/** A share of a colour written as a fraction in brackets: `bg-primary/[0.04]`. */
+const BRACKET_SHARE = /^(.+)\/\[0?\.(\d+)\]$/
+/** `full` for a hundred percent of the parent's size. */
+const FULL = /^(top|bottom|left|right|start|end|inset)-full$/
 
 /**
- * Older spellings of a class the table has, whose rule is the same: `flex-grow` is `grow`.
+ * Other spellings of a class the table reads, which Tailwind writes the same way: a utility named
+ * as CSS names its property (`flex-shrink-0`, `flex-grow`), a number in brackets (`z-[60]`,
+ * `border-l-[3px]`, `-outline-offset-1` as `outline-offset-[-1px]`), a share as a fraction
+ * (`opacity-[0.07]`, `bg-primary/[0.04]`), `full` for a hundred percent (`top-full`), and a
+ * placeholder's colour as a utility of its own (`placeholder-foreground-tertiary`).
+ *
+ * @param token - One class, with any conditions.
+ * @returns The spellings, each a class the table may read.
  */
-const EQUIVALENT: Readonly<Record<string, string>> = {
-  'flex-grow': 'grow',
-  'flex-shrink': 'shrink',
-  'flex-shrink-0': 'shrink-0',
-}
-
-/** A class the table has under another spelling, read as that one. */
-function equivalent(
-  token: string,
-  condition: StyleCondition,
-  colours?: ReadonlySet<string>,
-): ParsedPrimitive | null {
-  const other = EQUIVALENT[token]
-  if (other === undefined) return null
-  for (const [method, spec] of Object.entries(PRIMITIVE_SPECS)) {
-    const args = readSpec(spec, other, colours)
-    if (args) return { method, args, condition }
+function spellingsOf(token: string): readonly string[] {
+  const split = splitCondition(token)
+  if (!split) return []
+  const { rest } = split
+  // What stands in front of the class: its conditions, as written.
+  const head = token.slice(0, token.length - rest.length)
+  const out: string[] = []
+  const add = (other: string): void => {
+    if (other !== rest && !out.includes(other)) out.push(head + other)
   }
-  return null
+  for (const [older, now] of [
+    ['flex-shrink-', 'shrink-'],
+    ['flex-grow-', 'grow-'],
+  ]) {
+    if (rest.startsWith(older)) add(now + rest.slice(older.length))
+  }
+  if (rest === 'flex-shrink' || rest === 'shrink') add('shrink-1')
+  if (rest === 'flex-grow') add('grow')
+  const bracket = rest.match(BRACKET_NUMBER)
+  if (bracket) {
+    const [, utility, written, unit] = bracket
+    const value = Number(written)
+    const bare = Math.abs(value)
+    const sign = value < 0 ? '-' : ''
+    // A whole number in pixels, degrees or ems is a step of the utility's scale (`-rotate-6`).
+    if (!unit || (unit !== 'rem' && Number.isInteger(bare))) add(`${sign}${utility}-${bare}`)
+    // A fraction below one may be a share the scale writes as a percent (`opacity-7`).
+    const percent = Math.round(value * 100)
+    if (value > 0 && value < 1 && unit === undefined) add(`${utility}-${percent}`)
+  }
+  const share = rest.match(BRACKET_SHARE)
+  if (share) {
+    const percent = (Number(share[2]) / 10 ** share[2].length) * 100
+    if (Number.isInteger(percent)) add(`${share[1]}/${percent}`)
+  }
+  const full = rest.match(FULL)
+  if (full) add(`${full[1]}-[100%]`)
+  const placeholder = rest.match(/^placeholder-(.+)$/)
+  if (placeholder) add(`placeholder:text-${placeholder[1]}`)
+  return out
 }
 
 /**

@@ -17,7 +17,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { StyleCondition, UIClassMapPrimitives } from '@molecule/app-ui'
 
 import { classMap } from '../classMap.js'
-import { emitPrimitive, parsePrimitive, sampleCalls } from '../primitives.js'
+import { emitPrimitive, parsePrimitive, primitiveReadings, sampleCalls } from '../primitives.js'
 import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
 
 // A colour this app adds, as an app declares the ones it uses.
@@ -585,7 +585,8 @@ describe('reading a class back', () => {
       'bg-accent',
       'bg-not-a-colour',
       'bg-[not-a-colour]',
-      'bg-[var(--x)]/[0.05]',
+      // A share that is not a whole percent has no spelling on the scale.
+      'bg-[var(--x)]/[0.025]',
       'p-3.7',
       'gap-px',
       'grid-cols-13',
@@ -594,6 +595,42 @@ describe('reading a class back', () => {
     ]) {
       expect(parsePrimitive(className), className).toBeNull()
     }
+  })
+
+  it("reads a class under another spelling as the class the table writes, for the caller's build to vouch for", () => {
+    expect(parsePrimitive('z-[60]')).toEqual({ method: 'zIndex', args: [60], condition: {} })
+    expect(parsePrimitive('z-[-1]')).toEqual({ method: 'zIndex', args: [-1], condition: {} })
+    expect(parsePrimitive('border-l-[3px]')).toEqual({
+      method: 'borderWidth',
+      args: [3, 'left'],
+      condition: {},
+    })
+    expect(parsePrimitive('rotate-[-6deg]')).toEqual({
+      method: 'rotate',
+      args: [-6],
+      condition: {},
+    })
+    expect(parsePrimitive('shrink')).toEqual({ method: 'flexShrink', args: [1], condition: {} })
+    // A fraction may be a number or a share: both readings are given, the number first.
+    expect(primitiveReadings('opacity-[0.07]').map((reading) => reading.args)).toEqual([
+      [0.07],
+      [7],
+    ])
+    expect(parsePrimitive('hover:bg-white/[0.05]')).toEqual({
+      method: 'bgColor',
+      args: ['white', 5],
+      condition: { on: 'hover' },
+    })
+    expect(parsePrimitive('top-full')).toEqual({
+      method: 'offset',
+      args: ['top', { percent: 100 }],
+      condition: {},
+    })
+    expect(parsePrimitive('placeholder-foreground-tertiary')).toEqual({
+      method: 'textColor',
+      args: ['foreground-tertiary'],
+      condition: { part: 'placeholder' },
+    })
   })
 
   it('writes the class again from what it read, for every class the table can emit', () => {

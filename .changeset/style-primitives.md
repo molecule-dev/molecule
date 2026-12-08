@@ -14,4 +14,5 @@ A negative fraction of the parent's size (`-top-1/5`) is a length the typed prim
 `theme.css` is the molecule theme on its own; `base.css` imports it and adds the list of every value a primitive can return, which only a build that cannot read the calls needs.
 A colour argument takes a colour of the standard palette (`emerald-500`), a colour the app declares in `src/app-colors.d.ts` (`tile-absent`), a CSS variable read where the element sits (`{ var: '--chart-color' }`) and `inherit`.
 `classCallSource` reads a class that names a colour of the app's when it is given the app's colour names.
+`classCallSource` reads a class written another way (`flex-shrink-0` for `shrink-0`) when it is told that the app's own build gives both spellings one rule.
 An interface an app augments with its own names, such as `CustomIconNames`, is declared the way TypeScript documents it.

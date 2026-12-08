@@ -1,5 +1,6 @@
 /**
- * A class list read back into the calls that return exactly its classes.
+ * A class list read back into the calls that return exactly its classes, or, where the caller's
+ * own build says two spellings are one rule, the calls for that spelling.
  *
  * @remarks
  * A tool that moves class text into ClassMap calls (a lint rule's message or fix, a migration)
@@ -14,8 +15,15 @@
  */
 
 import { classMap } from './classMap.js'
-import { type ParsedPrimitive, parsePrimitive } from './primitives.js'
+import { type ParsedPrimitive, primitiveReadings } from './primitives.js'
 import { type ArgSpec, PRIMITIVE_SPECS, type PrimitiveSpec } from './primitiveSpecs.js'
+
+/**
+ * Whether the caller's own styling build writes two class names as one rule, their names aside.
+ * A class read under another spelling (`flex-shrink-0` for `shrink-0`) is returned only when this
+ * says so; without it, a call is returned only for the very class it emits.
+ */
+export type SameRule = (written: string, emitted: string) => boolean
 
 /** A class list as the calls that return it. */
 export interface ClassListCalls {
@@ -133,17 +141,29 @@ export function callSource(call: ParsedPrimitive): string | null {
  * Reads one class into the call that returns it, or `null` for a class the interface does not
  * express.
  *
+ * @remarks
+ * Made on the real map, the call must give back the very class. A colour in brackets with its type
+ * written out (`border-[color:var(--line)]`) is the class without it. A class the table reads under
+ * another spelling (`flex-shrink-0`, `z-[60]`) is returned as the call for that spelling only when
+ * `same` says the caller's own build writes the two as one rule.
+ *
  * @param token - One class, with any conditions.
  * @param colours - The colours of the caller's workspace the table does not name.
+ * @param same - Whether the caller's build writes two class names as one rule.
  * @returns The call, or `null`.
  */
-export function classCallOf(token: string, colours?: ReadonlySet<string>): ParsedPrimitive | null {
-  const parsed = parsePrimitive(token, colours)
-  if (!parsed) return null
-  // Made on the real map, the call must give back the very class. A colour in brackets with its
-  // type written out (`border-[color:var(--line)]`) is the class without it.
-  const out = emitted(parsed)
-  return out === token || out === token.replaceAll('[color:var(', '[var(') ? parsed : null
+export function classCallOf(
+  token: string,
+  colours?: ReadonlySet<string>,
+  same?: SameRule,
+): ParsedPrimitive | null {
+  for (const parsed of primitiveReadings(token, colours)) {
+    const out = emitted(parsed)
+    if (out === null) continue
+    if (out === token || out === token.replaceAll('[color:var(', '[var(')) return parsed
+    if (same?.(token, out) === true) return parsed
+  }
+  return null
 }
 
 /**
@@ -162,15 +182,22 @@ export function classCallOf(token: string, colours?: ReadonlySet<string>): Parse
  * classCallSource('bg-emerald-500') // "cm.bgColor('emerald-500')"
  * classCallSource('bg-[var(--chart-color)]') // "cm.bgColor({ var: '--chart-color' })"
  * classCallSource('bg-accent', new Set(['accent'])) // "cm.bgColor('accent')"
+ * classCallSource('flex-shrink-0', undefined, sameRule) // "cm.flexShrink(0)"
  * ```
  *
  * @param token - One class, with any conditions.
  * @param colours - The colours of the caller's workspace the table does not name, such as the ones
  *   its stylesheet declares (`--color-accent`); without them a class naming one is left unread.
+ * @param same - Whether the caller's build writes two class names as one rule; without it a class
+ *   under another spelling is left unread.
  * @returns The call as source text, or `null`.
  */
-export function classCallSource(token: string, colours?: ReadonlySet<string>): string | null {
-  const call = classCallOf(token, colours)
+export function classCallSource(
+  token: string,
+  colours?: ReadonlySet<string>,
+  same?: SameRule,
+): string | null {
+  const call = classCallOf(token, colours, same)
   return call ? callSource(call) : null
 }
 
@@ -184,13 +211,19 @@ export function classCallSource(token: string, colours?: ReadonlySet<string>): s
  * ```
  * @param classList - The class list: one or more classes separated by spaces.
  * @param colours - The colours of the caller's workspace the table does not name.
+ * @param same - Whether the caller's build writes two class names as one rule; without it a class
+ *   under another spelling is left unread.
  * @returns The calls, and the classes the interface does not express.
  */
-export function classListCalls(classList: string, colours?: ReadonlySet<string>): ClassListCalls {
+export function classListCalls(
+  classList: string,
+  colours?: ReadonlySet<string>,
+  same?: SameRule,
+): ClassListCalls {
   const calls: string[] = []
   const unread: string[] = []
   for (const token of classList.split(/\s+/).filter(Boolean)) {
-    const call = classCallSource(token, colours)
+    const call = classCallSource(token, colours, same)
     if (call) calls.push(call)
     else unread.push(token)
   }

@@ -190,3 +190,42 @@ describe('classListCalls', () => {
     expect(classListCalls('  ')).toEqual({ calls: [], unread: [] })
   })
 })
+
+describe('a class under another spelling', () => {
+  /** Says two class names are one rule where the second is the first with its older name left out. */
+  const sameRule = (written: string, emitted: string): boolean =>
+    written === emitted ||
+    written.replace(/^flex-/, '') === emitted ||
+    written === `z-[${emitted.slice(2)}]`
+
+  it('is read as the call for the spelling the table writes, when the build says the two are one rule', () => {
+    expect(classCallSource('flex-grow', undefined, sameRule)).toBe('cm.flexGrow()')
+    expect(classCallSource('flex-shrink-0', undefined, sameRule)).toBe('cm.flexShrink(0)')
+    expect(classCallSource('z-[60]', undefined, sameRule)).toBe('cm.zIndex(60)')
+    expect(classListCalls('flex-grow z-[60]', undefined, sameRule)).toEqual({
+      calls: ['cm.flexGrow()', 'cm.zIndex(60)'],
+      unread: [],
+    })
+  })
+
+  it('is left unread without that answer, or when the build says the two are different rules', () => {
+    for (const token of ['flex-grow', 'flex-shrink-0', 'z-[60]']) {
+      expect(classCallSource(token), token).toBeNull()
+      expect(
+        classCallSource(token, undefined, () => false),
+        token,
+      ).toBeNull()
+      expect(
+        classCallOf(token, undefined, () => false),
+        token,
+      ).toBeNull()
+    }
+  })
+
+  it('is read under its conditions too', () => {
+    const says = (_written: string, emitted: string) => emitted === 'hover:bg-white/5'
+    expect(classCallSource('hover:bg-white/[0.05]', undefined, says)).toBe(
+      "cm.when({ on: 'hover' }).bgColor('white', 5)",
+    )
+  })
+})
