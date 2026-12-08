@@ -8176,12 +8176,17 @@
         "case": "quiz_matches_typescript_normalization_partial_credit_and_speed",
         "mode": "contract",
         "path": "rust/crates/utilities/tests/utilities_contract.rs"
+      },
+      {
+        "case": "quiz_wire_validation_matches_typescript_schemas",
+        "mode": "contract",
+        "path": "rust/crates/utilities/tests/utilities_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/utilities/src/quiz.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-rank-score": {
     "checks": [

@@ -3,13 +3,13 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::num::NonZeroUsize;
 
-use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
+use serde_json::{Map, Value};
 use unicode_normalization::UnicodeNormalization;
 
 /// Flags for forgiving text comparison. All are enabled by default.
 #[derive(Clone, Copy, Debug, Deserialize, Serialize)]
-#[serde(default, rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct TextOptions {
     pub case_insensitive: bool,
     pub trim: bool,
@@ -29,12 +29,29 @@ impl Default for TextOptions {
 }
 
 /// Text comparison settings with an optional maximum Levenshtein distance.
-#[derive(Debug, Default, Deserialize, Serialize)]
-#[serde(default, rename_all = "camelCase")]
+#[derive(Debug, Default, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct FuzzyOptions {
     #[serde(flatten)]
     pub text: TextOptions,
     pub max_edit_distance: usize,
+}
+
+impl<'de> Deserialize<'de> for FuzzyOptions {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let mut fields = Map::<String, Value>::deserialize(deserializer)?;
+        let max_edit_distance = fields
+            .remove("maxEditDistance")
+            .map(serde_json::from_value)
+            .transpose()
+            .map_err(D::Error::custom)?
+            .unwrap_or_default();
+        let text = serde_json::from_value(Value::Object(fields)).map_err(D::Error::custom)?;
+        Ok(Self {
+            text,
+            max_edit_distance,
+        })
+    }
 }
 
 /// A selection question with distinct zero-based option indices.
@@ -58,6 +75,7 @@ pub struct TrueFalse {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct TypeAnswer {
+    #[serde(deserialize_with = "nonempty_list")]
     pub accepted_answers: Vec<String>,
     #[serde(default, rename = "match")]
     pub comparison: FuzzyOptions,
@@ -67,6 +85,7 @@ pub struct TypeAnswer {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Blank {
+    #[serde(deserialize_with = "nonempty_list")]
     pub accepted_answers: Vec<String>,
 }
 
@@ -74,9 +93,15 @@ pub struct Blank {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct FillBlank {
+    #[serde(deserialize_with = "nonempty_list")]
     pub blanks: Vec<Blank>,
     #[serde(default, rename = "match")]
     pub comparison: TextOptions,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub allow_partial: Option<bool>,
 }
 
@@ -85,7 +110,7 @@ pub struct FillBlank {
 #[serde(deny_unknown_fields)]
 pub struct Numeric {
     pub correct: f64,
-    #[serde(default)]
+    #[serde(default, deserialize_with = "nonnegative_number")]
     pub tolerance: f64,
 }
 
@@ -94,6 +119,11 @@ pub struct Numeric {
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Matching {
     pub pairs: BTreeMap<String, String>,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub allow_partial: Option<bool>,
 }
 
@@ -101,9 +131,24 @@ pub struct Matching {
 #[derive(Debug, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Question<T> {
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub id: Option<String>,
     pub payload: T,
+    #[serde(
+        default,
+        deserialize_with = "present_nonnegative_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub points: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "present_nonnegative_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub time_limit_ms: Option<f64>,
 }
 
@@ -123,8 +168,65 @@ pub enum QuestionSpec {
 #[derive(Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct Options {
+    #[serde(
+        default,
+        deserialize_with = "present_nonnegative_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub elapsed_ms: Option<f64>,
+    #[serde(
+        default,
+        deserialize_with = "present_nonnegative_number",
+        skip_serializing_if = "Option::is_none"
+    )]
     pub speed_bonus_max_factor: Option<f64>,
+}
+
+/// Validate stored results, which may omit an explanation or use an application-defined key.
+#[derive(Debug, Deserialize, PartialEq, Serialize)]
+#[serde(deny_unknown_fields)]
+pub struct GradeResult {
+    pub is_correct: bool,
+    #[serde(deserialize_with = "nonnegative_number")]
+    pub points_earned: f64,
+    #[serde(
+        default,
+        deserialize_with = "present",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub explanation: Option<String>,
+}
+
+fn present<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Option<T>, D::Error> {
+    T::deserialize(deserializer).map(Some)
+}
+
+fn present_nonnegative_number<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<f64>, D::Error> {
+    nonnegative_number(deserializer).map(Some)
+}
+
+fn nonnegative_number<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+    let value = f64::deserialize(deserializer)?;
+    if value.is_finite() && value >= 0.0 {
+        Ok(value)
+    } else {
+        Err(D::Error::custom("expected a finite nonnegative number"))
+    }
+}
+
+fn nonempty_list<'de, D: Deserializer<'de>, T: Deserialize<'de>>(
+    deserializer: D,
+) -> Result<Vec<T>, D::Error> {
+    let values = Vec::deserialize(deserializer)?;
+    if values.is_empty() {
+        Err(D::Error::custom("expected at least one entry"))
+    } else {
+        Ok(values)
+    }
 }
 
 /// Stable keys for applications to translate when displaying feedback.

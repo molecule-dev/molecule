@@ -9,7 +9,7 @@ use molecule_api_utilities::{
     animation, breach_check, quiz, rank, recurrence, slug, spaced_repetition, stack, validation,
 };
 use serde::Deserialize;
-use serde_json::Value;
+use serde_json::{Value, json};
 use url::Url;
 use uuid::Uuid;
 
@@ -392,6 +392,77 @@ fn quiz_matches_typescript_normalization_partial_credit_and_speed() {
         assert!((grade.points_earned - case.expected.points_earned).abs() <= 1e-12);
     }
     assert_eq!(quiz::edit_distance("a", "🙃"), 2);
+}
+
+#[test]
+fn quiz_wire_validation_matches_typescript_schemas() {
+    let valid = json!({
+        "kind": "type-answer",
+        "payload": {"acceptedAnswers": ["café"], "match": {"maxEditDistance": 1, "trim": true}},
+        "points": 2,
+        "timeLimitMs": 0,
+    });
+    let parsed = serde_json::from_value::<quiz::QuestionSpec>(valid.clone()).unwrap();
+    assert_eq!(
+        parsed
+            .grade_json(json!("cafe"), &quiz::Options::default())
+            .unwrap()
+            .points_earned,
+        2.0
+    );
+    let roundtrip = serde_json::to_value(parsed).unwrap();
+    assert!(roundtrip.get("id").is_none());
+    assert!(serde_json::from_value::<quiz::QuestionSpec>(roundtrip).is_ok());
+
+    for (field, value) in [
+        ("points", json!(-1)),
+        ("timeLimitMs", json!(null)),
+        ("id", json!(null)),
+        ("extra", json!(true)),
+    ] {
+        let mut invalid = valid.clone();
+        invalid[field] = value;
+        assert!(
+            serde_json::from_value::<quiz::QuestionSpec>(invalid).is_err(),
+            "{field}"
+        );
+    }
+    for payload in [
+        json!({"acceptedAnswers":[]}),
+        json!({"acceptedAnswers":["ok"],"match":{"maxEditDistance":-1}}),
+        json!({"acceptedAnswers":["ok"],"match":{"trim":null}}),
+        json!({"acceptedAnswers":["ok"],"match":{"unknown":true}}),
+    ] {
+        let mut invalid = valid.clone();
+        invalid["payload"] = payload;
+        assert!(serde_json::from_value::<quiz::QuestionSpec>(invalid).is_err());
+    }
+    for value in [
+        json!({"kind":"fill-blank","payload":{"blanks":[]}}),
+        json!({"kind":"fill-blank","payload":{"blanks":[{"acceptedAnswers":[]}]}}),
+        json!({"kind":"fill-blank","payload":{"blanks":[{"acceptedAnswers":[""]}],"match":{"unknown":true}}}),
+        json!({"kind":"numeric","payload":{"correct":-5,"tolerance":-0.5}}),
+        json!({"kind":"multi-choice","payload":{"correctIndices":[0],"optionCount":0}}),
+        json!({"kind":"matching","payload":{"pairs":{},"allowPartial":null}}),
+    ] {
+        assert!(serde_json::from_value::<quiz::QuestionSpec>(value).is_err());
+    }
+    for options in [json!({"elapsedMs":-1}), json!({"speedBonusMaxFactor":null})] {
+        assert!(serde_json::from_value::<quiz::Options>(options).is_err());
+    }
+    for value in [
+        json!({"is_correct":true,"points_earned":1.0}),
+        json!({"is_correct":false,"points_earned":0.5,"explanation":"rust-custom"}),
+    ] {
+        let parsed = serde_json::from_value::<quiz::GradeResult>(value.clone()).unwrap();
+        assert_eq!(serde_json::to_value(parsed).unwrap(), value);
+    }
+    for value in [
+        json!({"is_correct":false,"points_earned":-1}),
+        json!({"is_correct":false,"points_earned":0,"explanation":null}),
+    ] {
+        assert!(serde_json::from_value::<quiz::GradeResult>(value).is_err());
+    }
 }
 
 #[tokio::test]
