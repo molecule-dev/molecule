@@ -2005,10 +2005,13 @@
     ]
   },
   "@molecule/api-bond": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/infrastructure/bond/registry.go",
-      "go/app/app.go"
+      "go/app/app.go",
+      "go/infrastructure/bond/config.go",
+      "go/core/analytics/proxy.go",
+      "go/core/logger/proxy.go"
     ],
     "checks": [
       {
@@ -2030,6 +2033,27 @@
         "mode": "contract",
         "path": "go/app/app_test.go",
         "case": "TestApplicationEnforcesRequiredBonds"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/bond/registry_test.go",
+        "case": "TestRegistryConfigurationAndObservation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/analytics/analytics_test.go",
+        "case": "TestOptionalAnalyticsBondProxy"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/logger/proxy_test.go",
+        "case": "TestOptionalLoggerBondProxy"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestApplicationEnforcesRequiredBonds",
+        "receipt": "go/evidence/local-live-bond-pg-tls-cf49c0f11f.json"
       }
     ]
   },
@@ -2879,7 +2903,8 @@
     "implementation": [
       "go/bonds/database/postgresql/postgresql.go",
       "go/bonds/database/internal/sqlstore/store.go",
-      "go/bonds/database/postgresql/migrate.go"
+      "go/bonds/database/postgresql/migrate.go",
+      "go/bonds/database/postgresql/tls.go"
     ],
     "checks": [
       {
@@ -3102,6 +3127,40 @@
         "path": "go/bonds/database/conformance/registry_test.go",
         "case": "TestPostgreSQLRegistryDatabaseContract",
         "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/postgresql/tls_test.go",
+        "case": "TestConnectionUsesVerifiedRemoteTLSByDefault"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/postgresql/tls_test.go",
+        "case": "TestConnectionHonorsExplicitTLSSettings"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/conformance_test.go",
+        "case": "TestPostgreSQLConformance",
+        "receipt": "go/evidence/local-live-bond-pg-tls-cf49c0f11f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-bond-pg-tls-cf49c0f11f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/migrations_test.go",
+        "case": "TestPostgreSQLLiveMigrationLedger",
+        "receipt": "go/evidence/local-live-bond-pg-tls-cf49c0f11f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/registry_test.go",
+        "case": "TestPostgreSQLRegistryDatabaseContract",
+        "receipt": "go/evidence/local-live-bond-pg-tls-cf49c0f11f.json"
       }
     ]
   },
