@@ -1,9 +1,13 @@
 package openmeteo_test
 
 import (
+	"crypto/rand"
+	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"strings"
 	"testing"
 	"time"
 
@@ -58,6 +62,57 @@ func TestOpenMeteoProtocol(t *testing.T) {
 	}
 }
 
+func TestOpenMeteoMeasurementAndScopedCredentialContract(t *testing.T) {
+	key := rand.Text()
+	t.Setenv("OPEN_METEO_API_KEY", key)
+	const valid = `{"timezone":"UTC","current":{"time":"2026-05-04T10:00","temperature_2m":0,"apparent_temperature":0,"relative_humidity_2m":0,"precipitation":0,"wind_speed_10m":0,"wind_direction_10m":0,"weather_code":0}}`
+	commercial := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("apikey") != key || r.URL.Query().Get("timezone") != "UTC" || r.URL.Query().Get("current") == "" {
+			t.Error("configured weather endpoint did not receive its scoped options")
+		}
+		_, _ = w.Write([]byte(valid))
+	}))
+	defer commercial.Close()
+	t.Setenv("OPEN_METEO_BASE_URL", commercial.URL+"/v1")
+	config := openmeteo.Config{DefaultTimezone: "UTC"}
+	p, err := openmeteo.New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	point, err := p.Current(t.Context(), weather.Location{})
+	if err != nil || point.TemperatureC != 0 || point.Humidity != 0 || point.Code != 0 || point.Wind.DirectionDeg == nil || *point.Wind.DirectionDeg != 0 || point.Wind.GustKmh != nil {
+		t.Fatal("valid zero readings or optional missing gusts were lost")
+	}
+	config.APIKey = key
+	if formatted := fmt.Sprintf("%v %+v %#v %v %+v %#v", config, config, config, p, p, p); strings.Contains(formatted, key) {
+		t.Fatal("Open-Meteo configuration exposed its credential through formatting")
+	}
+	wrongHost := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Has("apikey") {
+			t.Error("a separately configured weather endpoint received the environment credential")
+		}
+		if r.URL.Query().Get("current") != "" {
+			_, _ = w.Write([]byte(strings.Replace(valid, `"temperature_2m":0`, `"temperature_2m":null`, 1)))
+			return
+		}
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer wrongHost.Close()
+	other, err := openmeteo.New(openmeteo.Config{BaseURL: wrongHost.URL + "/v1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result, err := other.Current(t.Context(), weather.Location{}); err == nil || !result.Time.IsZero() {
+		t.Fatal("a missing required measurement was presented as an observed zero")
+	}
+	if _, err := other.Hourly(t.Context(), weather.Location{}, 4); !errors.Is(err, weather.ErrRateLimit) || strings.Contains(err.Error(), key) {
+		t.Fatal("weather errors lost rate-limit semantics or included a credential")
+	}
+	if openmeteo.SummarizeWMOCode(0) != "Clear sky" || openmeteo.SummarizeWMOCode(99) != "Thunderstorm with hail" || openmeteo.SummarizeWMOCode(1000) != "Unknown" {
+		t.Fatal("the exported WMO condition mapping changed")
+	}
+}
+
 func TestOpenMeteoLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_LIVE_LOOKUPS") != "1" {
 		t.Skip("set MOLECULE_TEST_LIVE_LOOKUPS=1 for public weather verification")
@@ -74,5 +129,9 @@ func TestOpenMeteoLive(t *testing.T) {
 	daily, err := provider.Forecast(t.Context(), location, 2)
 	if err != nil || len(daily) != 2 || !daily[0].Date.Before(daily[1].Date) || daily[0].TemperatureMinC > daily[0].TemperatureMaxC {
 		t.Fatalf("live daily forecast did not match the contract: %v", err)
+	}
+	hourly, err := provider.Hourly(t.Context(), location, 3)
+	if err != nil || len(hourly) != 3 || !hourly[0].Time.Before(hourly[1].Time) || hourly[2].Summary == "" {
+		t.Fatalf("live hourly forecast did not match the contract: %v", err)
 	}
 }

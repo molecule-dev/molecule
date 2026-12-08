@@ -43,6 +43,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"feed", "utilities/feed"},
 		{"realtime-rooms", "utilities/realtimerooms"},
 		{"openapi", "utilities/openapi"},
+		{"weather-open-meteo", "bonds/weather/openmeteo"},
 		{"ci-github-actions", "ci/githubactions"},
 		{"staging-docker-compose", "staging/dockercompose"},
 		{"testing", "testing"},
