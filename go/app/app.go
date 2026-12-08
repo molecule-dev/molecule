@@ -40,6 +40,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 	"github.com/molecule-dev/molecule/go/core/ratelimit"
 	"github.com/molecule-dev/molecule/go/core/realtime"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
@@ -170,6 +171,7 @@ type Config struct {
 	TwoFactor twofactor.Provider
 	I18n      i18n.Provider
 	Logger    logger.Logger
+	Secrets   secrets.Provider
 	// Encryption protects bodies written by resources that support encryption at rest.
 	Encryption encryption.Provider
 	// FirmwareInventory resolves owned IoT devices and persists their update commands.
@@ -184,8 +186,6 @@ type Config struct {
 	Embeddings   embeddings.Provider
 	Translation  translation.Provider
 	VectorStore  vectorstore.Provider
-	// EmailTemplates adds or overrides application-scoped email templates.
-	EmailTemplates []emailtemplates.Template
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -244,12 +244,14 @@ type Config struct {
 	// EntitlementCache configures the app-scoped effective plan cache.
 	EntitlementCache entitlements.CacheConfig
 	// RateLimiter optionally shares account-route rate limits across app instances.
-	RateLimiter         ratelimit.Provider
-	OAuthProviders      map[string]oauth.Provider
-	OAuthOrigin         string
-	Emails              emails.Transport
-	InboundEmail        emailsinbound.Provider
-	EmailFrom           mail.Address
+	RateLimiter    ratelimit.Provider
+	OAuthProviders map[string]oauth.Provider
+	OAuthOrigin    string
+	Emails         emails.Transport
+	InboundEmail   emailsinbound.Provider
+	EmailFrom      mail.Address
+	// EmailTemplates adds or overrides application-scoped email templates.
+	EmailTemplates      []emailtemplates.Template
 	PasswordResetOrigin string
 	AppName             string
 	// Resources defaults to the complete built-in selection when nil.
@@ -580,6 +582,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if cfg.Logger != nil {
 		if err = bond.Register(registry, logger.Category, cfg.Logger); err != nil {
+			return nil, err
+		}
+	}
+	if cfg.Secrets != nil {
+		if err = bond.Register(registry, secrets.Category, cfg.Secrets); err != nil {
 			return nil, err
 		}
 	}

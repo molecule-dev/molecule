@@ -55,20 +55,53 @@ func ValidKey(key string) bool { return keyPattern.MatchString(key) }
 
 // Service uses a caller-owned bond registry and declarations.
 type Service struct {
-	bonds       *bond.Registry
-	mu          sync.RWMutex
-	definitions map[string]Definition
+	bonds            *bond.Registry
+	mu               sync.RWMutex
+	definitions      map[string]Definition
+	provisioners     map[string]registeredProvisioner
+	provisionerOrder []string
 }
 
 func New(registry *bond.Registry) *Service {
 	return &Service{bonds: registry, definitions: make(map[string]Definition)}
 }
 
-func (s *Service) Provider() (Provider, bool) {
-	if s.bonds == nil {
-		return nil, false
+// NewWithCommonDefinitions includes the generic application variables used by Molecule scaffolds.
+func NewWithCommonDefinitions(registry *bond.Registry) *Service {
+	service := New(registry)
+	for _, definition := range CommonDefinitions() {
+		service.definitions[definition.Key] = definition
 	}
-	return bond.Get[Provider](s.bonds, Category)
+	return service
+}
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, bool) {
+	return bond.GetSingleton[Provider](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetProvider(registry)
+	return found
+}
+
+func (s *Service) Provider() (Provider, bool) {
+	return GetProvider(s.bonds)
+}
+
+// CommonDefinitions describes application-wide settings without reading their values.
+func CommonDefinitions() []Definition {
+	development, port, optional := "development", "3000", false
+	return []Definition{
+		{Key: "JWT_PRIVATE_KEY", Description: "RSA private key in PEM format for signing JWTs."},
+		{Key: "JWT_PUBLIC_KEY", Description: "RSA public key in PEM format for verifying JWTs."},
+		{Key: "NODE_ENV", Description: "Node.js environment", Default: &development, Example: "production"},
+		{Key: "PORT", Description: "Server port", Default: &port, Example: "3000"},
+		{Key: "APP_URL", Description: "Public URL of the application", Required: &optional, Example: "https://myapp.com"},
+	}
 }
 
 func (s *Service) Get(ctx context.Context, key string) (string, bool, error) {
