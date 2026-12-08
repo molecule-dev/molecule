@@ -6,6 +6,7 @@
   "sourceTree": "572d6d527eda1e999346317059e5bd8ba9d82e1f",
   "environment": "Molecule Codex Cloud",
   "verifiedAt": "2026-12-08T21:40:43Z",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48168229138/job/147838820810",
   "command": [
     "cargo",
     "test",

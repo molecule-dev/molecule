@@ -4320,7 +4320,8 @@
         {
           "case": "mysql_migrator_translates_constraints_and_resumes_after_a_known_failure",
           "mode": "local-live",
-          "path": "rust/crates/sqlx/tests/database_contract.rs"
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "receipt": "rust/evidence/mysql-migrations-live.json"
         },
         {
           "case": "mysql_provisions_the_selected_database_for_concurrent_migration_startup",
