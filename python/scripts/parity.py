@@ -426,6 +426,22 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid Typesense verification data: {relative}")
+    elif receipt.get("service") == "wrangler-d1":
+        if (
+            receipt.keys() != common | {"service", "serviceVersion", "miniflareVersion"}
+            or mode != "local-live"
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
+            or not re.fullmatch(r"\d+\.\d+\.\d+(?:-[a-z0-9.]+)?", receipt["miniflareVersion"])
+            or case != "test_live_workers_d1_binding_rolls_back_the_entire_batch"
+            or operations != [
+                "numbered-parameters",
+                "atomic-batch-commit-and-rollback",
+                "unique-partial-index",
+                "cascading-delete-count",
+                "bonded-store-crud",
+            ]
+        ):
+            raise ValueError(f"Invalid Wrangler D1 verification data: {relative}")
     elif receipt.get("service") == "garage-s3":
         expected = {
             "test_s3_live_streams_to_a_local_compatible_service": [

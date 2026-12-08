@@ -3285,7 +3285,7 @@
     "implementation": ["python/src/molecule_api/bonds/d1.py", "python/src/molecule_api/default_bonds.py"],
     "checks": [
       {"path": "python/tests/test_database_d1.py", "case": "Worker-compatible prepared statements, atomic batches, numbered and ordinal parameters, safe driver failure metadata, JSON and timestamp wire values, and explicit interactive transaction refusal", "mode": "contract"},
-      {"path": "python/tests/test_database_d1.py", "case": "Live Wrangler Workers binding through default bond registration, atomic rollback, SQLite capabilities and shared DataStore operations", "mode": "local-live"},
+      {"path": "python/evidence/local-d1-workers.json", "case": "Live Wrangler Workers binding through default bond registration, atomic rollback, SQLite capabilities and shared DataStore operations", "mode": "local-live"},
       {"path": "python/tests/test_database_d1.py", "case": "Cloudflare REST endpoint encoding, authorization, single-statement envelopes and error redaction, and externally prepared schema checks", "mode": "stub-server"}
     ]
   },
