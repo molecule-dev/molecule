@@ -12182,7 +12182,8 @@
       ],
       "implementation": [
         "go/resources/bookmark/bookmark.go",
-        "go/app/bookmarks.go"
+        "go/app/bookmarks.go",
+        "go/resources/bookmark/input.go"
       ]
     },
     "@molecule/api-resource-cart": {

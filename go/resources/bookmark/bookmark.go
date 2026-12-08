@@ -6,6 +6,8 @@ import (
 	"errors"
 	"slices"
 	"time"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -128,12 +130,14 @@ func (s *Service) Folders(ctx context.Context, userID string) ([]string, error) 
 			folders = append(folders, folder)
 		}
 	}
-	slices.Sort(folders)
+	slices.SortFunc(folders, func(left, right string) int {
+		return slices.Compare(utf16.Encode([]rune(left)), utf16.Encode([]rune(right)))
+	})
 	return slices.Compact(folders), nil
 }
 
-// ValidSegment checks a bookmark string using the TypeScript UTF-16 limit.
-func ValidSegment(value string) bool { return resourcewire.ReferenceSegment(value) }
+// ValidSegment checks the bookmark schema's Unicode character limit.
+func ValidSegment(value string) bool { return value != "" && utf8.RuneCountInString(value) <= 255 }
 
 func equal(field, value string) database.Condition {
 	return database.Condition{Field: field, Operator: database.Equal, Value: value}

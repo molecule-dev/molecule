@@ -13,6 +13,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/mail"
+	"net/url"
 	"path/filepath"
 	"regexp"
 	"strings"
@@ -215,7 +216,15 @@ func httpContract(t *testing.T, pool database.Pool) {
 	}
 
 	bookmarkPath := "/api/bookmarks"
-	call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":null}`, 400)
+	unauthenticated := call("GET", bookmarkPath, "", "", 401)
+	if unauthenticated.body["errorKey"] != "resource.error.unauthorized" {
+		t.Fatal("bookmark must authenticate before reading")
+	}
+	invalidBookmark := call("POST", bookmarkPath, firstToken, `{"resourceType":false,"resourceId":"","folder":null}`, 400)
+	if invalidBookmark.body["errorKey"] != "bookmark.error.validationFailed" ||
+		invalidBookmark.body["error"] != "resourceType: Invalid input: expected string, received boolean, resourceId: Too small: expected string to have >=1 characters, folder: Invalid input: expected string, received null" {
+		t.Fatal("bookmark validation response differed from the published schema")
+	}
 	firstBookmark := call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":"go-folder"}`, 201)
 	secondBookmark := call("POST", bookmarkPath, firstToken, `{"resourceType":"article","resourceId":"go-ref","folder":"go-other"}`, 201)
 	if firstBookmark.body["id"] == nil || firstBookmark.body["id"] != secondBookmark.body["id"] ||
@@ -225,6 +234,12 @@ func httpContract(t *testing.T, pool database.Pool) {
 	bookmarkList := call("GET", bookmarkPath+"?resourceType=article&folder=go-folder", firstToken, "", 200)
 	if bookmarkList.body["total"] != float64(1) {
 		t.Fatal("bookmark listing omitted the viewer’s resource")
+	}
+	if page := call("GET", bookmarkPath+"?limit=432more&offset=1more", firstToken, "", 200); page.body["limit"] != float64(432) || page.body["offset"] != float64(1) || page.body["total"] != float64(1) {
+		t.Fatal("bookmark pagination differed from the TypeScript route")
+	}
+	if page := call("GET", bookmarkPath+"?limit=999", firstToken, "", 200); page.body["limit"] != float64(500) {
+		t.Fatal("bookmark pagination exceeded the published limit")
 	}
 	folders := call("GET", bookmarkPath+"/folders", firstToken, "", 200)
 	if !bytes.Contains(folders.Body.Bytes(), []byte(`"go-folder"`)) {
@@ -241,6 +256,23 @@ func httpContract(t *testing.T, pool database.Pool) {
 	call("DELETE", bookmarkPath+"/article/go-ref", firstToken, "", 204)
 	if result := call("GET", checkPath, firstToken, "", 200); result.body["bookmarked"] != false {
 		t.Fatal("bookmark deletion did not persist")
+	}
+	longReference := "go-/" + strings.Repeat("🔒", 251)
+	wireBody, err := json.Marshal(object{"resourceType": "go-article", "resourceId": longReference, "userId": firstID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	polymorphic := call("POST", bookmarkPath, secondToken, string(wireBody), 201)
+	if polymorphic.body["resourceId"] != longReference || polymorphic.body["folder"] != nil || polymorphic.body["userId"] == firstID {
+		t.Fatal("bookmark did not preserve its own Unicode reference, empty folder and owner")
+	}
+	escapedReference := "/go-article/" + url.PathEscape(longReference)
+	if result := call("GET", bookmarkPath+"/check"+escapedReference, secondToken, "", 200); result.body["bookmarked"] != true {
+		t.Fatal("bookmark check failed to resolve an encoded resource reference")
+	}
+	call("DELETE", bookmarkPath+escapedReference, secondToken, "", 204)
+	if result := call("GET", bookmarkPath+"/check"+escapedReference, secondToken, "", 200); result.body["bookmarked"] != false {
+		t.Fatal("bookmark deletion failed to resolve an encoded resource reference")
 	}
 
 	followPath := "/api/follow/project/go-reference"
