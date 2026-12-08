@@ -37,6 +37,57 @@
 
   /** The section's shared context. */
   let { ctx }: { ctx: ChatContext } = $props()
+
+  /**
+   * Selects (or announces the lock reason for) a model row.
+   *
+   * @param model - The clicked model definition.
+   * @param row - Its pre-computed row view.
+   * @param mode - The picker's active mode.
+   */
+  function selectModelRow(
+    model: AppModelDefinition,
+    row: ModelPickerRowView,
+    mode: string | undefined,
+  ): void {
+    const { lockReason, usableMode } = row
+    if (lockReason === 'paid') {
+      ctx.composer.setModelPicker(null)
+      ctx.renderHandlers.stableSetInputValue('')
+      ctx.renderHandlers.stableAddSystemCard(
+        ctx.env.t(
+          'ide.chat.modelUpgradeRequired',
+          { model: model.label },
+          {
+            defaultValue: '{{model}} is available on Pro. Upgrade to access all models.',
+          },
+        ),
+        // Host owns the upgrade/sign-in button(s) (its routes/copy).
+        { action: ctx.props.buildUpgradeCta?.({}) ?? undefined },
+      )
+    } else if (lockReason === 'mode') {
+      // Free-usable in a DIFFERENT mode — a plain one-liner, never
+      // the paid-upgrade pitch.
+      ctx.composer.setModelPicker(null)
+      ctx.renderHandlers.stableSetInputValue('')
+      ctx.renderHandlers.stableAddSystemCard(
+        usableMode === 'plan'
+          ? ctx.env.t('ide.chat.modeOnlyPlan', undefined, {
+              defaultValue: 'On the free plan, this model is used in plan mode.',
+            })
+          : usableMode === 'execute'
+            ? ctx.env.t('ide.chat.modeOnlyExecute', undefined, {
+                defaultValue: 'On the free plan, this model is used in execute mode.',
+              })
+            : ctx.env.t('ide.chat.modeOnlyCommit', undefined, {
+                defaultValue:
+                  'On the free plan, this model is used for commit messages and compaction.',
+              }),
+      )
+    } else {
+      void ctx.renderHandlers.stableSelectModel(model.id, model.label, mode as never)
+    }
+  }
 </script>
 
 {#snippet regionTrigger(model: AppModelDefinition, row: ModelPickerRowView, menuOpen: boolean)}
@@ -147,68 +198,32 @@
             )}
           </button>
         {/if}
-        <div style="position: relative">
+        <!-- Hover background only; selection lives on the row button and bottom bar. -->
+        <!-- svelte-ignore a11y_no_static_element_interactions -->
+        <div
+          onmouseenter={(event) => {
+            if (!row.locked) event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+          }}
+          onmouseleave={(event) => {
+            event.currentTarget.style.background =
+              idx === picker.selectedIdx && !row.locked ? 'rgba(128,128,128,0.1)' : 'transparent'
+          }}
+          class={ctx.env.cm.cn(ctx.env.cm.w('full'), ctx.env.cm.accentCard({ tone: 'custom' }))}
+          use:styleText={`position: relative; --mol-accent: ${row.accent}; border-top: 1px solid rgba(128,128,128,0.12); opacity: ${
+            row.locked ? 0.45 : isDeprecatedRow ? 0.7 : 1
+          }; background: ${
+            idx === picker.selectedIdx && !row.locked ? 'rgba(128,128,128,0.1)' : 'transparent'
+          }`}
+        >
           <button
             type="button"
-            onclick={() => {
-              // Read the row before closing the picker: `row` and `picker` are `{@const}`s of this
-              // `{#if}`, and once `setModelPicker(null)` runs they recompute against a null picker.
-              const { lockReason, usableMode } = row
-              const mode = picker.mode
-              if (lockReason === 'paid') {
-                ctx.composer.setModelPicker(null)
-                ctx.renderHandlers.stableSetInputValue('')
-                ctx.renderHandlers.stableAddSystemCard(
-                  ctx.env.t(
-                    'ide.chat.modelUpgradeRequired',
-                    { model: model.label },
-                    {
-                      defaultValue: '{{model}} is available on Pro. Upgrade to access all models.',
-                    },
-                  ),
-                  // Host owns the upgrade/sign-in button(s) (its routes/copy).
-                  { action: ctx.props.buildUpgradeCta?.({}) ?? undefined },
-                )
-              } else if (lockReason === 'mode') {
-                // Free-usable in a DIFFERENT mode — a plain one-liner, never
-                // the paid-upgrade pitch.
-                ctx.composer.setModelPicker(null)
-                ctx.renderHandlers.stableSetInputValue('')
-                ctx.renderHandlers.stableAddSystemCard(
-                  usableMode === 'plan'
-                    ? ctx.env.t('ide.chat.modeOnlyPlan', undefined, {
-                        defaultValue: 'On the free plan, this model is used in plan mode.',
-                      })
-                    : usableMode === 'execute'
-                      ? ctx.env.t('ide.chat.modeOnlyExecute', undefined, {
-                          defaultValue: 'On the free plan, this model is used in execute mode.',
-                        })
-                      : ctx.env.t('ide.chat.modeOnlyCommit', undefined, {
-                          defaultValue:
-                            'On the free plan, this model is used for commit messages and compaction.',
-                        }),
-                )
-              } else {
-                void ctx.renderHandlers.stableSelectModel(model.id, model.label, mode)
-              }
-            }}
-            onmouseenter={(event) => {
-              if (!row.locked) event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
-            }}
-            onmouseleave={(event) => {
-              event.currentTarget.style.background =
-                idx === picker.selectedIdx && !row.locked ? 'rgba(128,128,128,0.1)' : 'transparent'
-            }}
-            class={ctx.env.cm.cn(ctx.env.cm.w('full'), ctx.env.cm.accentCard({ tone: 'custom' }))}
-            style="--mol-accent: {row.accent}; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 8px 12px 8px 30px; border: none; border-top: 1px solid rgba(128,128,128,0.12); cursor: {row.locked
-              ? 'default'
-              : 'pointer'}; color: inherit; text-align: left; font-size: 13px; opacity: {row.locked
-              ? 0.45
-              : isDeprecatedRow
-                ? 0.7
-                : 1}; background: {idx === picker.selectedIdx && !row.locked
-              ? 'rgba(128,128,128,0.1)'
-              : 'transparent'}"
+            onclick={() => selectModelRow(model, row, picker.mode)}
+            class={ctx.env.cm.w('full')}
+            use:styleText={`display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: ${
+              row.regionPill.show ? '8px 12px 3px 30px' : '8px 12px 8px 30px'
+            }; border: none; background: transparent; cursor: ${
+              row.locked ? 'default' : 'pointer'
+            }; color: inherit; text-align: left; font-size: 13px`}
           >
             <div style="display: flex; align-items: center; gap: 6px; width: 100%">
               <!-- minWidth:0 + ellipsis so a long label yields to the
@@ -297,7 +312,7 @@
                       )}</span
                 >{/if}{#if model.knowledgeCutoff}{` · ${model.knowledgeCutoff}`}{/if}</span
             >
-            {#if row.badges.length > 0}
+            {#if !row.regionPill.show && row.badges.length > 0}
               <span
                 style="display: flex; gap: 4px; flex-wrap: wrap; align-items: center; margin-top: 1px; width: 100%"
               >
@@ -311,95 +326,103 @@
               </span>
             {/if}
           </button>
-          <!-- Processing-region dropdown, anchored to the BOTTOM-RIGHT of the
-               row (absolutely positioned against the row wrapper, out of the row
-               button itself). Reads right-to-left: bare flag (pill-height, no
-               chrome) on the far right, region name to its left, and a
-               chevron-down to the left of THAT only when the region is
-               changeable — click opens a menu of the model's available regions
-               (arbitrary count). Single-region models show name + flag only,
-               non-interactive. Rendered as role=button/menu spans, not
-               <button>, because the whole model row is itself a <button> and
-               nesting buttons is invalid; stopPropagation keeps clicks from
-               selecting the row. -->
+          <!-- Bottom badges + processing-region bar in normal flex flow below
+               the row button (so the region control is never nested in
+               `<button>` and never overlaps metrics or capability badges). -->
           {#if row.regionPill.show}
-            <span style="position: absolute; right: 12px; bottom: 8px; z-index: 1">
-              {#if menuOpen}
-                {@render regionTrigger(model, row, true)}
-              {:else}
-                <Tooltip content={row.regionPill.hint} placement="top">
-                  {@render regionTrigger(model, row, false)}
-                </Tooltip>
-              {/if}
-              <!-- The menu opens BELOW the trigger at fixed viewport coords
-                   (right edges aligned) so the picker's scroll container can't
-                   clip it; scroll/resize close it (see the pickers effect). -->
-              {#if menuOpen && regionMenu}
+            <div
+              role="presentation"
+              onclick={() => selectModelRow(model, row, picker.mode)}
+              use:styleText={`display: flex; gap: 4px; flex-wrap: wrap; align-items: center; padding: 0 12px 8px 30px; cursor: ${
+                row.locked ? 'default' : 'pointer'
+              }`}
+            >
+              {#each row.badges as b (b.label)}
                 <span
-                  role="menu"
-                  aria-label={ctx.env.t('ide.chat.model.regionMenuLabel', undefined, {
-                    defaultValue: 'Processing region',
-                  })}
-                  class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
-                  style="position: fixed; top: {regionMenu.top}px; right: {regionMenu.right}px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 130; display: flex; flex-direction: column; min-width: 112px; padding: 2px"
+                  style="font-size: 10px; color: {b.fg}; background: {b.bg}; padding: 1px 5px; border-radius: 3px"
                 >
-                  {#each row.regionPill.options as r (r)}
-                    {@const active = r === row.regionPill.region}
-                    <span
-                      role="menuitemradio"
-                      aria-checked={active}
-                      tabindex={0}
-                      data-mol-id={`model-region-${model.id}-${r}`}
-                      onclick={(event) => {
-                        event.stopPropagation()
-                        // Read before closing: `active` is a `{@const}` of the menu's `{#if}`.
-                        const changed = !active
-                        ctx.pickers.setRegionMenu(null)
-                        if (changed) void ctx.renderHandlers.stableSetModelRegion(model.id, r)
-                      }}
-                      onkeydown={(event) => {
-                        if (event.key === 'Enter' || event.key === ' ') {
+                  {b.label}
+                </span>
+              {/each}
+              <span style="margin-left: auto">
+                {#if menuOpen}
+                  {@render regionTrigger(model, row, true)}
+                {:else}
+                  <Tooltip content={row.regionPill.hint} placement="top">
+                    {@render regionTrigger(model, row, false)}
+                  </Tooltip>
+                {/if}
+                <!-- The menu opens BELOW the trigger at fixed viewport coords
+                     (right edges aligned) so the picker's scroll container can't
+                     clip it; scroll/resize close it (see the pickers effect). -->
+                {#if menuOpen && regionMenu}
+                  <span
+                    role="menu"
+                    aria-label={ctx.env.t('ide.chat.model.regionMenuLabel', undefined, {
+                      defaultValue: 'Processing region',
+                    })}
+                    class={ctx.env.cm.cn(ctx.env.cm.surface, ctx.env.cm.borderAll)}
+                    style="position: fixed; top: {regionMenu.top}px; right: {regionMenu.right}px; border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.3); z-index: 130; display: flex; flex-direction: column; min-width: 112px; padding: 2px"
+                  >
+                    {#each row.regionPill.options as r (r)}
+                      {@const active = r === row.regionPill.region}
+                      <span
+                        role="menuitemradio"
+                        aria-checked={active}
+                        tabindex={0}
+                        data-mol-id={`model-region-${model.id}-${r}`}
+                        onclick={(event) => {
                           event.stopPropagation()
-                          event.preventDefault()
+                          // Read before closing: `active` is a `{@const}` of the menu's `{#if}`.
                           const changed = !active
                           ctx.pickers.setRegionMenu(null)
                           if (changed) void ctx.renderHandlers.stableSetModelRegion(model.id, r)
-                        }
-                      }}
-                      onmouseenter={(event) => {
-                        if (!active) event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
-                      }}
-                      onmouseleave={(event) => {
-                        event.currentTarget.style.background = active
-                          ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
-                          : 'transparent'
-                      }}
-                      class={active ? ctx.env.cm.fontWeight('medium') : undefined}
-                      use:styleText={`display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; cursor: ${
-                        active ? 'default' : 'pointer'
-                      }; font-size: 11px; white-space: nowrap; background: ${
-                        active
-                          ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
-                          : 'transparent'
-                      }; color: ${active ? 'var(--mol-color-primary, #6366f1)' : 'inherit'}`}
-                    >
-                      <RegionFlag code={MODEL_REGION_FLAGS[r] ?? r} height={12} />
-                      <span>{modelRegionLabel(ctx.env.t, r)}</span>
-                      <span
-                        class={active ? undefined : ctx.env.cm.textMuted}
-                        style="font-size: 10px"
+                        }}
+                        onkeydown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.stopPropagation()
+                            event.preventDefault()
+                            const changed = !active
+                            ctx.pickers.setRegionMenu(null)
+                            if (changed) void ctx.renderHandlers.stableSetModelRegion(model.id, r)
+                          }
+                        }}
+                        onmouseenter={(event) => {
+                          if (!active)
+                            event.currentTarget.style.background = 'rgba(128,128,128,0.15)'
+                        }}
+                        onmouseleave={(event) => {
+                          event.currentTarget.style.background = active
+                            ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
+                            : 'transparent'
+                        }}
+                        class={active ? ctx.env.cm.fontWeight('medium') : undefined}
+                        use:styleText={`display: flex; align-items: center; gap: 6px; padding: 4px 8px; border-radius: 4px; cursor: ${
+                          active ? 'default' : 'pointer'
+                        }; font-size: 11px; white-space: nowrap; background: ${
+                          active
+                            ? 'color-mix(in srgb, var(--mol-color-primary, #6366f1) 16%, transparent)'
+                            : 'transparent'
+                        }; color: ${active ? 'var(--mol-color-primary, #6366f1)' : 'inherit'}`}
                       >
-                        ({ctx.env.t(
-                          'ide.chat.models.usageRateMultiplier',
-                          { rate: modelUsageRate(model, ctx.models.AVAILABLE_MODELS, r) },
-                          { defaultValue: '×{{rate}}' },
-                        )})
+                        <RegionFlag code={MODEL_REGION_FLAGS[r] ?? r} height={12} />
+                        <span>{modelRegionLabel(ctx.env.t, r)}</span>
+                        <span
+                          class={active ? undefined : ctx.env.cm.textMuted}
+                          style="font-size: 10px"
+                        >
+                          ({ctx.env.t(
+                            'ide.chat.models.usageRateMultiplier',
+                            { rate: modelUsageRate(model, ctx.models.AVAILABLE_MODELS, r) },
+                            { defaultValue: '×{{rate}}' },
+                          )})
+                        </span>
                       </span>
-                    </span>
-                  {/each}
-                </span>
-              {/if}
-            </span>
+                    {/each}
+                  </span>
+                {/if}
+              </span>
+            </div>
           {/if}
         </div>
       {/each}

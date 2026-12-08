@@ -130,7 +130,7 @@ export const WebhookInspector = defineComponent({
           h(
             'details',
             {
-              class: cm.cn(cm.flex1),
+              class: cm.cn(cm.flex1, cm.minW(0)),
               open: selected,
               onToggle: (): void => props.onSelect?.(delivery),
             },
@@ -205,22 +205,33 @@ export const WebhookInspector = defineComponent({
             ],
           ),
           retryable
-            ? h('span', { class: cm.sp('py', 1) }, [
-                h(
-                  'button',
-                  {
-                    type: 'button',
-                    'data-mol-id': 'webhook-inspector-retry',
-                    class: cm.cn(
-                      cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
-                      cm.touchTargetCompact,
-                    ),
-                    'aria-describedby': eventTypeId,
-                    onClick: (): void => props.onRetry?.(delivery),
-                  },
-                  [t('webhookInspector.retry', undefined, { defaultValue: 'Retry' })],
-                ),
-              ])
+            ? h(
+                'span',
+                {
+                  class: cm.cn(
+                    cm.flex({ align: 'center' }),
+                    cm.shrink0,
+                    cm.sp('py', 1),
+                    cm.sp('pr', 2),
+                  ),
+                },
+                [
+                  h(
+                    'button',
+                    {
+                      type: 'button',
+                      'data-mol-id': 'webhook-inspector-retry',
+                      class: cm.cn(
+                        cm.button({ variant: 'solid', color: 'primary', size: 'xs' }),
+                        cm.touchTargetCompact,
+                      ),
+                      'aria-describedby': eventTypeId,
+                      onClick: (): void => props.onRetry?.(delivery),
+                    },
+                    [t('webhookInspector.retry', undefined, { defaultValue: 'Retry' })],
+                  ),
+                ],
+              )
             : null,
         ],
       )

@@ -147,6 +147,7 @@
           cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
           onClick ? cm.position('relative') : undefined,
         )}
+        style="align-self: flex-start"
       >
         {#if typeof tags === 'function'}{@render tags?.()}{:else}{tags}{/if}
       </PresentWhileContent>

@@ -82,6 +82,19 @@ describe('InboxRow open button', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('keeps the selectionSlot wrapper consistent without onClick', () => {
+    const { target } = render({
+      sender: 'A',
+      subject: 'S',
+      selectionSlot: raw('<input data-select="" type="checkbox" />'),
+    })
+    const select = target.querySelector<HTMLElement>('input[data-select]')
+    expect(select).not.toBeNull()
+    expect(select!.parentElement).not.toBeNull()
+    expect(select!.parentElement!.tagName).toBe('SPAN')
+    expect(select!.parentElement!.className).not.toContain('position')
+  })
+
   it('the open button is named by the label', () => {
     const onClick = vi.fn()
     const { button } = render({ sender: 'Alice', subject: 'Lunch?', onClick })

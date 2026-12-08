@@ -158,7 +158,17 @@
       'color: inherit',
       'text-align: left',
     ]
-    if (event.onClick) parts.push('cursor: pointer', 'background: transparent')
+    if (event.onClick)
+      parts.push(
+        'display: flex',
+        'flex-direction: column',
+        'align-items: flex-start',
+        'justify-content: flex-start',
+        'border: none',
+        'outline-offset: -2px',
+        'cursor: pointer',
+        'background: transparent',
+      )
     return parts.join('; ')
   }
 </script>

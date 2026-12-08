@@ -173,6 +173,10 @@ describe('TickerRow', () => {
     click(meta)
     expect(onMetaClick).toHaveBeenCalledTimes(1)
     expect(onClick).not.toHaveBeenCalled()
+    // Cursor pointer lives on the overlay open button, not the root row wrapper,
+    // so non-interactive raised meta text does not display a misleading pointer.
+    expect(host.firstElementChild?.className).not.toContain('cursorPointer')
+    expect(openButton(host).className).toContain('cursorPointer')
   })
 
   it('the open button is named by the label', () => {

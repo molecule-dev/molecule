@@ -235,7 +235,7 @@ export class LayerPanel {
    * @returns The class string.
    */
   rowClasses(): string {
-    return this.cm().cn(this.cm().flex({ align: 'center', gap: 'sm' }), this.cm().cursorPointer)
+    return this.cm().flex({ align: 'center', gap: 'sm' })
   }
 
   /**

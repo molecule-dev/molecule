@@ -174,6 +174,11 @@ describe('ContactDisplay', () => {
       .querySelector('[data-actions]')!
       .dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     expect(onClick).not.toHaveBeenCalled()
+    // Only the mailto/tel links themselves are raised above the open button,
+    // not their full-width line wrappers.
+    const mailLink = host.querySelector('a[href^="mailto:"]') as HTMLElement
+    expect(mailLink.className).toContain('position')
+    expect(mailLink.parentElement?.className).not.toContain('position')
   })
 
   it('the open button is named by the label', () => {

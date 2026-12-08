@@ -172,7 +172,7 @@ export const CommitCardItem = defineComponent({
             color: 'inherit',
             'text-align': 'left',
             padding: '2px 0',
-            width: '100%',
+            flex: '1',
             'min-width': '0',
           },
         },
@@ -365,11 +365,10 @@ export const CommitCardItem = defineComponent({
           : null
 
       return h('div', { style: { 'margin-bottom': `${TIMELINE_ITEM_GAP}px` } }, [
-        h(
-          'div',
-          { style: { 'margin-bottom': '4px', display: 'flex', 'align-items': 'flex-start' } },
-          [header, revert, detail],
-        ),
+        h('div', { style: { 'margin-bottom': '4px' } }, [
+          h('div', { style: { display: 'flex', 'align-items': 'flex-start' } }, [header, revert]),
+          detail,
+        ]),
       ])
     }
   },

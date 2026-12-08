@@ -99,6 +99,12 @@ const DayEvent: Component<DayEventProps> = (props) => {
   /** The interactive surface's style: the block, plus a pointer cursor when clickable. */
   const actionStyle = (): JSX.CSSProperties => ({
     ...contentStyle(),
+    display: 'flex',
+    'flex-direction': 'column',
+    'align-items': 'flex-start',
+    'justify-content': 'flex-start',
+    border: 'none',
+    'outline-offset': '-2px',
     cursor: 'pointer',
     background: 'transparent',
   })

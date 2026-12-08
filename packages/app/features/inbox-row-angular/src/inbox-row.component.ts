@@ -5,11 +5,10 @@
  */
 
 import { NgTemplateOutlet } from '@angular/common'
-import { Component, ElementRef, inject, type TemplateRef, ViewChild } from '@angular/core'
+import { Component, type ElementRef, type TemplateRef, ViewChild } from '@angular/core'
 
 import {
   MolPlacement,
-  placeContent,
   setElementPresent,
   type SlotReader,
   usePlacement,
@@ -105,7 +104,7 @@ const textOf = (value: unknown): string => {
   // render. Everything is glued, and the preview's `— ` prefix is an explicit
   // interpolation.
   // prettier-ignore
-  template: `@if (onClick) {<button type="button" [attr.aria-labelledby]="openLabelledBy()" data-mol-id="inbox-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<span #selectionWrap [class]="selectionClasses()"><ng-content select="[slot=selectionSlot]"></ng-content>@if (selectionTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span>@if (onToggleStar !== undefined) {@if (onClick) {<span [class]="starWrapClasses()"><button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button></span>} @else {<button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button>}}<div mol-avatar [src]="senderAvatarSrc" [alt]="senderName()" [name]="senderName()" [size]="'sm'"></div><div [class]="stackClasses()" [style.min-width]="'0px'"><div [class]="senderRowClasses()"><span [attr.id]="senderId()" [class]="cm().textSize('sm')">{{ senderText() }}<ng-content select="[slot=sender]"></ng-content>@if (senderTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #labelsWrap [class]="labelsClasses()"><ng-content select="[slot=labels]"></ng-content>@if (labelsTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ labelsText() }}</span></div><div [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'"><span [attr.id]="subjectId()" [class]="cm().textSize('sm')">{{ subjectText() }}<ng-content select="[slot=subject]"></ng-content>@if (subjectTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #previewWrap [class]="previewClasses()" [style.opacity]="'0.6'">{{ '— ' }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ previewText() }}</span></div></div>@if (hasAttachment) {<span [attr.aria-label]="attachmentLabel()">📎</span>}@if (unread) {<span aria-hidden="true" [class]="cm().bgTone('info')" [style.width]="'8px'" [style.height]="'8px'" [style.border-radius]="'50%'"></span>}<span #timestampWrap [class]="timestampClasses()"><ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ timestampText() }}</span>`,
+  template: `@if (onClick) {<button type="button" [attr.aria-labelledby]="openLabelledBy()" data-mol-id="inbox-row-open" (click)="handleClick()" [class]="openButtonClasses()" [style.background]="'transparent'" [style.border]="'none'" [style.padding]="'0px'"></button>}<span #selectionWrap [class]="selectionClasses()"><ng-content select="[slot=selectionSlot]"></ng-content>@if (selectionTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span>@if (onToggleStar !== undefined) {<button type="button" (click)="toggleStar($event)" [attr.aria-pressed]="starred ?? null" data-mol-id="inbox-row-star" [attr.aria-label]="starLabel()" [class]="starClasses()" [style.background]="'none'" [style.border]="'none'" [style.font-size]="'16px'">★</button>}<div mol-avatar [src]="senderAvatarSrc" [alt]="senderName()" [name]="senderName()" [size]="'sm'"></div><div [class]="stackClasses()" [style.min-width]="'0px'"><div [class]="senderRowClasses()"><span [attr.id]="senderId()" [class]="cm().textSize('sm')">{{ senderText() }}<ng-content select="[slot=sender]"></ng-content>@if (senderTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #labelsWrap [class]="labelsClasses()"><ng-content select="[slot=labels]"></ng-content>@if (labelsTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ labelsText() }}</span></div><div [style.overflow]="'hidden'" [style.text-overflow]="'ellipsis'" [style.white-space]="'nowrap'"><span [attr.id]="subjectId()" [class]="cm().textSize('sm')">{{ subjectText() }}<ng-content select="[slot=subject]"></ng-content>@if (subjectTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}</span><span #previewWrap [class]="previewClasses()" [style.opacity]="'0.6'">{{ '— ' }}<ng-content select="[slot=preview]"></ng-content>@if (previewTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ previewText() }}</span></div></div>@if (hasAttachment) {<span [attr.aria-label]="attachmentLabel()">📎</span>}@if (unread) {<span aria-hidden="true" [class]="cm().bgTone('info')" [style.width]="'8px'" [style.height]="'8px'" [style.border-radius]="'50%'"></span>}<span #timestampWrap [class]="timestampClasses()"><ng-content select="[slot=timestamp]"></ng-content>@if (timestampTemplate(); as tpl) {<ng-container [ngTemplateOutlet]="tpl" />}{{ timestampText() }}</span>`,
 })
 export class InboxRow {
   /** Sender display (a `[slot=sender]` projection or a `TemplateRef`; a plain string names the avatar too). */
@@ -156,9 +155,6 @@ export class InboxRow {
    */
   private readonly i18n = useTranslation()
 
-  /** The component host element (the root `<div>`), where the bare controls render. */
-  private readonly host = inject(ElementRef)
-
   constructor() {
     usePlacement((hasContent) => this.syncWrappers(hasContent))
   }
@@ -207,19 +203,9 @@ export class InboxRow {
   }
 
   /**
-   * The star wrapper's class: `cm.position('relative')` while `onClick` is
-   * set (the wrapper paints above the open button and keeps the star's
-   * clicks), nothing otherwise.
-   * @returns The class string.
-   */
-  starWrapClasses(): string {
-    return this.cm().cn(this.onClick ? this.cm().position('relative') : undefined)
-  }
-
-  /**
    * The star button's class list (`cm.cn(cm.cursorPointer, cm.touchTarget)`,
    * plus `cm.textTone('warning')` while starred and `cm.textMuted`
-   * otherwise — the tone the React star's colour resolves to).
+   * otherwise, and `cm.position('relative')` while clickable).
    * @returns The class string.
    */
   starClasses(): string {
@@ -227,6 +213,7 @@ export class InboxRow {
       this.cm().cursorPointer,
       this.cm().touchTarget,
       this.starred ? this.cm().textTone('warning') : this.cm().textMuted,
+      this.onClick ? this.cm().position('relative') : undefined,
     )
   }
 
@@ -481,37 +468,14 @@ export class InboxRow {
   }
 
   /**
-   * Wraps or unwraps one raised control: while `onClick` is set its wrapper
-   * span (positioned, so it paints above the open button) stays in the DOM
-   * around it; while it is not, the span's content renders at its place on the
-   * host and the empty span leaves the DOM, the way React renders the control
-   * bare.
-   * @param el - The wrapper element.
-   * @param raised - Whether `onClick` is set.
-   */
-  private syncRaised(el: Element | undefined, raised: boolean): void {
-    if (!el) return
-    if (raised) {
-      setElementPresent(el, true)
-      placeContent(el, null)
-      return
-    }
-    placeContent(el, this.host.nativeElement, el)
-    setElementPresent(el, false)
-  }
-
-  /**
-   * Places the raised controls where React renders them, and attaches or
-   * detaches the conditional wrappers, so the DOM matches what React renders
-   * for the current props.
+   * Attaches or detaches the conditional wrappers so the DOM matches what React
+   * renders for the current props.
    *
    * @param hasContent - Reads whether a slot has content.
    */
   private syncWrappers(hasContent: SlotReader): void {
-    this.syncRaised(
-      this.selectionWrap?.nativeElement,
-      Boolean(this.onClick) && this.selectionPresent(hasContent),
-    )
+    const selection = this.selectionWrap?.nativeElement
+    if (selection) setElementPresent(selection, this.selectionPresent(hasContent))
     const labels = this.labelsWrap?.nativeElement
     if (labels) setElementPresent(labels, this.present(this.labels, this.labelsWrap, hasContent))
     const preview = this.previewWrap?.nativeElement

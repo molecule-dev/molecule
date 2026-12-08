@@ -75,8 +75,11 @@
   /** The card's single timeline rhythm: a bottom margin only. */
   const rootStyle = `margin-bottom: ${TIMELINE_ITEM_GAP}px`
 
-  /** The row wrapper beside which the revert control sits. */
-  const rowStyle = 'margin-bottom: 4px; display: flex; align-items: flex-start'
+  /** The card body container (block, so expanded files render below the header). */
+  const bodyStyle = 'margin-bottom: 4px'
+
+  /** The flex header row beside which the revert control sits. */
+  const rowStyle = 'display: flex; align-items: flex-start'
 
   /** The row disclosure button. */
   const rowButtonStyle = $derived(
@@ -90,7 +93,7 @@
       'color: inherit',
       'text-align: left',
       'padding: 2px 0px',
-      'width: 100%',
+      'flex: 1',
       'min-width: 0px',
     ].join('; '),
   )
@@ -192,115 +195,118 @@
 </script>
 
 <div use:styleText={rootStyle}>
-  <!-- The row button and its revert control are SIBLINGS: a control cannot
-       sit inside the row button (axe nested-interactive). -->
-  <div use:styleText={rowStyle}>
-    <button
-      type="button"
-      onclick={hasFiles ? toggleExpanded : undefined}
-      onmouseenter={() => (hovered = true)}
-      onmouseleave={() => (hovered = false)}
-      use:styleText={rowButtonStyle}
-    >
-      <!-- Status dot — orange while running, red on error, blue when done -->
-      <svg width="10" height="10" viewBox="0 0 10 10" use:styleText={dotStyle}>
-        <circle cx="5" cy="5" r="3" fill={dotColor} opacity="0.35"></circle>
-        <circle cx="5" cy="5" r="3" fill="none" stroke={dotColor} stroke-width="2"></circle>
-      </svg>
-
-      <!-- Label — single truncated line unless expanded -->
-      <span use:styleText={labelWrapStyle}>
-        <span use:styleText={labelRowStyle}>
-          <span use:styleText={labelWrapStyle}>
-            {#if isRunning}
-              {t('ide.chat.committing', undefined, { defaultValue: 'Committing...' })}
-            {:else}
-              {t('ide.chat.commitLabel', undefined, { defaultValue: 'Commit' })}
-              <code use:styleText={messageStyle}>{stripCommitCoauthorTrailer(card.message)}</code>
-            {/if}
-          </span>
-        </span>
-        {#if hasFiles && !expanded}
-          <span class={cm.cn(cm.textMuted, cm.textSize('xs'))} use:styleText={countStyle}>
-            {t(
-              'ide.chat.fileCount',
-              { count: card.files.length },
-              { defaultValue: '{{count}} files' },
-            )}
-          </span>
-        {/if}
-      </span>
-
-      <!-- Expand chevron -->
-      {#if hasFiles}
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 16 16"
-          width="14"
-          height="14"
-          use:styleText={chevronStyle}
-        >
-          <polyline
-            points="6,4 10,8 6,12"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="1.5"
-            stroke-linecap="round"
-            stroke-linejoin="round"
-          ></polyline>
-        </svg>
-      {/if}
-    </button>
-    {#if canRevert}
-      <!-- mol-bespoke-button: icon-only revert affordance — 20px (32px coarse) hit
-           box beside a dense commit row, not inside its button, no label -->
-      <span
-        role="button"
-        tabindex="0"
-        title={reverted
-          ? t('ide.chat.redoCommit', undefined, { defaultValue: 'Re-apply this commit' })
-          : t('ide.chat.revertCommit', undefined, { defaultValue: 'Revert this commit' })}
-        onclick={(event) => void handleRevert(event)}
-        onkeydown={(event) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault()
-            void handleRevert(event)
-          }
-        }}
-        onmouseenter={(event) => {
-          event.currentTarget.style.opacity = '1'
-          event.currentTarget.style.background = REVERT_HOVER_BACKGROUND
-          revertHovered = true
-        }}
-        onmouseleave={(event) => {
-          event.currentTarget.style.opacity = ''
-          event.currentTarget.style.background = 'transparent'
-          revertHovered = false
-        }}
-        use:styleText={revertStyle}
-        style:opacity={revertOpacity}
+  <div use:styleText={bodyStyle}>
+    <!-- The row button and its revert control are SIBLINGS in their own flex
+         header row (a control cannot sit inside the row button — axe
+         nested-interactive), while the expanded file list renders BELOW it. -->
+    <div use:styleText={rowStyle}>
+      <button
+        type="button"
+        onclick={hasFiles ? toggleExpanded : undefined}
+        onmouseenter={() => (hovered = true)}
+        onmouseleave={() => (hovered = false)}
+        use:styleText={rowButtonStyle}
       >
-        <svg
-          xmlns="http://www.w3.org/2000/svg"
-          viewBox="0 0 16 16"
-          width="13"
-          height="13"
-          fill="currentColor"
-        >
-          {#if reverted}
-            <path
-              d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z"
-            ></path>
-          {:else}
-            <path
-              d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
-            ></path>
-          {/if}
+        <!-- Status dot — orange while running, red on error, blue when done -->
+        <svg width="10" height="10" viewBox="0 0 10 10" use:styleText={dotStyle}>
+          <circle cx="5" cy="5" r="3" fill={dotColor} opacity="0.35"></circle>
+          <circle cx="5" cy="5" r="3" fill="none" stroke={dotColor} stroke-width="2"></circle>
         </svg>
-      </span>
-    {/if}
 
-    <!-- Expanded file list: inside the row, where React renders it -->
+        <!-- Label — single truncated line unless expanded -->
+        <span use:styleText={labelWrapStyle}>
+          <span use:styleText={labelRowStyle}>
+            <span use:styleText={labelWrapStyle}>
+              {#if isRunning}
+                {t('ide.chat.committing', undefined, { defaultValue: 'Committing...' })}
+              {:else}
+                {t('ide.chat.commitLabel', undefined, { defaultValue: 'Commit' })}
+                <code use:styleText={messageStyle}>{stripCommitCoauthorTrailer(card.message)}</code>
+              {/if}
+            </span>
+          </span>
+          {#if hasFiles && !expanded}
+            <span class={cm.cn(cm.textMuted, cm.textSize('xs'))} use:styleText={countStyle}>
+              {t(
+                'ide.chat.fileCount',
+                { count: card.files.length },
+                { defaultValue: '{{count}} files' },
+              )}
+            </span>
+          {/if}
+        </span>
+
+        <!-- Expand chevron -->
+        {#if hasFiles}
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="14"
+            height="14"
+            use:styleText={chevronStyle}
+          >
+            <polyline
+              points="6,4 10,8 6,12"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.5"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            ></polyline>
+          </svg>
+        {/if}
+      </button>
+      {#if canRevert}
+        <!-- mol-bespoke-button: icon-only revert affordance — 20px (32px coarse) hit
+           box beside a dense commit row, not inside its button, no label -->
+        <span
+          role="button"
+          tabindex="0"
+          title={reverted
+            ? t('ide.chat.redoCommit', undefined, { defaultValue: 'Re-apply this commit' })
+            : t('ide.chat.revertCommit', undefined, { defaultValue: 'Revert this commit' })}
+          onclick={(event) => void handleRevert(event)}
+          onkeydown={(event) => {
+            if (event.key === 'Enter' || event.key === ' ') {
+              event.preventDefault()
+              void handleRevert(event)
+            }
+          }}
+          onmouseenter={(event) => {
+            event.currentTarget.style.opacity = '1'
+            event.currentTarget.style.background = REVERT_HOVER_BACKGROUND
+            revertHovered = true
+          }}
+          onmouseleave={(event) => {
+            event.currentTarget.style.opacity = ''
+            event.currentTarget.style.background = 'transparent'
+            revertHovered = false
+          }}
+          use:styleText={revertStyle}
+          style:opacity={revertOpacity}
+        >
+          <svg
+            xmlns="http://www.w3.org/2000/svg"
+            viewBox="0 0 16 16"
+            width="13"
+            height="13"
+            fill="currentColor"
+          >
+            {#if reverted}
+              <path
+                d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z"
+              ></path>
+            {:else}
+              <path
+                d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
+              ></path>
+            {/if}
+          </svg>
+        </span>
+      {/if}
+    </div>
+
+    <!-- Expanded file list -->
     {#if expanded && hasFiles}
       <div class={cm.surfaceSecondary} use:styleText={fileListStyle}>
         <div use:styleText={fileListBodyStyle}>

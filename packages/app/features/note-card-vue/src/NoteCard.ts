@@ -165,7 +165,12 @@ export const NoteCard = defineComponent({
                 {
                   role: 'img',
                   'aria-label': t('noteCard.aria.pinned', undefined, { defaultValue: 'Pinned' }),
-                  style: { position: 'absolute', top: '6px', right: '6px' },
+                  style: {
+                    position: 'absolute',
+                    top: '6px',
+                    right: '6px',
+                    pointerEvents: 'none',
+                  },
                 },
                 '📌',
               )
@@ -175,14 +180,19 @@ export const NoteCard = defineComponent({
             ? h(
                 'footer',
                 {
-                  class: cm.cn(
-                    cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
-                    props.onClick ? cm.position('relative') : undefined,
-                  ),
+                  class: cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
                 },
                 [
                   ...(hasModified ? [h('span', { class: cm.textSize('xs') }, modifiedAt)] : []),
-                  ...actions,
+                  ...(hasActions
+                    ? [
+                        h(
+                          'div',
+                          { class: props.onClick ? cm.position('relative') : undefined },
+                          actions,
+                        ),
+                      ]
+                    : []),
                 ],
               )
             : null,

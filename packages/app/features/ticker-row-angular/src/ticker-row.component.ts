@@ -160,7 +160,6 @@ export class TickerRow {
       this.cm().flex({ align: 'center', gap: 'sm' }),
       this.cm().sp('py', 2),
       this.onClick != null ? this.cm().position('relative') : undefined,
-      this.onClick != null ? this.cm().cursorPointer : undefined,
       this.className,
     )
   }

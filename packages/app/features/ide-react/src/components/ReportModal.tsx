@@ -120,6 +120,7 @@ export function ReportModal({
       title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
       initialFocus={titleRef}
       showCloseButton={false}
+      className={cm.textSize('sm')}
       data-mol-id="report-modal"
     >
       <div className={cm.textMuted} style={{ marginBottom: 12, lineHeight: 1.4 }}>

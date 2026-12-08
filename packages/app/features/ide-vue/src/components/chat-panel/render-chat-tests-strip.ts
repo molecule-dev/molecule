@@ -55,68 +55,83 @@ function renderPendingFileRow(ctx: ChatCtx, file: PendingFile): VNodeChild {
   const onFileRevert = ctx.props.onFileRevert
 
   return h(
-    'button',
+    'div',
     {
-      /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
       key: file.path,
-      type: 'button',
-      onClick: () => onFileDiff?.(file.path),
-      onMouseenter: (event: MouseEvent) => {
-        // Theme PRIMARY token, not a literal blue — the row sits in the same bar
-        // as the commit button, which is primary.
-        const target = event.currentTarget as HTMLElement | null
-        if (target) target.style.color = 'var(--mol-color-primary, #4070e0)'
-      },
-      onMouseleave: (event: MouseEvent) => {
-        const target = event.currentTarget as HTMLElement | null
-        if (target) target.style.color = ''
-      },
       style: {
         display: 'flex',
         alignItems: 'center',
         gap: '6px',
-        background: 'none',
-        border: 'none',
-        padding: '1px 0',
-        // Touch: ~15px rows are untappable — 32px is the floor for these dense
-        // file rows.
-        ...(isCoarse ? { minHeight: '32px' } : {}),
-        cursor: onFileDiff ? 'pointer' : 'default',
         fontFamily: "'SF Mono', 'Fira Code', monospace",
         fontSize: '11px',
-        color: 'inherit',
-        opacity: '0.7',
-        textAlign: 'left',
         width: '100%',
-        overflow: 'hidden',
-        whiteSpace: 'nowrap',
+        minWidth: 0,
       },
       class: cm.textMuted,
     },
     [
-      h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis' } }, [file.path]),
-      file.additions || file.deletions
-        ? h(
-            'span',
-            { style: { marginLeft: 'auto', flexShrink: 0, fontSize: '10px', opacity: '0.8' } },
-            [
-              file.additions
-                ? h('span', { style: { color: '#3fb950' } }, [`+${file.additions}`])
-                : null,
-              file.additions && file.deletions ? ' ' : null,
-              file.deletions
-                ? h('span', { style: { color: '#f85149' } }, [`-${file.deletions}`])
-                : null,
-            ],
-          )
-        : null,
+      h(
+        'button',
+        {
+          /* mol-bespoke-button: pending file row — dense monospace row that opens a diff, one of a list */
+          type: 'button',
+          onClick: () => onFileDiff?.(file.path),
+          onMouseenter: (event: MouseEvent) => {
+            // Theme PRIMARY token, not a literal blue — the row sits in the same bar
+            // as the commit button, which is primary.
+            const target = event.currentTarget as HTMLElement | null
+            if (target) target.style.color = 'var(--mol-color-primary, #4070e0)'
+          },
+          onMouseleave: (event: MouseEvent) => {
+            const target = event.currentTarget as HTMLElement | null
+            if (target) target.style.color = ''
+          },
+          style: {
+            display: 'flex',
+            alignItems: 'center',
+            gap: '6px',
+            flex: 1,
+            minWidth: 0,
+            background: 'none',
+            border: 'none',
+            padding: '1px 0',
+            // Touch: ~15px rows are untappable — 32px is the floor for these dense
+            // file rows.
+            ...(isCoarse ? { minHeight: '32px' } : {}),
+            cursor: onFileDiff ? 'pointer' : 'default',
+            font: 'inherit',
+            color: 'inherit',
+            opacity: '0.7',
+            textAlign: 'left',
+            overflow: 'hidden',
+            whiteSpace: 'nowrap',
+          },
+        },
+        [
+          h('span', { style: { overflow: 'hidden', textOverflow: 'ellipsis' } }, [file.path]),
+          file.additions || file.deletions
+            ? h(
+                'span',
+                { style: { marginLeft: 'auto', flexShrink: 0, fontSize: '10px', opacity: '0.8' } },
+                [
+                  file.additions
+                    ? h('span', { style: { color: '#3fb950' } }, [`+${file.additions}`])
+                    : null,
+                  file.additions && file.deletions ? ' ' : null,
+                  file.deletions
+                    ? h('span', { style: { color: '#f85149' } }, [`-${file.deletions}`])
+                    : null,
+                ],
+              )
+            : null,
+        ],
+      ),
       onFileRevert
         ? h(
-            'span',
+            'button',
             {
-              /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box on a dense file row */
-              role: 'button',
-              tabindex: 0,
+              /* mol-bespoke-button: icon-only per-file revert affordance — 18px (32px coarse) hit box beside a dense file row */
+              type: 'button',
               title: t('ide.chat.revertFile', undefined, {
                 defaultValue: 'Revert to last commit',
               }),
@@ -153,12 +168,6 @@ function renderPendingFileRow(ctx: ChatCtx, file: PendingFile): VNodeChild {
                     )
                   })
               },
-              onKeydown: (event: KeyboardEvent) => {
-                if (event.key === 'Enter' || event.key === ' ') {
-                  const target = event.currentTarget as HTMLElement | null
-                  target?.click()
-                }
-              },
               onMouseenter: (event: MouseEvent) => {
                 const target = event.currentTarget as HTMLElement | null
                 if (!target) return
@@ -178,12 +187,15 @@ function renderPendingFileRow(ctx: ChatCtx, file: PendingFile): VNodeChild {
                 // Touch: 32px hit box (dense-row floor); glyph unchanged.
                 width: isCoarse ? '32px' : '18px',
                 height: isCoarse ? '32px' : '18px',
+                padding: 0,
+                border: 'none',
+                background: 'transparent',
+                color: 'inherit',
                 borderRadius: '3px',
                 flexShrink: 0,
                 cursor: 'pointer',
                 opacity: '0.5',
                 transition: 'opacity 100ms, background 100ms',
-                ...(file.additions || file.deletions ? {} : { marginLeft: 'auto' }),
               },
             },
             [

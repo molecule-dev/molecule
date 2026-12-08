@@ -195,6 +195,19 @@ describe('InboxRow open button', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('keeps the selectionSlot wrapper consistent without onClick', async () => {
+    const m = await mount(
+      `<div mol-inbox-row ${bindings}><input slot="selectionSlot" data-select type="checkbox" /></div>`,
+      { sender: 'A', subject: 'S' },
+    )
+    mountedApps.push(m)
+    const select = m.host.querySelector<HTMLElement>('input[data-select]')
+    expect(select).not.toBeNull()
+    expect(select!.parentElement).not.toBeNull()
+    expect(select!.parentElement!.tagName).toBe('SPAN')
+    expect(select!.parentElement!.className).not.toContain('position')
+  })
+
   it('the open button is named by the label', async () => {
     const onClick = vi.fn()
     const { button } = await render({ sender: 'Alice', subject: 'Lunch?', onClick })

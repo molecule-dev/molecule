@@ -192,7 +192,7 @@ async function expectRenderable(props: Record<string, unknown>): Promise<void> {
  * @param container - The render container.
  */
 async function clickRow(container: HTMLElement): Promise<void> {
-  const toggle = container.querySelector('[role="button"]')
+  const toggle = container.querySelector('[data-mol-id="tool-call-row"]')
   if (toggle) {
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     await flush()

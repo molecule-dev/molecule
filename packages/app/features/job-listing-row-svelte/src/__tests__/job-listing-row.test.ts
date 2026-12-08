@@ -143,6 +143,22 @@ describe('JobListingRow', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('does not raise tags or actions wrappers when onClick is absent', () => {
+    const host = renderHost({
+      title: 'T',
+      tags: raw('<span data-tag="">Remote</span>'),
+      actions: raw('<button type="button" data-actions="">Apply</button>'),
+    })
+    const tag = host.querySelector<HTMLElement>('[data-tag]')
+    const actions = host.querySelector<HTMLElement>('[data-actions]')
+    expect(tag).not.toBeNull()
+    expect(actions).not.toBeNull()
+    expect(tag!.parentElement).not.toBeNull()
+    expect(actions!.parentElement).not.toBeNull()
+    expect(tag!.parentElement!.className).not.toContain('position')
+    expect(actions!.parentElement!.className).not.toContain('position')
+  })
+
   it('the open button is named by the label', () => {
     const host = renderHost({ title: 'Senior Frontend Engineer', onClick: () => {} })
     const labelId = openButton(host).getAttribute('aria-labelledby') ?? ''

@@ -170,6 +170,12 @@ export const DayTimeline = defineComponent({
                   onClick: event.onClick,
                   style: {
                     ...contentStyle,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'flex-start',
+                    justifyContent: 'flex-start',
+                    border: 'none',
+                    outlineOffset: '-2px',
                     cursor: 'pointer',
                     background: 'transparent',
                   },

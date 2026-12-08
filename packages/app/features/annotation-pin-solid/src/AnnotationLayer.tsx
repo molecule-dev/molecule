@@ -81,7 +81,6 @@ export const AnnotationLayer: Component<AnnotationLayerProps> = (props) => {
         ...(props.style ?? {}),
       })}
     >
-      {props.children}
       <Show when={props.onSurfaceClick}>
         <button
           type="button"
@@ -97,6 +96,7 @@ export const AnnotationLayer: Component<AnnotationLayerProps> = (props) => {
           style={reactStyleText({ border: 'none', padding: '0px', background: 'transparent' })}
         />
       </Show>
+      {props.children}
       <For each={props.pins}>
         {(pin) => (
           <AnnotationPin

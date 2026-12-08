@@ -217,13 +217,17 @@ describe('SearchAutocomplete option rows', () => {
     }
   })
 
-  it('pressing a suggestion selects it, keeps focus on the input and closes the popover', () => {
+  it('clicking a suggestion keeps focus on the input, allows drag-off cancel, and selects on click', () => {
     const onSelect = vi.fn()
     renderOpen(onSelect)
     const option = screen.getAllByRole('option')[1]
     const press = createEvent.mouseDown(option)
     fireEvent(option, press)
+    // mousedown prevents blur without prematurely selecting (so dragging off cancels).
     expect(press.defaultPrevented).toBe(true)
+    expect(onSelect).not.toHaveBeenCalled()
+    expect(screen.queryByRole('listbox')).not.toBeNull()
+    fireEvent.click(option)
     expect(onSelect).toHaveBeenCalledTimes(1)
     expect(onSelect).toHaveBeenCalledWith(suggestions[1])
     expect(screen.queryByRole('listbox')).toBeNull()

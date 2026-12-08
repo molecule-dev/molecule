@@ -11,6 +11,7 @@
   keep their own clicks.
 -->
 <script lang="ts">
+  import { PresentWhileContent } from '@molecule/app-svelte'
   import { getClassMap } from '@molecule/app-ui'
   import { Avatar } from '@molecule/app-ui-svelte'
 
@@ -25,13 +26,12 @@
   const nameClass = $derived(
     cm.cn(cm.textSize(isCompact ? 'sm' : 'base'), cm.fontWeight('semibold')),
   )
-  // The mail/tel links are controls: when the open button covers the row,
-  // their line paints above it so a click on the link keeps its own action.
-  const controlLineClass = $derived(
-    onClick
-      ? cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'), cm.position('relative'))
-      : cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm')),
+  const detailLineClass = $derived(
+    cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm')),
   )
+  // Only the mail/tel links themselves paint above the open button (not their
+  // full-width wrapper line), so clicks on icons or whitespace still open the row.
+  const linkClass = $derived(cm.cn(cm.link, onClick ? cm.position('relative') : undefined))
 </script>
 
 <div
@@ -88,19 +88,19 @@
       </div>
     {/if}
     {#if !isCompact && contact.email}
-      <div class={controlLineClass}>
+      <div class={detailLineClass}>
         <span aria-hidden="true">✉</span>
-        <a href={`mailto:${contact.email}`} class={cm.link}>{contact.email}</a>
+        <a href={`mailto:${contact.email}`} class={linkClass}>{contact.email}</a>
       </div>
     {/if}
     {#if !isCompact && contact.phone}
-      <div class={controlLineClass}>
+      <div class={detailLineClass}>
         <span aria-hidden="true">☎</span>
-        <a href={`tel:${contact.phone}`} class={cm.link}>{contact.phone}</a>
+        <a href={`tel:${contact.phone}`} class={linkClass}>{contact.phone}</a>
       </div>
     {/if}
     {#if !isCompact && contact.address}
-      <div class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))}>
+      <div class={detailLineClass}>
         <span aria-hidden="true">⌂</span>
         <span>
           {#if typeof contact.address === 'function'}{@render contact.address?.()}{:else}{contact.address}{/if}
@@ -108,11 +108,9 @@
       </div>
     {/if}
   </div>
-  {#if onClick && actions}
-    <div class={cm.position('relative')}>
+  {#if actions}
+    <PresentWhileContent class={onClick ? cm.position('relative') : undefined}>
       {#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}
-    </div>
-  {:else if actions}
-    {#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}
+    </PresentWhileContent>
   {/if}
 </div>

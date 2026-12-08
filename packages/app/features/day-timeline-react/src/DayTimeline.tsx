@@ -256,8 +256,20 @@ function DayEvent({ event, startHour, pxPerHour, t }: DayEventProps): ReactEleme
           /* mol-bespoke-button: the whole event card is the control — a
              cm.button() CTA recipe would restyle it as a solid pill. This
              button is transparent over the card's own surface tint and
-             contributes no look of its own. */
-          webStyle={{ ...contentStyle, cursor: 'pointer', background: 'transparent' }}
+             contributes no look of its own; flex column top-aligns text to
+             match the non-clickable card, and negative outlineOffset keeps
+             focus rings inside the card's overflow:hidden. */
+          webStyle={{
+            ...contentStyle,
+            display: 'flex',
+            flexDirection: 'column',
+            alignItems: 'flex-start',
+            justifyContent: 'flex-start',
+            border: 'none',
+            outlineOffset: '-2px',
+            cursor: 'pointer',
+            background: 'transparent',
+          }}
         >
           {content}
         </Pressable>

@@ -53,12 +53,12 @@ export const ContactDisplay: Component<ContactDisplayProps> = (props) => {
       style={openButtonStyle}
     />
   ) : null
-  // The mail/tel links are controls: when the open button covers the row,
-  // their line paints above it so a click on the link keeps its own action.
-  const raisedControlLineClass = (): string =>
-    props.onClick
-      ? cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'), cm.position('relative'))
-      : cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))
+  const detailLineClass = (): string =>
+    cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))
+  // Only the mail/tel links themselves paint above the open button (not their
+  // full-width wrapper line), so clicks on icons or whitespace still open the row.
+  const linkClass = (): string =>
+    cm.cn(cm.link, props.onClick ? cm.position('relative') : undefined)
   return (
     <div
       class={cm.cn(
@@ -93,34 +93,31 @@ export const ContactDisplay: Component<ContactDisplayProps> = (props) => {
         </div>
         {props.contact.company && <div class={cm.textSize('sm')}>{props.contact.company}</div>}
         {!isCompact() && props.contact.email && (
-          <div class={raisedControlLineClass()}>
+          <div class={detailLineClass()}>
             <span aria-hidden="true">✉</span>
-            <a href={`mailto:${props.contact.email}`} class={cm.link}>
+            <a href={`mailto:${props.contact.email}`} class={linkClass()}>
               {props.contact.email}
             </a>
           </div>
         )}
         {!isCompact() && props.contact.phone && (
-          <div class={raisedControlLineClass()}>
+          <div class={detailLineClass()}>
             <span aria-hidden="true">☎</span>
-            <a href={`tel:${props.contact.phone}`} class={cm.link}>
+            <a href={`tel:${props.contact.phone}`} class={linkClass()}>
               {props.contact.phone}
             </a>
           </div>
         )}
         {!isCompact() && props.contact.address && (
-          <div class={cm.cn(cm.flex({ align: 'center', gap: 'xs' }), cm.textSize('sm'))}>
+          <div class={detailLineClass()}>
             <span aria-hidden="true">⌂</span>
             <span>{props.contact.address}</span>
           </div>
         )}
       </div>
-      {/* React's `onClick && actions ? <div>{actions}</div> : actions`: resolved once, wrapped only
-          while the open button covers the row. Read inside JSX, so the wrapper follows `onClick`
-          and the actions follow what they render. */}
       <PresentWhileNode node={props.actions}>
         {(actions) => (
-          <>{props.onClick ? <div class={cm.position('relative')}>{actions()}</div> : actions()}</>
+          <div class={props.onClick ? cm.position('relative') : undefined}>{actions()}</div>
         )}
       </PresentWhileNode>
     </div>

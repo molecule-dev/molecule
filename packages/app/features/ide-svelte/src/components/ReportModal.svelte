@@ -149,6 +149,7 @@
   {onClose}
   title={t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })}
   showCloseButton={false}
+  className={cm.textSize('sm')}
   data-mol-id="report-modal"
   initialFocus={titleTarget}
 >
