@@ -3771,7 +3771,8 @@
     "checks": [
       {"path": "python/tests/test_video_rooms.py", "case": "service-scoped Twirp grants, owner and guest room join claims, configured auto-egress, and recording normalization", "mode": "stub-server"},
       {"path": "python/tests/test_video_rooms.py", "case": "create, inspect, issue and verify a room token, and idempotently delete a room on self-hosted LiveKit", "mode": "local-live"},
-      {"path": "python/tests/test_video_rooms.py", "case": "Pinned TypeScript SDK and Python match live room creation, inspection, scoped signed owner and guest grants, and idempotent deletion. The SDK also matches signed Twirp methods and recording states, duration and nanosecond start time through a fixture server.", "mode": "local-live"}
+      {"path": "python/tests/test_video_rooms.py", "case": "Pinned TypeScript SDK and Python match live room creation, inspection, scoped signed owner and guest grants, and idempotent deletion. The SDK also matches signed Twirp methods and recording states, duration and nanosecond start time through a fixture server.", "mode": "local-live"},
+      {"path": "python/evidence/local-livekit-b3082a95.json", "case": "Both runtimes passed the same room and signed token lifecycle against the pinned LiveKit server Docker image.", "mode": "local-live"}
     ]
   },
   "@molecule/api-resource-meeting": {
