@@ -13273,7 +13273,9 @@
     "status": "partial",
     "implementation": [
       "go/bonds/logger/pino/pino.go",
-      "go/bonds/logger/internal/structured/fields.go"
+      "go/bonds/logger/internal/structured/fields.go",
+      "go/bonds/logger/internal/structured/arguments.go",
+      "go/bonds/logger/pino/browser_js.go"
     ],
     "checks": [
       {
@@ -13285,6 +13287,16 @@
         "mode": "contract",
         "path": "go/bonds/logger/pino/pino_test.go",
         "case": "TestPinoTransportThresholdAndFailure"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/pino/pino_test.go",
+        "case": "TestPinoMixedArgumentsPreserveContextAndError"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/logger-pino"
       }
     ]
   },
@@ -13292,7 +13304,9 @@
     "status": "partial",
     "implementation": [
       "go/bonds/logger/winston/winston.go",
-      "go/bonds/logger/internal/structured/fields.go"
+      "go/bonds/logger/internal/structured/fields.go",
+      "go/bonds/logger/internal/structured/arguments.go",
+      "go/bonds/logger/winston/browser_js.go"
     ],
     "checks": [
       {
@@ -13304,6 +13318,22 @@
         "mode": "contract",
         "path": "go/bonds/logger/winston/winston_test.go",
         "case": "TestWinstonConsoleAndSilentContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/winston/winston_test.go",
+        "case": "TestWinstonMixedArgumentsPreserveTopLevelStack"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/logger-winston"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/logger/winston/winston_test.go",
+        "case": "TestWinstonLiveTransportsAndErrorShape",
+        "receipt": "go/evidence/local-live-winston-7606856386.json"
       }
     ]
   },
