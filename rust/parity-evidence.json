@@ -6343,6 +6343,14 @@
         "mode": "local-live",
         "path": "rust/crates/message/tests/message_contract.rs",
         "receipt": "rust/evidence/postgres-direct-messages-hosted-live.json"
+      },
+      {
+        "case": "Published-client preflight verifies participant isolation and unread state across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
       }
     ],
     "implementation": [
@@ -6507,6 +6515,14 @@
         "mode": "local-live",
         "path": "rust/crates/project/tests/project_contract.rs",
         "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
+      },
+      {
+        "case": "Published-client preflight verifies owner-scoped project CRUD and persistent merged settings across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
       }
     ],
     "implementation": [
@@ -6620,6 +6636,14 @@
         "mode": "local-live",
         "path": "rust/crates/review/tests/review_contract.rs",
         "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
+      },
+      {
+        "case": "Published-client preflight verifies public ratings and idempotent authenticated helpful votes across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
       }
     ],
     "implementation": [
@@ -7206,6 +7230,14 @@
         "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
         "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-wiki-share-live.json"
+      },
+      {
+        "case": "Generated Vite and Axum pass six Chromium cases on SQLite and PostgreSQL with project and messaging and reviews and forum enabled",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
       }
     ],
     "implementation": [
@@ -8840,6 +8872,14 @@
         "case": "postgres_forum_preserves_moderation_replies_votes_and_views",
         "mode": "local-live",
         "path": "rust/crates/forum-thread/tests/forum_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies public forum reads and authenticated owner-scoped mutations across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48032042213/job/147359240183",
+        "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
+        "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
       }
     ],
     "implementation": [
