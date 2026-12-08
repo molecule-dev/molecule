@@ -2,7 +2,7 @@
 
 import os
 from collections.abc import Mapping, Sequence
-from typing import Any
+from typing import Any, Literal
 
 from fastapi import FastAPI
 from starlette.datastructures import Headers
@@ -11,22 +11,32 @@ from molecule_api.bonds.realtime_hub import ConnectedClient, RealtimeHub
 
 
 class SocketIORealtime(RealtimeHub):
+    _retain_managed_rooms_on_disconnect = True
+
     def __init__(
         self,
         path: str = "/socket.io",
         *,
         namespace: str = "/",
         origins: str | Sequence[str] | None = None,
+        ping_interval: float = 25,
+        ping_timeout: float = 20,
+        max_http_buffer_size: int = 1_000_000,
+        transports: Sequence[Literal["polling", "websocket"]] | None = None,
+        allow_upgrades: bool = True,
+        cors_credentials: bool = True,
     ) -> None:
         super().__init__()
-        if path == "/" or not path.startswith("/") or "{" in path or "}" in path:
+        path = path.rstrip("/")
+        if not path.startswith("/") or "{" in path or "}" in path:
             raise ValueError("Socket.IO must use a literal non-root app path")
         if not namespace.startswith("/"):
             raise ValueError("Socket.IO namespace must start with a slash")
         import socketio
 
-        self.path = path.rstrip("/")
+        self.path = path
         self.namespace = namespace
+        self._mounted = False
         candidates = (
             list(origins)
             if origins is not None and not isinstance(origins, str)
@@ -35,6 +45,12 @@ class SocketIORealtime(RealtimeHub):
         self._server = socketio.AsyncServer(
             async_mode="asgi",
             cors_allowed_origins=candidates,
+            cors_credentials=cors_credentials,
+            ping_interval=ping_interval,
+            ping_timeout=ping_timeout,
+            max_http_buffer_size=max_http_buffer_size,
+            transports=list(transports) if transports is not None else None,
+            allow_upgrades=allow_upgrades,
             logger=False,
             engineio_logger=False,
         )
@@ -60,7 +76,14 @@ class SocketIORealtime(RealtimeHub):
         )
 
     def mount(self, app: FastAPI) -> None:
-        app.mount(self.path, self._transport)
+        if not self._mounted:
+            app.mount(self.path, self._transport)
+            self._mounted = True
+
+    async def broadcast(self, room_id: str, event: str, data: object) -> None:
+        # Socket.IO emits safely even when there are no subscribers.
+        if room_id in self._rooms or room_id in self._protocol_rooms:
+            await super().broadcast(room_id, event, data)
 
     async def _connect(
         self, sid: str, environ: Mapping[str, Any], auth: object = None
@@ -89,12 +112,11 @@ class SocketIORealtime(RealtimeHub):
         await self.disconnect(sid, reason)
 
     async def _dispatch(self, event: str, sid: str, *args: object) -> None:
-        await self.receive(
-            sid, {"event": event, "data": args[0] if len(args) == 1 else args or None}
-        )
+        await self.receive(sid, {"event": event, "data": args[0] if args else None})
 
     async def close(self) -> None:
         if self._closed:
             return
+        self._disconnection.clear()
         await super().close()
         await self._server.shutdown()

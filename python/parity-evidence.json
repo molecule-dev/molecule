@@ -2788,7 +2788,7 @@
     ]
   },
   "@molecule/api-realtime-socketio": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/socketio_realtime.py",
       "python/src/molecule_api/bonds/realtime_hub.py"
@@ -2797,6 +2797,11 @@
       {
         "path": "python/tests/test_socketio_realtime.py",
         "case": "live Engine.IO polling, namespace and handshake handling, app room events and presence with the unchanged socket.io-client npm library through both polling and WebSocket",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_socketio_realtime.py",
+        "case": "The same published Socket.IO client drives original Node and FastAPI on real loopback listeners over polling and WebSocket. Custom transport paths and namespaces, multiple join guards and handshake headers, managed-room capacity and repeated joins, presence, direct fan-out, payloads, and disconnect cleanup match.",
         "mode": "local-live"
       }
     ]

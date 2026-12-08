@@ -42,6 +42,8 @@ class RoomState:
 class RealtimeHub:
     """Track server-created and client-joined rooms for one ASGI application."""
 
+    _retain_managed_rooms_on_disconnect = False
+
     def __init__(self) -> None:
         self._rooms: dict[str, RoomState] = {}
         self._protocol_rooms: dict[str, dict[str, Presence]] = {}
@@ -250,8 +252,12 @@ class RealtimeHub:
         client = self._clients.pop(client_id, None)
         if not client:
             return
-        for room_id in tuple(self._rooms):
-            await self.leave_room(room_id, client_id)
+        if self._retain_managed_rooms_on_disconnect:
+            for state in self._rooms.values():
+                state.members.pop(client_id, None)
+        else:
+            for room_id in tuple(self._rooms):
+                await self.leave_room(room_id, client_id)
         for room in tuple(client.rooms):
             if self._remove_from_protocol(client_id, client, room):
                 await self._presence(room)
