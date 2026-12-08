@@ -6022,11 +6022,13 @@
     ]
   },
   "@molecule/api-logger-axiom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/logger/axiom/axiom.go",
       "go/internal/axiomwire/config.go",
-      "go/internal/axiomwire/ingester.go"
+      "go/internal/axiomwire/ingester.go",
+      "go/bonds/logger/axiom/browser_js.go",
+      "go/internal/axiomwire/scalars.go"
     ],
     "checks": [
       {
@@ -6050,6 +6052,22 @@
         "path": "go/bonds/logger/axiom/axiom_test.go",
         "case": "TestAxiomLoggerLive",
         "receipt": "go/evidence/vendor-live-axiom-f609f25867.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/axiom/axiom_test.go",
+        "case": "TestAxiomMixedLogArgumentsAndSafeFields"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/logger-axiom"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/logger/axiom/axiom_test.go",
+        "case": "TestAxiomLoggerLive",
+        "receipt": "go/evidence/vendor-live-axiom-logger-a5c50d7462.json"
       }
     ]
   },
