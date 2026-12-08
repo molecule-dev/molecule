@@ -2,16 +2,21 @@
 
 import asyncio
 import json
+import os
+import shutil
 from base64 import urlsafe_b64encode
 from dataclasses import dataclass, field
 from hashlib import sha256
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import httpx
 import pytest
 
+from molecule_api.analytics import Analytics
 from molecule_api.bonds.github_oauth import GitHubOAuth
+from molecule_api.oauth import OAuth, OAuthAuthorizeParams
 from molecule_api.project import from_environment
 from molecule_api.secrets import Secrets
 from molecule_api.server import API_KEY, DEVICE_TOKEN, USER
@@ -68,12 +73,13 @@ async def github_stub(monkeypatch):
         try:
             head = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             method, path, _ = head[0].split(" ", 2)
-            headers = dict(line.split(": ", 1) for line in head[1:] if line)
+            pairs = (line.split(": ", 1) for line in head[1:] if line)
+            headers = {name.lower(): value for name, value in pairs}
             status, data = 200, {}
             if method == "POST" and path == "/token":
                 stub.attempts += 1
                 form = parse_qs(
-                    (await reader.readexactly(int(headers["Content-Length"]))).decode()
+                    (await reader.readexactly(int(headers["content-length"]))).decode()
                 )
                 grant = stub.grants.get(form.get("code", [None])[0])
                 verifier = form.get("code_verifier", [""])[0]
@@ -87,7 +93,7 @@ async def github_stub(monkeypatch):
                     and form.get("client_id") == ["local-client"]
                     and form.get("client_secret") == [stub.client_secret]
                     and form.get("grant_type") == ["authorization_code"]
-                    and headers.get("Content-Type")
+                    and headers.get("content-type")
                     == "application/x-www-form-urlencoded"
                     and grant["redirect"] == form.get("redirect_uri", [None])[0]
                     and grant["challenge"] == actual
@@ -99,7 +105,7 @@ async def github_stub(monkeypatch):
                 else:
                     data = {"error": "bad_verification_code"}
             elif method == "GET" and (
-                grant := stub.access.get(headers.get("Authorization"))
+                grant := stub.access.get(headers.get("authorization"))
             ):
                 data = grant["profile"] if path == "/profile" else grant["emails"]
             else:
@@ -120,6 +126,140 @@ async def github_stub(monkeypatch):
     async with server:
         stub.origin = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
         yield stub
+
+
+async def test_github_oauth_matches_the_original_provider_on_loopback(github_stub):
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_GITHUB_OAUTH_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The TypeScript GitHub OAuth fixture is required")
+    module = Path(fixture, "dist/provider.js").resolve()
+    assert module.is_file()
+    redirect = "https://app.example.test/callback"
+    verifier = uuid4().hex
+    challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
+    state = "paired-state"
+    settings = {
+        "client_id": "local-client",
+        "client_secret": github_stub.client_secret,
+        "authorize_endpoint": github_stub.origin + "/authorize",
+        "token_endpoint": github_stub.origin + "/token",
+        "user_endpoint": github_stub.origin + "/profile",
+        "emails_endpoint": github_stub.origin + "/emails",
+    }
+    native = GitHubOAuth(**settings)
+    native_url = native.get_authorize_url(OAuthAuthorizeParams(state, redirect, challenge))
+    sample = parse_qs(urlsplit(native_url).query)
+    native_code = github_stub.grant(sample, account=42)
+    node_code = github_stub.grant(sample, account=42)
+    script = """
+import { readFileSync } from 'node:fs';
+const { getAuthorizeUrl, verify } = await import(process.argv[1]);
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const url = getAuthorizeUrl({ redirectUri: fixture.redirect, state: fixture.state, codeChallenge: fixture.challenge });
+const { oauthData, ...profile } = await verify(fixture.code, fixture.verifier, fixture.redirect);
+const rejected = await verify(fixture.code, fixture.verifier, fixture.redirect);
+process.stdout.write(JSON.stringify({ url, profile, rejected: rejected === null }) + '\\n');
+"""
+    try:
+        profile = await native.verify(native_code, verifier, redirect)
+        assert profile is not None
+        public = {key: value for key, value in profile.items() if key != "oauthData"}
+        assert await native.verify(native_code, verifier, redirect) is None
+        process = await asyncio.create_subprocess_exec(
+            node,
+            "--input-type=module",
+            "--eval",
+            script,
+            module.as_uri(),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env={
+                "PATH": os.environ.get("PATH", os.defpath),
+                "OAUTH_GITHUB_CLIENT_ID": settings["client_id"],
+                "OAUTH_GITHUB_CLIENT_SECRET": settings["client_secret"],
+                "OAUTH_GITHUB_AUTHORIZE_URL": settings["authorize_endpoint"],
+                "OAUTH_GITHUB_TOKEN_URL": settings["token_endpoint"],
+                "OAUTH_GITHUB_USER_URL": settings["user_endpoint"],
+                "OAUTH_GITHUB_EMAILS_URL": settings["emails_endpoint"],
+            },
+        )
+        content = json.dumps(
+            {
+                "redirect": redirect,
+                "state": state,
+                "challenge": challenge,
+                "code": node_code,
+                "verifier": verifier,
+            }
+        ).encode()
+        output, diagnostics = await asyncio.wait_for(process.communicate(content), 25)
+        assert process.returncode == 0, "The TypeScript GitHub OAuth fixture did not complete"
+        credentials_hidden = github_stub.client_secret.encode() not in output + diagnostics
+        assert credentials_hidden
+        original = json.loads(output.splitlines()[-1])
+        expected_url = urlsplit(native_url)
+        actual_url = urlsplit(original["url"])
+        assert actual_url._replace(query="") == expected_url._replace(query="")
+        assert parse_qs(actual_url.query) == sample
+        assert original["profile"] == public and original["rejected"]
+    finally:
+        await native.close()
+
+
+async def test_github_oauth_reports_safe_scoped_failures(
+    resource_database, github_stub, caplog
+):
+    app = _app(resource_database, github_stub)
+    analytics = Analytics(app.state.bonds)
+    events = asyncio.Queue()
+
+    class Recorder:
+        async def identify(self, user):
+            pass
+
+        async def page(self, page):
+            pass
+
+        async def track(self, event):
+            await events.put(event)
+
+    analytics.set_provider(Recorder())
+    provider = OAuth(app.state.bonds).get_provider("github")
+    assert isinstance(provider, GitHubOAuth)
+    verifier = uuid4().hex
+    challenge = urlsafe_b64encode(sha256(verifier.encode()).digest()).decode().rstrip("=")
+    redirect = "https://app.example.test/login"
+    flow = {"redirect_uri": [redirect], "code_challenge": [challenge]}
+    async with app.router.lifespan_context(app):
+        code = github_stub.grant(flow)
+        github_stub.grants[code]["profile"].update(
+            id=42.0, login=None, email="public@example.test"
+        )
+        github_stub.grants[code]["emails"] = {"private": github_stub.client_secret}
+        profile = await provider.verify(code, verifier, redirect)
+        assert profile is not None
+        assert profile["username"] == "42@github" and profile["oauthId"] == "42"
+        assert profile["email"] == "public@example.test" and profile["emailVerified"]
+        assert await provider.verify(code, verifier, redirect) is None
+        invalid = github_stub.grant(flow)
+        github_stub.grants[invalid]["profile"]["id"] = True
+        with pytest.raises(RuntimeError, match="no valid user ID"):
+            await provider.verify(invalid, verifier, redirect)
+    observed = [await asyncio.wait_for(events.get(), 2) for _ in range(3)]
+    assert [entry["properties"] for entry in observed] == [
+        {"bond": "oauth-github", "operation": operation, "errorName": failure}
+        for operation, failure in (
+            ("getEmails", "Error"),
+            ("exchangeCodeForTokens", "OAuthGrantRejected"),
+            ("getUserInfo", "OAuthResponseError"),
+        )
+    ]
+    leaked = (
+        github_stub.client_secret in caplog.text or github_stub.client_secret in str(observed)
+    )
+    assert not leaked
 
 
 def _app(database, stub, *other_resources):

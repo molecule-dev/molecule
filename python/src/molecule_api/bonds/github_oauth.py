@@ -2,9 +2,16 @@
 
 import logging
 import os
+from collections.abc import Mapping
+from typing import cast
 
-from molecule_api.bonds.oauth_http import ProfileOAuth, numeric_or_text_id
-from molecule_api.oauth import OAuthProfile, OAuthTransportError
+from molecule_api.analytics import Analytics
+from molecule_api.bonds.oauth_http import (
+    OAuthResponseError,
+    ProfileOAuth,
+    numeric_or_text_id,
+)
+from molecule_api.oauth import OAuthConfigurationError, OAuthProfile, OAuthTransportError
 from molecule_api.secrets import SecretDefinition
 
 _logger = logging.getLogger(__name__)
@@ -44,6 +51,7 @@ class GitHubOAuth(ProfileOAuth):
         user_endpoint: str | None = None,
         emails_endpoint: str | None = None,
         timeout: float = 15,
+        analytics: Analytics | None = None,
     ) -> None:
         super().__init__(
             client_id=client_id,
@@ -58,6 +66,24 @@ class GitHubOAuth(ProfileOAuth):
             or os.environ.get("OAUTH_GITHUB_EMAILS_URL")
             or "https://api.github.com/user/emails"
         )
+        self._analytics = analytics
+
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        if self._analytics is None:
+            self._analytics = analytics
+
+    def _failure(self, operation: str, name: str) -> None:
+        if self._analytics is not None:
+            self._analytics.track_bond_failure("oauth-github", operation, error_name=name)
+
+    def _missing_access_token(self, data: Mapping[str, object]) -> None:
+        failure = (
+            "OAuthGrantRejected"
+            if data.get("error") == "bad_verification_code"
+            else "OAuthResponseError"
+        )
+        self._failure("exchangeCodeForTokens", failure)
+        _logger.warning("GitHub OAuth token response had no access token.")
 
     async def verify(
         self,
@@ -65,14 +91,24 @@ class GitHubOAuth(ProfileOAuth):
         code_verifier: str | None = None,
         redirect_uri: str | None = None,
     ) -> OAuthProfile | None:
-        info = await self._read_profile(code, code_verifier, redirect_uri)
-        if info is None:
+        try:
+            tokens = await self._exchange_code(code, code_verifier, redirect_uri)
+        except (OAuthConfigurationError, OAuthTransportError) as error:
+            self._failure("exchangeCodeForTokens", type(error).__name__)
+            raise
+        if tokens is None:
             return None
-        token, profile = info
-        identity = numeric_or_text_id(profile.get("id"), "GitHub")
+        token = cast(str, tokens["access_token"])
+        try:
+            profile = await self._request_profile(token)
+            identity = numeric_or_text_id(profile.get("id"), "GitHub")
+        except OAuthTransportError as error:
+            self._failure("getUserInfo", type(error).__name__)
+            raise
         login = profile.get("login")
+        username = login if isinstance(login, str) and login else identity
         result: OAuthProfile = {
-            "username": f"{login or identity}@github",
+            "username": f"{username}@github",
             "oauthServer": self.server_name,
             "oauthId": identity,
             "oauthData": profile,
@@ -96,12 +132,13 @@ class GitHubOAuth(ProfileOAuth):
             entries = await self._http.get(
                 self._emails, token, operation="email lookup"
             )
+            if not isinstance(entries, list):
+                raise OAuthResponseError("GitHub OAuth returned an invalid email list.")
         except OAuthTransportError as error:
+            self._failure("getEmails", "Error")
             _logger.warning(
                 "GitHub OAuth email lookup failed (%s).", type(error).__name__
             )
-            return None
-        if not isinstance(entries, list):
             return None
         first = None
         for entry in entries:

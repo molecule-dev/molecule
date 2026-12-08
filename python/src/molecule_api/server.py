@@ -268,6 +268,9 @@ def create_app(
         provider = bonds.get(role)
         if isinstance(provider, AnalyticsAware):
             provider.set_default_analytics(Analytics(bonds))
+    for provider in bonds.get_all("oauth").values():
+        if isinstance(provider, AnalyticsAware):
+            provider.set_default_analytics(Analytics(bonds))
     email_transport = bonds.get("email")
     if isinstance(email_transport, ActivityAware):
         email_transport.set_default_activity(Activity(bonds))

@@ -7507,11 +7507,11 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_user_oauth.py",
-          "case": "local authorization and form exchange, authenticated profile and primary verified email lookups, rejected codes, and private vendor diagnostics",
+          "case": "Python and TypeScript use the same authenticated GitHub-compatible receiver for authorization, PKCE and redirect-bound exchange, verified email, and rejected-code replay. SQLite and PostgreSQL account flows verify scoped failure telemetry and secret-safe diagnostics.",
           "mode": "stub-server"
         }
       ],

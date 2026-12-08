@@ -16,6 +16,10 @@ from molecule_api.oauth import (
 )
 
 
+class OAuthResponseError(OAuthTransportError):
+    """An OAuth endpoint returned a malformed successful response."""
+
+
 def authorize_url(url: str, params: Mapping[str, str | None]) -> str:
     try:
         endpoint = httpx.URL(url)
@@ -42,7 +46,7 @@ def oauth_data(reply: httpx.Response, operation: str) -> object:
     try:
         return reply.json()
     except ValueError:
-        raise OAuthTransportError(f"OAuth {operation} returned invalid JSON.") from None
+        raise OAuthResponseError(f"OAuth {operation} returned invalid JSON.") from None
 
 
 class OAuthHttp:
@@ -163,12 +167,15 @@ class ProfileOAuth:
         if tokens is None:
             return None
         token = cast(str, tokens["access_token"])
+        return token, await self._request_profile(token)
+
+    async def _request_profile(self, token: str) -> dict[str, object]:
         profile = await self._http.get(
             self._profile_url(), token, operation="profile lookup"
         )
         if not isinstance(profile, dict):
-            raise OAuthTransportError("OAuth profile returned an invalid object.")
-        return token, profile
+            raise OAuthResponseError("OAuth profile returned an invalid object.")
+        return profile
 
     async def _exchange_code(
         self, code: str, verifier: str | None, redirect_uri: str | None
@@ -215,21 +222,25 @@ class ProfileOAuth:
             )
         data = oauth_data(reply, "code exchange")
         if not isinstance(data, dict):
-            raise OAuthTransportError("OAuth code exchange returned an invalid object.")
+            raise OAuthResponseError("OAuth code exchange returned an invalid object.")
         token = data.get("access_token")
         if not token:
             if self.require_access_token or not code_grant:
-                raise OAuthTransportError(
+                raise OAuthResponseError(
                     "OAuth code exchange omitted the access token."
                 )
+            self._missing_access_token(data)
             return None
         if not isinstance(token, str) or any(
             not 33 <= ord(character) <= 126 for character in token
         ):
-            raise OAuthTransportError(
+            raise OAuthResponseError(
                 "OAuth code exchange returned an invalid access token."
             )
         return data
+
+    def _missing_access_token(self, data: Mapping[str, object]) -> None:
+        pass
 
     def _code_rejected(self, data: Mapping[str, object]) -> bool:
         return data.get("error") == "invalid_grant"
@@ -242,8 +253,13 @@ class ProfileOAuth:
 
 
 def numeric_or_text_id(value: object, vendor: str) -> str:
-    if (type(value) is int and 0 < value < 2**53) or (
-        isinstance(value, str) and value.strip()
+    if isinstance(value, str) and value.strip():
+        return value
+    if (
+        isinstance(value, (int, float))
+        and not isinstance(value, bool)
+        and 0 < value < 2**53
+        and value == int(value)
     ):
-        return str(value)
-    raise OAuthTransportError(f"{vendor} profile has no valid user ID.")
+        return str(int(value))
+    raise OAuthResponseError(f"{vendor} profile has no valid user ID.")
