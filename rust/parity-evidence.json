@@ -6825,9 +6825,10 @@
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/notification_center.rs"
+      "rust/crates/molecule-api/src/notification_center.rs",
+      "rust/crates/molecule-api/src/notification_center/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-notification-center-database": {
     "checks": [

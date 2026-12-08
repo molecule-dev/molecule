@@ -1,5 +1,7 @@
 //! Provider contracts and data types for in-app notifications.
 
+mod client;
+
 use std::collections::BTreeMap;
 
 use async_trait::async_trait;
@@ -9,6 +11,8 @@ use uuid::Uuid;
 
 use crate::bond::Category;
 use crate::database::DatabaseError;
+
+pub use client::{NotificationClient, NotificationError};
 
 /// Application notification center provider category.
 pub const NOTIFICATION_CENTER: Category<dyn NotificationCenter> =
@@ -31,7 +35,9 @@ pub struct CreateNotification {
     pub kind: String,
     pub title: String,
     pub body: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub data: Option<Map<String, Value>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub channels: Option<Vec<Channel>>,
 }
 
@@ -60,11 +66,15 @@ pub struct Notification {
 }
 
 /// Requested list limits and optional notification filters.
-#[derive(Debug, Default)]
+#[derive(Debug, Default, Deserialize, Serialize)]
+#[serde(default)]
 pub struct NotificationQuery {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<std::num::NonZeroU32>,
     pub offset: u32,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub read: Option<bool>,
+    #[serde(rename = "type", skip_serializing_if = "Option::is_none")]
     pub kind: Option<String>,
 }
 
@@ -100,9 +110,13 @@ impl Default for Preferences {
 /// Partial update to notification preferences. Present channels replace the map.
 #[derive(Debug, Default, Deserialize, Serialize)]
 pub struct PreferencePatch {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub email: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub push: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub sms: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub channels: Option<BTreeMap<String, bool>>,
 }
 

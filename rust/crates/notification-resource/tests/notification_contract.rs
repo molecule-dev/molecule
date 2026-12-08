@@ -3,11 +3,12 @@ use std::sync::Arc;
 use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
-use molecule_api::bond::Registry;
+use molecule_api::bond::{Configure, Registry};
 use molecule_api::database::{Database, Parameter};
+use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::notification_center::{
     BulkNotification, Channel, CreateNotification, NOTIFICATION_CENTER, NotificationCenter,
-    PreferencePatch,
+    NotificationClient, NotificationQuery, PreferencePatch,
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_notification_center_database::DatabaseNotificationCenter;
@@ -17,6 +18,14 @@ use serde_json::{Value, json};
 use tower::ServiceExt;
 use url::Url;
 use uuid::Uuid;
+
+struct Messages;
+
+impl Translator for Messages {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
 
 async fn request(
     app: &Router,
@@ -87,12 +96,35 @@ async fn notification_contract(database: Arc<dyn Database>) {
         .await
         .unwrap();
     let registry = Registry::default();
-    registry.bond(
-        NOTIFICATION_CENTER,
-        Arc::new(provider) as Arc<dyn NotificationCenter>,
+    let client = NotificationClient::new(&registry);
+    assert!(!client.has_provider());
+    assert!(registry.validate_bonds().is_err());
+    assert!(
+        client
+            .provider()
+            .err()
+            .unwrap()
+            .to_string()
+            .contains("Notification center provider not configured")
     );
-    let provider = registry.require(NOTIFICATION_CENTER).unwrap();
-    let app = auth.router().merge(router(auth, provider.clone()));
+    registry.bond(I18N, Arc::new(Messages));
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "rust-notificationCenter.error.noProvider"
+    );
+    let provider: Arc<dyn NotificationCenter> = Arc::new(provider);
+    client.set_provider(provider.clone()).unwrap();
+    registry.bond(NOTIFICATION_CENTER, provider.clone());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(client.has_provider());
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &provider));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(provider.clone()).is_err());
+    assert!(!NotificationClient::new(&Registry::default()).has_provider());
+    let app = auth.router().merge(router(auth, provider));
     let (owner, token) = user(&app).await;
     let (stranger, stranger_token) = user(&app).await;
     let token = Some(token.as_str());
@@ -102,12 +134,17 @@ async fn notification_contract(database: Arc<dyn Database>) {
         (StatusCode::UNAUTHORIZED, json!({"error":"Unauthorized"}))
     );
 
-    let first = provider
-        .send(owner, notification("rust-alert", true))
-        .await
-        .unwrap();
+    let input = notification("rust-alert", true);
+    assert_eq!(
+        serde_json::to_value(&input).unwrap(),
+        json!({
+            "type":"rust-alert","title":"rust-fixture","body":"rust-example",
+            "data":{"unseen":[true,null,2]},"channels":["inApp"]
+        })
+    );
+    let first = client.send(owner, input).await.unwrap();
     assert_eq!(first.user_id, owner);
-    let bulk = provider
+    let bulk = client
         .send_bulk(vec![
             BulkNotification {
                 user_id: stranger,
@@ -121,6 +158,11 @@ async fn notification_contract(database: Arc<dyn Database>) {
         .await
         .unwrap();
     assert_eq!((bulk[0].user_id, bulk[1].user_id), (stranger, owner));
+    let page_input = json!({"limit":1,"offset":0,"read":false,"type":"rust-alert"});
+    let query: NotificationQuery = serde_json::from_value(page_input.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&query).unwrap(), page_input);
+    assert_eq!(client.get_all(owner, query).await.unwrap().items[0], first);
+    assert_eq!(client.unread_count(owner).await.unwrap(), 2);
     let count = "/notifications/unread-count";
     assert_eq!(
         request(&app, "GET", count, token, Value::Null).await,
@@ -194,6 +236,8 @@ async fn notification_contract(database: Arc<dyn Database>) {
     let foreign = format!("/notifications/{}", first.id);
     let mark = format!("{foreign}/read");
     let unavailable = (StatusCode::NOT_FOUND, json!({"error":"Not Found"}));
+    assert!(!client.mark_read(stranger, first.id).await.unwrap());
+    assert!(!client.delete(stranger, first.id).await.unwrap());
     assert_eq!(
         request(&app, "POST", &mark, stranger_token, Value::Null).await,
         unavailable
@@ -217,6 +261,7 @@ async fn notification_contract(database: Arc<dyn Database>) {
         request(&app, "POST", &mark, token, Value::Null).await.0,
         StatusCode::NO_CONTENT
     );
+    assert!(client.mark_read(owner, first.id).await.unwrap());
     assert_eq!(
         request(&app, "POST", &mark, token, Value::Null).await.0,
         StatusCode::NO_CONTENT
@@ -225,6 +270,7 @@ async fn notification_contract(database: Arc<dyn Database>) {
         request(&app, "GET", count, token, Value::Null).await.1,
         json!({"count":1})
     );
+    client.mark_all_read(owner).await.unwrap();
     assert_eq!(
         request(&app, "POST", "/notifications/read-all", token, Value::Null)
             .await
@@ -251,9 +297,18 @@ async fn notification_contract(database: Arc<dyn Database>) {
         request(&app, "DELETE", &foreign, token, Value::Null).await,
         unavailable
     );
+    assert!(client.delete(owner, bulk[1].id).await.unwrap());
 
     let pref = "/notifications/preferences";
     let defaults = json!({"email":true,"push":true,"sms":false,"channels":{}});
+    assert_eq!(
+        serde_json::to_value(client.get_preferences(owner).await.unwrap()).unwrap(),
+        defaults
+    );
+    assert_eq!(
+        serde_json::to_value(PreferencePatch::default()).unwrap(),
+        json!({})
+    );
     assert_eq!(
         request(&app, "PUT", pref, token, json!([])).await,
         (
@@ -266,14 +321,14 @@ async fn notification_contract(database: Arc<dyn Database>) {
         defaults
     );
     let (one, two) = tokio::join!(
-        provider.set_preferences(
+        client.set_preferences(
             owner,
             PreferencePatch {
                 sms: Some(true),
                 ..PreferencePatch::default()
             }
         ),
-        provider.set_preferences(
+        client.set_preferences(
             owner,
             PreferencePatch {
                 email: Some(false),
