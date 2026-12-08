@@ -3629,7 +3629,7 @@
       "source": "packages/api/utilities/breach-check",
       "version": "1.0.3",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3646,6 +3646,17 @@
           "path": "go/utilities/breachcheck/check_test.go",
           "case": "TestPublicPasswordRangeLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/breachcheck/check_test.go",
+          "case": "TestPasswordRangeRedirectAndExplicitOptions"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/utilities/breachcheck/check_test.go",
+          "case": "TestPublicPasswordRangeLive",
+          "receipt": "go/evidence/vendor-live-breach-check-5f37ffc834.json"
         }
       ],
       "implementation": [
@@ -11991,7 +12002,7 @@
       "source": "packages/api/utilities/qr-code",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -12002,6 +12013,11 @@
           "mode": "contract",
           "path": "go/utilities/qrcode/render_test.go",
           "case": "TestQRHTTPContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/qrcode/render_test.go",
+          "case": "TestMatrixAndDirectRendering"
         }
       ],
       "implementation": [
@@ -12166,7 +12182,7 @@
       "source": "packages/api/utilities/quiz-grading",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -12177,12 +12193,18 @@
           "mode": "contract",
           "path": "go/utilities/quizgrading/grade_test.go",
           "case": "TestBandedEditDistance"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/quizgrading/wire_test.go",
+          "case": "TestQuizWireEnforcesQuestionAndAnswerShape"
         }
       ],
       "implementation": [
         "go/utilities/quizgrading/grade.go",
         "go/utilities/quizgrading/questions.go",
-        "go/utilities/quizgrading/text.go"
+        "go/utilities/quizgrading/text.go",
+        "go/utilities/quizgrading/wire.go"
       ]
     },
     "@molecule/api-rank-score": {

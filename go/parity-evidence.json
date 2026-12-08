@@ -2178,7 +2178,7 @@
     ]
   },
   "@molecule/api-breach-check": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/breachcheck/check.go"
     ],
@@ -2198,6 +2198,17 @@
         "path": "go/utilities/breachcheck/check_test.go",
         "case": "TestPublicPasswordRangeLive",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/breachcheck/check_test.go",
+        "case": "TestPasswordRangeRedirectAndExplicitOptions"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/utilities/breachcheck/check_test.go",
+        "case": "TestPublicPasswordRangeLive",
+        "receipt": "go/evidence/vendor-live-breach-check-5f37ffc834.json"
       }
     ]
   },
@@ -7341,7 +7352,7 @@
     ]
   },
   "@molecule/api-qr-code": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/qrcode/render.go",
       "go/utilities/qrcode/handler.go"
@@ -7356,6 +7367,11 @@
         "mode": "contract",
         "path": "go/utilities/qrcode/render_test.go",
         "case": "TestQRHTTPContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/qrcode/render_test.go",
+        "case": "TestMatrixAndDirectRendering"
       }
     ]
   },
@@ -7684,11 +7700,12 @@
     ]
   },
   "@molecule/api-quiz-grading": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/quizgrading/grade.go",
       "go/utilities/quizgrading/questions.go",
-      "go/utilities/quizgrading/text.go"
+      "go/utilities/quizgrading/text.go",
+      "go/utilities/quizgrading/wire.go"
     ],
     "checks": [
       {
@@ -7700,6 +7717,11 @@
         "mode": "contract",
         "path": "go/utilities/quizgrading/grade_test.go",
         "case": "TestBandedEditDistance"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/quizgrading/wire_test.go",
+        "case": "TestQuizWireEnforcesQuestionAndAnswerShape"
       }
     ]
   },
