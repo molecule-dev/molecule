@@ -5391,17 +5391,43 @@
         "@molecule/api-emails",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/core/emailtemplates/defaults_test.go",
           "case": "TestEmbeddedEmailTemplates"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/email_templates_test.go",
+          "case": "TestAppEmailTemplateBinding",
+          "receipt": "go/evidence/local-live-email-templates-ab12509d78.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/core/emailtemplates/service_test.go",
+          "case": "TestTemplateMailpitLive",
+          "receipt": "go/evidence/local-live-email-templates-ab12509d78.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/emailtemplates/service_test.go",
+          "case": "TestTemplateRegistryRenderAndSend"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/emailtemplates/service_test.go",
+          "case": "TestTemplateHTMLContextsAndJSONFallback"
         }
       ],
       "implementation": [
         "go/core/emailtemplates/defaults.go",
-        "go/core/emailtemplates/defaults.json"
+        "go/core/emailtemplates/defaults.json",
+        "go/core/emailtemplates/registry.go",
+        "go/core/emailtemplates/render.go",
+        "go/core/emailtemplates/service.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-emails": {
