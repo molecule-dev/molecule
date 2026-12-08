@@ -47,7 +47,7 @@ pub struct DuckDb {
 
 impl DuckDb {
     pub async fn open(config: Config) -> Result<Self, DatabaseError> {
-        let engine = tokio::task::spawn_blocking(move || {
+        Self::with_native_connection(move || {
             let options = EngineConfig::default()
                 .enable_external_access(false)
                 .and_then(|options| options.enable_autoload_extension(false))
@@ -67,7 +67,16 @@ impl DuckDb {
             .map_err(|_| failure(ErrorKind::Connection))
         })
         .await
-        .map_err(|_| failure(ErrorKind::Connection))??;
+    }
+
+    /// Adopt a native connection opened by a DuckDB extension provider.
+    /// The initializer runs off the asynchronous executor and owns its config.
+    pub async fn with_native_connection(
+        open: impl FnOnce() -> Result<Engine, DatabaseError> + Send + 'static,
+    ) -> Result<Self, DatabaseError> {
+        let engine = tokio::task::spawn_blocking(open)
+            .await
+            .map_err(|_| failure(ErrorKind::Connection))??;
         Ok(Self {
             engine: Arc::new(BlockingMutex::new(Some(engine))),
             exclusive: Arc::new(Mutex::new(())),

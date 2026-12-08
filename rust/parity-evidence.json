@@ -2925,6 +2925,29 @@
       }
     ]
   },
+  "@molecule/api-database-motherduck": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/database-motherduck/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "case": "motherduck_names_do_not_accept_options_or_local_paths",
+        "mode": "contract",
+        "path": "rust/crates/database-motherduck/tests/motherduck_contract.rs"
+      },
+      {
+        "case": "motherduck_rejects_invalid_configuration_before_connection",
+        "mode": "contract",
+        "path": "rust/crates/database-motherduck/tests/motherduck_contract.rs"
+      },
+      {
+        "case": "motherduck_archive_mount_limits_file_access_to_its_scratch_directory",
+        "mode": "contract",
+        "path": "rust/crates/database-motherduck/src/lib.rs"
+      }
+    ]
+  },
   "@molecule/api-database-mysql": {
     "checks": [
       {
@@ -7425,6 +7448,21 @@
         "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
         "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
         "receipt": "rust/evidence/hosted-socketio-duckdb-video-live.json"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-motherduck": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/project-archive-motherduck/src/lib.rs",
+      "rust/crates/project-archive-motherduck/src/files.rs",
+      "rust/crates/project-archive-motherduck/src/restore.rs"
+    ],
+    "checks": [
+      {
+        "case": "motherduck_archive_roundtrips_native_parquet_and_rejects_other_scopes",
+        "mode": "contract",
+        "path": "rust/crates/project-archive-motherduck/tests/archive_contract.rs"
       }
     ]
   },
