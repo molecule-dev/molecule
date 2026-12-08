@@ -2260,9 +2260,18 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/vectorstore/pinecone/pinecone_test.go",
+          "case": "TestPineconeServerlessVectorWire"
+        }
+      ],
+      "implementation": [
+        "go/bonds/vectorstore/pinecone/pinecone.go",
+        "go/bonds/vectorstore/pinecone/vectors.go"
+      ]
     },
     "@molecule/api-ai-video-generation": {
       "group": "core",

@@ -9868,5 +9868,19 @@
         "case": "TestHonoCORSHeadersAndDefaultAllowlist"
       }
     ]
+  },
+  "@molecule/api-ai-vector-store-pinecone": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/vectorstore/pinecone/pinecone.go",
+      "go/bonds/vectorstore/pinecone/vectors.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/vectorstore/pinecone/pinecone_test.go",
+        "case": "TestPineconeServerlessVectorWire"
+      }
+    ]
   }
 }
