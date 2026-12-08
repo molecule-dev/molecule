@@ -138,10 +138,12 @@ async fn pgvector_live_collection_and_similarity_contract() {
     let filtered = store.query("rust-target", &query).await.unwrap();
     assert_eq!(filtered.len(), 1);
     assert_eq!(filtered[0].record, good);
-    query.filters = vec![Filter {
-        field: "rust-region'key".to_owned(),
-        condition: Condition::In(Membership::Text(vec!["rust-us".to_owned()])),
-    }];
+    query.filters = vec![
+        serde_json::from_value(json!({
+            "field":"rust-region'key", "operator":"in", "value":[7, "rust-us"]
+        }))
+        .unwrap(),
+    ];
     query.min_score = None;
     assert_eq!(
         store.query("rust-target", &query).await.unwrap()[0]
@@ -153,6 +155,8 @@ async fn pgvector_live_collection_and_similarity_contract() {
         .delete("rust-target", &["rust-side".to_owned()])
         .await
         .unwrap();
+    assert!(store.query("rust-target", &query).await.unwrap().is_empty());
+    query.filters[0].condition = Condition::In(Membership::Numbers(Vec::new()));
     assert!(store.query("rust-target", &query).await.unwrap().is_empty());
     let replacement = record("rust-near", &[0.8, 0.6], "rust-us", 7);
     store

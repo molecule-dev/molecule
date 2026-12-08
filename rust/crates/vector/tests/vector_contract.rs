@@ -1,8 +1,10 @@
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
+use molecule_api::bond::{Configure, Registry};
 use molecule_api::vector::{
-    Collection, Condition, Embedding, Filter, Metric, Query, Record, Scalar, VectorError,
-    VectorStore,
+    Collection, Condition, Embedding, Filter, Metric, Query, Record, Scalar, VECTOR_STORE,
+    VectorError, VectorStore, VectorStoreClient,
 };
 use molecule_api_vector::{Chroma, ChromaOptions, Memory};
 use serde_json::json;
@@ -16,7 +18,7 @@ fn record(id: &str, values: &[f32], enabled: bool) -> Record {
     Record {
         id: id.to_owned(),
         embedding: vector(values),
-        metadata: json!({ "enabled": enabled, "rank": 3 })
+        metadata: json!({ "enabled": enabled, "rank": 3, "group": if enabled { json!(3) } else { json!("rust-fallback") } })
             .as_object()
             .unwrap()
             .clone(),
@@ -85,6 +87,28 @@ async fn vector_contract(store: &dyn VectorStore) {
     let bound = store.query(&name, &query).await.unwrap();
     assert_eq!(bound.len(), 1);
     assert_eq!(bound[0].record, first);
+    query.min_score = None;
+    query.filters = vec![
+        serde_json::from_value(json!({
+            "field":"group", "operator":"in", "value":[3, "rust-fallback"]
+        }))
+        .unwrap(),
+    ];
+    let mixed = store.query(&name, &query).await.unwrap();
+    assert_eq!(
+        mixed
+            .iter()
+            .map(|item| item.record.id.as_str())
+            .collect::<Vec<_>>(),
+        ["rust-first", "rust-second"]
+    );
+    let membership = query.filters.pop().unwrap();
+    query.filters = vec![
+        serde_json::from_value(json!({"field":"group", "operator":"in", "value":[]})).unwrap(),
+    ];
+    assert!(store.query(&name, &query).await.unwrap().is_empty());
+    query.filters = vec![membership];
+    query.min_score = Some(0.9);
     store
         .delete(&name, &[first.id.clone(), "rust-missing".into()])
         .await
@@ -92,6 +116,58 @@ async fn vector_contract(store: &dyn VectorStore) {
     assert!(store.query(&name, &query).await.unwrap().is_empty());
     store.delete_collection(&name).await.unwrap();
     assert!(!store.list_collections().await.unwrap().contains(&name));
+}
+
+#[test]
+fn vector_core_exposes_the_scoped_bond_and_public_filter_shapes() {
+    let registry = Registry::default();
+    let client = VectorStoreClient::new(&registry);
+    assert!(!client.has_provider());
+    assert!(client.provider().is_none());
+    let error = client.require_provider().err().unwrap();
+    assert_eq!(
+        error.to_string(),
+        "AIVectorStore provider not configured. Bond a ai-vector-store provider first."
+    );
+    assert!(std::error::Error::source(&error).is_some());
+    assert!(registry.validate_bonds().is_err());
+
+    let first: Arc<dyn VectorStore> = Arc::new(Memory::default());
+    let direct: Arc<dyn VectorStore> = Arc::new(Memory::default());
+    registry.bond_named(VECTOR_STORE, "rust-named", direct.clone());
+    assert!(!client.has_provider());
+    client.set_provider(first.clone()).unwrap();
+    assert!(registry.validate_bonds().is_ok());
+    assert!(client.has_provider());
+    assert!(Arc::ptr_eq(&client.require_provider().unwrap(), &first));
+    registry.bond(VECTOR_STORE, direct.clone());
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &direct));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(first).is_err());
+    assert!(!VectorStoreClient::new(&Registry::default()).has_provider());
+
+    let request = json!({
+        "embedding": [1.0, 0.0], "topK":3, "minScore":0.75,
+        "filter":[{"field":"group", "operator":"in", "value":[3, "rust-other"]},
+                  {"field":"active", "operator":"eq", "value":true}]
+    });
+    let query: Query = serde_json::from_value(request.clone()).unwrap();
+    assert_eq!(serde_json::to_value(query).unwrap(), request);
+    assert!(
+        serde_json::from_value::<Filter>(json!({"field":"group","operator":"in","value":[true]}))
+            .is_err()
+    );
+    let defaults: Query = serde_json::from_value(json!({"embedding":[1.0]})).unwrap();
+    assert_eq!(defaults.top_k.get(), 10);
+    let collection = json!({"name":"rust-fixture","dimension":2,"metric":"inner_product"});
+    assert_eq!(
+        serde_json::to_value(serde_json::from_value::<Collection>(collection.clone()).unwrap())
+            .unwrap(),
+        collection
+    );
 }
 
 #[tokio::test]

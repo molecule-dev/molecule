@@ -3,8 +3,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use molecule_api::vector::{
-    Collection, Condition, Embedding, Filter, Match, Metric, Query, Record, VectorError,
-    VectorStore,
+    Collection, Condition, Embedding, Filter, Match, Membership, Metric, Query, Record,
+    VectorError, VectorStore,
 };
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use reqwest::header::AUTHORIZATION;
@@ -232,6 +232,13 @@ impl VectorStore for Chroma {
         query
             .embedding
             .validate_dimension(collection.dimension()?)?;
+        if query
+            .filters
+            .iter()
+            .any(|filter| matches!(&filter.condition, Condition::In(values) if values.is_empty()))
+        {
+            return Ok(Vec::new());
+        }
         let top_k = i32::try_from(query.top_k.get()).map_err(|_| VectorError::InvalidInput)?;
         let mut parameters = json!({
             "query_embeddings": [&query.embedding],
@@ -313,6 +320,17 @@ fn predicates(filters: &[Filter]) -> Result<Value> {
                 Condition::Gte(value) => ("$gte", json!(value)),
                 Condition::Lt(value) => ("$lt", json!(value)),
                 Condition::Lte(value) => ("$lte", json!(value)),
+                // Chroma's $in requires one element type. Equality clauses preserve mixed lists.
+                Condition::In(Membership::Mixed(values)) => {
+                    let mut choices = values
+                        .iter()
+                        .map(|value| json!({ &filter.field: { "$eq": value } }))
+                        .collect::<Vec<_>>();
+                    if choices.len() == 1 {
+                        return Ok(choices.pop().expect("checked one membership value"));
+                    }
+                    return Ok(json!({ "$or": choices }));
+                }
                 Condition::In(value) => ("$in", json!(value)),
             };
             Ok(json!({ &filter.field: { operator: value } }))

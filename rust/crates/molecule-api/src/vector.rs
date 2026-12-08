@@ -2,17 +2,70 @@
 
 use std::fmt;
 use std::num::NonZeroUsize;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Number, Value};
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 use crate::database::{DatabaseError, ErrorKind};
 use crate::http::HttpError;
+use crate::secrets::SecretValue;
 
 /// The application vector store.
 pub const VECTOR_STORE: Category<dyn VectorStore> = Category::new("ai-vector-store");
+
+/// Provider access through the application's vector store bond.
+pub struct VectorStoreClient<'a>(&'a Registry);
+
+impl<'a> VectorStoreClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(VECTOR_STORE);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn VectorStore>) -> Result<(), AlreadyBonded> {
+        self.0.register(VECTOR_STORE, provider).map(|_| ())
+    }
+
+    pub fn provider(&self) -> Option<Arc<dyn VectorStore>> {
+        self.0.get(VECTOR_STORE)
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.is_bonded(VECTOR_STORE)
+    }
+
+    pub fn require_provider(&self) -> Result<Arc<dyn VectorStore>, MissingVectorStore> {
+        self.0.require(VECTOR_STORE).map_err(MissingVectorStore)
+    }
+}
+
+#[derive(Debug)]
+pub struct MissingVectorStore(MissingBond);
+
+impl fmt::Display for MissingVectorStore {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(
+            "AIVectorStore provider not configured. Bond a ai-vector-store provider first.",
+        )
+    }
+}
+
+impl std::error::Error for MissingVectorStore {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+/// Provider settings. Both connection strings and keys may carry credentials.
+#[derive(Default)]
+pub struct Config {
+    pub connection_string: Option<SecretValue>,
+    pub api_key: Option<SecretValue>,
+    pub provider_options: Map<String, Value>,
+}
 
 /// A nonempty embedding with finite components.
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
@@ -56,9 +109,11 @@ pub enum Metric {
 }
 
 /// Schema for a collection with fixed-size embeddings.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
 pub struct Collection {
     pub name: String,
     pub dimension: NonZeroUsize,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub metric: Option<Metric>,
 }
 
@@ -82,12 +137,30 @@ pub enum Scalar {
     Text(String),
 }
 
-/// A homogeneous set of numeric or text values for a membership filter.
+/// A list of numeric and text values for a membership filter.
 #[derive(Clone, Deserialize, Serialize)]
 #[serde(untagged)]
 pub enum Membership {
     Numbers(Vec<Number>),
     Text(Vec<String>),
+    Mixed(Vec<MembershipValue>),
+}
+
+#[derive(Clone, Deserialize, Serialize)]
+#[serde(untagged)]
+pub enum MembershipValue {
+    Number(Number),
+    Text(String),
+}
+
+impl Membership {
+    pub fn is_empty(&self) -> bool {
+        match self {
+            Self::Numbers(values) => values.is_empty(),
+            Self::Text(values) => values.is_empty(),
+            Self::Mixed(values) => values.is_empty(),
+        }
+    }
 }
 
 /// Metadata predicate and its typed operand.
@@ -112,10 +185,15 @@ pub struct Filter {
 }
 
 /// A query for neighbors within a collection's fixed dimensionality.
+#[derive(Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct Query {
     pub embedding: Embedding,
+    #[serde(default = "default_top_k")]
     pub top_k: NonZeroUsize,
+    #[serde(rename = "filter", default, skip_serializing_if = "Vec::is_empty")]
     pub filters: Vec<Filter>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub min_score: Option<f64>,
 }
 
@@ -124,11 +202,15 @@ impl Query {
     pub fn new(embedding: Embedding) -> Self {
         Self {
             embedding,
-            top_k: NonZeroUsize::new(10).expect("positive result count"),
+            top_k: default_top_k(),
             filters: Vec::new(),
             min_score: None,
         }
     }
+}
+
+fn default_top_k() -> NonZeroUsize {
+    NonZeroUsize::new(10).expect("positive result count")
 }
 
 /// A matching record and its score, with higher scores ranked first.

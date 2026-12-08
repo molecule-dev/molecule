@@ -4,8 +4,8 @@ use std::sync::RwLock;
 
 use async_trait::async_trait;
 use molecule_api::vector::{
-    Collection, Condition, Filter, Match, Membership, Metric, Query, Record, Scalar, VectorError,
-    VectorStore,
+    Collection, Condition, Filter, Match, Membership, MembershipValue, Metric, Query, Record,
+    Scalar, VectorError, VectorStore,
 };
 use serde_json::{Number, Value};
 
@@ -176,6 +176,12 @@ fn matches(record: &Record, filter: &Filter) -> bool {
         Condition::In(Membership::Text(values)) => value
             .as_str()
             .is_some_and(|text| values.iter().any(|expected| expected == text)),
+        Condition::In(Membership::Mixed(values)) => values.iter().any(|expected| match expected {
+            MembershipValue::Number(expected) => {
+                numeric(value, expected, |left, right| left == right)
+            }
+            MembershipValue::Text(expected) => value.as_str() == Some(expected),
+        }),
     }
 }
 

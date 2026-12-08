@@ -1646,6 +1646,11 @@
   "@molecule/api-ai-vector-store": {
     "checks": [
       {
+        "case": "vector_core_exposes_the_scoped_bond_and_public_filter_shapes",
+        "mode": "contract",
+        "path": "rust/crates/vector/tests/vector_contract.rs"
+      },
+      {
         "case": "memory_vector_contract",
         "mode": "contract",
         "path": "rust/crates/vector/tests/vector_contract.rs"
@@ -1655,12 +1660,17 @@
         "mode": "local-live",
         "path": "rust/crates/vector/tests/vector_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "pgvector_live_collection_and_similarity_contract",
+        "mode": "local-live",
+        "path": "rust/crates/vector/tests/pgvector_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/vector.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-vector-store-chroma": {
     "checks": [
