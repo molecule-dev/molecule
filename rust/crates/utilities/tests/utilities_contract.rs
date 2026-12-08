@@ -6,7 +6,7 @@ use molecule_api::data_store::{DataStore, Identifier};
 use molecule_api::database::Parameter;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_utilities::{
-    breach_check, quiz, rank, recurrence, slug, spaced_repetition, stack, validation,
+    animation, breach_check, quiz, rank, recurrence, slug, spaced_repetition, stack, validation,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -19,6 +19,7 @@ struct Fixtures {
     rank: Vec<Rank>,
     review: Vec<Review>,
     quiz: Vec<Quiz>,
+    animation: Vec<Animation>,
     recurrence: Vec<Recurrence>,
     stack: Vec<Stack>,
     groups: Value,
@@ -90,6 +91,12 @@ struct Quiz {
     answer: Value,
     options: quiz::Options,
     expected: quiz::Grade,
+}
+
+#[derive(Deserialize)]
+struct Animation {
+    track: Vec<animation::Keyframe>,
+    samples: Vec<(f64, Option<animation::TrackValue>)>,
 }
 
 #[derive(Deserialize)]
@@ -279,6 +286,52 @@ fn sm2_matches_typescript_at_each_recall_grade() {
         );
     }
     assert!(spaced_repetition::Grade::try_from(6).is_err());
+}
+
+#[test]
+fn animation_tracks_match_typescript_at_boundaries_and_between_keyframes() {
+    for case in fixtures().animation {
+        for (time, expected) in case.samples {
+            assert_eq!(animation::value_at_time(&case.track, time), expected);
+        }
+    }
+}
+
+#[test]
+fn animation_snapshot_applies_ordered_tracks_transforms_and_nested_groups() {
+    let source = r##"{
+        "width": 400, "height": 300, "duration": 1, "background": "#111",
+        "layers": [{
+            "id": "rust-group", "kind": "group", "shape": {},
+            "transform": {"opacity": 0.75},
+            "children": [{
+                "id": "rust-child", "kind": "rect",
+                "shape": {"width": 80, "x": 1, "fill": "#f00"},
+                "transform": {"x": 2, "scaleX": 1.5},
+                "tracks": {
+                    "x": [{"time": 0, "value": 7}],
+                    "transform.x": [{"time": 0, "value": 0}, {"time": 1, "value": 100}],
+                    "fill": [{"time": 0, "value": "#f00"}, {"time": 1, "value": "#00f"}],
+                    "width": []
+                }
+            }]
+        }]
+    }"##;
+    let doc: animation::AnimationDocument = serde_json::from_str(source).unwrap();
+    let frame = animation::snapshot_at_time(&doc, 0.5);
+    assert_eq!((frame.width, frame.height), (400.0, 300.0));
+    assert_eq!(frame.background.as_deref(), Some("#111"));
+    let group = &frame.layers[0];
+    assert_eq!(group["kind"], "group");
+    assert_eq!(group["opacity"].as_f64(), Some(0.75));
+    let child = &group["children"][0];
+    assert_eq!(child["kind"], "rect");
+    assert_eq!(child["width"], 80);
+    assert_eq!(child["x"].as_f64(), Some(50.0));
+    assert_eq!(child["scaleX"].as_f64(), Some(1.5));
+    assert_eq!(child["fill"], "#800080");
+    assert!(child.get("id").is_none());
+    assert_eq!(doc.layers[0].children.as_ref().unwrap()[0].shape["x"], 1);
 }
 
 #[test]

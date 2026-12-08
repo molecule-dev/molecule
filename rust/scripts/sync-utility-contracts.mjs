@@ -22,6 +22,7 @@ const [
   { rankScore },
   { initialSm2State, reviewSm2 },
   { gradeAnswer },
+  { valueAtTime },
   { expandOccurrences, nextOccurrence },
   { fingerprintError },
   { groupErrors },
@@ -36,6 +37,7 @@ const [
     'rank-score/src/dispatch.ts',
     'spaced-repetition/src/sm2.ts',
     'quiz-grading/src/engine.ts',
+    'animation-renderer/src/interpolate.ts',
     'recurring-schedule/src/engine.ts',
     'stack-fingerprint/src/fingerprintError.ts',
     'stack-fingerprint/src/groupErrors.ts',
@@ -105,6 +107,32 @@ const review = [
     expected: reviewSm2(state, grade, { now: new Date(now) }),
   })),
 )
+
+const animation = [
+  [],
+  [{ time: 1, value: 'blue' }],
+  ...['linear', 'step', 'ease-in', 'ease-out', 'ease-in-out'].map((easing) => [
+    { time: 0, value: 0, easing },
+    { time: 1, value: 8 },
+  ]),
+  [
+    { time: 0, value: '#f00' },
+    { time: 1, value: '#0000ff00' },
+  ],
+  [
+    { time: 0, value: 'red' },
+    { time: 1, value: 'blue' },
+  ],
+  [
+    { time: 0, value: 2 },
+    { time: 1, value: 'auto' },
+    { time: 1, value: 4 },
+    { time: 2, value: 8 },
+  ],
+].map((track) => ({
+  track,
+  samples: [-1, 0, 0.25, 0.5, 0.75, 1, 1.5, 2].map((t) => [t, valueAtTime(track, t) ?? null]),
+}))
 
 const quiz = [
   [
@@ -349,7 +377,7 @@ const breach = ['rust-contract', 'rust-café🔐', 'rust-\u0000fixture'].map((in
 
 const generated =
   JSON.stringify(
-    { slug, rank, review, quiz, recurrence, stack, groups, validation, breach },
+    { slug, rank, review, quiz, recurrence, stack, groups, validation, breach, animation },
     null,
     2,
   ) + '\n'

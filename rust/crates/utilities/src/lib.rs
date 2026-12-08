@@ -1,5 +1,6 @@
 //! Portable utility contracts for application code.
 
+pub mod animation;
 pub mod breach_check;
 pub mod leaderboard;
 pub mod quiz;
