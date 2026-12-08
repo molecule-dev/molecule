@@ -11600,6 +11600,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-c4552dd5.json",
+          "case": "Checksum-verified hosted Chromium at backend cd765c4a and mlcl draft head c4552dd5 passed all nine browser and CLI checks and six scaffold tests with zero page errors and unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-83aeee99.json",
           "case": "Checksum-verified hosted Chromium at backend a28fabbc and mlcl draft head 83aeee99 passed all nine browser and CLI checks and six scaffold tests with zero page errors and unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -12270,6 +12275,16 @@
         {
           "path": "python/evidence/hosted-python-deployment-1ce9e2b2.json",
           "case": "Checksum-verified hosted Docker BuildKit and non-root FastAPI health path at Molecule draft head 1ce9e2b2.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-cd765c4a.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle at Molecule draft head cd765c4a.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-python-deployment-cd765c4a.json",
+          "case": "Checksum-verified hosted Docker BuildKit image and non-root FastAPI health path at Molecule draft head cd765c4a.",
           "mode": "local-live"
         },
         {
