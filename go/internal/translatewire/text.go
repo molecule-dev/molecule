@@ -37,7 +37,7 @@ type Masked struct {
 
 // NewMasker validates a bounded protection list and the vendor's markup convention.
 func NewMasker(request translation.Request, vendor string) (Masker, error) {
-	if len(request.Protect) > 256 || request.TagHandling != "" && request.TagHandling != "xml" && request.TagHandling != "html" {
+	if request.TagHandling != "" && request.TagHandling != "xml" && request.TagHandling != "html" {
 		return Masker{}, errors.New("translation: invalid protected substrings or markup mode")
 	}
 	masker := Masker{open: "<x>", close: "</x>", envelope: regexp.MustCompile(`<x>(\s*)(\d+)(\s*)</x>`), callerMarkup: request.TagHandling != ""}
@@ -53,27 +53,38 @@ func NewMasker(request translation.Request, vendor string) (Masker, error) {
 		masker.open, masker.close, masker.plain, masker.strictPlain = "⟦", "⟧", true, true
 		masker.envelope = regexp.MustCompile(`⟦()(\d+)()⟧`)
 	}
-	var patterns []string
-	for _, token := range request.Protect {
+	var extras []string
+	if masker.strictPlain {
+		extras = []string{`⟦\d+⟧`}
+	}
+	var err error
+	masker.protect, err = protectPattern(request.Protect, extras)
+	return masker, err
+}
+
+func protectPattern(tokens, extra []string) (*regexp.Regexp, error) {
+	if len(tokens) > 256 {
+		return nil, errors.New("translation: too many protected substrings")
+	}
+	patterns := make([]string, 0, len(tokens)+len(extra))
+	for _, token := range tokens {
 		if len(token) > 4096 || !utf8.ValidString(token) {
-			return Masker{}, errors.New("translation: protected substring exceeds size or encoding limits")
+			return nil, errors.New("translation: protected substring exceeds size or encoding limits")
 		}
 		if token != "" {
 			patterns = append(patterns, regexp.QuoteMeta(token))
 		}
 	}
 	slices.SortStableFunc(patterns, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
-	if masker.strictPlain {
-		patterns = append(patterns, `⟦\d+⟧`)
+	patterns = append(patterns, extra...)
+	if len(patterns) == 0 {
+		return nil, nil
 	}
-	if len(patterns) > 0 {
-		var err error
-		masker.protect, err = regexp.Compile(strings.Join(patterns, "|"))
-		if err != nil {
-			return Masker{}, errors.New("translation: protected substring matcher exceeds supported limits")
-		}
+	pattern, err := regexp.Compile(strings.Join(patterns, "|"))
+	if err != nil {
+		return nil, errors.New("translation: protected substring matcher exceeds supported limits")
 	}
-	return masker, nil
+	return pattern, nil
 }
 
 func (m Masker) HasProtectedValues() bool { return m.protect != nil }

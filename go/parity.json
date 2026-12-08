@@ -2127,9 +2127,19 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/madlad/madlad_test.go",
+          "case": "TestMADLADSidecarProtocolAndFallback"
+        }
+      ],
+      "implementation": [
+        "go/bonds/translation/madlad/madlad.go",
+        "go/bonds/translation/madlad/protect.go",
+        "go/internal/translatewire/split.go"
+      ]
     },
     "@molecule/api-ai-translation-molecule": {
       "group": "bonds",

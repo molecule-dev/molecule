@@ -9543,5 +9543,20 @@
         "case": "TestHostedTranslationContractAndRefusals"
       }
     ]
+  },
+  "@molecule/api-ai-translation-madlad": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/madlad/madlad.go",
+      "go/bonds/translation/madlad/protect.go",
+      "go/internal/translatewire/split.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/madlad/madlad_test.go",
+        "case": "TestMADLADSidecarProtocolAndFallback"
+      }
+    ]
   }
 }
