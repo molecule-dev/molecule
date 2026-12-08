@@ -32,10 +32,15 @@ type Rule struct {
 }
 
 // Window has an inclusive start and exclusive end.
-type Window struct{ Start, End time.Time }
+type Window struct {
+	Start time.Time `json:"start"`
+	End   time.Time `json:"end"`
+}
 
 // Options caps returned occurrences. A nil limit selects the default.
-type Options struct{ MaxOccurrences *int }
+type Options struct {
+	MaxOccurrences *int `json:"maxOccurrences,omitempty"`
+}
 
 // Validate checks a rule before beginning iteration.
 func Validate(rule Rule) error {

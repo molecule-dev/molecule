@@ -15,15 +15,7 @@ var scheduleFixtures []byte
 
 func TestRecurrenceMatchesTypeScript(t *testing.T) {
 	var fixtures []struct {
-		Rule struct {
-			Frequency       recurringschedule.Frequency
-			StartDate       time.Time
-			Until           *time.Time
-			Interval, Count int
-			ByDay           []string
-			ByMonthDay      []int
-			ByMonth         []time.Month
-		}
+		Rule         recurringschedule.Rule
 		Window       recurringschedule.Window
 		Max          *int
 		Expected     []time.Time
@@ -33,18 +25,14 @@ func TestRecurrenceMatchesTypeScript(t *testing.T) {
 	if err := json.Unmarshal(scheduleFixtures, &fixtures); err != nil || len(fixtures) == 0 {
 		t.Fatal("could not load the TypeScript recurring schedule contract")
 	}
-	week := map[string]time.Weekday{"SU": time.Sunday, "MO": time.Monday, "TU": time.Tuesday,
-		"WE": time.Wednesday, "TH": time.Thursday, "FR": time.Friday, "SA": time.Saturday}
 	for index, fixture := range fixtures {
-		input := fixture.Rule
-		rule := recurringschedule.Rule{Frequency: input.Frequency, Start: input.StartDate, Until: input.Until,
-			Interval: input.Interval, Count: input.Count, MonthDays: input.ByMonthDay, Months: input.ByMonth}
-		for _, code := range input.ByDay {
-			day, ok := week[code]
-			if !ok {
-				t.Fatal("invalid weekday fixture")
-			}
-			rule.Days = append(rule.Days, day)
+		wire, err := json.Marshal(fixture.Rule)
+		if err != nil {
+			t.Fatalf("could not round-trip TypeScript fixture %d: %v", index, err)
+		}
+		var rule recurringschedule.Rule
+		if err = json.Unmarshal(wire, &rule); err != nil {
+			t.Fatalf("could not decode normalized fixture %d: %v", index, err)
 		}
 		options := recurringschedule.Options{MaxOccurrences: fixture.Max}
 		value, err := recurringschedule.ExpandWithOptions(rule, fixture.Window, options)
@@ -60,6 +48,31 @@ func TestRecurrenceMatchesTypeScript(t *testing.T) {
 		if err != nil || found || fixture.DisabledNext != nil {
 			t.Errorf("case %d did not honor the zero next-occurrence cap (%v)", index, err)
 		}
+	}
+}
+
+func TestRecurrenceRuleWireValidation(t *testing.T) {
+	const input = `{"frequency":"WEEKLY","startDate":"2026-02-05T13:20:00+02:00","until":"2026-03-05","interval":2,"count":5,"byDay":["TH","FR"],"byMonthDay":[-1],"byMonth":[2,3]}`
+	const canonical = `{"frequency":"WEEKLY","startDate":"2026-02-05T11:20:00.000Z","until":"2026-03-05T00:00:00.000Z","interval":2,"count":5,"byDay":["TH","FR"],"byMonthDay":[-1],"byMonth":[2,3]}`
+	var rule recurringschedule.Rule
+	if err := json.Unmarshal([]byte(input), &rule); err != nil {
+		t.Fatal(err)
+	}
+	for _, invalid := range []string{
+		`{"frequency":"HOURLY","startDate":"2026-02-05"}`,
+		`{"frequency":"WEEKLY","startDate":"2026-02-05","until":"yesterday"}`,
+		`{"frequency":"WEEKLY","startDate":"2026-02-05","interval":0}`,
+		`{"frequency":"WEEKLY","startDate":"2026-02-05","count":0}`,
+		`{"frequency":"WEEKLY","startDate":"2026-02-05","byDay":["MO","no"]}`,
+		`{"frequency":"WEEKLY","startDate":"2026-02-05","byDay":["MO","MO"]}`,
+	} {
+		if err := json.Unmarshal([]byte(invalid), &rule); err == nil {
+			t.Error("unsafe or malformed rule was accepted")
+		}
+	}
+	data, err := json.Marshal(rule)
+	if err != nil || string(data) != canonical {
+		t.Fatalf("the normalized wire rule must survive failed replacements: %s (%v)", data, err)
 	}
 }
 

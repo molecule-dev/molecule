@@ -8480,9 +8480,10 @@
     ]
   },
   "@molecule/api-recurring-schedule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/utilities/recurringschedule/recurrence.go"
+      "go/utilities/recurringschedule/recurrence.go",
+      "go/utilities/recurringschedule/wire.go"
     ],
     "checks": [
       {
@@ -8494,6 +8495,11 @@
         "mode": "contract",
         "path": "go/utilities/recurringschedule/recurrence_test.go",
         "case": "TestRecurrenceMatchesTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/recurringschedule/recurrence_test.go",
+        "case": "TestRecurrenceRuleWireValidation"
       }
     ]
   },
