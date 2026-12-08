@@ -46,8 +46,11 @@ export const fetchClient: HttpClient = {
     const fetchOptions: RequestInit = {
       method,
       headers: requestHeaders,
-      ...(options.redirect && { redirect: options.redirect }),
       signal: options.signal,
+    }
+    const redirect = options.redirect
+    if (redirect === 'follow' || redirect === 'manual' || redirect === 'error') {
+      fetchOptions.redirect = redirect
     }
 
     if (body !== undefined) {
