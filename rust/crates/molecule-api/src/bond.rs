@@ -231,17 +231,39 @@ impl Registry {
         name: impl Into<String>,
         provider: Arc<T>,
     ) -> Result<Option<Arc<T>>, AlreadyBonded> {
-        let name = name.into();
+        self.register_named_inner(category, name.into(), provider, false)
+    }
+
+    /// Register a named provider and use it as the default if none is set.
+    pub fn register_named_and_default<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        name: impl Into<String>,
+        provider: Arc<T>,
+    ) -> Result<Option<Arc<T>>, AlreadyBonded> {
+        self.register_named_inner(category, name.into(), provider, true)
+    }
+
+    fn register_named_inner<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+        name: String,
+        provider: Arc<T>,
+        set_default: bool,
+    ) -> Result<Option<Arc<T>>, AlreadyBonded> {
         let mut state = self.state.write().expect("bond registry lock poisoned");
         let strict = state.config.strict;
-        let named = &mut state.providers.entry(category.key()).or_default().named;
-        if strict && named.contains_key(&name) {
+        let providers = state.providers.entry(category.key()).or_default();
+        if strict && providers.named.contains_key(&name) {
             return Err(AlreadyBonded {
                 category: category.name,
                 name: Some(name),
             });
         }
-        let previous = named.insert(name, Box::new(provider));
+        if set_default && providers.singleton.is_none() {
+            providers.singleton = Some(Box::new(Arc::clone(&provider)));
+        }
+        let previous = providers.named.insert(name, Box::new(provider));
         drop(state);
         Ok(previous.and_then(owned_provider))
     }

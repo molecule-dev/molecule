@@ -536,6 +536,16 @@
   "@molecule/api-ai-decisions": {
     "checks": [
       {
+        "case": "decisions_core_resolves_default_and_named_providers_and_localizes_missing_configuration",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_decisions_core_contract.rs"
+      },
+      {
+        "case": "decisions_core_preserves_public_question_and_answer_shapes",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_decisions_core_contract.rs"
+      },
+      {
         "case": "jev_systemone_retries_and_preserves_typed_answer_shapes",
         "mode": "contract",
         "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
@@ -549,7 +559,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/ai_decisions.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-decisions-intern-decision": {
     "checks": [

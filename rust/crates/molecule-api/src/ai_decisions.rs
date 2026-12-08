@@ -9,11 +9,83 @@ use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
 use crate::{
-    bond::{Category, Registry},
+    bond::{AlreadyBonded, Category, Registry},
     http::HttpError,
+    i18n::{TranslateOptions, translate},
 };
 
 pub const AI_DECISIONS: Category<dyn DecisionsProvider> = Category::new("ai-decisions");
+
+/// Access to the default and named decision providers in one application.
+pub struct DecisionsClient<'a>(&'a Registry);
+
+impl<'a> DecisionsClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(AI_DECISIONS);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn DecisionsProvider>) -> Result<(), AlreadyBonded> {
+        self.0.register(AI_DECISIONS, provider).map(|_| ())
+    }
+
+    pub fn set_named_provider(
+        &self,
+        name: &str,
+        provider: Arc<dyn DecisionsProvider>,
+    ) -> Result<(), AlreadyBonded> {
+        self.0
+            .register_named_and_default(AI_DECISIONS, name, provider)
+            .map(|_| ())
+    }
+
+    pub fn provider(&self) -> Option<Arc<dyn DecisionsProvider>> {
+        get(self.0)
+    }
+
+    pub fn provider_by_name(&self, name: &str) -> Option<Arc<dyn DecisionsProvider>> {
+        self.0.get_named(AI_DECISIONS, name)
+    }
+
+    /// Named providers in registration order.
+    pub fn named_providers(&self) -> IndexMap<String, Arc<dyn DecisionsProvider>> {
+        self.0.named_in_order(AI_DECISIONS).into_iter().collect()
+    }
+
+    pub fn has_provider(&self, name: Option<&str>) -> bool {
+        match name.filter(|name| !name.is_empty()) {
+            Some(name) => self.0.is_named_bonded(AI_DECISIONS, name),
+            None => self.provider().is_some(),
+        }
+    }
+
+    pub fn require_provider(&self) -> Result<Arc<dyn DecisionsProvider>, MissingDecisionsProvider> {
+        self.provider().ok_or_else(|| {
+            MissingDecisionsProvider(translate(
+                self.0,
+                "ai-decisions.error.noProvider",
+                None,
+                TranslateOptions {
+                    default_value: Some(
+                        "AI decisions provider not configured. Bond an ai-decisions provider (Laya, Jev or the LLM bond) first.",
+                    ),
+                    ..TranslateOptions::default()
+                },
+            ))
+        })
+    }
+}
+
+#[derive(Debug)]
+pub struct MissingDecisionsProvider(String);
+
+impl fmt::Display for MissingDecisionsProvider {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for MissingDecisionsProvider {}
 
 #[derive(Clone, Debug, Deserialize, Serialize)]
 #[serde(untagged)]
@@ -25,7 +97,9 @@ pub enum State {
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
 pub struct YesNoCriteria {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub yes: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub no: Option<String>,
 }
 
