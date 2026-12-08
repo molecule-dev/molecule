@@ -8121,9 +8121,24 @@
       "source": "packages/api/utilities/openapi",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/openapi/openapi_test.go",
+          "case": "TestOpenAPIRouteSchemaAndRequestValidation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/openapi/openapi_test.go",
+          "case": "TestOpenAPIDocumentHTTPMethods"
+        }
+      ],
+      "implementation": [
+        "go/utilities/openapi/document.go",
+        "go/utilities/openapi/handler.go",
+        "go/utilities/openapi/validate.go"
+      ]
     },
     "@molecule/api-paracrine": {
       "group": "core",

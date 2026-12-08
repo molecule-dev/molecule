@@ -9101,5 +9101,25 @@
         "case": "TestRAGQARetrievesCitesAndDeletesChunks"
       }
     ]
+  },
+  "@molecule/api-openapi": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/openapi/document.go",
+      "go/utilities/openapi/handler.go",
+      "go/utilities/openapi/validate.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/openapi/openapi_test.go",
+        "case": "TestOpenAPIRouteSchemaAndRequestValidation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/openapi/openapi_test.go",
+        "case": "TestOpenAPIDocumentHTTPMethods"
+      }
+    ]
   }
 }
