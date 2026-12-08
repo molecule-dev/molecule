@@ -80,6 +80,10 @@ func normalizeHonoOrigin(raw string) string {
 
 // NewHonoCORS emits the same preflight headers as the Hono middleware adapter.
 func NewHonoCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
+	return newNodeCORS(options)
+}
+
+func newNodeCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
 	if options.Disabled {
 		return func(next http.Handler) http.Handler { return next }, nil
 	}
@@ -154,7 +158,7 @@ func NewHonoCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
 				var err error
 				dynamic, err = options.AllowOrigin(r, origin)
 				if err != nil {
-					writeHonoMiddlewareError(w, r)
+					writeMiddlewareInternalError(w, r)
 					return
 				}
 				if !dynamic && options.Origins == nil && options.OriginPatterns == nil && !wildcard {

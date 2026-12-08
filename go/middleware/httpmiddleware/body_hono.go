@@ -65,7 +65,7 @@ func honoBodyParser(options HonoJSONBodyOptions, parseForms bool) (func(http.Han
 			media, _, _ := strings.Cut(r.Header.Get("Content-Type"), ";")
 			media = strings.ToLower(strings.TrimSpace(media))
 			form := parseForms && media == "application/x-www-form-urlencoded"
-			if !form && !acceptsHonoMedia(types, media) {
+			if !form && !matchesMediaType(types, media) {
 				next.ServeHTTP(w, withBody(r, Body{Value: map[string]any{}}))
 				return
 			}
@@ -101,7 +101,7 @@ func honoBodyParser(options HonoJSONBodyOptions, parseForms bool) (func(http.Han
 	}, nil
 }
 
-func acceptsHonoMedia(types []string, actual string) bool {
+func matchesMediaType(types []string, actual string) bool {
 	actualTop, actualSub, split := strings.Cut(actual, "/")
 	for _, offered := range types {
 		offered = strings.ToLower(offered)
@@ -122,10 +122,10 @@ func honoBodyError(w http.ResponseWriter, r *http.Request, form bool, err error)
 		bodyError(w, r, err)
 		return
 	}
-	writeHonoMiddlewareError(w, r)
+	writeMiddlewareInternalError(w, r)
 }
 
-func writeHonoMiddlewareError(w http.ResponseWriter, r *http.Request) {
+func writeMiddlewareInternalError(w http.ResponseWriter, r *http.Request) {
 	if r.Context().Err() == nil {
 		w.Header().Del("Set-Cookie")
 		w.Header().Del("Content-Length")

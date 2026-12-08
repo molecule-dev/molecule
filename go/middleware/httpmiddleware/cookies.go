@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
+	"unicode/utf8"
 )
 
 const CookieParserCategory = "middleware:cookie-parser"
@@ -29,6 +30,11 @@ type CookieValues struct {
 }
 
 type cookieContextKey struct{}
+type expressCookieKeyContext struct{}
+type expressSigningKey struct{ value string }
+
+func (expressSigningKey) String() string     { return "Express cookie signing key" }
+func (k expressSigningKey) GoString() string { return k.String() }
 
 func IncomingCookies(r *http.Request) CookieValues {
 	if value, ok := r.Context().Value(cookieContextKey{}).(CookieValues); ok {
@@ -78,6 +84,9 @@ func jsonCookie(value string) any {
 
 func NewCookieParser(options CookieOptions) (func(http.Handler) http.Handler, error) {
 	secrets := slices.Clone(options.Secrets)
+	if options.Secrets != nil && len(secrets) == 0 {
+		return nil, errors.New("cookie parser: configured secrets cannot be empty")
+	}
 	for _, secret := range secrets {
 		if strings.TrimSpace(secret) == "" {
 			return nil, errors.New("cookie parser: configured secrets cannot be empty")
@@ -89,34 +98,65 @@ func NewCookieParser(options CookieOptions) (func(http.Handler) http.Handler, er
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if _, exists := r.Context().Value(cookieContextKey{}).(CookieValues); exists {
+				next.ServeHTTP(w, r)
+				return
+			}
 			result := CookieValues{Unsigned: map[string]any{}, Signed: map[string]any{}, Rejected: map[string]bool{}}
 			seen := make(map[string]bool)
-			for _, cookie := range r.Cookies() {
-				if seen[cookie.Name] {
-					delete(result.Unsigned, cookie.Name)
-					delete(result.Signed, cookie.Name)
-					result.Rejected[cookie.Name] = true
+			for name, raw := range cookiePairs(r.Header.Values("Cookie")) {
+				if seen[name] {
+					delete(result.Unsigned, name)
+					delete(result.Signed, name)
+					result.Rejected[name] = true
 					continue
 				}
-				seen[cookie.Name] = true
-				value, err := decode(cookie.Value)
-				if err != nil {
-					value = cookie.Value
+				seen[name] = true
+				if len(raw) >= 2 && raw[0] == '"' && raw[len(raw)-1] == '"' {
+					raw = raw[1 : len(raw)-1]
+				}
+				value, err := decode(raw)
+				if err != nil || !utf8.ValidString(value) {
+					value = raw
 				}
 				if len(secrets) > 0 && strings.HasPrefix(value, "s:") {
-					data, valid := unsignedCookie(value, secrets)
-					if valid {
-						result.Signed[cookie.Name] = jsonCookie(data)
+					if data, valid := unsignedCookie(value, secrets); valid {
+						result.Signed[name] = truthyJSONCookie(data)
 					} else {
-						result.Rejected[cookie.Name] = true
+						result.Signed[name] = false
+						result.Rejected[name] = true
 					}
 				} else {
-					result.Unsigned[cookie.Name] = jsonCookie(value)
+					result.Unsigned[name] = truthyJSONCookie(value)
 				}
 			}
-			next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), cookieContextKey{}, result)))
+			ctx := context.WithValue(r.Context(), cookieContextKey{}, result)
+			if len(secrets) > 0 {
+				ctx = context.WithValue(ctx, expressCookieKeyContext{}, expressSigningKey{value: secrets[0]})
+			}
+			next.ServeHTTP(w, r.WithContext(ctx))
 		})
 	}, nil
+}
+
+func cookiePairs(headers []string) func(func(string, string) bool) {
+	return func(yield func(string, string) bool) {
+		for _, line := range headers {
+			for pair := range strings.SplitSeq(line, ";") {
+				name, raw, exists := strings.Cut(pair, "=")
+				name = strings.Trim(name, " \t")
+				if exists && name != "" && !yield(name, strings.Trim(raw, " \t")) {
+					return
+				}
+			}
+		}
+	}
+}
+
+// SignExpressCookie signs a response value with the active application cookie secret.
+func SignExpressCookie(r *http.Request, value string) (string, error) {
+	key, _ := r.Context().Value(expressCookieKeyContext{}).(expressSigningKey)
+	return SignCookie(value, key.value)
 }
 
 func CookieParser(next http.Handler) http.Handler {

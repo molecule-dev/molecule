@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"maps"
+	"net/http"
 	"strings"
 	"time"
 
@@ -74,15 +75,18 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 	if err != nil {
 		return nil, err
 	}
-	origins := options.Origins
-	if origins == nil {
+	corsOptions := httpmiddleware.HonoCORSDefaults(options.Env)
+	if options.Origins != nil {
+		corsOptions.Origins = options.Origins
+		corsOptions.OriginPatterns = nil
+	} else {
 		for _, raw := range strings.Split(options.Env["CORS_ORIGINS"], ",") {
 			if raw = strings.TrimSpace(raw); raw != "" {
-				origins = append(origins, raw)
+				corsOptions.Origins = append(corsOptions.Origins, raw)
 			}
 		}
 	}
-	cors, err := httpmiddleware.NewCORS(httpmiddleware.CORSOptions{Origins: origins, Credentials: true})
+	cors, err := httpmiddleware.NewExpressCORS(corsOptions)
 	if err != nil {
 		return nil, err
 	}
@@ -130,12 +134,12 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 		bond.Register[password.Provider](registry, password.Category, hasher),
 		bond.Register[twofactor.Provider](registry, twofactor.Category, totp.Provider{}),
 		bond.Register[httpclient.Client](registry, httpclient.Category, transport),
-		bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.BodyParser),
-		bond.Register(registry, httpmiddleware.JSONParserCategory, httpmiddleware.NewJSONBodyParser),
+		bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.ExpressBodyParser),
+		bond.Register(registry, httpmiddleware.JSONParserCategory, standardJSON),
 		bond.Register(registry, httpmiddleware.CookieParserCategory, cookies),
 		bond.Register(registry, httpmiddleware.CookieFactoryCategory, httpmiddleware.NewCookieParser),
 		bond.Register(registry, httpmiddleware.CORSCategory, cors),
-		bond.Register(registry, httpmiddleware.CORSFactoryCategory, httpmiddleware.NewCORS),
+		bond.Register(registry, httpmiddleware.CORSFactoryCategory, httpmiddleware.NewExpressCORS),
 		bond.Register(registry, ratelimit.Category, limits),
 	); err != nil {
 		return nil, err
@@ -151,6 +155,10 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 		}
 	}
 	return registry, nil
+}
+
+func standardJSON(options httpmiddleware.JSONBodyOptions) (func(http.Handler) http.Handler, error) {
+	return httpmiddleware.NewExpressJSONParser(httpmiddleware.ExpressJSONOptions{MaxBytes: options.MaxBytes, Strict: options.Strict, Types: options.Types})
 }
 
 func registerDatabase(registry *bond.Registry, pool database.Pool, store database.DataStore) error {

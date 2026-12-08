@@ -17,6 +17,9 @@ import (
 type HonoCookieKey struct{ value string }
 type honoCookieKeyContext struct{}
 
+func (HonoCookieKey) String() string       { return "Hono cookie signing key" }
+func (key HonoCookieKey) GoString() string { return key.String() }
+
 func ImportHonoCookieKey(secret string) (HonoCookieKey, error) {
 	if secret == "" {
 		return HonoCookieKey{}, errors.New("cookie signing secrets must be nonempty")
@@ -51,33 +54,28 @@ func NewHonoCookieParser(options CookieOptions) (func(http.Handler) http.Handler
 			}
 			result := CookieValues{Unsigned: map[string]any{}, Signed: map[string]any{}, Rejected: map[string]bool{}}
 			seen := map[string]bool{}
-			for _, line := range r.Header.Values("Cookie") {
-				for pair := range strings.SplitSeq(line, ";") {
-					name, raw, ok := strings.Cut(pair, "=")
-					name = strings.Trim(name, " \t")
-					if !ok || seen[name] {
-						continue
-					}
-					seen[name] = true
-					raw = strings.Trim(raw, " \t")
-					value, err := decode(raw)
-					if err != nil && options.Decode != nil {
-						writeHonoMiddlewareError(w, r)
-						return
-					}
-					if err != nil || !utf8.ValidString(value) {
-						value = raw
-					}
-					if len(secrets) > 0 && strings.HasPrefix(value, "s:") {
-						if unsigned, valid := unsignedCookie(value, secrets); valid {
-							result.Signed[name] = honoJSONCookie(unsigned)
-						} else {
-							result.Signed[name] = false
-							result.Rejected[name] = true
-						}
+			for name, raw := range cookiePairs(r.Header.Values("Cookie")) {
+				if seen[name] {
+					continue
+				}
+				seen[name] = true
+				value, err := decode(raw)
+				if err != nil && options.Decode != nil {
+					writeMiddlewareInternalError(w, r)
+					return
+				}
+				if err != nil || !utf8.ValidString(value) {
+					value = raw
+				}
+				if len(secrets) > 0 && strings.HasPrefix(value, "s:") {
+					if unsigned, valid := unsignedCookie(value, secrets); valid {
+						result.Signed[name] = truthyJSONCookie(unsigned)
 					} else {
-						result.Unsigned[name] = honoJSONCookie(value)
+						result.Signed[name] = false
+						result.Rejected[name] = true
 					}
+				} else {
+					result.Unsigned[name] = truthyJSONCookie(value)
 				}
 			}
 			ctx := context.WithValue(r.Context(), cookieContextKey{}, result)
@@ -94,7 +92,7 @@ func HonoCookieParser(next http.Handler) http.Handler {
 	return parser(next)
 }
 
-func honoJSONCookie(value string) any {
+func truthyJSONCookie(value string) any {
 	parsed := jsonCookie(value)
 	switch typed := parsed.(type) {
 	case nil:

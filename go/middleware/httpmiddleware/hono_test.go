@@ -234,6 +234,15 @@ func TestHonoCookieCustomDecodeContract(t *testing.T) {
 }
 
 func TestHonoCORSFactoryNodeWire(t *testing.T) {
+	testNodeCORSFactory(t, httpmiddleware.NewHonoCORS)
+}
+
+func TestExpressCORSFactoryNodeWire(t *testing.T) {
+	testNodeCORSFactory(t, httpmiddleware.NewExpressCORS)
+}
+
+func testNodeCORSFactory(t *testing.T, build func(httpmiddleware.CORSOptions) (func(http.Handler) http.Handler, error)) {
+	t.Helper()
 	const appOrigin = "https://go-app.example.invalid"
 	const otherOrigin = "https://go-other.example.invalid"
 	pass := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -259,7 +268,7 @@ func TestHonoCORSFactoryNodeWire(t *testing.T) {
 		}, 500},
 	} {
 		t.Run(item.name, func(t *testing.T) {
-			factory, err := httpmiddleware.NewHonoCORS(item.options)
+			factory, err := build(item.options)
 			if err != nil {
 				t.Fatal(err)
 			}

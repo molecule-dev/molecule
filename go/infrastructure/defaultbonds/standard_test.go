@@ -119,9 +119,30 @@ func TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware(t *testing.T) {
 		Session string          `json:"session"`
 	}
 	if response.StatusCode != 200 || response.Header.Get("Access-Control-Allow-Origin") != origin ||
+		response.Header.Get("Access-Control-Expose-Headers") != "authorization, set-authorization" ||
 		response.Header.Get("Strict-Transport-Security") == "" || json.NewDecoder(response.Body).Decode(&out) != nil ||
 		!out.Body["goFixture"] || out.Session != "go-session-token" {
 		t.Fatal("the live native route did not receive the Express-compatible middleware results")
+	}
+	for _, entry := range []struct{ origin, allowed string }{
+		{origin, origin}, {"capacitor://localhost", "capacitor://localhost"}, {"http://localhost:4173", ""}, {"https://go-untrusted.example", ""},
+	} {
+		preflight, err := http.NewRequestWithContext(ctx, http.MethodOptions, server.URL+"/api/go-test", nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		preflight.Header.Set("Origin", entry.origin)
+		preflight.Header.Set("Access-Control-Request-Method", http.MethodPost)
+		preflight.Header.Set("Access-Control-Request-Headers", "Content-Type")
+		result, err := server.Client().Do(preflight)
+		if err != nil {
+			t.Fatal("the live native server did not respond to preflight")
+		}
+		result.Body.Close()
+		if result.StatusCode != http.StatusNoContent || result.Header.Get("Access-Control-Allow-Origin") != entry.allowed ||
+			result.Header.Get("Access-Control-Allow-Headers") != "Content-Type" {
+			t.Fatal("the live server did not honor the production origin policy")
+		}
 	}
 }
 

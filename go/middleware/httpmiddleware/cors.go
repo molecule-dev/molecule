@@ -33,6 +33,11 @@ type CORSOptions struct {
 	OptionsSuccessStatus  int
 }
 
+// NewExpressCORS uses the Node cors wire policy shared by Express and Hono.
+func NewExpressCORS(options CORSOptions) (func(http.Handler) http.Handler, error) {
+	return newNodeCORS(options)
+}
+
 func originValue(raw string) (*url.URL, bool) {
 	u, err := url.Parse(raw)
 	if err != nil || u.Scheme == "" || u.Hostname() == "" || u.User != nil || u.Path != "" || raw != u.Scheme+"://"+u.Host {
