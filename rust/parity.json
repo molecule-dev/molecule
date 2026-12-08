@@ -5007,6 +5007,13 @@
           "mode": "vendor-live",
           "path": "rust/crates/email/tests/http_email_contract.rs",
           "receipt": "rust/evidence/sendgrid-scope-live.json"
+        },
+        {
+          "case": "sendgrid_live_account_confirms_sender_catalogs_and_sandbox_refusal",
+          "mode": "vendor-live",
+          "path": "rust/crates/email/tests/http_email_contract.rs",
+          "scope": "Confirmed the configured key's mail.send scope and two successful sender-catalog reads. Both catalogs were empty. A separate provider-sandbox submission with rust-prefixed example.test addresses was refused by the authenticated delivery endpoint and delivered no email.",
+          "receipt": "rust/evidence/sendgrid-sender-catalog-live.json"
         }
       ],
       "implementation": [
