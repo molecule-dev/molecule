@@ -9224,7 +9224,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/mediastreaming/hls/hls_test.go",
-        "case": "TestFFmpegHLSLive"
+        "case": "TestFFmpegHLSLive",
+        "receipt": "go/evidence/local-live-ffmpeg-2c491fd319.json"
       }
     ]
   },
@@ -9243,7 +9244,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/mediastreaming/hls/hls_test.go",
-        "case": "TestFFmpegHLSLive"
+        "case": "TestFFmpegHLSLive",
+        "receipt": "go/evidence/local-live-ffmpeg-2c491fd319.json"
       }
     ]
   }
