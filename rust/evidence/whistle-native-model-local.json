@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "6b75d2f2df9005948cafccbca622bb2308952c99",
+  "sourceTree": "f2819ae814b0eda6945f406cea40bebbe6a82133",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "packages": [
+    "@molecule/api-ai-speech-whistle"
+  ],
+  "checks": [
+    {
+      "case": "whistle_live_transcribes_synthetic_speech_with_word_timestamps",
+      "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+      "result": "passed"
+    },
+    {
+      "case": "stereo_pcm_mixes_channels_and_resamples_with_fractional_positions",
+      "path": "rust/crates/speech-whistle/src/wav.rs",
+      "result": "passed"
+    }
+  ],
+  "fixture": {
+    "engine": "Cactus Needle WebAssembly",
+    "engineRevision": "d6c7d6a2e9655505e0f8e23339356dd1705900eb",
+    "modelRevision": "88cb00eeb8928ddbcd410b491584f938ba030b07",
+    "syntheticSpeech": true,
+    "wordsTimestamped": true
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0
+  },
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-speech-whistle",
+    "--test",
+    "whistle_contract",
+    "--",
+    "--ignored"
+  ]
+}
