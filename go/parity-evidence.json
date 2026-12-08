@@ -2325,7 +2325,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/database/duckdb/duckdb_test.go",
-        "case": "TestLiveDuckDBPoolAndDataStore"
+        "case": "TestLiveDuckDBPoolAndDataStore",
+        "receipt": "go/evidence/local-live-duckdb-2-dcd4e0a8d2.json"
       }
     ]
   },
