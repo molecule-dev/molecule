@@ -896,7 +896,8 @@
       {
         "case": "moderation_writes_the_scoped_audit_contract_in_postgres",
         "mode": "local-live",
-        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs"
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
       }
     ],
     "implementation": [
@@ -10073,7 +10074,8 @@
       {
         "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
         "mode": "local-live",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
       }
     ],
     "implementation": [
@@ -10106,7 +10108,8 @@
       {
         "case": "archive_storage_minio_live_reads_back_restores_and_removes_versioned_archive",
         "mode": "local-live",
-        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs"
+        "path": "rust/crates/project-archive-storage/tests/archive_contract.rs",
+        "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
       }
     ],
     "implementation": [
