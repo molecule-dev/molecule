@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "3f2315f0bc6a539441d77b48fc8d099346e2276f",
+  "sourceTree": "a6e2f82ced97adbac8b1d363d24e01ad2ea076a9",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-project-archive-external-state-duckdb",
+    "--test",
+    "duckdb_state_contract",
+    "duckdb_archive_reopens_with_the_real_pinned_engine",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "DuckDB": {
+      "version": "2.0.0-r.1",
+      "cases": [
+        {
+          "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The pinned DuckDB Node bindings seeded and checkpointed an isolated real database before Rust archived it and restored a fresh file. DuckDB reopened the restored database and returned both original rows. A separate offline case verifies copying a WAL sibling.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

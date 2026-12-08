@@ -1,0 +1,42 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "3f2315f0bc6a539441d77b48fc8d099346e2276f",
+  "sourceTree": "a6e2f82ced97adbac8b1d363d24e01ad2ea076a9",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-video-render",
+    "--test",
+    "video_contract",
+    "video_ffmpeg_renders_local_fixture_and_preserves_completed_output",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "services": {
+    "FFmpeg": {
+      "version": "7.1.5-0+deb13u1",
+      "cases": [
+        {
+          "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output",
+          "path": "rust/crates/video-render/tests/video_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The installed FFmpeg binary generated a synthetic MP4 source, ran the Rust worker and decoded the result. The contract also verified that rendering preserves an already completed output and pre-cancelled work does not write a file.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
