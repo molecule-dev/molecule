@@ -16,8 +16,8 @@ use axum::{
 use indexmap::IndexMap;
 use molecule_api::{
     ai_decisions::{
-        self, AI_DECISIONS, Answer, DecisionError, DecisionsProvider, Image, Input, Question,
-        State, YesNoCriteria,
+        self, AI_DECISIONS, Answer, DecisionError, DecisionsClient, DecisionsProvider, Image,
+        Input, Question, State, YesNoCriteria,
     },
     bond::Registry,
     http::HttpError,
@@ -291,11 +291,21 @@ async fn decisions_reject_unsupported_inputs_and_cancel_during_retry() {
 async fn jev_live_classifies_one_synthetic_statement() {
     let api_key = std::env::var("TYPESAFE_API_KEY").expect("configured TypeSafe key");
     let provider = SystemOne::jev(Config::jev(api_key)).expect("Jev provider");
+    let registry = Registry::default();
+    let decisions = DecisionsClient::new(&registry);
+    decisions
+        .set_named_provider("jev", Arc::new(provider))
+        .expect("register typed decision provider");
+    registry
+        .validate_bonds()
+        .expect("the application has a default provider");
     let mut request = input();
     request.state =
         State::Text("rust-synthetic example: Please refund my duplicate payment.".to_owned());
     request.questions.retain(|id, _| id == "refund");
-    let result = provider
+    let result = decisions
+        .require_provider()
+        .expect("configured Jev decision provider")
         .decide(request)
         .await
         .expect("authenticated synthetic decision");
