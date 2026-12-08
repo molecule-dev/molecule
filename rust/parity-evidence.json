@@ -7198,6 +7198,14 @@
         "runtimeCommit": "d2df8a5af82b30bd3bcf90543f429de2d68b0487",
         "url": "https://github.com/molecule-dev/mlcl/blob/ad2b555ff1021a744e57517e113674e1a2ead486/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-oauth-verified-live.json"
+      },
+      {
+        "case": "Generated Vite and Axum pass six Chromium cases with SQLite and PostgreSQL against the Wiki and Share scaffold configuration",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
+        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
+        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-wiki-share-live.json"
       }
     ],
     "implementation": [
@@ -8769,6 +8777,14 @@
         "case": "postgres_share_policy_scopes_grants_links_and_effective_roles",
         "mode": "local-live",
         "path": "rust/crates/resource-share/tests/share_contract.rs"
+      },
+      {
+        "case": "Published-client preflight checks default role, policy denial, public unknown-link resolution and disabled writes across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
+        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
+        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-wiki-share-live.json"
       }
     ],
     "implementation": [
@@ -8795,6 +8811,14 @@
         "case": "postgres_wiki_enforces_space_access_and_acyclic_hierarchy",
         "mode": "local-live",
         "path": "rust/crates/wiki-page/tests/wiki_contract.rs"
+      },
+      {
+        "case": "Published-client preflight checks authentication and required, invalid, and missing wiki spaces across both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48026420573/job/147340109680",
+        "runtimeCommit": "c49178557973409fbcd299eadf2b10e3ec107f80",
+        "url": "https://github.com/molecule-dev/mlcl/blob/249ff310d99c56a9490d90906eefeff77b17fdcb/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-wiki-share-live.json"
       }
     ],
     "implementation": [
