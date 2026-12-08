@@ -4,6 +4,7 @@ package axiomwire
 import (
 	"errors"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -18,12 +19,33 @@ type Config struct {
 	Region, Version               string
 	Stamp                         analytics.Properties
 	BeforeSend                    func(analytics.Properties) analytics.Properties
+	Warn                          func(message string, detail map[string]any)
 	Timeout, FlushInterval        time.Duration
 	RetryDelay                    time.Duration
 	MaxBatchEvents, MaxBatchBytes int
 	MaxQueueEvents, MaxQueueBytes int
 	MaxRetries                    *int
 	Client                        httpclient.Client
+}
+
+const DefaultAPIURL = "https://api.axiom.co"
+
+var pathEscape = strings.NewReplacer("+", "%20", "%21", "!", "%27", "'", "%28", "(", "%29", ")", "%2A", "*")
+
+func ingestTarget(dataset, base, edge string) (string, string) {
+	if base == "" {
+		base = DefaultAPIURL
+	}
+	dataset = pathEscape.Replace(url.QueryEscape(dataset))
+	if edge = strings.TrimRight(strings.TrimSpace(edge), "/"); edge != "" {
+		return edge, "/v1/ingest/" + dataset
+	}
+	return strings.TrimRight(strings.TrimSpace(base), "/"), "/v1/datasets/" + dataset + "/ingest"
+}
+
+func IngestURL(dataset, edge string) string {
+	base, path := ingestTarget(dataset, "", edge)
+	return base + path
 }
 
 // New creates a bounded NDJSON queue or returns nil when ingest is disabled.
@@ -34,15 +56,7 @@ func New(config Config) (*Ingester, error) {
 	if config.Dataset == "." || config.Dataset == ".." {
 		return nil, errors.New("axiom: invalid dataset")
 	}
-	base := config.Endpoint
-	if base == "" {
-		base = "https://api.axiom.co"
-	}
-	dataset := url.PathEscape(config.Dataset)
-	path := "/v1/datasets/" + dataset + "/ingest"
-	if config.EdgeURL != "" {
-		base, path = config.EdgeURL, "/v1/ingest/"+dataset
-	}
+	base, path := ingestTarget(config.Dataset, config.Endpoint, config.EdgeURL)
 	transport, err := vendorwire.New(base, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err

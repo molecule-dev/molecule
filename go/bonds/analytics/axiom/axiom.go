@@ -4,6 +4,7 @@ package axiom
 import (
 	"context"
 	"maps"
+	"os"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -13,8 +14,16 @@ import (
 type Config = axiomwire.Config
 type Stats = axiomwire.Stats
 
+const DefaultAPIURL = axiomwire.DefaultAPIURL
+
+// Ingester is a bounded NDJSON writer shared by analytics and other telemetry sources.
+type Ingester struct {
+	queue   *axiomwire.Ingester
+	dataset string
+}
+
 type Provider struct {
-	queue *axiomwire.Ingester
+	*Ingester
 }
 
 var _ analytics.Provider = (*Provider)(nil)
@@ -22,14 +31,70 @@ var _ analytics.GroupProvider = (*Provider)(nil)
 var _ analytics.Flusher = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
+	ingester, err := NewIngester(config)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{Ingester: ingester}, nil
+}
+
+// NewFromEnv fills missing Axiom settings from the environment.
+func NewFromEnv(config Config) (*Provider, error) {
+	return New(environment(config))
+}
+
+// NewIngesterFromEnv fills missing Axiom settings for a direct ingest client.
+func NewIngesterFromEnv(config Config) (*Ingester, error) {
+	return NewIngester(environment(config))
+}
+
+func environment(config Config) Config {
+	for _, item := range []struct {
+		value *string
+		name  string
+	}{
+		{&config.Token, "AXIOM_TOKEN"}, {&config.Dataset, "AXIOM_DATASET"},
+		{&config.Organization, "AXIOM_ORG_ID"}, {&config.EdgeURL, "AXIOM_EDGE_URL"},
+		{&config.Environment, "NODE_ENV"},
+	} {
+		if *item.value == "" {
+			*item.value = os.Getenv(item.name)
+		}
+	}
+	return config
+}
+
+func NewIngester(config Config) (*Ingester, error) {
 	queue, err := axiomwire.New(config)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{queue: queue}, nil
+	if queue == nil {
+		return &Ingester{}, nil
+	}
+	return &Ingester{queue: queue, dataset: config.Dataset}, nil
 }
 
-func (p *Provider) Enabled() bool { return p.queue != nil }
+func (i *Ingester) Enabled() bool { return i != nil && i.queue != nil }
+
+func (i *Ingester) Dataset() string {
+	if i == nil {
+		return ""
+	}
+	return i.dataset
+}
+
+func (i *Ingester) Ingest(event analytics.Properties) {
+	if i.Enabled() {
+		i.queue.Enqueue(event)
+	}
+}
+
+func IngestURL(dataset, edge string) string { return axiomwire.IngestURL(dataset, edge) }
+
+func RetryAfter(value string, now time.Time) *time.Duration { return axiomwire.RetryAfter(value, now) }
+
+func SafeStringify(value any) ([]byte, error) { return axiomwire.SafeStringify(value) }
 
 func (p *Provider) Identify(_ context.Context, user analytics.User) error {
 	properties := make(analytics.Properties, len(user.Traits)+2)
@@ -58,38 +123,38 @@ func (p *Provider) Page(_ context.Context, page analytics.PageView) error {
 }
 
 func (p *Provider) Group(_ context.Context, groupID string, traits analytics.Properties) error {
-	if p.queue != nil {
+	if p.Enabled() {
 		payload := payloadFor("group", "group", "", "", traits, time.Time{})
 		add(payload, "groupId", groupID)
-		p.queue.Enqueue(payload)
+		p.Ingest(payload)
 	}
 	return nil
 }
 
-func (p *Provider) Flush(ctx context.Context) error {
-	if p.queue == nil {
+func (i *Ingester) Flush(ctx context.Context) error {
+	if !i.Enabled() {
 		return nil
 	}
-	return p.queue.Flush(ctx)
+	return i.queue.Flush(ctx)
 }
 
-func (p *Provider) Shutdown(ctx context.Context) error {
-	if p.queue == nil {
+func (i *Ingester) Shutdown(ctx context.Context) error {
+	if !i.Enabled() {
 		return nil
 	}
-	return p.queue.Shutdown(ctx)
+	return i.queue.Shutdown(ctx)
 }
 
-func (p *Provider) Stats() Stats {
-	if p.queue == nil {
+func (i *Ingester) Stats() Stats {
+	if !i.Enabled() {
 		return Stats{}
 	}
-	return p.queue.Stats()
+	return i.queue.Stats()
 }
 
 func (p *Provider) emit(kind, event, userID, anonymousID string, properties analytics.Properties, timestamp time.Time) {
-	if p.queue != nil {
-		p.queue.Enqueue(payloadFor(kind, event, userID, anonymousID, properties, timestamp))
+	if p.Enabled() {
+		p.Ingest(payloadFor(kind, event, userID, anonymousID, properties, timestamp))
 	}
 }
 
@@ -109,5 +174,7 @@ func payloadFor(kind, event, userID, anonymousID string, properties analytics.Pr
 func add(value analytics.Properties, key, field string) {
 	if field != "" {
 		value[key] = field
+	} else {
+		delete(value, key)
 	}
 }

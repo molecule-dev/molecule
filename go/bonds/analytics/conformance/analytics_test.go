@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math/big"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -480,6 +481,232 @@ func TestAxiomProtocolAndQueue(t *testing.T) {
 	}
 }
 
+func TestAxiomDirectIngesterAndUtilities(t *testing.T) {
+	for _, key := range []string{"AXIOM_TOKEN", "AXIOM_DATASET", "AXIOM_ORG_ID", "AXIOM_EDGE_URL", "NODE_ENV"} {
+		t.Setenv(key, "")
+	}
+	disabled, err := axiom.NewIngesterFromEnv(axiom.Config{})
+	if err != nil || disabled.Enabled() || disabled.Dataset() != "" {
+		t.Fatal("missing configuration did not disable the direct Axiom client")
+	}
+	disabled.Ingest(analytics.Properties{"event": "go-disabled-event"})
+	if disabled.Flush(t.Context()) != nil || disabled.Shutdown(t.Context()) != nil || disabled.Stats() != (axiom.Stats{}) {
+		t.Fatal("disabled ingestion changed its counters or returned an error")
+	}
+	now := time.Date(2026, 1, 2, 3, 4, 5, 0, time.UTC)
+	for _, fixture := range []struct {
+		value string
+		wait  time.Duration
+	}{
+		{" 0.125 ", 125 * time.Millisecond}, {"7200", time.Minute}, {"0", 0},
+		{now.Add(2 * time.Second).Format(http.TimeFormat), 2 * time.Second}, {now.Add(-time.Hour).Format(http.TimeFormat), 0},
+	} {
+		if delay := axiom.RetryAfter(fixture.value, now); delay == nil || *delay != fixture.wait {
+			t.Fatal("Axiom Retry-After discarded a fractional, dated or capped delay")
+		}
+	}
+	if axiom.RetryAfter("go-invalid-header", now) != nil || axiom.RetryAfter("", now) != nil {
+		t.Fatal("unreadable Retry-After was treated as a delay")
+	}
+	const dataset = "go-fixtures/+"
+	if direct := axiom.IngestURL(dataset, ""); direct != axiom.DefaultAPIURL+"/v1/datasets/go-fixtures%2F%2B/ingest" {
+		t.Fatal("central ingest URL did not encode the full dataset path segment")
+	}
+	requests := make(chan map[string]any, 1)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var body map[string]any
+		if r.URL.EscapedPath() != "/v1/ingest/go-fixtures%2F%2B" || r.Header.Get("Authorization") != "Bearer go-fixture-axiom-token" ||
+			r.Header.Get("X-Axiom-Org-Id") != "go-fixture-org" || json.NewDecoder(r.Body).Decode(&body) != nil {
+			t.Error("Axiom direct ingest lost the configured scope, route or payload")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		requests <- body
+		_, _ = io.WriteString(w, `{"failed":"0"}`)
+	}))
+	defer server.Close()
+	t.Setenv("AXIOM_TOKEN", "go-fixture-axiom-token")
+	t.Setenv("AXIOM_ORG_ID", "go-fixture-org")
+	t.Setenv("AXIOM_DATASET", dataset)
+	t.Setenv("AXIOM_EDGE_URL", " "+server.URL+"/// ")
+	t.Setenv("NODE_ENV", "go-fixture-env")
+	var warnings atomic.Int32
+	client, err := axiom.NewIngesterFromEnv(axiom.Config{
+		Service: "go-stamp", FlushInterval: time.Hour, MaxBatchBytes: 4_096,
+		BeforeSend: func(event analytics.Properties) analytics.Properties {
+			switch event["event"] {
+			case "go-filter":
+				return nil
+			case "go-panic":
+				panic("go-private-transform-failure")
+			}
+			delete(event, "go-private-field")
+			return event
+		},
+		Warn: func(message string, detail map[string]any) {
+			if message != "Axiom dropped an event" || len(detail) != 1 {
+				t.Error("Axiom warning included raw data or unexpected details")
+			}
+			warnings.Add(1)
+		},
+	})
+	if err != nil || !client.Enabled() || client.Dataset() != dataset {
+		t.Fatal("Axiom direct client did not inherit configured deployment details")
+	}
+	defer client.Shutdown(t.Context())
+	cycle := map[string]any{}
+	cycle["self"] = cycle
+	bigValue := new(big.Int).Lsh(big.NewInt(1), 70)
+	wrapped := fmt.Errorf("go-outer: %w", errors.New("go-inner"))
+	encoded, err := axiom.SafeStringify(wrapped)
+	if err != nil || !bytes.Contains(encoded, []byte(`"cause":{"message":"go-inner","name":"Error"}`)) {
+		t.Fatal("Axiom safe serialization dropped the nested diagnostic cause")
+	}
+	client.Ingest(analytics.Properties{"event": "go-filter"})
+	client.Ingest(analytics.Properties{"event": "go-panic"})
+	client.Ingest(analytics.Properties{"event": "go-invalid", "bad": make(chan int)})
+	client.Ingest(analytics.Properties{"event": "go-oversized", "blob": strings.Repeat("a", 4_096)})
+	client.Ingest(analytics.Properties{"event": "go-valid", "go-private-field": "go-private-value", "cycle": cycle, "count": bigValue, "service": "go-event-service"})
+	if err := client.Flush(t.Context()); err != nil {
+		t.Fatal("Axiom did not flush the normalized direct event")
+	}
+	select {
+	case body := <-requests:
+		loop, _ := body["cycle"].(map[string]any)
+		if body["event"] != "go-valid" || body["env"] != "go-fixture-env" || body["service"] != "go-event-service" ||
+			body["count"] != bigValue.String() || loop["self"] != "[Circular]" || body["go-private-field"] != nil {
+			t.Fatal("Axiom lost transformed, cyclic, large integer or stamped fields")
+		}
+	default:
+		t.Fatal("Axiom did not deliver the accepted direct event")
+	}
+	if stats := client.Stats(); stats.Queued != 1 || stats.Sent != 1 || stats.Dropped != 4 || stats.Pending != 0 || warnings.Load() != 2 {
+		t.Fatal("Axiom dropped-event accounting or warning throttling diverged")
+	}
+}
+
+func TestAxiomShutdownDrainBudget(t *testing.T) {
+	for _, takeDeadline := range []bool{false, true} {
+		name := "in-flight completes"
+		if takeDeadline {
+			name = "deadline cancels"
+		}
+		t.Run(name, func(t *testing.T) {
+			arrived, release, canceled := make(chan struct{}), make(chan struct{}), make(chan struct{})
+			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				_, _ = io.Copy(io.Discard, r.Body)
+				close(arrived)
+				select {
+				case <-release:
+					_, _ = io.WriteString(w, `{"failed":0}`)
+				case <-r.Context().Done():
+					close(canceled)
+				}
+			}))
+			defer server.Close()
+			warnings := make(chan map[string]any, 1)
+			client, err := axiom.NewIngester(axiom.Config{Endpoint: server.URL, Token: "go-budget-token", Dataset: "go-budget",
+				MaxBatchEvents: 1, FlushInterval: time.Hour,
+				Warn: func(_ string, detail map[string]any) { warnings <- detail }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			client.Ingest(analytics.Properties{"event": "go-budget-event"})
+			select {
+			case <-arrived:
+			case <-time.After(time.Second):
+				t.Fatal("Axiom never started the queued delivery")
+			}
+			budget := time.Second
+			if takeDeadline {
+				budget = 40 * time.Millisecond
+			}
+			ctx, cancel := context.WithTimeout(t.Context(), budget)
+			defer cancel()
+			finished := make(chan error, 1)
+			go func() { finished <- client.Shutdown(ctx) }()
+			if !takeDeadline {
+				select {
+				case <-finished:
+					t.Fatal("shutdown interrupted a send before its budget expired")
+				case <-time.After(15 * time.Millisecond):
+				}
+				close(release)
+			}
+			select {
+			case err = <-finished:
+			case <-time.After(2 * time.Second):
+				t.Fatal("shutdown did not return when its budget expired")
+			}
+			stats := client.Stats()
+			if !takeDeadline {
+				if err != nil || stats.Sent != 1 || stats.Pending != 0 || stats.Dropped != 0 || len(warnings) != 0 {
+					t.Fatal("shutdown discarded a batch that completed within its budget")
+				}
+				return
+			}
+			if !errors.Is(err, context.DeadlineExceeded) || stats.Sent != 0 || stats.Pending != 0 || stats.Dropped != 1 || len(warnings) != 1 {
+				t.Fatal("shutdown did not count and report the canceled batch once")
+			}
+			if detail := <-warnings; detail["lost"] != uint64(1) || detail["pending"] != uint64(1) {
+				t.Fatal("shutdown warning did not preserve the pending and lost counts")
+			}
+			select {
+			case <-canceled:
+			case <-time.After(time.Second):
+				t.Fatal("the in-flight request outlived the shutdown deadline")
+			}
+		})
+	}
+}
+
+func TestAxiomByteBackpressureAndPermanentRejection(t *testing.T) {
+	requests := make(chan map[string]any, 2)
+	var attempts atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		body, err := io.ReadAll(r.Body)
+		var event map[string]any
+		if err != nil || len(body) > 200 || json.Unmarshal(body, &event) != nil {
+			t.Error("Axiom did not retain a byte-bounded single event")
+		}
+		requests <- event
+		if attempts.Add(1) == 1 {
+			http.Error(w, "go-private-upstream-message", http.StatusBadRequest)
+			return
+		}
+		_, _ = io.WriteString(w, `{"failed":0}`)
+	}))
+	defer server.Close()
+	client, err := axiom.NewIngester(axiom.Config{Endpoint: server.URL, Token: "go-backpressure-token", Dataset: "go-backpressure",
+		FlushInterval: time.Hour, MaxBatchBytes: 200, MaxQueueBytes: 200, Warn: func(string, map[string]any) {}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer client.Shutdown(t.Context())
+	track := func(name string) {
+		client.Ingest(analytics.Properties{"event": name, "blob": strings.Repeat("x", 100)})
+	}
+	track("go-oldest")
+	track("go-newest")
+	if stats := client.Stats(); stats.Pending != 1 || stats.Queued != 1 || stats.Dropped != 1 {
+		t.Fatal("byte backpressure did not preserve the oldest queued event")
+	}
+	if err := client.Flush(t.Context()); err == nil || strings.Contains(err.Error(), "go-private") || attempts.Load() != 1 {
+		t.Fatal("Axiom did not sanitize the permanent rejection or tried the same request again")
+	}
+	track("go-after-drain")
+	if err := client.Flush(t.Context()); err != nil {
+		t.Fatal("Axiom did not release queue bytes when it removed the rejected event")
+	}
+	first, last := <-requests, <-requests
+	if first["event"] != "go-oldest" || last["event"] != "go-after-drain" {
+		t.Fatal("Axiom sent a discarded event or changed delivery order")
+	}
+	if stats := client.Stats(); stats.Queued != 2 || stats.Sent != 1 || stats.Dropped != 2 || stats.Pending != 0 {
+		t.Fatal("Axiom counters diverged after a rejected and an accepted batch")
+	}
+}
+
 func sendAll(t *testing.T, provider analytics.Provider) {
 	t.Helper()
 	ctx := t.Context()
@@ -539,8 +766,7 @@ func TestAnalyticsVendorsLive(t *testing.T) {
 		if token == "" || dataset == "" {
 			t.Skip("credential or dataset is unset")
 		}
-		provider, err := axiom.New(axiom.Config{Token: token, Dataset: dataset, Organization: os.Getenv("AXIOM_ORG_ID"), EdgeURL: os.Getenv("AXIOM_EDGE_URL"),
-			FlushInterval: time.Hour})
+		provider, err := axiom.NewFromEnv(axiom.Config{FlushInterval: time.Hour})
 		if err != nil {
 			t.Fatal(err)
 		}

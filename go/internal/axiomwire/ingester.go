@@ -5,8 +5,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
+	"math"
 	"net/http"
+	"strconv"
 	"sync"
 	"time"
 
@@ -34,6 +37,7 @@ type Ingester struct {
 
 	life   context.Context
 	cancel context.CancelFunc
+	stop   chan struct{}
 	wake   chan struct{}
 	gate   chan struct{}
 	done   chan struct{}
@@ -41,10 +45,12 @@ type Ingester struct {
 	mu           sync.Mutex
 	events       [][]byte
 	bytesQueued  int
+	inFlight     int
 	counters     Stats
 	closing      bool
 	shutdownDone chan struct{}
 	shutdownErr  error
+	warnings     map[string]time.Time
 }
 
 func newIngester(config Config, transport vendorwire.Transport, path string) (*Ingester, error) {
@@ -93,7 +99,7 @@ func newIngester(config Config, transport vendorwire.Transport, path string) (*I
 	queue := &Ingester{
 		config: config, transport: transport, path: path, header: header, stamp: stamp, retries: retries,
 		life: life, cancel: cancel, wake: make(chan struct{}, 1), gate: make(chan struct{}, 1),
-		done: make(chan struct{}), shutdownDone: make(chan struct{}),
+		stop: make(chan struct{}), done: make(chan struct{}), shutdownDone: make(chan struct{}), warnings: make(map[string]time.Time),
 	}
 	go queue.run()
 	return queue, nil
@@ -105,12 +111,18 @@ func (q *Ingester) run() {
 	defer ticker.Stop()
 	for {
 		select {
-		case <-q.life.Done():
+		case <-q.stop:
 			return
 		case <-ticker.C:
 		case <-q.wake:
 		}
-		_ = q.drain(q.life, q.retries)
+		q.mu.Lock()
+		closing := q.closing
+		q.mu.Unlock()
+		if closing {
+			return
+		}
+		_ = q.drain(q.life, q.retries, false)
 	}
 }
 
@@ -118,19 +130,26 @@ func (q *Ingester) Enqueue(payload analytics.Properties) {
 	stamped := make(analytics.Properties, len(q.stamp)+len(payload))
 	maps.Copy(stamped, q.stamp)
 	maps.Copy(stamped, payload)
-	if q.config.BeforeSend != nil {
-		stamped = q.config.BeforeSend(stamped)
-	}
-	var raw []byte
-	if stamped != nil {
-		raw, _ = json.Marshal(stamped)
-	}
+	raw, invalid := q.prepare(stamped)
 	q.mu.Lock()
-	defer q.mu.Unlock()
 	size := len(raw) + 1
-	if q.closing || raw == nil || size > q.config.MaxBatchBytes ||
-		len(q.events) >= q.config.MaxQueueEvents || size > q.config.MaxQueueBytes-q.bytesQueued {
+	var reason string
+	switch {
+	case q.closing:
+		reason = "closed"
+	case raw == nil:
+		reason = "invalid"
+	case size > q.config.MaxBatchBytes:
+		reason = "oversized"
+	case len(q.events) >= q.config.MaxQueueEvents || size > q.config.MaxQueueBytes-q.bytesQueued:
+		reason = "queue full"
+	}
+	if reason != "" {
 		q.counters.Dropped++
+		q.mu.Unlock()
+		if reason != "closed" && (reason != "invalid" || invalid) {
+			q.warn(reason, "Axiom dropped an event", map[string]any{"reason": reason})
+		}
 		return
 	}
 	q.events = append(q.events, raw)
@@ -142,41 +161,78 @@ func (q *Ingester) Enqueue(payload analytics.Properties) {
 		default:
 		}
 	}
+	q.mu.Unlock()
+}
+
+func (q *Ingester) prepare(stamped analytics.Properties) (raw []byte, invalid bool) {
+	defer func() {
+		if recover() != nil {
+			raw, invalid = nil, true
+		}
+	}()
+	if q.config.BeforeSend != nil {
+		stamped = q.config.BeforeSend(stamped)
+	}
+	if stamped == nil {
+		return nil, false
+	}
+	raw, err := SafeStringify(stamped)
+	return raw, err != nil
 }
 
 func (q *Ingester) Flush(ctx context.Context) error {
-	if q.life.Err() != nil {
+	q.mu.Lock()
+	closing := q.closing
+	q.mu.Unlock()
+	if closing {
 		return errClosed
 	}
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
 	stop := context.AfterFunc(q.life, cancel)
 	defer stop()
-	return q.drain(ctx, q.retries)
+	return q.drain(ctx, q.retries, false)
 }
 
 func (q *Ingester) Shutdown(ctx context.Context) error {
+	if _, hasDeadline := ctx.Deadline(); !hasDeadline {
+		var cancel context.CancelFunc
+		ctx, cancel = context.WithTimeout(ctx, 5*time.Second)
+		defer cancel()
+	}
 	q.mu.Lock()
 	if q.closing {
 		q.mu.Unlock()
 		return q.awaitShutdown(ctx)
 	}
 	q.closing = true
+	close(q.stop)
+	pendingBefore, sentBefore := uint64(len(q.events)+q.inFlight), q.counters.Sent
 	q.mu.Unlock()
-	q.cancel()
+	stop := context.AfterFunc(ctx, q.cancel)
+	defer stop()
 	var err error
 	select {
 	case <-q.done:
-		err = q.drain(ctx, 0)
+		err = q.drain(ctx, 0, true)
 	case <-ctx.Done():
 		err = ctx.Err()
 	}
+	q.cancel()
+	<-q.done
+	// An explicitly requested flush may still be releasing its canceled send.
+	q.gate <- struct{}{}
 	q.mu.Lock()
 	q.counters.Dropped += uint64(len(q.events))
+	lost := pendingBefore - min(pendingBefore, q.counters.Sent-sentBefore)
 	q.events, q.bytesQueued = nil, 0
 	q.shutdownErr = err
 	close(q.shutdownDone)
 	q.mu.Unlock()
+	<-q.gate
+	if lost > 0 {
+		q.warn("shutdown", "Axiom shut down with undelivered events", map[string]any{"lost": lost, "pending": pendingBefore})
+	}
 	return err
 }
 
@@ -197,13 +253,19 @@ func (q *Ingester) Stats() Stats {
 	return stats
 }
 
-func (q *Ingester) drain(ctx context.Context, retries int) error {
+func (q *Ingester) drain(ctx context.Context, retries int, final bool) error {
 	select {
 	case q.gate <- struct{}{}:
-		defer func() { <-q.gate }()
 	case <-ctx.Done():
 		return ctx.Err()
 	}
+	var lost int
+	defer func() {
+		<-q.gate
+		if lost > 0 && !final {
+			q.warn("delivery", "Axiom could not deliver a batch", map[string]any{"lost": lost})
+		}
+	}()
 	// A snapshot lets this flush finish even if new events keep arriving.
 	remaining := q.Stats().Pending
 	var firstError error
@@ -216,9 +278,16 @@ func (q *Ingester) drain(ctx context.Context, retries int) error {
 		q.mu.Lock()
 		q.counters.Sent += uint64(sent)
 		q.counters.Dropped += uint64(len(batch) - sent)
+		q.inFlight = 0
 		q.mu.Unlock()
 		if err != nil && firstError == nil {
 			firstError = err
+		}
+		if err != nil && ctx.Err() == nil {
+			lost += len(batch) - sent
+			if !final && transient(err) {
+				return firstError
+			}
 		}
 		remaining -= len(batch)
 	}
@@ -226,6 +295,28 @@ func (q *Ingester) drain(ctx context.Context, retries int) error {
 		return ctx.Err()
 	}
 	return firstError
+}
+
+func transient(err error) bool {
+	var failure *vendorwire.Failure
+	return errors.As(err, &failure) && (failure.Status == 0 || failure.Status == http.StatusTooManyRequests || failure.Status >= 500)
+}
+
+func (q *Ingester) warn(category, message string, detail map[string]any) {
+	now := time.Now()
+	q.mu.Lock()
+	if now.Sub(q.warnings[category]) < time.Minute {
+		q.mu.Unlock()
+		return
+	}
+	q.warnings[category] = now
+	q.mu.Unlock()
+	defer func() { _ = recover() }()
+	if q.config.Warn != nil {
+		q.config.Warn(message, detail)
+		return
+	}
+	slog.Warn(message, "detail", detail)
 }
 
 func (q *Ingester) take(remaining int) [][]byte {
@@ -244,6 +335,7 @@ func (q *Ingester) take(remaining int) [][]byte {
 		q.events = nil
 	}
 	q.bytesQueued -= size
+	q.inFlight = count
 	return batch
 }
 
@@ -255,9 +347,8 @@ func (q *Ingester) send(ctx context.Context, batch [][]byte, retries int) (int, 
 			Method: http.MethodPost, URL: q.path, Header: q.header, Body: body,
 		})
 		if err == nil {
-			var receipt struct{ Failed int }
-			if json.Unmarshal(response.Body, &receipt) == nil && receipt.Failed > 0 {
-				return len(batch) - min(len(batch), receipt.Failed), errRejected
+			if failed := failedEvents(response.Body, len(batch)); failed > 0 {
+				return len(batch) - failed, errRejected
 			}
 			return len(batch), nil
 		}
@@ -266,8 +357,10 @@ func (q *Ingester) send(ctx context.Context, batch [][]byte, retries int) (int, 
 			return 0, err
 		}
 		wait := delay
-		if hint := vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
-			wait = min(*hint, time.Minute)
+		if status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable {
+			if hint := RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil && *hint > 0 {
+				wait = *hint
+			}
 		}
 		timer := time.NewTimer(wait)
 		select {
@@ -278,4 +371,22 @@ func (q *Ingester) send(ctx context.Context, batch [][]byte, retries int) (int, 
 		}
 		delay = min(2*delay, time.Minute)
 	}
+}
+
+func failedEvents(body []byte, batchSize int) int {
+	var receipt struct{ Failed json.RawMessage }
+	if json.Unmarshal(body, &receipt) != nil {
+		return 0
+	}
+	count := string(receipt.Failed)
+	if len(count) > 0 && count[0] == '"' {
+		if json.Unmarshal(receipt.Failed, &count) != nil {
+			return 0
+		}
+	}
+	failed, err := strconv.ParseFloat(count, 64)
+	if err != nil || math.IsNaN(failed) || math.IsInf(failed, 0) || failed < 1 {
+		return 0
+	}
+	return int(min(float64(batchSize), failed))
 }
