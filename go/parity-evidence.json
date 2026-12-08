@@ -5901,6 +5901,26 @@
       }
     ]
   },
+  "@molecule/api-project-archive-external-state-pglite": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/pglite/pglite.go",
+      "go/bonds/projectarchive/pglite/node.go",
+      "go/bonds/projectarchive/pglite/datadir.mjs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+        "case": "TestPGliteArchiveDeclarationAndTarPolicy"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+        "case": "TestLivePGliteArchiveRestoresRowsAndSequence"
+      }
+    ]
+  },
   "@molecule/api-project-archive-external-state-postgresql": {
     "status": "partial",
     "implementation": [

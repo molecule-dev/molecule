@@ -9968,9 +9968,24 @@
         "@molecule/api-database-pglite",
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+          "case": "TestPGliteArchiveDeclarationAndTarPolicy"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+          "case": "TestLivePGliteArchiveRestoresRowsAndSequence"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/pglite/pglite.go",
+        "go/bonds/projectarchive/pglite/node.go",
+        "go/bonds/projectarchive/pglite/datadir.mjs"
+      ]
     },
     "@molecule/api-project-archive-external-state-postgresql": {
       "group": "bonds",
