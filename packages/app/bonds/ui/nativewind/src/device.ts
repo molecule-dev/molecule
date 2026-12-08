@@ -137,7 +137,8 @@ const BORDER_STYLE = /^border-(?:solid|dashed|dotted|double|hidden|none)$/
  *
  * - Sibling spacing (`space-x-*`, `space-y-*`) selects `> * + *`; it becomes
  *   `gap-x-*` / `gap-y-*` (every React Native view is a flex container).
- * - Dividers (`divide-*`), marker classes (`group`, `peer`), `font-inherit`, the variants in
+ * - Dividers (`divide-*`), marker classes (`group`, `peer`), `font-inherit`, `transform-3d`
+ *   (web-only 3D child preservation; React Native flattens turned children), the variants in
  *   {@link isDeviceOnlyUnsupportedVariant}, and the web enter/exit amounts
  *   (`fade-in-0`, `zoom-out-95`, `slide-in-from-top-full`: CSS variables a
  *   device animation cannot read) are dropped. `animate-in` / `animate-out` stay
@@ -160,6 +161,8 @@ export function forDevice(classes: string): string {
     if (utility === 'group' || utility === 'peer') continue
     // A device does not cascade fonts into a text input: there is nothing to inherit.
     if (utility === 'font-inherit') continue
+    // React Native flattens turned children; Tailwind v3 / NativeWind has no `transform-3d`.
+    if (utility === 'transform-3d') continue
     if (/^divide-/.test(utility)) continue
     if (/^(?:fade|zoom)-(?:in|out)-/.test(utility) || /^slide-(?:in|out)-/.test(utility)) continue
     const space = /^(-?)space-([xy])-(.+)$/.exec(utility)
