@@ -11633,12 +11633,24 @@
           "mode": "contract",
           "path": "go/utilities/openapi/openapi_test.go",
           "case": "TestOpenAPIDocumentHTTPMethods"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/openapi/openapi_test.go",
+          "case": "TestOpenAPILocalReferencesAndOperationSources"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/openapi"
         }
       ],
       "implementation": [
         "go/utilities/openapi/document.go",
         "go/utilities/openapi/handler.go",
-        "go/utilities/openapi/validate.go"
+        "go/utilities/openapi/validate.go",
+        "go/utilities/openapi/utilities.go",
+        "go/utilities/openapi/browser_js.go"
       ]
     },
     "@molecule/api-paracrine": {
@@ -13749,13 +13761,31 @@
           "mode": "contract",
           "path": "go/internal/realtimehub/revocation_test.go",
           "case": "TestConcurrentRevocationRejectsStaleJoin"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/realtime-rooms"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/realtimerooms/rooms_test.go",
+          "case": "TestRealtimeRoomsLiveSQLite",
+          "receipt": "go/evidence/local-live-realtime-scoped-cc12797d69.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/realtimerooms/rooms_test.go",
+          "case": "TestRealtimeRoomsLivePostgreSQL",
+          "receipt": "go/evidence/local-live-realtime-scoped-cc12797d69.json"
         }
       ],
       "implementation": [
         "go/utilities/realtimerooms/rooms.go",
         "go/utilities/realtimerooms/events.go",
         "go/utilities/realtimerooms/codes.go",
-        "go/internal/realtimehub/hub.go"
+        "go/internal/realtimehub/hub.go",
+        "go/utilities/realtimerooms/browser_js.go"
       ]
     },
     "@molecule/api-realtime-socketio": {
