@@ -9469,9 +9469,19 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+          "case": "TestMySQLProjectDatabaseSnapshotLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/mysql/mysql.go",
+        "go/bonds/projectarchive/internal/relational/relational.go",
+        "go/bonds/projectarchive/dumptool/dumptool.go"
+      ]
     },
     "@molecule/api-project-archive-external-state-pglite": {
       "group": "bonds",
@@ -9492,9 +9502,19 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+          "case": "TestDeclaredDatabasePreflight"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/postgresql/postgresql.go",
+        "go/bonds/projectarchive/internal/relational/relational.go",
+        "go/bonds/projectarchive/dumptool/dumptool.go"
+      ]
     },
     "@molecule/api-project-archive-external-state-sqlite": {
       "group": "bonds",
@@ -9503,9 +9523,18 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+          "case": "TestSQLitePortableSnapshotLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/sqlite/sqlite.go",
+        "go/bonds/projectarchive/dumptool/dumptool.go"
+      ]
     },
     "@molecule/api-project-archive-object-storage": {
       "group": "bonds",

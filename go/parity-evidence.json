@@ -5299,6 +5299,50 @@
       }
     ]
   },
+  "@molecule/api-project-archive-external-state-mysql": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/mysql/mysql.go",
+      "go/bonds/projectarchive/internal/relational/relational.go",
+      "go/bonds/projectarchive/dumptool/dumptool.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+        "case": "TestMySQLProjectDatabaseSnapshotLive"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-postgresql": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/postgresql/postgresql.go",
+      "go/bonds/projectarchive/internal/relational/relational.go",
+      "go/bonds/projectarchive/dumptool/dumptool.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+        "case": "TestDeclaredDatabasePreflight"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-external-state-sqlite": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/sqlite/sqlite.go",
+      "go/bonds/projectarchive/dumptool/dumptool.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+        "case": "TestSQLitePortableSnapshotLive"
+      }
+    ]
+  },
   "@molecule/api-project-archive-object-storage": {
     "status": "verified",
     "implementation": [
