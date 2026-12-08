@@ -1,0 +1,218 @@
+use std::{sync::Arc, time::Duration};
+
+use futures_util::{SinkExt, StreamExt};
+use molecule_api::{bond::Registry, database::Database};
+use molecule_api_realtime::{
+    Realtime,
+    rooms::{Create, Error, Role, Rooms, channel_for},
+    ws::Ws,
+};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tokio::{
+    net::{TcpListener, TcpStream},
+    time::timeout,
+};
+use tokio_tungstenite::{
+    MaybeTlsStream, WebSocketStream, connect_async,
+    tungstenite::{Message, client::IntoClientRequest},
+};
+use uuid::Uuid;
+
+type Socket = WebSocketStream<MaybeTlsStream<TcpStream>>;
+
+#[tokio::test]
+async fn sqlite_rooms_guard_the_real_websocket_and_serialize_membership() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a rust-prefixed PostgreSQL conformance database"]
+async fn postgres_rooms_guard_the_real_websocket_and_serialize_membership() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").unwrap();
+    assert!(
+        url.rsplit_once('/')
+            .is_some_and(|(_, database)| database.starts_with("rust-"))
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    contract(Arc::new(database)).await;
+}
+
+async fn contract(database: Arc<dyn Database>) {
+    let (owner, first, second, outsider) = (
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+        Uuid::new_v4(),
+    );
+    let realtime = Arc::new(Realtime::new(Arc::new(Registry::default())));
+    let rooms = Rooms::open(
+        database.clone(),
+        realtime.clone(),
+        Arc::new(|request| {
+            Box::pin(async move {
+                Ok(request
+                    .headers
+                    .get("x-rust-account")
+                    .and_then(|header| header.to_str().ok())
+                    .and_then(|value| Uuid::parse_str(value).ok()))
+            })
+        }),
+    )
+    .await
+    .unwrap();
+    let ws = Arc::new(Ws::default());
+    realtime.set_provider(ws.clone());
+    let room = rooms
+        .create_room(Create {
+            id: None,
+            kind: "rust-room".into(),
+            owner_id: owner,
+            capacity: Some(2),
+            join_code: Some("rust-code".into()),
+            is_public: Some(true),
+        })
+        .await
+        .unwrap();
+    assert!(!room.is_public);
+    assert!(matches!(
+        rooms.join_room(room.id, outsider, None).await,
+        Err(Error::InvalidJoinCode(_))
+    ));
+    assert!(matches!(
+        rooms.list_members(room.id, outsider).await,
+        Err(Error::Unauthorized { .. })
+    ));
+    let (a, b) = tokio::join!(
+        rooms.join_room(room.id, first, Some("rust-code")),
+        rooms.join_room(room.id, second, Some("rust-code")),
+    );
+    let (member, full) = match (a, b) {
+        (Ok(member), Err(full)) | (Err(full), Ok(member)) => (member, full),
+        values => panic!("expected one admitted guest and one rejection: {values:?}"),
+    };
+    assert!(matches!(full, Error::AtCapacity { capacity: 2, .. }));
+    assert_eq!(
+        rooms
+            .join_room(room.id, member.user_id, Some("rust-code"))
+            .await
+            .unwrap(),
+        member
+    );
+    assert_eq!(
+        rooms
+            .list_members(room.id, owner)
+            .await
+            .unwrap()
+            .iter()
+            .map(|entry| entry.role)
+            .collect::<Vec<_>>(),
+        [Role::Host, Role::Guest]
+    );
+
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/rust-rooms", listener.local_addr().unwrap());
+    let router = ws.router("/rust-rooms");
+    let server = tokio::spawn(async move {
+        axum::serve(listener, router).await.unwrap();
+    });
+    let mut socket = connect(&url, member.user_id).await;
+    let mut stranger = connect(&url, outsider).await;
+    let room_channel = channel_for(room.id);
+    for connection in [&mut socket, &mut stranger] {
+        connection
+            .send(Message::Text(
+                json!({"event":"molecule:join","data":{"room":room_channel}})
+                    .to_string()
+                    .into(),
+            ))
+            .await
+            .unwrap();
+    }
+    assert_eq!(next(&mut socket).await["event"], "molecule:joined");
+    assert_eq!(next(&mut socket).await["event"], "molecule:presence");
+    assert_eq!(next(&mut stranger).await["event"], "molecule:join-denied");
+
+    let mut subscription = rooms.subscribe(room.id, member.user_id).await.unwrap();
+    assert!(matches!(
+        rooms
+            .broadcast(
+                room.id,
+                member.user_id,
+                Role::Host,
+                "rust-notice".into(),
+                Value::Null,
+                None
+            )
+            .await,
+        Err(Error::Unauthorized { .. })
+    ));
+    let sent = rooms
+        .broadcast(
+            room.id,
+            owner,
+            Role::Host,
+            "rust-notice".into(),
+            json!({"text":"hello"}),
+            None,
+        )
+        .await
+        .unwrap();
+    let received = next(&mut socket).await;
+    assert_eq!(received["event"], "rust-notice");
+    assert_eq!(received["data"]["roomId"], json!(room.id));
+    assert_eq!(received["data"]["payload"], sent.payload);
+    assert_eq!(
+        timeout(Duration::from_secs(3), subscription.receive())
+            .await
+            .unwrap()
+            .unwrap(),
+        sent
+    );
+
+    assert!(matches!(
+        rooms.close_room(room.id, member.user_id).await,
+        Err(Error::Unauthorized { .. })
+    ));
+    rooms.leave_room(room.id, member.user_id).await.unwrap();
+    rooms.leave_room(room.id, member.user_id).await.unwrap();
+    assert!(matches!(
+        subscription.receive().await,
+        Err(Error::Unauthorized { .. })
+    ));
+    rooms.close_room(room.id, owner).await.unwrap();
+    assert!(matches!(
+        rooms
+            .join_room(room.id, member.user_id, Some("rust-code"))
+            .await,
+        Err(Error::NotFound(_))
+    ));
+    assert!(matches!(
+        rooms.list_members(room.id, owner).await,
+        Err(Error::Unauthorized { .. })
+    ));
+    server.abort();
+    database.close().await;
+}
+
+async fn connect(url: &str, user: Uuid) -> Socket {
+    let mut request = url.into_client_request().unwrap();
+    request
+        .headers_mut()
+        .insert("x-rust-account", user.to_string().parse().unwrap());
+    connect_async(request).await.unwrap().0
+}
+
+async fn next(socket: &mut Socket) -> Value {
+    let message = timeout(Duration::from_secs(3), socket.next())
+        .await
+        .unwrap()
+        .unwrap()
+        .unwrap();
+    serde_json::from_str(message.to_text().unwrap()).unwrap()
+}

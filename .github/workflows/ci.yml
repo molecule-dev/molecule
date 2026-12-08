@@ -522,6 +522,14 @@ jobs:
           export MOLECULE_TEST_PG_DUMP="$tools/pg_dump"
           export MOLECULE_TEST_PG_RESTORE="$tools/pg_restore"
           cargo +stable test -p molecule-api-project-archive-external-state-postgresql --locked --test postgres_archive_contract postgres_archive_live_preserves_schema_identity_foreign_keys_and_binary_rows -- --exact --ignored
+      - name: Run the Wrangler local D1 archive contract
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          tools="$(mktemp -d)"
+          npm install --prefix "$tools" --ignore-scripts --no-audit --no-fund --no-package-lock wrangler@4.171.1
+          export MOLECULE_TEST_WRANGLER="$tools/node_modules/.bin/wrangler"
+          cargo +stable test -p molecule-api-project-archive-external-state-d1 --locked --test d1_archive_contract d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes -- --exact --ignored
       - name: Run PostgreSQL resource contracts
         working-directory: rust
         env:
@@ -571,6 +579,7 @@ jobs:
           cargo +stable test -p molecule-api-resource-template --locked --test template_contract postgres_templates_isolate_visibility_and_version_changes -- --ignored --exact
           cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks -- --ignored --exact
           cargo +stable test -p molecule-api-review --locked --test review_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-realtime --locked --test rooms_contract postgres_rooms_guard_the_real_websocket_and_serialize_membership -- --exact --ignored
           cargo +stable test -p molecule-api-room-type --locked --test room_type_contract postgres -- --ignored
           cargo +stable test -p molecule-api-status-page --locked --test status_contract postgres -- --ignored
           cargo +stable test -p molecule-api-streak --locked --test streak_contract postgres -- --ignored

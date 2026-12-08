@@ -1,5 +1,6 @@
 //! Typed application realtime channels, room membership, and transport events.
 
+pub mod rooms;
 pub mod ws;
 pub use ws::sse;
 

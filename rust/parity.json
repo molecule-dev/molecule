@@ -5710,7 +5710,35 @@
         "@molecule/api-image",
         "@molecule/api-image-sharp"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "compositor_preserves_gradient_blending_nearest_masks_and_negative_clipping",
+          "mode": "contract",
+          "path": "rust/crates/image-compositor/tests/compositor_contract.rs"
+        },
+        {
+          "case": "compositor_flattens_real_image_layers_and_encodes_png_jpeg_and_webp",
+          "mode": "contract",
+          "path": "rust/crates/image-compositor/tests/compositor_contract.rs"
+        },
+        {
+          "case": "compositor_rejects_oversized_rasters_malformed_masks_and_invalid_quality",
+          "mode": "contract",
+          "path": "rust/crates/image-compositor/tests/compositor_contract.rs"
+        },
+        {
+          "case": "compositor_route_reads_node_buffers_and_returns_binary_attachment",
+          "mode": "contract",
+          "path": "rust/crates/image-compositor/tests/compositor_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-compositor/src/lib.rs",
+        "rust/crates/image-compositor/src/color.rs",
+        "rust/crates/image-compositor/src/raster.rs",
+        "rust/crates/image-compositor/src/http.rs"
+      ]
     },
     "@molecule/api-image-jimp": {
       "group": "bonds",
@@ -9370,7 +9398,22 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "d1_archive_rejects_unsafe_names_records_and_empty_sql_before_cli",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-d1/tests/d1_archive_contract.rs"
+        },
+        {
+          "case": "d1_archive_local_engine_roundtrips_rows_keys_triggers_and_indexes",
+          "mode": "local-live",
+          "path": "rust/crates/project-archive-d1/tests/d1_archive_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/project-archive-d1/src/lib.rs"
+      ]
     },
     "@molecule/api-project-archive-external-state-duckdb": {
       "group": "bonds",
@@ -9939,7 +9982,22 @@
         "@molecule/api-database",
         "@molecule/api-realtime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_rooms_guard_the_real_websocket_and_serialize_membership",
+          "mode": "contract",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs"
+        },
+        {
+          "case": "postgres_rooms_guard_the_real_websocket_and_serialize_membership",
+          "mode": "local-live",
+          "path": "rust/crates/realtime/tests/rooms_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/realtime/src/rooms.rs"
+      ]
     },
     "@molecule/api-realtime-socketio": {
       "group": "bonds",

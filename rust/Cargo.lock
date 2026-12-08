@@ -4736,6 +4736,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-image-compositor"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "futures-util",
+ "image",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+]
+
+[[package]]
 name = "molecule-api-image-generation"
 version = "0.1.0"
 dependencies = [
@@ -5511,6 +5525,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-project-archive-external-state-d1"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "molecule-api",
+ "molecule-api-project-archive-process",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-project-archive-external-state-mysql"
 version = "0.1.0"
 dependencies = [
@@ -5727,9 +5753,11 @@ dependencies = [
  "futures-util",
  "indexmap",
  "molecule-api",
+ "molecule-api-sqlx",
  "reqwest",
  "serde",
  "serde_json",
+ "subtle",
  "tokio",
  "tokio-tungstenite",
  "tokio-util",
