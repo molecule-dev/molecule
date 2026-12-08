@@ -11081,6 +11081,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-d1964e8d.json",
+          "case": "GitHub Actions Chromium reran on exact backend a39a03ff and CLI merge 3e698dfc from draft head d1964e8d. All nine journey and CLI checks, six scaffold cases, and the zero browser-error assertions passed with the live SQLite and PostgreSQL service configurations.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-local-48788aae.json",
           "case": "Exact local Chromium on backend 350052c3 and CLI 48788aae. SQLite and both PostgreSQL configurations passed nine browser and CLI checks, all six scaffold cases and exact lockfile checks through the database swaps.",
           "mode": "browser-e2e"
