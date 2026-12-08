@@ -16,6 +16,19 @@ type cutoff struct{}
 
 func (cutoff) Write(data []byte) (int, error) { return len(data) - 1, nil }
 
+func TestPinoDefaultWiresProductionAndChildContext(t *testing.T) {
+	t.Setenv("NODE_ENV", "production")
+	parent := Default()
+	if parent == nil || parent.shared.pretty || parent.shared.minimum != logger.Trace {
+		t.Fatal("production default did not use the trace-enabled structured transport")
+	}
+	t.Setenv("NODE_ENV", "development")
+	child := Default().Child(logger.Field{Key: "scope", Value: "go-child"})
+	if Default() != parent || child.shared != parent.shared || len(child.bindings) != 1 || len(parent.bindings) != 0 {
+		t.Fatal("default children did not inherit the shared configuration independently")
+	}
+}
+
 func TestPinoJSONChildAndDestination(t *testing.T) {
 	var target, overridden bytes.Buffer
 	now := time.UnixMilli(1796652000000)

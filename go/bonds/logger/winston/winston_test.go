@@ -17,6 +17,13 @@ import (
 	"github.com/molecule-dev/molecule/go/core/logger"
 )
 
+func TestWinstonDefaultWiresSharedConsole(t *testing.T) {
+	provider, ok := Default().(*Provider)
+	if !ok || Default() != provider || !provider.console || provider.minimum != logger.Trace || len(provider.outputs) != 1 {
+		t.Fatal("default Winston logger did not use the shared trace-enabled console transport")
+	}
+}
+
 func TestWinstonLiveTransportsAndErrorShape(t *testing.T) {
 	requests := make(chan map[string]json.RawMessage, 2)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

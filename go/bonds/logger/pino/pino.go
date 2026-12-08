@@ -54,6 +54,18 @@ type Provider struct {
 
 var _ logger.Logger = (*Provider)(nil)
 
+var defaultProvider = sync.OnceValue(func() *Provider {
+	provider, err := New(Options{Pretty: os.Getenv("NODE_ENV") != "production"})
+	if err != nil {
+		panic(err)
+	}
+	return provider
+})
+
+// Default returns the process logger, configured lazily from NODE_ENV.
+// Child loggers inherit its transports and level policy.
+func Default() *Provider { return defaultProvider() }
+
 func New(options Options) (*Provider, error) {
 	minimum := logger.Trace
 	if options.Minimum != nil {

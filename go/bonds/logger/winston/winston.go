@@ -65,6 +65,17 @@ type Provider struct {
 
 var _ logger.Logger = (*Provider)(nil)
 
+var defaultProvider = sync.OnceValue(func() logger.Logger {
+	provider, err := New(Options{Format: "console"})
+	if err != nil {
+		panic(err)
+	}
+	return provider
+})
+
+// Default returns the shared trace-enabled console logger.
+func Default() logger.Logger { return defaultProvider() }
+
 func New(options Options) (*Provider, error) {
 	minimum := logger.Trace
 	if options.Minimum != nil {

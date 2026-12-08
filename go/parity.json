@@ -9809,7 +9809,7 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -9835,6 +9835,11 @@
           "mode": "contract",
           "path": "go/bonds/logger/pino/pino_test.go",
           "case": "TestPinoContextOnlyRecordsPreserveOptionalMessage"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/logger/pino/pino_test.go",
+          "case": "TestPinoDefaultWiresProductionAndChildContext"
         }
       ],
       "implementation": [
@@ -9851,7 +9856,7 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -9883,6 +9888,11 @@
           "mode": "stub-server",
           "path": "go/bonds/logger/winston/winston_test.go",
           "case": "TestWinstonHTTPTransportConfinementAndErrorRedaction"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/logger/winston/winston_test.go",
+          "case": "TestWinstonDefaultWiresSharedConsole"
         }
       ],
       "implementation": [
@@ -15342,7 +15352,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -15364,11 +15374,29 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-follow"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/follows_test.go",
+          "case": "TestPostgreSQLFollowConcurrentHTTP",
+          "receipt": "go/evidence/local-live-follow-concurrency-82b215f344.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/follows_test.go",
+          "case": "TestSQLiteFollowConcurrentHTTP",
+          "receipt": "go/evidence/local-live-follow-concurrency-82b215f344.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-follow"
         }
       ],
       "implementation": [
         "go/app/follows.go",
-        "go/resources/follow/follow.go"
+        "go/resources/follow/follow.go",
+        "go/resources/follow/browser_js.go"
       ]
     },
     "@molecule/api-resource-forum-thread": {
