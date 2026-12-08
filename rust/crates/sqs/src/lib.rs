@@ -11,12 +11,47 @@ use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
 use aws_smithy_http_client::proxy::ProxyConfig;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
 use molecule_api::queue::{Queue, QueueError, QueueFuture, QueueName, QueueProvider};
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use url::Url;
 
 mod queue;
 use queue::SqsQueue;
 
 type Result<T> = std::result::Result<T, QueueError>;
+
+/// Register the public AWS configuration metadata for the queue bond.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut region = Definition::required(
+        "AWS_REGION",
+        "AWS region — The AWS region your resources live in.",
+    );
+    region.example = Some("us-east-1".to_owned());
+    region.default = Some(SecretValue::new("us-east-1"));
+    definitions.register(region);
+
+    let mut key = Definition::required(
+        "AWS_ACCESS_KEY_ID",
+        "AWS access key ID — Create an IAM user with the needed policy (SES/S3/SQS) and create an access key under Security credentials.",
+    );
+    key.help_url = Some("https://console.aws.amazon.com/iam/".to_owned());
+    key.example = Some("AKIA...".to_owned());
+    definitions.register(key);
+
+    let mut secret = Definition::required(
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS secret access key — Shown once when creating the IAM access key — store it immediately.",
+    );
+    secret.help_url = Some("https://console.aws.amazon.com/iam/".to_owned());
+    definitions.register(secret);
+
+    let mut endpoint = Definition::required(
+        "SQS_ENDPOINT",
+        "SQS endpoint override — Only for LocalStack or a custom SQS-compatible endpoint. Leave unset for real AWS — queues are addressed by NAME (the queue must exist, or pass { autoCreateQueues: true } to createProvider()).",
+    );
+    endpoint.required = false;
+    endpoint.example = Some("http://localhost:4566".to_owned());
+    definitions.register(endpoint);
+}
 
 /// Queue access policy for a particular SQS client.
 #[derive(Default)]
@@ -79,6 +114,24 @@ impl Sqs {
             )?,
             options,
         )
+    }
+
+    /// Explicitly provision a permitted queue, even when lookup-only mode is enabled.
+    pub async fn create_queue(&self, name: QueueName) -> Result<Arc<dyn Queue>> {
+        self.open_queue(name, true).await
+    }
+
+    async fn open_queue(&self, name: QueueName, allow_create: bool) -> Result<Arc<dyn Queue>> {
+        let url = self
+            .lookup(&name, allow_create)
+            .await?
+            .ok_or(QueueError::Unavailable)?;
+        Ok(Arc::new(SqsQueue {
+            client: self.client.clone(),
+            closed: self.closed.clone(),
+            name,
+            url: url.into(),
+        }))
     }
 
     fn permitted(&self, name: &str) -> bool {
@@ -161,18 +214,7 @@ fn configure(
 
 impl QueueProvider for Sqs {
     fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
-        Box::pin(async move {
-            let url = self
-                .lookup(&name, self.options.auto_create)
-                .await?
-                .ok_or(QueueError::Unavailable)?;
-            Ok(Arc::new(SqsQueue {
-                client: self.client.clone(),
-                closed: self.closed.clone(),
-                name,
-                url: url.into(),
-            }) as Arc<dyn Queue>)
-        })
+        Box::pin(self.open_queue(name, self.options.auto_create))
     }
 
     fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {

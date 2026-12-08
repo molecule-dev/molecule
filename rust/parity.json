@@ -10897,6 +10897,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/sqs/tests/sqs_contract.rs",
           "receipt": "rust/evidence/sqs-live.json"
+        },
+        {
+          "case": "sqs_registers_canonical_public_aws_configuration_metadata",
+          "mode": "contract",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs"
         }
       ],
       "implementation": [

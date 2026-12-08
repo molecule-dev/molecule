@@ -12,7 +12,8 @@ use futures_util::FutureExt;
 use molecule_api::queue::{
     Attribute, Delivery, Message, Queue, QueueError, QueueName, QueueProvider, ReceiveOptions,
 };
-use molecule_api_sqs::{Sqs, SqsOptions};
+use molecule_api::secrets::Definitions;
+use molecule_api_sqs::{Sqs, SqsOptions, register_secrets};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use uuid::Uuid;
@@ -65,12 +66,47 @@ async fn delivery_contract(provider: &Sqs, name: QueueName) {
     again.ack().await.unwrap();
 }
 
+async fn batch_contract(queue: &dyn Queue) -> usize {
+    let messages = (0..2)
+        .map(|index| Message::new(json!({"fixture":format!("rust-batch-{index}")})))
+        .collect();
+    let ids = queue.send_batch(messages).await.unwrap();
+    assert_eq!(ids.len(), 2);
+    assert_ne!(ids[0], ids[1]);
+    let size = queue.size().await.unwrap();
+    queue.purge().await.unwrap();
+    size
+}
+
+#[test]
+fn sqs_registers_canonical_public_aws_configuration_metadata() {
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    let region = definitions.get("AWS_REGION").unwrap();
+    assert!(region.required);
+    assert_eq!(region.default.unwrap().expose(), "us-east-1");
+    for name in ["AWS_ACCESS_KEY_ID", "AWS_SECRET_ACCESS_KEY"] {
+        let credential = definitions.get(name).unwrap();
+        assert!(credential.required);
+        assert_eq!(
+            credential.help_url.as_deref(),
+            Some("https://console.aws.amazon.com/iam/")
+        );
+        assert!(credential.default.is_none());
+    }
+    let endpoint = definitions.get("SQS_ENDPOINT").unwrap();
+    assert!(!endpoint.required);
+    assert_eq!(endpoint.example.as_deref(), Some("http://localhost:4566"));
+}
+
 #[derive(Default)]
 struct BrokerState {
     present: bool,
     sends: u32,
     receives: u32,
     acked: bool,
+    purged: bool,
+    batch_count: usize,
     requests: usize,
 }
 
@@ -124,6 +160,30 @@ async fn handle(
             );
             state.sends += 1;
             json!({ "MessageId": "rust-fixture-id" })
+        }
+        "AmazonSQS.SendMessageBatch" => {
+            assert_eq!(body["QueueUrl"], broker.queue_url);
+            let entries = body["Entries"].as_array().unwrap();
+            state.batch_count = entries.len();
+            let successful: Vec<_> = entries.iter().enumerate().map(|(index, entry)| {
+                let message: Value = serde_json::from_str(entry["MessageBody"].as_str().unwrap()).unwrap();
+                assert_eq!(message, json!({"fixture":format!("rust-batch-{index}")}));
+                json!({"Id":entry["Id"],"MessageId":format!("rust-fixture-batch-{index}"),"MD5OfMessageBody":"rust-fixture"})
+            }).collect();
+            json!({"Successful":successful,"Failed":[]})
+        }
+        "AmazonSQS.GetQueueAttributes" => {
+            assert_eq!(body["QueueUrl"], broker.queue_url);
+            assert_eq!(
+                body["AttributeNames"],
+                json!(["ApproximateNumberOfMessages"])
+            );
+            json!({"Attributes":{"ApproximateNumberOfMessages":state.batch_count.to_string()}})
+        }
+        "AmazonSQS.PurgeQueue" => {
+            assert_eq!(body["QueueUrl"], broker.queue_url);
+            state.purged = true;
+            json!({})
         }
         "AmazonSQS.ReceiveMessage" => {
             assert_eq!(body["QueueUrl"], broker.queue_url);
@@ -197,7 +257,7 @@ async fn sqs_protocol_stub_scopes_queue_lifecycle_and_receipts() {
             .endpoint_url(endpoint)
             .build(),
     );
-    let provider = Sqs::new(client, policy(&name)).unwrap();
+    let provider = Sqs::new(client.clone(), policy(&name)).unwrap();
     let unauthorized = QueueName::new("rust-other-queue").unwrap();
     assert!(matches!(
         provider.queue(unauthorized).await,
@@ -206,18 +266,39 @@ async fn sqs_protocol_stub_scopes_queue_lifecycle_and_receipts() {
     assert_eq!(broker.state.lock().unwrap().requests, 0);
     provider.ping().await.unwrap();
     delivery_contract(&provider, name.clone()).await;
+    let queue = provider.queue(name.clone()).await.unwrap();
+    assert_eq!(batch_contract(queue.as_ref()).await, 2);
     assert_eq!(
         provider.list_queues().await.unwrap(),
         std::slice::from_ref(&name)
     );
-    provider.delete_queue(name).await.unwrap();
+    provider.delete_queue(name.clone()).await.unwrap();
     assert!(provider.list_queues().await.unwrap().is_empty());
+    let lookup_only = Sqs::new(
+        client,
+        SqsOptions {
+            auto_create: false,
+            ..policy(&name)
+        },
+    )
+    .unwrap();
+    assert!(matches!(
+        lookup_only.queue(name.clone()).await,
+        Err(QueueError::Unavailable)
+    ));
+    assert_eq!(
+        lookup_only.create_queue(name.clone()).await.unwrap().name(),
+        &name
+    );
+    lookup_only.delete_queue(name).await.unwrap();
     provider.close().await.unwrap();
     assert_eq!(provider.ping().await, Err(QueueError::Closed));
     let observed = broker.state.lock().unwrap();
     assert_eq!(observed.sends, 1);
     assert_eq!(observed.receives, 2);
     assert!(observed.acked);
+    assert!(observed.purged);
+    assert_eq!(observed.batch_count, 2);
     server.abort();
 }
 
@@ -229,6 +310,29 @@ async fn sqs_live_dedicated_queue_and_receipts() {
     let outcome = AssertUnwindSafe(delivery_contract(&provider, name.clone()))
         .catch_unwind()
         .await;
+    let cleanup = provider.delete_queue(name).await;
+    assert!(cleanup.is_ok(), "dedicated SQS queue cleanup failed");
+    if let Err(failure) = outcome {
+        resume_unwind(failure);
+    }
+    provider.close().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires configured AWS SQS credentials for a dedicated codex-test-rust-* queue"]
+async fn sqs_live_dedicated_batch_attributes_and_purge() {
+    let name = name();
+    let provider = Sqs::from_environment(SqsOptions {
+        auto_create: false,
+        ..policy(&name)
+    })
+    .unwrap();
+    let run = async {
+        let queue = provider.create_queue(name.clone()).await.unwrap();
+        assert_eq!(queue.name(), &name);
+        batch_contract(queue.as_ref()).await;
+    };
+    let outcome = AssertUnwindSafe(run).catch_unwind().await;
     let cleanup = provider.delete_queue(name).await;
     assert!(cleanup.is_ok(), "dedicated SQS queue cleanup failed");
     if let Err(failure) = outcome {
