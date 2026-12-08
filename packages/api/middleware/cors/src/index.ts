@@ -38,4 +38,5 @@
 
 export * from './browser-guard.js'
 export * from './cors.js'
+export * from './defaults.js'
 export * from './types.js'

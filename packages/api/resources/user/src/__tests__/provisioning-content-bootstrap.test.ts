@@ -97,7 +97,7 @@ vi.mock('@molecule/api-password', async (importOriginal) => ({
   compare: mockCompare,
   hash: mockHash,
 }))
-vi.mock('@molecule/api-jwt', async (importOriginal) => ({
+vi.mock('@molecule/api-jwt/session.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   sign: mockSign,
   decode: vi.fn(),

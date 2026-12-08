@@ -1,4 +1,4 @@
-import crypto from 'crypto'
+import crypto from 'node:crypto'
 
 import { get, getAnalytics, getLogger } from '@molecule/api-bond'
 import { get as getConfig } from '@molecule/api-config'

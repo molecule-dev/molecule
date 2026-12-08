@@ -1,5 +1,11 @@
 # @molecule/api-resource-device
 
+## 1.3.0
+
+### Minor Changes
+
+- Expose the same device routes as a portable resource mount.
+
 ## 1.2.6
 
 ### Patch Changes

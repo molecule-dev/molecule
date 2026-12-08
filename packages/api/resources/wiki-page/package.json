@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-wiki-page",
-  "version": "1.0.11",
+  "version": "1.1.0",
   "description": "Wiki page CRUD with breadcrumbs + search indexing",
   "homepage": "https://www.molecule.dev/packages/api-resource-wiki-page",
   "type": "module",
@@ -15,6 +15,10 @@
     ".": {
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
+    },
+    "./mount.js": {
+      "types": "./dist/mount.d.ts",
+      "import": "./dist/mount.js"
     }
   },
   "files": [
@@ -47,8 +51,8 @@
   "peerDependencies": {
     "@molecule/api-database": "^1.1.0",
     "@molecule/api-i18n": "^1.0.1",
-    "@molecule/api-middleware-validation": "^1.0.1",
-    "@molecule/api-resource": "^1.2.0",
+    "@molecule/api-middleware-validation": "^1.2.0",
+    "@molecule/api-resource": "^1.6.0",
     "@molecule/api-search": "^1.0.1",
     "@molecule/api-slug": "^1.0.0",
     "express": "^5.0.0",

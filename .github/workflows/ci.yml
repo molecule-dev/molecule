@@ -250,6 +250,7 @@ jobs:
       # the manifest write after a full build.
       - run: npm run check:build-commands
       - run: npm run check:lockfile
+      - run: npm run check:api-runtime-matrix
       - run: npm run check:peer-deps
       # Guard the SEC3 security gates below from silent removal/weakening (e.g.
       # the audit level relaxed under `moderate`, or the secret scan dropped).

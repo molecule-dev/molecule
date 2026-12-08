@@ -1,18 +1,18 @@
 /**
- * Express middleware factory for Zod-based request validation.
+ * Molecule middleware factory for Zod-based request validation.
  *
  * @module
  */
 
-import type { NextFunction, Request, RequestHandler, Response } from 'express'
 import { ZodError, type ZodType } from 'zod'
 
 import { t } from '@molecule/api-i18n'
+import type { MoleculeRequestHandler } from '@molecule/api-resource'
 
 import type { ValidateOptions, ValidationError, ValidationSchema } from './types.js'
 
 /**
- * Creates an Express middleware that validates the request body, params,
+ * Creates a resource middleware that validates the request body, params,
  * and/or query against the provided Zod schemas.
  *
  * On success the parsed (and possibly coerced/defaulted) values replace the
@@ -23,7 +23,7 @@ import type { ValidateOptions, ValidationError, ValidationSchema } from './types
  *
  * @param schema - Object mapping request parts (`body`, `params`, `query`) to Zod schemas.
  * @param options - The failure response's status and body, when they are not the defaults.
- * @returns Express middleware function.
+ * @returns Framework-neutral middleware for a Molecule resource request.
  *
  * @example
  * ```typescript
@@ -36,8 +36,11 @@ import type { ValidateOptions, ValidationError, ValidationSchema } from './types
  * }), handler)
  * ```
  */
-export function validate(schema: ValidationSchema, options: ValidateOptions = {}): RequestHandler {
-  return (req: Request, res: Response, next: NextFunction): void => {
+export function validate(
+  schema: ValidationSchema,
+  options: ValidateOptions = {},
+): MoleculeRequestHandler {
+  return (req, res, next): void => {
     const errors: ValidationError[] = []
 
     try {
@@ -92,12 +95,12 @@ export function validate(schema: ValidationSchema, options: ValidateOptions = {}
  *
  * @param schema - Zod schema for `req.body`.
  * @param options - The failure response's status and body, when they are not the defaults.
- * @returns Express middleware function.
+ * @returns Framework-neutral middleware for a Molecule resource request.
  */
 export function validateBody<T extends ZodType>(
   schema: T,
   options?: ValidateOptions,
-): RequestHandler {
+): MoleculeRequestHandler {
   return validate({ body: schema }, options)
 }
 
@@ -106,12 +109,12 @@ export function validateBody<T extends ZodType>(
  *
  * @param schema - Zod schema for `req.params`.
  * @param options - The failure response's status and body, when they are not the defaults.
- * @returns Express middleware function.
+ * @returns Framework-neutral middleware for a Molecule resource request.
  */
 export function validateParams<T extends ZodType>(
   schema: T,
   options?: ValidateOptions,
-): RequestHandler {
+): MoleculeRequestHandler {
   return validate({ params: schema }, options)
 }
 
@@ -120,11 +123,11 @@ export function validateParams<T extends ZodType>(
  *
  * @param schema - Zod schema for `req.query`.
  * @param options - The failure response's status and body, when they are not the defaults.
- * @returns Express middleware function.
+ * @returns Framework-neutral middleware for a Molecule resource request.
  */
 export function validateQuery<T extends ZodType>(
   schema: T,
   options?: ValidateOptions,
-): RequestHandler {
+): MoleculeRequestHandler {
   return validate({ query: schema }, options)
 }

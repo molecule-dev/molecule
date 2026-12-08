@@ -45,7 +45,7 @@ vi.mock('@molecule/api-i18n', async (importOriginal) => ({
 
 // authorization.ts (imported transitively) pulls in api-jwt at module scope;
 // mock it the same way handlers.test.ts does so the import stays inert.
-vi.mock('@molecule/api-jwt', async (importOriginal) => ({
+vi.mock('@molecule/api-jwt/session.js', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   sign: vi.fn(() => 'mock-jwt-token'),
   decode: vi.fn(),

@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-07",
+  "revision": "b68401615c9ce129a6606ca86951c2698721413a",
+  "runtime": "node",
+  "command": "node scripts/test-hono-live-services.mjs",
+  "passed": 8,
+  "failed": 0,
+  "results": [
+    {
+      "service": "redis",
+      "result": "passed"
+    },
+    {
+      "service": "memcached",
+      "result": "passed"
+    },
+    {
+      "service": "rabbitmq",
+      "result": "passed"
+    },
+    {
+      "service": "meilisearch",
+      "result": "passed"
+    },
+    {
+      "service": "typesense",
+      "result": "passed"
+    },
+    {
+      "service": "chroma",
+      "result": "passed"
+    },
+    {
+      "service": "minio",
+      "result": "passed"
+    },
+    {
+      "service": "mailpit",
+      "result": "passed"
+    }
+  ],
+  "sourceRevision": "2d199094aebb953daf21e404a7e6442277ac6476",
+  "scope": "Loopback Docker services with isolated hono- records"
+}
