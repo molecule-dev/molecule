@@ -5441,12 +5441,12 @@
     ]
   },
   "@molecule/api-analytics-axiom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/axiom_analytics.py", "python/src/molecule_api/bonds/axiom_ingest.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_axiom.py",
-        "case": "authenticated analytics records with identity and timestamps, byte and count caps, 429 retries, partially rejected batches, redaction, and bounded shutdown",
+        "case": "Original TypeScript and Python analytics against the same authenticated receiver. Identical identify, track, page and group NDJSON preserves null and false properties, timestamp and identity fields. Both retry a 429 and match batch delivery counters without exposing reflected response content. Native checks also cover queue limits and bounded shutdown. The vendor live probe skips when token or dataset is absent.",
         "mode": "stub-server"
       }
     ]

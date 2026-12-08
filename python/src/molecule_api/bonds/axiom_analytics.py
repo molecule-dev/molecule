@@ -17,6 +17,21 @@ from molecule_api.bonds.axiom_ingest import (
 )
 
 
+def _selected(fields: Mapping[str, object], *names: str) -> dict[str, object]:
+    return {name: fields[name] for name in names if name in fields}
+
+
+def _properties(
+    base: Mapping[str, object], overrides: Mapping[str, object], *names: str
+) -> dict[str, object]:
+    return defined_fields(
+        {
+            **{key: value for key, value in base.items() if key not in names},
+            **_selected(overrides, *names),
+        }
+    )
+
+
 class AxiomAnalytics:
     secret_definitions = AXIOM_SECRETS
 
@@ -38,18 +53,16 @@ class AxiomAnalytics:
 
     async def identify(self, user: AnalyticsUser) -> None:
         self._ingest.ingest(
-            {
-                "kind": "identify",
-                "event": "user.identified",
-                "userId": user["userId"],
-                "properties": defined_fields(
-                    {
-                        **user.get("traits", {}),
-                        "email": user.get("email"),
-                        "name": user.get("name"),
-                    }
-                ),
-            }
+            defined_fields(
+                {
+                    "kind": "identify",
+                    "event": "user.identified",
+                    "userId": user["userId"],
+                    "properties": _properties(
+                        user.get("traits", {}), user, "email", "name"
+                    ),
+                }
+            )
         )
 
     async def track(self, event: AnalyticsEvent) -> None:
@@ -58,9 +71,7 @@ class AxiomAnalytics:
                 {
                     "kind": "track",
                     "event": event["name"],
-                    "userId": event.get("userId"),
-                    "anonymousId": event.get("anonymousId"),
-                    "properties": event.get("properties"),
+                    **_selected(event, "userId", "anonymousId", "properties"),
                     "_time": analytics_time(event.get("timestamp")),
                 }
             )
@@ -72,22 +83,15 @@ class AxiomAnalytics:
                 {
                     "kind": "page",
                     "event": "page.view",
-                    "userId": page.get("userId"),
-                    "anonymousId": page.get("anonymousId"),
-                    "properties": defined_fields(
-                        {
-                            **page.get("properties", {}),
-                            **{
-                                key: page.get(key)
-                                for key in (
-                                    "name",
-                                    "category",
-                                    "url",
-                                    "path",
-                                    "referrer",
-                                )
-                            },
-                        }
+                    **_selected(page, "userId", "anonymousId"),
+                    "properties": _properties(
+                        page.get("properties", {}),
+                        page,
+                        "name",
+                        "category",
+                        "url",
+                        "path",
+                        "referrer",
                     ),
                 }
             )
@@ -102,7 +106,7 @@ class AxiomAnalytics:
                     "kind": "group",
                     "event": "group",
                     "groupId": group_id,
-                    "properties": traits,
+                    **({"properties": traits} if traits is not None else {}),
                 }
             )
         )

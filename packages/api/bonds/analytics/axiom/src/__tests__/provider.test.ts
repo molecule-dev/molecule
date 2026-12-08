@@ -150,7 +150,11 @@ describe('createAxiomIngester', () => {
     await ingester.flush()
     expect(calls).toHaveLength(1)
     expect(ingester.stats()).toMatchObject({ sent: 0, dropped: 1 })
-    expect(warn).toHaveBeenCalledWith(expect.stringContaining('403'), expect.anything())
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('403'), {
+      dataset: 'd',
+      status: 403,
+      events: 1,
+    })
     await ingester.shutdown()
   })
 
@@ -169,10 +173,10 @@ describe('createAxiomIngester', () => {
     for (let i = 0; i < 3; i++) ingester.ingest({ i })
     await ingester.flush()
     expect(ingester.stats()).toMatchObject({ queued: 3, sent: 2, dropped: 1, pending: 0 })
-    expect(warn).toHaveBeenCalledWith(
-      expect.stringContaining('stored 2 of 3'),
-      expect.objectContaining({ failed: 1, errors: ['bad _time'] }),
-    )
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('stored 2 of 3'), {
+      dataset: 'd',
+      failed: 1,
+    })
     await ingester.shutdown()
   })
 

@@ -78,21 +78,15 @@ def retry_after_seconds(header: str | None) -> float | None:
 
 
 def defined_fields(fields: Mapping[str, object]) -> dict[str, object]:
-    return {
-        key: value for key, value in fields.items() if value is not None and value != ""
-    }
+    return {key: value for key, value in fields.items() if value != ""}
 
 
 def stamped_options(
     options: AxiomOptions | None, identity: Mapping[str, object]
 ) -> AxiomOptions:
     options = options or AxiomOptions()
-    return replace(
-        options,
-        stamp=defined_fields(
-            {"env": os.environ.get("NODE_ENV"), **identity, **options.stamp}
-        ),
-    )
+    env = {"env": os.environ["NODE_ENV"]} if "NODE_ENV" in os.environ else {}
+    return replace(options, stamp=defined_fields({**env, **identity, **options.stamp}))
 
 
 def _configured(option: str | None, name: str) -> str:

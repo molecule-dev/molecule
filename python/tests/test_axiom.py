@@ -254,6 +254,132 @@ async def test_axiom_analytics_events_credentials_and_retry(axiom_receiver, capl
     assert not leaked
 
 
+async def test_axiom_analytics_wire_format_matches_original_typescript(axiom_receiver):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/analytics/axiom/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript Axiom analytics provider are required")
+
+    token, origin = axiom_receiver.token, axiom_receiver.origin
+    requests, outcomes = axiom_receiver.requests, axiom_receiver.outcomes
+    timestamp = "2026-12-08T00:00:00.000Z"
+    identity = {"env": "fixture", "service": "contract", "region": "local"}
+    user = {"userId": "example", "name": "", "traits": {"plan": None, "enabled": False}}
+    track = {
+        "name": "search",
+        "anonymousId": "visitor",
+        "properties": {"query": "lamp", "category": None},
+    }
+    page = {
+        "name": "Search",
+        "path": "/search",
+        "properties": {"referrer": "overridden", "entry": None},
+    }
+    traits = {"active": True, "memberCount": 0, "description": None}
+
+    def queue_responses():
+        outcomes.put_nowait((429, {"Retry-After": "0"}, {}))
+        outcomes.put_nowait((200, {}, {"failed": 1, "failures": [{"error": token}]}))
+        outcomes.put_nowait((403, {}, {"error": token}))
+
+    queue_responses()
+    child = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        const [source] = process.argv.slice(1);
+        registerHooks({
+          resolve(name, context, next) {
+            if (name === './ingester.js' && context.parentURL === source) {
+              return next(name.slice(0, -3) + '.ts', context);
+            }
+            return next(name, context);
+          },
+        });
+        const { createProvider } = await import(source);
+        const cfg = JSON.parse(readFileSync(0, 'utf8'));
+        const warnings = [];
+        const provider = createProvider({
+          ...cfg.identity, token: cfg.token, dataset: 'events/parity', edgeUrl: cfg.origin,
+          orgId: 'fixture-org', stamp: {version: '1'}, maxBatchEvents: 3, retryBaseMs: 1,
+          beforeSend: (event) => ({ ...event, _time: cfg.timestamp }),
+          warn: (...warning) => warnings.push(warning),
+        });
+        await provider.identify(cfg.user);
+        await provider.track({ ...cfg.track, timestamp: new Date(cfg.timestamp) });
+        await provider.page(cfg.page);
+        await provider.flush();
+        await provider.group('organization', cfg.traits);
+        await provider.shutdown();
+        const safeWarnings = !JSON.stringify(warnings).includes(cfg.token);
+        process.stdout.write(JSON.stringify({stats: provider.stats(), safeWarnings}));
+        """,
+        source.as_uri(),
+        env={"NO_PROXY": "127.0.0.1"},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    output, _ = await asyncio.wait_for(
+        child.communicate(
+            json.dumps(
+                {
+                    "token": token,
+                    "origin": origin,
+                    "timestamp": timestamp,
+                    "identity": identity,
+                    "user": user,
+                    "track": track,
+                    "page": page,
+                    "traits": traits,
+                }
+            ).encode()
+        ),
+        15,
+    )
+    assert child.returncode == 0
+    typescript = [await asyncio.wait_for(requests.get(), 2) for _ in range(3)]
+
+    queue_responses()
+    warnings = []
+    provider = AxiomAnalytics(
+        AxiomOptions(
+            token=token,
+            dataset="events/parity",
+            edge_url=origin,
+            org_id="fixture-org",
+            stamp={"version": "1"},
+            max_batch_events=3,
+            retry_base_ms=1,
+            before_send=lambda event: {**event, "_time": timestamp},
+            warn=warnings.append,
+        ),
+        identity=identity,
+    )
+    try:
+        await provider.identify(user)
+        await provider.track({**track, "timestamp": datetime.fromisoformat(timestamp)})
+        await provider.page(page)
+        await provider.flush()
+        await provider.group("organization", traits)
+    finally:
+        await provider.shutdown()
+    native = [await asyncio.wait_for(requests.get(), 2) for _ in range(3)]
+    assert native == typescript
+    assert native[0] == native[1]
+    assert all(request[2] for request in native)
+    safe_warnings = all(token not in warning for warning in warnings)
+    assert safe_warnings
+    assert json.loads(output) == {"stats": provider.stats(), "safeWarnings": True}
+    assert provider.stats() == {"queued": 4, "sent": 2, "dropped": 2, "pending": 0}
+
+
 async def test_axiom_mirrors_sync_logs_with_structure_and_inner_levels(axiom_receiver):
     token, origin, requests = (
         axiom_receiver.token,
