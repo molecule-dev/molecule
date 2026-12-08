@@ -8574,9 +8574,22 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/koyeb/koyeb_test.go",
+          "case": "TestKoyebDedicatedAppLifecycle"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/koyeb/koyeb_test.go",
+          "case": "TestKoyebRejectsUnsafeRequests"
+        }
+      ],
+      "implementation": [
+        "go/bonds/modelhosting/koyeb/koyeb.go"
+      ]
     },
     "@molecule/api-model-hosting-modal": {
       "group": "bonds",
