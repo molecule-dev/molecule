@@ -3173,6 +3173,33 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-formula-engine": {
+    "checks": [
+      {
+        "case": "formula_parses_a1_arithmetic_precedence_coercion_and_excel_errors",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      },
+      {
+        "case": "formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      },
+      {
+        "case": "formula_evaluates_ranges_wildcards_text_and_deterministic_dates",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/formula-engine/src/lib.rs",
+      "rust/crates/formula-engine/src/parser.rs",
+      "rust/crates/formula-engine/src/evaluator.rs",
+      "rust/crates/formula-engine/src/functions.rs",
+      "rust/crates/formula-engine/src/sheet.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-fx-rates": {
     "checks": [
       {

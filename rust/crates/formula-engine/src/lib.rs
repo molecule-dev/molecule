@@ -1,0 +1,221 @@
+//! Typed spreadsheet expressions and incremental A1 worksheets.
+
+mod evaluator;
+mod functions;
+mod parser;
+mod sheet;
+
+use std::{cmp::Ordering, fmt};
+
+use chrono::{DateTime, SecondsFormat, Utc};
+
+pub use evaluator::{EvaluateOptions, evaluate};
+pub use parser::{Ast, Binary, ParseError, Unary, parse_formula};
+pub use sheet::{Config, Sheet, precedents};
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Error {
+    DivisionByZero,
+    Value,
+    Reference,
+    Name,
+    Number,
+    Missing,
+    Circular,
+}
+
+impl Error {
+    pub const fn code(self) -> &'static str {
+        match self {
+            Self::DivisionByZero => "#DIV/0!",
+            Self::Value => "#VALUE!",
+            Self::Reference => "#REF!",
+            Self::Name => "#NAME?",
+            Self::Number => "#NUM!",
+            Self::Missing => "#N/A",
+            Self::Circular => "#CIRC!",
+        }
+    }
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(self.code())
+    }
+}
+impl std::error::Error for Error {}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub enum Value {
+    #[default]
+    Empty,
+    Number(f64),
+    Text(String),
+    Boolean(bool),
+    Date(DateTime<Utc>),
+    Error(Error),
+}
+
+impl Value {
+    pub fn number(&self) -> Result<f64, Error> {
+        match self {
+            Self::Empty => Ok(0.0),
+            Self::Number(n) if n.is_finite() => Ok(*n),
+            Self::Number(_) => Err(Error::Number),
+            Self::Text(text) if text.trim().is_empty() => Ok(0.0),
+            Self::Text(text) => text
+                .trim()
+                .parse::<f64>()
+                .ok()
+                .filter(|n| n.is_finite())
+                .ok_or(Error::Value),
+            Self::Boolean(flag) => Ok(f64::from(u8::from(*flag))),
+            Self::Date(date) => Ok(date_to_serial(*date)),
+            Self::Error(error) => Err(*error),
+        }
+    }
+
+    pub fn text(&self) -> Result<String, Error> {
+        match self {
+            Self::Empty => Ok(String::new()),
+            Self::Number(n) if n.is_finite() => {
+                Ok(if *n == 0.0 { "0".into() } else { n.to_string() })
+            }
+            Self::Number(_) => Err(Error::Number),
+            Self::Text(text) => Ok(text.clone()),
+            Self::Boolean(flag) => Ok(if *flag { "TRUE" } else { "FALSE" }.into()),
+            Self::Date(date) => Ok(date.to_rfc3339_opts(SecondsFormat::Millis, true)),
+            Self::Error(error) => Err(*error),
+        }
+    }
+
+    pub fn boolean(&self) -> Result<bool, Error> {
+        match self {
+            Self::Empty => Ok(false),
+            Self::Boolean(value) => Ok(*value),
+            Self::Number(n) if n.is_finite() => Ok(*n != 0.0),
+            Self::Text(value) if value.trim().eq_ignore_ascii_case("true") => Ok(true),
+            Self::Text(value) if value.trim().eq_ignore_ascii_case("false") => Ok(false),
+            Self::Error(error) => Err(*error),
+            _ => Err(Error::Value),
+        }
+    }
+}
+
+pub fn compare(left: &Value, right: &Value) -> Result<Ordering, Error> {
+    if let Value::Error(error) = left {
+        return Err(*error);
+    }
+    if let Value::Error(error) = right {
+        return Err(*error);
+    }
+    match (left, right) {
+        (Value::Text(left), Value::Text(right)) => {
+            Ok(left.to_uppercase().cmp(&right.to_uppercase()))
+        }
+        (Value::Text(_), _) => Ok(Ordering::Greater),
+        (Value::Date(_), _) => left
+            .number()?
+            .partial_cmp(&right.number()?)
+            .ok_or(Error::Value),
+        (_, Value::Text(_)) => Ok(Ordering::Less),
+        _ => left
+            .number()?
+            .partial_cmp(&right.number()?)
+            .ok_or(Error::Value),
+    }
+}
+
+pub fn date_to_serial(date: DateTime<Utc>) -> f64 {
+    date.timestamp_millis() as f64 / 86_400_000.0 + 25_569.0
+}
+
+pub fn serial_to_date(serial: f64) -> Result<DateTime<Utc>, Error> {
+    let millis = (serial - 25_569.0) * 86_400_000.0;
+    if !millis.is_finite() || millis.abs() > 8.64e15 {
+        return Err(Error::Number);
+    }
+    DateTime::from_timestamp_millis(millis as i64).ok_or(Error::Number)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub struct Cell {
+    pub col: u32,
+    pub row: u32,
+}
+
+impl Cell {
+    pub fn parse(reference: &str) -> Option<Self> {
+        let input = reference.strip_prefix('$').unwrap_or(reference);
+        let end = input.bytes().take_while(u8::is_ascii_alphabetic).count();
+        if end == 0 {
+            return None;
+        }
+        let col = input[..end]
+            .bytes()
+            .try_fold(0u32, |index, byte| {
+                index
+                    .checked_mul(26)?
+                    .checked_add(u32::from(byte.to_ascii_uppercase() - b'A' + 1))
+            })?
+            .checked_sub(1)?;
+        let row = input[end..].strip_prefix('$').unwrap_or(&input[end..]);
+        if row.is_empty() || !row.bytes().all(|byte| byte.is_ascii_digit()) {
+            return None;
+        }
+        Some(Self {
+            col,
+            row: row.parse::<u32>().ok()?.checked_sub(1)?,
+        })
+    }
+}
+
+impl fmt::Display for Cell {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let mut number = u64::from(self.col) + 1;
+        let mut letters = Vec::new();
+        while number > 0 {
+            number -= 1;
+            letters.push(char::from(b'A' + (number % 26) as u8));
+            number /= 26;
+        }
+        for letter in letters.into_iter().rev() {
+            write!(formatter, "{letter}")?;
+        }
+        write!(formatter, "{}", u64::from(self.row) + 1)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Range {
+    pub start: Cell,
+    pub end: Cell,
+}
+
+impl Range {
+    pub fn new(a: Cell, b: Cell) -> Self {
+        Self {
+            start: Cell {
+                col: a.col.min(b.col),
+                row: a.row.min(b.row),
+            },
+            end: Cell {
+                col: a.col.max(b.col),
+                row: a.row.max(b.row),
+            },
+        }
+    }
+
+    pub fn cells(self) -> Result<impl Iterator<Item = Cell>, Error> {
+        if self.start.row > self.end.row || self.start.col > self.end.col {
+            return Err(Error::Reference);
+        }
+        let size = (u64::from(self.end.col) - u64::from(self.start.col) + 1)
+            .saturating_mul(u64::from(self.end.row) - u64::from(self.start.row) + 1);
+        if size > 32_768 {
+            return Err(Error::Reference);
+        }
+        Ok((self.start.row..=self.end.row)
+            .flat_map(move |row| (self.start.col..=self.end.col).map(move |col| Cell { col, row })))
+    }
+}

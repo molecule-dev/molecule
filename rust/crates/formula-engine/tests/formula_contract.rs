@@ -1,0 +1,131 @@
+use chrono::{TimeZone, Utc};
+use molecule_api_formula_engine::{
+    Cell, Config, Error, EvaluateOptions, Sheet, Value, evaluate, parse_formula, precedents,
+};
+
+#[test]
+fn formula_parses_a1_arithmetic_precedence_coercion_and_excel_errors() {
+    let calculate = |formula: &str| {
+        evaluate(
+            &parse_formula(formula).unwrap(),
+            |_| Value::Empty,
+            EvaluateOptions::default(),
+        )
+    };
+    assert_eq!(calculate("=2^3^2"), Value::Number(512.0));
+    assert_eq!(calculate("=-2^2"), Value::Number(4.0));
+    assert_eq!(calculate("=50% * 20 + 1e1"), Value::Number(20.0));
+    assert_eq!(
+        calculate(r#"="Rust " & """quote""""#),
+        Value::Text("Rust \"quote\"".into())
+    );
+    assert_eq!(calculate("=1/0"), Value::Error(Error::DivisionByZero));
+    assert_eq!(
+        calculate(r#"=IFERROR(1/0, "recovered")"#),
+        Value::Text("recovered".into())
+    );
+    assert_eq!(calculate("=UNKNOWN(1)"), Value::Error(Error::Name));
+    assert_eq!(calculate("=ISERROR(1/0)"), Value::Boolean(true));
+    assert_eq!(calculate(r#"="rust"="RUST""#), Value::Boolean(true));
+    assert_eq!(calculate("=SQRT(-1)"), Value::Error(Error::Number));
+    assert_eq!(calculate("=MOD(-3,2)"), Value::Number(1.0));
+    assert!(parse_formula("=SUM(A1:").is_err());
+    assert!(parse_formula(&format!("={}1{}", "(".repeat(150), ")".repeat(150))).is_err());
+    let cell = Cell::parse("$XFD$1048576").unwrap();
+    assert_eq!(
+        cell,
+        Cell {
+            col: 16_383,
+            row: 1_048_575
+        }
+    );
+    assert_eq!(cell.to_string(), "XFD1048576");
+    let parsed = parse_formula("=SUM(B2:A1) + C3").unwrap();
+    assert_eq!(precedents(&parsed).unwrap().len(), 5);
+}
+
+#[test]
+fn formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies() {
+    let options = EvaluateOptions::default();
+    let mut sheet = Sheet::new(Config {
+        columns: 4,
+        rows: 4,
+    });
+    sheet.set_value("A1", Value::Number(10.0), options).unwrap();
+    sheet.set_value("A2", Value::Number(20.0), options).unwrap();
+    sheet.set_formula("B1", "SUM(A1:A2)", options).unwrap();
+    assert_eq!(sheet.get_formula("B1").unwrap(), Some("=SUM(A1:A2)"));
+    sheet.set_formula("B2", "=B1*2", options).unwrap();
+    assert_eq!(sheet.get_value("B2").unwrap(), Value::Number(60.0));
+    sheet.set_value("A1", Value::Number(50.0), options).unwrap();
+    assert_eq!(sheet.get_value("B2").unwrap(), Value::Number(140.0));
+    sheet.set_formula("A1", "=B2", options).unwrap();
+    for address in ["A1", "B1", "B2"] {
+        assert_eq!(
+            sheet.get_value(address).unwrap(),
+            Value::Error(Error::Circular)
+        );
+    }
+    sheet.clear("A1", options).unwrap();
+    assert_eq!(sheet.get_value("B2").unwrap(), Value::Number(40.0));
+    assert_eq!(
+        sheet.evaluate_formula("=A9+1", options),
+        Value::Error(Error::Reference)
+    );
+    assert_eq!(
+        sheet.set_value("A9", Value::Empty, options),
+        Err(Error::Reference)
+    );
+    assert_eq!(
+        sheet.evaluate_formula("=SUM(A1:XFD1048576)", options),
+        Value::Error(Error::Reference)
+    );
+}
+
+#[test]
+fn formula_evaluates_ranges_wildcards_text_and_deterministic_dates() {
+    let mut sheet = Sheet::default();
+    let first = Utc
+        .with_ymd_and_hms(2026, 5, 18, 15, 1, 5)
+        .single()
+        .unwrap();
+    let later = Utc
+        .with_ymd_and_hms(2026, 5, 19, 16, 2, 6)
+        .single()
+        .unwrap();
+    let options = EvaluateOptions { now: Some(first) };
+    for (i, (label, number)) in [("Rust paid", 2.0), ("Else", 3.0), ("Rust open", 5.0)]
+        .into_iter()
+        .enumerate()
+    {
+        sheet
+            .set_value(&format!("A{}", i + 1), Value::Text(label.into()), options)
+            .unwrap();
+        sheet
+            .set_value(&format!("B{}", i + 1), Value::Number(number), options)
+            .unwrap();
+    }
+    assert_eq!(
+        sheet.evaluate_formula(r#"=COUNTIF(A1:A3,"Rust*")"#, options),
+        Value::Number(2.0)
+    );
+    assert_eq!(
+        sheet.evaluate_formula(r#"=SUMIF(A1:A3,"Rust*",B1:B3)"#, options),
+        Value::Number(7.0)
+    );
+    assert_eq!(
+        sheet.evaluate_formula(r#"=SUBSTITUTE("rust-rust","rust","molecule",2)"#, options),
+        Value::Text("rust-molecule".into())
+    );
+    assert_eq!(
+        sheet.evaluate_formula(r#"=DATEDIF(DATE(2026,5,1),TODAY(),"D")"#, options),
+        Value::Number(17.0)
+    );
+    sheet.set_formula("C1", "=NOW()", options).unwrap();
+    sheet
+        .set_value("A1", Value::Empty, EvaluateOptions { now: Some(later) })
+        .unwrap();
+    assert_eq!(sheet.get_value("C1").unwrap(), Value::Date(first));
+    sheet.recompute_all(EvaluateOptions { now: Some(later) });
+    assert_eq!(sheet.get_value("C1").unwrap(), Value::Date(later));
+}

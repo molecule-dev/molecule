@@ -4565,6 +4565,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-formula-engine"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "regex-lite",
+]
+
+[[package]]
 name = "molecule-api-forum-thread"
 version = "0.1.0"
 dependencies = [
