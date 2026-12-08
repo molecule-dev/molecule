@@ -1,10 +1,12 @@
 """Notification inbox ownership and both preference contracts in each database."""
 
 import asyncio
+import json
 import secrets
+import subprocess
+from pathlib import Path
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
@@ -193,3 +195,100 @@ def test_per_event_preferences_validate_patch_and_merge_concurrent_changes(
             service.is_enabled, owner_id, "release.ready", "sms"
         )
         assert client.get(url, headers=reader).json() == {"preferences": {}}
+
+
+def test_event_preferences_match_typescript_for_partially_populated_rows(
+    resource_database, monkeypatch
+):
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/resources/notifications-preferences/src/service.ts"
+    )
+    legacy = {"release.ready": {"push": False}, "billing.reminder": {"sms": True}}
+    patch = {"release.ready": {"email": False}, "launch.ready": {"inApp": False}}
+    oracle = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            import { registerHooks } from 'node:module';
+            import { pathToFileURL } from 'node:url';
+            const { legacy, patch } = JSON.parse(readFileSync(0, 'utf8'));
+            globalThis.fixtureRow = { preferences: legacy };
+            registerHooks({ resolve(name, context, next) {
+              if (name !== '@molecule/api-database') return next(name, context);
+              return next('data:text/javascript,' + encodeURIComponent(`
+                export async function findOne() { return globalThis.fixtureRow; }
+                export async function create(_table, row) { globalThis.fixtureRow = row; }
+                export async function updateMany(_table, _where, fields) {
+                  globalThis.fixtureRow = { ...globalThis.fixtureRow, ...fields };
+                }
+              `), context);
+            }});
+            const { getPreferences, updatePreferences, isEnabled } =
+              await import(pathToFileURL(process.argv[1]));
+            const saved = await updatePreferences('fixture', patch);
+            console.log(JSON.stringify({ saved, stored: await getPreferences('fixture'),
+              missing: await isEnabled('fixture', 'release.ready', 'sms'),
+              disabled: await isEnabled('fixture', 'release.ready', 'push') }));
+            """,
+            str(source),
+        ],
+        input=json.dumps({"legacy": legacy, "patch": patch}),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+    )
+    expected = json.loads(oracle.stdout)
+    bonds, _ = _bonds(resource_database)
+    store = DataStore(resource_database)
+    service = NotificationPreferences(store)
+    with TestClient(create_app(bonds, [USER, NOTIFICATION_PREFERENCES])) as client:
+        (owner_id, owner), (_, reader) = _accounts(client)
+        assert client.portal is not None
+        client.portal.call(
+            store.create,
+            "notifications_preferences",
+            {"userId": owner_id, "preferences": legacy},
+        )
+        path = "/api/me/notification-preferences"
+        updated = client.put(path, headers=owner, json=patch)
+        assert updated.status_code == 200
+        assert updated.json()["preferences"] == expected["saved"]
+        assert (
+            client.get(path, headers=owner).json()["preferences"] == expected["stored"]
+        )
+        assert (
+            client.portal.call(service.is_enabled, owner_id, "release.ready", "sms")
+            is expected["missing"]
+        )
+        assert (
+            client.portal.call(service.is_enabled, owner_id, "release.ready", "push")
+            is expected["disabled"]
+        )
+        assert client.get(path, headers=reader).json() == {"preferences": {}}
+
+        async def failed_operation(*_args):
+            raise RuntimeError("Private fixture diagnostic.")
+
+        monkeypatch.setattr(
+            NotificationPreferences, "get_preferences", failed_operation
+        )
+        monkeypatch.setattr(
+            NotificationPreferences, "update_preferences", failed_operation
+        )
+        failed_load = client.get(path, headers=owner)
+        assert failed_load.status_code == 500
+        assert failed_load.json() == {
+            "error": "Failed to load notification preferences",
+            "errorKey": "notificationsPreferences.error.loadFailed",
+        }
+        failed_update = client.put(path, headers=owner, json=patch)
+        assert failed_update.status_code == 500
+        assert failed_update.json() == {
+            "error": "Failed to update notification preferences",
+            "errorKey": "notificationsPreferences.error.updateFailed",
+        }

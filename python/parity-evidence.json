@@ -4706,12 +4706,17 @@
     ]
   },
   "@molecule/api-notifications-preferences": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/notification_preferences.py",
       "python/src/molecule_api/schemas/notifications_preferences.sql"
     ],
     "checks": [
+      {
+        "path": "python/tests/test_notifications.py",
+        "case": "compares stored and returned per-event preferences with the original TypeScript service for partial legacy rows and new events, with both HTTP operation error envelopes",
+        "mode": "contract"
+      },
       {
         "path": "python/tests/test_notifications.py",
         "case": "per-event channel overrides, default-on policy, input validation, user isolation, and concurrent deep merge on SQLite and PostgreSQL",

@@ -8,7 +8,7 @@ from fastapi import APIRouter, Request, Response
 from pydantic import RootModel, StrictBool, StringConstraints
 
 from molecule_api.database import DataStore, json_object
-from molecule_api.http import json_response, parse_resource_input
+from molecule_api.http import json_response, parse_resource_input, resource_operation
 from molecule_api.notification_center import DeliveryChannel
 from molecule_api.session import Sessions
 
@@ -40,11 +40,13 @@ class NotificationPreferences:
             row = await self.store.find_one(_TABLE, userId=user_id)
             merged = json_object(row["preferences"]).copy() if row else {}
             for event, channels in patch.items():
-                merged[event] = {
-                    **dict.fromkeys(_CHANNELS, True),
-                    **json_object(merged.get(event)),
-                    **channels,
-                }
+                existing = merged.get(event)
+                base = (
+                    dict.fromkeys(_CHANNELS, True)
+                    if existing is None
+                    else json_object(existing)
+                )
+                merged[event] = {**base, **channels}
             if row:
                 await self.store.update(_TABLE, {"preferences": merged}, userId=user_id)
             else:
@@ -79,9 +81,12 @@ class NotificationPreferenceRoutes:
 
     async def get(self, request: Request) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
-        return json_response(
-            {"preferences": await self.preferences.get_preferences(user)}
-        )
+        with resource_operation(
+            "notificationsPreferences.error.loadFailed",
+            "Failed to load notification preferences",
+        ):
+            preferences = await self.preferences.get_preferences(user)
+        return json_response({"preferences": preferences})
 
     async def update(self, request: Request) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
@@ -91,6 +96,9 @@ class NotificationPreferenceRoutes:
             validation_key="notificationsPreferences.error.validationFailed",
             message="Invalid notification preferences payload",
         )
-        return json_response(
-            {"preferences": await self.preferences.update_preferences(user, body.root)}
-        )
+        with resource_operation(
+            "notificationsPreferences.error.updateFailed",
+            "Failed to update notification preferences",
+        ):
+            preferences = await self.preferences.update_preferences(user, body.root)
+        return json_response({"preferences": preferences})
