@@ -7173,11 +7173,11 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_outbound_notifications.py",
-          "case": "configured HTTP delivery, canonical nested metadata, signed bytes, error mapping, and private endpoint handling",
+          "case": "byte-identical JSON and HMAC against the original TypeScript provider for a fixed timestamp, plus signed and unsigned requests, canonical metadata, explicit and environment configuration, HTTP failures, and private endpoint handling",
           "mode": "stub-server"
         }
       ],

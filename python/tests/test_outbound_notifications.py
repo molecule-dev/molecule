@@ -80,7 +80,7 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
             if kind == "slack-timeout":
                 await reader.read()
                 return
-            reply = "503 Unavailable" if kind == "slack" else "200 OK"
+            reply = "503 Unavailable" if kind in {"slack", "webhook-fail"} else "200 OK"
             writer.write(
                 f"HTTP/1.1 {reply}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode()
             )
@@ -92,7 +92,9 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
     server = await asyncio.start_server(accept, "127.0.0.1", 0)
     monkeypatch.setenv("NO_PROXY", "127.0.0.1")
     origin = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
-    webhook = WebhookNotifications(f"{origin}/webhook", signed_secret)
+    monkeypatch.setenv("NOTIFICATIONS_WEBHOOK_URL", f"{origin}/webhook")
+    monkeypatch.setenv("NOTIFICATIONS_WEBHOOK_SECRET", signed_secret)
+    webhook = WebhookNotifications()
     slack = SlackNotifications(f"{origin}/slack/{test_token}")
     app = from_environment(
         SQLitePool(":memory:"),
@@ -194,6 +196,64 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
             finally:
                 await accepted.close()
                 await missing.close()
+
+        unsigned = WebhookNotifications(f"{origin}/webhook-unsigned", "")
+        failed = WebhookNotifications(f"{origin}/webhook-fail")
+        try:
+            payload = {"subject": "Molecule", "body": "Release"}
+            assert await unsigned.send(payload) == {"success": True}
+            assert "x-signature-256" not in records["webhook-unsigned"][0]
+            assert "metadata" not in json.loads(records["webhook-unsigned"][1])
+            assert await failed.send(payload) == {
+                "success": False,
+                "error": "Webhook returned HTTP 503",
+            }
+        finally:
+            await unsigned.close()
+            await failed.close()
+        webhook_source = source.parents[2] / "webhook/src/provider.ts"
+        if node is not None and webhook_source.is_file():
+            reference = await asyncio.to_thread(
+                subprocess.run,
+                [
+                    node,
+                    "--input-type=module",
+                    "-e",
+                    """
+                import { readFileSync } from 'node:fs';
+                import { registerHooks } from 'node:module';
+                registerHooks({ resolve(name, context, next) {
+                  return name === './secrets.js' ? next('data:text/javascript,export{}', context)
+                    : next(name, context);
+                }});
+                const { destination, secret, notification, timestamp } = JSON.parse(readFileSync(0, 'utf8'));
+                const { createProvider } = await import(process.argv[1]);
+                globalThis.Date = class extends Date { constructor() { super(timestamp); } };
+                const result = await createProvider({ url: destination, secret }).send(notification);
+                console.log(JSON.stringify(result));
+                """,
+                    webhook_source.as_uri(),
+                ],
+                input=json.dumps(
+                    {
+                        "destination": origin + "/webhook-reference",
+                        "secret": signed_secret,
+                        "notification": {
+                            key: decoded[key] for key in ("subject", "body", "metadata")
+                        },
+                        "timestamp": decoded["timestamp"],
+                    }
+                ),
+                env={**os.environ, "NO_PROXY": "127.0.0.1"},
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=15,
+            )
+            assert json.loads(reference.stdout) == {"success": True}
+            reference_headers, reference_body = records["webhook-reference"]
+            assert reference_body == body
+            assert reference_headers["x-signature-256"] == headers["x-signature-256"]
     assert (
         not webhook._http._endpoint._transports
         and not slack._http._endpoint._transports
@@ -203,6 +263,7 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
 
 async def test_unconfigured_outbound_notification_bonds_return_failures(monkeypatch):
     monkeypatch.delenv("NOTIFICATIONS_SLACK_WEBHOOK_URL", raising=False)
+    monkeypatch.delenv("NOTIFICATIONS_WEBHOOK_URL", raising=False)
     payload = {"subject": "Not sent", "body": "No destination"}
     for provider in [WebhookNotifications(), SlackNotifications()]:
         try:

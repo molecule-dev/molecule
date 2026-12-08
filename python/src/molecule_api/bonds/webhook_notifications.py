@@ -14,11 +14,15 @@ class WebhookNotifications:
     name = "webhook"
     secret_definitions = (
         SecretDefinition(
-            "NOTIFICATIONS_WEBHOOK_URL", "Destination URL for outbound notifications."
+            "NOTIFICATIONS_WEBHOOK_URL",
+            "Notification webhook URL — HTTPS endpoint that receives notification POSTs from your app.",
+            example="https://example.com/hooks/notify",
         ),
         SecretDefinition(
             "NOTIFICATIONS_WEBHOOK_SECRET",
-            "HMAC signing key for outbound notifications.",
+            "Notification webhook signing secret — Shared secret used to HMAC-sign webhook payloads "
+            "so the receiver can verify them; share it with the receiving service. "
+            "Auto-generated at scaffold — no manual setup needed.",
             required=False,
         ),
     )
@@ -26,15 +30,17 @@ class WebhookNotifications:
     def __init__(
         self, url: str | None = None, secret: str | None = None, *, timeout: float = 10
     ) -> None:
-        self._secret = secret
-        self._http = NotificationHttp(url, timeout)
+        self._secret = (
+            os.environ.get("NOTIFICATIONS_WEBHOOK_SECRET") if secret is None else secret
+        )
+        destination = (
+            os.environ.get("NOTIFICATIONS_WEBHOOK_URL") if url is None else url
+        )
+        self._http = NotificationHttp(destination, timeout)
 
     @classmethod
     def from_environment(cls) -> "WebhookNotifications":
-        return cls(
-            os.environ.get("NOTIFICATIONS_WEBHOOK_URL"),
-            os.environ.get("NOTIFICATIONS_WEBHOOK_SECRET"),
-        )
+        return cls()
 
     async def send(self, notification: Notification) -> NotificationResult:
         envelope: dict[str, object] = {
