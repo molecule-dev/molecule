@@ -598,7 +598,7 @@
     ]
   },
   "@molecule/api-database": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/database.py",
       "python/src/molecule_api/database_provider.py"
@@ -606,7 +606,7 @@
     "checks": [
       {
         "path": "python/tests/test_database_conformance.py",
-        "case": "Direct and bonded store query option normalization with malformed filters and empty bulk mutations refused before forwarding to a custom store",
+        "case": "original TypeScript parity for admissible datastore query shapes, scoped store forwarding and mutation metadata, with empty bulk mutations refused before forwarding",
         "mode": "contract"
       },
       {

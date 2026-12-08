@@ -4,7 +4,8 @@ import json
 import os
 import shutil
 import subprocess
-from asyncio import Event, get_running_loop, to_thread
+from asyncio import Event, create_task, gather, timeout, to_thread
+from asyncio import sleep as async_sleep
 from contextlib import suppress
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -64,6 +65,19 @@ def vendor_receiver():
                 self.send_header("Retry-After", "0")
                 self.end_headers()
                 self.wfile.write(payload)
+                return
+            if scenario in ("cancel-slow-headers", "cancel-after-content"):
+                self.connection.settimeout(5)
+                with suppress(OSError):
+                    if scenario == "cancel-after-content":
+                        self.send_response(200)
+                        self.send_header("Content-Type", "text/event-stream")
+                        self.end_headers()
+                        self.wfile.write(
+                            b'data: {"choices":[{"delta":{"content":"Draft"}}]}\n\n'
+                        )
+                        self.wfile.flush()
+                    self.rfile.read(1)
                 return
             if scenario == "slow-headers" and len(calls) == 1:
                 sleep(0.5)
@@ -837,25 +851,39 @@ async def test_deepseek_cancellation_during_pending_io(vendor_receiver, scenario
     signal = Event()
     stalls = []
     provider = DeepSeekAI(api_key=key, base_url=origin, on_stream_stall=stalls.append)
-    timeout = get_running_loop().call_later(0.1, signal.set)
+    content_received = Event()
+
+    async def collect():
+        events = []
+        async for event in provider.chat(
+            {
+                "messages": [],
+                "signal": signal,
+                "extraBody": {"fixture": f"cancel-{scenario}"},
+            }
+        ):
+            events.append(event)
+            if event["type"] == "text":
+                content_received.set()
+        return events
+
+    pending = create_task(collect())
     try:
-        events = [
-            event
-            async for event in provider.chat(
-                {
-                    "messages": [],
-                    "signal": signal,
-                    "extraBody": {"fixture": scenario},
-                }
-            )
-        ]
+        async with timeout(4):
+            while not calls:
+                await async_sleep(0.005)
+            if scenario == "after-content":
+                await content_received.wait()
+            signal.set()
+            events = await pending
         assert len(calls) == 1 and stalls == []
         assert events[-1] == {
             "type": "error",
             "message": "The model request was cancelled.",
         }
     finally:
-        timeout.cancel()
+        pending.cancel()
+        await gather(pending, return_exceptions=True)
         await provider.close()
 
 

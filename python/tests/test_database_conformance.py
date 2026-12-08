@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import shutil
 import sqlite3
 import ssl
 import subprocess
@@ -14,7 +15,12 @@ from uuid import uuid4
 import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
-from molecule_api.database import DatabaseConfig, DataStore
+from molecule_api.database import (
+    DatabaseConfig,
+    DataStore,
+    MutationResult,
+    normalize_find_many_options,
+)
 from molecule_api.database_provider import Databases
 from molecule_api.migrations import create_migrator
 from molecule_api.server import create_app
@@ -210,6 +216,80 @@ async def test_database_facade_checks_query_shapes_before_calling_custom_store()
     store.find_many.assert_awaited_once_with(
         "records", {"where": where, "order_by": order}
     )
+
+    # Preserve the mutation metadata already produced by a custom datastore.
+    record = {"id": "fixture"}
+    mutation = MutationResult(record, 0)
+    store.create.side_effect = [mutation, record]
+    assert await databases.create("records", record) is mutation
+    assert await databases.create("records", record) == MutationResult(record, 1)
+
+
+def test_database_query_shape_guards_match_original_typescript():
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/core/database/src/query-guards.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript database guards are required")
+    condition = {"field": "owner", "operator": "=", "value": "fixture"}
+    queries = [
+        {},
+        {"where": [condition]},
+        {"where": [condition], "orderBy": [{"field": "owner", "direction": "desc"}]},
+        {"limit": 0, "offset": 1, "select": ["owner", "name"]},
+        {"where": []},
+        {"where": {"owner": "fixture"}},
+        {"conditions": [condition]},
+        {"where": [{"field": "owner"}]},
+        {"where": [None]},
+        {"orderBy": {"field": "owner", "direction": "asc"}},
+        {"select": [""]},
+        {"select": "owner"},
+        [condition],
+        condition,
+        "unrecognized",
+        None,
+    ]
+    oracle = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            const { assertFindManyOptions } = await import(process.argv[1]);
+            const inputs = JSON.parse(readFileSync(0, 'utf8'));
+            console.log(JSON.stringify(inputs.map(options => {
+              try {
+                assertFindManyOptions(options);
+                return true;
+              } catch (error) {
+                if (!(error instanceof TypeError)) throw error;
+                return false;
+              }
+            })));
+            """,
+            source.as_uri(),
+        ],
+        input=json.dumps(queries),
+        env={},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert oracle.returncode == 0, oracle.stderr
+    admissible = []
+    for options in queries:
+        try:
+            normalize_find_many_options(options)
+        except TypeError:
+            admissible.append(False)
+        else:
+            admissible.append(True)
+    assert admissible == json.loads(oracle.stdout)
 
 
 def test_sqlite_placeholder_lexing():

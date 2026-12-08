@@ -48,6 +48,8 @@ class Databases:
 
     def __init__(self, bonds: BondRegistry) -> None:
         self._bonds = bonds
+        self._bonds.expect_bond("database")
+        self._bonds.expect_bond("datastore")
 
     def set_pool(self, pool: Database) -> None:
         self._bonds.bond("database", pool)
@@ -101,7 +103,12 @@ class Databases:
         return await self.get_store().count(table, where)
 
     async def create(self, table: str, data: Mapping[str, object]) -> MutationResult:
-        return MutationResult(await self.get_store().create(table, data), 1)
+        created = await self.get_store().create(table, data)
+        return (
+            created
+            if isinstance(created, MutationResult)
+            else MutationResult(created, 1)
+        )
 
     async def update_by_id(
         self, table: str, id: str | int, data: Mapping[str, object]
