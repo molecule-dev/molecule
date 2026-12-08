@@ -23,6 +23,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/emailtemplates"
 	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/encryption"
 	"github.com/molecule-dev/molecule/go/core/entitlements"
@@ -182,6 +183,8 @@ type Config struct {
 	Embeddings   embeddings.Provider
 	Translation  translation.Provider
 	VectorStore  vectorstore.Provider
+	// EmailTemplates adds or overrides application-scoped email templates.
+	EmailTemplates []emailtemplates.Template
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -561,6 +564,16 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	if err = bond.Register(registry, i18n.Category, translator); err != nil {
+		return nil, err
+	}
+	templates, err := emailtemplates.New(registry)
+	if err != nil {
+		return nil, err
+	}
+	if err = templates.Register(cfg.EmailTemplates...); err != nil {
+		return nil, err
+	}
+	if err = bond.Register(registry, emailtemplates.Category, templates); err != nil {
 		return nil, err
 	}
 	if cfg.Logger != nil {
