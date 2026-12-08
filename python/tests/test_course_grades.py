@@ -505,9 +505,17 @@ async def test_grade_routes_match_original_express(compare_mounted_resource):
             ["POST", grades, "owner", new_grade],
             ["POST", grades, "moderator", {**new_grade, "maxPoints": 0}],
             ["POST", grades, "moderator", new_grade, "id"],
+            ["POST", grades, "moderator", new_grade],
+            [
+                "POST",
+                grades,
+                "moderator",
+                {**new_grade, **_identifiers("assignmentId"), "userId": ":observer"},
+            ],
             ["GET", grade, "observer", None],
             ["GET", grade, "owner", None],
             ["PATCH", grade, "owner", {"scorePoints": 93}],
+            ["PATCH", grade, "moderator", {"scorePoints": None, "maxPoints": None}],
             [
                 "PATCH",
                 grade,
@@ -536,3 +544,52 @@ async def test_grade_routes_match_original_express(compare_mounted_resource):
         path_prefix="",
         administration_permission="grade:manage",
     )
+
+
+async def test_grade_concurrent_original_writes_preserve_enrollment_owner(
+    run_original_resource_database,
+):
+    base = {
+        **_identifiers("enrollmentId", "assignmentId", "userId", "courseId"),
+        "scorePoints": 75,
+        "maxPoints": 100,
+    }
+    result = await run_original_resource_database(
+        "grade",
+        """
+        async function post(body) {
+          let status;
+          let result;
+          const res = {
+            locals:{session:{userId:data.actor,isAdmin:true}},
+            status(code) { status = code; return this; },
+            json(value) { result = value; return this; }
+          };
+          await provider.requestHandlerMap.create({body}, res);
+          return [status,result?.errorKey ?? null];
+        }
+        const assignments = await Promise.all(Array.from({length:4},()=>post(data.base)));
+        const ownership = await Promise.all([
+          post({...data.base, enrollmentId:data.newEnrollment}),
+          post({...data.base, enrollmentId:data.newEnrollment,
+                assignmentId:data.otherAssignment, userId:data.otherStudent})
+        ]);
+        const rows = await database.findMany('grades');
+        await pool.end();
+        process.stdout.write(JSON.stringify({assignments,ownership,count:rows.length}));
+        """,
+        "grades.sql",
+        {
+            "base": base,
+            **_identifiers("actor", "newEnrollment", "otherAssignment", "otherStudent"),
+        },
+    )
+    assert sorted(result["assignments"]) == [
+        [201, None],
+        *([[409, "grade.error.duplicate"]] * 3),
+    ]
+    assert sorted(result["ownership"]) == [
+        [201, None],
+        [400, "grade.error.invalidEnrollment"],
+    ]
+    assert result["count"] == 2

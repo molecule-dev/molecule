@@ -6,6 +6,7 @@ import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 import { isGradeAdmin } from '../authorizers/index.js'
 import { resolveLetter, toPercent } from '../scale.js'
 import type { Grade, UpdateGradeInput } from '../types.js'
+import { withGradeWrite } from '../write-lock.js'
 
 /**
  * Updates a grade by ID. Only `scorePoints`, `maxPoints`, and `comment`
@@ -42,66 +43,61 @@ export async function update(req: MoleculeRequest, res: MoleculeResponse): Promi
   }
 
   const id = req.params.id as string
-  const input = req.body as UpdateGradeInput
-
-  const grade = await findById<Grade>('grades', id)
-  if (!grade) {
-    res.status(404).json({
-      error: t('grade.error.notFound', undefined, { defaultValue: 'Grade not found' }),
-      errorKey: 'grade.error.notFound',
-    })
-    return
-  }
-
-  const nextScorePoints = input.scorePoints ?? grade.scorePoints
-  const nextMaxPoints = input.maxPoints ?? grade.maxPoints
-
-  if (
-    typeof nextScorePoints !== 'number' ||
-    typeof nextMaxPoints !== 'number' ||
-    Number.isNaN(nextScorePoints) ||
-    Number.isNaN(nextMaxPoints)
-  ) {
-    res.status(400).json({
-      error: t('grade.error.scoreNumeric', undefined, {
-        defaultValue: 'scorePoints and maxPoints must be numbers',
-      }),
-      errorKey: 'grade.error.scoreNumeric',
-    })
-    return
-  }
-
-  if (nextMaxPoints <= 0) {
-    res.status(400).json({
-      error: t('grade.error.maxPointsPositive', undefined, {
-        defaultValue: 'maxPoints must be greater than zero',
-      }),
-      errorKey: 'grade.error.maxPointsPositive',
-    })
-    return
-  }
-
-  if (nextScorePoints < 0 || nextScorePoints > nextMaxPoints) {
-    res.status(400).json({
-      error: t('grade.error.scoreOutOfRange', undefined, {
-        defaultValue: 'scorePoints must be between 0 and maxPoints',
-      }),
-      errorKey: 'grade.error.scoreOutOfRange',
-    })
-    return
-  }
-
-  const data: Record<string, unknown> = { updatedAt: new Date().toISOString() }
-  if (input.scorePoints !== undefined) data.scorePoints = input.scorePoints
-  if (input.maxPoints !== undefined) data.maxPoints = input.maxPoints
-  if (input.comment !== undefined) data.comment = input.comment
-  if (input.scale) {
-    const percent = toPercent(nextScorePoints, nextMaxPoints)
-    data.letter = percent !== null ? resolveLetter(percent, input.scale) : null
-  }
+  const input = (req.body ?? {}) as UpdateGradeInput
 
   try {
-    const result = await updateById<Grade>('grades', id, data)
+    const result = await withGradeWrite({ gradeId: id }, async () => {
+      const grade = await findById<Grade>('grades', id)
+      if (!grade) {
+        return {
+          status: 404,
+          key: 'grade.error.notFound',
+          message: 'Grade not found',
+        } as const
+      }
+
+      const nextScorePoints = input.scorePoints ?? grade.scorePoints
+      const nextMaxPoints = input.maxPoints ?? grade.maxPoints
+      if (!Number.isFinite(nextScorePoints) || !Number.isFinite(nextMaxPoints)) {
+        return {
+          status: 400,
+          key: 'grade.error.scoreNumeric',
+          message: 'scorePoints and maxPoints must be numbers',
+        } as const
+      }
+      if (nextMaxPoints <= 0) {
+        return {
+          status: 400,
+          key: 'grade.error.maxPointsPositive',
+          message: 'maxPoints must be greater than zero',
+        } as const
+      }
+      if (nextScorePoints < 0 || nextScorePoints > nextMaxPoints) {
+        return {
+          status: 400,
+          key: 'grade.error.scoreOutOfRange',
+          message: 'scorePoints must be between 0 and maxPoints',
+        } as const
+      }
+
+      const data: Record<string, unknown> = { updatedAt: new Date().toISOString() }
+      if (input.scorePoints != null) data.scorePoints = input.scorePoints
+      if (input.maxPoints != null) data.maxPoints = input.maxPoints
+      if (input.comment !== undefined) data.comment = input.comment
+      if (input.scale) {
+        const percent = toPercent(nextScorePoints, nextMaxPoints)
+        data.letter = percent !== null ? resolveLetter(percent, input.scale) : null
+      }
+      const mutation = await updateById<Grade>('grades', id, data)
+      return { status: 200, data: mutation.data } as const
+    })
+    if (result.status !== 200) {
+      res.status(result.status).json({
+        error: t(result.key, undefined, { defaultValue: result.message }),
+        errorKey: result.key,
+      })
+      return
+    }
     logger.debug('Grade updated', { id })
     res.json(result.data)
   } catch (error) {

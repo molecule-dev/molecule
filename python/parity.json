@@ -10064,7 +10064,7 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_course_grades.py",
@@ -10073,12 +10073,12 @@
         },
         {
           "path": "python/tests/test_course_grades.py",
-          "case": "parallel grade submissions maintain unique assignments and enrollment ownership",
-          "mode": "contract"
+          "case": "Concurrent original Node and Python grade writes on SQLite and PostgreSQL preserve unique assignments and enrollment ownership, including status 409 on duplicates and 400 on conflicting enrollment ownership.",
+          "mode": "local-live"
         },
         {
           "path": "python/tests/test_course_grades.py",
-          "case": "Nineteen requests against original Express per database cover signed grade administration, scoped reads, custom scales, weighted averages, raw transcripts, GPA, and deletion.",
+          "case": "Twenty-two requests against original Express per database cover signed grade administration, scoped reads, custom scales, null score updates, conflicting enrollment ownership, duplicates, weighted averages, raw transcripts, GPA, and deletion.",
           "mode": "contract"
         }
       ],
