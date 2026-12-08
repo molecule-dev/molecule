@@ -1,7 +1,11 @@
 //! Standalone typed validation for resource properties, emails, and UUIDs.
 
+use std::fmt;
+
 use serde::de::DeserializeOwned;
 use serde_json::Value;
+
+pub use molecule_api::middleware::validation::{Schema, ValidationIssue};
 
 /// Determine whether the text matches Molecule's legacy UUID validation rule.
 pub fn is_uuid(value: &str) -> bool {
@@ -115,5 +119,48 @@ pub fn get_valid_props<T: DeserializeOwned>(
             })
             .collect::<Vec<_>>()
             .join("."),
+    })
+}
+
+/// Parse and coerce values using the same typed schema as the request validators.
+pub fn validate<S: Schema>(props: Value) -> Result<S::Output, Vec<ValidationIssue>> {
+    S::parse(props)
+}
+
+/// Rust's result preserves schema issues for callers that handle validation inline.
+pub use validate as safe_parse;
+
+#[derive(Debug, Eq, PartialEq)]
+pub struct InvalidSchemaProps {
+    pub resource: String,
+    pub issues: Vec<ValidationIssue>,
+}
+
+impl fmt::Display for InvalidSchemaProps {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        for (index, issue) in self.issues.iter().enumerate() {
+            if index > 0 {
+                formatter.write_str(", ")?;
+            }
+            write!(
+                formatter,
+                "{}.{}: {}",
+                self.resource, issue.field, issue.message
+            )?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for InvalidSchemaProps {}
+
+/// Validate resource props and preserve every issue in the schema's validation order.
+pub fn get_valid_props_with_schema<S: Schema>(
+    resource: &str,
+    props: Value,
+) -> Result<S::Output, InvalidSchemaProps> {
+    validate::<S>(props).map_err(|issues| InvalidSchemaProps {
+        resource: resource.to_owned(),
+        issues,
     })
 }

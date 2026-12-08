@@ -180,6 +180,43 @@ fn validation_predicates_match_typescript() {
 }
 
 #[test]
+fn programmatic_schema_validation_retains_all_issues_with_typescript_resource_prefixes() {
+    use molecule_api::middleware::validation::{PaginationQuery, PaginationSchema};
+
+    let raw = serde_json::json!({"page":"2","perPage":"3","ignored":"rust-unknown"});
+    let parsed: PaginationQuery = validation::validate::<PaginationSchema>(raw.clone()).unwrap();
+    assert_eq!(parsed.page, 2);
+    assert_eq!(parsed.per_page, 3);
+    assert_eq!(
+        validation::safe_parse::<PaginationSchema>(raw.clone()).unwrap(),
+        parsed
+    );
+    assert_eq!(
+        validation::get_valid_props_with_schema::<PaginationSchema>("List", raw).unwrap(),
+        parsed
+    );
+
+    let invalid = serde_json::json!({"page":"0","perPage":"101"});
+    let issues = validation::safe_parse::<PaginationSchema>(invalid.clone()).unwrap_err();
+    assert_eq!(issues.len(), 2);
+    assert_eq!(issues[0].field, "page");
+    assert_eq!(issues[0].code, "too_small");
+    assert_eq!(issues[1].field, "perPage");
+    assert_eq!(issues[1].code, "too_big");
+    assert_eq!(
+        validation::validate::<PaginationSchema>(invalid.clone()).unwrap_err(),
+        issues
+    );
+    let rejected =
+        validation::get_valid_props_with_schema::<PaginationSchema>("List", invalid).unwrap_err();
+    assert_eq!(rejected.issues, issues);
+    assert_eq!(
+        rejected.to_string(),
+        "List.page: Too small: expected number to be >0, List.perPage: Too big: expected number to be <=100"
+    );
+}
+
+#[test]
 fn range_hash_and_count_match_typescript() {
     for case in fixtures().breach {
         let hash = breach_check::sha1_split(&case.input);

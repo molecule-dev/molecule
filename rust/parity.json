@@ -15001,10 +15001,15 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "validation_predicates_match_typescript",
+          "mode": "contract",
+          "path": "rust/crates/utilities/tests/utilities_contract.rs"
+        },
+        {
+          "case": "programmatic_schema_validation_retains_all_issues_with_typescript_resource_prefixes",
           "mode": "contract",
           "path": "rust/crates/utilities/tests/utilities_contract.rs"
         }
