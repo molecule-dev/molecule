@@ -14,8 +14,15 @@
  * A colour the app adds to its theme (`bg-accent`, where its stylesheet defines `--color-accent`)
  * is read only when the app has declared that colour for the type checker in
  * `src/app-colors.d.ts` (`interface AppColors { accent: true }`): the call written without the
- * declaration does not compile. A class naming a colour the app defines but has not declared is
- * not read, and is named as undeclared (`undeclaredColours`), so the rule can say what to declare.
+ * declaration does not compile. A font family and a style of the app's own are declared the same
+ * way (`src/app-fonts.d.ts`, `src/app-styles.d.ts`) and read only then. The names are read by the
+ * bond (`appNamesIn`), which the app's build reads them with too. A class naming a colour the app
+ * defines, or a font family it uses, but has not declared is not read, and is named as undeclared
+ * (`undeclaredColours`, `undeclaredFonts`), so the rule can say what to declare.
+ *
+ * The reading also says whether a class draws nothing on its own (`drawsNothing`): the switches of
+ * Tailwind 3, `transform` and `filter`, which Tailwind 4 gives a rule that repeats variables
+ * nothing sets. No call returns them, as there is nothing to draw, and the fix leaves them out.
  *
  * The reading also says whether the class map's composer leaves a list as it stands
  * (`composerKeeps`). The Tailwind styling bond registers a class merger at startup that drops an
@@ -49,10 +56,23 @@ const MAX_DECLARATIONS = 200
  */
 
 /**
+ * The font families that class names use, which the workspace has not declared for the type
+ * checker; `null` when there are none, or when nothing can say.
+ *
+ * @typedef {(tokens: string[]) => (string[] | null)} UndeclaredFonts
+ */
+
+/**
  * Whether the class map's composer returns a list of classes unchanged. Always `true` where no
  * merger is registered, as in an app that installs no styling bond.
  *
  * @typedef {(tokens: string[]) => boolean} ComposerKeeps
+ */
+
+/**
+ * Whether a class draws nothing on its own, so no call returns it. `false` where nothing can say.
+ *
+ * @typedef {(token: string) => boolean} DrawsNothing
  */
 
 /**
@@ -62,7 +82,19 @@ const MAX_DECLARATIONS = 200
  * @property {ClassCallReader} classCallSource The call that returns one class, or `null`.
  * @property {UndeclaredColours} undeclaredColours The colours the tokens name that the app defines
  *   and has not declared in `src/app-colors.d.ts`.
+ * @property {UndeclaredFonts} undeclaredFonts The font families the tokens name that the app has
+ *   not declared in `src/app-fonts.d.ts`.
  * @property {ComposerKeeps} composerKeeps Whether the composer leaves a list as it stands.
+ * @property {DrawsNothing} drawsNothing Whether a class draws nothing on its own.
+ */
+
+/**
+ * What a workspace declares for the type checker.
+ *
+ * @typedef {object} DeclaredNames
+ * @property {Set<string>} colours The colours, as `src/app-colors.d.ts` declares them.
+ * @property {Set<string>} fonts The font families, as `src/app-fonts.d.ts` declares them.
+ * @property {Set<string>} styles The styles of the app's own, as `src/app-styles.d.ts` declares them.
  */
 
 /**
@@ -110,17 +142,25 @@ async function composerOf(bond, entry) {
 }
 
 /**
- * The colours a workspace declares for the type checker: the keys of every `AppColors` interface
- * under its `src`, as `src/app-colors.d.ts` declares them.
+ * What a workspace declares for the type checker: the keys of every `AppColors`, `AppFonts` and
+ * `AppStyles` interface under its `src`, as `src/app-colors.d.ts` and its siblings declare them.
  *
  * @param {URL} configUrl - The workspace's `eslint.config.js` URL (`import.meta.url`).
- * @returns {Set<string>} The declared colour names.
+ * @param {object} bond - The bond the workspace installs, which reads them; a bond published before
+ *   it could has no `appNamesIn`, and the colours alone are read here, as before.
+ * @returns {DeclaredNames} The declared names, each an empty set where the workspace declares none.
  */
-function declaredColours(configUrl) {
-  const declared = new Set()
+function declaredIn(configUrl, bond) {
+  /**
+   * The names by kind, each starting empty.
+   *
+   * @type {{ colours: Set<string>, fonts: Set<string>, styles: Set<string> }}
+   */
+  const names = { colours: new Set(), fonts: new Set(), styles: new Set() }
   const source = fileURLToPath(new URL('./src/', configUrl))
-  if (!existsSync(source)) return declared
-  /** Read every declaration file under a directory. */
+  if (!existsSync(source)) return names
+  /** The text of every declaration file under a directory. */
+  const texts = []
   const walk = (dir) => {
     let entries
     try {
@@ -132,29 +172,49 @@ function declaredColours(configUrl) {
       const full = join(dir, entry.name)
       if (entry.isDirectory()) {
         if (!entry.name.startsWith('.') && entry.name !== 'node_modules') walk(full)
-      } else if (entry.name.endsWith('.d.ts') && declared.size < MAX_DECLARATIONS) {
-        // A comment declares nothing: an example in one is no colour.
-        const text = readFileSync(full, 'utf8')
-          .replace(/\/\*[\s\S]*?\*\//g, '')
-          .replace(/^\s*\/\/.*$/gm, '')
-        for (const body of text.matchAll(/\binterface\s+AppColors\b[^{]*\{([^}]*)\}/g))
-          for (const key of body[1].matchAll(
-            /(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*\??\s*:/g,
-          ))
-            declared.add(key[1] ?? key[2] ?? key[3])
-      }
+      } else if (entry.name.endsWith('.d.ts') && texts.length < MAX_DECLARATIONS)
+        texts.push(readFileSync(full, 'utf8'))
     }
   }
   walk(source)
-  return declared
+  if (typeof bond.appNamesIn === 'function') {
+    const read = bond.appNamesIn(texts)
+    for (const kind of ['colours', 'fonts', 'styles'])
+      for (const name of read[kind] ?? []) names[kind].add(String(name))
+    return names
+  }
+  // A bond that cannot read them: the colours, as the interface's `AppColors` declares them.
+  for (const text of texts) {
+    // A comment declares nothing: an example in one is no colour.
+    const bare = text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '')
+    for (const body of bare.matchAll(/\binterface\s+AppColors\b[^{]*\{([^}]*)\}/g))
+      for (const key of body[1].matchAll(/(?:'([^']+)'|"([^"]+)"|([A-Za-z_$][\w$]*))\s*\??\s*:/g))
+        names.colours.add(key[1] ?? key[2] ?? key[3])
+  }
+  return names
+}
+
+/**
+ * The font family a class names, where it names one: the name after `font-`, in quotes where the
+ * family is one the app loads by name (`font-['Inter']`), with a space in the name written as the
+ * underscore a class takes in place of one; `null` for any other class.
+ *
+ * @param {string} token - One class, with any conditions.
+ * @returns {string | null} The family's name as the app declares it.
+ */
+function familyNameOf(token) {
+  const rest = token.replace(/^(?:[\w-]+:)+/, '')
+  const family = rest.match(/^font-(?:\['([^'\\]+)'\]|([a-z][a-z0-9-]*))$/)
+  // A family in quotes is the app's, with each underscore a space of its name.
+  return family ? (family[1] !== undefined ? family[1].replaceAll('_', ' ') : family[2]) : null
 }
 
 /**
  * The bond's reading, for one workspace.
  *
- * @param {{ classCallSource: (token: string, colours?: ReadonlySet<string>) => (string | null), COLOR_NAMES?: unknown }} bond - The bond the workspace installs.
+ * @param {{ classCallSource: (token: string, colours?: ReadonlySet<string>, same?: unknown, app?: object) => (string | null), COLOR_NAMES?: unknown, DRAWS_NOTHING?: unknown }} bond - The bond the workspace installs.
  * @param {Set<string> | null} defined - The colours the workspace's build defines.
- * @param {Set<string>} declared - The colours the workspace declares in `src/app-colors.d.ts`.
+ * @param {DeclaredNames} names - What the workspace declares in the files under its `src`.
  * @param {((tokens: string[]) => string) | null} compose - The class map's composer with its
  *   merger registered, or `null` where nothing merges.
  * @param {((written: string, emitted: string) => boolean) | null} same - Whether the workspace's
@@ -162,13 +222,16 @@ function declaredColours(configUrl) {
  *   is read only when it says so.
  * @returns {ClassCallReading} The reading.
  */
-function forWorkspace(bond, defined, declared, compose, same) {
+function forWorkspace(bond, defined, names, compose, same) {
   // What the bond's type names without the app's help: the theme's roles and the palette.
   const typed = new Set(Array.isArray(bond.COLOR_NAMES) ? bond.COLOR_NAMES.map(String) : [])
   // The app's colours, each defined in its stylesheet and declared for the type checker.
-  const colours = new Set(defined ? [...declared].filter((name) => defined.has(name)) : [])
+  const colours = new Set(defined ? [...names.colours].filter((name) => defined.has(name)) : [])
+  // What the app declares beside the theme, for the bond to read a family or a style of the app's.
+  const app = { colours, fonts: names.fonts, styles: names.styles }
+  const nothing = new Set(Array.isArray(bond.DRAWS_NOTHING) ? bond.DRAWS_NOTHING.map(String) : [])
   return {
-    classCallSource: (token) => bond.classCallSource(token, colours, same ?? undefined),
+    classCallSource: (token) => bond.classCallSource(token, colours, same ?? undefined, app),
     undeclaredColours(tokens) {
       if (!defined) return null
       const missing = new Set()
@@ -177,13 +240,30 @@ function forWorkspace(bond, defined, declared, compose, same) {
         const parts = token.split('-')
         for (let at = 1; at < parts.length; at++) {
           const name = parts.slice(at).join('-')
-          if (!defined.has(name) || typed.has(name) || declared.has(name)) continue
+          if (!defined.has(name) || typed.has(name) || names.colours.has(name)) continue
           // The bond reads the class with that colour alone, so it is the colour the class names.
-          if (bond.classCallSource(token, new Set([...colours, name]))) {
+          if (bond.classCallSource(token, new Set([...colours, name]), same ?? undefined, app)) {
             missing.add(name)
             break
           }
         }
+      }
+      return missing.size ? [...missing] : null
+    },
+    undeclaredFonts(tokens) {
+      const missing = new Set()
+      for (const token of tokens) {
+        const name = familyNameOf(token)
+        // A family of the theme's, or one the app has declared, is read as the class stands.
+        if (name === null || names.fonts.has(name)) continue
+        // The bond reads the class with that family alone, so it is the family the class names.
+        if (
+          bond.classCallSource(token, colours, same ?? undefined, {
+            ...app,
+            fonts: new Set([...names.fonts, name]),
+          })
+        )
+          missing.add(name)
       }
       return missing.size ? [...missing] : null
     },
@@ -196,12 +276,13 @@ function forWorkspace(bond, defined, declared, compose, same) {
         return false
       }
     },
+    drawsNothing: (token) => nothing.has(token),
   }
 }
 
 /**
  * Load the reader of the class map a workspace installs, bound to the colours its own build
- * defines and it has declared.
+ * defines and to what it declares.
  *
  * @param {URL} configUrl - The workspace's `eslint.config.js` URL (`import.meta.url`).
  * @param {object | { strict: true } | null} [tailwind] - The workspace's Tailwind build, as
@@ -223,7 +304,7 @@ export async function loadClassCallReader(configUrl, tailwind = null) {
         return forWorkspace(
           bond,
           colourListOf(tailwind),
-          declaredColours(configUrl),
+          declaredIn(configUrl, bond),
           compose,
           sameRuleOf(tailwind),
         )

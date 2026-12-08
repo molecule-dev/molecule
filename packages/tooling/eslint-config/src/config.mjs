@@ -217,7 +217,9 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
           tailwind,
           classCallSource,
           undeclaredColours: reader?.undeclaredColours,
+          undeclaredFonts: reader?.undeclaredFonts,
           composerKeeps: reader?.composerKeeps,
+          drawsNothing: reader?.drawsNothing,
         },
       },
       rules: {

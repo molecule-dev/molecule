@@ -487,9 +487,10 @@ function write(spec: ArgSpec, value: unknown): Written | null {
       return { text: `['${value}']`, negative: false }
     }
     case 'font': {
-      // A family the theme names is written as the theme writes one; one loaded by name, in quotes.
+      // A family the theme names is written as the theme writes one; one loaded by name, in
+      // quotes, with a space in its name as the underscore a class takes in place of one.
       if (typeof value !== 'string' || /['\\]/.test(value)) return null
-      const text = FAMILY_NAME.test(value) ? value : `['${value}']`
+      const text = FAMILY_NAME.test(value) ? value : `['${value.replaceAll(' ', '_')}']`
       return { text, negative: false }
     }
     case 'boxShadow': {
@@ -638,7 +639,12 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>, app?: 
     }
     case 'font': {
       const quoted = text.match(/^\['([^'\\]*)'\]$/)
-      const family = quoted ? quoted[1] : FAMILY_NAME.test(text) ? text : INVALID
+      // A family in quotes may have a space in its name, which the class writes as an underscore.
+      const family = quoted
+        ? quoted[1].replaceAll('_', ' ')
+        : FAMILY_NAME.test(text)
+          ? text
+          : INVALID
       // A family the workspace declares alone: the build compiles any name, and the app says which it has.
       return family !== INVALID && app?.fonts?.has(family) ? family : INVALID
     }

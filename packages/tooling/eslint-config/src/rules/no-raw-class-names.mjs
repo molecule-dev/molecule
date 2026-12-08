@@ -688,6 +688,10 @@ export const noRawClassNames = {
         'A class name is built from text here ({{fragment}}). Pass typed values to a ClassMap method instead, such as cm.gap(n), never `gap-${n}` (molecule AGENTS.md Rule 5).',
       appColour:
         'Tailwind class "{{text}}" is written as text, and names a colour this app defines ({{colours}}) that is not declared for the type checker. Declare it in `src/app-colors.d.ts`: `export {}` and `declare module \'@molecule/app-ui\' { interface AppColors { {{declare}} } }`. The fix then writes the call.',
+      appFont:
+        'Tailwind class "{{text}}" is written as text, and names a font family ({{fonts}}) that is not declared for the type checker. Declare it in `src/app-fonts.d.ts`: `export {}` and `declare module \'@molecule/app-ui\' { interface AppFonts { {{declare}} } }`. The fix then writes the call.',
+      drawsNothing:
+        'Class "{{text}}" is written as text, and draws nothing: it is a switch of Tailwind 3, which Tailwind 4 needs for nothing, as each transform and filter utility now stands on its own. Remove it. Only ClassMap bond packages may contain class names (molecule AGENTS.md Rule 5).',
     },
   },
   create(context) {
@@ -704,6 +708,11 @@ export const noRawClassNames = {
     // The colours the tokens name that the app defines and has not declared for the type checker,
     // when the workspace has that reading.
     const undeclaredColours = context.settings['molecule-local']?.undeclaredColours
+    // The font families the tokens name that the app has not declared for the type checker.
+    const undeclaredFonts = context.settings['molecule-local']?.undeclaredFonts
+    // Whether a class draws nothing on its own (`transform`, a switch of Tailwind 3): no call
+    // returns it, and the fix leaves it out.
+    const drawsNothing = context.settings['molecule-local']?.drawsNothing ?? (() => false)
     // Whether the class map's composer leaves a list of classes as it stands, when the workspace
     // has that reading; where it does not say, nothing merges and the composer only joins.
     const composerKeeps = context.settings['molecule-local']?.composerKeeps
@@ -778,6 +787,30 @@ export const noRawClassNames = {
         })
         return 'reported'
       }
+      // A font family the app has not declared is named the same way.
+      const undeclaredFamilies =
+        typeof undeclaredFonts === 'function' ? undeclaredFonts(offenders) : null
+      if (undeclaredFamilies) {
+        context.report({
+          node,
+          messageId: 'appFont',
+          data: {
+            text: shown,
+            fonts: undeclaredFamilies.map((family) => `'${family}'`).join(', '),
+            declare: undeclaredFamilies
+              .map((family) => (/^[A-Za-z_$][\w$]*$/.test(family) ? family : `'${family}'`))
+              .map((family) => `${family}: true`)
+              .join('; '),
+          },
+        })
+        return 'reported'
+      }
+      // A string of classes that each draw nothing is named for removal: with no call to write
+      // beside them there is nothing the fix could put in their place.
+      if (offenders.every(drawsNothing)) {
+        report(node, 'drawsNothing', shown)
+        return 'reported'
+      }
       return { tokens, offenders, shown, kind }
     }
 
@@ -831,6 +864,9 @@ export const noRawClassNames = {
       const parts = []
       const unread = []
       for (const token of tokens) {
+        // A class that draws nothing is left out of the list the fix writes: no call returns it,
+        // and nothing renders without it.
+        if (drawsNothing(token)) continue
         const call = classCallSource(token)
         if (call) parts.push({ call: call.replace(/^cm\./, '') })
         else if (everyClass && isClass(token)) return null

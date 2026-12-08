@@ -33,6 +33,19 @@ export interface ClassListCalls {
   readonly unread: readonly string[]
 }
 
+/**
+ * Classes the Tailwind build accepts that draw nothing on their own: the switches of Tailwind 3,
+ * which turned its transform and filter utilities on.
+ *
+ * @remarks
+ * In Tailwind 4 each of those utilities sets its own property, and a switch only repeats variables
+ * that are empty unless another class, or a stylesheet of the app's own, sets them. With nothing
+ * set, Chromium computes `transform`, `filter` and `backdrop-filter` as `none` with the class as
+ * without it. A tool that moves class text into ClassMap calls leaves these out; the primitives
+ * have no member for them, as there is nothing to draw.
+ */
+export const DRAWS_NOTHING: readonly string[] = ['transform', 'filter', 'backdrop-filter']
+
 /** An object's key as source text: bare where it is a name, in quotes where it is not (`'top-left'`). */
 const keyShown = (key: string): string => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`)
 

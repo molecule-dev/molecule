@@ -10,7 +10,13 @@ import { describe, expect, it } from 'vitest'
 import { classMap } from '../classMap.js'
 import { emitPrimitive, type ParsedPrimitive, parsePrimitive, sampleCalls } from '../primitives.js'
 import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
-import { callSource, classCallOf, classCallSource, classListCalls } from '../rewrite.js'
+import {
+  callSource,
+  classCallOf,
+  classCallSource,
+  classListCalls,
+  DRAWS_NOTHING,
+} from '../rewrite.js'
 
 /** What a call returns through the real class map. */
 function emitted(call: ParsedPrimitive): unknown {
@@ -318,5 +324,17 @@ describe('a class under another spelling', () => {
     expect(classCallSource('hover:bg-white/[0.05]', undefined, says)).toBe(
       "cm.when({ on: 'hover' }).bgColor('white', 5)",
     )
+  })
+})
+
+describe('classes that draw nothing', () => {
+  it('are the three switches of Tailwind 3, which no call returns', () => {
+    expect([...DRAWS_NOTHING].sort()).toEqual(['backdrop-filter', 'filter', 'transform'])
+    for (const token of DRAWS_NOTHING) expect(classCallSource(token), token).toBeNull()
+    // A switch with an effect of its own is not one of them: it lifts the element onto its own layer.
+    expect(DRAWS_NOTHING).not.toContain('transform-gpu')
+    // The primitives the switches turned on in Tailwind 3 are calls of their own in Tailwind 4.
+    expect(classCallSource('rotate-45')).toBe('cm.rotate(45)')
+    expect(classCallSource('blur-sm')).toBe("cm.blur('sm')")
   })
 })

@@ -19,6 +19,7 @@ import type { StyleCondition, UIClassMapPrimitives } from '@molecule/app-ui'
 import { classMap } from '../classMap.js'
 import { emitPrimitive, parsePrimitive, primitiveReadings, sampleCalls } from '../primitives.js'
 import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
+import { DRAWS_NOTHING } from '../rewrite.js'
 
 // A colour, a font family and a style this app adds, as an app declares the ones it uses.
 declare module '@molecule/app-ui' {
@@ -1187,6 +1188,12 @@ describe('the Tailwind build', () => {
       expect(hasRule(className, build([className])), className).toBe(true)
     }
     expect(hasRule('bg-primary', build(['hover:bg-primary']))).toBe(false)
+  })
+
+  it('gives a rule to each class that draws nothing on its own, so no build says it is no class', async () => {
+    const build = await stylesheet()
+    for (const className of DRAWS_NOTHING)
+      expect(hasRule(className, build([className])), className).toBe(true)
   })
 
   it('is not taken for a rule by the start of a longer name', async () => {

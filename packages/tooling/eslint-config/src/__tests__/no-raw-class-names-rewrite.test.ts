@@ -105,6 +105,46 @@ const appColours = (declared: string[], undeclared: string[]): Record<string, un
   }
 }
 
+/**
+ * The reading of a workspace whose build still turns a switch of Tailwind 3 into CSS (`transform`),
+ * which draws nothing on its own: the fix leaves it out of the calls it writes.
+ */
+const withSwitch = (): Record<string, unknown> => ({
+  'molecule-local': {
+    ...settings['molecule-local'],
+    tailwind: {
+      isClass: (token: string) => [...CLASSES, 'transform'].includes(token),
+      isUtilityPrefix: (fragment: string) =>
+        [...CLASSES, 'transform'].some((name) => name.startsWith(fragment)),
+    },
+    drawsNothing: (token: string) => token === 'transform',
+  },
+})
+
+/**
+ * The reading of a workspace whose app loads font families by name, as its build turns `font-[…]`
+ * into CSS; the families not yet declared are named undeclared.
+ */
+const appFonts = (declared: string[], undeclared: string[]): Record<string, unknown> => {
+  // As a class writes a family's name: a space as the underscore a class takes in place of one.
+  const written = (family: string): string => `font-['${family.replaceAll(' ', '_')}']`
+  const familyClasses = [...declared, ...undeclared].map(written)
+  return {
+    'molecule-local': {
+      ...settings['molecule-local'],
+      tailwind: {
+        isClass: (token: string) => [...CLASSES, ...familyClasses].includes(token),
+        isUtilityPrefix: (fragment: string) =>
+          [...CLASSES, ...familyClasses].some((name) => name.startsWith(fragment)),
+      },
+      undeclaredFonts: (tokens: string[]) => {
+        const missing = undeclared.filter((family) => tokens.includes(written(family)))
+        return missing.length ? missing : null
+      },
+    },
+  }
+}
+
 /** The language the rule is tested under. */
 const languageOptions = {
   ecmaVersion: 2022,
@@ -131,8 +171,62 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       code: "import { getClassMap } from '@molecule/app-ui'\nconst TONE = () => getClassMap().bgColor('error')\nconst HEIGHTS = [() => getClassMap().gap(4)]\nfunction badge(i) {\n  const { TONE: tone } = { TONE: TONE() }\n  return <div className={tone ?? HEIGHTS[i]()} />\n}",
       options: tailwindMode,
     },
+    {
+      name: 'a class that draws nothing, once the fix has left it out of the calls',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.sp('p', 4)} />\n}",
+      options: tailwindMode,
+      settings: withSwitch(),
+    },
   ],
   invalid: [
+    {
+      name: 'a switch of Tailwind 3 beside classes with calls is left out of the calls the fix writes',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className="transform p-4 gap-4" />\n}',
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [calls('transform p-4 gap-4', "cm.cn(cm.sp('p', 4), cm.gap(4))")],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.sp('p', 4), cm.gap(4))} />\n}",
+    },
+    {
+      name: 'a switch of Tailwind 3 on its own is named for removal, with no fix: nothing could stand in its place',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className="transform" />\n}',
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
+      output: null,
+    },
+    {
+      name: 'a font family the app has not declared is named with the declaration that makes the call compile, and nothing is written',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className=\"font-['Inter'] p-4\" />\n}",
+      options: tailwindMode,
+      settings: appFonts(['Manrope'], ['Inter', 'Noto Sans JP']),
+      errors: [
+        {
+          messageId: 'appFont',
+          data: { text: "font-['Inter'] p-4", fonts: "'Inter'", declare: 'Inter: true' },
+        },
+      ],
+      output: null,
+    },
+    {
+      // A space in a family's name is the underscore a class takes in place of one.
+      name: 'a font family whose name is not an identifier is declared in quotes',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className=\"font-['Noto_Sans_JP'] gap-4\" />\n}",
+      options: tailwindMode,
+      settings: appFonts(['Manrope'], ['Inter', 'Noto Sans JP']),
+      errors: [
+        {
+          messageId: 'appFont',
+          data: {
+            text: "font-['Noto_Sans_JP'] gap-4",
+            fonts: "'Noto Sans JP'",
+            declare: "'Noto Sans JP': true",
+          },
+        },
+      ],
+      output: null,
+    },
     {
       name: 'a colour whose name is a class of its own is written in quotes, under a condition too',
       code: "const tone = { className: 'bg-rounded-xl hover:bg-rounded-xl' }",
