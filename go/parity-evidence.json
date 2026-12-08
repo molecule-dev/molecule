@@ -9689,6 +9689,26 @@
       }
     ]
   },
+  "@molecule/api-imap": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/imap/types.go",
+      "go/utilities/imap/client.go",
+      "go/utilities/imap/messages.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/utilities/imap/imap_test.go",
+        "case": "TestIMAPTLSProtocolContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/imap/imap_test.go",
+        "case": "TestIMAPScopedUIDPagination"
+      }
+    ]
+  },
   "@molecule/api-text-provenance": {
     "status": "verified",
     "implementation": [

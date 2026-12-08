@@ -6564,9 +6564,24 @@
       "source": "packages/api/utilities/imap",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/utilities/imap/imap_test.go",
+          "case": "TestIMAPTLSProtocolContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/imap/imap_test.go",
+          "case": "TestIMAPScopedUIDPagination"
+        }
+      ],
+      "implementation": [
+        "go/utilities/imap/types.go",
+        "go/utilities/imap/client.go",
+        "go/utilities/imap/messages.go"
+      ]
     },
     "@molecule/api-import-export": {
       "group": "core",
