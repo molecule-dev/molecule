@@ -27,6 +27,7 @@ class Request:
     path: str = field(repr=False)
     auth: str = field(repr=False)
     form: dict[str, list[str]] = field(repr=False)
+    json_body: dict | None = field(default=None, repr=False)
 
 
 @pytest.fixture
@@ -43,12 +44,14 @@ async def sms_server():
                 for name, value in (line.split(": ", 1) for line in fields[1:] if line)
             }
             payload = await reader.readexactly(int(headers.get("content-length", 0)))
+            is_json = headers.get("content-type", "").startswith("application/json")
             requests.append(
                 Request(
                     method,
                     path,
                     headers.get("authorization", ""),
-                    parse_qs(payload.decode()),
+                    {} if is_json else parse_qs(payload.decode()),
+                    json.loads(payload) if is_json else None,
                 )
             )
             status, data = (
@@ -345,7 +348,7 @@ async def test_twilio_sdk_wire_contract_matches_original_typescript(sms_server):
 
 
 @pytest.mark.asyncio
-async def test_vonage_authenticated_form_receipts_and_rejections(sms_server):
+async def test_vonage_authenticated_json_receipts_and_rejections(sms_server):
     endpoint, requests, responses = sms_server
     fixture_key, fixture_secret = uuid4().hex, uuid4().hex
     provider = VonageSMS(fixture_key, fixture_secret, "Alerts", endpoint=endpoint)
@@ -364,12 +367,12 @@ async def test_vonage_authenticated_form_receipts_and_rejections(sms_server):
         [request] = requests
         assert request.method == "POST" and request.path == "/sms/json"
         assert uses_basic_auth(request, fixture_key, fixture_secret)
-        assert request.form == {
-            "to": [recipient],
-            "from": ["Alerts"],
-            "text": ["sample"],
-            "callback": ["https://example.test/status"],
-            "status-report-req": ["true"],
+        assert request.json_body == {
+            "to": recipient,
+            "from": "Alerts",
+            "text": "sample",
+            "callback": "https://example.test/status",
+            "status-report-req": True,
         }
         responses.put_nowait(
             (
@@ -387,6 +390,80 @@ async def test_vonage_authenticated_form_receipts_and_rejections(sms_server):
             await provider.send(recipient, "sample")
         with pytest.raises(NotImplementedError, match="callbackUrl"):
             await provider.get_status("new")
+    finally:
+        await provider.close()
+
+
+async def test_vonage_sdk_wire_contract_matches_original_typescript(
+    sms_server, run_original_provider
+):
+    fixtures = os.getenv("MOLECULE_TEST_VONAGE_JS_DIR")
+    if not fixtures:
+        pytest.skip("The pinned Vonage SDK fixture is required")
+    endpoint, requests, responses = sms_server
+    key, secret = uuid4().hex, uuid4().hex
+    recipient = "+15550100001"
+    messages = [
+        {
+            "to": recipient,
+            "message": "One & two ☀",
+            "options": {"callbackUrl": "https://example.test/status"},
+        },
+        {"to": recipient, "message": "Partially delivered"},
+        {"to": recipient, "message": "Different sender", "options": {"from": "Other"}},
+    ]
+    replies = [
+        {"message-count": "1", "messages": [{"status": "0", "message-id": "first"}]},
+        {
+            "message-count": "2",
+            "messages": [
+                {"status": "0", "message-id": "partly"},
+                {"status": "29", "error-text": "Fixture rejected this part"},
+            ],
+        },
+        {
+            "message-count": "1",
+            "messages": [
+                {"status": "0", "message-id": "last", "to": "15550100001"},
+            ],
+        },
+    ]
+    for response in replies:
+        responses.put_nowait((200, response))
+    reference = await run_original_provider(
+        "bonds/sms/vonage",
+        """
+        const fetch = globalThis.fetch;
+        globalThis.fetch = (input, options) => {
+          const url = new URL(input);
+          if (url.hostname !== 'rest.nexmo.com' || url.pathname !== '/sms/json') {
+            throw new Error('Unexpected Vonage test hostname or path');
+          }
+          return fetch(data.endpoint + url.pathname, options);
+        };
+        const subject = provider.createProvider({
+          apiKey: data.key, apiSecret: data.secret, defaultFrom: 'Alerts',
+        });
+        process.stdout.write(JSON.stringify(await subject.sendBulk(data.messages)));
+        """,
+        {"endpoint": endpoint, "key": key, "secret": secret, "messages": messages},
+        fixtures=(fixtures,),
+    )
+    original = requests.copy()
+    requests.clear()
+    for response in replies:
+        responses.put_nowait((200, response))
+    provider = VonageSMS(key, secret, "Alerts", endpoint=endpoint)
+    try:
+        assert await provider.send_bulk(messages) == reference
+        assert len(original) == len(requests) == 3
+        for sdk, actual in zip(original, requests, strict=True):
+            assert sdk.method == actual.method == "POST"
+            assert sdk.path == actual.path == "/sms/json"
+            assert uses_basic_auth(sdk, key, secret) and uses_basic_auth(
+                actual, key, secret
+            )
+            assert sdk.json_body == actual.json_body
     finally:
         await provider.close()
 

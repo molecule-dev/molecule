@@ -5337,12 +5337,17 @@
     ]
   },
   "@molecule/api-sms-vonage": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/vonage_sms.py", "python/src/molecule_api/bonds/sms_delivery.py"],
     "checks": [
       {
         "path": "python/tests/test_sms.py",
-        "case": "Basic authentication, legacy SMS form and receipt callbacks, rejection codes, and deferred configuration errors",
+        "case": "Basic authentication, JSON SMS requests, receipt callbacks, redacted rejection codes, and deferred configuration errors",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_sms.py",
+        "case": "Original pinned Vonage SDK comparison of exact JSON and authentication, callback and per-message sender options, normalized acceptance, and continued batch delivery after a multipart rejection",
         "mode": "stub-server"
       }
     ]

@@ -62,28 +62,37 @@ class VonageSMS(BatchSMS):
         if options.get("scheduledAt") is not None:
             raise ValueError("Vonage SMS requires a job scheduler for future delivery.")
 
-        fields = {"to": to, "from": sender, "text": message}
+        fields: dict[str, object] = {"to": to, "from": sender, "text": message}
         if callback := options.get("callbackUrl"):
-            fields.update({"callback": callback, "status-report-req": "true"})
+            fields.update({"callback": callback, "status-report-req": True})
         result = await self._http.request(
-            "POST", "/sms/json", (self._key, self._secret), data=fields
+            "POST", "/sms/json", (self._key, self._secret), json=fields
         )
         messages = result.get("messages", [])
         if not messages:
             raise ValueError("Vonage SMS returned an empty delivery response.")
-        delivered = messages[0]
-        status = str(delivered.get("status", ""))
-        if status != "0":
+        if any(not isinstance(message, dict) for message in messages):
+            raise ValueError("Vonage SMS returned an invalid delivery response.")
+        rejected = next(
+            (message for message in messages if message.get("status") != "0"), None
+        )
+        if rejected is not None:
+            status = str(rejected.get("status", ""))
             code = (
                 f" (code {status})"
                 if status.isascii() and status.isdecimal() and len(status) < 6
                 else ""
             )
             raise RuntimeError(f"Vonage rejected the SMS{code}.")
+        delivered = messages[0]
+        identifier = delivered.get("messageId")
+        if identifier is None:
+            identifier = delivered.get("message-id") or ""
+        destination = delivered.get("to")
         return {
-            "id": delivered.get("messageId") or delivered.get("message-id", ""),
+            "id": identifier,
             "status": "queued",
-            "to": delivered.get("to", to),
+            "to": to if destination is None else destination,
         }
 
     async def get_status(self, message_id: str) -> SMSStatus:

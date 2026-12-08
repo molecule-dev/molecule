@@ -7,7 +7,7 @@ from urllib.parse import urlencode
 
 import httpx
 
-from molecule_api.bonds.private_endpoint import PrivateEndpoint
+from molecule_api.bonds.private_endpoint import PrivateEndpoint, encode_payload
 from molecule_api.sms import BulkSMSMessage, BulkSMSResult, SMSOptions, SMSResult
 
 
@@ -52,6 +52,7 @@ class SMSHttp:
         auth: tuple[str, str],
         *,
         data: dict[str, str] | None = None,
+        json: dict[str, object] | None = None,
     ) -> dict:
         try:
             if self._private is not None:
@@ -60,12 +61,17 @@ class SMSHttp:
                     "Accept": "application/json",
                     "Authorization": f"Basic {authorization}",
                 }
-                if data is not None:
+                content = None
+                if json is not None:
+                    headers["Content-Type"] = "application/json"
+                    content = encode_payload(json)
+                elif data is not None:
                     headers["Content-Type"] = "application/x-www-form-urlencoded"
+                    content = urlencode(data).encode()
                 response = await self._private.request(
                     method,
                     self.base_url + path,
-                    urlencode(data).encode() if data is not None else None,
+                    content,
                     headers,
                 )
             else:
@@ -75,6 +81,7 @@ class SMSHttp:
                     self.base_url + path,
                     auth=auth,
                     data=data,
+                    json=json,
                     headers={"Accept": "application/json"},
                     follow_redirects=False,
                 )
