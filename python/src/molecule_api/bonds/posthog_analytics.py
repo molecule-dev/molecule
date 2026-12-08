@@ -23,17 +23,27 @@ from molecule_api.secrets import SecretDefinition
 _logger = logging.getLogger(__name__)
 
 
+def _identity(event: AnalyticsEvent | AnalyticsPage) -> str:
+    for key in ("userId", "anonymousId"):
+        identity = event.get(key)
+        if identity is not None:
+            return identity
+    return "anonymous"
+
+
 class PostHogAnalytics:
     secret_definitions = (
         SecretDefinition(
             "POSTHOG_API_KEY",
-            "PostHog project API key.",
+            "PostHog project API key — Copy the Project API key from PostHog → Project settings.",
             help_url="https://app.posthog.com/settings/project",
+            example="phc_...",
         ),
         SecretDefinition(
             "POSTHOG_HOST",
-            "PostHog service origin.",
+            "PostHog host — Origin of your PostHog instance (US cloud, EU cloud, or self-hosted).",
             required=False,
+            example="https://us.i.posthog.com",
             default="https://us.i.posthog.com",
         ),
         SecretDefinition(
@@ -91,7 +101,12 @@ class PostHogAnalytics:
                 "event": event,
                 "distinct_id": identity,
                 "properties": safe_value(
-                    {"$lib": "molecule-python", **properties, "$geoip_disable": True}
+                    {
+                        "$lib": "molecule-python",
+                        **properties,
+                        "$is_server": True,
+                        "$geoip_disable": True,
+                    }
                 ),
                 "timestamp": analytics_time(timestamp),
                 "uuid": str(uuid4()),
@@ -103,23 +118,36 @@ class PostHogAnalytics:
             self._wake.set()
 
     async def identify(self, user: AnalyticsUser) -> None:
-        fields = {
+        fields: dict[str, object] = {
             key: value
             for key, value in (("email", user.get("email")), ("name", user.get("name")))
             if value is not None
         }
-        self._enqueue(
-            "$identify", user["userId"], {"$set": {**fields, **user.get("traits", {})}}
-        )
+        fields.update(user.get("traits", {}))
+        explicit_set = fields.pop("$set", None)
+        set_once = fields.pop("$set_once", None)
+        anonymous = fields.pop("$anon_distinct_id", None)
+        values = {
+            "$set": explicit_set
+            if isinstance(explicit_set, (Mapping, list, tuple)) or explicit_set
+            else fields,
+            "$set_once": set_once
+            if isinstance(set_once, (Mapping, list, tuple)) or set_once
+            else {},
+        }
+        if anonymous is not None:
+            values["$anon_distinct_id"] = anonymous
+        self._enqueue("$identify", user["userId"], values)
 
     async def track(self, event: AnalyticsEvent) -> None:
-        identity = event.get("userId", event.get("anonymousId", "anonymous"))
         self._enqueue(
-            event["name"], identity, event.get("properties", {}), event.get("timestamp")
+            event["name"],
+            _identity(event),
+            event.get("properties", {}),
+            event.get("timestamp"),
         )
 
     async def page(self, page: AnalyticsPage) -> None:
-        identity = page.get("userId", page.get("anonymousId", "anonymous"))
         standard = {
             "$current_url": page.get("url"),
             "$pathname": page.get("path"),
@@ -131,7 +159,7 @@ class PostHogAnalytics:
             key: value for key, value in standard.items() if value is not None
         }
         self._enqueue(
-            "$pageview", identity, {**properties, **page.get("properties", {})}
+            "$pageview", _identity(page), {**properties, **page.get("properties", {})}
         )
 
     async def group(

@@ -2218,6 +2218,11 @@
           "path": "python/tests/test_analytics_transports.py",
           "case": "authenticated batch shape, identity mapping and geography opt-out, count and interval flushing, stable retried event IDs, and ASGI shutdown delivery",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_analytics_transports.py",
+          "case": "Original TypeScript provider with the pinned PostHog SDK against the same authenticated receiver for server attribution, nullable identity, profile modifiers, group traits, geography opt-out and batched delivery",
+          "mode": "contract"
         }
       ],
       "implementation": [

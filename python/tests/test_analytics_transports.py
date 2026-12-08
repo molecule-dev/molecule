@@ -2,6 +2,7 @@
 
 import asyncio
 import base64
+import gzip
 import json
 import os
 import shutil
@@ -63,7 +64,13 @@ async def receiver(monkeypatch):
                     for name, value in headers.items()
                     if name.lower() == "content-length"
                 )
-                content = json.loads(await reader.readexactly(int(content_length)))
+                body = await reader.readexactly(int(content_length))
+                if any(
+                    name.lower() == "content-encoding" and value.lower() == "gzip"
+                    for name, value in headers.items()
+                ):
+                    body = gzip.decompress(body)
+                content = json.loads(body)
                 authenticated = content.pop("api_key", None) == token
             events.put_nowait((method, url.path, authenticated, content))
             status, body = (
@@ -418,6 +425,113 @@ async def test_posthog_batches_and_keeps_stable_events_across_retry(receiver):
         for event in first[3]["batch"]
     )
     assert last[3]["batch"][0]["distinct_id"] == "visit"
+
+
+async def test_posthog_batches_match_original_provider_and_sdk(receiver):
+    node = shutil.which("node")
+    dependencies = os.getenv("MOLECULE_TEST_POSTHOG_JS_DIR")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/analytics/posthog/src/provider.ts"
+    )
+    if node is None or not dependencies or not source.is_file():
+        pytest.skip("Node and the pinned PostHog SDK are required")
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { pathToFileURL } from 'node:url';
+        const parentURL = pathToFileURL(process.argv[2] + '/package.json').href;
+        registerHooks({ resolve(specifier, context, next) {
+          if (specifier === 'posthog-node') return next(specifier, { ...context, parentURL });
+          if (specifier === './secrets.js' && context.parentURL === process.argv[1]) {
+            return next('./secrets.ts', context);
+          }
+          if (specifier === '@molecule/api-secrets') return next(
+            'data:text/javascript,export const configNotConfiguredError = () => new Error("POSTHOG_API_KEY"); export const registerSecrets = () => {};', context);
+          return next(specifier, context);
+        } });
+        const { host, token } = JSON.parse(readFileSync(0, 'utf8'));
+        const { createProvider } = await import(process.argv[1]);
+        const provider = createProvider({ host, apiKey: token, groupType: 'workspace', flushAt: 20, flushInterval: 0 });
+        await provider.track({ name: 'purchase', userId: null, anonymousId: 'visit',
+          timestamp: new Date('2026-12-06T00:00:00.987Z'), properties: { amount: 4 } });
+        await provider.identify({ userId: 'member', email: 'test@example.test',
+          traits: { plan: 'demo', $set_once: { signup: 'demo' }, $anon_distinct_id: 'visit' } });
+        await provider.page({ userId: null, anonymousId: null, name: 'Help', path: '/help' });
+        await provider.group('team', { status: 'trial' });
+        await provider.reset();
+        await provider.flush();
+        """,
+        source.as_uri(),
+        dependencies,
+        env={},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    await asyncio.wait_for(
+        process.communicate(
+            json.dumps({"host": receiver.origin, "token": receiver.token}).encode()
+        ),
+        15,
+    )
+    assert process.returncode == 0, "The TypeScript PostHog fixture did not finish"
+    expected = receiver.events.get_nowait()
+    client = PostHogAnalytics(
+        receiver.token,
+        host=receiver.origin,
+        group_type="workspace",
+        flush_interval_ms=0,
+    )
+    try:
+        await client.track(
+            {
+                "name": "purchase",
+                "userId": None,
+                "anonymousId": "visit",
+                "timestamp": datetime(2026, 12, 6, 0, 0, 0, 987000, tzinfo=UTC),
+                "properties": {"amount": 4},
+            }
+        )
+        await client.identify(
+            {
+                "userId": "member",
+                "email": "test@example.test",
+                "traits": {
+                    "plan": "demo",
+                    "$set_once": {"signup": "demo"},
+                    "$anon_distinct_id": "visit",
+                },
+            }
+        )
+        await client.page(
+            {"userId": None, "anonymousId": None, "name": "Help", "path": "/help"}
+        )
+        await client.group("team", {"status": "trial"})
+        await client.reset()
+        await client.flush()
+    finally:
+        await client.close()
+    received = receiver.events.get_nowait()
+    assert expected[:3] == received[:3] == ("POST", "/batch/", True)
+    for batch, library in (
+        (expected[3], "posthog-node"),
+        (received[3], "molecule-python"),
+    ):
+        assert datetime.fromisoformat(batch.pop("sent_at")).tzinfo is not None
+        assert len(batch["batch"]) == 4
+        for event in batch["batch"]:
+            assert event.pop("uuid")
+            if event["event"] != "purchase":
+                assert datetime.fromisoformat(event.pop("timestamp")).tzinfo is not None
+            assert event["properties"].pop("$lib") == library
+            if library == "posthog-node":
+                assert event["properties"].pop("$lib_version") == "5.57.1"
+    assert received == expected
 
 
 @pytest.mark.parametrize("threshold, interval", [(1, 0), (20, 50)])
