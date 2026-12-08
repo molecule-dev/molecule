@@ -112,7 +112,7 @@ pub struct SetupIntent {
 }
 
 /// Safe card metadata for a saved payment method.
-#[derive(Debug, Eq, PartialEq, Serialize)]
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PaymentMethod {
     pub id: String,

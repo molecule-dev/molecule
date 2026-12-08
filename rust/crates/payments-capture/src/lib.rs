@@ -1,5 +1,6 @@
 //! An isolated, network-free payment provider for development and conformance tests.
 
+mod cards;
 mod webhook;
 
 use std::{
@@ -13,13 +14,14 @@ use async_trait::async_trait;
 use chrono::{DateTime, Datelike, Days, Months, SecondsFormat, TimeDelta, Utc};
 use molecule_api::payments::{
     AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal,
-    PaymentError, PaymentProvider, PortalSession, SubscriptionChange, SubscriptionStatus,
-    UpdatedSubscription, VerifiedSubscription,
+    PaymentError, PaymentMethod, PaymentProvider, PortalSession, SetupIntent, SetupIntentParams,
+    SubscriptionChange, SubscriptionStatus, UpdatedSubscription, VerifiedSubscription,
 };
 use molecule_api::secrets::SecretValue;
 use serde_json::json;
 use uuid::Uuid;
 
+pub use cards::Card;
 pub use webhook::{
     SignedWebhook, WebhookDelivery, WebhookEvent, WebhookSource, WebhookSubscription,
 };
@@ -141,6 +143,7 @@ struct State {
     checkouts: Vec<Checkout>,
     subscriptions: Vec<Subscription>,
     refunds: Vec<Refund>,
+    cards: cards::CardLedger,
     webhook_deliveries: Vec<WebhookDelivery>,
 }
 
@@ -471,6 +474,18 @@ impl PaymentProvider for Capture {
             cancellation: Some(self),
             portal: Some(self),
         }
+    }
+
+    async fn setup_intent(&self, options: SetupIntentParams) -> Result<SetupIntent, PaymentError> {
+        self.create_setup_intent(options)
+    }
+
+    async fn payment_method(&self, method_id: &str) -> Result<Option<PaymentMethod>, PaymentError> {
+        self.captured_payment_method(method_id)
+    }
+
+    async fn detach_payment_method(&self, method_id: &str) -> Result<bool, PaymentError> {
+        self.detach_captured_method(method_id)
     }
 
     async fn verify_subscription(

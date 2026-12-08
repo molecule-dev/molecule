@@ -10,10 +10,11 @@ use chrono::{DateTime, Utc};
 use molecule_api::{
     bond::Registry,
     payments::{
-        AppOrigin, PAYMENTS, PaymentError, PaymentProvider, SubscriptionChange, SubscriptionStatus,
+        AppOrigin, PAYMENTS, PaymentError, PaymentProvider, SetupIntentParams, SubscriptionChange,
+        SubscriptionStatus,
     },
 };
-use molecule_api_payments_capture::{Capture, CheckoutState, Config, Interval, Price};
+use molecule_api_payments_capture::{Capture, Card, CheckoutState, Config, Interval, Price};
 use uuid::Uuid;
 
 fn fixture(automatically_complete: bool) -> (Capture, Arc<AtomicI64>) {
@@ -51,6 +52,76 @@ fn url(change: SubscriptionChange) -> String {
         SubscriptionChange::Checkout { url } => url,
         _ => panic!("expected hosted checkout"),
     }
+}
+
+#[tokio::test]
+async fn capture_card_setup_is_idempotent_and_preserves_only_safe_display_fields() {
+    let (capture, _) = fixture(true);
+    let user = Uuid::new_v4();
+    let options = || SetupIntentParams {
+        metadata: [("userId".to_owned(), user.to_string())].into(),
+        idempotency_key: Some("rust-capture-setup".to_owned()),
+        ..SetupIntentParams::default()
+    };
+    let first = capture.setup_intent(options()).await.unwrap();
+    let repeat = capture.setup_intent(options()).await.unwrap();
+    assert_eq!(repeat.id, first.id);
+    assert_eq!(repeat.customer_id, first.customer_id);
+    let conflict = SetupIntentParams {
+        metadata: [("userId".to_owned(), Uuid::new_v4().to_string())].into(),
+        ..options()
+    };
+    assert_eq!(
+        capture.setup_intent(conflict).await.err(),
+        Some(PaymentError::InvalidInput)
+    );
+    let unknown = SetupIntentParams {
+        customer_id: Some("rust-capture-unknown".to_owned()),
+        ..SetupIntentParams::default()
+    };
+    assert!(capture.setup_intent(unknown).await.is_err());
+    assert!(
+        capture
+            .confirm_setup_intent(
+                &first.id,
+                Card {
+                    last4: "123456".to_owned(),
+                    ..Card::default()
+                }
+            )
+            .is_err()
+    );
+    let card = capture
+        .confirm_setup_intent(&first.id, Card::default())
+        .unwrap();
+    assert_eq!(card.last4, "4242");
+    assert_eq!(card.brand, "visa");
+    assert_eq!(card.exp_year, 2027);
+    assert_eq!(card.exp_month, 12);
+    assert!(
+        capture
+            .confirm_setup_intent(&first.id, Card::default())
+            .is_err()
+    );
+    assert_eq!(
+        capture.payment_method(&card.id).await.unwrap().unwrap(),
+        card
+    );
+    assert!(capture.detach_payment_method(&card.id).await.unwrap());
+    assert!(!capture.detach_payment_method(&card.id).await.unwrap());
+    assert_eq!(
+        capture.payment_method(&card.id).await.unwrap().unwrap(),
+        card
+    );
+    let same_customer = capture
+        .setup_intent(SetupIntentParams {
+            customer_id: Some(first.customer_id.clone()),
+            ..SetupIntentParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(same_customer.customer_id, first.customer_id);
+    assert_ne!(same_customer.id, first.id);
 }
 
 #[tokio::test]

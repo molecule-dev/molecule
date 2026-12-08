@@ -7641,6 +7641,11 @@
           "path": "rust/crates/payments-capture/tests/capture_contract.rs"
         },
         {
+          "case": "capture_card_setup_is_idempotent_and_preserves_only_safe_display_fields",
+          "mode": "contract",
+          "path": "rust/crates/payments-capture/tests/capture_contract.rs"
+        },
+        {
           "case": "capture_exchanges_signed_events_with_the_original_typescript_bond",
           "mode": "contract",
           "path": "rust/crates/payments-capture/tests/webhook_contract.rs"
@@ -7652,6 +7657,7 @@
         }
       ],
       "implementation": [
+        "rust/crates/payments-capture/src/cards.rs",
         "rust/crates/payments-capture/src/lib.rs",
         "rust/crates/payments-capture/src/webhook.rs",
         "rust/crates/molecule-api/src/payments/webhook_signature.rs"
