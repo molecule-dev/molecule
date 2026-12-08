@@ -572,6 +572,30 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             or operations != expected_operations
         ):
             raise ValueError(f"Invalid database interchange verification data: {relative}")
+    elif receipt.get("service") in {"chroma", "pgvector"}:
+        expected = {
+            "chroma": (
+                "test_live_chroma_shares_collection_with_original_sdk",
+                r"chromadb/chroma@sha256:[0-9a-f]{64}",
+            ),
+            "pgvector": (
+                "test_pgvector_shares_live_tables_with_original_provider",
+                r"pgvector/pgvector@sha256:[0-9a-f]{64}",
+            ),
+        }
+        expected_case, image_pattern = expected[receipt["service"]]
+        if (
+            receipt.keys() != common | {"service", "serviceVersion", "image"}
+            or mode != "local-live"
+            or case != expected_case
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
+            or not re.fullmatch(image_pattern, receipt["image"])
+            or operations != [
+                "node-create-and-insert", "python-fetch-and-insert",
+                "node-filtered-query-fetch-and-delete", "python-verifies-delete",
+            ]
+        ):
+            raise ValueError(f"Invalid vector store verification data: {relative}")
     elif receipt.get("service") == "garage-s3":
         expected = {
             "test_s3_live_streams_to_a_local_compatible_service": [

@@ -6206,16 +6206,20 @@
     "checks": [{"path": "python/tests/test_vector_store.py", "case": "all distance metrics compared with the original TypeScript provider, stable ranking and filters, isolated metadata, atomic upserts and collection lifecycle", "mode": "contract"}]
   },
   "@molecule/api-ai-vector-store-pgvector": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/pgvector_store.py"],
-    "checks": [{"path": "python/tests/test_vector_store.py", "case": "live pgvector HNSW collection lifecycle, PostgreSQL JSONB predicates, transactional rollback, persisted cross-pool records, concurrent setup and safe collision handling", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/tests/test_vector_store.py", "case": "live pgvector HNSW collection lifecycle, PostgreSQL JSONB predicates, transactional rollback, persisted cross-pool records, concurrent setup and safe collision handling", "mode": "local-live"},
+      {"path": "python/evidence/local-pgvector-node-interchange.json", "case": "The original Node provider and Python share live PostgreSQL tables and agree on vector and nested metadata persistence, HNSW scoring, filtered queries, fetch, deletion and collection discovery.", "mode": "local-live"}
+    ]
   },
   "@molecule/api-ai-vector-store-chroma": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/chroma_vector_store.py", "python/src/molecule_api/bonds/vector_wire.py"],
     "checks": [
       {"path": "python/tests/test_vector_services.py", "case": "live Chroma v2 collection lifecycle, filtered queries with all three distance metrics, metadata and content, dimension validation, fetch and deletion", "mode": "local-live"},
       {"path": "python/tests/test_vector_services.py", "case": "authenticated request path, tenant encoding, and private failure diagnostics", "mode": "stub-server"},
+      {"path": "python/evidence/local-chroma-node-interchange.json", "case": "The pinned original Chroma SDK and Python share a live Chroma collection, match filter and metric behavior, and read and delete each other's records.", "mode": "local-live"},
       {
         "path": "python/evidence/browser-e2e.json",
         "case": "Generated PostgreSQL browser project creates, populates, queries, and deletes a live Chroma collection",
@@ -6224,9 +6228,12 @@
     ]
   },
   "@molecule/api-ai-vector-store-pinecone": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/pinecone_vector_store.py", "python/src/molecule_api/bonds/vector_wire.py"],
-    "checks": [{"path": "python/tests/test_vector_services.py", "case": "versioned serverless control and data API, bounded readiness polling, 100-record batches, filters, fetch and delete, credential redaction and safe handling of returned endpoints", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_vector_services.py", "case": "versioned serverless control and data API, bounded readiness polling, 100-record batches, filters, fetch and delete, credential redaction and safe handling of returned endpoints", "mode": "stub-server"},
+      {"path": "python/tests/test_vector_services.py", "case": "The original Pinecone 8.1.0 SDK and Python send authenticated, versioned requests to the same loopback service and agree on indexed content, metadata filters, normalized Euclidean scores, fetch, listing, and deletion.", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-ai-embeddings": {
     "status": "verified",
