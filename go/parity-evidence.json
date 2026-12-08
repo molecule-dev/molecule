@@ -1679,11 +1679,12 @@
     ]
   },
   "@molecule/api-analytics-axiom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/analytics/axiom/axiom.go",
       "go/internal/axiomwire/config.go",
-      "go/internal/axiomwire/ingester.go"
+      "go/internal/axiomwire/ingester.go",
+      "go/internal/axiomwire/scalars.go"
     ],
     "checks": [
       {
@@ -1702,6 +1703,27 @@
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsVendorsLive/axiom",
         "receipt": "go/evidence/vendor-live-analytics-3e60b202fe.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAnalyticsVendorsLive/axiom",
+        "receipt": "go/evidence/vendor-live-axiom-f609f25867.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAxiomDirectIngesterAndUtilities"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAxiomShutdownDrainBudget"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAxiomByteBackpressureAndPermanentRejection"
       }
     ]
   },
@@ -4890,6 +4912,12 @@
         "path": "go/bonds/logger/axiom/axiom_test.go",
         "case": "TestAxiomLoggerLive",
         "receipt": "go/evidence/vendor-live-axiom-logger-59f05f1358.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/logger/axiom/axiom_test.go",
+        "case": "TestAxiomLoggerLive",
+        "receipt": "go/evidence/vendor-live-axiom-f609f25867.json"
       }
     ]
   },
