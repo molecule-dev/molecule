@@ -1,14 +1,17 @@
 """Owner-scoped sensor readings, database buckets, and atomic batches."""
 
+import asyncio
+import json
 import secrets
+import shutil
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
-from molecule_api.resources.readings import ReadingInput, Readings
+from molecule_api.resources.readings import ReadingInput, ReadingQuery, Readings
 from molecule_api.server import USER, create_app
 
 _READINGS = "@molecule/api-resource-readings"
@@ -28,7 +31,12 @@ async def test_readings_batch_rolls_back_already_inserted_groups(resource_databa
     app = create_app(bonds, [_READINGS])
     service = bonds.require("readings", as_type=Readings)
     owner = str(uuid4())
-    normal = ReadingInput(sensor_id="sensor", metric="fixture", value=1.25)
+    normal = ReadingInput(
+        sensor_id="sensor",
+        metric="fixture",
+        value=1.25,
+        recorded_at="2027-03-04T11:01:00+02:00",
+    )
     invalid = normal.model_copy(update={"recorded_at": "invalid"})
     async with app.router.lifespan_context(app):
         with pytest.raises(ValueError):
@@ -36,6 +44,83 @@ async def test_readings_batch_rolls_back_already_inserted_groups(resource_databa
         assert await service.count_readings(owner) == 0
         assert await service.ingest_bulk(owner, [normal] * 105) == 105
         assert await service.count_readings(owner) == 105
+        raw = await service.list_raw_readings(owner, ReadingQuery(limit=1))
+        aggregates = await service.list_aggregated_readings(
+            owner, ReadingQuery(granularity="hour")
+        )
+        assert raw == [
+            {
+                "recorded_at": "2027-03-04T09:01:00.000Z",
+                "value": 1.25,
+                "metric": "fixture",
+                "sensor_id": "sensor",
+                "unit": None,
+            }
+        ]
+        assert aggregates == [
+            {
+                "bucket_at": "2027-03-04T09:00:00.000Z",
+                "metric": "fixture",
+                "sensor_id": "sensor",
+                "min": 1.25,
+                "max": 1.25,
+                "avg": 1.25,
+                "sum": 131.25,
+                "count": 105,
+            }
+        ]
+    reference = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/resources/readings/src/service.ts"
+    )
+    node = shutil.which("node")
+    if node is not None and reference.is_file():
+        script = """
+          import { registerHooks } from 'node:module';
+          const database = `
+            export const count = async () => 105;
+            export const create = () => { throw new Error('unexpected write'); };
+            export const findMany = async () => [{
+              recorded_at: new Date('2027-03-04T11:01:00+02:00'),
+              value: '1.25', metric: 'fixture', sensor_id: 'sensor', unit: null,
+            }];
+            export const query = async () => ({rows: [{
+              bucket_at: new Date('2027-03-04T09:00:00Z'),
+              metric: 'fixture', sensor_id: 'sensor', min: '1.25', max: '1.25',
+              avg: '1.25', sum: '131.25', count: '105',
+            }]});
+          `;
+          registerHooks({
+            resolve(name, context, next) {
+              if (name === '@molecule/api-database') {
+                return {url: 'data:text/javascript,' + encodeURIComponent(database),
+                        shortCircuit: true};
+              }
+              return next(name, context);
+            }
+          });
+          const service = await import(process.argv[1]);
+          process.stdout.write(JSON.stringify({
+            raw: await service.listRawReadings('owner', {limit: 1}),
+            aggregates: await service.listAggregatedReadings('owner', {granularity: 'hour'}),
+            count: await service.countReadings('owner'),
+          }));
+        """
+        process = await asyncio.create_subprocess_exec(
+            node,
+            "--input-type=module",
+            "-e",
+            script,
+            reference.as_uri(),
+            env={},
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        output, _ = await asyncio.wait_for(process.communicate(), 10)
+        assert process.returncode == 0
+        assert {"raw": raw, "aggregates": aggregates, "count": 105} == json.loads(
+            output
+        )
 
 
 def test_readings_queries_filter_and_group_in_utc(resource_database):

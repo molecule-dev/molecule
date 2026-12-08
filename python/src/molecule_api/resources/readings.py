@@ -5,7 +5,7 @@ from datetime import UTC, datetime
 from functools import partial
 from itertools import batched
 from math import isfinite
-from typing import Annotated, Literal, cast
+from typing import Annotated, Literal, TypedDict, cast
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
@@ -50,10 +50,52 @@ _PG_BUCKETS = {
 }
 
 
+class ReadingRow(TypedDict):
+    id: str
+    owner_id: str
+    sensor_id: str
+    metric: str
+    value: float | None
+    unit: str | None
+    recorded_at: datetime
+    metadata: object
+
+
+class ReadingPoint(TypedDict):
+    recorded_at: str
+    value: float | None
+    metric: str
+    sensor_id: str
+    unit: str | None
+
+
+class AggregatedPoint(TypedDict):
+    bucket_at: str
+    metric: str
+    sensor_id: str
+    min: float | None
+    max: float | None
+    avg: float | None
+    sum: float | None
+    count: int
+
+
 def _stamp(value: str | datetime) -> datetime:
     timestamp = datetime.fromisoformat(value) if isinstance(value, str) else value
     timestamp = timestamp.replace(tzinfo=timestamp.tzinfo or UTC).astimezone(UTC)
     return timestamp.replace(microsecond=timestamp.microsecond // 1000 * 1000)
+
+
+def _wire_timestamp(value: str | datetime) -> str:
+    return _stamp(value).isoformat(timespec="milliseconds").replace("+00:00", "Z")
+
+
+def _number(value: float | str | None) -> float | None:
+    try:
+        amount = float(value) if value is not None else None
+    except (ValueError, OverflowError):
+        return None
+    return amount if amount is not None and isfinite(amount) else None
 
 
 def _validated_timestamp(value: str | None) -> str | None:
@@ -149,15 +191,23 @@ def _owner(value: str) -> str:
     return identifier
 
 
-def _reading(row: Row) -> Row:
-    result = {**row, "recorded_at": _stamp(row["recorded_at"])}
+def _reading(row: Row) -> ReadingRow:
     metadata = row.get("metadata")
     if isinstance(metadata, str):
         try:
-            result["metadata"] = json.loads(metadata)
-        except ValueError:
-            result["metadata"] = None
-    return result
+            metadata = json.loads(metadata)
+        except (ValueError, RecursionError):
+            metadata = None
+    return {
+        "id": row["id"],
+        "owner_id": row["owner_id"],
+        "sensor_id": row["sensor_id"],
+        "metric": row["metric"],
+        "value": _number(row["value"]),
+        "unit": row["unit"],
+        "recorded_at": _stamp(row["recorded_at"]),
+        "metadata": metadata,
+    }
 
 
 class Readings:
@@ -174,7 +224,7 @@ class Readings:
             else datetime.now(UTC),
         }
 
-    async def ingest_reading(self, owner_id: str, entry: ReadingInput) -> Row:
+    async def ingest_reading(self, owner_id: str, entry: ReadingInput) -> ReadingRow:
         return _reading(
             await self.store.create(_TABLE, self._value(_owner(owner_id), entry))
         )
@@ -221,7 +271,7 @@ class Readings:
 
     async def list_raw_readings(
         self, owner_id: str, query: ReadingQuery | None = None
-    ) -> list[Row]:
+    ) -> list[ReadingPoint]:
         options = query or ReadingQuery.model_validate({})
         where, values = self._where(owner_id, options)
         timestamp = "julianday(recorded_at)" if self._sqlite else "recorded_at"
@@ -229,7 +279,16 @@ class Readings:
             f"SELECT recorded_at, value, metric, sensor_id, unit FROM readings WHERE {where} ORDER BY {timestamp}, id LIMIT ${len(values) + 1}",
             (*values, options.limit or 1000),
         )
-        return [_reading(row) for row in result.rows]
+        return [
+            {
+                "recorded_at": _wire_timestamp(row["recorded_at"]),
+                "value": _number(row["value"]),
+                "metric": row["metric"],
+                "sensor_id": row["sensor_id"],
+                "unit": row["unit"],
+            }
+            for row in result.rows
+        ]
 
     def _bucket(self, size: BucketSize) -> str:
         if not self._sqlite:
@@ -240,7 +299,7 @@ class Readings:
 
     async def list_aggregated_readings(
         self, owner_id: str, query: ReadingQuery
-    ) -> list[Row]:
+    ) -> list[AggregatedPoint]:
         if query.granularity == "raw":
             raise ValueError("An aggregate requires a bucket size")
         where, values = self._where(owner_id, query)
@@ -251,12 +310,19 @@ class Readings:
             f"FROM readings WHERE {where} GROUP BY bucket_at, metric, sensor_id ORDER BY bucket_at, metric, sensor_id LIMIT ${len(values) + 1}",
             (*values, query.limit or 5000),
         )
-        for row in result.rows:
-            row["bucket_at"] = _stamp(row["bucket_at"])
-            for field in ("min", "max", "avg", "sum"):
-                value = float(row[field]) if row[field] is not None else float("nan")
-                row[field] = value if isfinite(value) else None
-        return result.rows
+        return [
+            {
+                "bucket_at": _wire_timestamp(row["bucket_at"]),
+                "metric": row["metric"],
+                "sensor_id": row["sensor_id"],
+                "min": _number(row["min"]),
+                "max": _number(row["max"]),
+                "avg": _number(row["avg"]),
+                "sum": _number(row["sum"]),
+                "count": int(row["count"]),
+            }
+            for row in result.rows
+        ]
 
     async def count_readings(self, owner_id: str) -> int:
         return await self.store.count(_TABLE, owner_id=_owner(owner_id))

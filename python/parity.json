@@ -9987,16 +9987,16 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_readings.py",
-          "case": "owner isolation, batches, raw filtering, inclusive time ranges, UTC aggregation, and Zod-style numeric and string query and body validation on SQLite and PostgreSQL",
+          "case": "All three HTTP routes on SQLite and PostgreSQL, with owner isolation, batched ingestion, raw filtering, inclusive time bounds, UTC buckets, and Zod-style query and body validation",
           "mode": "local-live"
         },
         {
           "path": "python/tests/test_readings.py",
-          "case": "malformed later batch rolls back prior inserts and can be retried as an atomic group",
+          "case": "Original TypeScript raw and aggregate wire payloads and count, including UTC string timestamps and database numeric strings, plus rollback and retry of a malformed later batch",
           "mode": "contract"
         }
       ],
