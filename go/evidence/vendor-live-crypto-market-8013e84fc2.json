@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8013e84fc244874649fe6e4e6b112994bb1e52ba",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T21:07:11Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+      "case": "TestCryptoVendorsLive/coingecko",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+      "case": "TestCryptoVendorsLive/coinmarketcap",
+      "status": "passed"
+    }
+  ]
+}

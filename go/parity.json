@@ -5044,7 +5044,7 @@
       "dependencies": [
         "@molecule/api-crypto-prices"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -5056,10 +5056,27 @@
           "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
           "case": "TestCryptoVendorsLive/coingecko",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoCredentialScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/crypto-prices-coingecko"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoVendorsLive/coingecko",
+          "receipt": "go/evidence/vendor-live-crypto-market-8013e84fc2.json"
         }
       ],
       "implementation": [
-        "go/bonds/cryptoprices/coingecko/provider.go"
+        "go/bonds/cryptoprices/coingecko/provider.go",
+        "go/bonds/cryptoprices/coingecko/browser_js.go"
       ]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
@@ -5070,7 +5087,7 @@
         "@molecule/api-crypto-prices",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -5082,10 +5099,28 @@
           "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
           "case": "TestCryptoVendorsLive/coinmarketcap",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoCredentialScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/crypto-prices-coinmarketcap"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/cryptoprices/conformance/vendors_test.go",
+          "case": "TestCryptoVendorsLive/coinmarketcap",
+          "receipt": "go/evidence/vendor-live-crypto-market-8013e84fc2.json"
         }
       ],
       "implementation": [
-        "go/bonds/cryptoprices/coinmarketcap/provider.go"
+        "go/bonds/cryptoprices/coinmarketcap/provider.go",
+        "go/bonds/cryptoprices/coinmarketcap/browser_js.go",
+        "go/bonds/cryptoprices/coinmarketcap/secrets.go"
       ]
     },
     "@molecule/api-database": {
