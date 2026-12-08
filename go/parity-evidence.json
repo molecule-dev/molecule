@@ -8593,6 +8593,24 @@
       }
     ]
   },
+  "@molecule/api-web-search-molecule": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/websearch/molecule/molecule.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/websearch/molecule/molecule_test.go",
+        "case": "TestMoleculeWebSearchContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/websearch/molecule/molecule_test.go",
+        "case": "TestMoleculeWebSearchEndpointPolicy"
+      }
+    ]
+  },
   "@molecule/api-webhook": {
     "status": "partial",
     "implementation": [

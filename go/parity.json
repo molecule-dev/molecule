@@ -14688,9 +14688,22 @@
         "@molecule/api-secrets",
         "@molecule/api-web-search"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/websearch/molecule/molecule_test.go",
+          "case": "TestMoleculeWebSearchContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/websearch/molecule/molecule_test.go",
+          "case": "TestMoleculeWebSearchEndpointPolicy"
+        }
+      ],
+      "implementation": [
+        "go/bonds/websearch/molecule/molecule.go"
+      ]
     },
     "@molecule/api-webhook": {
       "group": "core",

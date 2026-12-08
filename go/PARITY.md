@@ -6,7 +6,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | API package group | Total | Verified | Partial | Unported |
 | --- | ---: | ---: | ---: | ---: |
 | ai | 7 | 0 | 6 | 1 |
-| bonds | 277 | 41 | 203 | 33 |
+| bonds | 277 | 42 | 203 | 32 |
 | ci | 1 | 0 | 1 | 0 |
 | core | 101 | 45 | 53 | 3 |
 | infrastructure | 6 | 0 | 5 | 1 |
@@ -16,7 +16,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | staging | 1 | 0 | 1 | 0 |
 | testing | 2 | 0 | 2 | 0 |
 | utilities | 34 | 4 | 21 | 9 |
-| **All packages** | 524 | 131 | 346 | 47 |
+| **All packages** | 524 | 132 | 346 | 46 |
 
 Evidence modes count packages and may overlap.
 
@@ -25,9 +25,9 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | browser-e2e | 5 |
 | client-e2e | 28 |
-| contract | 292 |
+| contract | 293 |
 | local-live | 149 |
-| stub-server | 172 |
+| stub-server | 173 |
 | vendor-live | 95 |
 
 Every row in [the inventory](parity.json) comes from an API package in the root npm workspaces. Packages start as unported. Add implementation files, named test cases and verification modes to [the evidence file](parity-evidence.json) as contracts pass. Use partial for a subset of a public contract and verified for its complete contract.
