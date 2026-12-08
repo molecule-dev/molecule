@@ -152,6 +152,14 @@ def create_migrator(
 
     async def migrate() -> None:
         await getattr(database, "open_for_migrations", database.open)()
+        if getattr(database, "provider", "") == "mysql" and callable(
+            migrate_files := getattr(database, "migrate_files", None)
+        ):
+            roots = ((primary, namespace or ""), *(
+                (root, os.path.relpath(root, primary.parent)) for root in extra
+            ))
+            await migrate_files(roots)
+            return
         store = DataStore(database)
         provider = getattr(database, "provider", "")
         recorded = provider in {"sqlite", "postgresql", "pglite"}

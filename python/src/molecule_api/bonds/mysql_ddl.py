@@ -12,6 +12,10 @@ _INDEX = re.compile(
     rf"\bCREATE\s+(?P<unique>UNIQUE\s+)?INDEX\s+(?P<guard>IF\s+NOT\s+EXISTS\s+)?(?P<index>{_NAME})\s+ON\s+(?P<table>{_NAME})\s*(?:USING\s+\w+\s*)?\(",
     re.IGNORECASE,
 )
+_ADD_GUARD = re.compile(
+    rf"^ALTER\s+TABLE\s+{_NAME}\s+ADD\s+COLUMN\s+(?P<guard>IF\s+NOT\s+EXISTS\s+){_NAME}",
+    re.IGNORECASE,
+)
 _COLUMN = re.compile(
     rf"^\s*(?P<name>{_NAME})\s+(?P<type>\w+)(?:\s*\(\s*(?P<size>\d+)\s*\))?",
     re.IGNORECASE,
@@ -51,6 +55,13 @@ def names(index: re.Match[str]) -> tuple[str, str]:
 
 def index_statement(sql: str) -> re.Match[str] | None:
     return _INDEX.match(sql)
+
+
+def guarded_column_statement(sql: str) -> str | None:
+    guard = _ADD_GUARD.match(sql)
+    if guard is None:
+        return None
+    return sql[: guard.start("guard")] + sql[guard.end("guard") :]
 
 
 def _table_definition(statement: str) -> str:

@@ -2,12 +2,15 @@
 
 import asyncio
 import json
+import logging
 import os
+import re
 import ssl
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
 from math import isfinite
+from pathlib import Path
 from urllib.parse import unquote, urlsplit
 
 import aiomysql
@@ -15,6 +18,7 @@ import pymysql
 
 from molecule_api.bonds.mysql_ddl import (
     configure_index,
+    guarded_column_statement,
     index_statement,
     names,
     translate_ddl,
@@ -33,7 +37,13 @@ from molecule_api.database import (
     Values,
     identifier,
 )
+from molecule_api.migrations import MIGRATION_LEDGER
 from molecule_api.secrets import SecretDefinition
+
+_LOG = logging.getLogger(__name__)
+_DUPLICATE_DDL = {1007, 1050, 1060, 1061}
+_DDL_LOCK = "CONCAT('molecule-schema-', LEFT(SHA2(DATABASE(), 256), 40))"
+_ISO_TIMESTAMP = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}")
 
 SQL_CAPABILITIES: SqlCapabilities = {
     "fk-referential-action": {
@@ -113,6 +123,10 @@ class _MySqlConnection(DriverConnection):
                     for field in fields
                     if field.data_type_id == pymysql.constants.FIELD_TYPE.JSON
                 }
+                boolean_fields = {
+                    column[0] for column in cursor.description
+                    if column[1] == pymysql.constants.FIELD_TYPE.TINY and column[3] == 1
+                }
                 rows: list[Row] = []
                 for row in await cursor.fetchall():
                     for field, value in list(row.items()):
@@ -120,6 +134,8 @@ class _MySqlConnection(DriverConnection):
                             row[field] = value.replace(tzinfo=UTC)
                         elif field in json_fields and isinstance(value, str):
                             row[field] = json.loads(value)
+                        elif field in boolean_fields and type(value) is int:
+                            row[field] = bool(value)
                     rows.append(row)
                 return QueryResult(rows, len(rows), fields)
         except pymysql.MySQLError as error:
@@ -155,10 +171,17 @@ class _MySqlConnection(DriverConnection):
         statements = [
             statement for script in scripts for statement in translate_ddl(script)
         ]
+        await self.migrate_statements(statements)
+
+    async def migrate_statements(self, statements: Sequence[str]) -> None:
         columns: dict[str, dict[str, tuple[str, int]]] = {}
+        conditional: list[str] = []
         await self.query("SET SESSION FOREIGN_KEY_CHECKS = 0")
         try:
             for statement in statements:
+                if (unguarded := guarded_column_statement(statement)) is not None:
+                    conditional.append(unguarded)
+                    continue
                 if (index := index_statement(statement)) is None:
                     await self.query(statement)
                     continue
@@ -190,6 +213,12 @@ class _MySqlConnection(DriverConnection):
                             error.errno != 1061
                         ):  # A simultaneous startup may have created this index.
                             raise
+            for statement in conditional:
+                try:
+                    await self.query(statement)
+                except MySqlError as error:
+                    if error.errno != 1060:
+                        raise
         finally:
             await self.query("SET SESSION FOREIGN_KEY_CHECKS = 1")
 
@@ -275,6 +304,28 @@ class MySqlPool(SqlPool):
             await self._open_pool()
             self._ended = False
 
+    async def open_for_migrations(self) -> None:
+        try:
+            await self.open()
+            async with self.connect():
+                return
+        except MySqlError as error:
+            if error.errno != 1049:
+                raise
+        parameters = self._parameters()
+        schema = parameters.pop("db").replace("`", "``")
+        try:
+            async with aiomysql.connect(
+                **parameters,
+                autocommit=True,
+                ssl=self._ssl,
+                connect_timeout=self._timeout,
+            ) as admin:
+                await _MySqlConnection(admin).query(f"CREATE DATABASE IF NOT EXISTS `{schema}`")
+        except pymysql.MySQLError as error:
+            raise _error("migration connection", error) from None
+        await self.open()
+
     async def _open_pool(self) -> None:
         if self._pool is not None:
             return
@@ -303,7 +354,7 @@ class MySqlPool(SqlPool):
                 await pool.wait_closed()
 
     @asynccontextmanager
-    async def _acquire(self) -> AsyncIterator[DriverConnection]:
+    async def _acquire(self) -> AsyncIterator[_MySqlConnection]:
         async with self._lock:
             if self._ended:
                 raise RuntimeError("The MySQL pool is closed")
@@ -344,6 +395,70 @@ class MySqlPool(SqlPool):
         async with self._acquire() as driver:
             await driver.migrate(scripts)
 
+    async def migrate_files(self, roots: Sequence[tuple[Path, str]]) -> None:
+        files = await asyncio.to_thread(
+            lambda: [
+                (path, f"{namespace}/{path.name}" if namespace else path.name)
+                for directory, namespace in roots
+                for path in sorted(directory.glob("*.sql"))
+                if path.is_file()
+            ]
+        )
+        if not files:
+            return
+        async with self._acquire() as connection:
+            lock = await connection.query(
+                f"SELECT GET_LOCK({_DDL_LOCK}, $1) AS acquired", (self._timeout,)
+            )
+            if lock.rows[0]["acquired"] != 1:
+                raise TimeoutError("Timed out waiting for the MySQL migration lock")
+            try:
+                await self._apply_files(connection, files)
+            finally:
+                try:
+                    await connection.query(f"SELECT RELEASE_LOCK({_DDL_LOCK})")
+                except MySqlError as error:
+                    connection.driver.close()
+                    self._record_failure("migration-lock-release", error)
+
+    async def _apply_files(
+        self, connection: DriverConnection, files: Sequence[tuple[Path, str]]
+    ) -> None:
+        ledger = f'"{MIGRATION_LEDGER}"'
+        tables = await connection.query(
+            "SELECT table_name AS name FROM information_schema.tables "
+            "WHERE table_schema = DATABASE() AND table_type = 'BASE TABLE'"
+        )
+        adopting = bool(tables.rows) and all(
+            row["name"] != MIGRATION_LEDGER for row in tables.rows
+        )
+        await connection.query(
+            f'CREATE TABLE IF NOT EXISTS {ledger} ("file" VARCHAR(255) PRIMARY KEY, '
+            '"applied_at" TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP)'
+        )
+        rows = await connection.query(f'SELECT "file" FROM {ledger}')
+        applied = {row["file"] for row in rows.rows}
+        failures: list[Exception] = []
+        for path, key in files:
+            if key in applied:
+                continue
+            try:
+                source = await asyncio.to_thread(path.read_text, encoding="utf-8")
+                await connection.migrate([source])
+            except MySqlError as error:
+                if error.errno not in _DUPLICATE_DDL:
+                    failures.append(
+                        RuntimeError(f"Migration {path.name} failed (MySQL error {error.errno}).")
+                    )
+                    continue
+                if not adopting:
+                    _LOG.warning("Skipping an already existing object during migration %s", path.name)
+                    continue
+            await connection.query(f'INSERT INTO {ledger} ("file") VALUES ($1)', (key,))
+            applied.add(key)
+        if failures:
+            raise ExceptionGroup("MySQL migration files failed", failures)
+
     @asynccontextmanager
     async def _mutation(self) -> AsyncIterator[Connection]:
         active = self._transaction.get()
@@ -367,7 +482,7 @@ class MySqlPool(SqlPool):
         table_ref = identifier(table, allow_hyphen=True)
         async with self._mutation() as connection:
             keys = await self._primary_key(connection, table)
-            values = dict(fields)
+            values = await self._write_values(connection, table, fields)
             for metadata in keys:
                 key = metadata["COLUMN_NAME"]
                 if (
@@ -428,6 +543,7 @@ class MySqlPool(SqlPool):
             if before is None:
                 return None
             keys = await self._primary_key(connection, table)
+            values = await self._write_values(connection, table, fields)
             names = [row["COLUMN_NAME"] for row in keys] or list(filters)
             where, params = DataStore._where(filters, start=len(fields))
             assignments = ", ".join(
@@ -436,13 +552,35 @@ class MySqlPool(SqlPool):
             )
             await connection.query(
                 f"UPDATE {table_ref} SET {assignments}{where}",
-                (*fields.values(), *params),
+                (*values.values(), *params),
             )
             return await self._returned(
                 connection,
                 table_ref,
-                {field: fields.get(field, before[field]) for field in names},
+                {field: values.get(field, before[field]) for field in names},
             )
+
+    @staticmethod
+    async def _write_values(
+        connection: Connection, table: str, fields: Mapping[str, object]
+    ) -> dict[str, object]:
+        values = dict(fields)
+        candidates = {
+            name: value for name, value in values.items()
+            if isinstance(value, str) and _ISO_TIMESTAMP.match(value)
+        }
+        if not candidates:
+            return values
+        columns = await connection.query(
+            "SELECT COLUMN_NAME, DATA_TYPE FROM information_schema.columns "
+            "WHERE table_schema = DATABASE() AND table_name = $1",
+            (table,),
+        )
+        types = {row["COLUMN_NAME"]: row["DATA_TYPE"] for row in columns.rows}
+        for name, value in candidates.items():
+            if types.get(name) in {"date", "datetime", "timestamp"}:
+                values[name] = value.replace("T", " ", 1).removesuffix("Z")
+        return values
 
     @staticmethod
     async def _returned(
