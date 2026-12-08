@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4a09cd84882df1d77f92980f9e21ddcfde26bb9a",
+  "sourceTree": "d2b7988e42fa484d5d16fe6d6a2929f1e0f2c902",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-render-hosted",
+    "--test",
+    "chromium_pdf_contract",
+    "--test",
+    "chromium_screenshot_contract",
+    "--",
+    "--ignored"
+  ],
+  "services": {
+    "Chromium": {
+      "version": "156.0.8078.4",
+      "playwrightVersion": "1.64.1",
+      "cases": [
+        {
+          "case": "chromium_pdf_prints_html_and_template_without_external_document_requests",
+          "path": "rust/crates/render-hosted/tests/chromium_pdf_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "chromium_screenshot_renders_scaled_png_and_bounded_full_page_jpeg",
+          "path": "rust/crates/render-hosted/tests/chromium_screenshot_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The direct DevTools client opened two synthetic HTML documents in fresh Chromium profiles. It verified PDF page selection, quoted template interpolation and no external document requests, plus scaled PNG dimensions and bounded full-page JPEG and PNG. The isolated Cloud test launcher disabled Chromium sandboxing because the Cloud kernel rejected the sandbox namespace. The provider launches Chromium with its default sandbox.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
