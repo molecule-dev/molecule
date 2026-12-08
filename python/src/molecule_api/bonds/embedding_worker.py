@@ -20,6 +20,7 @@ class ModelProcessConfig(TypedDict):
     normalize: bool
     threads: int
     modalities: NotRequired[Sequence[str]]
+    truncate_encoded_tokens: NotRequired[bool]
 
 
 class MediaProcessInput(TypedDict, total=False):
@@ -88,19 +89,32 @@ class _Model:
         padding_id = self._tokenizer.token_to_id(token)
         if padding_id is None:
             padding_id = model_config.get("pad_token_id", 0)
-        self._tokenizer.enable_padding(
-            pad_id=padding_id or 0,
-            pad_token=token,
-            direction=tokenizer_config.get("padding_side", "right"),
+        self._truncate_encoded_tokens = config.get("truncate_encoded_tokens", False)
+        self._pad_id, self._pad_token = padding_id or 0, token
+        self._padding_side = tokenizer_config.get("padding_side", "right")
+        fallback_maximum = (
+            None
+            if self._truncate_encoded_tokens
+            else model_config.get("max_position_embeddings")
         )
-        maximum = tokenizer_config.get(
-            "model_max_length", model_config.get("max_position_embeddings")
+        maximum = tokenizer_config.get("model_max_length", fallback_maximum)
+        self._maximum = (
+            maximum if type(maximum) is int and 0 < maximum < 2_147_483_647 else None
         )
-        if type(maximum) is int and 0 < maximum < 2_147_483_647:
-            self._tokenizer.enable_truncation(
-                max_length=maximum,
-                direction=tokenizer_config.get("truncation_side", "right"),
+        if self._truncate_encoded_tokens:
+            self._tokenizer.no_padding()
+            self._tokenizer.no_truncation()
+        else:
+            self._tokenizer.enable_padding(
+                pad_id=self._pad_id,
+                pad_token=self._pad_token,
+                direction=self._padding_side,
             )
+            if self._maximum is not None:
+                self._tokenizer.enable_truncation(
+                    max_length=self._maximum,
+                    direction=tokenizer_config.get("truncation_side", "right"),
+                )
 
         options = ort.SessionOptions()
         options.intra_op_num_threads = config["threads"]
@@ -194,6 +208,21 @@ class _Model:
                     )
                 texts.append(item)
         encoded = self._tokenizer.encode_batch(list(texts))
+        if self._truncate_encoded_tokens:
+            # Transformers.js truncates the encoded sequence after adding special tokens.
+            width = max(len(item.ids) for item in encoded)
+            if self._maximum is not None:
+                width = min(width, self._maximum)
+            for item in encoded:
+                if len(item.ids) > width:
+                    item.truncate(width)
+                else:
+                    item.pad(
+                        width,
+                        pad_id=self._pad_id,
+                        pad_token=self._pad_token,
+                        direction=self._padding_side,
+                    )
         ids = np.asarray([item.ids for item in encoded], dtype=np.int64)
         mask = np.asarray([item.attention_mask for item in encoded], dtype=np.int64)
         offered = {"input_ids": ids, "attention_mask": mask}

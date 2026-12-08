@@ -198,6 +198,7 @@ class LocalEmbeddings(TextEmbeddings):
                 "pooling": pooling,
                 "normalize": normalize,
                 "threads": threads,
+                "truncate_encoded_tokens": True,
             },
             batch_size=batch_size,
             timeout=min(timeout, 2_147_483_647) / 1000,

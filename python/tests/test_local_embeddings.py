@@ -13,7 +13,6 @@ from math import hypot, pi, sin, sumprod
 from pathlib import Path
 
 import pytest
-
 from molecule_api.bonds.embeddinggemma import EmbeddingGemma, truncate_embedding
 from molecule_api.bonds.local_embeddings import DEFAULT_MODEL, LocalEmbeddings
 
@@ -131,6 +130,116 @@ async def test_bge_small_cpu_inference_works_offline(monkeypatch):
         assert mean_vector != vectors[0]
     finally:
         await asyncio.gather(cls.close(), mean.close())
+
+
+async def test_bge_small_matches_original_cpu_worker(monkeypatch, tmp_path):
+    model_path = os.getenv("MOLECULE_TEST_BGE_MODEL_PATH")
+    fixture = os.getenv("MOLECULE_TEST_EMBEDDINGS_JS_DIR")
+    node = shutil.which("node")
+    if not model_path or not fixture or not node:
+        pytest.skip("The pinned BGE weights and Transformers.js fixture are required")
+    model_path = str(Path(model_path).resolve())
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ai-embeddings/local/src"
+    )
+    (tmp_path / "node_modules").symlink_to(Path(fixture).resolve() / "node_modules")
+    (tmp_path / "package.json").write_text('{"type":"module"}')
+    snippets = [
+        "How do I reset my password?",
+        "Settings for resetting a password.",
+        "A field guide to dinosaurs.",
+        "",
+        "A multilingual snippet: café 森林",
+        "Length limit behavior. " * 220,
+    ]
+    script = """
+import {readFileSync, readdirSync, writeFileSync} from 'node:fs';
+import {stripTypeScriptTypes} from 'node:module';
+import {join} from 'node:path';
+const [source, localModelPath] = process.argv.slice(1);
+// Emit the checked-out provider with .js siblings so the real worker can resolve them.
+for (const name of readdirSync(source).filter(name => name.endsWith('.ts'))) {
+  const code = readFileSync(join(source, name), 'utf8');
+  writeFileSync(name.replace(/\\.ts$/, '.js'), stripTypeScriptTypes(code));
+}
+const {createProvider} = await import('./provider.js');
+const input = JSON.parse(readFileSync(0, 'utf8'));
+const config = {localModelPath, allowRemoteModels:false, batchSize:2, inferenceThreads:1};
+const cls = createProvider(config);
+const mean = createProvider({...config, pooling:'mean', normalize:false});
+const unpooled = createProvider({...config, pooling:'none'});
+try {
+  const batch = await cls.embed({input, model:'ignored', dimensions:12});
+  const query = await cls.embedQuery(input[0]);
+  const documents = await mean.embedDocuments(input.slice(0, 3));
+  const empty = await cls.embed({input:[]});
+  let rejectsTokenVectors = false;
+  try { await unpooled.embedQuery(input[0]); }
+  catch (error) { rejectsTokenVectors = String(error).includes('numeric vectors'); }
+  process.stdout.write(JSON.stringify({batch, query, documents, empty, rejectsTokenVectors}));
+} finally {
+  await Promise.all([cls.close(), mean.close(), unpooled.close()]);
+}
+"""
+    child = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "--eval",
+        script,
+        str(source),
+        model_path,
+        cwd=tmp_path,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    try:
+        output, _ = await asyncio.wait_for(
+            child.communicate(json.dumps(snippets).encode()), 35
+        )
+    except TimeoutError:
+        if child.returncode is None:
+            child.kill()
+            await child.wait()
+        pytest.fail("The original BGE worker timed out", pytrace=False)
+    assert child.returncode == 0 and output, "The original BGE worker failed"
+    expected = json.loads(output)
+
+    monkeypatch.setenv("HF_HUB_OFFLINE", "1")
+    config = {
+        "local_model_path": model_path,
+        "allow_remote_models": False,
+        "batch_size": 2,
+    }
+    cls = LocalEmbeddings(**config)
+    mean = LocalEmbeddings(**config, pooling="mean", normalize=False)
+    unpooled = LocalEmbeddings(**config, pooling="none")
+    try:
+        batch = await cls.embed(
+            {"input": snippets, "model": "ignored", "dimensions": 12}
+        )
+        assert batch["model"] == expected["batch"]["model"] == DEFAULT_MODEL
+        assert batch["usage"] == expected["batch"]["usage"]
+        assert len(batch["embeddings"]) == len(snippets)
+        for actual, original in zip(
+            batch["embeddings"], expected["batch"]["embeddings"], strict=True
+        ):
+            assert len(actual) == 384
+            assert actual == pytest.approx(original, abs=1e-5)
+        assert await cls.embed_query(snippets[0]) == pytest.approx(
+            expected["query"], abs=1e-5
+        )
+        documents = await mean.embed_documents(snippets[:3])
+        for actual, original in zip(documents, expected["documents"], strict=True):
+            assert actual == pytest.approx(original, abs=1e-5)
+        assert await cls.embed({"input": []}) == expected["empty"]
+        assert expected["rejectsTokenVectors"]
+        with pytest.raises(RuntimeError, match="produce dense vectors"):
+            await unpooled.embed_query(snippets[0])
+    finally:
+        await asyncio.gather(cls.close(), mean.close(), unpooled.close())
 
 
 async def test_embeddinggemma_dimensions_capabilities_and_truncation():
