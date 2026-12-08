@@ -10158,19 +10158,26 @@
     "status": "partial",
     "implementation": [
       "go/resources/statuspage/statuspage.go",
+      "go/resources/statuspage/browser_js.go",
       "go/app/status_page.go"
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/app/status_page_test.go",
-        "case": "TestSQLiteStatusPageHTTP"
+        "case": "TestSQLiteStatusPageHTTP",
+        "receipt": "go/evidence/local-live-status-claims-1a7c8b6f8b.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/status_page_test.go",
         "case": "TestPostgreSQLStatusPageHTTP",
-        "receipt": "go/evidence/local-live-369b0b9d75.json"
+        "receipt": "go/evidence/local-live-status-claims-1a7c8b6f8b.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/status-page"
       },
       {
         "mode": "contract",
