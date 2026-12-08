@@ -152,8 +152,10 @@ async fn create(
     let mut identity = Vec::with_capacity(keys.len());
     for key in &keys {
         let value = match field_value(&fields, &key.name) {
+            None | Some(Parameter::Null(_)) if key.auto_increment => {
+                Parameter::Integer(last_insert_id(transaction).await?)
+            }
             Some(value) => value,
-            None if key.auto_increment => Parameter::Integer(last_insert_id(transaction).await?),
             None => return Ok(Vec::new()),
         };
         identity.push(Filter {

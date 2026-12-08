@@ -923,6 +923,8 @@ async fn mysql_data_store_returns_inserted_updated_and_deleted_rows_in_one_trans
         let generated = store.create(&sequence, &[], &[]).await.unwrap().unwrap();
         assert_eq!(generated["id"], Cell::Integer(1));
         assert_eq!(generated["n"], Cell::Integer(9));
+        let generated = store.create(&sequence, &[(Identifier::new("id").unwrap(), Parameter::Null(molecule_api::database::ParameterType::Integer))], &[]).await.unwrap().unwrap();
+        assert_eq!(generated["id"], Cell::Integer(2));
         let parent = Identifier::new("parent").unwrap();
         let child = Identifier::new("child").unwrap();
         let edge = store.create(&composite, &[(parent.clone(), Parameter::Integer(1)), (child.clone(), Parameter::Integer(2))], &[]).await.unwrap().unwrap();
