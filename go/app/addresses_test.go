@@ -124,6 +124,13 @@ func addressHTTP(t *testing.T, pool database.Pool, store database.DataStore) {
 	must(call("GET", path, "", ""), 401, "")
 	must(call("POST", path, owner, `{"countryIso":"1$"}`), 400, "address.error.validationFailed")
 	must(call("POST", path, owner, `{"recipientName":null}`), 400, "address.error.validationFailed")
+	malformed := call("POST", path, owner, `{"label":"","recipientName":null,"line1":"Go Example Road","city":false,"postalCode":"12345","countryIso":"abc","isDefaultShipping":"true"}`)
+	must(malformed, 400, "address.error.validationFailed")
+	var validation struct{ Error string }
+	if err := json.Unmarshal(malformed.Body.Bytes(), &validation); err != nil || validation.Error !=
+		"label: Too small: expected string to have >=1 characters, recipientName: Invalid input: expected string, received null, city: Invalid input: expected string, received boolean, countryIso: Too big: expected string to have exactly 2 characters, countryIso: Invalid string: must match pattern /^[A-Za-z]{2}$/, isDefaultShipping: Invalid input: expected boolean, received string" {
+		t.Fatal("address validation did not match the TypeScript schema")
+	}
 	first := call("POST", path, owner, create("go-home", true, true))
 	must(first, 201, "")
 	home := decode(first)
@@ -155,6 +162,29 @@ func addressHTTP(t *testing.T, pool database.Pool, store database.DataStore) {
 	work = decode(response)
 	if work.UserID != ownerID || work.CountryISO != "GB" || !work.IsDefaultBilling || !work.IsDefaultShipping || work.Label == nil || *work.Label != "go-expanded" {
 		t.Fatal("address patch lost ownership, defaults, or normalized fields")
+	}
+	unicodeName := "go-" + strings.Repeat("🔒", 252)
+	unicodePatch, err := json.Marshal(object{"recipientName": unicodeName})
+	if err != nil {
+		t.Fatal(err)
+	}
+	response = call("PATCH", path+"/"+work.ID, owner, string(unicodePatch))
+	must(response, 200, "")
+	if decode(response).RecipientName != unicodeName {
+		t.Fatal("address did not persist a Unicode name at the schema length limit")
+	}
+	service := address.New(store.(database.TransactionalDataStore), nil)
+	if count, err := service.Count(t.Context(), ownerID); err != nil || count != 2 {
+		t.Fatalf("address service count did not match the owner: %v", err)
+	}
+	if selected, err := service.Default(t.Context(), ownerID, address.Billing); err != nil || selected.ID != work.ID {
+		t.Fatalf("address service did not return the current billing default: %v", err)
+	}
+	if updated, err := service.Update(t.Context(), ownerID, work.ID, address.Input{Clear: address.NullFields{Label: true}}); err != nil || updated.Label != nil || updated.RecipientName != unicodeName {
+		t.Fatalf("address service did not clear just the supplied nullable field: %v", err)
+	}
+	if response := call("GET", path+"/"+work.ID, owner, ""); decode(response).Label != nil {
+		t.Fatal("cleared address field persisted after reading the row again")
 	}
 	must(call("POST", path, owner, create("go-fail", true, true)), 500, "address.error.createFailed")
 	response = call("GET", path+"/"+work.ID, owner, "")

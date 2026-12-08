@@ -27,7 +27,7 @@ func addressFailure(w http.ResponseWriter, err error, suffix, message string) {
 func addressID(w http.ResponseWriter, r *http.Request) (string, bool) {
 	id := chi.URLParam(r, "id")
 	if id == "" {
-		addressError(w, http.StatusBadRequest, "missingId", "Address ID is required")
+		addressError(w, http.StatusBadRequest, "missingId", "Address id is required")
 		return "", false
 	}
 	if !isID(id) {
@@ -44,10 +44,16 @@ func parseAddress(w http.ResponseWriter, r *http.Request, create bool) (address.
 	}
 	input, issues := address.Parse(body, create)
 	if len(issues) != 0 {
-		addressError(w, http.StatusBadRequest, "validationFailed", strings.Join(issues, ", "))
+		writeAddressValidation(w, strings.Join(issues, ", "))
 		return address.Input{}, false
 	}
 	return input, true
+}
+
+func writeAddressValidation(w http.ResponseWriter, message string) {
+	httpmiddleware.WriteJSON(w, http.StatusBadRequest, httpmiddleware.ErrorBody{
+		ErrorKey: "address.error.validationFailed", Error: message,
+	})
 }
 
 func (h handlers) createAddress(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -113,7 +119,7 @@ func (h handlers) defaultAddress(w http.ResponseWriter, r *http.Request, viewer 
 	}
 	var kind address.Kind
 	if json.Unmarshal(body["kind"], &kind) != nil || kind != address.Shipping && kind != address.Billing {
-		addressError(w, http.StatusBadRequest, "validationFailed", "kind: Expected shipping or billing")
+		writeAddressValidation(w, `kind: Invalid option: expected one of "shipping"|"billing"`)
 		return
 	}
 	if err := h.addresses.SetDefault(r.Context(), viewer.UserID, id, kind); err != nil {
