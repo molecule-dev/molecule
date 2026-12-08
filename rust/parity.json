@@ -5305,7 +5305,35 @@
       "source": "packages/api/utilities/link-preview",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "preview_parses_metadata_in_order_and_resolves_only_web_links",
+          "mode": "contract",
+          "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
+        },
+        {
+          "case": "preview_follows_a_checked_redirect_caps_bodies_and_caches_successes",
+          "mode": "stub-server",
+          "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
+        },
+        {
+          "case": "preview_enforces_network_content_redirect_and_timeout_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
+        },
+        {
+          "case": "public_resolver_and_literal_policy_deny_nonpublic_addresses",
+          "mode": "contract",
+          "path": "rust/crates/http/src/outbound.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/page-metadata/src/lib.rs",
+        "rust/crates/page-metadata/src/fetch.rs",
+        "rust/crates/page-metadata/src/html.rs",
+        "rust/crates/http/src/outbound.rs"
+      ]
     },
     "@molecule/api-locales-ai": {
       "group": "locales",
@@ -7611,7 +7639,40 @@
       "source": "packages/api/utilities/oembed",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "standard_oembed_providers_match_only_their_supported_urls",
+          "mode": "contract",
+          "path": "rust/crates/page-metadata/tests/oembed_contract.rs"
+        },
+        {
+          "case": "oembed_payloads_keep_provider_fields_and_sanitize_markup_with_frame_isolation",
+          "mode": "contract",
+          "path": "rust/crates/page-metadata/tests/oembed_contract.rs"
+        },
+        {
+          "case": "oembed_discovers_over_http_preserves_query_and_caches_only_valid_responses",
+          "mode": "stub-server",
+          "path": "rust/crates/page-metadata/tests/oembed_contract.rs"
+        },
+        {
+          "case": "oembed_uses_the_custom_provider_before_html_discovery",
+          "mode": "stub-server",
+          "path": "rust/crates/page-metadata/tests/oembed_contract.rs"
+        },
+        {
+          "case": "public_resolver_and_literal_policy_deny_nonpublic_addresses",
+          "mode": "contract",
+          "path": "rust/crates/http/src/outbound.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/page-metadata/src/oembed.rs",
+        "rust/crates/page-metadata/src/fetch.rs",
+        "rust/crates/page-metadata/src/html.rs",
+        "rust/crates/http/src/outbound.rs"
+      ]
     },
     "@molecule/api-openapi": {
       "group": "utilities",
@@ -12341,7 +12402,8 @@
       ],
       "implementation": [
         "rust/crates/webhook-dispatch/src/lib.rs",
-        "rust/crates/webhook-dispatch/src/network.rs"
+        "rust/crates/webhook-dispatch/src/network.rs",
+        "rust/crates/http/src/outbound.rs"
       ]
     },
     "@molecule/api-webhook-queue": {
@@ -12366,7 +12428,8 @@
       ],
       "implementation": [
         "rust/crates/webhook-dispatch/src/queue.rs",
-        "rust/crates/webhook-dispatch/src/network.rs"
+        "rust/crates/webhook-dispatch/src/network.rs",
+        "rust/crates/http/src/outbound.rs"
       ]
     },
     "@molecule/api-workflow": {

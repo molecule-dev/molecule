@@ -4479,6 +4479,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-page-metadata"
+version = "0.1.0"
+dependencies = [
+ "ammonia",
+ "async-trait",
+ "axum",
+ "molecule-api-http",
+ "regex-lite",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-password-bcrypt"
 version = "0.1.0"
 dependencies = [
@@ -5421,6 +5437,7 @@ dependencies = [
  "http",
  "indexmap",
  "molecule-api",
+ "molecule-api-http",
  "reqwest",
  "ring",
  "serde_json",
