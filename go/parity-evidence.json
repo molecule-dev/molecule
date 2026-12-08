@@ -1323,10 +1323,11 @@
     ]
   },
   "@molecule/api-ai-quiz-generation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/ai/quizgeneration/quiz.go",
-      "go/internal/aicompose/chat.go"
+      "go/internal/aicompose/chat.go",
+      "go/ai/quizgeneration/browser_js.go"
     ],
     "checks": [
       {
@@ -1344,6 +1345,22 @@
         "path": "go/ai/quizgeneration/quiz_test.go",
         "case": "TestOpenAIQuizGenerationLive",
         "receipt": "go/evidence/vendor-live-openai-structured-6d976dacc1.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/ai/quizgeneration/quiz_test.go",
+        "case": "TestQuizGenerationAllFormatsAndBoundProvider"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-quiz-generation"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/ai/quizgeneration/quiz_test.go",
+        "case": "TestOpenAIQuizGenerationLive",
+        "receipt": "go/evidence/vendor-live-openai-quiz-abe0eabde1.json"
       }
     ]
   },
