@@ -5597,6 +5597,29 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-room-type": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/room-type/src/lib.rs",
+      "rust/crates/room-type/src/routes.rs",
+      "rust/crates/room-type/src/store.rs",
+      "rust/crates/room-type/src/input.rs",
+      "rust/crates/room-type/schema/postgresql.sql",
+      "rust/crates/room-type/schema/sqlite.sql"
+    ],
+    "checks": [
+      {
+        "case": "sqlite_room_type_catalog_enforces_admin_inventory_and_public_listing",
+        "mode": "contract",
+        "path": "rust/crates/room-type/tests/room_type_contract.rs"
+      },
+      {
+        "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+        "mode": "local-live",
+        "path": "rust/crates/room-type/tests/room_type_contract.rs"
+      }
+    ]
+  },
   "@molecule/api-resource-status-page": {
     "checks": [
       {

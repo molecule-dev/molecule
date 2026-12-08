@@ -514,6 +514,7 @@ jobs:
           cargo +stable test -p molecule-api-reaction --locked --test reaction_contract postgres -- --ignored
           cargo +stable test -p molecule-api-readings --locked --test readings_contract postgres -- --ignored
           cargo +stable test -p molecule-api-reputation --locked --test reputation_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-room-type --locked --test room_type_contract postgres -- --ignored
           cargo +stable test -p molecule-api-status-page --locked --test status_contract postgres -- --ignored
           cargo +stable test -p molecule-api-streak --locked --test streak_contract postgres -- --ignored
           cargo +stable test -p molecule-api-subscriber --locked --test subscriber_contract postgres -- --ignored
