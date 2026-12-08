@@ -44,6 +44,8 @@ pub enum Comparison<'a> {
     GreaterThan(Parameter<'a>),
     AtLeast(Parameter<'a>),
     AtMost(Parameter<'a>),
+    Like(&'a str),
+    Between(Parameter<'a>, Parameter<'a>),
     In(&'a [Parameter<'a>]),
     /// Exclude the supplied values. An empty exclusion matches every row, including NULL.
     NotIn(&'a [Parameter<'a>]),
@@ -179,7 +181,28 @@ impl<'a> DataStore<'a> {
         order: &[Order],
         page: Page,
     ) -> Result<Vec<Row>, DatabaseError> {
-        let mut query = select(table, filters, order);
+        self.project_page(table, &[], filters, order, page).await
+    }
+
+    /// Fetch a bounded page of validated columns. An empty projection selects all columns.
+    pub async fn project_page(
+        &self,
+        table: &Identifier,
+        columns: &[Identifier],
+        filters: &[Filter<'_>],
+        order: &[Order],
+        page: Page,
+    ) -> Result<Vec<Row>, DatabaseError> {
+        let mut query = if columns.is_empty() {
+            select(table, filters, order)
+        } else {
+            let mut query = Query::new("SELECT ".to_owned());
+            join_columns(&mut query.sql, columns.iter());
+            write!(query.sql, " FROM {table}").expect("writing SQL into a String succeeds");
+            query.filters(filters);
+            query.order(order);
+            query
+        };
         query.sql.push_str(" LIMIT ");
         query.bind(Parameter::Integer(i64::from(page.limit.get())));
         query.sql.push_str(" OFFSET ");
@@ -489,6 +512,14 @@ impl<'a> Query<'a> {
                 Comparison::GreaterThan(value) => ("> ", Some(value)),
                 Comparison::AtLeast(value) => (">= ", Some(value)),
                 Comparison::AtMost(value) => ("<= ", Some(value)),
+                Comparison::Like(pattern) => ("LIKE ", Some(Parameter::Text(pattern))),
+                Comparison::Between(start, end) => {
+                    self.sql.push_str("BETWEEN ");
+                    self.bind(start);
+                    self.sql.push_str(" AND ");
+                    self.bind(end);
+                    continue;
+                }
                 Comparison::In(values) | Comparison::NotIn(values) => {
                     if matches!(filter.comparison, Comparison::NotIn(_)) {
                         self.sql.push_str("NOT ");

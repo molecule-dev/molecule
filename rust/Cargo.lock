@@ -4168,6 +4168,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-import-export-csv"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "base64 0.22.1",
+ "lru 0.16.2",
+ "molecule-api",
+ "molecule-api-sqlx",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-instance-leadership-postgresql"
 version = "0.1.0"
 dependencies = [

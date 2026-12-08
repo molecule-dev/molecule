@@ -8397,5 +8397,43 @@
       "rust/crates/compliance-gdpr/src/lib.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-import-export": {
+    "checks": [
+      {
+        "case": "sqlite_import_export_and_limits",
+        "mode": "contract",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      },
+      {
+        "case": "postgres_import_export_and_limits",
+        "mode": "local-live",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/import_export.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-import-export-csv": {
+    "checks": [
+      {
+        "case": "sqlite_import_export_and_limits",
+        "mode": "contract",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      },
+      {
+        "case": "postgres_import_export_and_limits",
+        "mode": "local-live",
+        "path": "rust/crates/import-export-csv/tests/import_export_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/import-export-csv/src/lib.rs",
+      "rust/crates/import-export-csv/src/formats.rs",
+      "rust/crates/import-export-csv/src/query.rs"
+    ],
+    "status": "partial"
   }
 }
