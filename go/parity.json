@@ -2846,6 +2846,12 @@
           "mode": "contract",
           "path": "go/utilities/animationrenderer/animation_test.go",
           "case": "TestAnimationKeyframesAndLottieShapes"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/animationrenderer/animation_test.go",
+          "case": "TestAnimationFFmpegGIFAndMP4Live",
+          "receipt": "go/evidence/local-live-animation-ffmpeg-5874b233d3.json"
         }
       ],
       "implementation": [
