@@ -2092,6 +2092,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-7e0b2287.json",
+        "case": "Checksum-verified GitHub Actions Chromium on backend fd8d363b and mlcl merge 6820c040 from head 7e0b2287. Nine browser and CLI checks and all six scaffold cases passed across SQLite and both PostgreSQL configurations.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-a1426c93.json",
         "case": "Checksum-verified GitHub Actions Chromium on backend da38d939 and mlcl merge af7a8f93 from head a1426c93. Three live configurations and all six scaffold tests passed with zero browser errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
