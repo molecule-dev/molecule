@@ -2815,6 +2815,11 @@
           "case": "stripe_billing_changes_only_owned_paid_subscriptions_and_uses_same_origin_links",
           "mode": "stub-server",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs"
+        },
+        {
+          "case": "billing_authentication_can_use_trusted_application_identity_and_public_secret_metadata",
+          "mode": "contract",
+          "path": "rust/crates/billing-routes/tests/billing_contract.rs"
         }
       ],
       "implementation": [

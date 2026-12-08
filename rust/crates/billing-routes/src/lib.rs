@@ -7,7 +7,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use axum::extract::rejection::JsonRejection;
 use axum::extract::{Request, State};
-use axum::http::StatusCode;
+use axum::http::{StatusCode, request::Parts};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
@@ -19,12 +19,30 @@ use molecule_api::database::{Cell, DATABASE, Parameter};
 use molecule_api::payments::{
     AppOrigin, Capabilities, PAYMENTS, PLANS, PaymentProvider, Plan, PlanPeriod, SubscriptionChange,
 };
+use molecule_api::secrets::{Definition, Definitions};
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
 use serde::Serialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 pub use tiers::{BillingStatus, Period, PricingPrice, PricingTier, TierDef, TierError, Tiers};
+
+/// Read a billing identity from an application's trusted authentication context.
+#[async_trait]
+pub trait UserResolver: Send + Sync {
+    async fn resolve(&self, request: &Parts) -> Result<Option<Uuid>, AuthenticationError>;
+}
+
+/// Register discovery metadata for Stripe's default billing provider.
+pub fn register_secrets(definitions: &Definitions) {
+    let mut stripe = Definition::required(
+        "STRIPE_SECRET_KEY",
+        "Stripe secret key — Stripe Dashboard → Developers → API keys; use the sk_test_ key in test mode, sk_live_ in production.",
+    );
+    stripe.help_url = Some("https://dashboard.stripe.com/apikeys".to_owned());
+    stripe.example = Some("sk_test_...".to_owned());
+    definitions.register(stripe);
+}
 
 /// A custom source of current entitlements. Return `None` to use the user's stored plan.
 #[async_trait]
@@ -164,6 +182,31 @@ pub fn router<Limits>(auth: Auth, bonds: Arc<Registry>, options: Options<Limits>
 where
     Limits: Clone + Default + Serialize + Send + Sync + 'static,
 {
+    build_router(BillingAuth::Session(auth), bonds, options)
+}
+
+/// Mount billing when the application supplies its own authenticated user resolver.
+pub fn router_with_user_resolver<Limits>(
+    resolver: Arc<dyn UserResolver>,
+    bonds: Arc<Registry>,
+    options: Options<Limits>,
+) -> Router
+where
+    Limits: Clone + Default + Serialize + Send + Sync + 'static,
+{
+    build_router(BillingAuth::Custom(resolver), bonds, options)
+}
+
+#[derive(Clone)]
+enum BillingAuth {
+    Session(Auth),
+    Custom(Arc<dyn UserResolver>),
+}
+
+fn build_router<Limits>(auth: BillingAuth, bonds: Arc<Registry>, options: Options<Limits>) -> Router
+where
+    Limits: Clone + Default + Serialize + Send + Sync + 'static,
+{
     let billing = Billing { options, bonds };
     billing.register_tiers();
     Router::new()
@@ -177,25 +220,31 @@ where
 }
 
 async fn authenticate(
-    State(auth): State<Auth>,
-    mut request: Request,
+    State(auth): State<BillingAuth>,
+    request: Request,
     next: Next,
 ) -> Result<Response, Failure> {
-    let session = auth
-        .verify_session(request.headers(), request.method())
-        .await
-        .map_err(|error| match error {
-            AuthenticationError::Unauthorized => Failure::new(
+    let (mut parts, body) = request.into_parts();
+    let user = match auth {
+        BillingAuth::Session(auth) => auth
+            .verify_session(&parts.headers, &parts.method)
+            .await
+            .map(|session| Some(session.user_id)),
+        BillingAuth::Custom(resolver) => resolver.resolve(&parts).await,
+    };
+    let id = match user {
+        Ok(Some(id)) => id,
+        Err(AuthenticationError::Unavailable) => return Err(Failure::status_unavailable()),
+        Ok(None) | Err(AuthenticationError::Unauthorized) => {
+            return Err(Failure::new(
                 StatusCode::UNAUTHORIZED,
                 "auth.unauthorized",
                 "Authentication required.",
-            ),
-            AuthenticationError::Unavailable => Failure::status_unavailable(),
-        })?;
-    request
-        .extensions_mut()
-        .insert(ResourceUser(session.user_id));
-    Ok(next.run(request).await)
+            ));
+        }
+    };
+    parts.extensions.insert(ResourceUser(id));
+    Ok(next.run(Request::from_parts(parts, body)).await)
 }
 
 type Payload = Result<Json<Value>, JsonRejection>;

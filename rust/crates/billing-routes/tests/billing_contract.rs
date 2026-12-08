@@ -1,17 +1,20 @@
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use axum::Router;
 use axum::body::{Body, to_bytes};
-use axum::http::{Request, StatusCode, header};
+use axum::http::{Request, StatusCode, header, request::Parts};
+use axum::{Extension, Router};
 use molecule_api::bond::Registry;
 use molecule_api::database::{DATABASE, Database, Parameter};
 use molecule_api::payments::{
     AppOrigin, BillingCancellation, BillingCheckout, BillingOperations, BillingPortal, PAYMENTS,
     PLANS, PaymentError, PaymentProvider, PlanService, PortalSession, SubscriptionChange,
 };
-use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_billing_routes::{Options, TierError, Tiers, router};
+use molecule_api::secrets::Definitions;
+use molecule_api_auth::{Auth, AuthConfig, AuthenticationError};
+use molecule_api_billing_routes::{
+    Options, TierError, Tiers, UserResolver, register_secrets, router, router_with_user_resolver,
+};
 use molecule_api_payment_resource::Plans;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -138,6 +141,75 @@ fn tier_validation_and_upgrade_order_match_declared_catalog() {
     assert!(tiers.tier_at_least("rust-pro", "free"));
     assert!(!tiers.tier_at_least("free", "rust-pro"));
     assert!(!tiers.tier_at_least("rust-pro", "rust-unknown"));
+}
+
+#[tokio::test]
+async fn billing_authentication_can_use_trusted_application_identity_and_public_secret_metadata() {
+    #[derive(Clone)]
+    struct TrustedIdentity(Uuid);
+
+    struct ResolveUser;
+
+    #[async_trait]
+    impl UserResolver for ResolveUser {
+        async fn resolve(&self, request: &Parts) -> Result<Option<Uuid>, AuthenticationError> {
+            Ok(request
+                .extensions
+                .get::<TrustedIdentity>()
+                .map(|identity| identity.0))
+        }
+    }
+
+    let definitions = Definitions::default();
+    register_secrets(&definitions);
+    let stripe = definitions.get("STRIPE_SECRET_KEY").unwrap();
+    assert!(stripe.required);
+    assert_eq!(
+        stripe.help_url.as_deref(),
+        Some("https://dashboard.stripe.com/apikeys")
+    );
+    assert!(stripe.default.is_none());
+
+    let bonds = Arc::new(Registry::default());
+    let provider = Arc::new(Provider::default());
+    bonds.bond_named(PAYMENTS, "stripe", provider.clone());
+    let api = router_with_user_resolver(
+        Arc::new(ResolveUser),
+        bonds,
+        Options::new(tiers(), AppOrigin::new("https://app.example").unwrap()),
+    );
+    assert_eq!(
+        request(&api, "GET", "/tiers", None, Value::Null).await.0,
+        StatusCode::OK
+    );
+    let checkout = json!({"priceId":"price_rust_pro"});
+    let (status, refusal) = request(
+        &api,
+        "POST",
+        "/checkout",
+        Some("rust-untrusted"),
+        checkout.clone(),
+    )
+    .await;
+    assert_eq!(status, StatusCode::UNAUTHORIZED);
+    assert_eq!(
+        refusal,
+        json!({"code":"auth.unauthorized","message":"Authentication required."})
+    );
+    assert!(provider.calls.lock().unwrap().is_empty());
+
+    let id = Uuid::new_v4();
+    let trusted = api.layer(Extension(TrustedIdentity(id)));
+    let (status, reply) = request(&trusted, "POST", "/checkout", None, checkout).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        reply,
+        json!({"checkoutUrl":"https://checkout.example/rust-checkout"})
+    );
+    assert_eq!(
+        *provider.calls.lock().unwrap(),
+        [(id, "price_rust_pro".to_owned())]
+    );
 }
 
 #[tokio::test]
