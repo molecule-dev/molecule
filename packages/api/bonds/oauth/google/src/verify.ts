@@ -144,7 +144,8 @@ export const verify: OAuthVerifier = async (
       return null
     }
 
-    if (typeof token !== 'string') throw new Error('Invalid OAuth access token')
+    if (typeof token !== 'string' || !/^[\x21-\x7e]+$/u.test(token))
+      throw new Error('Invalid OAuth access token')
     validateHeaderValue('authorization', `Bearer ${token}`)
     operation = 'getUserInfo'
     failureName = 'OAuthTransportError'
@@ -154,6 +155,7 @@ export const verify: OAuthVerifier = async (
         accept: `application/json`,
         authorization: `Bearer ${token}`,
       },
+      redirect: 'error',
       timeout: 15_000,
     })
 
@@ -163,14 +165,18 @@ export const verify: OAuthVerifier = async (
       throw new Error('Google profile has no valid user ID')
     }
 
-    const email = (oauthData.email as string) || undefined
+    const email =
+      typeof oauthData.email === 'string' && oauthData.email ? oauthData.email : undefined
 
     // Google's OpenID `userinfo` response carries the user's display name as
     // `name` (with `given_name`/`family_name` parts) — capture it so account
     // creation can persist a real display name instead of a derived username.
     const name =
-      (oauthData.name as string) ||
-      [oauthData.given_name, oauthData.family_name].filter(Boolean).join(' ').trim() ||
+      (typeof oauthData.name === 'string' && oauthData.name) ||
+      [oauthData.given_name, oauthData.family_name]
+        .filter((part) => typeof part === 'string' && part)
+        .join(' ')
+        .trim() ||
       undefined
 
     // Google's OpenID `userinfo` response carries an `email_verified` boolean
@@ -181,10 +187,11 @@ export const verify: OAuthVerifier = async (
       (oauthData.email_verified === true || oauthData.verified_email === true)
 
     return {
-      username: `${oauthData.email || oauthData.sub}@google`,
+      username: `${email || id}@google`,
       name,
       // Google's `userinfo` carries the profile image URL as `picture`.
-      avatar: (oauthData.picture as string) || undefined,
+      avatar:
+        typeof oauthData.picture === 'string' && oauthData.picture ? oauthData.picture : undefined,
       email,
       emailVerified,
       oauthServer: serverName,

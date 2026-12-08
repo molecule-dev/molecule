@@ -50,6 +50,8 @@ def origin():
                     payload = "\ufeffcafé".encode()
                 case "/invalid-number":
                     payload = b'{"value":NaN}'
+                case "/redirect":
+                    status = 307
                 case "/denied" | "/custom-denied":
                     status, payload = 403, b'{"error":"denied"}'
                 case _:
@@ -70,6 +72,8 @@ def origin():
                 "/custom-denied": "Fixture Denied",
             }.get(parts.path)
             self.send_response(status, reason)
+            if parts.path == "/redirect":
+                self.send_header("Location", "/items")
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
             self.end_headers()
@@ -93,6 +97,70 @@ def origin():
         finally:
             server.shutdown()
             worker.join()
+
+
+@pytest.mark.parametrize(
+    "factory, package, export, error_status",
+    [
+        (NativeHttp, "core/http/src/client.ts", "defaultClient", None),
+        (FetchHttp, "bonds/http/fetch/src/provider.ts", "provider", None),
+        (AxiosHttp, "bonds/http/axios/src/client.ts", "client", 307),
+    ],
+)
+async def test_http_redirect_modes_match_typescript(
+    origin, factory, package, export, error_status
+):
+    client = factory()
+    observed = []
+    for redirect in ("follow", "manual", "error"):
+        try:
+            reply = await client.get(f"{origin}/redirect", {"redirect": redirect})
+        except HttpError as exc:
+            observed.append(["error", (exc.response or {}).get("status")])
+        else:
+            observed.append(["response", reply["status"]])
+    assert observed == [["response", 200], ["error", 307], ["error", error_status]]
+
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api" / package
+    if node is None or not source.is_file():
+        return
+    args = [source.as_uri(), export, origin]
+    if factory is AxiosHttp:
+        fixture = Path(os.getenv("MOLECULE_TEST_AXIOS_JS_DIR", str(source.parents[1])))
+        if not fixture.joinpath("node_modules/axios/package.json").is_file():
+            return
+        args.append(fixture.resolve().joinpath("package.json").as_uri())
+    script = r"""
+        import { registerHooks } from 'node:module';
+        const [source, name, origin, axiosFixture] = process.argv.slice(1);
+        if (axiosFixture) registerHooks({resolve(name, context, next) {
+          if (name === 'axios') return next(name, {...context, parentURL: axiosFixture});
+          if (name.startsWith('./') && name.endsWith('.js') && !context.parentURL.includes('node_modules')) {
+            return next(name.slice(0, -3) + '.ts', context);
+          }
+          return next(name, context);
+        }});
+        const client = (await import(source))[name];
+        const outcomes = [];
+        for (const redirect of ['follow', 'manual', 'error']) {
+          try {
+            const response = await client.get(`${origin}/redirect`, { redirect });
+            outcomes.push(['response', response.status]);
+          } catch (error) {
+            outcomes.push(['error', error.response?.status ?? null]);
+          }
+        }
+        process.stdout.write(JSON.stringify(outcomes));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, *args,
+        stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+        env={"NO_PROXY": "127.0.0.1"},
+    )
+    stdout, _ = await asyncio.wait_for(child.communicate(), 15)
+    assert child.returncode == 0, "The original HTTP transport did not complete"
+    assert json.loads(stdout) == observed
 
 
 async def test_core_client_defaults_and_delegation(origin):

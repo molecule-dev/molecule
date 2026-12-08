@@ -238,9 +238,26 @@ class NativeHttp:
                     sanitize_request(self._request_info(options, url)),
                     code="REQUEST_FAILED",
                 )
-        return await self._send_direct(
-            method, url, headers, body, follow_redirects=True, on_headers=on_headers
+        redirect = options.get("redirect", "follow")
+        reply = await self._send_direct(
+            method,
+            url,
+            headers,
+            body,
+            follow_redirects=redirect == "follow",
+            on_headers=on_headers,
         )
+        if (
+            redirect == "error"
+            and not self._allow_non_fetch_requests
+            and reply.has_redirect_location
+        ):
+            raise HttpError(
+                "HTTP request failed",
+                sanitize_request(self._request_info(options, url)),
+                code="REQUEST_FAILED",
+            )
+        return reply
 
     async def _send_direct(
         self,

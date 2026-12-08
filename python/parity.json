@@ -5178,7 +5178,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "Core fallback and bonded verbs, optional client factory and interceptor contracts, original TypeScript wire comparison for UTF-8 text, unpaired UTF-16 JSON, custom success and error status text, empty and invalid JSON responses, string content types, credentials in URLs, and GET and HEAD body rejection; native header deadline and cancellation checks",
+          "case": "Core fallback and bonded verbs, optional client factory and interceptor contracts, original TypeScript wire comparison for UTF-8 text, unpaired UTF-16 JSON, custom success and error status text, empty and invalid JSON responses, string content types, credential URL rejection, redirect modes, and GET and HEAD body rejection; native header deadline and cancellation checks",
           "mode": "stub-server"
         }
       ],
@@ -5198,7 +5198,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "Original TypeScript client and pinned Axios on a live loopback receiver, isolated and injected clients, request and response hooks, nested form encoding, multipart, empty and binary responses, cancellation and deadlines, and structured credential-safe errors",
+          "case": "Original TypeScript client and pinned Axios on a live loopback receiver, isolated and injected clients, request and response hooks, nested form encoding, multipart, empty and binary responses, redirect modes, cancellation and deadlines, and structured credential-safe errors",
           "mode": "stub-server"
         }
       ],
@@ -5217,7 +5217,7 @@
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "original TypeScript loopback comparison for query encoding, header casing, body serialization, UTF-8, binary and empty responses, HTTP errors and disallowed request shapes; native strict JSON, redaction and abort checks, with separate transfer deadlines and caller-controlled signals",
+          "case": "Original TypeScript loopback comparison for query encoding, header casing, body serialization, UTF-8, binary and empty responses, HTTP errors, redirect modes and disallowed request shapes; native strict JSON, redaction and abort checks, with separate transfer deadlines and caller-controlled signals",
           "mode": "stub-server"
         }
       ],
@@ -7552,11 +7552,11 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_oauth_providers.py",
-          "case": "self-managed endpoint overrides, form exchange, authenticated profile, confirmation timestamp, and rejected-grant handling",
+          "case": "Original TypeScript and Python match self-managed endpoint overrides, S256 form exchange, authenticated profile, confirmation timestamps, rejected and incomplete grants, and redirect refusal against the same authenticated receiver",
           "mode": "stub-server"
         }
       ],
@@ -7576,11 +7576,11 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_oauth_providers.py",
-          "case": "code authorization and S256 exchange, Bearer userinfo, explicit verified-email flags, rejected grants, and credential-safe diagnostics",
+          "case": "Original TypeScript and Python match authorization parameters, S256 form exchange, Bearer userinfo, explicit verified-email flags, rejected and incomplete grants, redirect refusal, and credential-safe diagnostics against the same authenticated receiver",
           "mode": "stub-server"
         }
       ],
@@ -7630,11 +7630,11 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_oauth_providers.py",
-          "case": "Basic-authenticated form exchange, selected profile fields, avatar size normalization, unverified emails, and rejected code handling",
+          "case": "Original TypeScript and Python match Basic-authenticated S256 form exchange, selected profile fields, avatar normalization, unverified emails, rejected and incomplete grants, and redirect refusal against the same authenticated receiver",
           "mode": "stub-server"
         }
       ],
@@ -11120,6 +11120,11 @@
         {
           "path": "python/evidence/cli-contracts-local-29af1217.json",
           "case": "The exact public 524-package catalog and unchanged-client CLI contract suite passed with live local services",
+          "mode": "client-e2e"
+        },
+        {
+          "path": "python/evidence/cli-contracts-local-2c0733e8.json",
+          "case": "The exact 5929b43c backend and 2c0733e8 CLI passed the complete unchanged-client contract suite with 524 catalog entries and live local services, including the legacy scaffold upgrade",
           "mode": "client-e2e"
         }
       ],

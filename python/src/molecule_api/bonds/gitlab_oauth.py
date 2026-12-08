@@ -1,14 +1,21 @@
 """Normalize GitLab OAuth profiles and confirm primary mailbox ownership."""
 
+import re
 from datetime import datetime
 
 from molecule_api.bonds.oauth_http import ProfileOAuth, numeric_or_text_id
 from molecule_api.oauth import OAuthProfile
 from molecule_api.secrets import SecretDefinition
 
+_CONFIRMATION = re.compile(
+    r"\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d"
+    r"(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)",
+    re.ASCII,
+)
+
 
 def _confirmed(value: object) -> bool:
-    if not isinstance(value, str):
+    if not isinstance(value, str) or not _CONFIRMATION.fullmatch(value):
         return False
     try:
         datetime.fromisoformat(value)
@@ -50,7 +57,8 @@ class GitLabOAuth(ProfileOAuth):
             return None
         _, profile = result
         identity = numeric_or_text_id(profile.get("id"), "GitLab")
-        username = profile.get("username") or identity
+        login = profile.get("username")
+        username = login if isinstance(login, str) and login else identity
         normalized: OAuthProfile = {
             "username": f"{username}@gitlab",
             "oauthServer": self.server_name,

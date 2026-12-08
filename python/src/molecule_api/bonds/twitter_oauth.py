@@ -68,8 +68,10 @@ class TwitterOAuth(ProfileOAuth):
             or not identity.strip()
         ):
             raise OAuthTransportError("X OAuth profile has no valid user ID.")
+        login = profile.get("username")
+        username = login if isinstance(login, str) and login else identity
         normalized: OAuthProfile = {
-            "username": f"{profile.get('username') or identity}@twitter",
+            "username": f"{username}@twitter",
             "oauthServer": self.server_name,
             "oauthId": identity,
             "oauthData": profile,

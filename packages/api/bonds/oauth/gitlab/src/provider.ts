@@ -145,8 +145,8 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
     return null
   }
   if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
-  const url = new URL(process.env.OAUTH_GITLAB_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+  const url = URL.parse(process.env.OAUTH_GITLAB_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password)
     throw new Error('OAuth authorize endpoint requires HTTP or HTTPS')
   url.searchParams.set(`client_id`, clientId)
   if (redirectUri) {
@@ -185,10 +185,13 @@ export const verify: OAuthVerifier = async (
   try {
     const tokenUrl = process.env.OAUTH_GITLAB_TOKEN_URL || DEFAULT_TOKEN_URL
     const userUrl = process.env.OAUTH_GITLAB_USER_URL || DEFAULT_USER_URL
+    const clientId = process.env.OAUTH_GITLAB_CLIENT_ID
+    const clientSecret = process.env.OAUTH_GITLAB_CLIENT_SECRET
+    if (!clientId || !clientSecret) throw new Error('The OAuth client ID and secret are required.')
 
     const body = formEncode({
-      client_id: process.env.OAUTH_GITLAB_CLIENT_ID,
-      client_secret: process.env.OAUTH_GITLAB_CLIENT_SECRET,
+      client_id: clientId,
+      client_secret: clientSecret,
       code,
       code_verifier: codeVerifier,
       grant_type: 'authorization_code',
@@ -225,7 +228,8 @@ export const verify: OAuthVerifier = async (
       return null
     }
 
-    if (typeof token !== 'string') throw new Error('Invalid OAuth access token')
+    if (typeof token !== 'string' || !/^[\x21-\x7e]+$/u.test(token))
+      throw new Error('Invalid OAuth access token')
     validateHeaderValue('authorization', `Bearer ${token}`)
     operation = 'getUserInfo'
     failureName = 'OAuthTransportError'
@@ -235,6 +239,7 @@ export const verify: OAuthVerifier = async (
         accept: `application/json`,
         authorization: `Bearer ${token}`,
       },
+      redirect: 'error',
       timeout: 15_000,
     })
 
@@ -247,7 +252,8 @@ export const verify: OAuthVerifier = async (
       throw new Error('GitLab profile has no valid user ID')
     }
 
-    const email = (oauthData.email as string) || undefined
+    const email =
+      typeof oauthData.email === 'string' && oauthData.email ? oauthData.email : undefined
 
     // GitLab's `/user` (current user) endpoint exposes `confirmed_at` — the
     // timestamp the account's primary email was confirmed. A confirmed primary
@@ -255,18 +261,29 @@ export const verify: OAuthVerifier = async (
     // `confirmed_at` as verified; absent means unverified (the safe default,
     // e.g. self-hosted instances with email confirmation disabled).
     const confirmedAt = oauthData.confirmed_at
+    const confirmationDay = typeof confirmedAt === 'string' ? confirmedAt.slice(0, 10) : ''
+    const calendarDay = new Date(`${confirmationDay}T00:00:00Z`)
     const emailVerified =
       email !== undefined &&
       typeof confirmedAt === 'string' &&
-      Number.isFinite(Date.parse(confirmedAt))
+      /^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/u.test(
+        confirmedAt,
+      ) &&
+      Number.isFinite(Date.parse(confirmedAt)) &&
+      !confirmationDay.startsWith('0000-') &&
+      Number.isFinite(calendarDay.getTime()) &&
+      calendarDay.toISOString().slice(0, 10) === confirmationDay
 
     return {
-      username: `${oauthData.username}@gitlab`,
+      username: `${typeof oauthData.username === 'string' && oauthData.username ? oauthData.username : id}@gitlab`,
       // GitLab's `/user` profile carries the display name, bio, and avatar
       // URL directly — capture them so account creation persists a real profile.
-      name: (oauthData.name as string) || undefined,
-      bio: (oauthData.bio as string) || undefined,
-      avatar: (oauthData.avatar_url as string) || undefined,
+      name: typeof oauthData.name === 'string' && oauthData.name ? oauthData.name : undefined,
+      bio: typeof oauthData.bio === 'string' && oauthData.bio ? oauthData.bio : undefined,
+      avatar:
+        typeof oauthData.avatar_url === 'string' && oauthData.avatar_url
+          ? oauthData.avatar_url
+          : undefined,
       email,
       emailVerified,
       oauthServer: serverName,

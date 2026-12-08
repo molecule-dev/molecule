@@ -2,7 +2,10 @@
 
 import asyncio
 import json
+import os
+import shutil
 from base64 import b64encode
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
@@ -27,7 +30,7 @@ from molecule_api.oauth import OAuthAuthorizeParams, OAuthTransportError
 async def test_profile_oauth_authorization_exchange_and_email_verification(
     provider_type, scope, monkeypatch, caplog
 ):
-    token, secret = uuid4().hex, uuid4().hex
+    token, other_token, redirect_token, secret = (uuid4().hex for _ in range(4))
     name = provider_type.server_name
     redirect = "https://app.example.test/login"
     verifier = uuid4().hex
@@ -58,7 +61,7 @@ async def test_profile_oauth_authorization_exchange_and_email_verification(
             path = urlsplit(uri)
             pairs = (line.split(": ", 1) for line in head[1:] if line)
             headers = {key.lower(): value for key, value in pairs}
-            status, body = 200, {}
+            status, body, location = 200, {}, ""
             if method == "POST" and path.path == "/token":
                 form = parse_qs(
                     (await reader.readexactly(int(headers["content-length"]))).decode()
@@ -98,19 +101,30 @@ async def test_profile_oauth_authorization_exchange_and_email_verification(
                 elif code == "tokenless":
                     body = {"error": "invalid_grant"}
                 else:
-                    body = {"access_token": token}
+                    body = {
+                        "access_token": {"unverified": other_token, "redirect": redirect_token}.get(code, token)
+                    }
+            elif method == "GET" and path.path == "/profile" and headers.get("authorization") == f"Bearer {redirect_token}":
+                status = 307
+                location = "Location: /profile-must-not-be-followed\r\n"
             elif (
                 method == "GET"
                 and path.path == "/profile"
-                and headers.get("authorization") == f"Bearer {token}"
+                and headers.get("authorization") in {f"Bearer {token}", f"Bearer {other_token}"}
             ):
                 requested_fields.append(parse_qs(path.query))
-                body = {"data": profile} if name == "twitter" else profile
+                fields = profile.copy()
+                if headers["authorization"] == f"Bearer {other_token}":
+                    fields.update(email_verified="true", confirmed_at="invalid")
+                body = {"data": fields} if name == "twitter" else fields
+            elif path.path == "/profile-must-not-be-followed":
+                requested_fields.append({"unexpected_redirect": ["true"]})
+                status = 401
             else:
                 status = 401
             encoded = json.dumps(body).encode()
             writer.write(
-                f"HTTP/1.1 {status} Stub\r\nContent-Type: application/json\r\nContent-Length: {len(encoded)}\r\nX-Private-Diagnostic: {secret}\r\nConnection: close\r\n\r\n".encode()
+                f"HTTP/1.1 {status} Stub\r\nContent-Type: application/json\r\nContent-Length: {len(encoded)}\r\nX-Private-Diagnostic: {secret}\r\n{location}Connection: close\r\n\r\n".encode()
                 + encoded
             )
             await writer.drain()
@@ -162,8 +176,7 @@ async def test_profile_oauth_authorization_exchange_and_email_verification(
                 assert requested_fields[0] == {
                     "user.fields": ["description,profile_image_url"]
                 }
-            profile.update(email_verified="true", confirmed_at="invalid")
-            unverified = await provider.verify("accepted", verifier, redirect)
+            unverified = await provider.verify("unverified", verifier, redirect)
             assert not unverified["emailVerified"]
             assert await provider.verify("declined", verifier, redirect) is None
             if name == "microsoft":
@@ -175,8 +188,63 @@ async def test_profile_oauth_authorization_exchange_and_email_verification(
                 assert await provider.verify("tokenless", verifier, redirect) is None
             with pytest.raises(OAuthTransportError, match="HTTP 503"):
                 await provider.verify("unavailable", verifier, redirect)
+            with pytest.raises(OAuthTransportError, match="HTTP 307"):
+                await provider.verify("redirect", verifier, redirect)
+            assert exchanged == [True] * 6 and len(requested_fields) == 2
+            node = shutil.which("node")
+            fixture = os.getenv("MOLECULE_TEST_PROFILE_OAUTH_JS_DIR")
+            if node is not None and fixture and name != "microsoft":
+                await _verify_original_profile(
+                    node, Path(fixture, name), name, base, redirect, verifier,
+                    (token, other_token, redirect_token, secret), expected_query,
+                    [verified, unverified, None, None, "transport failure", "transport failure"],
+                )
+                assert exchanged == [True] * 12
+                assert requested_fields[2:] == requested_fields[:2]
         finally:
             await provider.close()
-    assert exchanged == [True] * 5 and len(requested_fields) == 2
-    leaked = secret in caplog.text or token in caplog.text
+    leaked = any(value in caplog.text for value in (secret, token, other_token, redirect_token))
     assert not leaked
+
+
+async def _verify_original_profile(
+    node, fixture, name, base, redirect, verifier, sensitive, expected_query, expected,
+):
+    script = """
+        import { readFileSync } from 'node:fs';
+        import { getAuthorizeUrl, verify } from './dist/index.js';
+        const { redirect, verifier } = JSON.parse(readFileSync(0, 'utf8'));
+        const authorization = getAuthorizeUrl({
+          state: 'state-value', redirectUri: redirect, codeChallenge: 'challenge',
+        });
+        const results = [];
+        for (const code of ['accepted', 'unverified', 'declined', 'tokenless', 'unavailable', 'redirect']) {
+          try { results.push(await verify(code, verifier, redirect)); }
+          catch (error) {
+            if (code !== 'unavailable' && code !== 'redirect') throw Error('The original OAuth exchange failed');
+            results.push('transport failure');
+          }
+        }
+        process.stdout.write(JSON.stringify({authorization, results}) + '\\n');
+    """
+    prefix = f"OAUTH_{name.upper()}"
+    env = {
+        "PATH": os.environ.get("PATH", os.defpath),
+        f"{prefix}_CLIENT_ID": "portable-client",
+        f"{prefix}_CLIENT_SECRET": sensitive[-1],
+        f"{prefix}_AUTHORIZE_URL": base + "/authorize?source=parity",
+        f"{prefix}_TOKEN_URL": base + "/token",
+        f"{prefix}_USER_URL": base + "/profile",
+    }
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, cwd=fixture, env=env,
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"redirect": redirect, "verifier": verifier}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 20)
+    assert process.returncode == 0, "The original OAuth fixture did not complete"
+    assert not any(value.encode() in output + diagnostics for value in (*sensitive, verifier))
+    result = json.loads(output.splitlines()[-1])
+    assert parse_qs(urlsplit(result["authorization"]).query) == expected_query
+    assert result["results"] == expected
