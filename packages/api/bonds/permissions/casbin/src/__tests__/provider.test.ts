@@ -5,6 +5,9 @@ import type { PermissionsProvider } from '@molecule/api-permissions'
 // Mock Casbin
 const mockEnforce = vi.fn()
 const mockAddPolicy = vi.fn()
+const mockAddPolicies = vi.fn()
+const mockHasPolicy = vi.fn()
+const mockEnableAutoSave = vi.fn()
 const mockRemovePolicy = vi.fn()
 const mockRemoveFilteredPolicy = vi.fn()
 const mockAddGroupingPolicy = vi.fn()
@@ -16,6 +19,9 @@ const mockGetFilteredPolicy = vi.fn()
 const mockEnforcer = {
   enforce: mockEnforce,
   addPolicy: mockAddPolicy,
+  addPolicies: mockAddPolicies,
+  hasPolicy: mockHasPolicy,
+  enableAutoSave: mockEnableAutoSave,
   removePolicy: mockRemovePolicy,
   removeFilteredPolicy: mockRemoveFilteredPolicy,
   addGroupingPolicy: mockAddGroupingPolicy,
@@ -32,6 +38,9 @@ const mockNewEnforcer = vi.fn().mockResolvedValue(mockEnforcer)
 vi.mock('casbin', () => ({
   newEnforcer: (...args: unknown[]) => mockNewEnforcer(...args),
   newModel: () => mockNewModel(),
+  FileAdapter: class {
+    constructor(readonly path: string) {}
+  },
 }))
 
 describe('@molecule/api-permissions-casbin', () => {
@@ -42,6 +51,8 @@ describe('@molecule/api-permissions-casbin', () => {
     mockGetFilteredPolicy.mockResolvedValue([])
     mockEnforce.mockResolvedValue(false)
     mockAddPolicy.mockResolvedValue(true)
+    mockAddPolicies.mockResolvedValue(true)
+    mockHasPolicy.mockResolvedValue(false)
     mockRemovePolicy.mockResolvedValue(true)
     mockRemoveFilteredPolicy.mockResolvedValue(true)
     mockAddGroupingPolicy.mockResolvedValue(true)
@@ -212,13 +223,18 @@ describe('@molecule/api-permissions-casbin', () => {
       expect(mockAddGroupingPolicy).toHaveBeenCalledWith('alice', 'admin')
     })
 
-    it('accepts optional scope parameter', async () => {
+    it('rejects scopes the RBAC model cannot enforce', async () => {
       const { createProvider } = await import('../provider.js')
       const p = createProvider()
 
-      await p.assign('alice', 'admin', 'org:123')
-
-      expect(mockAddGroupingPolicy).toHaveBeenCalledWith('alice', 'admin')
+      await expect(p.assign('alice', 'admin', 'org:123')).rejects.toThrow(
+        'cannot enforce assignment scopes',
+      )
+      await expect(p.revoke('alice', 'admin', 'org:123')).rejects.toThrow(
+        'cannot enforce assignment scopes',
+      )
+      expect(mockAddGroupingPolicy).not.toHaveBeenCalled()
+      expect(mockRemoveGroupingPolicy).not.toHaveBeenCalled()
     })
   })
 
@@ -298,8 +314,10 @@ describe('@molecule/api-permissions-casbin', () => {
       expect(role.permissions[1].action).toBe('write')
 
       // Should add Casbin policies
-      expect(mockAddPolicy).toHaveBeenCalledWith('editor', 'read', 'documents')
-      expect(mockAddPolicy).toHaveBeenCalledWith('editor', 'write', 'documents')
+      expect(mockAddPolicies).toHaveBeenCalledWith([
+        ['editor', 'read', 'documents'],
+        ['editor', 'write', 'documents'],
+      ])
     })
 
     it('generates permission IDs when not provided', async () => {

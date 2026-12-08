@@ -8287,11 +8287,11 @@
       "dependencies": [
         "@molecule/api-permissions"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_permissions.py",
-          "case": "native Casbin enforcement, configured model and policy file, with whole-role validation before grants are added",
+          "case": "Pinned Node Casbin and PyCasbin agree on model files and inline precedence, policy-file enforcement without mutation, fail-closed assignment scopes and conditional batches, and detached metadata across bulk registration and deletion.",
           "mode": "contract"
         }
       ],
@@ -8307,11 +8307,11 @@
       "dependencies": [
         "@molecule/api-permissions"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_permissions.py",
-          "case": "in-memory roles, wildcard settings, strict attribute conditions, and matching scope required for scoped assignments",
+          "case": "Original Node and Python custom permissions agree on scoped grants, wildcard rules, strict attribute comparisons, detached rule metadata, selective revocation, and role deletion.",
           "mode": "contract"
         }
       ],
