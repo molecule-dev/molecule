@@ -15,8 +15,8 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | resources | 51 | 13 | 38 | 0 |
 | staging | 1 | 0 | 1 | 0 |
 | testing | 2 | 0 | 2 | 0 |
-| utilities | 34 | 16 | 18 | 0 |
-| **All packages** | 524 | 246 | 278 | 0 |
+| utilities | 34 | 19 | 15 | 0 |
+| **All packages** | 524 | 249 | 275 | 0 |
 
 Evidence modes count packages and may overlap.
 

@@ -4596,10 +4596,11 @@
     ]
   },
   "@molecule/api-feed-podcast": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/feed/podcast.go",
-      "go/utilities/feed/xml.go"
+      "go/utilities/feed/xml.go",
+      "go/utilities/feed/browser_js.go"
     ],
     "checks": [
       {
@@ -4611,16 +4612,32 @@
         "mode": "contract",
         "path": "go/utilities/feed/podcast_test.go",
         "case": "TestPodcastHTTP"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestPublicFeedFormattingAndErrors"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/feed"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestFeedLoaderFailureRemainsAnEmpty503"
       }
     ]
   },
   "@molecule/api-feed-rss": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/feed/feed.go",
       "go/utilities/feed/xml.go",
       "go/utilities/feed/json.go",
-      "go/utilities/feed/handler.go"
+      "go/utilities/feed/handler.go",
+      "go/utilities/feed/browser_js.go"
     ],
     "checks": [
       {
@@ -4637,15 +4654,31 @@
         "mode": "contract",
         "path": "go/utilities/feed/feed_test.go",
         "case": "TestFeedHTTPCache"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestPublicFeedFormattingAndErrors"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/feed"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestFeedLoaderFailureRemainsAnEmpty503"
       }
     ]
   },
   "@molecule/api-feed-rss-parser": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/feed/parse.go",
       "go/utilities/feed/parse_xml.go",
-      "go/utilities/feed/sanitize.go"
+      "go/utilities/feed/sanitize.go",
+      "go/utilities/feed/browser_js.go"
     ],
     "checks": [
       {
@@ -4662,6 +4695,16 @@
         "mode": "contract",
         "path": "go/utilities/feed/parse_test.go",
         "case": "TestParseBoundsAndHTMLPolicy"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/feed/feed_test.go",
+        "case": "TestPublicFeedFormattingAndErrors"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/feed"
       }
     ]
   },
