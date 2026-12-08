@@ -1338,6 +1338,33 @@
       }
     ]
   },
+  "@molecule/api-ai-translation-bergamot": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/bergamot/bergamot.go",
+      "go/bonds/translation/bergamot/registry.go",
+      "go/bonds/translation/bergamot/protect.go",
+      "go/bonds/translation/bergamot/node.go",
+      "go/bonds/translation/bergamot/engine.mjs"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/bergamot/bergamot_test.go",
+        "case": "TestBergamotVerifiedModelPivotAndHTMLFallback"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/bergamot/bergamot_test.go",
+        "case": "TestBergamotRejectsCorruptModelAndUnknownTargetRules"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/translation/bergamot/bergamot_test.go",
+        "case": "TestLiveBergamotGermanTranslation"
+      }
+    ]
+  },
   "@molecule/api-ai-translation-deepl": {
     "status": "partial",
     "implementation": [
