@@ -9,7 +9,6 @@ from threading import Event, Thread
 from urllib.parse import parse_qs, unquote, urlsplit
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.env_secrets import EnvSecrets
 from molecule_api.bonds.remote_secrets import (
@@ -311,6 +310,92 @@ async def test_molecule_vault_keyed_cache_and_access_denial_race(
     )
     assert await fresh.get("PARITY_A") == "environment-fallback"
     assert token not in caplog.text and value not in caplog.text
+
+
+@pytest.mark.parametrize("service", ["doppler", "molecule"])
+async def test_remote_secrets_match_original_loopback(
+    service,
+    vault_stub,
+    run_original_provider,
+    monkeypatch,
+):
+    fixtures = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixtures:
+        pytest.skip("The original provider dependencies are required")
+    origin, token, value, state, *_ = vault_stub
+    credentials = state["values"].copy()
+    monkeypatch.delenv("PARITY_B", raising=False)
+    reference = await run_original_provider(
+        f"bonds/secrets/{service}",
+        """
+        let subject;
+        if (data.service === 'doppler') {
+          const fetch = globalThis.fetch;
+          globalThis.fetch = (input, options) => {
+            const url = new URL(input);
+            if (url.origin !== 'https://api.doppler.com' || !url.pathname.startsWith('/v3/')) {
+              throw new Error('Unexpected Doppler test endpoint');
+            }
+            return fetch(data.origin + url.pathname + url.search, options);
+          };
+          subject = provider.createDopplerProvider({
+            token: data.token, project: 'example-project', config: 'dev',
+          });
+        } else {
+          subject = provider.createMoleculeSecretsProvider({
+            token: data.token, appId: 'test-app', vaultUrl: data.origin + '/vault',
+          });
+        }
+        const healthy = await subject.isAvailable();
+        const prior = await subject.getMany(['PARITY_A', 'PARITY_MISSING']);
+        const unchanged = prior.PARITY_A === data.value;
+        const missing = prior.PARITY_MISSING === undefined && await subject.get('PARITY_MISSING') === undefined;
+        const second = await subject.get('PARITY_B') === 'second';
+        await subject.set('PARITY_B', 'updated');
+        const updated = await subject.get('PARITY_B') === 'updated';
+        await subject.syncToEnv(['PARITY_B']);
+        const synced = process.env.PARITY_B === 'updated';
+        await subject.delete('PARITY_B');
+        const removed = await subject.get('PARITY_B') === (data.service === 'doppler' ? '' : undefined);
+        process.stdout.write(JSON.stringify({healthy, unchanged, missing, second, updated, synced, removed}));
+        """,
+        {"service": service, "origin": origin, "token": token, "value": value},
+        fixtures=(fixtures,),
+    )
+    original_requests = state["requests"].copy()
+    state["values"] = credentials
+    state["requests"].clear()
+    if service == "doppler":
+        subject = DopplerSecrets(
+            token, project="example-project", config="dev", base_url=origin + "/v3"
+        )
+    else:
+        subject = MoleculeVaultSecrets(
+            token, app_id="test-app", vault_url=origin + "/vault"
+        )
+    healthy = await subject.is_available()
+    prior = await subject.get_many(["PARITY_A", "PARITY_MISSING"])
+    unchanged = prior["PARITY_A"] == value
+    missing = (
+        prior["PARITY_MISSING"] is None and await subject.get("PARITY_MISSING") is None
+    )
+    second = await subject.get("PARITY_B") == "second"
+    await subject.set("PARITY_B", "updated")
+    updated = await subject.get("PARITY_B") == "updated"
+    await subject.sync_to_env(["PARITY_B"])
+    synced = os.getenv("PARITY_B") == "updated"
+    await subject.delete("PARITY_B")
+    removed = await subject.get("PARITY_B") == ("" if service == "doppler" else None)
+    assert reference == {
+        "healthy": healthy,
+        "unchanged": unchanged,
+        "missing": missing,
+        "second": second,
+        "updated": updated,
+        "synced": synced,
+        "removed": removed,
+    }
+    assert all(reference.values()) and original_requests == state["requests"]
 
 
 @pytest.mark.skipif(

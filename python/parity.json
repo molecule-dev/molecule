@@ -11049,11 +11049,16 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_secrets.py",
           "case": "authenticated download, scoped writes, cache invalidation, environment sync and fallback, and revocation without secret leakage",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_secrets.py",
+          "case": "Original TypeScript comparison for scoped authenticated downloads, missing and cached values, mutation and deletion, environment synchronization, and exact loopback request sequence with only Boolean results leaving the fixture process",
           "mode": "stub-server"
         }
       ],
@@ -11090,11 +11095,16 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_secrets.py",
           "case": "authenticated app scope, per-key cache and known misses, mutations, stale cache fallback, and rejection of in-flight reads after an access denial",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_secrets.py",
+          "case": "Original TypeScript comparison for app-scoped probes and reads, negative caching, updates, deletes, environment synchronization and exact loopback request sequence with only Boolean results leaving the fixture process",
           "mode": "stub-server"
         }
       ],

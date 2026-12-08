@@ -205,7 +205,10 @@ class DopplerSecrets(_RemoteSecrets):
         ):
             return self._cache
         revision = self._generation
-        query = {"format": "json", **self._selection}
+        query = {
+            "format": "json",
+            **{key: value for key, value in self._selection.items() if value},
+        }
         result = await self._request(
             "GET", "configs/config/secrets/download", query=query
         )
