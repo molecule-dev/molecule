@@ -3237,12 +3237,18 @@
         "case": "sqlite_migrations_apply_conditional_columns_in_statement_order",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/migration_contract.rs"
+      },
+      {
+        "case": "sqlite_migrations_reconcile_only_addable_columns_owned_by_the_declaring_file",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/migration_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/sqlx/src/sqlite.rs",
       "rust/crates/sqlx/src/migrations.rs",
-      "rust/crates/sqlx/src/migrations/sqlite.rs"
+      "rust/crates/sqlx/src/migrations/sqlite.rs",
+      "rust/crates/sqlx/src/migrations/sqlite/ownership.rs"
     ],
     "status": "partial"
   },

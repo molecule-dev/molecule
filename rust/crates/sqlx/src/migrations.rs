@@ -1,7 +1,9 @@
 use std::ops::Range;
 
 mod sqlite;
-pub(crate) use self::sqlite::apply as apply_sqlite;
+pub(crate) use self::sqlite::{
+    TableOwnership, apply as apply_sqlite, reconcile as reconcile_sqlite,
+};
 
 pub(crate) const POSTGRES_LEDGER: &str = r#"
     SELECT pg_advisory_xact_lock(hashtextextended('_molecule_migrations', 0));
@@ -35,7 +37,8 @@ pub(crate) async fn apply_postgres(
 }
 
 macro_rules! implement_migrator {
-    ($provider:ident, $begin:literal, $setup:path, $dialect:ident, $clock:literal, $apply:path) => {
+    ($provider:ident, $begin:literal, $setup:path, $dialect:ident, $clock:literal, $apply:path
+     $(, $ownership:path, $reconcile:path)?) => {
         impl molecule_api::database::migration::Migrator for $provider {
             fn migrate<'a>(
                 &'a self,
@@ -52,6 +55,7 @@ macro_rules! implement_migrator {
                         ")"
                     );
                     let mut summary = MigrationSummary::default();
+                    $(let ownership = $ownership(plan);)?
                     for migration in plan.entries() {
                         let key = plan.namespace().map_or_else(
                             || migration.file.clone(),
@@ -110,23 +114,33 @@ macro_rules! implement_migrator {
                             .await
                             .map_err(fail)?;
                         }
-                        if recorded.is_some() || has_legacy_row {
-                            transaction.commit().await.map_err(fail)?;
-                            summary.skipped.push(key);
-                            continue;
+                        let pending = recorded.is_none() && !has_legacy_row;
+                        if pending {
+                            let sql = transaction_body(&migration.sql, Dialect::$dialect).ok_or_else(
+                                || MigrationError::InvalidTransaction { file: key.clone() },
+                            )?;
+                            $apply(&mut transaction, sql).await.map_err(fail)?;
+                            sqlx::query(RECORD)
+                                .bind(&key)
+                                .bind(plan.namespace().unwrap_or_default())
+                                .execute(&mut *transaction)
+                                .await
+                                .map_err(fail)?;
                         }
-                        let sql = transaction_body(&migration.sql, Dialect::$dialect).ok_or_else(
-                            || MigrationError::InvalidTransaction { file: key.clone() },
-                        )?;
-                        $apply(&mut transaction, sql).await.map_err(fail)?;
-                        sqlx::query(RECORD)
-                            .bind(&key)
-                            .bind(plan.namespace().unwrap_or_default())
-                            .execute(&mut *transaction)
-                            .await
-                            .map_err(fail)?;
+                        $($reconcile(
+                            &mut transaction,
+                            &ownership,
+                            &migration.file,
+                            &key,
+                            &mut summary.warnings,
+                            &self.reporter,
+                        ).await.map_err(fail)?;)?
                         transaction.commit().await.map_err(fail)?;
-                        summary.applied.push(key);
+                        if pending {
+                            summary.applied.push(key);
+                        } else {
+                            summary.skipped.push(key);
+                        }
                     }
                     Ok(summary)
                 })

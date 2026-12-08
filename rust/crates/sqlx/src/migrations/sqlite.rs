@@ -4,10 +4,14 @@ use regex_lite::Regex;
 
 use super::{Dialect, mask, mask_tokens};
 
+mod ownership;
+pub(crate) use ownership::{TableOwnership, reconcile};
+
 const UTC_NOW: &str = "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))";
 const UUID: &str = "(lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-' ||\
     '4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) ||\
     substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))))";
+const IDENTIFIER: &str = r#""(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[A-Z_][A-Z0-9_$]*"#;
 
 pub(crate) async fn apply(
     connection: &mut sqlx::SqliteConnection,
@@ -61,7 +65,6 @@ struct ConditionalColumn<'a> {
 fn conditional_columns(sql: &str) -> Vec<ConditionalColumn<'_>> {
     static ALTER: OnceLock<Regex> = OnceLock::new();
     let alter = ALTER.get_or_init(|| {
-        const IDENTIFIER: &str = r#""(?:[^"]|"")*"|`(?:[^`]|``)*`|\[[^\]]*\]|[A-Z_][A-Z0-9_$]*"#;
         Regex::new(&format!(
             r"(?i)^\s*ALTER\s+TABLE\s+(?<table>{IDENTIFIER})\s+(?<action>ADD|DROP)\s+COLUMN\s+(?<condition>IF\s+(?<not>NOT\s+)?EXISTS)\s+(?<column>{IDENTIFIER})"
         ))

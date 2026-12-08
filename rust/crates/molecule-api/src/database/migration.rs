@@ -184,6 +184,21 @@ impl std::error::Error for MigrationError {
 pub struct MigrationSummary {
     pub applied: Vec<String>,
     pub skipped: Vec<String>,
+    pub warnings: Vec<MigrationWarning>,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub struct MigrationWarning {
+    pub file: String,
+    pub table: String,
+    pub column: String,
+    pub reason: MigrationWarningKind,
+}
+
+#[derive(Debug, Eq, PartialEq)]
+pub enum MigrationWarningKind {
+    OwnedBy { file: String },
+    RequiresExplicitAlter,
 }
 
 pub type MigrationFuture<'a> =

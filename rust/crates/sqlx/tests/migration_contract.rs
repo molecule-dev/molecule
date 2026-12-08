@@ -2,7 +2,7 @@ use std::{fs, path::PathBuf};
 
 use molecule_api::database::{
     Cell, Database, Parameter,
-    migration::{MigrationError, MigrationOptions, MigrationPlan, Migrator},
+    migration::{MigrationError, MigrationOptions, MigrationPlan, MigrationWarningKind, Migrator},
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use uuid::Uuid;
@@ -216,6 +216,78 @@ async fn sqlite_migrations_apply_conditional_columns_in_statement_order() {
     let error = db.migrate(&fixture.load()).await.unwrap_err();
     assert!(matches!(error, MigrationError::WriteFile { file, .. } if file.ends_with("/020.sql")));
     assert_eq!(db.query(&select, &[]).await.unwrap().rows, result.rows);
+    db.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_migrations_reconcile_only_addable_columns_owned_by_the_declaring_file() {
+    let fixture = Fixture::new();
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let table = format!("\"{}\"", fixture.namespace);
+    fixture.write(
+        "010.sql",
+        &format!("CREATE TABLE IF NOT EXISTS {table} (id INTEGER PRIMARY KEY); INSERT INTO {table} VALUES (1);"),
+    );
+    fixture.write("020.sql", "-- no second declaration at first boot");
+    let initial = db.migrate(&fixture.load()).await.unwrap();
+    assert_eq!(initial.applied.len(), 2);
+    assert!(initial.warnings.is_empty());
+
+    fixture.write(
+        "010.sql",
+        &format!(
+            "BEGIN;
+            CREATE TABLE IF NOT EXISTS {table} (
+              id INTEGER PRIMARY KEY, -- A comma, inside a comment.
+              \"default, label\" TEXT NOT NULL DEFAULT 'rust-value, with comma',
+              unaddable TEXT NOT NULL,
+              unique_label TEXT UNIQUE,
+              CHECK (length(\"default, label\") > 0)
+            );
+            DELETE FROM {table};
+            COMMIT;"
+        ),
+    );
+    fixture.write(
+        "020.sql",
+        &format!(
+            "CREATE TABLE IF NOT EXISTS {table} (id INTEGER PRIMARY KEY, extra_from_other_file TEXT);"
+        ),
+    );
+    let upgraded = db.migrate(&fixture.load()).await.unwrap();
+    assert!(upgraded.applied.is_empty());
+    assert_eq!(upgraded.skipped.len(), 2);
+    assert_eq!(upgraded.warnings.len(), 3);
+    assert_eq!(upgraded.warnings[0].column, "unaddable");
+    assert_eq!(
+        upgraded.warnings[0].reason,
+        MigrationWarningKind::RequiresExplicitAlter
+    );
+    assert_eq!(upgraded.warnings[1].column, "unique_label");
+    assert_eq!(
+        upgraded.warnings[1].reason,
+        MigrationWarningKind::RequiresExplicitAlter
+    );
+    assert_eq!(upgraded.warnings[2].column, "extra_from_other_file");
+    assert_eq!(
+        upgraded.warnings[2].reason,
+        MigrationWarningKind::OwnedBy {
+            file: "010.sql".into()
+        }
+    );
+    let saved = db
+        .query(&format!("SELECT * FROM {table}"), &[])
+        .await
+        .unwrap();
+    assert_eq!(saved.rows.len(), 1);
+    assert_eq!(saved.rows[0].len(), 2);
+    assert_eq!(
+        saved.rows[0]["default, label"],
+        Cell::Text("rust-value, with comma".into())
+    );
+    assert_eq!(db.migrate(&fixture.load()).await.unwrap(), upgraded);
     db.close().await;
 }
 
