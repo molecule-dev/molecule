@@ -116,6 +116,12 @@
         "mode": "contract",
         "path": "rust/crates/agent-runtime-pi/tests/pi_contract.rs",
         "case": "pi_uses_restricted_flags_for_an_opaque_child_process_and_redacts_echoes"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "rust/crates/agent-runtime-pi/tests/pi_contract.rs",
+        "case": "pi_cli_live_runs_text_only_against_the_configured_anthropic_sandbox",
+        "receipt": "rust/evidence/anthropic-pi-cli-live.json"
       }
     ]
   },
