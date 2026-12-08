@@ -3,9 +3,11 @@
 import asyncio
 import json
 import os
+import shutil
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from io import StringIO
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -285,6 +287,101 @@ async def test_axiom_mirrors_sync_logs_with_structure_and_inner_levels(axiom_rec
     }
     assert "Inner only" in stream.getvalue() and token not in stream.getvalue()
     assert requests.empty()
+
+
+async def test_axiom_logger_wire_format_matches_original_typescript(axiom_receiver):
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds"
+    logger_path = source / "logger/axiom/src/provider.ts"
+    ingester_path = source / "analytics/axiom/src/ingester.ts"
+    if node is None or not logger_path.is_file() or not ingester_path.is_file():
+        pytest.skip("Node and the original TypeScript Axiom logger are required")
+    token, origin = axiom_receiver.token, axiom_receiver.origin
+    timestamp = "2026-12-08T00:00:00Z"
+    events = [
+        ["Below mirror threshold", 10.0, {"code": "ignored"}],
+        ["Request", 10.0, 1e-7, False, {"route": "/example"}, [1, True], None],
+        ["Transfer", 1e21, {"method": "POST", "code": 1}, {"code": 2, "region": "EU"}],
+    ]
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        const [logger, ingester] = process.argv.slice(1);
+        registerHooks({
+          resolve(specifier, context, next) {
+            if (specifier !== '@molecule/api-analytics-axiom') return next(specifier, context);
+            return { shortCircuit: true, url: ingester };
+          },
+        });
+        const { createLogger } = await import(logger);
+        const { token, origin, timestamp, events } = JSON.parse(readFileSync(0, 'utf8'));
+        for (const fieldsMode of ['json', 'object']) {
+          const provider = createLogger({
+            token, dataset: 'logs/portable', edgeUrl: origin, orgId: 'fixture-org',
+            inner: null, env: 'fixture', service: 'contract', version: '1',
+            level: 'warn', fieldsMode, beforeSend: doc => ({...doc, _time: timestamp}),
+          });
+          provider.info(...events[0]);
+          provider.warn(...events[1]);
+          provider.error(...events[2]);
+          await provider.flush();
+          await provider.shutdown();
+        }
+        """,
+        logger_path.as_uri(),
+        ingester_path.as_uri(),
+        env={"NO_PROXY": "127.0.0.1"},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.DEVNULL,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    await asyncio.wait_for(
+        process.communicate(
+            json.dumps(
+                {
+                    "token": token,
+                    "origin": origin,
+                    "timestamp": timestamp,
+                    "events": events,
+                }
+            ).encode()
+        ),
+        10,
+    )
+    assert process.returncode == 0
+    typescript = [
+        await asyncio.wait_for(axiom_receiver.requests.get(), 2) for _ in range(2)
+    ]
+
+    outputs = []
+    for field_mode in ("json", "object"):
+        provider = AxiomLogger(
+            AxiomOptions(
+                token=token,
+                dataset="logs/portable",
+                edge_url=origin,
+                org_id="fixture-org",
+                before_send=lambda data: {**data, "_time": timestamp},
+            ),
+            inner=None,
+            identity={"env": "fixture", "service": "contract", "version": "1"},
+            level="warn",
+            fields_mode=field_mode,
+        )
+        try:
+            provider.info(*events[0])
+            provider.warn(*events[1])
+            provider.error(*events[2])
+            await provider.flush()
+            outputs.append(await asyncio.wait_for(axiom_receiver.requests.get(), 2))
+        finally:
+            await provider.shutdown()
+    assert all(output[2] and len(output[-1]) == 2 for output in outputs)
+    assert outputs == typescript
 
 
 async def test_axiom_bounds_and_interrupts_an_active_send(axiom_receiver):

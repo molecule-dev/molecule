@@ -13,6 +13,7 @@ from molecule_api.bonds.axiom_ingest import (
 from molecule_api.bonds.console_logger import ConsoleLogger
 from molecule_api.bonds.private_endpoint import encode_payload
 from molecule_api.bonds.structured_logging import FilteredLogger, safe_value
+from molecule_api.js_values import js_string
 from molecule_api.logger import LEVELS, Logger, LogLevel, MessageLevel
 
 
@@ -26,10 +27,8 @@ def _split_log(args: tuple[object, ...]) -> tuple[str, dict[str, object]]:
     errors = []
     extra = []
     for arg in args:
-        if isinstance(arg, bool):
-            words.append(str(arg).lower())
-        elif isinstance(arg, (str, int, float)):
-            words.append(str(arg))
+        if isinstance(arg, (str, int, float)):
+            words.append(js_string(arg))
         elif isinstance(arg, Mapping):
             fields.update(arg)
         elif isinstance(arg, BaseException):

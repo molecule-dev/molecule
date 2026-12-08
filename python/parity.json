@@ -6416,7 +6416,7 @@
       "evidence": [
         {
           "path": "python/tests/test_axiom.py",
-          "case": "mirrored level gates, retained local output, sync-thread log dispatch and authenticated structured delivery with credential redaction",
+          "case": "original TypeScript NDJSON comparison for logger level gates, primitive formatting, merged fields, both serialization modes and transport headers, with separate sync-thread and credential-redaction checks",
           "mode": "stub-server"
         }
       ],
