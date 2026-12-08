@@ -189,7 +189,7 @@ struct Priced {
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
-struct Offer {
+pub(crate) struct Offer {
     id: String,
     itineraries: Vec<Itinerary>,
     price: Price,
@@ -197,7 +197,7 @@ struct Offer {
 }
 
 impl Offer {
-    fn normalized(&self) -> Result<FlightOffer, TravelError> {
+    pub(crate) fn normalized(&self) -> Result<FlightOffer, TravelError> {
         let minutes = self
             .itineraries
             .iter()

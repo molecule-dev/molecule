@@ -2817,6 +2817,33 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-hotels": {
+    "checks": [
+      {
+        "case": "amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory",
+        "mode": "contract",
+        "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/hotels.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-hotels-amadeus": {
+    "checks": [
+      {
+        "case": "amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory",
+        "mode": "stub-server",
+        "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/amadeus/src/auth.rs",
+      "rust/crates/amadeus/src/hotels.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-http": {
     "checks": [
       {
@@ -6978,6 +7005,33 @@
     ],
     "implementation": [
       "rust/crates/text-provenance/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-travel": {
+    "checks": [
+      {
+        "case": "amadeus_combines_requested_trip_categories_and_limits_activity_results",
+        "mode": "contract",
+        "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/travel.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-travel-amadeus": {
+    "checks": [
+      {
+        "case": "amadeus_combines_requested_trip_categories_and_limits_activity_results",
+        "mode": "stub-server",
+        "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/amadeus/src/auth.rs",
+      "rust/crates/amadeus/src/travel.rs"
     ],
     "status": "partial"
   },

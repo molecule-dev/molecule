@@ -1,0 +1,391 @@
+use std::{
+    collections::BTreeMap,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+
+use axum::{
+    Json, Router,
+    extract::{Query, State},
+    http::{HeaderMap, StatusCode, header},
+    response::{IntoResponse, Response},
+    routing::{get, post},
+};
+use chrono::NaiveDate;
+use molecule_api::{
+    bond::Registry,
+    hotels::{Guest, HOTELS, HotelOffers, HotelSearch},
+    secrets::SecretValue,
+    travel::{
+        Destination, GeoLocation, SearchActivities, SearchCars, SearchTrip, TRAVEL, TravelError,
+        TravelerCounts,
+    },
+};
+use molecule_api_amadeus::{AmadeusConfig, AmadeusGateway, AmadeusHotels, AmadeusTravel};
+use serde_json::{Value, json};
+use tokio::net::TcpListener;
+
+type Parameters = BTreeMap<String, String>;
+
+#[derive(Default)]
+struct Recorder {
+    auth: AtomicUsize,
+    flights: AtomicUsize,
+    city_lookups: AtomicUsize,
+    activity_lookups: AtomicUsize,
+    groups: Mutex<Vec<Parameters>>,
+}
+
+async fn authorization(State(state): State<Arc<Recorder>>) -> Json<Value> {
+    state.auth.fetch_add(1, Ordering::Relaxed);
+    Json(json!({"access_token":"rust-stub-travel-access","expires_in":3600}))
+}
+
+fn assert_auth(headers: &HeaderMap) {
+    assert!(
+        headers
+            .get(header::AUTHORIZATION)
+            .is_some_and(|value| value == "Bearer rust-stub-travel-access")
+    );
+}
+
+async fn hotels_by_city(headers: HeaderMap, Query(query): Query<Parameters>) -> Json<Value> {
+    assert_auth(&headers);
+    assert_eq!(query.get("cityCode").map(String::as_str), Some("FRA"));
+    let mut rows = vec![json!({"name":"rust-missing-id"})];
+    rows.extend((1..=21).map(|n|json!({
+        "hotelId":format!("rust-hotel-{n:02}"),"name":format!("Rust Hotel {n:02}"),
+        "iataCode":"FRA","rating":"4","geoCode":{"latitude":50.0,"longitude":8.0},
+        "address":{"countryCode":"DE","cityName":"Frankfurt","lines":["Rust Str 1","North"],"postalCode":"rust-post"},
+        "distance":{"value":2.5,"unit":"KM"}
+    })));
+    Json(json!({"data":rows}))
+}
+
+async fn hotels_by_geocode(headers: HeaderMap, Query(query): Query<Parameters>) -> Json<Value> {
+    assert_auth(&headers);
+    assert_eq!(query.get("latitude").map(String::as_str), Some("59.4"));
+    assert_eq!(query.get("longitude").map(String::as_str), Some("24.7"));
+    assert_eq!(query.get("radius").map(String::as_str), Some("5"));
+    assert_eq!(query.get("ratings").map(String::as_str), Some("4,5"));
+    Json(json!({"data":[{"hotelId":"rust-geo","rating":"None","address":{}}]}))
+}
+
+fn raw_offer(id: &str, amount: &str, nights: u32) -> Value {
+    json!({
+        "id":id,"checkInDate":"2027-01-05","checkOutDate":"2027-01-10","rateCode":"RUST",
+        "guests":{"adults":2},"room":{"description":{"text":"Rust room"}},
+        "price":{"total":amount,"currency":"EUR"},
+        "policies":{"cancellations":[{"numberOfNights":nights}]}
+    })
+}
+
+async fn offers(
+    State(state): State<Arc<Recorder>>,
+    headers: HeaderMap,
+    Query(query): Query<Parameters>,
+) -> Response {
+    assert_auth(&headers);
+    assert_eq!(
+        query.get("checkInDate").map(String::as_str),
+        Some("2027-01-05")
+    );
+    assert_eq!(
+        query.get("checkOutDate").map(String::as_str),
+        Some("2027-01-10")
+    );
+    let ids = query.get("hotelIds").unwrap().clone();
+    state.groups.lock().unwrap().push(query);
+    if matches!(ids.as_str(), "rust-hotel-21" | "rust-geo") {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    }
+    let rows = ids
+        .split(',')
+        .map(|id| {
+            json!({
+                "hotel":{"hotelId":id,"name":format!("Rust {id}"),"rating":4},
+                "offers":[{"id":"rust-missing-price"},
+                    raw_offer(&format!("{id}-flexible"),"205.00",0),
+                    raw_offer(&format!("{id}-advance"),"141.20",1)
+                ]
+            })
+        })
+        .collect::<Vec<_>>();
+    Json(json!({"data":rows})).into_response()
+}
+
+async fn flights(
+    State(state): State<Arc<Recorder>>,
+    headers: HeaderMap,
+    Query(query): Query<Parameters>,
+) -> Json<Value> {
+    assert_auth(&headers);
+    state.flights.fetch_add(1, Ordering::Relaxed);
+    assert_eq!(
+        query.get("originLocationCode").map(String::as_str),
+        Some("TLL")
+    );
+    assert_eq!(
+        query.get("destinationLocationCode").map(String::as_str),
+        Some("FRA")
+    );
+    assert_eq!(query.get("max").map(String::as_str), Some("2"));
+    assert_eq!(query.get("adults").map(String::as_str), Some("2"));
+    assert!(!query.contains_key("travelClass"));
+    Json(json!({"data":[{
+        "id":"rust-flight","price":{"total":"112.00","grandTotal":"128.00","currency":"EUR"},
+        "itineraries":[{"duration":"PT2H45M","segments":[{
+            "departure":{"iataCode":"TLL","at":"2027-01-05T08:40:00"},
+            "arrival":{"iataCode":"FRA","at":"2027-01-05T10:25:00"},
+            "carrierCode":"LH","number":"883","aircraft":{"code":"32N"}
+        }]}]
+    }]}))
+}
+
+async fn city(
+    State(state): State<Arc<Recorder>>,
+    headers: HeaderMap,
+    Query(query): Query<Parameters>,
+) -> Json<Value> {
+    assert_auth(&headers);
+    state.city_lookups.fetch_add(1, Ordering::Relaxed);
+    assert_eq!(query.get("max").map(String::as_str), Some("1"));
+    if query
+        .get("keyword")
+        .is_some_and(|keyword| keyword == "RUST_UNKNOWN")
+    {
+        return Json(json!({"data":[{"geoCode":{}}]}));
+    }
+    assert_eq!(query.get("keyword").map(String::as_str), Some("FRA"));
+    Json(json!({"data":[{"geoCode":{"latitude":50.0,"longitude":8.0}}]}))
+}
+
+async fn activities(
+    State(state): State<Arc<Recorder>>,
+    headers: HeaderMap,
+    Query(query): Query<Parameters>,
+) -> Json<Value> {
+    assert_auth(&headers);
+    state.activity_lookups.fetch_add(1, Ordering::Relaxed);
+    assert_eq!(query.get("latitude").map(String::as_str), Some("50"));
+    assert_eq!(query.get("longitude").map(String::as_str), Some("8"));
+    Json(json!({"data":[
+        {"id":"rust-invalid","price":{"amount":"invalid","currencyCode":"EUR"}},
+        {"id":"rust-tour","name":"Rust Tour","shortDescription":"Rust description",
+          "geoCode":{"latitude":50.0,"longitude":8.0},"pictures":["https://images.example.test/rust.png"],
+          "bookingLink":"https://vendor.example.test/rust-tour","minimumDuration":"PT2H",
+          "price":{"amount":"12.50","currencyCode":"EUR"}},
+        {"id":"rust-walk","name":"Rust Walk","price":{"amount":"10.00","currencyCode":"EUR"}}
+    ]}))
+}
+
+async fn fixture() -> (
+    Arc<AmadeusGateway>,
+    Arc<Recorder>,
+    tokio::task::JoinHandle<()>,
+) {
+    let state = Arc::new(Recorder::default());
+    let app = Router::new()
+        .route("/v1/security/oauth2/token", post(authorization))
+        .route(
+            "/v1/reference-data/locations/hotels/by-city",
+            get(hotels_by_city),
+        )
+        .route(
+            "/v1/reference-data/locations/hotels/by-geocode",
+            get(hotels_by_geocode),
+        )
+        .route("/v3/shopping/hotel-offers", get(offers))
+        .route("/v2/shopping/flight-offers", get(flights))
+        .route("/v1/reference-data/locations/cities", get(city))
+        .route("/v1/shopping/activities", get(activities))
+        .with_state(state.clone());
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let gateway = Arc::new(
+        AmadeusGateway::new(AmadeusConfig {
+            base_url: Some(format!("http://{}", listener.local_addr().unwrap())),
+            client_id: Some(SecretValue::new("rust-travel")),
+            client_secret: Some(SecretValue::new("rust-travel-fixture")),
+            ..AmadeusConfig::default()
+        })
+        .unwrap(),
+    );
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    (gateway, state, server)
+}
+
+fn dates() -> HotelOffers {
+    HotelOffers {
+        check_in_date: NaiveDate::from_ymd_opt(2027, 1, 5).unwrap(),
+        check_out_date: NaiveDate::from_ymd_opt(2027, 1, 10).unwrap(),
+        adults: Some(2),
+    }
+}
+
+#[tokio::test]
+async fn amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory() {
+    let (gateway, state, server) = fixture().await;
+    let registry = Registry::default();
+    registry.bond(HOTELS, Arc::new(AmadeusHotels::new(gateway)));
+    let hotels = registry.require(HOTELS).unwrap();
+    let date = dates();
+    let search = HotelSearch {
+        city_code: Some("FRA".to_owned()),
+        location: None,
+        check_in_date: date.check_in_date,
+        check_out_date: date.check_out_date,
+        adults: date.adults,
+        rooms: Some(3),
+        ratings: None,
+    };
+    let rows = hotels.search_hotels(&search).await.unwrap();
+    assert_eq!(rows.len(), 21);
+    assert_eq!(rows[0].rating, Some(4.0));
+    assert_eq!(
+        rows[0].address.as_ref().unwrap().line.as_deref(),
+        Some("Rust Str 1, North")
+    );
+    assert_eq!(rows[0].distance, Some(2.5));
+    assert_eq!(rows[0].from_price.as_ref().unwrap().total, 141.20);
+    assert!(rows[20].from_price.is_none());
+    {
+        let groups = state.groups.lock().unwrap();
+        assert_eq!(groups.len(), 2);
+        assert_eq!(groups[0]["hotelIds"].split(',').count(), 20);
+        assert_eq!(groups[0]["roomQuantity"], "3");
+        assert_eq!(groups[1]["hotelIds"], "rust-hotel-21");
+    }
+    let priced = hotels
+        .get_hotel_offers("rust-hotel-01", &date)
+        .await
+        .unwrap();
+    assert_eq!(priced.len(), 2);
+    assert_eq!(priced[0].refundable, Some(true));
+    assert_eq!(priced[1].refundable, Some(false));
+    assert_eq!(priced[0].room_description.as_deref(), Some("Rust room"));
+    assert_eq!(priced[0].adults, Some(2));
+    let geo = hotels
+        .search_hotels(&HotelSearch {
+            city_code: None,
+            location: Some(GeoLocation {
+                lat: 59.4,
+                lon: 24.7,
+                radius: Some(5.0),
+            }),
+            ratings: Some(vec![4, 5]),
+            ..search
+        })
+        .await
+        .unwrap();
+    assert_eq!(geo[0].name, "rust-geo");
+    assert!(geo[0].rating.is_none());
+    assert!(geo[0].address.is_none());
+    assert_eq!(
+        hotels
+            .book_hotel(
+                "rust-offer",
+                &Guest {
+                    first_name: "Rust".to_owned(),
+                    last_name: "Fixture".to_owned(),
+                    email: "rust@example.test".to_owned(),
+                    phone: None,
+                }
+            )
+            .await
+            .err(),
+        Some(TravelError::BookingNotSupported)
+    );
+    assert_eq!(state.auth.load(Ordering::Relaxed), 1);
+    server.abort();
+}
+
+#[tokio::test]
+async fn amadeus_combines_requested_trip_categories_and_limits_activity_results() {
+    let (gateway, state, server) = fixture().await;
+    let registry = Registry::default();
+    registry.bond(TRAVEL, Arc::new(AmadeusTravel::new(gateway)));
+    let travel = registry.require(TRAVEL).unwrap();
+    let date = dates();
+    let search = SearchTrip {
+        origin: "TLL".to_owned(),
+        destination: "FRA".to_owned(),
+        departure_date: date.check_in_date,
+        return_date: Some(date.check_out_date),
+        travelers: Some(TravelerCounts {
+            adults: date.adults,
+            ..TravelerCounts::default()
+        }),
+        include_flights: None,
+        include_hotels: None,
+        include_cars: Some(true),
+        include_activities: Some(true),
+        max_results_per_category: Some(2),
+    };
+    let combined = travel.search_trip(&search).await.unwrap();
+    assert_eq!(combined.flights[0].price.total, 128.00);
+    assert!(
+        !serde_json::to_value(&combined.flights[0].segments[0])
+            .unwrap()
+            .as_object()
+            .unwrap()
+            .contains_key("aircraft")
+    );
+    assert_eq!(combined.hotels.len(), 2);
+    assert_eq!(combined.hotels[0].name, "Rust rust-hotel-01");
+    assert_eq!(combined.hotels[0].refundable, Some(true));
+    assert_eq!(combined.activities.len(), 2);
+    assert!(combined.cars.is_empty());
+    let empty = travel
+        .search_trip(&SearchTrip {
+            include_flights: Some(false),
+            include_activities: None,
+            return_date: None,
+            ..search
+        })
+        .await
+        .unwrap();
+    assert!(empty.flights.is_empty() && empty.hotels.is_empty() && empty.activities.is_empty());
+    let points = travel
+        .search_activities(&SearchActivities {
+            destination: Destination::Coordinates(GeoLocation {
+                lat: 50.0,
+                lon: 8.0,
+                radius: None,
+            }),
+            dates: None,
+            max_results: Some(1),
+        })
+        .await
+        .unwrap();
+    assert_eq!(points.len(), 1);
+    assert_eq!(points[0].id, "rust-tour");
+    assert_eq!(points[0].price.total, 12.50);
+    assert_eq!(points[0].location.unwrap().lat, 50.0);
+    let absent = travel
+        .search_activities(&SearchActivities {
+            destination: Destination::Code("RUST_UNKNOWN".to_owned()),
+            dates: None,
+            max_results: None,
+        })
+        .await
+        .unwrap();
+    assert!(absent.is_empty());
+    let cars = travel
+        .search_cars(&SearchCars {
+            pickup_location: "FRA".to_owned(),
+            pickup_date: "2027-01-05".to_owned(),
+            return_date: "2027-01-10".to_owned(),
+            dropoff_location: None,
+            max_results: Some(2),
+        })
+        .await
+        .unwrap();
+    assert!(cars.is_empty());
+    assert_eq!(state.auth.load(Ordering::Relaxed), 1);
+    assert_eq!(state.flights.load(Ordering::Relaxed), 1);
+    assert_eq!(state.city_lookups.load(Ordering::Relaxed), 2);
+    assert_eq!(state.activity_lookups.load(Ordering::Relaxed), 2);
+    server.abort();
+}

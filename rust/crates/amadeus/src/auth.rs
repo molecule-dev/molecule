@@ -88,7 +88,7 @@ impl AmadeusGateway {
         })
     }
 
-    async fn authorization(&self) -> Result<HeaderValue, TravelError> {
+    pub(crate) async fn authorization(&self) -> Result<HeaderValue, TravelError> {
         let credentials = self
             .credentials
             .as_ref()

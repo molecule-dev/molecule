@@ -4730,7 +4730,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory",
+          "mode": "contract",
+          "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/hotels.rs"
+      ]
     },
     "@molecule/api-hotels-amadeus": {
       "group": "bonds",
@@ -4740,7 +4750,18 @@
         "@molecule/api-hotels",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amadeus_hotels_batch_enrichment_and_preserve_unpriced_inventory",
+          "mode": "stub-server",
+          "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/amadeus/src/auth.rs",
+        "rust/crates/amadeus/src/hotels.rs"
+      ]
     },
     "@molecule/api-http": {
       "group": "core",
@@ -11130,7 +11151,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amadeus_combines_requested_trip_categories_and_limits_activity_results",
+          "mode": "contract",
+          "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/travel.rs"
+      ]
     },
     "@molecule/api-travel-amadeus": {
       "group": "bonds",
@@ -11140,7 +11171,18 @@
         "@molecule/api-secrets",
         "@molecule/api-travel"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "amadeus_combines_requested_trip_categories_and_limits_activity_results",
+          "mode": "stub-server",
+          "path": "rust/crates/amadeus/tests/hotel_travel_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/amadeus/src/auth.rs",
+        "rust/crates/amadeus/src/travel.rs"
+      ]
     },
     "@molecule/api-two-factor": {
       "group": "core",
