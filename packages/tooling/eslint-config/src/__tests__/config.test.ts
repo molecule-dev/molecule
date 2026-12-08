@@ -361,15 +361,133 @@ describe('the class map a workspace installs (loadClassCallReader)', () => {
       await mkdir(join(root, 'packages', 'app'), { recursive: true })
       expect(await loadClassCallReader(configUrl)).toBeNull()
       await installBond(root, 'export const classCallSource = (token) => `hoisted ${token}`\n')
-      expect((await loadClassCallReader(configUrl))?.('flex')).toBe('hoisted flex')
+      expect((await loadClassCallReader(configUrl))?.classCallSource('flex')).toBe('hoisted flex')
       await installBond(
         join(root, 'packages', 'app'),
         "export const classCallSource = () => 'own'\n",
       )
-      expect((await loadClassCallReader(configUrl))?.('flex')).toBe('own')
+      expect((await loadClassCallReader(configUrl))?.classCallSource('flex')).toBe('own')
     } finally {
       await rm(root, { recursive: true, force: true })
     }
+  })
+
+  /** A bond that reads a colour of the names it is given, and names the theme's `primary` alone. */
+  const colourBond = `
+export const COLOR_NAMES = ['primary']
+export const classCallSource = (token, colours = []) => {
+  const colour = /^(?:hover:)?bg-(.+)$/.exec(token)?.[1]
+  if (!colour || !(COLOR_NAMES.includes(colour) || colours.has(colour))) return null
+  return \`cm.bgColor('\${colour}')\`
+}
+`
+  /** The Tailwind build of an app that adds `accent` to the theme's colours. */
+  const accentBuild = { colourNames: () => new Set(['primary', 'accent', 'on-accent']) }
+  /** The declaration file an app names its colours in. */
+  const declare = (root: string, body: string, file = 'src/app-colors.d.ts') =>
+    mkdir(dirname(join(root, file)), { recursive: true }).then(() =>
+      writeFile(join(root, file), body),
+    )
+
+  it('reads a colour the app defines only once the app declares it for the type checker, and names it undeclared until then', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    const configUrl = pathToFileURL(join(root, 'package.json'))
+    try {
+      await installBond(root, colourBond)
+      const before = await loadClassCallReader(configUrl, accentBuild)
+      expect(before?.classCallSource('bg-primary')).toBe("cm.bgColor('primary')")
+      expect(before?.classCallSource('bg-accent')).toBeNull()
+      expect(before?.undeclaredColours?.(['bg-accent', 'hover:bg-on-accent'])).toEqual([
+        'accent',
+        'on-accent',
+      ])
+      // No colour of the app's is named among classes the build defines, or that the bond reads.
+      expect(before?.undeclaredColours?.(['bg-primary', 'bg-nothing', 'p-4'])).toBeNull()
+
+      await declare(
+        root,
+        "// interface AppColors { commented: true }\n/* 'not-real': true */\nexport {}\n\n/** The colours this app adds. 'glow': true */\ndeclare module '@molecule/app-ui' {\n  interface AppColors {\n    'tile-absent': true\n    accent: true // the brand's\n  }\n}\n",
+      )
+      const after = await loadClassCallReader(configUrl, accentBuild)
+      expect(after?.classCallSource('bg-accent')).toBe("cm.bgColor('accent')")
+      expect(after?.classCallSource('hover:bg-on-accent')).toBeNull()
+      expect(after?.undeclaredColours?.(['bg-accent', 'hover:bg-on-accent'])).toEqual(['on-accent'])
+      // A comment is no declaration, and a declared colour the build does not define is no colour.
+      expect(after?.classCallSource('bg-commented')).toBeNull()
+      expect(after?.classCallSource('bg-tile-absent')).toBeNull()
+
+      // Elsewhere under `src` declares the same.
+      await declare(
+        root,
+        "declare module '@molecule/app-ui' { interface AppColors { 'on-accent': true } }\n",
+        'src/types/molecule.d.ts',
+      )
+      const everywhere = await loadClassCallReader(configUrl, accentBuild)
+      expect(everywhere?.classCallSource('hover:bg-on-accent')).toBe("cm.bgColor('on-accent')")
+      expect(everywhere?.undeclaredColours?.(['bg-accent', 'hover:bg-on-accent'])).toBeNull()
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reads a workspace with no Tailwind build to read as having no colour of its own', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    const configUrl = pathToFileURL(join(root, 'package.json'))
+    try {
+      await installBond(root, colourBond)
+      for (const build of [null, { strict: true }]) {
+        const reading = await loadClassCallReader(configUrl, build)
+        expect(reading?.classCallSource('bg-primary')).toBe("cm.bgColor('primary')")
+        expect(reading?.classCallSource('bg-accent')).toBeNull()
+        expect(reading?.undeclaredColours?.(['bg-accent'])).toBeNull()
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  /** A bond whose composer merges `pt-6` away before `p-4` once a merger is registered. */
+  const mergingBond = `
+export const classCallSource = () => null
+export const classMap = { cn: (...tokens) => (globalThis.__merger && tokens.includes('p-4') ? tokens.filter((token) => token !== 'pt-6') : tokens).join(' ') }
+`
+
+  it('says whether the composer leaves a list as it stands, with the merger the styling bond registers', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+    const configUrl = pathToFileURL(join(root, 'package.json'))
+    try {
+      await installBond(root, mergingBond)
+      // With no styling bond beside the class map, nothing registers a merger.
+      const plain = await loadClassCallReader(configUrl)
+      expect(plain?.composerKeeps(['pt-6', 'p-4'])).toBe(true)
+
+      const styling = join(root, 'node_modules', '@molecule', 'app-styling-tailwind', 'dist')
+      await mkdir(styling, { recursive: true })
+      await writeFile(
+        join(styling, 'index.js'),
+        'export const registerTailwindClassMerger = () => { globalThis.__merger = true }\n',
+      )
+      const merging = await loadClassCallReader(configUrl)
+      expect(merging?.composerKeeps(['pt-6', 'p-4'])).toBe(false)
+      expect(merging?.composerKeeps(['pt-6', 'text-sm'])).toBe(true)
+    } finally {
+      await rm(root, { recursive: true, force: true })
+      delete globalThis.__merger
+    }
+  })
+
+  it('says what the repository’s own class map and composer say', async () => {
+    // The bonds this repository builds, as an app of this workspace installs them.
+    const reading = await loadClassCallReader(new URL('../package.json', import.meta.url))
+    expect(reading?.classCallSource('p-4')).toBe("cm.sp('p', 4)")
+    expect(reading?.classCallSource('bg-emerald-500')).toBe("cm.bgColor('emerald-500')")
+    expect(reading?.classCallSource('text-inherit')).toBe("cm.textColor('inherit')")
+    // An app's colour is not the repository's to name: declared nowhere here.
+    expect(reading?.classCallSource('bg-accent')).toBeNull()
+    // The Tailwind styling bond registers the merger an app's startup does.
+    expect(reading?.composerKeeps(['text-sm', 'text-primary'])).toBe(true)
+    expect(reading?.composerKeeps(['pt-6', 'p-4'])).toBe(false)
+    expect(reading?.composerKeeps(['text-secondary', 'text-glow-secondary'])).toBe(false)
   })
 
   it('reads nothing from a bond that cannot say which call returns a class, or cannot be loaded', async () => {

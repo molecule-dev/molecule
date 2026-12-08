@@ -85,8 +85,10 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
 
   // The workspace's own Tailwind build, read once for this lint run (about 60 ms for an app).
   const tailwind = await loadTailwindOracle(configUrl)
-  // The class map the workspace installs, which says which call returns a class.
-  const classCallSource = await loadClassCallReader(configUrl)
+  // The class map the workspace installs, which says which call returns a class: with the colours
+  // the build defines and the workspace declares, so an app's own colours are read too.
+  const reader = await loadClassCallReader(configUrl, tailwind)
+  const classCallSource = reader?.classCallSource
   const rawClassNames = tailwind?.isClass
     ? ['error', { classes: 'tailwind' }]
     : tailwind
@@ -211,7 +213,12 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
         'molecule-local': moleculeLocalPlugin,
       },
       settings: {
-        'molecule-local': { tailwind, classCallSource },
+        'molecule-local': {
+          tailwind,
+          classCallSource,
+          undeclaredColours: reader?.undeclaredColours,
+          composerKeeps: reader?.composerKeeps,
+        },
       },
       rules: {
         // The scaffold's publicViews is an allow-list. A root glob silently opens

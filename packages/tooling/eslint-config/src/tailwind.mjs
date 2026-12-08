@@ -53,6 +53,8 @@ const MAX_STYLESHEETS = 12
  * @property {(fragment: string) => boolean} isUtilityPrefix Whether a text fragment is the start of
  *   a Tailwind class or a variant (`p-` before `${n}`, `hover:` before a state), so a template
  *   literal builds a class name.
+ * @property {() => Set<string>} colourNames The colours the build defines: every name that `bg-`,
+ *   `text-` and `fill-` all take, the theme's own and the ones the app's stylesheet adds.
  */
 
 /**
@@ -136,6 +138,7 @@ export async function tailwindOracleForStylesheets(stylesheets, resolveFrom) {
 
   const valid = new Map()
   let prefixes = null
+  let colours = null
   const loadPrefixes = () => {
     if (prefixes) return
     prefixes = { classes: new Set(), variants: new Set() }
@@ -184,6 +187,23 @@ export async function tailwindOracleForStylesheets(stylesheets, resolveFrom) {
         )
       }
       return prefixes.classes.has(cut)
+    },
+    colourNames() {
+      if (colours) return colours
+      loadPrefixes()
+      colours = new Set()
+      // A colour is a name three utilities of their own take. `bg-center` and `text-center` are
+      // two, `fill-center` is no class, so `center` is no colour.
+      for (const name of prefixes.classes) {
+        const colour = /^bg-([a-z][a-z0-9-]*[a-z0-9])$/.exec(name)?.[1]
+        if (
+          colour &&
+          prefixes.classes.has(`text-${colour}`) &&
+          prefixes.classes.has(`fill-${colour}`)
+        )
+          colours.add(colour)
+      }
+      return colours
     },
   }
 }

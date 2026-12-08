@@ -63,6 +63,11 @@
  * loads from the workspace's own `@molecule/app-ui-tailwind` (`./class-calls.mjs`). A workspace
  * whose bond cannot say gets the report without the calls.
  *
+ * A colour the app adds to its theme (`bg-accent`, from `--color-accent` in its stylesheet) is
+ * read once the app declares it for the type checker in `src/app-colors.d.ts` (`interface
+ * AppColors { accent: true }`). Until then the class is reported with the declaration to add, and
+ * nothing is written: the call would not compile (`appColour`).
+ *
  * The fix writes those calls, in a run that applies fixes (`eslint --fix`), wherever that cannot
  * change what renders:
  *
@@ -86,6 +91,21 @@
  * text beside the calls. A class the map has no call for is named on its own; its string is
  * rewritten only inside a composer, where each part becomes an argument of its own, so what is
  * left to report is that class alone.
+ *
+ * A string joined to a value beside it keeps the whitespace that joins them, as text of its own
+ * (`'p-4 ' + tone` becomes `cm.sp('p', 4) + ' ' + tone`; `el.className += ' p-4'` becomes
+ * `el.className += ' ' + cm.sp('p', 4)`): a call has no edge to keep, and without the space the
+ * last class of one value and the first of the next become one word. There the string is a list of
+ * a composer's own, so a class with no call stays as an argument beside the calls. Found
+ * 2026-12-08: the rewrite of the flagship apps joined `tabular-nums` to `text-surface` in 141
+ * places, and only the browser comparison of the built apps saw it.
+ *
+ * The composer is written only where it leaves the list as it stands. A Tailwind app's startup
+ * registers a class merger that drops an earlier class a later one conflicts with, and a list an
+ * element shows as it stands was never merged: `pt-6` before `p-4` loses its padding, an app's own
+ * `text-glow-secondary` the colour before it. Such a list is joined as it stood
+ * (`[cm.sp('mt', 8), cm.sp('p', 4)].join(' ')`). Found 2026-12-08 in 7 lists of the flagship apps,
+ * by the same comparison.
  *
  * ## Why the rule needs Tailwind to answer
  *
@@ -638,6 +658,8 @@ export const noRawClassNames = {
         'Tailwind class "{{text}}" is written as text, and the class map has no call that returns it: add one to UIClassMap in @molecule/app-ui and the ClassMap bonds. The other classes of its string are {{calls}}.',
       built:
         'A class name is built from text here ({{fragment}}). Pass typed values to a ClassMap method instead, such as cm.gap(n), never `gap-${n}` (molecule AGENTS.md Rule 5).',
+      appColour:
+        'Tailwind class "{{text}}" is written as text, and names a colour this app defines ({{colours}}) that is not declared for the type checker. Declare it in `src/app-colors.d.ts`: `export {}` and `declare module \'@molecule/app-ui\' { interface AppColors { {{declare}} } }`. The fix then writes the call.',
     },
   },
   create(context) {
@@ -651,6 +673,12 @@ export const noRawClassNames = {
     // The installed class map's own reading of a class into the call that returns it, when the
     // workspace has that bond: it names the call in the message and writes the fix.
     const classCallSource = context.settings['molecule-local']?.classCallSource
+    // The colours the tokens name that the app defines and has not declared for the type checker,
+    // when the workspace has that reading.
+    const undeclaredColours = context.settings['molecule-local']?.undeclaredColours
+    // Whether the class map's composer leaves a list of classes as it stands, when the workspace
+    // has that reading; where it does not say, nothing merges and the composer only joins.
+    const composerKeeps = context.settings['molecule-local']?.composerKeeps
     if (tailwindMode && !oracle?.isClass) {
       throw new Error(
         "molecule-local/no-raw-class-names is set to classes: 'tailwind' without a Tailwind oracle. Load one with loadTailwindOracle and pass it as settings['molecule-local'].tailwind, or build the config with moleculeEslintConfig.",
@@ -689,16 +717,34 @@ export const noRawClassNames = {
       const kind = tailwindMode && offenders.every(isClass) ? 'tailwind' : 'raw'
       // Inside markup and a selector even the calls are not named: no call stands in their place.
       if (verdict.markup || verdict.selector) return report(node, kind, shown)
-      const read = rewriteOf(node, tokens, verdict.kind === 'strong', verdict.named === true)
+      // A colour the app defines but has not declared would not compile as a call: it is named
+      // before anything is written, with the declaration that makes the calls compile.
+      const undeclared =
+        typeof undeclaredColours === 'function' ? undeclaredColours(offenders) : null
+      if (undeclared)
+        return context.report({
+          node,
+          messageId: 'appColour',
+          data: {
+            text: shown,
+            colours: undeclared.map((colour) => `'${colour}'`).join(', '),
+            declare: undeclared.map((colour) => `'${colour}': true`).join('; '),
+          },
+        })
+      const read = rewriteOf(node, tokens, verdict.kind === 'strong', verdict.named === true, text)
       if (!read?.shown) return report(node, kind, shown)
-      // A class the map has no call for is named on its own; the calls beside it are the rest.
-      if (read.unread.length)
+      // A class the map has no call for is named on its own; the calls beside it are the rest. Where
+      // the string is joined to a value beside it and cannot be rewritten, no calls are named: read
+      // as what to write in the string's place, they would drop what joins the two.
+      if (read.unread.length) {
+        if (read.joined && !read.fix) return report(node, kind, read.unread.join(' '))
         return context.report({
           node,
           messageId: 'tailwindPartly',
           data: { text: read.unread.join(' '), calls: read.shown },
           fix: read.fix ?? null,
         })
+      }
       // A value the module builds as it loads has no class map to call: the calls are named for
       // the function the value belongs in.
       context.report({
@@ -730,11 +776,13 @@ export const noRawClassNames = {
      *   the name of what holds it. A string that only looks like one is named and left: its shape
      *   cannot say what it is for.
      * @param {boolean} named - Whether only the name of what holds the string says it is class text.
-     * @returns {{ shown: string, unread: string[], loadTime: boolean, fix: ((fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[]) | null } | null}
-     *   The calls as a component writes them, the classes with no call, whether the value is built
-     *   as the module loads, and the fix; or `null` when no class has a call.
+     * @param {string} text - The string as written, with the whitespace at its edges.
+     * @returns {{ shown: string, unread: string[], joined: boolean, loadTime: boolean, fix: ((fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[]) | null } | null}
+     *   The calls as a component writes them, the classes with no call, whether the string is joined
+     *   to a value beside it, whether the value is built as the module loads, and the fix; or `null`
+     *   when no class has a call.
      */
-    function rewriteOf(node, tokens, known, named) {
+    function rewriteOf(node, tokens, known, named, text) {
       if (isTest || typeof classCallSource !== 'function') return null
       // Each part is a call without its `cm.`, or a run of names that stay as text.
       const parts = []
@@ -755,13 +803,25 @@ export const noRawClassNames = {
       if (!calls.length) return null
       const target = literalTargetOf(node)
       const access = target ? accessAt(target.node) : null
+      // Whitespace that joins the string to a value beside it is not the class map's to write: it
+      // stays, as text of its own, so the two are joined as they were. Named too, where the string
+      // is only named: read as what to write in the string's place, the calls alone would drop it.
+      const joined = target ? joinedTextOf(target.node, text) : null
+      // A class left as text keeps the string whole, unless each part becomes an argument of its own.
+      const separate = target ? composerArguments(target.node, parts) : null
+      // Several parts become the composer's arguments. A composer whose merger drops an earlier
+      // class a later one conflicts with (`pt-6` before `p-4`) would change what the list shows:
+      // that list is joined as it stood, and the composer is left out.
+      const merges =
+        parts.length > 1 &&
+        !separate &&
+        typeof composerKeeps === 'function' &&
+        !composerKeeps(tokens)
       // The message names the calls as the fix writes them where the string stands.
       const reach = access?.text ?? 'cm.'
       const shown = unread.length
         ? calls.map((part) => `${reach}${part.call}`).join(', ')
-        : replacementFor(target, reach, parts)
-      // A class left as text keeps the string whole, unless each part becomes an argument of its own.
-      const separate = target ? composerArguments(target.node, parts) : null
+        : replacementFor(target, reach, parts, joined, merges)
       // A bare word (`'transition'`, `'hidden'`) is spelled the same as values of other kinds. Where
       // only a name says the string is a class list, writing the call could change what the value
       // is for: it is named, and left.
@@ -775,17 +835,18 @@ export const noRawClassNames = {
         known &&
         !(named && bare) &&
         parts.every((part) => part.call || quoted(part.text)) &&
-        (unread.length ? separate : true)
+        (unread.length ? separate || joined : true)
       return {
         shown,
         unread,
+        joined: !!joined,
         // The value is built as the module loads, before the app has a class map.
         loadTime: target !== null && access === null,
         fix: !written
           ? null
           : (fixer) => {
               // A JSX attribute's string becomes an expression, which stands in braces.
-              const expression = replacementFor(target, access.text, parts)
+              const expression = replacementFor(target, access.text, parts, joined, merges)
               const edits = [
                 fixer.replaceText(target.node, target.jsx ? `{${expression}}` : expression),
               ]
@@ -825,6 +886,48 @@ export const noRawClassNames = {
         return null
       return { node: target, jsx: parent.type === 'JSXAttribute' && parent.value === target }
     }
+
+    /**
+     * The whitespace that joins a string to a value beside it, where the string is text in a list
+     * built by joining values: an operand of `+` (`cm.textSize('sm') + ' text-primary'`,
+     * `'p-4 ' + tone`), or what an appending assignment adds (`el.className += ' p-4'`). The
+     * whitespace at such an edge is what separates the last class before it from the first after
+     * it: a call written in the string's place has none, so it stays as text of its own.
+     *
+     * @param {import('estree').Node} target - The string literal, or a template with no hole.
+     * @param {string} text - The string as written.
+     * @returns {{ leading: string, trailing: string } | null} The whitespace at each joined edge; or
+     *   `null` when no value is joined to the string by its own whitespace.
+     */
+    function joinedTextOf(target, text) {
+      let leading = ''
+      let trailing = ''
+      // Whether each edge of the string is still an edge of the value built around it.
+      let leftOpen = true
+      let rightOpen = true
+      for (let n = target, p = n.parent; p && (leftOpen || rightOpen); n = p, p = p.parent) {
+        // `cm.cn('p-4 ' + tone)` joins the same way; a call that computes with the text does not.
+        // `base + ' p-4 ' + tone`: the string's start meets `base`, its end meets `tone`.
+        if (p.type === 'BinaryExpression' && p.operator === '+') {
+          if (p.left === n) {
+            if (rightOpen) trailing = /\s+$/.exec(text)?.[0] ?? ''
+            rightOpen = false
+          } else {
+            if (leftOpen) leading = /^\s+/.exec(text)?.[0] ?? ''
+            leftOpen = false
+          }
+        } else if (p.type === 'AssignmentExpression' && p.operator === '+=' && p.right === n) {
+          // The string is added to what is there: its start meets the end of that.
+          if (leftOpen) leading = /^\s+/.exec(text)?.[0] ?? ''
+          break
+        } else if (!VALUE_WRAPPERS.has(p.type)) break
+      }
+      return leading || trailing ? { leading, trailing } : null
+    }
+
+    /** Whitespace as a string of its own; a newline or a tab inside it is written as an escape. */
+    const whitespaceText = (text) =>
+      /^[\t ]*$/.test(text) ? `'${text}'` : JSON.stringify(text).replace(/^"|"$/g, "'")
 
     /** Whether a variable is the class map: a parameter, or bound to `getClassMap()`. */
     const boundToClassMap = (variable) =>
@@ -1017,19 +1120,41 @@ export const noRawClassNames = {
      * that stay as text as strings of their own. An argument of a composer becomes the calls as
      * separate arguments (the composer merges them as it merged the string's classes); anywhere
      * else one call stands alone, and several parts are the arguments of the composer the class map
-     * answers, as a component writes them.
+     * answers, as a component writes them, or, where that composer would change the list, a list
+     * joined as it stood (`[cm.a(), cm.b()].join(' ')`). A string joined to a value beside it keeps
+     * the whitespace that joins them, as text on that side: `cm.sp('p', 4) + ' ' + tone`.
      *
      * @param {{ node: import('estree').Node, jsx: boolean } | null} target - The node to replace.
      * @param {string} access - How to reach the class map: `cm.` or `getClassMap().`.
      * @param {{ call?: string, text?: string }[]} parts - The calls and the names that stay.
+     * @param {{ leading: string, trailing: string } | null} joined - The whitespace that joins the
+     *   string to a value beside it, if any.
+     * @param {boolean} merges - Whether the composer would change this list.
      * @returns {string} The expression, without the braces a JSX attribute needs.
      */
-    function replacementFor(target, access, parts) {
+    function replacementFor(target, access, parts, joined = null, merges = false) {
       const separate = target ? composerArguments(target.node, parts) : null
       const text = (part) => (part.call ? access + part.call : quoted(part.text))
-      if (separate) return separate.map(text).join(', ')
-      if (parts.length === 1) return text(parts[0])
-      return `${access}cn(${parts.map(text).join(', ')})`
+      const list = parts.map(text)
+      let expression = separate
+        ? list.join(', ')
+        : parts.length === 1
+          ? list[0]
+          : merges
+            ? `[${list.join(', ')}].join(' ')`
+            : `${access}cn(${list.join(', ')})`
+      if (!joined) return expression
+      const whole = [
+        joined.leading && whitespaceText(joined.leading),
+        expression,
+        joined.trailing && whitespaceText(joined.trailing),
+      ]
+        .filter(Boolean)
+        .join(' + ')
+      // Under a type assertion (`'p-4 ' as string`), the list is parenthesized to stay what is
+      // asserted. A condition or a logical expression needs none: `+` binds tighter than its
+      // operator, so each branch is joined where the branch stands.
+      return target.node.parent.type.startsWith('TS') ? `(${whole})` : whole
     }
 
     /**

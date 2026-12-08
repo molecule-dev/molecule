@@ -1,6 +1,6 @@
-import { RuleTester } from 'eslint'
+import { Linter, RuleTester } from 'eslint'
 import tseslint from 'typescript-eslint'
-import { describe, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 
 import { noRawClassNames } from '../rules/no-raw-class-names.mjs'
 
@@ -59,15 +59,52 @@ const constant = (text: string, named: string) => ({
   messageId: 'tailwindConstant',
   data: { text, calls: named },
 })
-
-const ruleTester = new RuleTester({
-  languageOptions: {
-    ecmaVersion: 2022,
-    sourceType: 'module',
-    parserOptions: { ecmaFeatures: { jsx: true } },
+/**
+ * The reading of a workspace whose composer merges, for the lists given: its merger drops the
+ * earlier class of each, as `tailwind-merge` drops `pt-6` before `p-4`.
+ */
+const merging = (lists: string[][]): Record<string, unknown> => ({
+  'molecule-local': {
+    ...settings['molecule-local'],
+    composerKeeps: (tokens: string[]) => !lists.some((list) => list.join(' ') === tokens.join(' ')),
   },
-  settings,
 })
+
+/**
+ * The reading of a workspace whose app adds colours to its theme: its Tailwind build turns
+ * `bg-<colour>` and `text-<colour>` into CSS, and the ones not yet declared are named undeclared.
+ */
+const appColours = (declared: string[], undeclared: string[]): Record<string, unknown> => {
+  const appClasses = [...declared, ...undeclared].flatMap((colour) => [
+    `bg-${colour}`,
+    `text-${colour}`,
+  ])
+  return {
+    'molecule-local': {
+      ...settings['molecule-local'],
+      tailwind: {
+        isClass: (token: string) => [...CLASSES, ...appClasses].includes(token),
+        isUtilityPrefix: (fragment: string) =>
+          [...CLASSES, ...appClasses].some((name) => name.startsWith(fragment)),
+      },
+      undeclaredColours: (tokens: string[]) => {
+        const missing = undeclared.filter((colour) =>
+          tokens.some((token) => [`bg-${colour}`, `text-${colour}`].includes(token)),
+        )
+        return missing.length ? missing : null
+      },
+    },
+  }
+}
+
+/** The language the rule is tested under. */
+const languageOptions = {
+  ecmaVersion: 2022,
+  sourceType: 'module',
+  parserOptions: { ecmaFeatures: { jsx: true } },
+}
+
+const ruleTester = new RuleTester({ languageOptions, settings })
 
 ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
   valid: [],
@@ -314,6 +351,165 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
+      name: 'a class list joined to a value beside it keeps the whitespace that joins them: without it the last class and the first of the next value become one word',
+      code: component("return <div className={'p-4 ' + tone} />"),
+      output: component("return <div className={cm.sp('p', 4) + ' ' + tone} />"),
+      errors: [calls('p-4', "cm.sp('p', 4) + ' '")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class list appended to a call keeps the space between them, and is the composer over its classes',
+      code: component("return <div className={cm.textSize('sm') + ' gap-4 p-4'} />"),
+      output: component(
+        "return <div className={cm.textSize('sm') + ' ' + cm.cn(cm.gap(4), cm.sp('p', 4))} />",
+      ),
+      errors: [calls('gap-4 p-4', "' ' + cm.cn(cm.gap(4), cm.sp('p', 4))")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class list another value is joined to keeps the whitespace before it',
+      code: component("return <div className={base + ' p-4'} />"),
+      output: component("return <div className={base + ' ' + cm.sp('p', 4)} />"),
+      errors: [calls('p-4', "' ' + cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class list between two values keeps the whitespace on both sides',
+      code: component("return <div className={base + ' p-4 ' + tone} />"),
+      output: component("return <div className={base + ' ' + cm.sp('p', 4) + ' ' + tone} />"),
+      errors: [calls('p-4', "' ' + cm.sp('p', 4) + ' '")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a branch of a condition joined to a value beside it keeps its space where the branch stands: `+` binds tighter than `?:`',
+      code: component("return <div className={(dense ? 'p-4 ' : 'gap-4 ') + tone} />"),
+      output: component(
+        "return <div className={(dense ? cm.sp('p', 4) + ' ' : cm.gap(4) + ' ') + tone} />",
+      ),
+      errors: [calls('p-4', "cm.sp('p', 4) + ' '"), calls('gap-4', "cm.gap(4) + ' '")],
+      options: tailwindMode,
+    },
+    {
+      name: 'what an appending assignment adds keeps the whitespace that separates it from what is there',
+      code: component("el.className += ' p-4'"),
+      output: component("el.className += ' ' + cm.sp('p', 4)"),
+      errors: [calls('p-4', "' ' + cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'the whitespace is written as the file wrote it, a newline included',
+      code: component("return <div className={'p-4\\n' + tone} />"),
+      output: component("return <div className={cm.sp('p', 4) + '\\n' + tone} />"),
+      errors: [calls('p-4', "cm.sp('p', 4) + '\\n'")],
+      options: tailwindMode,
+    },
+    {
+      name: 'joined with no whitespace at its edge, the string is rewritten as it stands: nothing is joined by that edge',
+      code: component("return <div className={'p-4' + tone} />"),
+      output: component("return <div className={cm.sp('p', 4) + tone} />"),
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class with no call, in a list joined to a value beside it, stays as an argument beside the calls',
+      code: component("return <div className={'p-4 rounded-xl ' + tone} />"),
+      output: component(
+        "return <div className={cm.cn(cm.sp('p', 4), 'rounded-xl') + ' ' + tone} />",
+      ),
+      errors: [partly('rounded-xl', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a class with no call in a joined list that cannot be rewritten is named without calls: written in the string’s place, they would drop the whitespace',
+      code: "const chipClass = 'flex rounded-xl ' + tone",
+      errors: [noCall('rounded-xl')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a colour the app defines but has not declared for the type checker is named with the declaration to add, and nothing is written',
+      code: component('return <div className="bg-accent text-on-accent p-4" />'),
+      errors: [
+        {
+          messageId: 'appColour',
+          data: {
+            text: 'bg-accent text-on-accent p-4',
+            colours: "'accent', 'on-accent'",
+            declare: "'accent': true; 'on-accent': true",
+          },
+        },
+      ],
+      options: tailwindMode,
+      settings: appColours([], ['accent', 'on-accent']),
+    },
+    {
+      name: 'a colour the app has declared, which this class map cannot read, is named as any other class without a call',
+      code: component('return <div className="bg-accent text-on-accent p-4" />'),
+      errors: [partly('bg-accent text-on-accent', "cm.sp('p', 4)")],
+      options: tailwindMode,
+      settings: appColours(['accent', 'on-accent'], []),
+    },
+    {
+      name: 'a list joined to a value beside it, built as the module loads: the calls are named with the whitespace that joins them',
+      code: "const KEY_BASE = 'flex gap-4 ' + suffix",
+      errors: [constant('flex gap-4', "cm.cn(cm.flex(), cm.gap(4)) + ' '")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list only a name says is class text, joined to a value beside it: the calls are named with the whitespace, and not written',
+      code: component("const look = 'p-4 ' + tone\n  return <div className={look} />"),
+      errors: [calls('p-4', "cm.sp('p', 4) + ' '")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list the composer would change is joined as it stood: its merger would drop a class the list keeps',
+      code: component('return <div className="flex gap-4" />'),
+      output: component("return <div className={[cm.flex(), cm.gap(4)].join(' ')} />"),
+      errors: [calls('flex gap-4', "[cm.flex(), cm.gap(4)].join(' ')")],
+      options: tailwindMode,
+      settings: merging([['flex', 'gap-4']]),
+    },
+    {
+      name: 'a list the composer leaves as it stands is written as its arguments',
+      code: component('return <div className="flex gap-4" />'),
+      output: component('return <div className={cm.cn(cm.flex(), cm.gap(4))} />'),
+      errors: [calls('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))')],
+      options: tailwindMode,
+      settings: merging([['p-4', 'gap-4']]),
+    },
+    {
+      name: "a composer's own argument becomes separate arguments, whatever its merger does: it merged these classes already",
+      code: component("return <div className={cm.cn(cm.card, 'flex gap-4')} />"),
+      output: component('return <div className={cm.cn(cm.card, cm.flex(), cm.gap(4))} />'),
+      errors: [calls('flex gap-4', 'cm.flex(), cm.gap(4)')],
+      options: tailwindMode,
+      settings: merging([['flex', 'gap-4']]),
+    },
+    {
+      name: 'a branch inside a composer’s argument was never merged with its own classes: a list the merger would change there is joined as it stood',
+      code: component("return <div className={cm.cn(cm.card, dense ? 'flex gap-4' : 'idle')} />"),
+      output: component(
+        "return <div className={cm.cn(cm.card, dense ? [cm.flex(), cm.gap(4)].join(' ') : 'idle')} />",
+      ),
+      errors: [calls('flex gap-4', "[cm.flex(), cm.gap(4)].join(' ')")],
+      options: tailwindMode,
+      settings: merging([['flex', 'gap-4']]),
+    },
+    {
+      name: 'a list joined to a value beside it that the merger would change is joined both ways: as it stood, then to the value',
+      code: component("return <div className={'flex gap-4 ' + tone} />"),
+      output: component("return <div className={[cm.flex(), cm.gap(4)].join(' ') + ' ' + tone} />"),
+      errors: [calls('flex gap-4', "[cm.flex(), cm.gap(4)].join(' ') + ' '")],
+      options: tailwindMode,
+      settings: merging([['flex', 'gap-4']]),
+    },
+    {
+      name: "where the workspace's reading does not say what the composer does, the composer is written: an app without the reading has no merger",
+      code: component('return <div className="p-4 gap-4" />'),
+      output: component("return <div className={cm.cn(cm.sp('p', 4), cm.gap(4))} />"),
+      errors: [calls('p-4 gap-4', "cm.cn(cm.sp('p', 4), cm.gap(4))")],
+      options: tailwindMode,
+    },
+    {
       name: 'a class the map has no call for is reported without calls and left as it is',
       code: component("return <div className={cn('rounded-xl')} />"),
       errors: [noCall('rounded-xl')],
@@ -436,5 +632,112 @@ typescriptTester.run('no-raw-class-names (the calls, in TypeScript)', noRawClass
       errors: [calls('flex', 'getClassMap().flex()')],
       options: tailwindMode,
     },
+    {
+      name: 'a list under a type assertion, joined to a value beside it, is parenthesized: the assertion stays the list’s',
+      code: component("return <div className={('p-4 ' as string) + tone} />"),
+      output: component("return <div className={((cm.sp('p', 4) + ' ') as string) + tone} />"),
+      errors: [calls('p-4', "(cm.sp('p', 4) + ' ')")],
+      options: tailwindMode,
+    },
   ],
+})
+
+/** A component's code with its fixes applied, as `eslint --fix` leaves it. */
+function fixed(code: string, workspace: Record<string, unknown> = settings): string {
+  const linter = new Linter()
+  const result = linter.verifyAndFix(code, {
+    plugins: { standin: { rules: { raw: noRawClassNames } } },
+    languageOptions,
+    settings: workspace,
+    rules: { 'standin/raw': ['error', { classes: 'tailwind' }] },
+  })
+  return result.output
+}
+
+/**
+ * What a component's one class attribute renders, with a class map whose calls return their
+ * classes; its composer merges when told to, dropping `flex` beside `gap-4` as a merger drops the
+ * earlier of two classes that conflict.
+ */
+function rendered(code: string, tone: string, dense: boolean, composerMerges = false): string {
+  const attribute = /className=(?:"([^"]*)"|\{(.*)\})/.exec(code)
+  if (attribute?.[1] !== undefined) return attribute[1]
+  const classes: Record<string, string> = {
+    flex: 'flex',
+    gap: 'gap-4',
+    sp: 'p-4',
+    textSize: 'text-sm',
+  }
+  const cm = new Proxy(classes, {
+    get: (map, name) =>
+      name === 'cn'
+        ? (...parts: string[]) => {
+            const kept =
+              composerMerges && parts.includes('flex') && parts.includes('gap-4')
+                ? parts.filter((part) => part !== 'flex')
+                : parts
+            return kept.join(' ')
+          }
+        : () => map[String(name)],
+  })
+  return new Function('cm', 'tone', 'base', 'dense', `return ${attribute?.[2]}`)(
+    cm,
+    tone,
+    'bg-error',
+    dense,
+  )
+}
+
+describe('a class list joined to a value beside it', () => {
+  it('renders the same after the fix, for every value of what it is joined to', () => {
+    // Without the whitespace that joined them, `p-4` and what follows become one word.
+    const bodies = [
+      "return <div className={'p-4 ' + tone} />",
+      "return <div className={base + ' p-4'} />",
+      "return <div className={base + ' p-4 ' + tone} />",
+      "return <div className={cm.textSize('sm') + ' gap-4 p-4'} />",
+      "return <div className={(dense ? 'p-4 ' : 'gap-4 ') + tone} />",
+    ]
+    for (const body of bodies) {
+      const before = component(body)
+      const after = fixed(before)
+      expect(after, body).not.toBe(before)
+      for (const tone of ['', 'flex', 'text-primary'])
+        for (const dense of [true, false])
+          expect(rendered(after, tone, dense), `${body} / ${JSON.stringify(tone)}`).toBe(
+            rendered(before, tone, dense),
+          )
+    }
+  })
+})
+
+describe('a class list the composer would change', () => {
+  it('renders the same after the fix, in an app whose composer merges', () => {
+    // A merger drops the earlier of two classes that conflict: written as its arguments, the list
+    // would lose one.
+    const bodies = [
+      'return <div className="flex gap-4" />',
+      "return <div className={dense ? 'flex gap-4' : 'idle'} />",
+      "return <div className={'flex gap-4 ' + tone} />",
+    ]
+    for (const body of bodies) {
+      const before = component(body)
+      const after = fixed(before, merging([['flex', 'gap-4']]))
+      expect(after, body).not.toBe(before)
+      expect(after, body).toContain("[cm.flex(), cm.gap(4)].join(' ')")
+      for (const tone of ['', 'text-primary'])
+        for (const dense of [true, false])
+          expect(rendered(after, tone, dense, true), `${body} / ${dense}`).toBe(
+            rendered(before, tone, dense, true),
+          )
+    }
+  })
+
+  it('renders the same where the composer leaves the list as it stands', () => {
+    // The workspace says its composer keeps this list; the composer of this stand-in keeps it too.
+    const before = component('return <div className="flex gap-4" />')
+    const after = fixed(before, merging([['p-4', 'gap-4']]))
+    expect(after).toContain('cm.cn(cm.flex(), cm.gap(4))')
+    expect(rendered(after, '', false)).toBe(rendered(before, '', false))
+  })
 })
