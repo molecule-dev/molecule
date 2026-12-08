@@ -1,0 +1,55 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "3dadd6bd50a047f4b08c24829d7bfa7b40da6966",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47986364837/job/147207688906",
+  "completedAt": "2026-12-08T04:50:30Z",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_projects_preserve_owner_isolation_and_merge_configuration",
+          "result": "passed",
+          "path": "rust/crates/project/tests/project_contract.rs"
+        },
+        {
+          "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+          "result": "passed",
+          "path": "rust/crates/review/tests/review_contract.rs"
+        },
+        {
+          "case": "postgres_workspaces_enforce_membership_and_consume_invites_once",
+          "result": "passed",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs"
+        },
+        {
+          "case": "postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions",
+          "result": "passed",
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs"
+        }
+      ]
+    },
+    "Redis": {
+      "hostedDockerImage": "redis:7",
+      "cases": [
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "result": "passed",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        }
+      ]
+    },
+    "FFmpeg": {
+      "environment": "GitHub Actions runner",
+      "cases": [
+        {
+          "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
+          "result": "passed",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        }
+      ]
+    }
+  },
+  "coverage": "Docker PostgreSQL for project, review, workspace and activity-feed routes, native queued leases on Docker Redis, and real FFmpeg HLS segmentation and adaptive transcoding."
+}

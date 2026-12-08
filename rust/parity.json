@@ -6325,7 +6325,8 @@
         {
           "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
           "mode": "local-live",
-          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
@@ -6354,7 +6355,8 @@
         {
           "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
           "mode": "local-live",
-          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
@@ -8483,7 +8485,8 @@
         {
           "case": "redis_live_queue_contract_and_independent_client_leases",
           "mode": "local-live",
-          "path": "rust/crates/queue/tests/queue_contract.rs"
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
@@ -8869,7 +8872,8 @@
         {
           "case": "postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions",
           "mode": "local-live",
-          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs"
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
@@ -9832,7 +9836,8 @@
         {
           "case": "postgres_projects_preserve_owner_isolation_and_merge_configuration",
           "mode": "local-live",
-          "path": "rust/crates/project/tests/project_contract.rs"
+          "path": "rust/crates/project/tests/project_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
@@ -9981,7 +9986,8 @@
         {
           "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
           "mode": "local-live",
-          "path": "rust/crates/review/tests/review_contract.rs"
+          "path": "rust/crates/review/tests/review_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
@@ -10401,7 +10407,8 @@
         {
           "case": "postgres_workspaces_enforce_membership_and_consume_invites_once",
           "mode": "local-live",
-          "path": "rust/crates/workspace/tests/workspace_contract.rs"
+          "path": "rust/crates/workspace/tests/workspace_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [
