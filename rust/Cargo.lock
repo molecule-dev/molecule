@@ -7321,6 +7321,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "molecule-api",
+ "regex-lite",
  "serde_json",
  "sqlx",
  "tokio",

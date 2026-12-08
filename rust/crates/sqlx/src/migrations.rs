@@ -1,4 +1,7 @@
+use std::borrow::Cow;
 use std::ops::Range;
+
+mod sqlite;
 
 pub(crate) const POSTGRES_LEDGER: &str = r#"
     SELECT pg_advisory_xact_lock(hashtextextended('_molecule_migrations', 0));
@@ -18,6 +21,15 @@ pub(crate) const SQLITE_LEDGER: &str = r#"
 pub(crate) enum Dialect {
     Postgres,
     Sqlite,
+}
+
+impl Dialect {
+    pub fn prepare(self, sql: &str) -> Cow<'_, str> {
+        match self {
+            Self::Postgres => Cow::Borrowed(sql),
+            Self::Sqlite => sqlite::translate(sql),
+        }
+    }
 }
 
 macro_rules! implement_migrator {
@@ -59,7 +71,8 @@ macro_rules! implement_migrator {
                         let sql = transaction_body(&migration.sql, Dialect::$dialect).ok_or_else(
                             || MigrationError::InvalidTransaction { file: key.clone() },
                         )?;
-                        sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql(sql))
+                        let sql = Dialect::$dialect.prepare(sql);
+                        sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql(sql.as_ref()))
                             .await
                             .map_err(fail)?;
                         sqlx::query(r#"INSERT INTO "_molecule_migrations" ("file") VALUES ($1)"#)

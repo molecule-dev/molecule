@@ -4440,11 +4440,17 @@
           "case": "sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "sqlite_migrates_shared_postgres_defaults_without_changing_quoted_literals",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/sqlx/src/sqlite.rs",
-        "rust/crates/sqlx/src/migrations.rs"
+        "rust/crates/sqlx/src/migrations.rs",
+        "rust/crates/sqlx/src/migrations/sqlite.rs"
       ]
     },
     "@molecule/api-deploy-rollout": {

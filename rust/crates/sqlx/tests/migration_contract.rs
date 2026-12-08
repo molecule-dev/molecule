@@ -131,6 +131,51 @@ async fn sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script()
 }
 
 #[tokio::test]
+async fn sqlite_migrates_shared_postgres_defaults_without_changing_quoted_literals() {
+    let fixture = Fixture::new();
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let table = format!("\"{}\"", fixture.namespace);
+    let index = format!("\"{}-index\"", fixture.namespace);
+    fixture.write(
+        "010.sql",
+        &format!(
+            "CREATE TABLE {table} (\
+            id UUID PRIMARY KEY DEFAULT gen_random_uuid(),\
+            created_at TIMESTAMPTZ NOT NULL DEFAULT now(),\
+            updated_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,\
+            metadata JSONB NOT NULL DEFAULT '{{}}'::jsonb,\
+            label TEXT NOT NULL DEFAULT 'rust-literal now()::text'\
+        );\
+        CREATE INDEX {index} ON {table} USING GIN (metadata);\
+        INSERT INTO {table} DEFAULT VALUES;"
+        ),
+    );
+    let summary = db.migrate(&fixture.load()).await.unwrap();
+    assert_eq!(summary.applied, [format!("{}/010.sql", fixture.namespace)]);
+    let result = db
+        .query(&format!("SELECT * FROM {table}"), &[])
+        .await
+        .unwrap();
+    let row = &result.rows[0];
+    let Cell::Text(id) = &row["id"] else {
+        panic!("missing generated UUID")
+    };
+    assert_eq!(Uuid::parse_str(id).unwrap().get_version_num(), 4);
+    for field in ["created_at", "updated_at"] {
+        let Cell::Text(value) = &row[field] else {
+            panic!("missing generated timestamp")
+        };
+        assert!(chrono::DateTime::parse_from_rfc3339(value).is_ok() && value.ends_with('Z'));
+        assert_eq!(value.len(), "2026-04-25T10:00:00.000Z".len());
+    }
+    assert_eq!(row["metadata"], Cell::Text("{}".into()));
+    assert_eq!(row["label"], Cell::Text("rust-literal now()::text".into()));
+    db.close().await;
+}
+
+#[tokio::test]
 #[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script() {
     let fixture = Fixture::new();
