@@ -51,6 +51,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"feature-flags-database", "bonds/featureflags/database"},
 		{"resource-task", "resources/task"},
 		{"crypto-prices-coingecko", "bonds/cryptoprices/coingecko"}, {"crypto-prices-coinmarketcap", "bonds/cryptoprices/coinmarketcap"},
+		{"http-fetch", "bonds/http/fetch"}, {"http-axios", "bonds/http/axios"},
 		{"ci-github-actions", "ci/githubactions"},
 		{"staging-docker-compose", "staging/dockercompose"},
 		{"testing", "testing"},

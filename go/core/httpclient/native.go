@@ -21,18 +21,28 @@ type NativeConfig struct {
 	Transport        http.RoundTripper
 	Header           http.Header
 	RejectRedirects  bool
+	PreserveBasePath bool
+	AppendQuery      bool
 }
+
+func (NativeConfig) String() string     { return "Native HTTP configuration" }
+func (c NativeConfig) GoString() string { return c.String() }
 
 // NativeClient owns an outbound HTTP policy and bounded defaults.
 type NativeClient struct {
-	http     *http.Client
-	base     *url.URL
-	header   http.Header
-	timeout  time.Duration
-	maxBytes int64
+	http             *http.Client
+	base             *url.URL
+	header           http.Header
+	timeout          time.Duration
+	maxBytes         int64
+	preserveBasePath bool
+	appendQuery      bool
 }
 
 var _ StreamingClient = (*NativeClient)(nil)
+
+func (*NativeClient) String() string     { return "Native HTTP client" }
+func (c *NativeClient) GoString() string { return c.String() }
 
 // NewNative creates a bounded HTTP client. Redirects that change origin are returned
 // as responses, so credentials do not follow a redirect to a different service.
@@ -63,6 +73,7 @@ func NewNative(cfg NativeConfig) (*NativeClient, error) {
 	}}
 	return &NativeClient{
 		http: native, base: base, header: cfg.Header.Clone(), timeout: cfg.Timeout, maxBytes: cfg.MaxResponseBytes,
+		preserveBasePath: cfg.PreserveBasePath, appendQuery: cfg.AppendQuery,
 	}, nil
 }
 
@@ -98,7 +109,17 @@ func (c *NativeClient) url(request Request) (*url.URL, error) {
 	}
 	if base != nil {
 		if !address.IsAbs() && address.Host == "" {
-			address = base.ResolveReference(address)
+			if c.preserveBasePath && address.Path != "" && !strings.HasPrefix(request.URL, "//") {
+				escaped := strings.TrimRight(base.EscapedPath(), "/") + "/" + strings.TrimLeft(address.EscapedPath(), "/")
+				path, err := url.PathUnescape(escaped)
+				if err != nil {
+					return nil, &Error{Code: "INVALID_URL"}
+				}
+				address.RawPath, address.Path = escaped, path
+				address.Scheme, address.Host = base.Scheme, base.Host
+			} else {
+				address = base.ResolveReference(address)
+			}
 		}
 		if !sameOrigin(address, base) {
 			return nil, &Error{Code: "OUTSIDE_ORIGIN"}
@@ -109,7 +130,11 @@ func (c *NativeClient) url(request Request) (*url.URL, error) {
 	}
 	parameters := address.Query()
 	for key, values := range request.Query {
-		parameters[key] = values
+		if c.appendQuery {
+			parameters[key] = append(parameters[key], values...)
+		} else {
+			parameters[key] = values
+		}
 	}
 	address.RawQuery = parameters.Encode()
 	return address, nil
