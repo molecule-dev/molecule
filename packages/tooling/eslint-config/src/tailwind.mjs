@@ -152,17 +152,28 @@ function oneMixSpace(css) {
  *   - a share of opacity as its fraction (`opacity: 7%` is `opacity: 0.07`);
  *   - a value the build negates through a calculation (`calc(6deg * -1)` is `-6deg`);
  *   - a length of zero with its unit and without (`0px 12px` is `0 12px`);
- *   - a colour mixed towards transparent in one space and in another.
+ *   - a colour mixed towards transparent in one space and in another;
+ *   - a number with a zero that changes nothing (`--tw-leading: 1.0` is `1`);
+ *   - a string in double quotes and in single ones (`content: ""` is `content: ''`).
  *
  * @param {string} css - The CSS of one class.
  * @returns {string} The CSS with each of those values as the other writes it.
  */
 function alike(css) {
-  return outsideQuotes(css, (text) =>
+  const numbers = outsideQuotes(css, (text) =>
     oneMixSpace(text)
       .replace(/opacity:\s*([\d.]+)%/g, (_, percent) => `opacity: ${Number(percent) / 100}`)
       .replace(/calc\((-?[\d.]+[a-z%]*) \* -1\)/g, (_, value) => `-${value}`)
-      .replace(/\b0px\b/g, '0'),
+      .replace(/\b0px\b/g, '0')
+      .replace(/(?<![\w.])(-?\d+\.\d+)(?![\d.])(?=\s*[;,)\s]|$)/g, (_, number) =>
+        String(Number(number)),
+      ),
+  )
+  // What the first step left in quotes is each string: one in double quotes is written as it is
+  // in single ones, where a single quote inside is escaped.
+  return numbers.replace(
+    /"((?:\\.|[^"\\])*)"/g,
+    (_, inner) => `'${inner.replace(/\\"/g, '"').replace(/(?<!\\)'/g, "\\'")}'`,
   )
 }
 

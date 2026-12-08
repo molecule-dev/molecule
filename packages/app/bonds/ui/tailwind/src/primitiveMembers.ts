@@ -40,13 +40,21 @@ const STEP_REM: Record<SpacingScale, string> = {
   3: '0.75rem',
   3.5: '0.875rem',
   4: '1rem',
+  4.5: '1.125rem',
   5: '1.25rem',
+  5.5: '1.375rem',
   6: '1.5rem',
+  6.5: '1.625rem',
   7: '1.75rem',
+  7.5: '1.875rem',
   8: '2rem',
+  8.5: '2.125rem',
   9: '2.25rem',
+  9.5: '2.375rem',
   10: '2.5rem',
+  10.5: '2.625rem',
   11: '2.75rem',
+  11.5: '2.875rem',
   12: '3rem',
   14: '3.5rem',
   16: '4rem',
@@ -75,8 +83,10 @@ const SPACING_CSS_PROP: Record<string, string> = {
   mb: 'marginBottom',
   ml: 'marginLeft',
   mr: 'marginRight',
+  ms: 'marginInlineStart',
+  me: 'marginInlineEnd',
 }
-type MarginProperty = 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr'
+type MarginProperty = 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr' | 'ms' | 'me'
 
 /**
  * `sp` with a condition in front of each class. The style object `sp` returns from several
@@ -117,9 +127,9 @@ function spUnder(prefix: string): UIClassMapPrimitives['sp'] {
 
 /** The style object for several spacing values: more specific sides override less specific ones. */
 function spStyle(overrides: SpacingOverrides): Record<string, string> {
-  type Side = 'pt' | 'pb' | 'pl' | 'pr' | 'mt' | 'mb' | 'ml' | 'mr'
+  type Side = 'pt' | 'pb' | 'pl' | 'pr' | 'mt' | 'mb' | 'ml' | 'mr' | 'ms' | 'me'
   const sides: Partial<Record<Side, SpacingScale | NegativeSpacingScale>> = {}
-  const { p, px, py, pt, pb, pl, pr, m, mx, my, mt, mb, ml, mr } = overrides
+  const { p, px, py, pt, pb, pl, pr, m, mx, my, mt, mb, ml, mr, ms, me } = overrides
   // A side (`pr`) over a pair (`px`) over all of them (`p`), so the pairs and the whole come first.
   if (p !== undefined) sides.pt = sides.pb = sides.pl = sides.pr = p
   if (px !== undefined) sides.pl = sides.pr = px
@@ -135,6 +145,9 @@ function spStyle(overrides: SpacingOverrides): Record<string, string> {
   if (mb !== undefined) sides.mb = mb
   if (ml !== undefined) sides.ml = ml
   if (mr !== undefined) sides.mr = mr
+  // A margin of a logical side is a side of its own, as the text's direction reads it.
+  if (ms !== undefined) sides.ms = ms
+  if (me !== undefined) sides.me = me
   const result: Record<string, string> = {}
   for (const [side, scale] of Object.entries(sides) as [
     Side,

@@ -518,6 +518,22 @@ export const classMap = { cn: (...tokens) => (globalThis.__merger && tokens.incl
     expect(reading?.composerKeeps(['text-secondary', 'text-glow-secondary'])).toBe(false)
   })
 
+  it('names the font families the repository’s own class map reads only once declared, and no class it reads as it stands', async () => {
+    const reading = await loadClassCallReader(new URL('../package.json', import.meta.url))
+    expect(
+      reading?.undeclaredFonts?.([
+        'font-bold',
+        'font-black',
+        'font-sans',
+        'font-handwriting',
+        "font-['Inter']",
+        "hover:font-['Noto_Sans_JP']",
+        'p-4',
+      ]),
+    ).toEqual(['handwriting', 'Inter', 'Noto Sans JP'])
+    expect(reading?.undeclaredFonts?.(['font-bold', 'font-black', 'font-mono', 'p-4'])).toBeNull()
+  })
+
   it('reads nothing from a bond that cannot say which call returns a class, or cannot be loaded', async () => {
     const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
     const configUrl = pathToFileURL(join(root, 'package.json'))

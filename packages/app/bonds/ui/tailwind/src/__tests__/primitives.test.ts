@@ -18,7 +18,7 @@ import type { StyleCondition, UIClassMapPrimitives } from '@molecule/app-ui'
 
 import { classMap } from '../classMap.js'
 import { emitPrimitive, parsePrimitive, primitiveReadings, sampleCalls } from '../primitives.js'
-import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
+import { PRIMITIVE_SPECS, SPACING_STEP_NAMES } from '../primitiveSpecs.js'
 import { DRAWS_NOTHING } from '../rewrite.js'
 
 // A colour, a font family and a style this app adds, as an app declares the ones it uses.
@@ -554,6 +554,34 @@ describe('the spacing members', () => {
       paddingLeft: '1rem',
       paddingRight: '1rem',
     })
+  })
+
+  it('give each step of the scale its length: a quarter of it in rem, and none for zero', () => {
+    // One step is the theme's base spacing unit, 4 px, which is a quarter of a rem of 16 px.
+    for (const step of SPACING_STEP_NAMES)
+      expect(classMap.sp({ p: step }), step).toEqual({
+        paddingTop: Number(step) === 0 ? '0px' : `${Number(step) / 4}rem`,
+        paddingBottom: Number(step) === 0 ? '0px' : `${Number(step) / 4}rem`,
+        paddingLeft: Number(step) === 0 ? '0px' : `${Number(step) / 4}rem`,
+        paddingRight: Number(step) === 0 ? '0px' : `${Number(step) / 4}rem`,
+      })
+    expect(classMap.sp({ m: -4.5 })).toEqual({
+      marginTop: '-1.125rem',
+      marginBottom: '-1.125rem',
+      marginLeft: '-1.125rem',
+      marginRight: '-1.125rem',
+    })
+  })
+
+  it('take a margin of a logical side, as the text reads it', () => {
+    expect(classMap.sp('me', 1)).toBe('me-1')
+    expect(classMap.sp('ms', -2)).toBe('-ms-2')
+    expect(classMap.sp({ ms: 2, me: 1 })).toEqual({
+      marginInlineStart: '0.5rem',
+      marginInlineEnd: '0.25rem',
+    })
+    // A padding has no logical side: only a margin takes one.
+    expect(classMap.sp('p', 4.5)).toBe('p-4.5')
   })
 })
 
@@ -1165,6 +1193,11 @@ describe('the Tailwind build', () => {
       'p-3',
       '-mt-2',
       'mx-auto',
+      // A half step above three and a half, and a margin of a logical side.
+      'pl-4.5',
+      'p-11.5',
+      'me-1',
+      '-ms-2',
       'truncate',
       'text-center',
     ]

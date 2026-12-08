@@ -18,7 +18,7 @@ import { describe, expect, it } from 'vitest'
 import { appNamesIn } from '../appNames.js'
 import { classMap } from '../classMap.js'
 import type { AppNames } from '../primitives.js'
-import { COLOR_NAMES } from '../primitiveSpecs.js'
+import { COLOR_NAMES, SPACING_STEP_NAMES } from '../primitiveSpecs.js'
 import type { UsedClasses } from '../usage.js'
 import { classesUsedIn } from '../usage.js'
 
@@ -154,7 +154,7 @@ export const a = () => [
       classes('a.ts', `${SETUP}cm.textSize(dense ? 'sm' : 'lg')\ncm.sp('p', tight ? 1 : 2)\n`),
     ).toEqual(['p-1', 'p-2', 'text-lg', 'text-sm'])
     // A side that is not written out stands for every value, and the written side is among them.
-    expect(classes('a.ts', `${SETUP}cm.gap(gap ?? 2)\n`)).toHaveLength(34)
+    expect(classes('a.ts', `${SETUP}cm.gap(gap ?? 2)\n`)).toHaveLength(SPACING_STEP_NAMES.length)
   })
 
   it('reads a compiled package through the declarations beside it', () => {
@@ -170,7 +170,7 @@ export declare function useRow(cm: UIClassMap, level: number): string;
 `,
     )
     // `level` is not written out: the padding takes every step, and never a negative one.
-    expect(padding.filter((name) => name.startsWith('p-'))).toHaveLength(34)
+    expect(padding.filter((name) => name.startsWith('p-'))).toHaveLength(SPACING_STEP_NAMES.length)
     expect(padding).toContain('p-0.5')
     expect(padding.filter((name) => !name.startsWith('p-'))).toEqual([
       'flex',
@@ -352,7 +352,7 @@ describe('a value the file does not write out', () => {
       'text-9xl',
     ])
     const padding = classes('a.ts', `${SETUP}cm.sp('p', level)\n`)
-    expect(padding).toHaveLength(34)
+    expect(padding).toHaveLength(SPACING_STEP_NAMES.length)
     expect(padding).not.toContain('-p-4')
     const margin = classes('a.ts', `${SETUP}cm.sp('m', level)\n`)
     expect(margin).toContain('-m-96')

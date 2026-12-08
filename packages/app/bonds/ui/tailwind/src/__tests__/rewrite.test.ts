@@ -325,6 +325,33 @@ describe('a class under another spelling', () => {
       "cm.when({ on: 'hover' }).bgColor('white', 5)",
     )
   })
+
+  it('is read with a minus moved from the front of the class into its value in brackets', () => {
+    // As the Tailwind build writes them: the same value, negated, where the class says it.
+    const intoBrackets = (written: string, emitted: string): boolean =>
+      emitted === written.replace(/-(.+?)-\[/, '$1-[-')
+    expect(classCallSource('-top-[10%]', undefined, intoBrackets)).toBe(
+      "cm.offset('top', { percent: -10 })",
+    )
+    expect(classCallSource('-left-[27px]', undefined, intoBrackets)).toBe(
+      "cm.offset('left', { px: -27 })",
+    )
+    expect(classCallSource('hover:-translate-y-[1px]', undefined, intoBrackets)).toBe(
+      "cm.when({ on: 'hover' }).translateY({ px: -1 })",
+    )
+    // Without the build's answer it is a class of its own, which no call returns.
+    expect(classCallSource('-top-[10%]')).toBeNull()
+    expect(classCallSource('hover:-translate-y-[1px]')).toBeNull()
+  })
+
+  it('is read with a text in double quotes as the same text in single ones', () => {
+    const quotes = (written: string, emitted: string): boolean =>
+      emitted === written.replace('"', "'").replace('"', "'")
+    expect(classCallSource('after:content-[""]', undefined, quotes)).toBe(
+      "cm.when({ part: 'after' }).content('')",
+    )
+    expect(classCallSource('after:content-[""]')).toBeNull()
+  })
 })
 
 describe('classes that draw nothing', () => {

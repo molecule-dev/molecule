@@ -1839,13 +1839,21 @@ export type SpacingScale =
   | 3
   | 3.5
   | 4
+  | 4.5
   | 5
+  | 5.5
   | 6
+  | 6.5
   | 7
+  | 7.5
   | 8
+  | 8.5
   | 9
+  | 9.5
   | 10
+  | 10.5
   | 11
+  | 11.5
   | 12
   | 14
   | 16
@@ -1871,10 +1879,26 @@ export type SpacingScale =
 export type TailwindArbitraryBracket = `[${string}]`
 
 /**
- * CSS spacing property shorthand (padding/margin with direction).
+ * CSS spacing property shorthand (padding/margin with direction). `ml`/`mr` are the sides as the
+ * page is read left to right, `ms`/`me` as the text's direction reads them.
  */
 export type SpacingProperty =
-  'p' | 'px' | 'py' | 'pt' | 'pb' | 'pl' | 'pr' | 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr'
+  | 'p'
+  | 'px'
+  | 'py'
+  | 'pt'
+  | 'pb'
+  | 'pl'
+  | 'pr'
+  | 'm'
+  | 'mx'
+  | 'my'
+  | 'mt'
+  | 'mb'
+  | 'ml'
+  | 'mr'
+  | 'ms'
+  | 'me'
 
 /**
  * Compound spacing specification for conflict-free overrides.

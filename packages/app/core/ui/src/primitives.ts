@@ -73,41 +73,57 @@ export type Whole<T extends number = number> = number extends T
     ? T
     : never
 
+/**
+ * Each step of the spacing scale pointing the other way, written beside its step. TypeScript
+ * derives no negative number from a positive one, so a step the scale gains fails to build at the
+ * type below until its negative is written here.
+ */
+type NegatedSteps = {
+  0.5: -0.5
+  1: -1
+  1.5: -1.5
+  2: -2
+  2.5: -2.5
+  3: -3
+  3.5: -3.5
+  4: -4
+  4.5: -4.5
+  5: -5
+  5.5: -5.5
+  6: -6
+  6.5: -6.5
+  7: -7
+  7.5: -7.5
+  8: -8
+  8.5: -8.5
+  9: -9
+  9.5: -9.5
+  10: -10
+  10.5: -10.5
+  11: -11
+  11.5: -11.5
+  12: -12
+  14: -14
+  16: -16
+  20: -20
+  24: -24
+  28: -28
+  32: -32
+  36: -36
+  40: -40
+  44: -44
+  48: -48
+  52: -52
+  56: -56
+  60: -60
+  64: -64
+  72: -72
+  80: -80
+  96: -96
+}
+
 /** The negative steps of the spacing scale (a margin that pulls, an offset above). */
-export type NegativeSpacingScale =
-  | -0.5
-  | -1
-  | -1.5
-  | -2
-  | -2.5
-  | -3
-  | -3.5
-  | -4
-  | -5
-  | -6
-  | -7
-  | -8
-  | -9
-  | -10
-  | -11
-  | -12
-  | -14
-  | -16
-  | -20
-  | -24
-  | -28
-  | -32
-  | -36
-  | -40
-  | -44
-  | -48
-  | -52
-  | -56
-  | -60
-  | -64
-  | -72
-  | -80
-  | -96
+export type NegativeSpacingScale = NegatedSteps[Exclude<SpacingScale, 0>]
 
 /** The negative fractions of the parent's size: each fraction, pointing the other way. */
 export type NegativeFraction = `-${Fraction}` | '-full'

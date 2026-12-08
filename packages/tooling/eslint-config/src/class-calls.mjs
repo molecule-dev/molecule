@@ -256,6 +256,9 @@ function forWorkspace(bond, defined, names, compose, same) {
         const name = familyNameOf(token)
         // A family of the theme's, or one the app has declared, is read as the class stands.
         if (name === null || names.fonts.has(name)) continue
+        // A weight (`font-bold`) is read as the class stands too, and so is any class the bond
+        // reads without a family of the app's: it names none.
+        if (bond.classCallSource(token, colours, same ?? undefined, app)) continue
         // The bond reads the class with that family alone, so it is the family the class names.
         if (
           bond.classCallSource(token, colours, same ?? undefined, {

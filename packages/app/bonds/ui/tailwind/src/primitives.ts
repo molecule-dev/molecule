@@ -1269,8 +1269,8 @@ function readSpec(
   return given.slice(0, last + 1).map((slot) => (slot.present ? slot.value : undefined))
 }
 
-/** A spacing property written by hand: padding and margin. */
-const SPACING_PROPERTY = /^(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr)-(.+)$/
+/** A spacing property written by hand: padding and margin, with a margin's logical sides. */
+const SPACING_PROPERTY = /^(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|me|ms)-(.+)$/
 /** A spacing property with a number and its unit: `mb-[4px]`, `mb-[-1px]`, `-mb-[1px]`. */
 const SPACING_MEASURE = /^\[(-?\d+(?:\.\d+)?)(px|rem|em)\]$/
 
@@ -1431,6 +1431,13 @@ function spellingsOf(token: string): readonly string[] {
     const percent = Math.round(value * 100)
     if (value > 0 && value < 1 && unit === undefined) add(`${utility}-${percent}`)
   }
+  // A minus in front of a value in brackets is written by the table inside them (`-top-[10%]`,
+  // `-rotate-[60deg]`).
+  const negated = rest.match(/^-(.+?)-\[([^\]]+)\]$/)
+  if (negated) add(`${negated[1]}-[-${negated[2]}]`)
+  // A text in double quotes is one in single ones (`content-[""]`).
+  const doubleQuoted = rest.match(/^(content-)\["([^"\\]*)"\]$/)
+  if (doubleQuoted) add(`${doubleQuoted[1]}['${doubleQuoted[2]}']`)
   const share = rest.match(BRACKET_SHARE)
   if (share) {
     const percent = (Number(share[2]) / 10 ** share[2].length) * 100

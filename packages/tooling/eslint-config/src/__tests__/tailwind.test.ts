@@ -119,6 +119,12 @@ describe('loadTailwindOracle', () => {
     ).toBe(false)
     // A quoted text is not a value: `0px` as content is the text it says.
     expect(oracle.sameRule("content-['0px']", "content-['0']")).toBe(false)
+    // The same text is one rule in either kind of quotes, and a zero after the point is no value.
+    expect(oracle.sameRule('after:content-[""]', "after:content-['']")).toBe(true)
+    expect(oracle.sameRule('content-["a b"]', "content-['a b']")).toBe(true)
+    expect(oracle.sameRule('content-["a"]', "content-['b']")).toBe(false)
+    expect(oracle.sameRule('leading-[1.0]', 'leading-[1]')).toBe(true)
+    expect(oracle.sameRule('leading-[1.5]', 'leading-[1]')).toBe(false)
     // The CSS of one class is the build's answer itself.
     expect(oracle.ruleOf('shrink-0')).toBe('.shrink-0 {\n  flex-shrink: 0;\n}\n')
     expect(oracle.ruleOf('chart-tooltip')).toBeNull()
