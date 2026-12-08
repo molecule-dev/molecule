@@ -18,6 +18,7 @@ type Registry struct {
 	named      map[string]map[string]any
 	namedOrder map[string][]string
 	expected   map[string]struct{}
+	config     Config
 }
 
 type registrationMode uint8
@@ -26,6 +27,7 @@ const (
 	onlyNew registrationMode = iota
 	overwrite
 	overwriteWithDefault
+	configured
 )
 
 // Register bonds a default provider in the category. Replace explicitly to
@@ -64,7 +66,7 @@ func ReplaceNamedWithDefault[T any](registry *Registry, category, name string, p
 	return register(registry, category, name, provider, overwriteWithDefault)
 }
 
-func register(r *Registry, category, name string, provider any, mode registrationMode) error {
+func register(r *Registry, category, name string, provider any, mode registrationMode) (err error) {
 	if r == nil || !validKey(category) {
 		return fmt.Errorf("bond: registry and category are required")
 	}
@@ -73,7 +75,13 @@ func register(r *Registry, category, name string, provider any, mode registratio
 	}
 
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	defer func() { r.finish(Event{Operation: Bonded, Category: category, Name: name}, err == nil) }()
+	if mode == configured {
+		mode = overwrite
+		if r.config.Strict {
+			mode = onlyNew
+		}
+	}
 	if name == "" {
 		if r.singleton == nil {
 			r.singleton = make(map[string]any)
@@ -244,9 +252,9 @@ func (r *Registry) Remove(category string) bool {
 		return false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	_, present := r.singleton[category]
 	delete(r.singleton, category)
+	r.finish(Event{Operation: Unbonded, Category: category}, present)
 	return present
 }
 
@@ -256,7 +264,6 @@ func (r *Registry) RemoveNamed(category, name string) bool {
 		return false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	providers := r.named[category]
 	_, present := providers[name]
 	delete(providers, name)
@@ -267,6 +274,7 @@ func (r *Registry) RemoveNamed(category, name string) bool {
 		delete(r.named, category)
 		delete(r.namedOrder, category)
 	}
+	r.finish(Event{Operation: Unbonded, Category: category, Name: name}, present)
 	return present
 }
 
@@ -276,10 +284,12 @@ func (r *Registry) Clear(category string) {
 		return
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
+	_, singleton := r.singleton[category]
+	changed := singleton || len(r.named[category]) != 0
 	delete(r.singleton, category)
 	delete(r.named, category)
 	delete(r.namedOrder, category)
+	r.finish(Event{Operation: Cleared, Category: category}, changed)
 }
 
 func (r *Registry) IsBonded(category string) bool {

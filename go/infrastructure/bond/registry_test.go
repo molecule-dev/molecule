@@ -131,3 +131,42 @@ func TestRegistryConcurrent(t *testing.T) {
 		t.Fatal("a named replacement changed the explicit default")
 	}
 }
+
+func TestRegistryConfigurationAndObservation(t *testing.T) {
+	registry := new(bond.Registry)
+	var events []bond.Event
+	observer := func(event bond.Event) {
+		_ = registry.IsBonded(event.Category)
+		events = append(events, event)
+	}
+	registry.Configure(bond.Config{Strict: true, Observe: observer})
+	const category = "go-observed"
+	if err := bond.Bind(registry, category, "go-fixture-original"); err != nil {
+		t.Fatal(err)
+	}
+	if err := bond.Bind(registry, category, "go-fixture-replacement"); err == nil {
+		t.Fatal("strict configuration permitted a duplicate singleton")
+	}
+	if err := bond.BindNamed(registry, category, "go-a", "one"); err != nil || bond.BindNamed(registry, category, "go-a", "two") == nil {
+		t.Fatal("strict configuration did not enforce a single provider per name")
+	}
+	registry.Configure(bond.Config{Observe: observer})
+	if err := bond.Bind(registry, category, "go-fixture-replacement"); err != nil {
+		t.Fatal(err)
+	}
+	if selected, ok := bond.GetSingleton[string](registry, category); !ok || selected != "go-fixture-replacement" {
+		t.Fatal("configured replacement did not become active")
+	}
+	if err := bond.Bind[any](registry, category, nil); err != nil || registry.IsBonded(category) || !registry.IsNamedBonded(category, "go-a") {
+		t.Fatal("an explicit singleton unbind removed the named provider")
+	}
+	registry.Clear(category)
+	if !slices.Equal(events, []bond.Event{{Operation: bond.Bonded, Category: category}, {Operation: bond.Bonded, Category: category, Name: "go-a"},
+		{Operation: bond.Bonded, Category: category}, {Operation: bond.Unbonded, Category: category}, {Operation: bond.Cleared, Category: category}}) {
+		t.Fatal("registration diagnostics contained unsuccessful or missing operations")
+	}
+	registry.Configure(bond.Config{Observe: func(bond.Event) { panic("go-fixture-observer") }})
+	if err := bond.Bind(registry, category, 1); err != nil || !registry.IsBonded(category) {
+		t.Fatal("a failing diagnostics observer disrupted registration")
+	}
+}

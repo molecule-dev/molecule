@@ -74,3 +74,25 @@ func TestProxyLoggingContract(t *testing.T) {
 		t.Fatal("invalid configuration did not resolve to the info default")
 	}
 }
+
+func TestOptionalLoggerBondProxy(t *testing.T) {
+	registry := new(bond.Registry)
+	var console bytes.Buffer
+	t.Setenv("LOG_LEVEL", "silent")
+	proxy := NewBondProxy(registry, &console)
+	proxy.Log(t.Context(), Error, "go-fallback-disabled")
+	t.Setenv("LOG_LEVEL", "debug")
+	proxy.Log(t.Context(), Debug, "go-fallback-debug")
+	if strings.Contains(console.String(), "go-fallback-disabled") || !strings.Contains(console.String(), "go-fallback-debug") {
+		t.Fatal("optional logger fallback did not read configuration when called")
+	}
+	t.Setenv("LOG_LEVEL", "silent")
+	provider := new(sink)
+	if err := bond.Register[Logger](registry, Category, provider); err != nil {
+		t.Fatal(err)
+	}
+	proxy.Log(t.Context(), Debug, "go-late-provider")
+	if len(provider.messages) != 1 || provider.messages[0] != "go-late-provider" {
+		t.Fatal("optional logger did not delegate to the late bonded provider")
+	}
+}

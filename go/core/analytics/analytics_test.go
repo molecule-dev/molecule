@@ -46,6 +46,35 @@ type fixtureFailure struct{}
 
 func (fixtureFailure) Error() string { return "go-private-message" }
 
+func TestOptionalAnalyticsBondProxy(t *testing.T) {
+	ctx := t.Context()
+	registry := new(bond.Registry)
+	proxy := NewBondProxy(registry)
+	if proxy.Identify(ctx, User{}) != nil || proxy.Track(ctx, Event{}) != nil || proxy.Page(ctx, PageView{}) != nil {
+		t.Fatal("optional analytics did not fall back to no-op")
+	}
+	first := &capturedProvider{events: make(chan Event, 1)}
+	second := &capturedProvider{events: make(chan Event, 1)}
+	if SetProvider(registry, first) != nil || proxy.Identify(ctx, User{UserID: "go-first"}) != nil || first.user.UserID != "go-first" {
+		t.Fatal("analytics proxy did not see the first provider registered after construction")
+	}
+	if SetProvider(registry, second) != nil || proxy.Page(ctx, PageView{Name: "go-page"}) != nil || second.page.Name != "go-page" ||
+		proxy.Track(ctx, Event{Name: "go-event"}) != nil || len(first.events) != 0 {
+		t.Fatal("analytics proxy did not direct telemetry to the active provider")
+	}
+	select {
+	case event := <-second.events:
+		if event.Name != "go-event" {
+			t.Fatal("analytics proxy changed the submitted event")
+		}
+	default:
+		t.Fatal("analytics proxy did not send the event")
+	}
+	if SetProvider(registry, proxy) != nil || proxy.Track(ctx, Event{}) != nil {
+		t.Fatal("an accidentally installed proxy recursed")
+	}
+}
+
 func TestScopedAnalyticsContract(t *testing.T) {
 	registry := new(bond.Registry)
 	if err := Track(t.Context(), registry, Event{}); !errors.Is(err, ErrUnbonded) {

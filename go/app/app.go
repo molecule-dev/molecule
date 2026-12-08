@@ -168,6 +168,8 @@ type Config struct {
 	AllowedOrigins []string
 	// RequiredSingletons lists explicit bond categories startup must validate.
 	RequiredSingletons []string
+	// BondSettings applies to this application's provider registry.
+	BondSettings bond.Config
 	// Optional provider overrides are registered as application-scoped bonds.
 	Tokens    jwt.Provider
 	Passwords password.Provider
@@ -302,6 +304,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		return nil, fmt.Errorf("app: version history administration requires its resource and a permissions provider")
 	}
 	registry := new(bond.Registry)
+	registry.Configure(cfg.BondSettings)
 	for _, category := range cfg.RequiredSingletons {
 		if err := registry.ExpectSingleton(category); err != nil {
 			return nil, err

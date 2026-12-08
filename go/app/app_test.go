@@ -52,6 +52,12 @@ func TestApplicationEnforcesRequiredBonds(t *testing.T) {
 		t.Fatal("application started with an unmet bond requirement or rejected the supplied database")
 	}
 	config.RequiredSingletons = []string{database.Category}
+	var databaseBindings int
+	config.BondSettings.Observe = func(event bond.Event) {
+		if event.Operation == bond.Bonded && event.Category == database.Category {
+			databaseBindings++
+		}
+	}
 	application, err = New(t.Context(), config)
 	if err != nil || application == nil {
 		t.Fatal("correcting startup requirements could not reuse the caller-owned database")
@@ -59,6 +65,9 @@ func TestApplicationEnforcesRequiredBonds(t *testing.T) {
 	t.Cleanup(func() { _ = application.Close() })
 	if err := application.Registry().Validate(); err != nil {
 		t.Fatal("started application was missing an explicit required provider")
+	}
+	if databaseBindings != 1 {
+		t.Fatal("configured observer did not receive the startup database binding")
 	}
 }
 
