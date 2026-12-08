@@ -637,7 +637,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 				modules = append(modules, localized.catalog)
 			}
 		}
-		translator, err = locales.New(modules...)
+		translator, err = locales.NewTranslator(modules...)
 		if err != nil {
 			return nil, err
 		}
