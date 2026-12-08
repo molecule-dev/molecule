@@ -8,5 +8,7 @@ export const lv: ResourceTranslations = {
   'resource.error.unableToDelete': 'Nevar dzēst {{name}}.',
   'resource.error.notFound': 'Nav atrasts.',
   'resource.error.badRequest': 'Slikts pieprasījums.',
+  'resource.error.invalidPageParent': 'Nederīga vikivietnes virslapa',
+  'resource.error.pageSlugConflict': 'Kāda lapa jau izmanto šo URL identifikatoru',
   'resource.error.unauthorized': 'Nav autorizēts.',
 }

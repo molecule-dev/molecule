@@ -8,5 +8,7 @@ export const sl: ResourceTranslations = {
   'resource.error.unableToDelete': 'Ni mogoče izbrisati {{name}}.',
   'resource.error.notFound': 'Ni najdeno.',
   'resource.error.badRequest': 'Napačna zahteva.',
+  'resource.error.invalidPageParent': 'Neveljavna nadrejena stran wikija',
+  'resource.error.pageSlugConflict': 'Ta identifikator URL že uporablja druga stran',
   'resource.error.unauthorized': 'Nepooblaščeno.',
 }

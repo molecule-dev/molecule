@@ -8,5 +8,7 @@ export const az: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} silinə bilmədi.',
   'resource.error.notFound': 'Tapılmadı.',
   'resource.error.badRequest': 'Yanlış sorğu.',
+  'resource.error.invalidPageParent': 'Vikinin ana səhifəsi etibarsızdır',
+  'resource.error.pageSlugConflict': 'Bir səhifə artıq bu URL identifikatorundan istifadə edir',
   'resource.error.unauthorized': 'İcazəsiz.',
 }

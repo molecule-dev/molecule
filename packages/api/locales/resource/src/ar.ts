@@ -8,5 +8,7 @@ export const ar: ResourceTranslations = {
   'resource.error.unableToDelete': 'تعذر حذف {{name}}.',
   'resource.error.notFound': 'غير موجود.',
   'resource.error.badRequest': 'طلب غير صالح.',
+  'resource.error.invalidPageParent': 'الصفحة الأصل في الويكي غير صالحة',
+  'resource.error.pageSlugConflict': 'تستخدم إحدى الصفحات معرّف الرابط هذا بالفعل',
   'resource.error.unauthorized': 'غير مصرح.',
 }

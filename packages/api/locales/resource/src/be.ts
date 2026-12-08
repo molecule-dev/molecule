@@ -8,5 +8,7 @@ export const be: ResourceTranslations = {
   'resource.error.unableToDelete': 'Не ўдалося выдаліць {{name}}.',
   'resource.error.notFound': 'Не знойдзена.',
   'resource.error.badRequest': 'Няправільны запыт.',
+  'resource.error.invalidPageParent': 'Несапраўдная бацькоўская старонка вікі',
+  'resource.error.pageSlugConflict': 'Старонка ўжо выкарыстоўвае гэты URL-ідэнтыфікатар',
   'resource.error.unauthorized': 'Неаўтарызавана.',
 }

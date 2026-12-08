@@ -8,5 +8,7 @@ export const et: ResourceTranslations = {
   'resource.error.unableToDelete': 'Ei saa kustutada {{name}}.',
   'resource.error.notFound': 'Ei leitud.',
   'resource.error.badRequest': 'Vigane päring.',
+  'resource.error.invalidPageParent': 'Viki ülemleht ei sobi',
+  'resource.error.pageSlugConflict': 'Üks leht juba kasutab seda URL-i tunnust',
   'resource.error.unauthorized': 'Volitamata.',
 }
