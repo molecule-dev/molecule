@@ -3588,7 +3588,7 @@
     ]
   },
   "@molecule/api-resource-journal-entry": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/journal_entries.py",
       "python/src/molecule_api/schemas/journal_entries.sql",
@@ -3597,8 +3597,13 @@
     "checks": [
       {
         "path": "python/tests/test_journal_entries.py",
-        "case": "all seven owner-scoped journal routes, optional AES codec and legacy fallback, atomic daily mood records, distinct UTC streaks, and JSON, CSV, and text exports on SQLite and PostgreSQL",
+        "case": "All seven localized, owner-scoped journal routes, validation and sanitized errors, optional AES decryption and legacy fallback, atomic daily mood records, and distinct UTC streaks on SQLite and PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_journal_entries.py",
+        "case": "Original TypeScript mood scoring, whitespace and UTF-16 preview boundaries, and exact JSON, CSV, and text export bodies",
+        "mode": "contract"
       }
     ]
   },

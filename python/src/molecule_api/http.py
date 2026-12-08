@@ -75,9 +75,17 @@ def resource_operation(
         raise ResourceOperationFailure(key, message, headers) from error
 
 
+class _ResourceJSONResponse(JSONResponse):
+    def render(self, content: object) -> bytes:
+        """Escape unpaired UTF-16 units and emit valid UTF-8 JSON."""
+        return json.dumps(
+            content, ensure_ascii=False, allow_nan=False, separators=(",", ":")
+        ).encode("utf-8", "backslashreplace")
+
+
 def json_response(data: object, status: int = 200) -> JSONResponse:
     """Use the same UTC timestamp representation on every database provider."""
-    return JSONResponse(
+    return _ResourceJSONResponse(
         jsonable_encoder(
             data,
             custom_encoder={

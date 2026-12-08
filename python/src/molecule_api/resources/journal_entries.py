@@ -2,6 +2,8 @@
 
 import json
 import logging
+import re
+from collections.abc import Awaitable
 from datetime import UTC, date, datetime, timedelta
 from math import floor
 from typing import Annotated, Literal, cast
@@ -10,19 +12,23 @@ from uuid import uuid4
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
 
+from molecule_api.bond import BondRegistry
+from molecule_api.config import parse_config_json, parse_config_number
 from molecule_api.database import DataStore, Row
 from molecule_api.encryption import Encryption
-from molecule_api.http import (
-    ApiError,
-    json_response,
-    parse_resource_input,
-    resource_pagination,
+from molecule_api.http import ApiError, json_response
+from molecule_api.i18n import I18n
+from molecule_api.js_values import JS_SPACE_CLASS
+from molecule_api.request_validation import (
+    IdParams,
+    UuidString,
+    validate_body,
+    validate_params,
 )
 from molecule_api.session import Sessions, resource_id
 
 _ENTRIES = "journal_entries"
 _MOODS = "mood_entries"
-_VALIDATION_KEY = "resource.error.validationFailed"
 _ORDER = (("written_at", True), ("id", True))
 _DAY = timedelta(days=1)
 logger = logging.getLogger(__name__)
@@ -31,6 +37,7 @@ type ExportFormat = Literal["json", "csv", "txt"]
 MOOD_LEVELS: tuple[Mood, ...] = ("struggling", "low", "neutral", "good", "radiant")
 SCORE_BY_LEVEL = {name: index for index, name in enumerate(MOOD_LEVELS, start=1)}
 _EXPORT_FIELDS = ("id", "date", "title", "mood", "tags", "word_count", "body")
+_WHITESPACE = re.compile(rf"[{JS_SPACE_CLASS}]+")
 EntryText = Annotated[str, StringConstraints(min_length=1, max_length=50_000)]
 Tag = Annotated[str, StringConstraints(min_length=1, max_length=64)]
 
@@ -60,7 +67,7 @@ class EntryPatch(BaseModel):
     title: Annotated[str, StringConstraints(max_length=240)] = ""
     body: EntryText = ""
     tags: list[Tag] = Field(default_factory=list, max_length=50)
-    prompt_id: str = ""
+    prompt_id: UuidString = ""
     written_at: str = ""
 
     @field_validator("prompt_id")
@@ -84,15 +91,20 @@ class EntryCreate(EntryPatch):
 def _list(value: object) -> list:
     if isinstance(value, str):
         try:
-            value = json.loads(value)
-        except ValueError:
+            value = parse_config_json(value)
+        except (ValueError, RecursionError):
             return []
     return value if isinstance(value, list) else []
 
 
 def _preview(body: str) -> str:
-    text = " ".join(body.split())
-    return text if len(text) <= 200 else text[:197] + "…"
+    text = _WHITESPACE.sub(" ", body).strip(" ")
+    encoded = text.encode("utf-16-le", errors="surrogatepass")
+    return (
+        text
+        if len(encoded) <= 400
+        else encoded[:394].decode("utf-16-le", errors="surrogatepass") + "…"
+    )
 
 
 def _csv_cell(value: object) -> str:
@@ -138,7 +150,8 @@ class JournalEntries:
     def __init__(self, store: DataStore, encryption: Encryption) -> None:
         self.store, self.encryption = store, encryption
 
-    async def _body(self, row: Row) -> str:
+    async def decrypt_if_needed(self, row: Row) -> str:
+        """Read an encrypted journal body with the legacy plaintext fallback."""
         if row["body_encrypted"] and self.encryption.has_provider():
             try:
                 return await self.encryption.decrypt(
@@ -158,8 +171,10 @@ class JournalEntries:
         )
         return level_by_score(mood["score"]) if mood else "neutral"
 
-    async def _shape(self, row: Row) -> Row:
-        body = await self._body(row)
+    async def shape_entry(self, row: Row, body: str | None = None) -> Row:
+        """Project a stored entry into its public owner-scoped response."""
+        if body is None:
+            body = await self.decrypt_if_needed(row)
         return {
             "id": row["id"],
             "date": _iso(row["written_at"]),
@@ -180,7 +195,9 @@ class JournalEntries:
         )
 
     async def list_entries(self, user_id: str, limit: int = 100) -> list[Row]:
-        return [await self._shape(row) for row in await self._for_owner(user_id, limit)]
+        return [
+            await self.shape_entry(row) for row in await self._for_owner(user_id, limit)
+        ]
 
     async def get(self, user_id: str, entry_id: str) -> Row | None:
         identifier = resource_id(entry_id)
@@ -189,7 +206,7 @@ class JournalEntries:
             if identifier
             else None
         )
-        return await self._shape(row) if row else None
+        return await self.shape_entry(row) if row else None
 
     async def _body_fields(self, body: str, user_id: str) -> Row:
         ciphertext = (
@@ -200,7 +217,7 @@ class JournalEntries:
         return {
             "body": body,
             "body_encrypted": ciphertext,
-            "word_count": len(body.split()),
+            "word_count": sum(bool(word) for word in _WHITESPACE.split(body)),
         }
 
     async def _mood_row(
@@ -275,7 +292,7 @@ class JournalEntries:
                     id=mood_id,
                     user_id=user_id,
                 )
-        return await self._shape(row)
+        return await self.shape_entry(row)
 
     async def update(self, user_id: str, entry_id: str, data: EntryPatch) -> Row | None:
         identifier = resource_id(entry_id)
@@ -312,7 +329,7 @@ class JournalEntries:
             updated = await self.store.update(
                 _ENTRIES, patch, id=identifier, user_id=user_id
             )
-        return await self._shape(updated) if updated else None
+        return await self.shape_entry(updated) if updated else None
 
     async def delete(self, user_id: str, entry_id: str) -> bool:
         identifier = resource_id(entry_id)
@@ -342,85 +359,117 @@ class JournalEntries:
     async def export(self, user_id: str, maximum: int = 10_000) -> list[Row]:
         records = []
         for row in await self._for_owner(user_id, maximum):
-            shaped = await self._shape(row)
+            shaped = await self.shape_entry(row)
             records.append({name: shaped[name] for name in _EXPORT_FIELDS})
         return records
 
 
-def _not_found() -> ApiError:
-    return ApiError(404, "journal.notFound", "Journal entry not found")
+class JournalError(ApiError):
+    def response(self) -> Response:
+        return json_response({"error": str(self)}, self.status)
+
+
+_validate_create = validate_body(EntryCreate)
+_validate_update = validate_body(EntryPatch)
+_validate_id = validate_params(IdParams)
 
 
 class JournalRoutes:
-    def __init__(self, service: JournalEntries, sessions: Sessions) -> None:
+    def __init__(
+        self,
+        service: JournalEntries,
+        sessions: Sessions,
+        bonds: BondRegistry | None = None,
+    ) -> None:
         self.service, self.sessions = service, sessions
+        self.locale = I18n(bonds if bonds is not None else BondRegistry())
 
     def router(self, *, prefix: str = "/journal") -> APIRouter:
         router = APIRouter(prefix=prefix)
         router.add_api_route("/entries", self.list, methods=["GET"])
         router.add_api_route("/entries", self.create, methods=["POST"])
-        router.add_api_route("/entries/{entry_id}", self.read, methods=["GET"])
-        router.add_api_route("/entries/{entry_id}", self.update, methods=["PUT"])
-        router.add_api_route("/entries/{entry_id}", self.delete, methods=["DELETE"])
+        router.add_api_route("/entries/{id}", self.read, methods=["GET"])
+        router.add_api_route("/entries/{id}", self.update, methods=["PUT"])
+        router.add_api_route("/entries/{id}", self.delete, methods=["DELETE"])
         router.add_api_route("/streak", self.streak, methods=["GET"])
         router.add_api_route("/export/{format}", self.export, methods=["GET"])
         return router
 
-    async def list(self, request: Request) -> Response:
-        session = await self.sessions.authenticate(request)
-        limit = resource_pagination(request, default_limit=100, max_limit=200)["limit"]
-        return json_response(await self.service.list_entries(session.user_id, limit))
+    def _error(self, status: int, key: str, message: str) -> JournalError:
+        return JournalError(status, key, self.locale.translate(key, default=message))
 
-    async def read(self, request: Request, entry_id: str) -> Response:
-        session = await self.sessions.authenticate(request)
-        row = await self.service.get(session.user_id, entry_id)
+    def _not_found(self) -> JournalError:
+        return self._error(404, "journal.notFound", "Journal entry not found")
+
+    async def _user(self, request: Request) -> str:
+        try:
+            return (await self.sessions.authenticate(request)).user_id
+        except ApiError as error:
+            if error.status != 401:
+                raise
+            raise self._error(401, "auth.unauthorized", "Unauthorized") from None
+
+    async def _invoke[T](self, operation: Awaitable[T]) -> T:
+        try:
+            return await operation
+        except Exception as error:
+            raise self._error(
+                500, "errors.internalServer", "Internal server error"
+            ) from error
+
+    async def list(self, request: Request) -> Response:
+        user = await self._user(request)
+        limit = (
+            parse_config_number(",".join(request.query_params.getlist("limit"))) or 100
+        )
+        entries = await self._invoke(
+            self.service.list_entries(user, int(max(1, min(200, limit))))
+        )
+        return json_response(entries)
+
+    async def read(self, request: Request, id: str) -> Response:
+        await _validate_id(request)
+        user = await self._user(request)
+        row = await self._invoke(self.service.get(user, id))
         if row is None:
-            raise _not_found()
+            raise self._not_found()
         return json_response(row)
 
     async def create(self, request: Request) -> Response:
-        session = await self.sessions.authenticate(request)
-        entry = await parse_resource_input(
-            request,
-            EntryCreate,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid journal entry",
-        )
-        return json_response(await self.service.create(session.user_id, entry), 201)
+        entry = cast(EntryCreate, (await _validate_create(request)).body)
+        user = await self._user(request)
+        return json_response(await self._invoke(self.service.create(user, entry)), 201)
 
-    async def update(self, request: Request, entry_id: str) -> Response:
-        session = await self.sessions.authenticate(request)
-        entry = await parse_resource_input(
-            request,
-            EntryPatch,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid journal entry",
-        )
-        updated = await self.service.update(session.user_id, entry_id, entry)
+    async def update(self, request: Request, id: str) -> Response:
+        await _validate_id(request)
+        entry = cast(EntryPatch, (await _validate_update(request)).body)
+        user = await self._user(request)
+        updated = await self._invoke(self.service.update(user, id, entry))
         if updated is None:
-            raise _not_found()
+            raise self._not_found()
         return json_response(updated)
 
-    async def delete(self, request: Request, entry_id: str) -> Response:
-        session = await self.sessions.authenticate(request)
-        if not await self.service.delete(session.user_id, entry_id):
-            raise _not_found()
+    async def delete(self, request: Request, id: str) -> Response:
+        await _validate_id(request)
+        user = await self._user(request)
+        if not await self._invoke(self.service.delete(user, id)):
+            raise self._not_found()
         return Response(status_code=204)
 
     async def streak(self, request: Request) -> Response:
-        session = await self.sessions.authenticate(request)
-        return json_response({"streak": await self.service.streak(session.user_id)})
+        user = await self._user(request)
+        return json_response({"streak": await self._invoke(self.service.streak(user))})
 
     async def export(self, request: Request, format: str) -> Response:
-        session = await self.sessions.authenticate(request)
+        user = await self._user(request)
         selected = format.lower()
         if selected not in ("json", "csv", "txt"):
-            raise ApiError(
+            raise self._error(
                 400, "journal.invalidExportFormat", "Unsupported export format."
             )
         now = datetime.now(UTC)
         content_type, content = format_export(
-            await self.service.export(session.user_id),
+            await self._invoke(self.service.export(user)),
             cast(ExportFormat, selected),
             at=now,
         )

@@ -745,7 +745,9 @@ def create_app(
         if JOURNAL_ENTRY in selected:
             journal = JournalEntries(store, Encryption(bonds))
             bonds.bond("journal-entry", journal)
-            app.include_router(JournalRoutes(journal, sessions).router(), prefix="/api")
+            app.include_router(
+                JournalRoutes(journal, sessions, bonds).router(), prefix="/api"
+            )
         if MESSAGE in selected:
             messages = DirectMessages(store, realtime)
             messages.restrict_realtime(sessions)
