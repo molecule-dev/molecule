@@ -1,5 +1,9 @@
 //! A provider-neutral food nutrition catalog.
 
+mod client;
+
+pub use client::{NutritionClient, NutritionClientError};
+
 use std::{fmt, num::NonZeroU32, sync::Arc};
 
 use async_trait::async_trait;
@@ -63,9 +67,11 @@ pub struct FoodNutrition {
     pub source: String,
 }
 
-#[derive(Clone, Copy, Debug, Default)]
+#[derive(Clone, Copy, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 pub struct SearchOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub limit: Option<NonZeroU32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub page: Option<NonZeroU32>,
 }
 

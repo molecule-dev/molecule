@@ -1,6 +1,7 @@
 use std::{
     collections::BTreeMap,
     num::NonZeroU32,
+    sync::Arc,
     time::{Duration, SystemTime},
 };
 
@@ -11,10 +12,10 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use molecule_api::{
-    bond::Registry,
+    bond::{Configure, Registry},
     http::HttpError,
     nutrition::{
-        NUTRITION_DATABASE, NutritionDatabase, NutritionError, SearchOptions, Unit, provider,
+        NutritionClient, NutritionClientError, NutritionError, SearchOptions, Unit, provider,
     },
 };
 use molecule_api_nutrition_open_food_facts::{OpenFoodFacts, Options, RATE_LIMITED};
@@ -108,21 +109,49 @@ async fn open_food_facts_normalizes_products_and_preserves_retry_after() {
             .await
             .unwrap();
     });
-    let bond = OpenFoodFacts::new(Options {
-        endpoint,
-        user_agent: "RustNutritionFixture/1.0".to_owned(),
-        ..Options::default()
-    })
-    .unwrap();
+    let bond = Arc::new(
+        OpenFoodFacts::new(Options {
+            endpoint,
+            user_agent: "RustNutritionFixture/1.0".to_owned(),
+            ..Options::default()
+        })
+        .unwrap(),
+    );
     let registry = Registry::default();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let catalog = NutritionClient::new(&registry);
     assert!(provider(&registry).is_err());
-    registry.bond(NUTRITION_DATABASE, std::sync::Arc::new(bond));
-    let bond = provider(&registry).unwrap();
+    assert!(!catalog.has_provider());
+    assert!(registry.validate_bonds().is_err());
+    let missing = catalog.get_food("rust-missing").await.unwrap_err();
+    assert!(matches!(
+        missing,
+        NutritionClientError::NotConfigured { .. }
+    ));
+    assert_eq!(
+        missing.to_string(),
+        "Nutrition-database provider not configured. Bond one first using bond('nutrition-database', provider)."
+    );
+    catalog.set_provider(bond.clone()).unwrap();
+    assert!(catalog.set_provider(bond).is_err());
+    assert!(catalog.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    assert!(!NutritionClient::new(&Registry::default()).has_provider());
     let options = SearchOptions {
         limit: NonZeroU32::new(4),
         page: NonZeroU32::new(3),
     };
-    let records = bond.search_food("rust téa & milk", options).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(options).unwrap(),
+        json!({"limit":4,"page":3})
+    );
+    let records = catalog
+        .search_food("rust téa & milk", options)
+        .await
+        .unwrap();
     let drink = &records[0];
     assert_eq!(drink.id, "rust-fixture/id");
     assert_eq!(drink.name, "Rust fixture drink");
@@ -143,6 +172,14 @@ async fn open_food_facts_normalizes_products_and_preserves_retry_after() {
     assert_eq!(serving.serving.label, "half bottle");
     assert_eq!(serving.nutrition.reference_quantity, 125.0);
     assert_eq!(serving.nutrition.sodium, Some(40.0));
+    let wire = serde_json::to_value(drink).unwrap();
+    assert_eq!(wire["nutrition"]["referenceUnit"], "ml");
+    assert_eq!(wire["perServing"]["referenceQuantity"], 125.0);
+    assert_eq!(
+        wire["perServing"]["serving"],
+        json!({"quantity":125.0,"unit":"ml","label":"half bottle"})
+    );
+    assert_eq!(wire["nutrition"]["protein"], Value::Null);
 
     let solid = &records[1];
     assert_eq!(solid.id, "rust-no-barcode");
@@ -150,33 +187,41 @@ async fn open_food_facts_normalizes_products_and_preserves_retry_after() {
     assert_eq!(solid.nutrition.reference_unit, Unit::G);
     assert_eq!(solid.per_serving, None);
     assert_eq!(
-        bond.get_food_by_barcode(&drink.id).await.unwrap().as_ref(),
+        catalog
+            .get_food_by_barcode(&drink.id)
+            .await
+            .unwrap()
+            .as_ref(),
         Some(drink)
     );
     assert_eq!(
-        bond.get_food(&drink.id).await.unwrap().as_ref(),
+        catalog.get_food(&drink.id).await.unwrap().as_ref(),
         Some(drink)
     );
-    assert!(bond.get_food("rust-missing").await.unwrap().is_none());
-    let error = bond.get_food("rust-throttled").await.unwrap_err();
-    assert_eq!(
+    assert!(catalog.get_food("rust-missing").await.unwrap().is_none());
+    let error = catalog.get_food("rust-throttled").await.unwrap_err();
+    assert!(matches!(
         error,
-        NutritionError::RateLimited {
+        NutritionClientError::Provider(NutritionError::RateLimited {
             retry_after_seconds: Some(3)
-        }
-    );
+        })
+    ));
     assert_eq!(RATE_LIMITED, "RATE_LIMITED");
     assert!(!error.to_string().contains("rust-private"));
     assert!(matches!(
-        bond.get_food("rust-retry-date").await,
-        Err(NutritionError::RateLimited {
-            retry_after_seconds: Some(4..=6)
-        })
+        catalog.get_food("rust-retry-date").await,
+        Err(NutritionClientError::Provider(
+            NutritionError::RateLimited {
+                retry_after_seconds: Some(4..=6)
+            }
+        ))
     ));
-    assert_eq!(
-        bond.get_food("rust-unavailable").await,
-        Err(NutritionError::Transport(HttpError::Rejected(503)))
-    );
+    assert!(matches!(
+        catalog.get_food("rust-unavailable").await,
+        Err(NutritionClientError::Provider(NutritionError::Transport(
+            HttpError::Rejected(503)
+        )))
+    ));
     fixture.abort();
 }
 
@@ -188,7 +233,10 @@ async fn open_food_facts_live_reads_public_barcode() {
         ..Options::default()
     })
     .unwrap();
-    let record = bond
+    let registry = Registry::default();
+    let catalog = NutritionClient::new(&registry);
+    catalog.set_provider(Arc::new(bond)).unwrap();
+    let record = catalog
         .get_food_by_barcode("3017620422003")
         .await
         .unwrap_or_else(|error| panic!("Open Food Facts lookup failed ({error})"))
