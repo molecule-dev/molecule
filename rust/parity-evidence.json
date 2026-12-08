@@ -6899,6 +6899,14 @@
         "mode": "local-live",
         "path": "rust/crates/payment-resource/tests/verification_contract.rs",
         "receipt": "rust/evidence/docker-postgres-payment-live.json"
+      },
+      {
+        "case": "Hosted Chromium verifies signup, persistence, profile changes, logout and login through Vite and Axum on both live databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
       }
     ],
     "implementation": [
@@ -8499,6 +8507,14 @@
         "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
         "mode": "local-live",
         "path": "rust/crates/grade/tests/grade_contract.rs"
+      },
+      {
+        "case": "Published-client preflight exercises grade-specific admin grants and buyer-scoped grade reads in both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
       }
     ],
     "implementation": [
@@ -8534,6 +8550,14 @@
         "case": "postgres_history_serializes_appends_and_enforces_parent_ownership",
         "mode": "local-live",
         "path": "rust/crates/version-history/tests/version_history_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies that injected history requires a parent owner resolver on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
       }
     ],
     "implementation": [
@@ -8554,6 +8578,14 @@
         "case": "postgres_trash_covers_restore_rollback_and_ownership",
         "mode": "local-live",
         "path": "rust/crates/trash/tests/trash_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies trash ownership, default restore denial and owner purge on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+        "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+        "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
       }
     ],
     "implementation": [

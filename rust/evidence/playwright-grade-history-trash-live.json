@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "cliCommit": "079846d2d49548e53ebdfb6ce93d6b0bc8bdac64",
+  "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
+  "run": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/job/147288061096",
+  "artifact": "https://github.com/molecule-dev/mlcl/actions/runs/48010825844/artifacts/16145348120",
+  "archiveSha256": "2541b6ac9def1fca9f30c437279a7485cb5f5738f86e0f5a98a8f69aac220ae8"
+}
