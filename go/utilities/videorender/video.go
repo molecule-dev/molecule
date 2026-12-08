@@ -2,6 +2,7 @@
 package videorender
 
 import (
+	"bufio"
 	"context"
 	"encoding/json"
 	"errors"
@@ -136,26 +137,62 @@ type source struct {
 	video, audio    bool
 }
 
-func (r *Renderer) snapshot(ctx context.Context, root *os.Root, temp, relative string, index int, budget *int64) (source, error) {
+func (r *Renderer) mediaName(relative string) (string, string, string, error) {
 	if filepath.IsAbs(relative) {
 		var err error
 		relative, err = filepath.Rel(r.config.MediaRoot, relative)
 		if err != nil {
-			return source{}, ErrPath
+			return "", "", "", ErrPath
 		}
 	}
 	if len(relative) > 2048 || !filepath.IsLocal(relative) {
-		return source{}, ErrPath
+		return "", "", "", ErrPath
 	}
 	for _, segment := range strings.Split(filepath.ToSlash(relative), "/") {
 		if !safeName.MatchString(segment) {
-			return source{}, ErrPath
+			return "", "", "", ErrPath
 		}
 	}
 	ext := strings.ToLower(filepath.Ext(relative))
 	container := containers[ext]
 	if container == "" {
-		return source{}, ErrPath
+		return "", "", "", ErrPath
+	}
+	return relative, ext, container, nil
+}
+
+func (r *Renderer) checkSources(timeline Timeline) error {
+	root, err := os.OpenRoot(r.config.MediaRoot)
+	if err != nil {
+		return ErrPath
+	}
+	defer root.Close()
+	seen := make(map[string]bool)
+	remaining := r.config.MaxInputBytes
+	for _, track := range timeline.Tracks {
+		for _, clip := range track.Clips {
+			name, _, _, err := r.mediaName(clip.Source)
+			if err != nil {
+				return err
+			}
+			if seen[name] {
+				continue
+			}
+			info, err := root.Stat(name)
+			if err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > remaining {
+				return ErrPath
+			}
+			remaining -= info.Size()
+			seen[name] = true
+		}
+	}
+	return nil
+}
+
+func (r *Renderer) snapshot(ctx context.Context, root *os.Root, temp, relative string, index int, budget *int64) (source, error) {
+	relative, ext, container, err := r.mediaName(relative)
+	if err != nil {
+		return source{}, err
 	}
 	input, err := root.Open(relative)
 	if err != nil {
@@ -282,6 +319,10 @@ func validSize(size Resolution) bool {
 }
 
 func (r *Renderer) Render(ctx context.Context, timeline Timeline, options Options) (string, error) {
+	return r.render(ctx, timeline, options, nil)
+}
+
+func (r *Renderer) render(ctx context.Context, timeline Timeline, options Options, progress func(float64)) (string, error) {
 	timeline, options, err := normalize(timeline, options)
 	if err != nil {
 		return "", err
@@ -312,10 +353,13 @@ func (r *Renderer) Render(ctx context.Context, timeline Timeline, options Option
 	if err != nil {
 		return "", err
 	}
+	if progress != nil {
+		args = append([]string{"-progress", "pipe:1", "-nostats"}, args...)
+	}
 	staged := filepath.Join(temp, "render."+string(options.Format))
 	args = append(args, "-fs", strconv.FormatInt(r.config.MaxOutputBytes, 10), "-f", string(options.Format), staged)
 	command := mediaCommand(ctx, r.config.FFmpeg, args...)
-	if err := command.Run(); err != nil {
+	if err := runComposition(command, timeline.Duration, progress); err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
 		}
@@ -333,4 +377,28 @@ func (r *Renderer) Render(ctx context.Context, timeline Timeline, options Option
 		return "", ErrPath
 	}
 	return final, nil
+}
+
+func runComposition(command *exec.Cmd, seconds float64, progress func(float64)) error {
+	if progress == nil {
+		return command.Run()
+	}
+	output, err := command.StdoutPipe()
+	if err != nil {
+		return err
+	}
+	if err := command.Start(); err != nil {
+		output.Close()
+		return err
+	}
+	lines := bufio.NewScanner(output)
+	for lines.Scan() {
+		if value, ok := strings.CutPrefix(lines.Text(), "out_time_us="); ok {
+			if elapsed, err := strconv.ParseFloat(value, 64); err == nil && within(elapsed, 0, seconds*1e6) {
+				progress(min(0.99, elapsed/(seconds*1e6)))
+			}
+		}
+	}
+	output.Close()
+	return errors.Join(lines.Err(), command.Wait())
 }

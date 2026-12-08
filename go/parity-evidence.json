@@ -12005,13 +12005,26 @@
     "status": "partial",
     "implementation": [
       "go/utilities/videorender/video.go",
-      "go/utilities/videorender/graph.go"
+      "go/utilities/videorender/graph.go",
+      "go/utilities/videorender/jobs.go",
+      "go/utilities/videorender/http.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/utilities/videorender/video_test.go",
         "case": "TestVideoOptionsAndScopedPaths"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/videorender/jobs_test.go",
+        "case": "TestVideoHTTPJobsAreOwnerScoped"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/videorender/video_test.go",
+        "case": "TestVideoFFmpegCompositionLive",
+        "receipt": "go/evidence/local-live-video-ffmpeg-84ec63bd69.json"
       }
     ]
   }

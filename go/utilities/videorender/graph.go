@@ -20,32 +20,18 @@ type compositor struct {
 }
 
 func (r *Renderer) arguments(ctx context.Context, root *os.Root, directory string, timeline Timeline, options Options) ([]string, error) {
+	if err := validateTracks(timeline); err != nil {
+		return nil, err
+	}
 	graph := compositor{args: []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-n", "-filter_complex_threads", "1"}, video: "background"}
 	graph.filters = append(graph.filters, fmt.Sprintf("color=c=0x%s:s=%dx%d:r=%s:d=%s[background]",
 		strings.TrimPrefix(timeline.Background, "#"), timeline.Resolution.Width, timeline.Resolution.Height, number(timeline.FPS), number(timeline.Duration)))
 	remaining := r.config.MaxInputBytes
 	files := make(map[string]source)
 	for _, track := range timeline.Tracks {
-		if track.ID == "" || track.Kind != "audio" && track.Kind != "video" || len(track.Clips) > 64 || len(track.Effects) > 16 || !validGain(track.Volume) {
-			return nil, ErrTimeline
-		}
-		for _, effect := range track.Effects {
-			if err := validateEffect(effect); err != nil {
-				return nil, err
-			}
-		}
 		clips := slices.Clone(track.Clips)
-		for _, clip := range clips {
-			if clip.ID == "" || !within(clip.Start, 0, timeline.Duration) || !within(clip.Duration, 0.01, timeline.Duration) ||
-				!within(clip.Start+clip.Duration, 0.01, timeline.Duration+1e-9) || !within(clip.SourceStart, 0, 86400) || !validGain(clip.Volume) {
-				return nil, ErrTimeline
-			}
-		}
 		slices.SortStableFunc(clips, func(a, b Clip) int { return cmp.Compare(a.Start, b.Start) })
 		for _, clip := range clips {
-			if graph.inputs >= 128 {
-				return nil, ErrTimeline
-			}
 			media, exists := files[clip.Source]
 			if !exists {
 				var err error
@@ -83,6 +69,29 @@ func (r *Renderer) arguments(ctx context.Context, root *os.Root, directory strin
 		args = append(args, "-map", "[audio]", "-c:a", codec, "-ar", "48000", "-ac", "2")
 	}
 	return args, nil
+}
+
+func validateTracks(timeline Timeline) error {
+	count := 0
+	for _, track := range timeline.Tracks {
+		count += len(track.Clips)
+		if track.ID == "" || track.Kind != "audio" && track.Kind != "video" || len(track.Clips) > 64 ||
+			len(track.Effects) > 16 || !validGain(track.Volume) || count > 128 {
+			return ErrTimeline
+		}
+		for _, effect := range track.Effects {
+			if err := validateEffect(effect); err != nil {
+				return err
+			}
+		}
+		for _, clip := range track.Clips {
+			if clip.ID == "" || clip.Source == "" || !within(clip.Start, 0, timeline.Duration) || !within(clip.Duration, 0.01, timeline.Duration) ||
+				!within(clip.Start+clip.Duration, 0.01, timeline.Duration+1e-9) || !within(clip.SourceStart, 0, 86400) || !validGain(clip.Volume) {
+				return ErrTimeline
+			}
+		}
+	}
+	return nil
 }
 
 func (c *compositor) appendClip(timeline Timeline, track Track, clip Clip, media source) {
