@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "5752b351786e246d48062193ad0a7e65d10bbec0",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47993915187/job/147232646496",
+  "completedAt": "2026-12-08T05:40:58Z",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
+          "result": "passed",
+          "path": "rust/crates/message/tests/message_contract.rs"
+        }
+      ]
+    }
+  },
+  "coverage": "Isolated Docker PostgreSQL with authenticated Axum direct-message routes and WebSocket events. The same hosted job passed the signed HTTP and queued webhook loopback contracts."
+}

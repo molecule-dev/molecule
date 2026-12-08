@@ -9738,7 +9738,8 @@
         {
           "case": "postgres_messages_scope_threads_and_emit_authenticated_realtime_events",
           "mode": "local-live",
-          "path": "rust/crates/message/tests/message_contract.rs"
+          "path": "rust/crates/message/tests/message_contract.rs",
+          "receipt": "rust/evidence/postgres-direct-messages-hosted-live.json"
         }
       ],
       "implementation": [
