@@ -2,6 +2,7 @@
 
 import os
 from datetime import UTC, datetime
+from math import ceil
 
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.bonds.weather_data import (
@@ -128,7 +129,7 @@ def _day(row: dict) -> DailyForecast:
     }
 
 
-def _entries(payload: dict, key: str, max_entries: int) -> list[dict]:
+def _entries(payload: dict, key: str, max_entries: int | float) -> list[dict]:
     block = payload.get(key)
     if block is None:
         return []
@@ -136,7 +137,8 @@ def _entries(payload: dict, key: str, max_entries: int) -> list[dict]:
         raise VendorError(
             "UPSTREAM_ERROR", "OpenWeather returned an invalid forecast block."
         )
-    return [entry for entry in block[: max(0, max_entries)] if isinstance(entry, dict)]
+    limit = max(0, ceil(min(max_entries, len(block))))
+    return [entry for entry in block[:limit] if isinstance(entry, dict)]
 
 
 class OpenWeather:
@@ -162,7 +164,7 @@ class OpenWeather:
 
     @classmethod
     def from_environment(cls) -> "OpenWeather":
-        return cls(base_url=os.getenv("OPENWEATHER_BASE_URL", _BASE_URL))
+        return cls(base_url=os.getenv("OPENWEATHER_BASE_URL") or _BASE_URL)
 
     async def _fetch(self, location: WeatherLocation, exclude: str) -> dict:
         key = self._api_key or os.getenv("OPENWEATHER_API_KEY")
@@ -200,13 +202,18 @@ class OpenWeather:
         )
 
     async def get_forecast(
-        self, location: WeatherLocation, days: int = 7
+        self, location: WeatherLocation, days: int | float | None = None
     ) -> list[DailyForecast]:
         payload = await self._fetch(location, "current,minutely,hourly")
-        return [_day(row) for row in _entries(payload, "daily", days)]
+        return [
+            _day(row) for row in _entries(payload, "daily", 7 if days is None else days)
+        ]
 
     async def get_hourly(
-        self, location: WeatherLocation, hours: int = 24
+        self, location: WeatherLocation, hours: int | float | None = None
     ) -> list[HourlyForecast]:
         payload = await self._fetch(location, "current,minutely,daily")
-        return [_reading(row) for row in _entries(payload, "hourly", hours)]
+        return [
+            _reading(row)
+            for row in _entries(payload, "hourly", 24 if hours is None else hours)
+        ]

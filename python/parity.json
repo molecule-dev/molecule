@@ -12054,11 +12054,11 @@
       "dependencies": [
         "@molecule/api-weather"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_weather.py",
-          "case": "direct TypeScript comparison of forecast HTTP parameters, current, daily and hourly metric fields and 110 WMO labels, local timestamp handling and current-to-hourly fallback",
+          "case": "Exact original TypeScript forecast requests, full timestamp values in two runtime timezones, current and forecast metric fields, zero and long forecast ranges, 110 WMO labels, and hourly fallback through an authenticated local receiver",
           "mode": "stub-server"
         },
         {
@@ -12080,11 +12080,11 @@
         "@molecule/api-secrets",
         "@molecule/api-weather"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_weather.py",
-          "case": "One Call v3 authenticated queries, WMO code mapping, wind conversions, all forecast operations, and credential-free rate limit errors",
+          "case": "Authenticated local One Call v3 receiver with exact original TypeScript forecast payloads and parameters, all 1,000 condition codes, key precedence, fractional and empty forecast ranges, hourly fallback, and credential-free rate-limit errors",
           "mode": "stub-server"
         }
       ],

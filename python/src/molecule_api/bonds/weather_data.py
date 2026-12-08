@@ -3,6 +3,7 @@
 from math import isfinite
 
 from molecule_api.bonds.json_http import VendorError
+from molecule_api.js_values import js_string
 from molecule_api.weather import WeatherLocation, WindReading
 
 _WMO_SUMMARIES = {
@@ -47,7 +48,7 @@ def coordinates(location: WeatherLocation) -> tuple[str, str]:
         raise ValueError(
             "Weather latitude and longitude must be within geographic bounds."
         )
-    return str(lat), str(lon)
+    return js_string(lat), js_string(lon)
 
 
 def weather_number(value: object, default: float | None = None) -> float:
