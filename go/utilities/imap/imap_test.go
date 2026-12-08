@@ -11,6 +11,7 @@ import (
 	"log"
 	"math/big"
 	"net"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -20,6 +21,45 @@ import (
 	"github.com/emersion/go-imap/v2/imapserver"
 	"github.com/emersion/go-imap/v2/imapserver/imapmemserver"
 )
+
+func TestIMAPPublicMessageNormalization(t *testing.T) {
+	headers := ParseHeaders([]byte("Subject: Go folded\r\n\t continuation\r\nX-Go-Trace: first\nX-Go-Trace: second\r\n\r\nX-Go-Body: hidden"))
+	if headers["subject"] != "Go folded continuation" || !reflect.DeepEqual(headers["x-go-trace"], []string{"first", "second"}) || headers["x-go-body"] != nil {
+		t.Fatal("header parser did not unfold lines, retain duplicates, or stop at the body")
+	}
+	folder := NormalizeFolder(wire.ListData{Mailbox: "go-parent/go-archive", Attrs: []wire.MailboxAttr{wire.MailboxAttrArchive, wire.MailboxAttrSubscribed}})
+	if folder.Delimiter != "/" || folder.Name != "go-archive" || folder.SpecialUse != `\Archive` || !folder.Subscribed {
+		t.Fatal("folder normalization lost a default delimiter or mailbox attributes")
+	}
+	date := time.Date(2026, 12, 7, 22, 0, 0, 0, time.FixedZone("go-imap-zone", 3600))
+	envelope := NormalizeEnvelope(&wire.Envelope{Subject: "  Go subject  ", From: []wire.Address{{Mailbox: "go-from", Host: "example.test"}}}, date)
+	if envelope.Subject != "Go subject" || len(envelope.From) != 1 || envelope.From[0].Address != "go-from@example.test" ||
+		envelope.Date.Format(time.RFC3339) != "2026-12-07T21:00:00Z" || NormalizeDate(time.Time{}).Unix() != 0 ||
+		NormalizeFlags(nil) == nil || !slices.Equal(NormalizeFlags([]wire.Flag{wire.FlagSeen}), []string{`\Seen`}) {
+		t.Fatal("envelope did not normalize optional fields, dates, or flags")
+	}
+	inline := &wire.BodyStructureSinglePart{Type: "image", Subtype: "PNG", ID: "<go-inline>", Size: 10}
+	file := &wire.BodyStructureSinglePart{Type: "text", Subtype: "plain", Params: map[string]string{"name": "go-file.txt"}, Size: 20}
+	plain := &wire.BodyStructureSinglePart{Type: "text", Subtype: "plain", Size: 30}
+	root := &wire.BodyStructureMultiPart{Children: []wire.BodyStructure{plain, &wire.BodyStructureMultiPart{Children: []wire.BodyStructure{inline, file}}}}
+	parts := FlattenBodyStructure(root)
+	if len(parts) != 3 || parts[0].Part != "1" || parts[1].Part != "2.1" || parts[2].Part != "2.2" ||
+		ClassifyTextPart(parts[0]) != "text" || IsAttachmentPart(parts[0]) || parts[1].ContentID != "go-inline" ||
+		!parts[1].Inline || !IsAttachmentPart(parts[1]) || ClassifyTextPart(parts[2]) != "" || !IsAttachmentPart(parts[2]) ||
+		!DetectHasAttachments(root) || DetectHasAttachments(inline) {
+		t.Fatal("IMAP part paths, text selection, or attachment metadata changed")
+	}
+	mime := []byte("Subject: Go test\r\nMIME-Version: 1.0\r\nContent-Type: multipart/related; boundary=go-fixture\r\n\r\n" +
+		"--go-fixture\r\nContent-Type: text/plain; name=go-notes.txt\r\nContent-Disposition: inline\r\n\r\nGo attachment\r\n" +
+		"--go-fixture\r\nContent-Type: text/plain\r\n\r\nGo message body\r\n" +
+		"--go-fixture\r\nContent-Type: image/png\r\nContent-ID: <go-pic>\r\n\r\nGo image\r\n--go-fixture--\r\n")
+	var message FullMessage
+	if err := decodeMessage(mime, &message); err != nil || message.Text == nil || *message.Text != "Go message body" ||
+		len(message.Attachments) != 2 || message.Attachments[0].Filename != "go-notes.txt" || !message.Attachments[0].Inline ||
+		message.Attachments[1].ContentID != "go-pic" || !message.Attachments[1].Inline {
+		t.Fatal("MIME parser confused a named text attachment or a CID image with message text")
+	}
+}
 
 func TestIMAPTLSProtocolContract(t *testing.T) {
 	for _, startTLS := range []bool{false, true} {

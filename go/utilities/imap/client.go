@@ -158,29 +158,34 @@ func (box *mailbox) ListFolders(ctx context.Context) ([]Folder, error) {
 			return err
 		}
 		for _, data := range folders {
-			folder := Folder{Path: data.Mailbox, Name: data.Mailbox}
-			if data.Delim != 0 {
-				folder.Delimiter = string(data.Delim)
-				if index := strings.LastIndex(data.Mailbox, folder.Delimiter); index >= 0 {
-					folder.Name = data.Mailbox[index+len(folder.Delimiter):]
-				}
-			}
-			folder.Subscribed = slices.Contains(data.Attrs, wire.MailboxAttrSubscribed)
-			for _, attr := range data.Attrs {
-				switch attr {
-				case wire.MailboxAttrAll, wire.MailboxAttrArchive, wire.MailboxAttrDrafts, wire.MailboxAttrFlagged,
-					wire.MailboxAttrJunk, wire.MailboxAttrSent, wire.MailboxAttrTrash:
-					folder.SpecialUse = string(attr)
-				}
-			}
-			if folder.SpecialUse == "" && strings.EqualFold(folder.Path, "INBOX") {
-				folder.SpecialUse = `\Inbox`
-			}
-			result = append(result, folder)
+			result = append(result, NormalizeFolder(*data))
 		}
 		return nil
 	})
 	return result, err
+}
+
+// NormalizeFolder maps IMAP mailbox attributes and the hierarchy delimiter.
+func NormalizeFolder(data wire.ListData) Folder {
+	folder := Folder{Path: data.Mailbox, Name: data.Mailbox, Delimiter: "/"}
+	if data.Delim != 0 {
+		folder.Delimiter = string(data.Delim)
+	}
+	if index := strings.LastIndex(data.Mailbox, folder.Delimiter); index >= 0 {
+		folder.Name = data.Mailbox[index+len(folder.Delimiter):]
+	}
+	folder.Subscribed = slices.Contains(data.Attrs, wire.MailboxAttrSubscribed)
+	for _, attr := range data.Attrs {
+		switch attr {
+		case wire.MailboxAttrAll, wire.MailboxAttrArchive, wire.MailboxAttrDrafts, wire.MailboxAttrFlagged,
+			wire.MailboxAttrJunk, wire.MailboxAttrSent, wire.MailboxAttrTrash:
+			folder.SpecialUse = string(attr)
+		}
+	}
+	if folder.SpecialUse == "" && strings.EqualFold(folder.Path, "INBOX") {
+		folder.SpecialUse = `\Inbox`
+	}
+	return folder
 }
 
 func (box *mailbox) SelectFolder(ctx context.Context, name string) error {

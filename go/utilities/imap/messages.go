@@ -52,13 +52,9 @@ func (box *mailbox) ListMessages(ctx context.Context, options ListOptions) ([]Me
 			if !slices.Contains(uids, message.UID) {
 				continue
 			}
-			from, to, _, subject, date := envelope(message.Envelope, message.InternalDate)
-			flags := make([]string, 0, len(message.Flags))
-			for _, flag := range message.Flags {
-				flags = append(flags, string(flag))
-			}
-			result = append(result, MessageSummary{UID: uint32(message.UID), From: from, To: to, Subject: subject,
-				Date: date, Flags: flags, HasAttachments: hasAttachment(message.BodyStructure)})
+			env := NormalizeEnvelope(message.Envelope, message.InternalDate)
+			result = append(result, MessageSummary{UID: uint32(message.UID), From: env.From, To: env.To, Subject: env.Subject,
+				Date: env.Date, Flags: NormalizeFlags(message.Flags), HasAttachments: DetectHasAttachments(message.BodyStructure)})
 		}
 		sort.Slice(result, func(i, j int) bool { return result[i].UID > result[j].UID })
 		return nil
@@ -98,20 +94,29 @@ func uidPage(ranges wire.UIDSet, offset, limit int) []wire.UID {
 	return result
 }
 
-func envelope(env *wire.Envelope, date time.Time) (from, to, cc []Address, subject string, sent time.Time) {
+// Envelope contains the portable identity fields of an IMAP message.
+type Envelope struct {
+	From    []Address `json:"from"`
+	To      []Address `json:"to"`
+	Cc      []Address `json:"cc"`
+	Subject string    `json:"subject"`
+	Date    time.Time `json:"date"`
+}
+
+// NormalizeEnvelope fills nullable driver fields and uses the internal date when absent.
+func NormalizeEnvelope(env *wire.Envelope, date time.Time) Envelope {
 	if env == nil {
 		env = &wire.Envelope{}
 	}
 	if !env.Date.IsZero() {
 		date = env.Date
 	}
-	if date.IsZero() {
-		date = time.Unix(0, 0).UTC()
-	}
-	return addresses(env.From), addresses(env.To), addresses(env.Cc), env.Subject, date
+	return Envelope{From: NormalizeAddresses(env.From), To: NormalizeAddresses(env.To), Cc: NormalizeAddresses(env.Cc),
+		Subject: NormalizeSubject(env.Subject), Date: NormalizeDate(date)}
 }
 
-func addresses(items []wire.Address) []Address {
+// NormalizeAddresses copies usable mailbox addresses without empty group markers.
+func NormalizeAddresses(items []wire.Address) []Address {
 	result := make([]Address, 0, len(items))
 	for _, entry := range items {
 		if address := entry.Addr(); address != "" {
@@ -121,22 +126,24 @@ func addresses(items []wire.Address) []Address {
 	return result
 }
 
-func hasAttachment(structure wire.BodyStructure) bool {
-	if structure == nil {
-		return false
+// NormalizeSubject trims a title while keeping an empty title as an empty string.
+func NormalizeSubject(subject string) string { return strings.TrimSpace(subject) }
+
+// NormalizeDate renders the normalized UTC timestamp and maps missing dates to the epoch.
+func NormalizeDate(date time.Time) time.Time {
+	if date.IsZero() {
+		return time.Unix(0, 0).UTC()
 	}
-	found := false
-	structure.Walk(func(_ []int, item wire.BodyStructure) bool {
-		if part, ok := item.(*wire.BodyStructureSinglePart); ok {
-			disposition := ""
-			if value := part.Disposition(); value != nil {
-				disposition = strings.ToLower(value.Value)
-			}
-			found = found || disposition == "attachment" || disposition != "inline" && part.Filename() != ""
-		}
-		return !found
-	})
-	return found
+	return date.UTC()
+}
+
+// NormalizeFlags copies the driver flags into a non-nil public list.
+func NormalizeFlags(flags []wire.Flag) []string {
+	result := make([]string, len(flags))
+	for i, flag := range flags {
+		result[i] = string(flag)
+	}
+	return result
 }
 
 func (box *mailbox) FetchMessage(ctx context.Context, uid uint32) (FullMessage, error) {
@@ -177,7 +184,9 @@ func (box *mailbox) FetchMessage(ctx context.Context, uid uint32) (FullMessage, 
 			}
 			if messageUID == wire.UID(uid) {
 				result.UID, content = uint32(messageUID), raw
-				result.From, result.To, result.Cc, result.Subject, result.Date = envelope(env, date)
+				envelope := NormalizeEnvelope(env, date)
+				result.From, result.To, result.Cc = envelope.From, envelope.To, envelope.Cc
+				result.Subject, result.Date = envelope.Subject, envelope.Date
 			}
 		}
 		if err := command.Close(); err != nil {
@@ -199,15 +208,7 @@ func decodeMessage(content []byte, result *FullMessage) error {
 	defer reader.Close()
 	result.Headers, result.Attachments = make(map[string]any), []Attachment{}
 	for fields := reader.Header.Fields(); fields.Next(); {
-		key, value := strings.ToLower(fields.Key()), fields.Value()
-		switch old := result.Headers[key].(type) {
-		case string:
-			result.Headers[key] = []string{old, value}
-		case []string:
-			result.Headers[key] = append(old, value)
-		default:
-			result.Headers[key] = value
-		}
+		appendHeader(result.Headers, strings.ToLower(fields.Key()), fields.Value())
 	}
 	for {
 		part, err := reader.NextPart()
@@ -224,29 +225,38 @@ func decodeMessage(content []byte, result *FullMessage) error {
 		var contentType, disposition, filename string
 		switch header := part.Header.(type) {
 		case *mail.InlineHeader:
-			contentType, _, _ = header.ContentType()
-			disposition, _, _ = header.ContentDisposition()
+			var typeParams, dispositionParams map[string]string
+			contentType, typeParams, _ = header.ContentType()
+			disposition, dispositionParams, _ = header.ContentDisposition()
+			filename = dispositionParams["filename"]
+			if filename == "" {
+				filename = typeParams["name"]
+			}
 		case *mail.AttachmentHeader:
 			contentType, _, _ = header.ContentType()
 			disposition, _, _ = header.ContentDisposition()
 			filename, _ = header.Filename()
 		}
-		if disposition != "attachment" && (contentType == "text/plain" || contentType == "text/html") {
+		contentType, disposition = strings.ToLower(contentType), strings.ToLower(disposition)
+		media := BodyPart{Type: contentType, Disposition: disposition, Filename: filename, ContentID: contentID(part.Header.Get("Content-ID"))}
+		if kind := ClassifyTextPart(media); kind != "" {
 			text := string(body)
-			if contentType == "text/plain" && result.Text == nil {
+			if kind == "text" && result.Text == nil {
 				result.Text = &text
 			}
-			if contentType == "text/html" && result.HTML == nil {
+			if kind == "html" && result.HTML == nil {
 				result.HTML = &text
 			}
+			continue
+		}
+		if !IsAttachmentPart(media) {
 			continue
 		}
 		if contentType == "" {
 			contentType = "application/octet-stream"
 		}
-		contentID := strings.Trim(strings.TrimSpace(part.Header.Get("Content-ID")), "<>")
-		result.Attachments = append(result.Attachments, Attachment{ContentID: contentID, Filename: filename,
-			ContentType: contentType, Content: body, Size: len(body), Inline: disposition == "inline"})
+		result.Attachments = append(result.Attachments, Attachment{ContentID: media.ContentID, Filename: filename,
+			ContentType: contentType, Content: body, Size: len(body), Inline: disposition == "inline" || (disposition == "" && media.ContentID != "")})
 	}
 }
 

@@ -8497,7 +8497,7 @@
       "source": "packages/api/utilities/imap",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -8508,12 +8508,24 @@
           "mode": "contract",
           "path": "go/utilities/imap/imap_test.go",
           "case": "TestIMAPScopedUIDPagination"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/imap/imap_test.go",
+          "case": "TestIMAPPublicMessageNormalization"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/imap"
         }
       ],
       "implementation": [
         "go/utilities/imap/types.go",
         "go/utilities/imap/client.go",
-        "go/utilities/imap/messages.go"
+        "go/utilities/imap/messages.go",
+        "go/utilities/imap/content.go",
+        "go/utilities/imap/browser_js.go"
       ]
     },
     "@molecule/api-import-export": {
