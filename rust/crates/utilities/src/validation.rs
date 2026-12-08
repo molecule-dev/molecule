@@ -109,7 +109,10 @@ pub fn get_valid_props<T: DeserializeOwned>(
         field: error
             .path()
             .iter()
-            .map(ToString::to_string)
+            .map(|segment| match segment {
+                serde_path_to_error::Segment::Seq { index } => index.to_string(),
+                _ => segment.to_string(),
+            })
             .collect::<Vec<_>>()
             .join("."),
     })
