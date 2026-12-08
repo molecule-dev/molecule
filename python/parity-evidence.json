@@ -5456,9 +5456,9 @@
     ]
   },
   "@molecule/api-uptime-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_uptime.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_uptime.py", "case": "authenticated hosted probe and monitor schedule, list, history and remove contracts, local bounds, rate limits and private diagnostics", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_uptime.py", "case": "requests and responses matched the original TypeScript bond for authenticated probe, schedule, list, history and delete on a local receiver, including published bounds, redacted diagnostics, malformed replies and rate limits", "mode": "stub-server"}]
   },
   "@molecule/api-web-search": {
     "status": "verified",

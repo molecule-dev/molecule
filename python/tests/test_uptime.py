@@ -15,7 +15,7 @@ import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.fetch_uptime import FetchUptime
 from molecule_api.bonds.molecule_service import MoleculeServiceError
-from molecule_api.bonds.molecule_uptime import MoleculeUptime
+from molecule_api.bonds.molecule_uptime import MONITOR_LIMITS, MoleculeUptime
 from molecule_api.uptime import (
     UPTIME_LIMITS,
     Uptime,
@@ -421,3 +421,112 @@ async def test_hosted_uptime_authenticated_monitor_contract():
         with pytest.raises(MoleculeServiceError, match="MOLECULE_API_KEY"):
             await MoleculeUptime(services_url=endpoint, api_key="").probe({"url": url})
         assert len(received) == 7
+
+
+async def test_hosted_uptime_wire_contract_matches_original_typescript():
+    node = shutil.which("node")
+    repository = Path(__file__).resolve().parents[2]
+    source = repository / "packages/api/bonds/uptime/molecule/src/provider.ts"
+    validation = repository / "packages/api/core/uptime/src/validate.ts"
+    if node is None or not source.is_file() or not validation.is_file():
+        pytest.skip("Node and the original TypeScript hosted uptime bond are required")
+
+    token = uuid4().hex
+    observed = []
+    url = "https://uptime.example.test"
+    responses = {
+        "probe": {
+            "status": "degraded",
+            "checkedAt": "2026-12-01T00:00:00Z",
+            "url": url,
+        },
+        "schedule": {"monitor": {"id": "first", "paused": True, "spec": {"url": url}}},
+        "monitors": {"monitors": []},
+        "history": {"monitor": {"id": "first"}, "checks": [], "summary": {"total": 0}},
+        "remove": {"id": "first", "removed": True},
+    }
+
+    async def route(method, path, headers, payload):
+        operation = path.rsplit("/", 1)[1]
+        observed.append(
+            (
+                method,
+                path,
+                headers.get("authorization") == f"bearer {token}",
+                json.loads(payload),
+            )
+        )
+        return (
+            200,
+            {"Content-Type": "application/json"},
+            json.dumps(responses[operation]).encode(),
+        )
+
+    spec = {"url": url, "expectStatus": 302, "timeoutMs": 1234, "degradedLatencyMs": 8}
+    scheduled = {
+        **spec,
+        "intervalSeconds": 86_400,
+        "paused": True,
+        "id": "first",
+        "alertPush": None,
+    }
+    async with _server(route) as base:
+        endpoint = base + "/services/"
+        process = await asyncio.create_subprocess_exec(
+            node,
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            import { registerHooks } from 'node:module';
+            const [providerSource, validatorSource] = process.argv.slice(1);
+            registerHooks({
+              resolve(specifier, context, next) {
+                if (specifier !== '@molecule/api-uptime') return next(specifier, context);
+                return { shortCircuit: true, url: validatorSource };
+              }
+            });
+            const { MONITOR_LIMITS, MoleculeUptimeProvider } = await import(providerSource);
+            const { token, endpoint, spec, scheduled } = JSON.parse(readFileSync(0, 'utf8'));
+            const provider = new MoleculeUptimeProvider({ apiKey: token, servicesUrl: endpoint });
+            const results = [
+              await provider.probe(spec), await provider.scheduleMonitor(scheduled),
+              await provider.listMonitors(), await provider.monitorHistory('first', 500),
+              await provider.removeMonitor('first'),
+            ];
+            console.log(JSON.stringify({ results, limits: MONITOR_LIMITS }));
+            """,
+            source.as_uri(),
+            validation.as_uri(),
+            env={"NO_PROXY": "127.0.0.1"},
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+        )
+        output, _ = await asyncio.wait_for(
+            process.communicate(
+                json.dumps(
+                    {
+                        "token": token,
+                        "endpoint": endpoint,
+                        "spec": spec,
+                        "scheduled": scheduled,
+                    }
+                ).encode()
+            ),
+            10,
+        )
+        assert process.returncode == 0
+        typescript_requests = list(observed)
+        observed.clear()
+        provider = MoleculeUptime(services_url=endpoint, api_key=token)
+        results = [
+            await provider.probe(spec),
+            await provider.schedule_monitor(scheduled),
+            await provider.list_monitors(),
+            await provider.monitor_history("first", 500),
+            await provider.remove_monitor("first"),
+        ]
+    assert observed == typescript_requests
+    assert len(observed) == 5 and all(request[2] for request in observed)
+    assert {"results": results, "limits": dict(MONITOR_LIMITS)} == json.loads(output)

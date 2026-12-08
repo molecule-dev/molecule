@@ -11495,11 +11495,11 @@
         "@molecule/api-secrets",
         "@molecule/api-uptime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_uptime.py",
-          "case": "authenticated hosted probe and monitor schedule, list, history and remove contracts, local bounds, rate limits and private diagnostics",
+          "case": "requests and responses matched the original TypeScript bond for authenticated probe, schedule, list, history and delete on a local receiver, including published bounds, redacted diagnostics, malformed replies and rate limits",
           "mode": "stub-server"
         }
       ],

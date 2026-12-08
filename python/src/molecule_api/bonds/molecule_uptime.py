@@ -1,6 +1,7 @@
 """Molecule hosted uptime probes and scheduled monitors."""
 
 from collections.abc import Mapping
+from types import MappingProxyType
 from typing import NotRequired, TypedDict, cast
 
 from molecule_api.bonds.molecule_service import (
@@ -22,9 +23,19 @@ _HINTS = {
     401: "Check MOLECULE_API_KEY and its broker or broker:uptime scope.",
     402: "The project's hosted uptime allowance is exhausted.",
     404: "This project has no monitor with that ID.",
+    413: "Use a URL up to 2,048 characters and a timeout up to 30,000 milliseconds.",
     429: "The project exceeded its uptime request rate limit.",
     503: "The hosted uptime service is temporarily unavailable.",
 }
+
+
+MONITOR_LIMITS = MappingProxyType(
+    {
+        "minIntervalSeconds": 60,
+        "maxIntervalSeconds": 86_400,
+        "maxHistoryLimit": 500,
+    }
+)
 
 
 class ScheduleMonitorInput(UptimeProbeSpec):
@@ -132,7 +143,10 @@ class MoleculeUptime:
 
     async def schedule_monitor(self, spec: ScheduleMonitorInput) -> UptimeMonitorView:
         interval = _bounded_integer(
-            spec.get("intervalSeconds"), 60, 86_400, "intervalSeconds"
+            spec.get("intervalSeconds"),
+            MONITOR_LIMITS["minIntervalSeconds"],
+            MONITOR_LIMITS["maxIntervalSeconds"],
+            "intervalSeconds",
         )
         payload = _probe_spec(spec)
         payload["intervalSeconds"] = interval
@@ -163,7 +177,7 @@ class MoleculeUptime:
     ) -> MonitorHistory:
         if not isinstance(monitor_id, str) or not monitor_id:
             raise MoleculeServiceError('"monitorId" is required.', 400, _INVALID_INPUT)
-        limit = _bounded_integer(limit, 1, 500, "limit")
+        limit = _bounded_integer(limit, 1, MONITOR_LIMITS["maxHistoryLimit"], "limit")
         return cast(
             MonitorHistory,
             await self._service.post(
