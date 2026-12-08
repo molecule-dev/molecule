@@ -622,6 +622,13 @@ jobs:
           chmod 700 "$RUNNER_TEMP/rust-mailpit-sendmail"
           export MOLECULE_TEST_SENDMAIL_PATH="$RUNNER_TEMP/rust-mailpit-sendmail"
           cargo +stable test -p molecule-api-email --locked --test sendmail_contract sendmail_submits_real_mime_to_isolated_mailpit -- --ignored --exact
+      - name: Run live Docker model hosting contract
+        working-directory: rust
+        run: >-
+          cargo +stable test -p molecule-api-model-hosting-docker --locked
+          --test docker_hosting_contract
+          docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container
+          -- --exact --ignored
       - name: Run live RabbitMQ contract
         working-directory: rust
         env:

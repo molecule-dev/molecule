@@ -4926,6 +4926,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-model-hosting-docker"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-model-hosting-runpod"
 version = "0.1.0"
 dependencies = [

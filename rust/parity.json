@@ -7636,7 +7636,23 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "docker_model_hosting_parses_registry_ports_tags_and_digests",
+          "mode": "contract",
+          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs"
+        },
+        {
+          "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
+          "mode": "local-live",
+          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/model-hosting-docker/src/lib.rs",
+        "rust/crates/model-hosting-docker/src/engine.rs"
+      ]
     },
     "@molecule/api-model-hosting-koyeb": {
       "group": "bonds",
