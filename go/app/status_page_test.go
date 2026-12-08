@@ -90,13 +90,24 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 		return result.Props
 	}
 	request := `{"name":"Go API","url":"https://example.com/go-api"}`
+	validation := func(method, route, data, message string) {
+		t.Helper()
+		response := f.call(400, method, route, admin, data)
+		var body struct{ Error, ErrorKey string }
+		if err := json.Unmarshal(response.Body.Bytes(), &body); err != nil || body.ErrorKey != "status.error.validationFailed" ||
+			body.Error != "Validation failed: "+message {
+			t.Fatal("status page did not return the translated field validation contract")
+		}
+	}
 	f.call(401, "POST", catalog, "", request)
 	f.call(403, "POST", catalog, outsider, request)
 	f.call(404, "GET", catalog+"/go-invalid", "", "")
-	if invalid := f.call(400, "POST", catalog, admin, `{"name":"Go invalid","url":"file:///tmp/go-invalid"}`); strings.Contains(invalid.Body.String(), "{{errors}}") ||
-		!strings.Contains(invalid.Body.String(), "status.error.validationFailed") {
-		t.Fatal("validation message did not render interpolated locale text")
-	}
+	validation("POST", catalog, `{"name":"Go invalid","url":"file:///tmp/go-invalid"}`, "url: Invalid URL")
+	validation("POST", catalog, `false`, ": Invalid input: expected object, received boolean")
+	validation("POST", catalog, `{"name":2,"url":"invalid","method":"PUT","expectedStatus":204.1,"timeoutMs":"133","intervalMs":null,"groupName":false,"enabled":1}`,
+		`name: Invalid input: expected string, received number, url: Invalid URL, method: Invalid option: expected one of "GET"|"HEAD"|"POST", expectedStatus: Invalid input: expected int, received number, timeoutMs: Invalid input: expected number, received string, intervalMs: Invalid input: expected number, received null, groupName: Invalid input: expected string, received boolean, enabled: Invalid input: expected boolean, received number`)
+	validation("POST", incidents, `{"serviceId":"invalid","title":null,"description":false,"severity":"other","startedAt":"go-bad"}`,
+		`serviceId: Invalid UUID, title: Invalid input: expected string, received null, description: Invalid input: expected string, received boolean, severity: Invalid option: expected one of "minor"|"major"|"critical", status: Invalid option: expected one of "investigating"|"identified"|"monitoring"|"resolved", startedAt: Invalid ISO datetime`)
 	api := service(f.call(201, "POST", catalog, admin, request).Body.Bytes())
 	if api.Method != "GET" || api.ExpectedStatus != 200 || api.TimeoutMS != 10_000 || api.IntervalMS != 60_000 || !api.Enabled ||
 		api.GroupName != nil {
@@ -107,7 +118,7 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("unobserved or disabled service rendered an incorrect system status")
 	}
 	apiPath := catalog + "/" + api.ID
-	updated := service(f.call(200, "PATCH", apiPath, admin, `{"method":"HEAD","groupName":"Go group","expectedStatus":204}`).Body.Bytes())
+	updated := service(f.call(200, "PATCH", apiPath, admin, `{"method":"HEAD","groupName":"Go group","expectedStatus":204.0}`).Body.Bytes())
 	if updated.Method != "HEAD" || updated.ExpectedStatus != 204 || updated.GroupName == nil || *updated.GroupName != "Go group" {
 		t.Fatal("service patch did not persist the editable props")
 	}

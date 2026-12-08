@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -110,7 +109,7 @@ func (h handlers) listStatusWindows(w http.ResponseWriter, r *http.Request) {
 
 func (h handlers) createStatusService(w http.ResponseWriter, r *http.Request, editor *statuspage.Editor) {
 	var input statuspage.ServiceInput
-	if !statusInput(w, r, &input) {
+	if !statusInput(w, r, &input, statusServiceFields, true) {
 		return
 	}
 	result, err := editor.CreateService(r.Context(), input)
@@ -120,7 +119,7 @@ func (h handlers) createStatusService(w http.ResponseWriter, r *http.Request, ed
 
 func (h handlers) updateStatusService(w http.ResponseWriter, r *http.Request, editor *statuspage.Editor) {
 	var input statuspage.ServiceInput
-	if !statusInput(w, r, &input) {
+	if !statusInput(w, r, &input, statusServiceFields, false) {
 		return
 	}
 	result, err := editor.UpdateService(r.Context(), chi.URLParam(r, "id"), input)
@@ -137,7 +136,7 @@ func (h handlers) deleteStatusService(w http.ResponseWriter, r *http.Request, ed
 
 func (h handlers) createStatusIncident(w http.ResponseWriter, r *http.Request, editor *statuspage.Editor) {
 	var input statuspage.IncidentInput
-	if !statusInput(w, r, &input) {
+	if !statusInput(w, r, &input, statusNewIncidentFields, true) {
 		return
 	}
 	result, err := editor.CreateIncident(r.Context(), input)
@@ -147,7 +146,7 @@ func (h handlers) createStatusIncident(w http.ResponseWriter, r *http.Request, e
 
 func (h handlers) updateStatusIncident(w http.ResponseWriter, r *http.Request, editor *statuspage.Editor) {
 	var input statuspage.IncidentInput
-	if !statusInput(w, r, &input) {
+	if !statusInput(w, r, &input, statusEditIncidentFields, false) {
 		return
 	}
 	result, err := editor.UpdateIncident(r.Context(), chi.URLParam(r, "id"), input)
@@ -165,18 +164,6 @@ func (h handlers) statusEvent(err error, name string, properties analytics.Prope
 	}
 }
 
-func statusInput(w http.ResponseWriter, r *http.Request, output any) bool {
-	var body json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &body) {
-		return false
-	}
-	if err := json.Unmarshal(body, output); err != nil {
-		statusResponse(w, 400, nil, statuspage.ErrInvalid, "", "")
-		return false
-	}
-	return true
-}
-
 func statusResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {
 	switch {
 	case errors.Is(err, statuspage.ErrForbidden):
@@ -186,9 +173,7 @@ func statusResponse(w http.ResponseWriter, status int, result any, err error, co
 	case errors.Is(err, statuspage.ErrIncidentMissing):
 		httpmiddleware.WriteError(w, 404, "status.error.incidentNotFound", "Incident not found.")
 	case errors.Is(err, statuspage.ErrInvalid):
-		const key = "status.error.validationFailed"
-		message := httpmiddleware.ErrorMessage(w, key, "Validation failed.", map[string]any{"errors": "invalid status page fields"})
-		httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{Error: message, ErrorKey: key})
+		writeStatusValidation(w, "invalid status page fields")
 	case err != nil:
 		httpmiddleware.WriteError(w, 500, "status.error."+code, message)
 	default:
