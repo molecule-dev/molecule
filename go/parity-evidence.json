@@ -1052,10 +1052,11 @@
     ]
   },
   "@molecule/api-ai-speech": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/aispeech/speech.go",
-      "go/core/aispeech/provider.go"
+      "go/core/aispeech/provider.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -1084,6 +1085,22 @@
         "path": "go/bonds/aispeech/conformance/speech_test.go",
         "case": "TestElevenLabsSpeechLive",
         "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_bonds_test.go",
+        "case": "TestAppSpeechAndVideoBonds",
+        "receipt": "go/evidence/local-live-core-media-45c72b4a80.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aispeech/provider_test.go",
+        "case": "TestSpeechStreamingEventWire"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/nemospeech/nemo_test.go",
+        "case": "TestNeMoStreamingWaitsForSessionAndFinal"
       }
     ]
   },
@@ -1592,15 +1609,22 @@
     ]
   },
   "@molecule/api-ai-video-generation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/core/aivideo/video.go"
+      "go/core/aivideo/video.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/aivideo/minimax/minimax_test.go",
         "case": "TestMiniMaxVideoSubmitAndStatusLifecycle"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_bonds_test.go",
+        "case": "TestAppSpeechAndVideoBonds",
+        "receipt": "go/evidence/local-live-core-media-45c72b4a80.json"
       }
     ]
   },
