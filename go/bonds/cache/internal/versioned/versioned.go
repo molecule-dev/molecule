@@ -132,6 +132,9 @@ func (p *Provider) Set(ctx context.Context, key string, data []byte, options cac
 	if key == "" || options.TTL < 0 || len(options.Tags) > 64 {
 		return errors.New("cache: invalid key, TTL or tag count")
 	}
+	if options.NoExpiration {
+		return errors.New("cache: entries in a versioned namespace require an expiration")
+	}
 	prefix, err := p.prefix(ctx)
 	if err != nil {
 		return err

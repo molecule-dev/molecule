@@ -18,11 +18,14 @@ var (
 	ErrFactory  = errors.New("cache: a value factory is required")
 )
 
-// Options configures an entry lifetime and its invalidation tags. A zero TTL
-// uses the bond's default. A negative TTL is invalid.
+// Options configures an entry lifetime and invalidation tags. A zero TTL uses
+// the bond's default, or requests no expiry when NoExpiration is set. Providers
+// that require a finite lifetime reject NoExpiration. Negative TTLs and
+// combining NoExpiration with a positive TTL are invalid.
 type Options struct {
-	TTL  time.Duration
-	Tags []string
+	TTL          time.Duration
+	NoExpiration bool
+	Tags         []string
 }
 
 // Entry is a cache key and its serialized value.

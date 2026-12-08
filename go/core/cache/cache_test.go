@@ -25,7 +25,7 @@ func TestCacheAccessorsAndOptionalNativeLoader(t *testing.T) {
 		}
 		t.Run(name, func(t *testing.T) {
 			now := time.Unix(1234, 0)
-			backend, err := memory.New(memory.Config{Clock: func() time.Time { return now }})
+			backend, err := memory.New(memory.Config{CleanupInterval: -1, Clock: func() time.Time { return now }})
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -70,8 +70,11 @@ func TestCacheAccessorsAndOptionalNativeLoader(t *testing.T) {
 				t.Fatalf("cache did not distinguish JSON null from an absent entry: %v", err)
 			}
 			now = now.Add(2 * time.Minute)
+			if found, err := cache.Has(t.Context(), &registry, "go-null"); err != nil || found {
+				t.Fatalf("expired entry was reported as a cache hit: %v", err)
+			}
 			if removed, err := cache.Delete(t.Context(), &registry, "go-null"); err != nil || removed {
-				t.Fatalf("expired entry was reported as a successful cache delete: %v", err)
+				t.Fatalf("deleting an entry already removed by expiry reported a hit: %v", err)
 			}
 		})
 	}

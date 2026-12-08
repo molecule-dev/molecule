@@ -71,6 +71,12 @@ func (o *Operations) DeleteMany(ctx context.Context, keys []string) (int, error)
 
 // GetOrSet loads a value only once per key and provider instance.
 func (o *Operations) GetOrSet(ctx context.Context, key string, load func(context.Context) ([]byte, error), options cache.Options) ([]byte, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if load == nil {
+		return nil, cache.ErrFactory
+	}
 	result := o.loads.DoChan(key, func() (any, error) {
 		value, found, err := o.Store.Get(ctx, key)
 		if err != nil || found {

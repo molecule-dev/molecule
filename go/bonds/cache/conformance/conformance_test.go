@@ -37,7 +37,7 @@ func TestMemoryCache(t *testing.T) {
 	}
 	set("first")
 	set("second")
-	if ok, err := provider.Has(ctx, "first"); err != nil || !ok {
+	if _, ok, err := provider.Get(ctx, "first"); err != nil || !ok {
 		t.Fatal("expected cache hit")
 	}
 	set("third")
@@ -106,6 +106,12 @@ func exercise(t *testing.T, open openCache, shared bool) {
 		}
 	}
 	write(neighbor, "go-user", "neighbor", cache.Options{})
+	if shared {
+		if err := p.Set(ctx, "go-persistent", []byte("data"), cache.Options{NoExpiration: true}); err == nil {
+			t.Fatal("versioned storage accepted an entry it cannot reclaim")
+		}
+		read(peer, "go-persistent", "", false)
+	}
 	write(p, "go-user", "original", cache.Options{Tags: []string{"account"}})
 	write(p, "go-shared", "other", cache.Options{Tags: []string{"account"}})
 	read(peer, "go-user", "original", true)
