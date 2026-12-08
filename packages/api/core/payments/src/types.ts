@@ -230,6 +230,8 @@ export interface WebhookEvent {
  * Parsed server-to-server notification from a payment provider.
  */
 export interface ParsedNotification {
+  /** Provider customer or receipt identity used to associate successive orders. */
+  customerId?: string
   transactionId?: string
   productId?: string
   type: string

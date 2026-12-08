@@ -51,8 +51,10 @@ if (!verifyPurchase || !parseNotification) {
 /** Helper to build a fake Google SubscriptionPurchaseV2. */
 function makeSubscription(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
+    subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
     lineItems: [
       {
+        productId: 'premium_monthly',
         latestSuccessfulOrderId: 'GPA.1234-5678',
         expiryTime: new Date(Date.now() + 86_400_000).toISOString(), // +1 day
         autoRenewingPlan: { autoRenewEnabled: true },
@@ -95,7 +97,10 @@ describe('paymentProvider', () => {
       expect(result!.productId).toBe('premium_monthly')
       expect(result!.transactionId).toBe('GPA.1234-5678')
       expect(result!.autoRenews).toBe(true)
-      expect(result!.data).toBe(sub)
+      expect(result!.data).toEqual({
+        customerId: expect.stringMatching(/^[a-f0-9]{64}$/),
+        subscriptionState: 'SUBSCRIPTION_STATE_ACTIVE',
+      })
       expect(result!.expiresAt).toBeDefined()
     })
 
@@ -163,6 +168,8 @@ describe('paymentProvider', () => {
       const sub = makeSubscription({
         lineItems: [
           {
+            productId: 'premium_monthly',
+            latestSuccessfulOrderId: 'GPA.old-order',
             expiryTime: new Date(Date.now() - 86_400_000).toISOString(), // -1 day (expired)
             autoRenewingPlan: { autoRenewEnabled: false },
           },
@@ -173,10 +180,7 @@ describe('paymentProvider', () => {
       const result = await verifyPurchase('old-token', 'premium_monthly')
 
       expect(result).toBeNull()
-      expect(mockLogger.warn).toHaveBeenCalledWith(
-        expect.stringContaining('rejecting expired subscription'),
-        expect.objectContaining({ productId: 'premium_monthly' }),
-      )
+      expect(mockAcknowledgeSubscription).not.toHaveBeenCalled()
     })
 
     it('returns verified for non-expired subscription (expiryTime in the future)', async () => {
@@ -184,6 +188,8 @@ describe('paymentProvider', () => {
       const sub = makeSubscription({
         lineItems: [
           {
+            productId: 'premium_monthly',
+            latestSuccessfulOrderId: 'GPA.current-order',
             expiryTime: futureDate,
             autoRenewingPlan: { autoRenewEnabled: true },
           },
@@ -198,45 +204,22 @@ describe('paymentProvider', () => {
       expect(result!.expiresAt).toBe(futureDate)
     })
 
-    it('returns verified when expiryTime is missing (no lineItems)', async () => {
-      const sub = makeSubscription({ lineItems: undefined })
-      mockVerifySubscription.mockResolvedValue(sub)
-      mockAcknowledgeSubscription.mockResolvedValue(undefined)
+    it.each([
+      undefined,
+      [],
+      [{ productId: 'premium_monthly', latestSuccessfulOrderId: 'GPA.order' }],
+      [
+        {
+          productId: 'premium_monthly',
+          latestSuccessfulOrderId: 'GPA.order',
+          expiryTime: 'invalid',
+        },
+      ],
+    ])('rejects purchases without a verified product expiration (%j)', async (lineItems) => {
+      mockVerifySubscription.mockResolvedValue(makeSubscription({ lineItems }))
 
-      const result = await verifyPurchase('token-abc', 'premium_monthly')
-
-      expect(result).not.toBeNull()
-      expect(result!.expiresAt).toBeUndefined()
-    })
-
-    it('returns verified when expiryTime is invalid (NaN) — Number.isFinite guard', async () => {
-      const sub = makeSubscription({
-        lineItems: [
-          {
-            expiryTime: 'not-a-date',
-            autoRenewingPlan: { autoRenewEnabled: false },
-          },
-        ],
-      })
-      mockVerifySubscription.mockResolvedValue(sub)
-      mockAcknowledgeSubscription.mockResolvedValue(undefined)
-
-      const result = await verifyPurchase('token-abc', 'premium_monthly')
-
-      // NaN fails Number.isFinite check, so the expiry guard is skipped
-      expect(result).not.toBeNull()
-    })
-
-    it('returns verified when lineItems is an empty array', async () => {
-      const sub = makeSubscription({ lineItems: [] })
-      mockVerifySubscription.mockResolvedValue(sub)
-      mockAcknowledgeSubscription.mockResolvedValue(undefined)
-
-      const result = await verifyPurchase('token-abc', 'premium_monthly')
-
-      expect(result).not.toBeNull()
-      expect(result!.expiresAt).toBeUndefined()
-      expect(result!.autoRenews).toBeUndefined()
+      await expect(verifyPurchase('token-abc', 'premium_monthly')).resolves.toBeNull()
+      expect(mockAcknowledgeSubscription).not.toHaveBeenCalled()
     })
 
     it('acknowledge failure is non-fatal (still returns verified)', async () => {
@@ -248,7 +231,6 @@ describe('paymentProvider', () => {
       expect(result).not.toBeNull()
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringContaining('failed to acknowledge'),
-        expect.any(Error),
       )
     })
 
@@ -256,9 +238,9 @@ describe('paymentProvider', () => {
       mockVerifySubscription.mockResolvedValue(makeSubscription())
       mockAcknowledgeSubscription.mockResolvedValue(undefined)
 
-      await verifyPurchase('my-token', 'premium_yearly')
+      await verifyPurchase('my-token', 'premium_monthly')
 
-      expect(mockAcknowledgeSubscription).toHaveBeenCalledWith('premium_yearly', 'my-token')
+      expect(mockAcknowledgeSubscription).toHaveBeenCalledWith('premium_monthly', 'my-token')
     })
 
     it('passes productId and receipt to verifySubscription in correct order', async () => {
@@ -270,12 +252,12 @@ describe('paymentProvider', () => {
       expect(mockVerifySubscription).toHaveBeenCalledWith('sub-id', 'the-token')
     })
 
-    it('returns transactionId as undefined when the line item has no latestSuccessfulOrderId', async () => {
-      // The deprecated subscription-level `latestOrderId` is not read: the order id is the line
-      // item's own `latestSuccessfulOrderId`.
+    it('falls back to a verified legacy order ID for a matching line item', async () => {
       const sub = makeSubscription({
         latestOrderId: 'GPA.legacy-field',
-        lineItems: [{ expiryTime: new Date(Date.now() + 86_400_000).toISOString() }],
+        lineItems: [
+          { productId: 'product', expiryTime: new Date(Date.now() + 86_400_000).toISOString() },
+        ],
       })
       mockVerifySubscription.mockResolvedValue(sub)
       mockAcknowledgeSubscription.mockResolvedValue(undefined)
@@ -283,12 +265,18 @@ describe('paymentProvider', () => {
       const result = await verifyPurchase('token', 'product')
 
       expect(result).not.toBeNull()
-      expect(result!.transactionId).toBeUndefined()
+      expect(result!.transactionId).toBe('GPA.legacy-field')
     })
 
-    it('returns autoRenews as undefined when autoRenewingPlan is absent', async () => {
+    it('returns autoRenews as false when autoRenewingPlan is absent', async () => {
       const sub = makeSubscription({
-        lineItems: [{ expiryTime: new Date(Date.now() + 86_400_000).toISOString() }],
+        lineItems: [
+          {
+            productId: 'product',
+            latestSuccessfulOrderId: 'GPA.order',
+            expiryTime: new Date(Date.now() + 86_400_000).toISOString(),
+          },
+        ],
       })
       mockVerifySubscription.mockResolvedValue(sub)
       mockAcknowledgeSubscription.mockResolvedValue(undefined)
@@ -296,7 +284,7 @@ describe('paymentProvider', () => {
       const result = await verifyPurchase('token', 'product')
 
       expect(result).not.toBeNull()
-      expect(result!.autoRenews).toBeUndefined()
+      expect(result!.autoRenews).toBe(false)
     })
   })
 
@@ -370,16 +358,13 @@ describe('paymentProvider', () => {
       const result = await parseNotification(body)
 
       expect(result).toBeNull()
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        expect.stringContaining('verify error'),
-        expect.any(Error),
-      )
+      expect(mockLogger.error).toHaveBeenCalledWith(expect.stringContaining('verify error'))
     })
 
     it('verifies the token and derives productId/expiry/order id from the VERIFIED subscription', async () => {
-      // The verified subscription's product wins, not the body-supplied subscriptionId.
-      const sub = {
+      const sub = makeSubscription({
         lineItems: [
+          { productId: 'unrelated', latestSuccessfulOrderId: 'GPA.unrelated' },
           {
             latestSuccessfulOrderId: 'GPA.1234-5678',
             productId: 'premium_monthly',
@@ -387,20 +372,20 @@ describe('paymentProvider', () => {
             autoRenewingPlan: { autoRenewEnabled: true },
           },
         ],
-      }
+      })
       mockVerifySubscription.mockResolvedValue(sub)
 
       const body = makePubSubBody({
         subscriptionNotification: {
           notificationType: 2,
-          subscriptionId: 'sub-product-id',
+          subscriptionId: 'premium_monthly',
           purchaseToken: 'pt-abc',
         },
       })
 
       const result = await parseNotification(body)
 
-      expect(mockVerifySubscription).toHaveBeenCalledWith('sub-product-id', 'pt-abc')
+      expect(mockVerifySubscription).toHaveBeenCalledWith('premium_monthly', 'pt-abc')
       expect(result).not.toBeNull()
       expect(result!.type).toBe('renewed')
       expect(result!.productId).toBe('premium_monthly')
@@ -409,19 +394,19 @@ describe('paymentProvider', () => {
       expect(result!.autoRenews).toBe(true)
     })
 
-    it('maps notificationType on a verified notification (3 → canceled)', async () => {
+    it('keeps access through paid-through cancellation (3 → unsubscribed)', async () => {
       mockVerifySubscription.mockResolvedValue(makeSubscription())
       const body = makePubSubBody({
         subscriptionNotification: {
           notificationType: 3,
-          subscriptionId: 's',
+          subscriptionId: 'premium_monthly',
           purchaseToken: 'pt',
         },
       })
 
       const result = await parseNotification(body)
 
-      expect(result!.type).toBe('canceled')
+      expect(result!.type).toBe('unsubscribed')
     })
 
     it('returns null on JSON parse error', async () => {
@@ -438,7 +423,7 @@ describe('paymentProvider', () => {
     })
 
     it('returns null when NONE of subscriptionNotification/oneTimeProductNotification/voidedPurchaseNotification/testNotification is present', async () => {
-      const body = makePubSubBody({ packageName: 'com.example.app' })
+      const body = makePubSubBody({})
 
       const result = await parseNotification(body)
 
@@ -455,7 +440,7 @@ describe('paymentProvider', () => {
           data: {
             subscriptionNotification: {
               notificationType: 5,
-              subscriptionId: 'sub-hold',
+              subscriptionId: 'premium_monthly',
               purchaseToken: 'pt-hold',
             },
           },
@@ -466,7 +451,7 @@ describe('paymentProvider', () => {
 
       expect(result).not.toBeNull()
       expect(result!.type).toBe('on_hold')
-      expect(mockVerifySubscription).toHaveBeenCalledWith('sub-hold', 'pt-hold')
+      expect(mockVerifySubscription).toHaveBeenCalledWith('premium_monthly', 'pt-hold')
     })
 
     // ---------------------------------------------------------------

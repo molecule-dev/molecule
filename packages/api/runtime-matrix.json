@@ -5854,6 +5854,9 @@
         "deno": "needs-validation"
       },
       "evidence": {
+        "nodeImports": [
+          "crypto"
+        ],
         "globals": [
           "Buffer",
           "process"

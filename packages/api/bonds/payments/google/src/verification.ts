@@ -50,7 +50,7 @@ export const verifySubscription = async (
 
     return response.data
   } catch (error) {
-    logger.error(`Error verifying Google Play subscription:`, error)
+    logger.error('Error verifying Google Play subscription.')
     throw error
   }
 }
@@ -76,7 +76,7 @@ export const verifyProduct = async (
 
     return response.data
   } catch (error) {
-    logger.error(`Error verifying Google Play product purchase:`, error)
+    logger.error('Error verifying Google Play product purchase.')
     throw error
   }
 }
@@ -99,7 +99,7 @@ export const acknowledgeSubscription = async (
       token: purchaseToken,
     })
   } catch (error) {
-    logger.error(`Error acknowledging Google Play subscription:`, error)
+    logger.error('Error acknowledging Google Play subscription.')
     throw error
   }
 }
@@ -122,7 +122,7 @@ export const acknowledgeProduct = async (
       token: purchaseToken,
     })
   } catch (error) {
-    logger.error(`Error acknowledging Google Play product purchase:`, error)
+    logger.error('Error acknowledging Google Play product purchase.')
     throw error
   }
 }
@@ -146,7 +146,7 @@ export const isSubscriptionActive = (
 
 /**
  * Normalizes a Google Play `SubscriptionPurchaseV2` to the provider-agnostic `NormalizedSubscription` interface.
- * Maps Google's `subscriptionState` enum to standard status values and extracts period/renewal info from `lineItems[0]`.
+ * Maps Google's `subscriptionState` enum to standard status values and extracts period and renewal information for the requested product.
  * @param subscription - The raw Google Play subscription purchase object.
  * @param productId - The product ID to include in the normalized result (not present in the subscription data itself).
  * @returns A `NormalizedSubscription` with provider set to `'google'` and dates converted to millisecond timestamps.
@@ -165,7 +165,7 @@ export const normalizeSubscription = (
     SUBSCRIPTION_STATE_EXPIRED: 'expired',
   }
 
-  const lineItem = subscription.lineItems?.[0]
+  const lineItem = subscription.lineItems?.find((item) => item.productId === productId)
   const expiryTime = lineItem?.expiryTime ? new Date(lineItem.expiryTime).getTime() : undefined
 
   return {

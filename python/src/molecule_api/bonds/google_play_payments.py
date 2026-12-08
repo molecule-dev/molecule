@@ -16,7 +16,12 @@ import jwt
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.private_endpoint import PrivateEndpoint
 from molecule_api.http import ApiError
-from molecule_api.payments import ParsedNotification, VerifiedSubscription
+from molecule_api.payments import (
+    NormalizedSubscription,
+    ParsedNotification,
+    SubscriptionStatus,
+    VerifiedSubscription,
+)
 from molecule_api.secrets import SecretDefinition, Secrets
 
 _SCOPE = "https://www.googleapis.com/auth/androidpublisher"
@@ -27,6 +32,15 @@ _ENTITLED_STATES = {
     "SUBSCRIPTION_STATE_ACTIVE",
     "SUBSCRIPTION_STATE_IN_GRACE_PERIOD",
     "SUBSCRIPTION_STATE_CANCELED",
+}
+_SUBSCRIPTION_STATUSES: dict[str, SubscriptionStatus] = {
+    "SUBSCRIPTION_STATE_PENDING": "pending",
+    "SUBSCRIPTION_STATE_ACTIVE": "active",
+    "SUBSCRIPTION_STATE_PAUSED": "paused",
+    "SUBSCRIPTION_STATE_IN_GRACE_PERIOD": "active",
+    "SUBSCRIPTION_STATE_ON_HOLD": "past_due",
+    "SUBSCRIPTION_STATE_CANCELED": "canceled",
+    "SUBSCRIPTION_STATE_EXPIRED": "expired",
 }
 _SUBSCRIPTION_NOTIFICATIONS = {
     1: "renewed",
@@ -99,14 +113,47 @@ def _line_item(
     return {}
 
 
-def _expiry(item: Mapping[str, object]) -> datetime | None:
-    if not (value := _text(item.get("expiryTime"))):
+def _date(raw: object) -> datetime | None:
+    if not (value := _text(raw)):
         return None
     try:
         date = datetime.fromisoformat(value)
         return date.astimezone(UTC) if date.tzinfo else None
     except ValueError:
         return None
+
+
+def is_subscription_active(subscription: Mapping[str, object] | None) -> bool:
+    """Return whether Publisher reports an active or grace-period subscription."""
+    state = _text(_object(subscription).get("subscriptionState")) or ""
+    return _SUBSCRIPTION_STATUSES.get(state) == "active"
+
+
+def normalize_subscription(
+    subscription: Mapping[str, object], product_id: str
+) -> NormalizedSubscription:
+    """Normalize Publisher dates, order ID, and renewal state for one product."""
+    item = _line_item(subscription, product_id)
+    cancellation = _object(subscription.get("canceledStateContext"))
+    initiated = _object(cancellation.get("userInitiatedCancellation"))
+    state = _text(subscription.get("subscriptionState")) or ""
+    result: NormalizedSubscription = {
+        "provider": "google",
+        "subscriptionId": _text(item.get("latestSuccessfulOrderId")) or "",
+        "productId": product_id,
+        "status": _SUBSCRIPTION_STATUSES.get(state, "unknown"),
+        "isActive": is_subscription_active(subscription),
+        "willRenew": _object(item.get("autoRenewingPlan")).get("autoRenewEnabled")
+        is True,
+        "rawData": subscription,
+    }
+    if start := _date(subscription.get("startTime")):
+        result["currentPeriodStart"] = int(start.timestamp() * 1000)
+    if expiry := _date(item.get("expiryTime")):
+        result["currentPeriodEnd"] = int(expiry.timestamp() * 1000)
+    if canceled := _date(initiated.get("cancelTime")):
+        result["canceledAt"] = int(canceled.timestamp() * 1000)
+    return result
 
 
 def _iso(value: datetime) -> str:
@@ -263,8 +310,12 @@ class GooglePlayPayments:
         except (httpx.HTTPError, TimeoutError, ValueError, RecursionError):
             raise GooglePlayError("Android Publisher request failed.") from None
 
-    async def verify_subscription(self, purchase_token: str) -> Mapping[str, object]:
-        return await self._request(f"subscriptionsv2/tokens/{_path(purchase_token)}")
+    async def verify_subscription(
+        self, product_id: str | None = None, purchase_token: str | None = None
+    ) -> Mapping[str, object]:
+        """Fetch a purchase using its token, with an optional leading product ID."""
+        token = purchase_token if purchase_token is not None else product_id or ""
+        return await self._request(f"subscriptionsv2/tokens/{_path(token)}")
 
     async def verify_product(
         self, product_id: str, purchase_token: str
@@ -291,9 +342,9 @@ class GooglePlayPayments:
         self, receipt: str, product_id: str
     ) -> VerifiedSubscription | None:
         try:
-            subscription = await self.verify_subscription(receipt)
+            subscription = await self.verify_subscription(product_id, receipt)
             item = _line_item(subscription, product_id)
-            expiry = _expiry(item)
+            expiry = _date(item.get("expiryTime"))
             state = _text(subscription.get("subscriptionState"))
             order_id = _text(item.get("latestSuccessfulOrderId")) or _text(
                 subscription.get("latestOrderId")
@@ -402,7 +453,7 @@ class GooglePlayPayments:
             or event_type not in _SUBSCRIPTION_NOTIFICATIONS
         ):
             return None
-        subscription = await self.verify_subscription(token)
+        subscription = await self.verify_subscription(product, token)
         item = _line_item(subscription, product)
         order_id = _text(item.get("latestSuccessfulOrderId")) or _text(
             subscription.get("latestOrderId")
@@ -411,7 +462,7 @@ class GooglePlayPayments:
             return None
         action = _SUBSCRIPTION_NOTIFICATIONS[event_type]
         state = _text(subscription.get("subscriptionState"))
-        expiry = _expiry(item)
+        expiry = _date(item.get("expiryTime"))
         entitled = (
             state in _ENTITLED_STATES
             and expiry is not None

@@ -8286,7 +8286,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_google_play_payments.py",
@@ -8296,6 +8296,11 @@
         {
           "path": "python/tests/test_google_play_payments.py",
           "case": "Pub/Sub envelope validation, one-time and voided purchases, authenticated renewal and refund notifications, and durable ownership across renewed order ids on SQLite and PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_google_play_payments.py",
+          "case": "Original Android Publisher SDK and Python verify the same RSA-signed service-account grant, normalized product-matched entitlement, Pub/Sub renewal, paid-through cancellation, one-time purchase, refund, and rejected application, order state, and product cases.",
           "mode": "stub-server"
         }
       ],

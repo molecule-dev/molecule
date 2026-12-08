@@ -3,6 +3,7 @@
 import asyncio
 import json
 import logging
+import os
 from base64 import b64encode
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
@@ -14,8 +15,11 @@ import jwt
 import pytest
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
-
-from molecule_api.bonds.google_play_payments import GooglePlayPayments
+from molecule_api.bonds.google_play_payments import (
+    GooglePlayPayments,
+    is_subscription_active,
+    normalize_subscription,
+)
 from molecule_api.http import ApiError
 from molecule_api.project import from_environment
 from molecule_api.server import PAYMENT, USER
@@ -77,8 +81,11 @@ async def play_receiver(monkeypatch):
             lines = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             method, path, _ = lines[0].split(" ", 2)
             path = unquote(path)
-            headers = dict(line.split(": ", 1) for line in lines[1:] if line)
-            length = int(headers.get("Content-Length", 0))
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in lines[1:] if line)
+            }
+            length = int(headers.get("content-length", 0))
             body = await reader.readexactly(length) if length else b""
             status, result = 404, {"message": stub.bearer}
             if path == "/token" and method == "POST":
@@ -88,7 +95,10 @@ async def play_receiver(monkeypatch):
                         fields["assertion"][0],
                         private.public_key(),
                         algorithms=["RS256"],
-                        audience=f"{stub.origin}/token",
+                        audience=[
+                            f"{stub.origin}/token",
+                            "https://oauth2.googleapis.com/token",
+                        ],
                     )
                 except (KeyError, jwt.PyJWTError):
                     claims = {}
@@ -106,7 +116,7 @@ async def play_receiver(monkeypatch):
                     )
                 else:
                     status, result = 401, {}
-            elif headers.get("Authorization") == f"Bearer {stub.bearer}":
+            elif headers.get("authorization") == f"Bearer {stub.bearer}":
                 prefix = f"/androidpublisher/v3/applications/{PACKAGE}/purchases"
                 if (
                     method == "GET"
@@ -174,6 +184,123 @@ def notification(kind, details, package=PACKAGE):
             ).decode()
         }
     }
+
+
+async def test_google_play_subscription_matches_original_sdk_over_loopback(
+    play_receiver, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_GOOGLE_PLAY_JS_DIR")
+    if not fixture:
+        pytest.skip(
+            "Pinned Android Publisher and Google authentication dependencies are required"
+        )
+    stub = play_receiver
+    events = [
+        notification(
+            "subscriptionNotification",
+            {
+                "notificationType": kind,
+                "subscriptionId": product,
+                "purchaseToken": stub.receipt,
+            },
+            package,
+        )
+        for kind, product, package in [
+            (2, PRODUCT, PACKAGE),
+            (3, PRODUCT, PACKAGE),
+            (12, PRODUCT, PACKAGE),
+            (2, "unrelated", PACKAGE),
+            (2, PRODUCT, "wrong.application"),
+            (99, PRODUCT, PACKAGE),
+        ]
+    ]
+    events.extend(
+        [
+            notification(
+                "oneTimeProductNotification",
+                {
+                    "notificationType": kind,
+                    "sku": "coins",
+                    "purchaseToken": stub.receipt,
+                },
+            )
+            for kind in (1, 2, 99)
+        ]
+    )
+    events.append(
+        notification(
+            "voidedPurchaseNotification",
+            {"orderId": stub.order, "purchaseToken": stub.receipt},
+        )
+    )
+    reference = await run_original_provider(
+        "bonds/payments/google",
+        """
+        const {createRequire} = await import('node:module');
+        const sdkRequire = createRequire(import.meta.resolve('@googleapis/androidpublisher'));
+        const {Gaxios} = sdkRequire('gaxios');
+        const request = Gaxios.prototype.request;
+        Gaxios.prototype.request = function (options) {
+          const url = new URL(options.url);
+          if (url.origin === 'https://oauth2.googleapis.com' && url.pathname === '/token') {
+            return request.call(this,{...options,url:data.origin+'/token'});
+          }
+          if (url.origin === 'https://androidpublisher.googleapis.com' &&
+              url.pathname.startsWith('/androidpublisher/v3/applications/')) {
+            return request.call(this,{...options,url:data.origin+url.pathname+url.search});
+          }
+          throw new Error('Unexpected Google fixture request');
+        };
+        Object.assign(process.env,{GOOGLE_API_SERVICE_KEY_OBJECT:data.credentials,
+          GOOGLE_PLAY_PACKAGE_NAME:data.packageName});
+        const verified = await provider.paymentProvider.verifyPurchase(data.receipt,data.product);
+        const raw = await provider.verifySubscription(data.product,data.receipt);
+        const isActive = provider.isSubscriptionActive(raw);
+        const normalized = provider.normalizeSubscription(raw,data.product);
+        const events = [];
+        for (const event of data.events) events.push(await provider.paymentProvider.parseNotification(event));
+        process.stdout.write(JSON.stringify({verified,isActive,normalized,events}));
+        """,
+        {
+            "origin": stub.origin,
+            "credentials": stub.key,
+            "packageName": PACKAGE,
+            "receipt": stub.receipt,
+            "product": PRODUCT,
+            "events": events,
+        },
+        fixtures=(fixture,),
+    )
+    assert stub.auth_count >= 1 and stub.acknowledgements == 1
+    assert stub.product_acknowledgements == 1
+    provider = provider_for(stub)
+    try:
+        verified = await provider.verify_purchase(stub.receipt, PRODUCT)
+        raw = await provider.verify_subscription(PRODUCT, stub.receipt)
+        normalized = normalize_subscription(raw, PRODUCT)
+        parsed = [await provider.parse_notification(event) for event in events]
+    finally:
+        await provider.close()
+    assert stub.acknowledgements == 2
+    assert stub.product_acknowledgements == 2
+    assert reference == {
+        "verified": verified,
+        "isActive": is_subscription_active(raw),
+        "normalized": normalized,
+        "events": parsed,
+    }
+    assert [item["type"] if item else None for item in parsed] == [
+        "renewed",
+        "unsubscribed",
+        None,
+        None,
+        None,
+        None,
+        "purchased",
+        None,
+        None,
+        "refund",
+    ]
 
 
 async def test_signed_jwt_access_token_and_verified_play_entitlement(
