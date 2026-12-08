@@ -166,6 +166,12 @@ export async function getPageBySlug(spaceId: string, slug: string): Promise<Wiki
   ])
 }
 
+/**
+ * Rejects a slug already owned by another page in the same wiki space.
+ * @param spaceId - Space whose slugs are being checked.
+ * @param slug - Proposed page slug.
+ * @param pageId - Existing page allowed to retain its slug during an update.
+ */
 async function assertSlugAvailable(spaceId: string, slug: string, pageId?: string): Promise<void> {
   const existing = await getPageBySlug(spaceId, slug)
   if (existing && existing.id !== pageId) throw new WikiSlugConflictError()
