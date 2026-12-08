@@ -3,6 +3,7 @@ package app
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/permissions"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/tag"
@@ -127,13 +129,42 @@ func tagsHTTP(t *testing.T, pool database.Pool) {
 	call(404, "POST", path, admin, attach)
 	call(404, "POST", "/api/go-unknown/"+projectID+"/tags", owner, attach)
 	call(400, "POST", path, owner, `{}`)
+	service, err := bond.RequireSingleton[*tag.Service](runtime.Registry(), tag.Category)
+	if err != nil {
+		t.Fatal("the project's tag service was not bound")
+	}
+	ownerContext := tag.OwnerContext{UserID: ownerID, ResourceType: "projects", ResourceID: projectID}
+	editor, err := service.ResourceEditor(t.Context(), ownerContext)
+	if err != nil || !service.RemoveOwnerResolver("projects") || service.RemoveOwnerResolver("projects") {
+		t.Fatal("could not resolve and remove the parent ownership policy")
+	}
+	if _, _, err := editor.Attach(t.Context(), first.ID); !errors.Is(err, tag.ErrNotFound) {
+		t.Fatal("a previously authorized editor retained access after policy removal")
+	}
+	call(404, "POST", path, owner, attach)
+	if err := service.SetOwnerResolver("projects", func(context.Context, tag.OwnerContext) (bool, error) {
+		panic("go-private-resolver-message")
+	}); err != nil {
+		t.Fatal("could not inject the failing policy fixture")
+	}
+	response := call(404, "POST", path, owner, attach)
+	if !strings.Contains(response.Body.String(), "tag.error.notFound") || strings.Contains(response.Body.String(), "go-private-resolver-message") {
+		t.Fatal("failing ownership resolver did not deny access with public error details")
+	}
+	service.ClearOwnerResolvers()
+	if _, ok := service.GetOwnerResolver("projects"); ok {
+		t.Fatal("reset retained a previously registered policy")
+	}
+	if err := service.SetOwnerResolver("projects", owners["projects"]); err != nil || !service.IsWriteAuthorized(t.Context(), ownerContext) {
+		t.Fatal("restored ownership policy did not authorize its parent")
+	}
 	created := call(201, "POST", path, owner, attach)
 	reused := call(200, "POST", path, owner, attach)
 	if created.Body.String() != reused.Body.String() || !strings.Contains(created.Body.String(), projectID) {
 		t.Fatal("attaching an existing association was not idempotent")
 	}
 	var popular []tag.Popular
-	if err := json.Unmarshal(call(200, "GET", tagPath+"/popular?limit=1", "", "").Body.Bytes(), &popular); err != nil ||
+	if err := json.Unmarshal(call(200, "GET", tagPath+"/popular?limit=0x1", "", "").Body.Bytes(), &popular); err != nil ||
 		len(popular) != 1 || popular[0].ID != first.ID || popular[0].Count != 1 {
 		t.Fatal("popular tags did not count the public association")
 	}

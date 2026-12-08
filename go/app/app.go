@@ -806,6 +806,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}
 	if resources[ResourceTag] {
 		h.tags = tag.New(tag.Config{Store: dataStore, Database: cfg.Database, Permissions: cfg.Permissions, Owners: cfg.TagOwners, Clock: clock})
+		if err := bond.Register(registry, tag.Category, h.tags); err != nil {
+			return nil, err
+		}
 	}
 	if resources[ResourceTask] {
 		h.tasks = task.New(transactionalStore, clock)

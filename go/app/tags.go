@@ -10,6 +10,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/tag"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var tagSchema = []string{
@@ -47,8 +48,10 @@ func (h handlers) getTag(w http.ResponseWriter, r *http.Request) {
 
 func (h handlers) popularTags(w http.ResponseWriter, r *http.Request) {
 	limit := 20
-	if value, valid := queryNumber(r.URL.Query().Get("limit")); valid && value != 0 {
-		limit = int(min(100, max(1, math.Trunc(value))))
+	if supplied := r.URL.Query()["limit"]; len(supplied) == 1 {
+		if value := validation.QueryNumber(supplied[0]); !math.IsNaN(value) && value != 0 {
+			limit = int(min(100, max(1, math.Trunc(value))))
+		}
 	}
 	result, err := h.tags.Popular(r.Context(), limit)
 	tagResponse(w, 200, result, err, "popularFailed", "Failed to fetch popular tags")

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"maps"
 	"strings"
+	"sync"
 	"time"
 	"unicode/utf8"
 
@@ -16,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/utilities/slug"
 )
 
+const Category = "tag"
 const table = "tags"
 const associations = "resource_tags"
 
@@ -78,8 +80,52 @@ type Service struct {
 	store       database.DataStore
 	db          database.Executor
 	permissions permissions.Provider
+	ownersMu    sync.RWMutex
 	owners      map[string]OwnerResolver
 	clock       func() time.Time
+}
+
+// SetOwnerResolver installs the ownership policy for one parent resource type.
+func (s *Service) SetOwnerResolver(resourceType string, resolver OwnerResolver) error {
+	if !resourcewire.ReferenceSegment(resourceType) || len(resourceType) > 50 || resolver == nil {
+		return ErrInvalidValues
+	}
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+	if s.owners == nil {
+		s.owners = make(map[string]OwnerResolver)
+	}
+	s.owners[resourceType] = resolver
+	return nil
+}
+
+func (s *Service) GetOwnerResolver(resourceType string) (OwnerResolver, bool) {
+	s.ownersMu.RLock()
+	defer s.ownersMu.RUnlock()
+	resolver, found := s.owners[resourceType]
+	return resolver, found
+}
+
+func (s *Service) RemoveOwnerResolver(resourceType string) bool {
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+	_, existed := s.owners[resourceType]
+	delete(s.owners, resourceType)
+	return existed
+}
+
+func (s *Service) ClearOwnerResolvers() {
+	s.ownersMu.Lock()
+	defer s.ownersMu.Unlock()
+	clear(s.owners)
+}
+
+func (s *Service) IsWriteAuthorized(ctx context.Context, owner OwnerContext) bool {
+	if !uuid.Valid(owner.ResourceID) || len(owner.ResourceType) > 50 {
+		return false
+	}
+	resolver, _ := s.GetOwnerResolver(owner.ResourceType)
+	return resourcewire.Authorized(ctx, resolver, owner)
 }
 
 func New(config Config) *Service {
@@ -107,7 +153,7 @@ type ResourceEditor struct {
 }
 
 func (s *Service) ResourceEditor(ctx context.Context, owner OwnerContext) (*ResourceEditor, error) {
-	if !uuid.Valid(owner.ResourceID) || len(owner.ResourceType) > 50 || !resourcewire.Authorized(ctx, s.owners[owner.ResourceType], owner) {
+	if !s.IsWriteAuthorized(ctx, owner) {
 		return nil, ErrNotFound
 	}
 	return &ResourceEditor{service: s, owner: owner}, nil
@@ -286,7 +332,7 @@ func (s *Service) GetBySlug(ctx context.Context, slug, resourceType string) (Tag
 }
 
 func (e *ResourceEditor) Attach(ctx context.Context, tagID string) (Association, bool, error) {
-	if e == nil || e.service == nil {
+	if e == nil || e.service == nil || !e.service.IsWriteAuthorized(ctx, e.owner) {
 		return Association{}, false, ErrNotFound
 	}
 	if _, err := e.service.Get(ctx, tagID); err != nil {
@@ -301,7 +347,7 @@ func (e *ResourceEditor) Attach(ctx context.Context, tagID string) (Association,
 }
 
 func (e *ResourceEditor) Detach(ctx context.Context, tagID string) error {
-	if e == nil || e.service == nil {
+	if e == nil || e.service == nil || !e.service.IsWriteAuthorized(ctx, e.owner) {
 		return ErrNotFound
 	}
 	if !uuid.Valid(tagID) {
