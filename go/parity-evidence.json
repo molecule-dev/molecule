@@ -3477,16 +3477,34 @@
     ]
   },
   "@molecule/api-emails-inbound": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/emailsinbound/inbound.go",
-      "go/internal/inboundmail/inbound.go"
+      "go/internal/inboundmail/inbound.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
         "case": "TestMailgunReceiveAndThreadedReply"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/emailsinbound/inbound_test.go",
+        "case": "TestInboundProviderDispatchAndWireContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/email_templates_test.go",
+        "case": "TestAppInboundMailBinding",
+        "receipt": "go/evidence/local-live-inbound-email-7296859c4d.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunInboundCredentialLive",
+        "receipt": "go/evidence/vendor-live-inbound-email-7296859c4d.json"
       }
     ]
   },
@@ -3536,6 +3554,12 @@
         "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
         "case": "TestMailgunInboundCredentialLive",
         "receipt": "go/evidence/vendor-live-mailgun-inbound-00c2e8570a.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunInboundCredentialLive",
+        "receipt": "go/evidence/vendor-live-inbound-email-7296859c4d.json"
       }
     ]
   },
