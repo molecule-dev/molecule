@@ -238,6 +238,15 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     )
     .await;
     assert_eq!(filtered["resources"], json!([]));
+    let empty_filter = call(
+        &app,
+        "GET",
+        &format!("{slug_path}?resourceType="),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(empty_filter, (StatusCode::OK, listing));
     let (popular, ranking) = call(&app, "GET", "/tags/popular", None, Value::Null).await;
     assert_eq!(popular, StatusCode::OK);
     assert_eq!(
@@ -248,6 +257,26 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
             .find(|row| row["id"] == tag_id.to_string())
             .unwrap()["count"],
         1
+    );
+    let (_, single) = call(&app, "GET", "/tags/popular?limit=0x1", None, Value::Null).await;
+    assert_eq!(single.as_array().unwrap().len(), 1);
+    assert_eq!(
+        call(
+            &app,
+            "GET",
+            "/tags/popular?limit=1&limit=2",
+            None,
+            Value::Null
+        )
+        .await,
+        (StatusCode::OK, ranking)
+    );
+    assert_eq!(
+        call(&app, "GET", "/tags/popular?limit=1.5", None, Value::Null).await,
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({"error":"Failed to fetch popular tags","errorKey":"tag.error.popularFailed"})
+        )
     );
 
     let member_path = format!("{association}/{tag_id}");

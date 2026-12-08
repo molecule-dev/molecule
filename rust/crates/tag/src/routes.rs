@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, Query, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -11,7 +11,10 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{coerce_number, query_values},
+    },
     resource::Error,
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
@@ -259,24 +262,22 @@ async fn remove(State(app): State<App>, Path(id): Path<String>) -> Result<Status
     Ok(StatusCode::NO_CONTENT)
 }
 
-#[derive(Deserialize)]
-struct PopularQuery {
-    limit: Option<String>,
-}
-
 async fn popular(
     State(app): State<App>,
-    Query(query): Query<PopularQuery>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<Vec<Record>>, Error> {
-    let limit = query
-        .limit
-        .as_deref()
-        .and_then(|limit| limit.parse::<i64>().ok())
-        .filter(|limit| *limit != 0)
-        .unwrap_or(20)
-        .clamp(1, 100);
+    let query = query_values(raw.as_deref().unwrap_or_default());
+    let supplied = query.get("limit").map_or(20.0, coerce_number);
+    let limit = if supplied.is_nan() || supplied == 0.0 {
+        20.0
+    } else {
+        supplied.clamp(1.0, 100.0)
+    };
+    if limit.fract() != 0.0 {
+        return Err(app.failed("tag.error.popularFailed", "Failed to fetch popular tags"));
+    }
     app.tags
-        .popular(limit)
+        .popular(limit as i64)
         .await
         .map(Json)
         .map_err(|_| app.failed("tag.error.popularFailed", "Failed to fetch popular tags"))
@@ -295,7 +296,13 @@ async fn by_slug(
 ) -> Result<Json<Value>, Error> {
     let (tag, resources) = app
         .tags
-        .for_slug(&slug, query.resource_type.as_deref())
+        .for_slug(
+            &slug,
+            query
+                .resource_type
+                .as_deref()
+                .filter(|kind| !kind.is_empty()),
+        )
         .await
         .map_err(|_| {
             app.failed(
