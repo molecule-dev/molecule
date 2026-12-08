@@ -2685,6 +2685,30 @@
       }
     ]
   },
+  "@molecule/api-emails-inbound-agentmail": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/emailsinbound/agentmail/agentmail.go",
+      "go/bonds/emailsinbound/agentmail/messages.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+        "case": "TestAgentMailSignedWebhookContract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+        "case": "TestAgentMailHydratesAndReplies"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+        "case": "TestAgentMailScopedErrors"
+      }
+    ]
+  },
   "@molecule/api-emails-inbound-mailgun": {
     "status": "partial",
     "implementation": [

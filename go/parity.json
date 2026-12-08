@@ -4641,9 +4641,28 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+          "case": "TestAgentMailSignedWebhookContract"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+          "case": "TestAgentMailHydratesAndReplies"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+          "case": "TestAgentMailScopedErrors"
+        }
+      ],
+      "implementation": [
+        "go/bonds/emailsinbound/agentmail/agentmail.go",
+        "go/bonds/emailsinbound/agentmail/messages.go"
+      ]
     },
     "@molecule/api-emails-inbound-mailgun": {
       "group": "bonds",
