@@ -9043,5 +9043,51 @@
       "rust/crates/page-metadata/src/fetch.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-wearable": {
+    "checks": [
+      {
+        "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      },
+      {
+        "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/wearable.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-wearable-fitbit": {
+    "checks": [
+      {
+        "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/wearable-cloud/src/fitbit.rs",
+      "rust/crates/wearable-cloud/src/oauth.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-wearable-oura": {
+    "checks": [
+      {
+        "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
+        "mode": "stub-server",
+        "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/wearable-cloud/src/oura.rs",
+      "rust/crates/wearable-cloud/src/oauth.rs"
+    ],
+    "status": "partial"
   }
 }

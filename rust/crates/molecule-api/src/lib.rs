@@ -84,6 +84,7 @@ pub mod upstream_balancer;
 pub mod uptime;
 pub mod vector;
 pub mod video_rooms;
+pub mod wearable;
 pub mod weather;
 pub mod web_content;
 pub mod web_search;

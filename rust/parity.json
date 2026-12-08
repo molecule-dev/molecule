@@ -12879,7 +12879,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
+          "mode": "stub-server",
+          "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+        },
+        {
+          "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
+          "mode": "stub-server",
+          "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/wearable.rs"
+      ]
     },
     "@molecule/api-wearable-fitbit": {
       "group": "bonds",
@@ -12891,7 +12906,18 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "fitbit_binds_pkce_and_rotates_once_across_concurrent_daily_reads",
+          "mode": "stub-server",
+          "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/wearable-cloud/src/fitbit.rs",
+        "rust/crates/wearable-cloud/src/oauth.rs"
+      ]
     },
     "@molecule/api-wearable-oura": {
       "group": "bonds",
@@ -12903,7 +12929,18 @@
         "@molecule/api-secrets",
         "@molecule/api-wearable"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "oura_exchanges_confidential_tokens_and_normalizes_sleep_sessions",
+          "mode": "stub-server",
+          "path": "rust/crates/wearable-cloud/tests/wearable_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/wearable-cloud/src/oura.rs",
+        "rust/crates/wearable-cloud/src/oauth.rs"
+      ]
     },
     "@molecule/api-weather": {
       "group": "core",

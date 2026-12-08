@@ -5887,6 +5887,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-wearable-cloud"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "getrandom 0.4.4",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "serde_urlencoded",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "molecule-api-weather"
 version = "0.1.0"
 dependencies = [
