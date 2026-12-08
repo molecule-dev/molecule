@@ -4,6 +4,7 @@ import logging
 from collections.abc import Callable, Iterable
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
+from functools import partial
 from importlib.resources import files
 from inspect import isawaitable
 
@@ -30,7 +31,8 @@ from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.bonds.workflow_database import DatabaseWorkflow
 from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import Cors, CorsOptions, create_cors
-from molecule_api.database import Database, DataStore
+from molecule_api.database import DataStore
+from molecule_api.database_provider import Databases
 from molecule_api.emails import EmailTransport
 from molecule_api.emails_inbound import InboundEmailBondsAware
 from molecule_api.encryption import Encryption
@@ -41,6 +43,7 @@ from molecule_api.i18n import I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
 from molecule_api.leaderboard import Leaderboard
 from molecule_api.logger import Logs
+from molecule_api.migrations import create_migrator
 from molecule_api.moderation_pipeline import ModerationPipeline
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.oauth import OAuth
@@ -242,7 +245,8 @@ def create_app(
     allow_guest_comments: bool = False,
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
-    database = bonds.require("database", as_type=Database)
+    databases = Databases(bonds)
+    database = databases.get_pool()
     app_logs = Logs(bonds)
     app_errors = ErrorTracking(bonds)
     for role in ("password", "rate-limit"):
@@ -251,7 +255,11 @@ def create_app(
             provider.set_default_analytics(Analytics(bonds))
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
-    store = DataStore(database)
+    if not databases.has_store():
+        databases.set_store(DataStore(database))
+    store = databases.get_store()
+    if not databases.has_migrator():
+        databases.set_migrator(partial(create_migrator, database))
     import_export = bonds.get("import-export")
     if isinstance(import_export, ImportExportStoreAware):
         import_export.set_default_store(store)
@@ -520,6 +528,7 @@ def create_app(
     app = FastAPI(title="Molecule API", lifespan=lifespan)
     app.state.bonds = bonds
     app.state.store = store
+    app.state.databases = databases
     if isinstance(realtime_provider, ASGIRealtimeProvider):
         realtime_provider.mount(app)
 

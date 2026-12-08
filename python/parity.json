@@ -3272,12 +3272,13 @@
       "evidence": [
         {
           "path": "python/tests/test_database_conformance.py",
-          "case": "Parameterized queries, store mutations, scoped transactions, rollback, pool statistics, canceled raw checkouts and abandoned transaction cleanup, filtered and projected store reads, literal search, typed mutation counts and rejection of malformed condition shapes",
+          "case": "Parameterized queries, store mutations, scoped transactions, rollback, pool statistics, canceled raw checkouts and abandoned transaction cleanup, filtered and projected store reads, literal search, typed mutation counts and rejection of malformed condition shapes, app-scoped pool, store and migrator selection, delegated CRUD and nested callback rollback on SQLite and live PostgreSQL",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/database.py"
+        "python/src/molecule_api/database.py",
+        "python/src/molecule_api/database_provider.py"
       ]
     },
     "@molecule/api-database-d1": {

@@ -127,6 +127,13 @@ class SqlPool(ABC):
                 )
             return result
 
+    def get_active_transaction(self) -> Lease | None:
+        """Return the transaction lease scoped to the calling task."""
+        lease = self._transaction.get()
+        if lease is not None:
+            lease.require_active()
+        return lease
+
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[Lease]:
         """Commit on success, roll back on error, and use savepoints when nested."""

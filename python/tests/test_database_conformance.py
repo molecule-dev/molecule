@@ -8,9 +8,12 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
 import pytest
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
 from molecule_api.database import DataStore
+from molecule_api.database_provider import Databases
 from molecule_api.migrations import create_migrator
+from molecule_api.server import create_app
 
 
 @pytest.fixture(params=["sqlite", "postgresql"])
@@ -399,6 +402,63 @@ async def test_datastore_public_conditions_and_mutations(database):
         assert await store.count(table) == 1
     finally:
         await pool.query(f'DROP TABLE "{table}"')
+
+
+async def test_database_bonds_expose_store_migrator_and_scoped_transactions(
+    database, tmp_path
+):
+    pool, _ = database
+    registry = BondRegistry()
+    databases = Databases(registry)
+    other = Databases(BondRegistry())
+    assert databases.get_active_transaction() is None
+    with pytest.raises(LookupError, match="set_pool"):
+        databases.get_pool()
+    with pytest.raises(LookupError, match="set_store"):
+        databases.get_store()
+    with pytest.raises(LookupError, match="set_migrator"):
+        databases.get_migrator()
+    databases.set_pool(pool)
+    store = DataStore(pool)
+    databases.set_store(store)
+    app = create_app(registry)
+    assert app.state.databases.get_pool() is pool
+    assert app.state.store is store and databases.get_store() is store
+    assert databases.has_migrator()
+    assert not other.has_pool() and not other.has_store() and not other.has_migrator()
+
+    table = f"database_access_{uuid4().hex}"
+    (tmp_path / "01.sql").write_text(
+        f'CREATE TABLE "{table}" (id INTEGER PRIMARY KEY);'
+    )
+    async with app.router.lifespan_context(app):
+        await databases.run_migrations(tmp_path, namespace=f"access-{table}")
+
+        async def insert_nested():
+            lease = databases.get_active_transaction()
+            assert lease is not None
+
+            async def insert():
+                assert app.state.databases.get_active_transaction() is lease
+                result = await app.state.databases.create(table, {"id": 1})
+                assert result.data == {"id": 1} and result.affected == 1
+                return 19
+
+            assert await app.state.databases.with_transaction(insert) == 19
+            assert (await databases.query(f'SELECT id FROM "{table}"')).rows == [
+                {"id": 1}
+            ]
+            raise RuntimeError("rollback fixture")
+
+        try:
+            with pytest.raises(RuntimeError, match="rollback fixture"):
+                await databases.with_transaction(insert_nested)
+            assert databases.get_active_transaction() is None
+            assert await databases.count(table) == 0
+            async with databases.connect() as lease:
+                assert (await lease.query(f'SELECT id FROM "{table}"')).rows == []
+        finally:
+            await databases.query(f'DROP TABLE "{table}"')
 
 
 async def test_transaction_scope_and_connection_release(database):
