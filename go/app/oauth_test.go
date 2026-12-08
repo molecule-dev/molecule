@@ -78,13 +78,18 @@ func oauthHTTP(t *testing.T, pool database.Pool) {
 	t.Helper()
 	clock := time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)
 	provider := &oauthFixture{t: t}
+	legacy, err := oauth.NewProvider(oauth.ProviderConfig{ServerName: "legacy-adapter", Verify: provider.Verify})
+	if err != nil {
+		t.Fatal(err)
+	}
 	passwords, err := bcrypt.New(4)
 	if err != nil {
 		pool.Close()
 		t.Fatal(err)
 	}
 	application, err := New(t.Context(), Config{Database: pool, JWTSecret: strings.Repeat("q", 40), Passwords: passwords, SecureCookies: true,
-		OAuthOrigin: "https://app.example.test", OAuthProviders: map[string]oauth.Provider{"fixture": provider}, Clock: func() time.Time { return clock }})
+		OAuthOrigin: "https://app.example.test", OAuthProviders: map[string]oauth.Provider{"fixture": provider, "legacy-adapter": legacy},
+		OAuthVerifiers: map[string]oauth.Verifier{"legacy-verifier": oauth.VerifyFunc(provider.Verify)}, Clock: func() time.Time { return clock }})
 	if err != nil {
 		pool.Close()
 		t.Fatal(err)
@@ -175,6 +180,8 @@ func oauthHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("could not prepare preexisting API credential")
 	}
 	must(call("GET", "/api/users/oauth/unknown", "", ""), 404, "user.error.oauthServerNotConfigured")
+	must(call("GET", "/api/users/oauth/legacy-adapter", "", ""), 404, "user.error.oauthServerNotConfigured")
+	must(call("GET", "/api/users/oauth/legacy-verifier", "", ""), 404, "user.error.oauthServerNotConfigured")
 	state, cookies := start("/login?next=1")
 	must(callback("go-verified-claim", "", cookies...), 403, "user.error.oauthStateMismatch")
 	must(callback("go-verified-claim", state, &http.Cookie{Name: "__Host-oauth_state", Value: state}), 403, "user.error.oauthStateMismatch")

@@ -257,6 +257,7 @@ type Config struct {
 	// RateLimiter optionally shares account-route rate limits across app instances.
 	RateLimiter    ratelimit.Provider
 	OAuthProviders map[string]oauth.Provider
+	OAuthVerifiers map[string]oauth.Verifier
 	OAuthOrigin    string
 	Emails         emails.Transport
 	InboundEmail   emailsinbound.Provider
@@ -342,11 +343,17 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err != nil {
 		return nil, err
 	}
-	if len(cfg.OAuthProviders) != 0 && !resources[ResourceUser] {
+	oauthConfigured := len(cfg.OAuthProviders) != 0 || len(cfg.OAuthVerifiers) != 0
+	if oauthConfigured && !resources[ResourceUser] {
 		return nil, fmt.Errorf("app: OAuth providers require the user resource")
 	}
 	for name, provider := range cfg.OAuthProviders {
-		if err = bond.RegisterNamed(registry, oauth.Category, name, provider); err != nil {
+		if err = oauth.RegisterProvider(registry, name, provider); err != nil {
+			return nil, err
+		}
+	}
+	for name, verifier := range cfg.OAuthVerifiers {
+		if err = oauth.RegisterProvider(registry, name, verifier); err != nil {
 			return nil, err
 		}
 	}
@@ -675,7 +682,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		reset.transport = transport
 	}
 	s := store{db: cfg.Database, paymentRecords: resources[ResourcePayment], paymentMethods: resources[ResourcePaymentMethod]}
-	if err = s.migrate(ctx, resources, len(cfg.OAuthProviders) != 0, cfg.ResourceAccess); err != nil {
+	if err = s.migrate(ctx, resources, oauthConfigured, cfg.ResourceAccess); err != nil {
 		// Driver errors may contain private server details.
 		return nil, fmt.Errorf("app: database schema setup failed")
 	}
@@ -955,7 +962,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceNotificationPreferences] {
 		h.notificationPreferences = notificationpreferences.New(transactionalStore, clock)
 	}
-	if len(cfg.OAuthProviders) != 0 {
+	if oauthConfigured {
 		h.oauth = oauthConfig{registry: registry, appOrigin: origin, revokeAPI: resources[ResourceAPIKey]}
 	}
 	if resources[ResourceAPIKey] {

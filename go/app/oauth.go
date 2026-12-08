@@ -7,7 +7,6 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
-	"net"
 	"net/http"
 	"net/url"
 	"strings"
@@ -33,19 +32,10 @@ func configuredOrigin(raw string) (string, error) {
 		return "", nil
 	}
 	origin, err := url.Parse(raw)
-	if err != nil || !trustedOAuthURL(origin) || origin.Path != "" && origin.Path != "/" || origin.ForceQuery || origin.RawQuery != "" || origin.Fragment != "" {
+	if err != nil || !oauth.TrustedURL(origin) || origin.Path != "" && origin.Path != "/" || origin.ForceQuery || origin.RawQuery != "" || origin.Fragment != "" {
 		return "", errors.New("app: OAuth origin must be an HTTPS origin or a loopback HTTP origin")
 	}
 	return origin.Scheme + "://" + origin.Host, nil
-}
-
-func trustedOAuthURL(value *url.URL) bool {
-	if value == nil || value.User != nil || value.Hostname() == "" || value.Opaque != "" {
-		return false
-	}
-	host := value.Hostname()
-	ip := net.ParseIP(host)
-	return value.Scheme == "https" || value.Scheme == "http" && (strings.EqualFold(host, "localhost") || ip != nil && ip.IsLoopback())
 }
 
 func safeReturnPath(input string) string {
@@ -76,7 +66,7 @@ func flowDigest(value string) string {
 
 func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	server := chi.URLParam(r, "provider")
-	provider, ok := bond.GetNamed[oauth.Provider](h.oauth.registry, oauth.Category, server)
+	provider, ok := oauth.GetAuthorizer(h.oauth.registry, server)
 	if !ok {
 		userError(w, http.StatusNotFound, "oauthServerNotConfigured", "OAuth provider is unavailable.")
 		return
@@ -87,8 +77,12 @@ func (h handlers) oauthAuthorize(w http.ResponseWriter, r *http.Request) {
 	if redirectURI != "" {
 		redirectURI += path
 	}
-	authorizeURL, err := provider.Authorize(oauth.Authorization{State: state, Challenge: challenge, RedirectURI: redirectURI})
-	if err != nil || !trustedOAuthURL(authorizeURL) {
+	authorizeURL, err := provider.Authorize(oauth.Authorization{State: state, Challenge: challenge, ChallengeMethod: oauth.S256, RedirectURI: redirectURI})
+	if errors.Is(err, oauth.ErrAuthorizationUnavailable) {
+		userError(w, http.StatusNotFound, "oauthServerNotConfigured", "OAuth provider is unavailable.")
+		return
+	}
+	if err != nil || !oauth.TrustedURL(authorizeURL) {
 		userError(w, http.StatusServiceUnavailable, "oauthServerNotConfigured", "OAuth provider is unavailable.")
 		return
 	}
@@ -129,7 +123,7 @@ func (h handlers) logInOAuth(w http.ResponseWriter, r *http.Request) {
 		userError(w, http.StatusForbidden, "oauthStateMismatch", "OAuth state mismatch.")
 		return
 	}
-	provider, known := bond.GetNamed[oauth.Provider](h.oauth.registry, oauth.Category, input.Server)
+	provider, known := oauth.GetVerifier(h.oauth.registry, input.Server)
 	if !known {
 		userError(w, http.StatusBadRequest, "oauthServerNotConfigured", "OAuth provider is unavailable.")
 		return

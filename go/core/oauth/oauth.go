@@ -12,11 +12,21 @@ const Category = "oauth"
 // ErrRejected identifies a code the provider affirmatively rejected.
 var ErrRejected = errors.New("oauth: authorization code rejected")
 
+var ErrAuthorizationUnavailable = errors.New("oauth: this provider has no authorization URL builder")
+
+type ChallengeMethod string
+
+const (
+	S256  ChallengeMethod = "S256"
+	Plain ChallengeMethod = "plain"
+)
+
 // Authorization binds the provider redirect to an initiating browser session.
 type Authorization struct {
-	State       string
-	Challenge   string
-	RedirectURI string
+	State           string
+	Challenge       string
+	ChallengeMethod ChallengeMethod
+	RedirectURI     string
 }
 
 // Exchange contains the server-validated authorization and PKCE verifier.
@@ -41,7 +51,15 @@ type User struct {
 // Provider builds an authorization URL and exchanges its code. Providers
 // supporting PKCE use S256. Returned identities exclude access tokens and
 // use an authenticated provider subject.
-type Provider interface {
+type Authorizer interface {
 	Authorize(Authorization) (*url.URL, error)
+}
+
+type Verifier interface {
 	Verify(context.Context, Exchange) (User, error)
+}
+
+type Provider interface {
+	Authorizer
+	Verifier
 }
