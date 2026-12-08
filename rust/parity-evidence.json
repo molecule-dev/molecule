@@ -1172,6 +1172,41 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-speech-audio8": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/speech-realtime/src/audio8.rs",
+      "rust/crates/speech-realtime/src/lib.rs",
+      "rust/crates/molecule-api/src/ai_speech/pcm.rs"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/speech-realtime/tests/realtime_contract.rs",
+        "case": "audio8_uses_vllm_commit_and_base64_protocol_with_split_pcm"
+      }
+    ]
+  },
+  "@molecule/api-ai-speech-confucius4": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/speech-realtime/src/confucius4.rs",
+      "rust/crates/speech-realtime/src/lib.rs",
+      "rust/crates/molecule-api/src/ai_speech/pcm.rs"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/speech-realtime/tests/realtime_contract.rs",
+        "case": "confucius4_stream_publishes_delta_segment_and_turn_end"
+      },
+      {
+        "mode": "stub-server",
+        "path": "rust/crates/speech-realtime/tests/realtime_contract.rs",
+        "case": "confucius4_rejects_oversized_prompts_and_surfaces_auth_close_code"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-elevenlabs": {
     "checks": [
       {

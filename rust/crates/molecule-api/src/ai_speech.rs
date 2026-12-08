@@ -1,5 +1,7 @@
 //! Provider-neutral speech synthesis, transcription, and streamed audio.
 
+pub mod pcm;
+
 use std::collections::BTreeMap;
 use std::pin::Pin;
 

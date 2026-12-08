@@ -3943,6 +3943,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-ai-speech-realtime"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "futures-util",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tokio-tungstenite",
+ "tokio-util",
+ "url",
+ "uuid",
+ "zeroize",
+]
+
+[[package]]
 name = "molecule-api-ai-text"
 version = "0.1.0"
 dependencies = [

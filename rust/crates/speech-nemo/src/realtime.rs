@@ -3,7 +3,7 @@ use std::{pin::Pin, time::Duration};
 use futures_util::{SinkExt, Stream, StreamExt, stream};
 use http::header;
 use molecule_api::{
-    ai_speech::{AudioStream, TranscriptionWord},
+    ai_speech::{AudioStream, TranscriptionWord, pcm::Pcm},
     http::HttpError,
 };
 use serde::Serialize;
@@ -109,7 +109,7 @@ async fn drive(
     timeout(options.final_timeout, initial(&mut socket, update))
         .await
         .map_err(|_| HttpError::TimedOut)??;
-    let mut resampler = Pcm::new(options.sample_rate);
+    let mut resampler = Pcm::new(options.sample_rate)?;
     let mut block = Vec::new();
     loop {
         tokio::select! {
@@ -241,72 +241,4 @@ fn message(frame: Message) -> Result<Option<Value>> {
         return Err(HttpError::InvalidResponse);
     }
     Ok(Some(value))
-}
-
-struct Pcm {
-    input_rate: u64,
-    samples: u64,
-    next: u64,
-    previous: Option<i16>,
-    carry: Option<u8>,
-}
-
-impl Pcm {
-    fn new(rate: u32) -> Self {
-        Self {
-            input_rate: u64::from(rate),
-            samples: 0,
-            next: 0,
-            previous: None,
-            carry: None,
-        }
-    }
-
-    fn push(&mut self, bytes: &[u8], out: &mut Vec<u8>) {
-        let mut remaining = bytes;
-        if let Some(first) = self.carry {
-            let Some((second, rest)) = remaining.split_first() else {
-                return;
-            };
-            self.carry = None;
-            self.sample(i16::from_le_bytes([first, *second]), out);
-            remaining = rest;
-        }
-        let chunks = remaining.chunks_exact(2);
-        self.carry = chunks.remainder().first().copied();
-        for sample in chunks {
-            self.sample(i16::from_le_bytes([sample[0], sample[1]]), out);
-        }
-    }
-
-    fn sample(&mut self, sample: i16, out: &mut Vec<u8>) {
-        let scale = u64::from(SAMPLE_RATE);
-        if let Some(previous) = self.previous {
-            let base = (self.samples - 1) * scale;
-            let end = self.samples * scale;
-            while self.next < end {
-                let fraction = (self.next - base) as f64 / scale as f64;
-                let value =
-                    f64::from(previous) + (f64::from(sample) - f64::from(previous)) * fraction;
-                out.extend_from_slice(&((value + 0.5).floor() as i16).to_le_bytes());
-                self.next += self.input_rate;
-            }
-        }
-        self.samples += 1;
-        self.previous = Some(sample);
-    }
-
-    fn finish(&mut self, out: &mut Vec<u8>) -> Result<()> {
-        if self.carry.is_some() {
-            return Err(HttpError::InvalidRequest);
-        }
-        if let Some(previous) = self.previous {
-            let end = self.samples * u64::from(SAMPLE_RATE);
-            while self.next < end {
-                out.extend_from_slice(&previous.to_le_bytes());
-                self.next += self.input_rate;
-            }
-        }
-        Ok(())
-    }
 }
