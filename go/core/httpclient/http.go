@@ -18,6 +18,7 @@ const Category = "http"
 type Request struct {
 	Method  string
 	URL     string
+	BaseURL string
 	Header  http.Header
 	Query   url.Values
 	Body    any
@@ -26,9 +27,10 @@ type Request struct {
 
 // Response contains the bounded HTTP wire data and response metadata.
 type Response struct {
-	Status int
-	Header http.Header
-	Body   []byte
+	Status     int
+	StatusText string
+	Header     http.Header
+	Body       []byte
 }
 
 // Client executes a request using its injected transport.
@@ -36,11 +38,16 @@ type Client interface {
 	Do(context.Context, Request) (Response, error)
 }
 
+type RequestInterceptor func(context.Context, Request) (Request, error)
+type ResponseInterceptor func(context.Context, Response) (Response, error)
+type ErrorInterceptor func(context.Context, error) error
+
 // StreamResponse owns the response stream. Close it once reading finishes.
 type StreamResponse struct {
-	Status int
-	Header http.Header
-	Body   io.ReadCloser
+	Status     int
+	StatusText string
+	Header     http.Header
+	Body       io.ReadCloser
 }
 
 // StreamingClient supports consumers whose responses arrive incrementally.
