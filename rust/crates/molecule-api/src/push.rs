@@ -2,12 +2,13 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 
 pub const PUSH: Category<dyn PushProvider> = Category::new("push-notifications");
 
@@ -136,6 +137,106 @@ impl fmt::Display for PushError {
 }
 
 impl std::error::Error for PushError {}
+
+#[derive(Debug)]
+pub enum PushClientError {
+    MissingProvider(MissingBond),
+    Provider(PushError),
+}
+
+impl fmt::Display for PushClientError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingProvider(_) => formatter.write_str(
+                "No push notification provider bonded. Call setProvider() with a PushNotificationProvider implementation (e.g. @molecule/api-push-notifications-web-push).",
+            ),
+            Self::Provider(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for PushClientError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::MissingProvider(source) => Some(source),
+            Self::Provider(error) => Some(error),
+        }
+    }
+}
+
+/// Notification operations delegate to one application's optional push provider.
+pub struct PushClient<'a>(&'a Registry);
+
+impl<'a> PushClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn PushProvider>) -> Result<(), AlreadyBonded> {
+        self.0.register(PUSH, provider).map(|_| ())
+    }
+
+    pub fn provider(&self) -> Option<Arc<dyn PushProvider>> {
+        self.0.get(PUSH)
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.is_bonded(PUSH)
+    }
+
+    pub fn require_provider(&self) -> Result<Arc<dyn PushProvider>, PushClientError> {
+        self.0
+            .require(PUSH)
+            .map_err(PushClientError::MissingProvider)
+    }
+
+    pub fn configure(&self, config: Option<VapidConfig>) -> Result<(), PushClientError> {
+        self.require_provider()?
+            .configure(config)
+            .map_err(PushClientError::Provider)
+    }
+
+    pub fn generate_vapid_keys(&self) -> Result<VapidKeys, PushClientError> {
+        self.require_provider()?
+            .generate_vapid_keys()
+            .map_err(PushClientError::Provider)
+    }
+
+    pub fn public_key(&self) -> Result<Option<String>, PushClientError> {
+        Ok(self.require_provider()?.public_key())
+    }
+
+    pub async fn fetch_public_key(&self) -> Result<Option<String>, PushClientError> {
+        self.require_provider()?
+            .fetch_public_key()
+            .await
+            .map_err(PushClientError::Provider)
+    }
+
+    pub async fn send(
+        &self,
+        subscription: &Subscription,
+        notification: &Notification,
+        options: Option<&SendOptions>,
+    ) -> Result<SendResult, PushClientError> {
+        self.require_provider()?
+            .send(subscription, notification, options)
+            .await
+            .map_err(PushClientError::Provider)
+    }
+
+    pub async fn send_many<'s>(
+        &self,
+        subscriptions: &'s [Subscription],
+        notification: &Notification,
+        options: Option<&SendOptions>,
+    ) -> Result<Vec<BatchEntry<'s>>, PushClientError> {
+        Ok(self
+            .require_provider()?
+            .send_many(subscriptions, notification, options)
+            .await)
+    }
+}
 
 #[async_trait]
 pub trait PushProvider: Send + Sync {

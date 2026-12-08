@@ -17,9 +17,12 @@ use axum::{
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
 use ece::EcKeyComponents;
-use molecule_api::push::{
-    Notification, NotificationOptions, PushError, PushProvider, SendOptions, Subscription,
-    SubscriptionKeys, Urgency, VapidConfig,
+use molecule_api::{
+    bond::Registry,
+    push::{
+        Notification, NotificationOptions, PushClient, PushError, PushProvider, SendOptions,
+        Subscription, SubscriptionKeys, Urgency, VapidConfig,
+    },
 };
 use molecule_api_push_notifications_web_push::{EndpointPolicy, WebPush};
 use p256::ecdsa::{Signature, VerifyingKey, signature::Verifier};
@@ -280,10 +283,18 @@ async fn configured_vapid_keys_sign_and_encrypt_to_isolated_receiver() {
         .allow_origin(&fixture.state.origin)
         .expect("allow isolated origin");
     let provider = WebPush::new(endpoints, TIMEOUT).expect("push provider");
-    provider
+    let registry = Registry::default();
+    let client = PushClient::new(&registry);
+    client.set_provider(Arc::new(provider)).unwrap();
+    client
         .configure(None)
         .expect("configured VAPID pair is valid");
-    let result = provider
+    let configured = client
+        .fetch_public_key()
+        .await
+        .expect("configured public key");
+    assert!(configured.as_deref() == Some(fixture.state.vapid_public.as_str()));
+    let result = client
         .send(
             &fixture.subscription("accepted"),
             &notification(),

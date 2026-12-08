@@ -8171,6 +8171,11 @@
   "@molecule/api-push-notifications": {
     "checks": [
       {
+        "case": "push_core_keeps_provider_optional_and_delegates_delivery_and_vapid_operations",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/push_core_contract.rs"
+      },
+      {
         "case": "push_capture_preserves_failures_and_excludes_subscription_secrets",
         "mode": "contract",
         "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
@@ -8179,7 +8184,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/push.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-push-notifications-molecule": {
     "checks": [
