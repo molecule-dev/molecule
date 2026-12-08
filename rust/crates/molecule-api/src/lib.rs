@@ -25,6 +25,7 @@ pub mod data_store;
 pub mod database;
 pub mod deploy_target;
 pub mod document_text;
+pub mod drug_database;
 pub mod email;
 pub mod email_inbound;
 pub mod embeddings;

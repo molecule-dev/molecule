@@ -3569,6 +3569,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-cart"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-rate-limit",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-catalogs"
 version = "0.1.0"
 dependencies = [
@@ -3728,6 +3745,20 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "molecule-api-drug-database-rxnorm"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "molecule-api",
+ "molecule-api-http",
+ "reqwest",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]
@@ -5028,6 +5059,22 @@ dependencies = [
  "http",
  "molecule-api",
  "molecule-api-http",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
+name = "molecule-api-sms-vonage"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-http",
+ "reqwest",
+ "serde",
  "serde_json",
  "tokio",
  "url",

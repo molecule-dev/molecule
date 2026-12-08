@@ -1,0 +1,24 @@
+[package]
+name = "molecule-api-cart"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+axum.workspace = true
+chrono.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-auth = { path = "../auth", version = "=0.1.0" }
+serde.workspace = true
+serde_json.workspace = true
+uuid.workspace = true
+
+[dev-dependencies]
+molecule-api-rate-limit = { path = "../rate-limit", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+tokio.workspace = true
+tower.workspace = true
+
+[lints]
+workspace = true

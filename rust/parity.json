@@ -3633,7 +3633,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
+          "mode": "contract",
+          "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/drug_database.rs"
+      ]
     },
     "@molecule/api-drug-database-rxnorm": {
       "group": "bonds",
@@ -3642,7 +3652,17 @@
       "dependencies": [
         "@molecule/api-drug-database"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
+          "mode": "stub-server",
+          "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/drug-rxnorm/src/lib.rs"
+      ]
     },
     "@molecule/api-email-templates": {
       "group": "core",
@@ -9319,7 +9339,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_cart_contract",
+          "mode": "contract",
+          "path": "rust/crates/cart/tests/cart_contract.rs"
+        },
+        {
+          "case": "postgres_cart_contract",
+          "mode": "local-live",
+          "path": "rust/crates/cart/tests/cart_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/cart/src/lib.rs",
+        "rust/crates/cart/src/model.rs",
+        "rust/crates/cart/src/store.rs",
+        "rust/crates/cart/src/routes.rs"
+      ]
     },
     "@molecule/api-resource-comment": {
       "group": "resources",
@@ -11345,7 +11383,22 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "vonage_sends_ordered_form_messages_and_preserves_both_provider_id_shapes",
+          "mode": "stub-server",
+          "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
+        },
+        {
+          "case": "vonage_missing_credentials_and_unsupported_operations_fail_before_any_request",
+          "mode": "contract",
+          "path": "rust/crates/sms-vonage/tests/vonage_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/sms-vonage/src/lib.rs"
+      ]
     },
     "@molecule/api-smtp": {
       "group": "utilities",
