@@ -7328,16 +7328,35 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/http/nethttp/client_test.go",
           "case": "TestHTTPContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/httpclient/provider_test.go",
+          "case": "TestNativeHTTPRejectsRequestBaseOutsideConfiguredOrigin"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/core/httpclient/provider_test.go",
+          "case": "TestScopedHTTPNativeFallbackAndVerbs",
+          "receipt": "go/evidence/local-live-http-c7dcac17f2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaultbonds/standard_test.go",
+          "case": "TestStandardBondsServeSQLiteAndExpressCompatibleMiddleware",
+          "receipt": "go/evidence/local-live-http-c7dcac17f2.json"
         }
       ],
       "implementation": [
-        "go/core/httpclient/http.go"
+        "go/core/httpclient/http.go",
+        "go/core/httpclient/native.go",
+        "go/core/httpclient/provider.go"
       ]
     },
     "@molecule/api-http-axios": {
