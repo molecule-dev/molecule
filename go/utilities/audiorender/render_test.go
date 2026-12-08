@@ -11,6 +11,10 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/queue/memory"
+	"github.com/molecule-dev/molecule/go/core/queue"
 )
 
 func TestAudioRenderArgvConfinement(t *testing.T) {
@@ -113,6 +117,80 @@ func TestAudioRenderFFmpegFormatsAndTimeline(t *testing.T) {
 	cancel()
 	if _, err := app.Render(cancelled, session, Options{Format: WAV}); !errors.Is(err, context.Canceled) {
 		t.Fatalf("cancelled FFmpeg render returned %v", err)
+	}
+}
+
+func TestAudioQueuedWorkerAndCancellation(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_FFMPEG") != "1" {
+		t.Skip("set MOLECULE_TEST_FFMPEG=1 to exercise the local audio worker")
+	}
+	provider, err := memory.New(memory.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	handle, err := provider.Create(t.Context(), "go-audio-jobs", queue.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	media, output := t.TempDir(), t.TempDir()
+	renderer, err := Open(Config{MediaRoot: media, OutputRoot: output})
+	if err != nil {
+		t.Fatal(err)
+	}
+	jobs, err := NewJobs(renderer, handle)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancelled, err := jobs.Enqueue(t.Context(), Session{Duration: .03}, Options{Format: WAV})
+	if err != nil || cancelled.Status != Queued || !jobs.Cancel(cancelled.ID) {
+		t.Fatal("queued render was not cancellable")
+	}
+	source := writeTone(t, media)
+	session := Session{Duration: .13, Channels: []Channel{{ID: "go-one", Clips: []Clip{{AudioURL: source, Duration: .12}}}}}
+	queued, err := jobs.Enqueue(t.Context(), session, Options{Format: WAV, SampleRate: 8000})
+	if err != nil || queued.Status != Queued || queued.QueueName != "go-audio-jobs" || queued.Session.Duration != session.Duration {
+		t.Fatal("queue did not return a complete queued job descriptor")
+	}
+	queued.Session.Channels[0].Clips[0].AudioURL = "go-missing.wav"
+	ctx, cancel := context.WithTimeout(t.Context(), 3*time.Second)
+	defer cancel()
+	worker := make(chan error, 1)
+	go func() { worker <- jobs.RunWorker(ctx) }()
+	tick := time.NewTicker(10 * time.Millisecond)
+	defer tick.Stop()
+	for ctx.Err() == nil {
+		state, found := jobs.Status(queued.ID)
+		if !found || state.Status == Failed {
+			t.Fatal("valid queued render failed")
+		}
+		if state.Status == Completed {
+			if state.StartedAt.IsZero() || state.FinishedAt.Before(state.StartedAt) || jobs.Cancel(queued.ID) {
+				t.Fatal("a completed job lost its timestamps or allowed cancellation")
+			}
+			break
+		}
+		select {
+		case <-ctx.Done():
+		case <-tick.C:
+		}
+	}
+	if completed, _ := jobs.Status(queued.ID); completed.Status != Completed {
+		t.Fatal("audio worker did not finish the queued render")
+	}
+	if early, _ := jobs.Status(cancelled.ID); early.Status != Cancelled || !early.StartedAt.IsZero() {
+		t.Fatal("a cancelled queued render entered processing")
+	}
+	if err := jobs.Process(t.Context(), queue.Message{Body: []byte(`{"jobId":"` + queued.ID + `"}`)}); err != nil {
+		t.Fatal("a duplicate delivery should leave the terminal result untouched")
+	}
+	files, err := os.ReadDir(output)
+	if err != nil || len(files) != 1 || files[0].Name() != filepath.Base(queued.OutputPath) {
+		t.Fatal("worker rendered more than the single authorized output")
+	}
+	cancel()
+	if err := <-worker; !errors.Is(err, context.Canceled) {
+		t.Fatalf("worker shutdown did not respect the context: %v", err)
 	}
 }
 

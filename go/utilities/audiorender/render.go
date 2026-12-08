@@ -285,7 +285,7 @@ func (r *Renderer) Build(session Session, options Options, destination string) (
 	if !plainPath(destination) || !filepath.IsAbs(destination) || !under(r.output, destination) {
 		return Command{}, ErrPath
 	}
-	args := []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-filter_complex_threads", "1"}
+	args := []string{"-nostdin", "-hide_banner", "-loglevel", "error", "-n", "-filter_complex_threads", "1"}
 	filters, mixes := []string{}, []string{}
 	seen := map[string]bool{}
 	input, rate := 0, options.SampleRate
@@ -384,17 +384,14 @@ func (r *Renderer) Render(ctx context.Context, session Session, options Options)
 		}
 		output = filepath.Join(parent, filepath.Base(output))
 	}
-	part, err := os.CreateTemp(r.output, "go-audio-*")
+	work, err := os.MkdirTemp(r.output, "go-audio-*")
 	if err != nil {
 		return "", ErrRender
 	}
-	temporary := part.Name()
-	defer os.Remove(temporary)
-	if err := part.Close(); err != nil {
-		return "", ErrRender
-	}
+	defer os.RemoveAll(work)
+	temporary := filepath.Join(work, "output")
 	if output == "" {
-		output = temporary + "." + string(options.Format)
+		output = work + "." + string(options.Format)
 	}
 	command, err := r.Build(session, options, temporary)
 	if err != nil {
@@ -413,7 +410,8 @@ func (r *Renderer) Render(ctx context.Context, session Session, options Options)
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
-	if info, err := os.Stat(temporary); err != nil || info.Size() == 0 || info.Size() >= r.maxOutputBytes || os.Link(temporary, output) != nil {
+	if info, err := os.Lstat(temporary); err != nil || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() >= r.maxOutputBytes ||
+		os.Chmod(temporary, 0600) != nil || os.Link(temporary, output) != nil {
 		return "", ErrRender
 	}
 	return output, nil

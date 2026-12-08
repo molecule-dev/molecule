@@ -2866,7 +2866,8 @@
         }
       ],
       "implementation": [
-        "go/utilities/audiorender/render.go"
+        "go/utilities/audiorender/render.go",
+        "go/utilities/audiorender/jobs.go"
       ]
     },
     "@molecule/api-audit": {
