@@ -24,7 +24,7 @@ use molecule_api::{
     server::Readiness,
     two_factor::TWO_FACTOR,
 };
-use molecule_api_auth::AuthConfig;
+use molecule_api_auth::{AuthConfig, DEVICE};
 use molecule_api_runtime_defaults::{App, Error, Options, Profile, SESSION_KEY};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde::Deserialize;
@@ -192,6 +192,7 @@ async fn postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() 
 async fn exercise(database: Arc<dyn Database>) {
     let app = App::new(options(Profile::Portable, Some(Arc::clone(&database)))).unwrap();
     let auth = app.auth(AuthConfig::default()).await.unwrap();
+    assert!(app.bonds().require(DEVICE).is_ok());
     let normal = auth.router().route("/echo", post(echo));
     let raw = Router::new().route("/raw", post(|body: Bytes| async move { body }));
     let readiness = Arc::new(DatabaseReadiness(database.clone()));

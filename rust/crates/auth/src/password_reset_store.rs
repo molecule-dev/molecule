@@ -28,7 +28,7 @@ impl Store {
     ) -> Result<bool, DatabaseError> {
         let at = timestamp();
         let result = self
-            .0
+            .database
             .query(
                 r#"UPDATE "usersSecrets" SET "passwordResetToken" = $2, "passwordResetTokenAt" = $3
                    WHERE id = (SELECT id FROM users WHERE email = $1) RETURNING id"#,
@@ -47,7 +47,7 @@ impl Store {
         digest: &str,
     ) -> Result<Option<ResetCredential>, DatabaseError> {
         let result = self
-            .0
+            .database
             .query(
                 r#"SELECT id, "passwordResetTokenAt" FROM "usersSecrets"
                    WHERE "passwordResetToken" = $1 LIMIT 2"#,
@@ -73,7 +73,7 @@ impl Store {
         password_hash: &str,
     ) -> Result<bool, DatabaseError> {
         let user = reset.id.to_string();
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
         let updated = tx
             .query(
                 r#"UPDATE "usersSecrets" SET "passwordHash" = $4,
@@ -98,6 +98,7 @@ impl Store {
         )
         .await?;
         tx.commit().await?;
+        self.notify_revoked(super::DeviceRevocation::User(reset.id));
         Ok(true)
     }
 }

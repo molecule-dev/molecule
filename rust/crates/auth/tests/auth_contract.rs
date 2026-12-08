@@ -13,7 +13,7 @@ use molecule_api::{
         VapidConfig, VapidKeys,
     },
 };
-use molecule_api_auth::{ApiKeys, Auth, AuthConfig};
+use molecule_api_auth::{ApiKeys, Auth, AuthConfig, DeviceRevocation};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use totp_rs::{Algorithm, Secret, TOTP};
@@ -162,12 +162,84 @@ async fn api_key_prefix_contract(keys: &ApiKeys, owner: Uuid) {
     }
 }
 
+async fn device_service_contract(auth: &Auth, database: &dyn Database) {
+    let user = Uuid::new_v4();
+    let name = format!("rust-device-service-{user}");
+    database.query(
+        r#"INSERT INTO users (id, username, "createdAt", "updatedAt") VALUES ($1, $2, '2026-01-01', '2026-01-01')"#,
+        &[Parameter::Text(&user.to_string()), Parameter::Text(&name)],
+    ).await.unwrap();
+    let service = auth.device_service();
+    let mut revocations = service.revocations().unwrap();
+    let (first, repeated) = tokio::join!(
+        service.create_or_update(user, "rust-service-device"),
+        service.create_or_update(user, "rust-service-device"),
+    );
+    let first = first.unwrap();
+    assert_eq!(first, repeated.unwrap());
+    assert!(service.exists(first).await.unwrap());
+    database
+        .query(
+            r#"UPDATE devices SET "updatedAt" = '2026-01-01' WHERE id = $1"#,
+            &[Parameter::Text(&first.to_string())],
+        )
+        .await
+        .unwrap();
+    service.update_last_seen(first).await.unwrap();
+    let device = database
+        .query(
+            r#"SELECT "updatedAt" FROM devices WHERE id = $1"#,
+            &[Parameter::Text(&first.to_string())],
+        )
+        .await
+        .unwrap();
+    assert!(
+        matches!(&device.rows[0]["updatedAt"], Cell::Text(updated) if updated.as_str() > "2026-01-01")
+    );
+
+    let second = service
+        .create_or_update(user, "rust-service-other")
+        .await
+        .unwrap();
+    service.delete(second).await.unwrap();
+    assert_eq!(
+        revocations.try_recv().unwrap(),
+        DeviceRevocation::Device(second)
+    );
+    assert!(!service.exists(second).await.unwrap());
+    let second = service
+        .create_or_update(user, "rust-service-other")
+        .await
+        .unwrap();
+    service.delete_others_by_user(user, first).await.unwrap();
+    assert_eq!(
+        revocations.try_recv().unwrap(),
+        DeviceRevocation::User(user)
+    );
+    assert!(service.exists(first).await.unwrap());
+    assert!(!service.exists(second).await.unwrap());
+    service.delete_by_user(user).await.unwrap();
+    assert_eq!(
+        revocations.try_recv().unwrap(),
+        DeviceRevocation::User(user)
+    );
+    assert!(!service.exists(first).await.unwrap());
+    database
+        .query(
+            "DELETE FROM users WHERE id = $1",
+            &[Parameter::Text(&user.to_string())],
+        )
+        .await
+        .unwrap();
+}
+
 async fn browser_session_contract(database: Arc<dyn Database>) {
     let mut signing_key = [0; 32];
     getrandom::fill(&mut signing_key).unwrap();
     let auth = Auth::new(database.clone(), &signing_key, AuthConfig::default())
         .await
         .unwrap();
+    device_service_contract(&auth, database.as_ref()).await;
     let keys = ApiKeys::open(database.clone()).await.unwrap();
     let app = auth.router();
     let username = format!("rust-{}", Uuid::new_v4());
@@ -274,6 +346,18 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
         saved["props"]["pushSubscription"]
     );
     assert!(details["props"].get("isCurrent").is_none());
+    let subscribed = auth
+        .device_service()
+        .subscriptions(Uuid::parse_str(user).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(subscribed.len(), 1);
+    assert_eq!(subscribed[0].id, Uuid::parse_str(device).unwrap());
+    assert_eq!(subscribed[0].platform.as_deref(), Some("fcm"));
+    assert_eq!(
+        subscribed[0].subscription.as_ref(),
+        saved["props"].get("pushSubscription")
+    );
 
     let (status, _, removed) = call(
         &app,

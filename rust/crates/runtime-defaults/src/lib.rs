@@ -32,7 +32,7 @@ use molecule_api::{
     server::{self, Readiness},
     two_factor::TWO_FACTOR,
 };
-use molecule_api_auth::{Auth, AuthConfig, PasswordResetEmail, StartupError};
+use molecule_api_auth::{Auth, AuthConfig, DEVICE, PasswordResetEmail, StartupError};
 use molecule_api_email::Capture;
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
 use molecule_api_password_bcrypt::Bcrypt;
@@ -227,22 +227,25 @@ impl App {
         )
         .await
         .map_err(Error::Auth)?;
-        if self.captured_email.is_some() {
-            return Ok(auth);
-        }
-        let email = self.bonds.require(EMAILS).map_err(Error::MissingBond)?;
-        let configuration = self.bonds.require(CONFIG).map_err(Error::MissingBond)?;
-        let origin = configuration
-            .get("SITE_ORIGIN")
-            .filter(|value| !value.expose().is_empty())
-            .or_else(|| configuration.get("APP_ORIGIN"));
-        let from = configuration
-            .get("EMAIL_FROM")
-            .map(|value| value.expose().to_owned());
-        let delivery =
-            PasswordResetEmail::new(email, origin.as_ref().map(SecretValue::expose), from)
-                .map_err(Error::Auth)?;
-        Ok(auth.with_password_reset_email(delivery))
+        let auth = if self.captured_email.is_some() {
+            auth
+        } else {
+            let email = self.bonds.require(EMAILS).map_err(Error::MissingBond)?;
+            let configuration = self.bonds.require(CONFIG).map_err(Error::MissingBond)?;
+            let origin = configuration
+                .get("SITE_ORIGIN")
+                .filter(|value| !value.expose().is_empty())
+                .or_else(|| configuration.get("APP_ORIGIN"));
+            let from = configuration
+                .get("EMAIL_FROM")
+                .map(|value| value.expose().to_owned());
+            let delivery =
+                PasswordResetEmail::new(email, origin.as_ref().map(SecretValue::expose), from)
+                    .map_err(Error::Auth)?;
+            auth.with_password_reset_email(delivery)
+        };
+        self.bonds.get_or_bond(DEVICE, auth.device_service());
+        Ok(auth)
     }
 
     pub fn router(

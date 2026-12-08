@@ -1,0 +1,145 @@
+use async_trait::async_trait;
+use molecule_api::{
+    bond::Category,
+    database::{DatabaseError, Parameter},
+};
+use serde_json::Value;
+use tokio::sync::broadcast;
+use uuid::Uuid;
+
+use super::{Store, decode_error, identifier, push_subscription, text, timestamp};
+
+pub const DEVICE: Category<dyn DeviceService> = Category::new("device");
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DeviceRevocation {
+    Device(Uuid),
+    User(Uuid),
+}
+
+/// A device whose owner enabled push notifications.
+pub struct SubscribedDevice {
+    pub id: Uuid,
+    pub platform: Option<String>,
+    pub subscription: Option<Value>,
+}
+
+#[async_trait]
+pub trait DeviceService: Send + Sync {
+    async fn create_or_update(&self, user_id: Uuid, name: &str) -> Result<Uuid, DatabaseError>;
+    async fn update_last_seen(&self, device_id: Uuid) -> Result<(), DatabaseError>;
+    async fn exists(&self, device_id: Uuid) -> Result<bool, DatabaseError>;
+    async fn delete(&self, device_id: Uuid) -> Result<(), DatabaseError>;
+    async fn delete_by_user(&self, user_id: Uuid) -> Result<(), DatabaseError>;
+    async fn delete_others_by_user(
+        &self,
+        user_id: Uuid,
+        keep_device: Uuid,
+    ) -> Result<(), DatabaseError>;
+    async fn subscriptions(&self, user_id: Uuid) -> Result<Vec<SubscribedDevice>, DatabaseError>;
+
+    fn revocations(&self) -> Option<broadcast::Receiver<DeviceRevocation>> {
+        None
+    }
+}
+
+#[async_trait]
+impl DeviceService for Store {
+    async fn create_or_update(&self, user_id: Uuid, name: &str) -> Result<Uuid, DatabaseError> {
+        let user = user_id.to_string();
+        let device = Uuid::new_v4().to_string();
+        let now = timestamp();
+        let result = self.database.query(
+            r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $4)
+               ON CONFLICT ("userId", name) DO UPDATE SET "updatedAt" = excluded."updatedAt" RETURNING id"#,
+            &[Parameter::Text(&device), Parameter::Text(&user), Parameter::Text(name), Parameter::Text(&now)],
+        ).await?;
+        identifier(result.rows.first().ok_or_else(decode_error)?, "id")
+    }
+
+    async fn update_last_seen(&self, device_id: Uuid) -> Result<(), DatabaseError> {
+        self.database
+            .query(
+                r#"UPDATE devices SET "updatedAt" = $2 WHERE id = $1"#,
+                &[
+                    Parameter::Text(&device_id.to_string()),
+                    Parameter::Text(&timestamp()),
+                ],
+            )
+            .await?;
+        Ok(())
+    }
+
+    async fn exists(&self, device_id: Uuid) -> Result<bool, DatabaseError> {
+        let result = self
+            .database
+            .query(
+                "SELECT id FROM devices WHERE id = $1",
+                &[Parameter::Text(&device_id.to_string())],
+            )
+            .await?;
+        Ok(!result.rows.is_empty())
+    }
+
+    async fn delete(&self, device_id: Uuid) -> Result<(), DatabaseError> {
+        self.database
+            .query(
+                "DELETE FROM devices WHERE id = $1",
+                &[Parameter::Text(&device_id.to_string())],
+            )
+            .await?;
+        self.notify_revoked(DeviceRevocation::Device(device_id));
+        Ok(())
+    }
+
+    async fn delete_by_user(&self, user_id: Uuid) -> Result<(), DatabaseError> {
+        self.database
+            .query(
+                r#"DELETE FROM devices WHERE "userId" = $1"#,
+                &[Parameter::Text(&user_id.to_string())],
+            )
+            .await?;
+        self.notify_revoked(DeviceRevocation::User(user_id));
+        Ok(())
+    }
+
+    async fn delete_others_by_user(
+        &self,
+        user_id: Uuid,
+        keep_device: Uuid,
+    ) -> Result<(), DatabaseError> {
+        self.database
+            .query(
+                r#"DELETE FROM devices WHERE "userId" = $1 AND id <> $2"#,
+                &[
+                    Parameter::Text(&user_id.to_string()),
+                    Parameter::Text(&keep_device.to_string()),
+                ],
+            )
+            .await?;
+        self.notify_revoked(DeviceRevocation::User(user_id));
+        Ok(())
+    }
+
+    async fn subscriptions(&self, user_id: Uuid) -> Result<Vec<SubscribedDevice>, DatabaseError> {
+        let result = self.database.query(
+            r#"SELECT id, "pushPlatform", "pushSubscription" FROM devices WHERE "userId" = $1 AND "hasPushSubscription" = TRUE"#,
+            &[Parameter::Text(&user_id.to_string())],
+        ).await?;
+        result
+            .rows
+            .iter()
+            .map(|row| {
+                Ok(SubscribedDevice {
+                    id: identifier(row, "id")?,
+                    platform: text(row, "pushPlatform"),
+                    subscription: push_subscription(row)?,
+                })
+            })
+            .collect()
+    }
+
+    fn revocations(&self) -> Option<broadcast::Receiver<DeviceRevocation>> {
+        Some(self.revocations.subscribe())
+    }
+}

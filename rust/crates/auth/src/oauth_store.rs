@@ -116,7 +116,7 @@ impl Store {
         redirect_path: &str,
         expires_at: i64,
     ) -> Result<(), DatabaseError> {
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
         tx.query(
             r#"DELETE FROM "oauthFlows" WHERE expires_at <= $1"#,
             &[Parameter::Integer(Utc::now().timestamp())],
@@ -135,7 +135,7 @@ impl Store {
         provider: &str,
         redirect_path: &str,
     ) -> Result<bool, DatabaseError> {
-        let result=self.0.query(r#"DELETE FROM "oauthFlows" WHERE state_hash=$1 AND verifier_hash=$2 AND provider=$3 AND redirect_path=$4 AND expires_at>$5 RETURNING state_hash"#,&[
+        let result=self.database.query(r#"DELETE FROM "oauthFlows" WHERE state_hash=$1 AND verifier_hash=$2 AND provider=$3 AND redirect_path=$4 AND expires_at>$5 RETURNING state_hash"#,&[
             Parameter::Text(state_hash),Parameter::Text(verifier_hash),Parameter::Text(provider),Parameter::Text(redirect_path),Parameter::Integer(Utc::now().timestamp()),
         ]).await?;
         Ok(!result.rows.is_empty())
@@ -148,7 +148,8 @@ impl Store {
     ) -> Result<OAuthLogin, DatabaseError> {
         let profile = Profile::new(props);
         let at = timestamp();
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
+        let mut reclaimed = false;
         let user = if let Some(row) = select_identity(tx.as_mut(), &profile).await? {
             backfill_existing(tx.as_mut(), &row, &profile, &at).await?
         } else if let Some(row) = select_email(tx.as_mut(), profile.email.as_deref()).await? {
@@ -160,6 +161,7 @@ impl Store {
                 tx.rollback().await?;
                 return Ok(OAuthLogin::EmailCollision);
             };
+            reclaimed = true;
             user
         } else if let Some(user) = insert_user(tx.as_mut(), &profile, &at).await? {
             user
@@ -184,6 +186,9 @@ impl Store {
         };
         let device = identifier(row, "id")?;
         tx.commit().await?;
+        if reclaimed {
+            self.notify_revoked(super::DeviceRevocation::User(user.id));
+        }
         Ok(OAuthLogin::SignedIn {
             user: Box::new(user),
             device,

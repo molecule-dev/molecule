@@ -1,3 +1,5 @@
+#[path = "device_service.rs"]
+pub(crate) mod device_service;
 #[path = "oauth_store.rs"]
 mod oauth;
 #[path = "password_reset_store.rs"]
@@ -11,10 +13,12 @@ use molecule_api::database::{
 };
 use molecule_api::middleware::validation::Order;
 use serde::Serialize;
+use tokio::sync::broadcast;
 use uuid::Uuid;
 
 use crate::device_query::DeviceQuery;
 use crate::device_update::{DeviceUpdate, PushPlatform, UpdatedDevice};
+use device_service::DeviceRevocation;
 
 pub(crate) use oauth::OAuthLogin;
 pub(crate) use password_reset::ResetCredential;
@@ -110,7 +114,10 @@ pub(crate) struct Device {
 }
 
 #[derive(Clone)]
-pub(crate) struct Store(Arc<dyn Database>);
+pub(crate) struct Store {
+    database: Arc<dyn Database>,
+    revocations: broadcast::Sender<DeviceRevocation>,
+}
 
 impl Store {
     pub(crate) async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
@@ -122,7 +129,14 @@ impl Store {
         ensure_reset_columns(&*database).await?;
         password_reset::initialize(&*database).await?;
         oauth::initialize(&*database).await?;
-        Ok(Self(database))
+        Ok(Self {
+            database,
+            revocations: broadcast::channel(64).0,
+        })
+    }
+
+    fn notify_revoked(&self, event: DeviceRevocation) {
+        let _ = self.revocations.send(event);
     }
 
     pub(crate) async fn register(
@@ -133,7 +147,7 @@ impl Store {
     ) -> Result<(User, Uuid), DatabaseError> {
         let user_id = Uuid::new_v4().to_string();
         let at = timestamp();
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
         let user = tx.query(
             r#"INSERT INTO users (id, username, email, name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $5, $5) RETURNING *"#,
             &[Parameter::Text(&user_id), nullable(input.username.as_deref()), nullable(input.email.as_deref()), nullable(input.name.as_deref()), Parameter::Text(&at)],
@@ -159,9 +173,9 @@ impl Store {
         email: Option<&str>,
     ) -> Result<Option<PrivateUser>, DatabaseError> {
         let result = if let Some(username) = username {
-            self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE username = $1"#, &[Parameter::Text(username)]).await?
+            self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE username = $1"#, &[Parameter::Text(username)]).await?
         } else if let Some(email) = email {
-            self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE email = $1"#, &[Parameter::Text(email)]).await?
+            self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE email = $1"#, &[Parameter::Text(email)]).await?
         } else {
             return Ok(None);
         };
@@ -170,7 +184,7 @@ impl Store {
 
     pub(crate) async fn find(&self, id: Uuid) -> Result<Option<PrivateUser>, DatabaseError> {
         let id = id.to_string();
-        let result = self.0.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[Parameter::Text(&id)]).await?;
+        let result = self.database.query(r#"SELECT users.*, secrets."passwordHash", secrets."twoFactorSecret", secrets."pendingTwoFactorSecret", secrets."lastTwoFactorTimeStep" FROM users INNER JOIN "usersSecrets" secrets USING (id) WHERE users.id = $1"#, &[Parameter::Text(&id)]).await?;
         result.rows.first().map(PrivateUser::try_from).transpose()
     }
 
@@ -183,7 +197,7 @@ impl Store {
         let user_id = user.user.id.to_string();
         let id = Uuid::new_v4().to_string();
         let at = timestamp();
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
         // Serialize successful login against password rotation before touching devices.
         let unchanged = tx.query(
             r#"UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE id = $1 AND "passwordHash" = $2 RETURNING id"#,
@@ -228,15 +242,15 @@ impl Store {
         expected_hash: &str,
         new_hash: &str,
     ) -> Result<bool, DatabaseError> {
-        let user = user.to_string();
+        let user_id = user.to_string();
         let device = current_device.to_string();
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
         let updated = tx.query(
             r#"UPDATE "usersSecrets" SET "passwordHash" = $3, "passwordResetToken" = NULL, "passwordResetTokenAt" = NULL
                WHERE id = $1 AND "passwordHash" = $2
                  AND EXISTS (SELECT 1 FROM devices WHERE "userId" = $1 AND id = $4)
                RETURNING id"#,
-            &[Parameter::Text(&user), Parameter::Text(expected_hash), Parameter::Text(new_hash), Parameter::Text(&device)],
+            &[Parameter::Text(&user_id), Parameter::Text(expected_hash), Parameter::Text(new_hash), Parameter::Text(&device)],
         ).await?;
         if updated.rows.is_empty() {
             tx.rollback().await?;
@@ -244,18 +258,22 @@ impl Store {
         }
         tx.query(
             r#"DELETE FROM devices WHERE "userId" = $1 AND id <> $2"#,
-            &[Parameter::Text(&user), Parameter::Text(&device)],
+            &[Parameter::Text(&user_id), Parameter::Text(&device)],
         )
         .await?;
         tx.commit().await?;
+        self.notify_revoked(DeviceRevocation::User(user));
         Ok(true)
     }
 
     pub(crate) async fn remove_user(&self, user: Uuid) -> Result<(), DatabaseError> {
-        let user = user.to_string();
-        self.0
-            .query("DELETE FROM users WHERE id = $1", &[Parameter::Text(&user)])
+        self.database
+            .query(
+                "DELETE FROM users WHERE id = $1",
+                &[Parameter::Text(&user.to_string())],
+            )
             .await?;
+        self.notify_revoked(DeviceRevocation::User(user));
         Ok(())
     }
 
@@ -263,7 +281,7 @@ impl Store {
         let user = user.to_string();
         let device = device.to_string();
         let result = self
-            .0
+            .database
             .query(
                 r#"SELECT id FROM devices WHERE id = $1 AND "userId" = $2"#,
                 &[Parameter::Text(&device), Parameter::Text(&user)],
@@ -274,13 +292,13 @@ impl Store {
 
     pub(crate) async fn revoke(&self, user: Uuid, device: Uuid) -> Result<(), DatabaseError> {
         let user = user.to_string();
-        let device = device.to_string();
-        self.0
+        self.database
             .query(
                 r#"DELETE FROM devices WHERE id = $1 AND "userId" = $2"#,
-                &[Parameter::Text(&device), Parameter::Text(&user)],
+                &[Parameter::Text(&device.to_string()), Parameter::Text(&user)],
             )
             .await?;
+        self.notify_revoked(DeviceRevocation::Device(device));
         Ok(())
     }
 
@@ -312,7 +330,7 @@ impl Store {
             query.field.name(),
             bindings.len()
         ));
-        let result = self.0.query(&sql, &bindings).await?;
+        let result = self.database.query(&sql, &bindings).await?;
         let mut devices: Vec<Device> = result
             .rows
             .iter()
@@ -332,7 +350,7 @@ impl Store {
         let user = user.to_string();
         let id = id.to_string();
         let result = self
-            .0
+            .database
             .query(
                 r#"SELECT * FROM devices WHERE id = $1 AND "userId" = $2"#,
                 &[Parameter::Text(&id), Parameter::Text(&user)],
@@ -364,7 +382,7 @@ impl Store {
             .has_push_subscription
             .map_or(Parameter::Null(ParameterType::Boolean), Parameter::Boolean);
         let updated_at = timestamp();
-        let result = self.0.query(
+        let result = self.database.query(
             r#"UPDATE devices SET name = COALESCE($3, name), "pushPlatform" = COALESCE($4, "pushPlatform"),
                 "pushSubscription" = CASE WHEN $8 THEN $5 ELSE "pushSubscription" END,
                 "hasPushSubscription" = COALESCE($6, "hasPushSubscription"), "updatedAt" = $7
@@ -394,7 +412,7 @@ impl Store {
     ) -> Result<Option<User>, DatabaseError> {
         let user = user.to_string();
         let at = timestamp();
-        let result = self.0.query(
+        let result = self.database.query(
             r#"UPDATE users SET username = COALESCE($2, username), name = COALESCE($3, name), email = COALESCE($4, email),
               "emailVerified" = CASE WHEN $4 IS NOT NULL AND $4 <> email THEN FALSE ELSE "emailVerified" END,
               avatar = COALESCE($5, avatar), bio = COALESCE($6, bio), "updatedAt" = $7 WHERE id = $1 RETURNING *"#,
@@ -410,7 +428,7 @@ impl Store {
         step: i64,
     ) -> Result<bool, DatabaseError> {
         let user = user.to_string();
-        let result = self.0.query(r#"UPDATE "usersSecrets" SET "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "twoFactorSecret" = $2 AND "lastTwoFactorTimeStep" < $3 RETURNING id"#, &[Parameter::Text(&user), Parameter::Text(secret), Parameter::Integer(step)]).await?;
+        let result = self.database.query(r#"UPDATE "usersSecrets" SET "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "twoFactorSecret" = $2 AND "lastTwoFactorTimeStep" < $3 RETURNING id"#, &[Parameter::Text(&user), Parameter::Text(secret), Parameter::Integer(step)]).await?;
         Ok(!result.rows.is_empty())
     }
 
@@ -420,7 +438,7 @@ impl Store {
         secret: &str,
     ) -> Result<(), DatabaseError> {
         let user = user.to_string();
-        self.0
+        self.database
             .query(
                 r#"UPDATE "usersSecrets" SET "pendingTwoFactorSecret" = $2 WHERE id = $1"#,
                 &[Parameter::Text(&user), Parameter::Text(secret)],
@@ -437,7 +455,7 @@ impl Store {
         enable: bool,
     ) -> Result<bool, DatabaseError> {
         let user = user.to_string();
-        let mut tx = self.0.begin().await?;
+        let mut tx = self.database.begin().await?;
         let query = if enable {
             r#"UPDATE "usersSecrets" SET "twoFactorSecret" = $2, "pendingTwoFactorSecret" = NULL, "lastTwoFactorTimeStep" = $3 WHERE id = $1 AND "pendingTwoFactorSecret" = $2 AND "lastTwoFactorTimeStep" < $3 RETURNING id"#
         } else {
@@ -573,13 +591,6 @@ impl TryFrom<&Row> for PrivateUser {
 impl Device {
     fn parse(row: &Row, current: Option<Uuid>) -> Result<Self, DatabaseError> {
         let id = identifier(row, "id")?;
-        let subscription = match row.get("pushSubscription") {
-            Some(Cell::Json(value)) => Some(value.clone()),
-            _ => text(row, "pushSubscription")
-                .map(|value| serde_json::from_str(&value))
-                .transpose()
-                .map_err(|_| decode_error())?,
-        };
         Ok(Self {
             id,
             user_id: identifier(row, "userId")?,
@@ -589,7 +600,17 @@ impl Device {
             is_current: Some(id) == current,
             has_push_subscription: boolean(row, "hasPushSubscription"),
             push_platform: text(row, "pushPlatform"),
-            push_subscription: subscription,
+            push_subscription: push_subscription(row)?,
         })
+    }
+}
+
+fn push_subscription(row: &Row) -> Result<Option<serde_json::Value>, DatabaseError> {
+    match row.get("pushSubscription") {
+        Some(Cell::Json(value)) => Ok(Some(value.clone())),
+        _ => text(row, "pushSubscription")
+            .map(|value| serde_json::from_str(&value))
+            .transpose()
+            .map_err(|_| decode_error()),
     }
 }

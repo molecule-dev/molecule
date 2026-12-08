@@ -31,6 +31,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 use uuid::Uuid;
 
+use crate::DeviceService;
 use crate::api_key::ApiKeys;
 use crate::credentials::Passwords;
 use crate::device_query::DeviceQuery;
@@ -193,6 +194,11 @@ impl Auth {
     pub fn with_password_reset_email(mut self, delivery: PasswordResetEmail) -> Self {
         self.1 = Some(Arc::new(delivery));
         self
+    }
+
+    /// Share this application's device storage and revocation notifications with another resource.
+    pub fn device_service(&self) -> Arc<dyn DeviceService> {
+        Arc::new(self.0.store.clone())
     }
 
     /// Authenticate a request from another resource using the same cookie and bearer policy.

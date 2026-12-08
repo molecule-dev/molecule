@@ -14,3 +14,4 @@ pub use resource::{ResourceUser, authenticate_resource, can_manage_resource};
 pub use routes::{
     Auth, AuthConfig, AuthenticatedSession, AuthenticationError, PasswordResetEmail, StartupError,
 };
+pub use store::device_service::{DEVICE, DeviceRevocation, DeviceService, SubscribedDevice};

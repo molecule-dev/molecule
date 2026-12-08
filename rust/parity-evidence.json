@@ -8850,6 +8850,16 @@
         "mode": "credential-live",
         "path": "rust/crates/auth/tests/device_push_live.rs",
         "receipt": "rust/evidence/device-vapid-route-configured-live.json"
+      },
+      {
+        "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }
     ],
     "implementation": [
@@ -8858,7 +8868,8 @@
       "rust/crates/auth/src/session.rs",
       "rust/crates/auth/src/device_push_route.rs",
       "rust/crates/auth/src/device_query.rs",
-      "rust/crates/auth/src/device_update.rs"
+      "rust/crates/auth/src/device_update.rs",
+      "rust/crates/auth/src/device_service.rs"
     ],
     "status": "partial"
   },
