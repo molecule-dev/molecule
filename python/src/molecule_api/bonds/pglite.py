@@ -20,21 +20,19 @@ from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
-from molecule_api.bonds.postgresql import SQL_CAPABILITIES as POSTGRESQL_CAPABILITIES
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
+from molecule_api.database import POSTGRESQL_SQL_CAPABILITIES as SQL_CAPABILITIES
 from molecule_api.database import (
     Field,
     PoolStatistics,
     QueryResult,
     Row,
-    SqlCapabilities,
     Values,
 )
 from molecule_api.secrets import SecretDefinition
 
 _SOCKET_PORT = 5432
 _START_TIMEOUT = 25
-SQL_CAPABILITIES: SqlCapabilities = POSTGRESQL_CAPABILITIES
 
 
 class _BigIntTextLoader(Loader):
