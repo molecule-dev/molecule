@@ -1,13 +1,20 @@
 """Verify lifecycle registration, probes, request tracking, and teardown."""
 
 import asyncio
+import os
 
 import httpx
 import pytest
-from starlette.responses import StreamingResponse
-
 from molecule_api.bond import BondRegistry
-from molecule_api.bonds.asgi_lifecycle import ASGILifecycle
+from molecule_api.bonds.asgi_lifecycle import (
+    ASGILifecycle,
+    WarmupGate,
+    check_healthcheck_consistency,
+    derived_flip_wait_ms,
+    read_lifecycle_number,
+    resolve_flip_wait_ms,
+    resolve_healthcheck_declaration,
+)
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.process_lifecycle import (
     CheckOutcome,
@@ -18,6 +25,117 @@ from molecule_api.process_lifecycle import (
     WarmupStep,
 )
 from molecule_api.server import create_app
+from starlette.responses import StreamingResponse
+
+
+async def test_warmup_and_shutdown_configuration_match_typescript(
+    run_original_provider,
+    monkeypatch,
+):
+    fixture = os.getenv("MOLECULE_TEST_EXPRESS_SERVER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original Express lifecycle fixture is required")
+    original = await run_original_provider(
+        "bonds/process-lifecycle/express",
+        """
+        const {bond} = await import('@molecule/api-bond');
+        process.env.NODE_ENV = 'production';
+        process.env.LB_HEALTHCHECK_INTERVAL_MS = '40000';
+        process.env.LB_HEALTHCHECK_TIMEOUT_MS = '0x80';
+        process.env.SHUTDOWN_TIMEOUT_MS = '250ms';
+        bond('config', {get(key) {
+          if (key==='LB_HEALTHCHECK_INTERVAL_MS') return 1000.5;
+          if (key==='SHUTDOWN_TIMEOUT_MS') return 0;
+          throw new Error('not in this provider');
+        }});
+        const declaration = provider.resolveHealthcheckDeclaration();
+        const gate = provider.createWarmupGate({now:()=>0});
+        let release;
+        const stalled = new Promise(resolve => {release = resolve});
+        const remove = gate.registerStep({name:'forgotten', run:()=>stalled});
+        const old = gate.run();
+        gate.reset();
+        remove();
+        release();
+        const results = [gate.observe(true), gate.isSettled()];
+        await old;
+        results.push(gate.isSettled());
+        gate.markSettled();
+        results.push(gate.observe(true), gate.observe(true), gate.observe(false));
+        const warm = await gate.run([{name:'extra',run:()=>{}}]);
+        console.log(JSON.stringify({
+          deadline: provider.readLifecycleNumber('SHUTDOWN_TIMEOUT_MS'),
+          declaration, derived: provider.derivedFlipWaitMs(declaration),
+          wait: provider.resolveFlipWaitMs({declaration}),
+          override: provider.resolveFlipWaitMs({declaration,flipWaitMs:0}),
+          warning: provider.checkHealthcheckConsistency({declaration,flipWaitMs:0}),
+          results, warm,
+        }));
+        """,
+        {},
+        fixtures=(fixture,),
+    )
+    monkeypatch.setenv("NODE_ENV", "production")
+    monkeypatch.setenv("LB_HEALTHCHECK_INTERVAL_MS", "40000")
+    monkeypatch.setenv("LB_HEALTHCHECK_TIMEOUT_MS", "0x80")
+    monkeypatch.setenv("SHUTDOWN_TIMEOUT_MS", "250ms")
+    monkeypatch.delenv("SHUTDOWN_LB_FLIP_WAIT_MS", raising=False)
+    bonds = BondRegistry()
+
+    class Config:
+        def get(self, key):
+            return {"LB_HEALTHCHECK_INTERVAL_MS": 1000.5, "SHUTDOWN_TIMEOUT_MS": 0}[key]
+
+    bonds.bond("config", Config())
+    declaration = resolve_healthcheck_declaration(bonds)
+    gate = WarmupGate(clock=lambda: 0)
+    stalled = asyncio.Event()
+    remove = gate.register_step(WarmupStep("forgotten", stalled.wait))
+    old = gate.start()
+    gate.reset()
+    remove()
+    stalled.set()
+    results = [gate.observe(True), gate.is_settled()]
+    await old
+    results.append(gate.is_settled())
+    gate.mark_settled()
+    results.extend([gate.observe(True), gate.observe(True), gate.observe(False)])
+    assert {
+        "deadline": read_lifecycle_number(bonds, "SHUTDOWN_TIMEOUT_MS"),
+        "declaration": {
+            "intervalMs": declaration.interval_ms,
+            "timeoutMs": declaration.timeout_ms,
+        },
+        "derived": derived_flip_wait_ms(declaration),
+        "wait": resolve_flip_wait_ms(bonds, declaration=declaration),
+        "override": resolve_flip_wait_ms(
+            bonds, declaration=declaration, flip_wait_ms=0
+        ),
+        "warning": check_healthcheck_consistency(declaration, 0),
+        "results": results,
+        "warm": await gate.run([WarmupStep("extra", lambda: None)]),
+    } == original
+
+
+async def test_replaced_hooks_run_in_registration_order_and_report_errors():
+    calls = []
+
+    def broken():
+        calls.append("second")
+        raise LookupError("private diagnostic text")
+
+    lifecycle = ASGILifecycle(
+        clock=lambda: 40,
+        on_hook_error=lambda name, error: calls.append((name, type(error).__name__)),
+    )
+    remove = lifecycle.register_shutdown_hook(ShutdownHook("superseded", lambda: None))
+    lifecycle.register_shutdown_hook(ShutdownHook("failure", broken))
+    lifecycle.register_shutdown_hook(
+        ShutdownHook("superseded", lambda: calls.append("third"))
+    )
+    remove()
+    await lifecycle.run_shutdown_hooks("test")
+    assert calls == ["second", ("failure", "LookupError"), "third"]
 
 
 @pytest.mark.asyncio

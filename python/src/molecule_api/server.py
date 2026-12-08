@@ -2,7 +2,7 @@
 
 import logging
 import os
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Mapping
 from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime
 from functools import partial
@@ -27,7 +27,10 @@ from molecule_api.analytics_middleware import (
 from molecule_api.billing_routes import BillingRoutesOptions, create_billing_routes
 from molecule_api.body_parser import BodyParser
 from molecule_api.bond import BondRegistry
-from molecule_api.bonds.asgi_lifecycle import LifecycleMiddleware
+from molecule_api.bonds.asgi_lifecycle import (
+    LifecycleMiddleware,
+    apply_draining_response_headers,
+)
 from molecule_api.bonds.database_audit import DatabaseAudit
 from molecule_api.bonds.database_feature_flags import DatabaseFeatureFlags
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
@@ -42,7 +45,11 @@ from molecule_api.emails import EmailTransport
 from molecule_api.emails_inbound import InboundEmailBondsAware
 from molecule_api.encryption import Encryption
 from molecule_api.entitlements import EntitlementError
-from molecule_api.error_tracking import ErrorRequest, ErrorTracking, ErrorTrackingMiddlewareProvider
+from molecule_api.error_tracking import (
+    ErrorRequest,
+    ErrorTracking,
+    ErrorTrackingMiddlewareProvider,
+)
 from molecule_api.http import (
     ApiError,
     ResourceOperationFailure,
@@ -275,7 +282,11 @@ async def lifecycle_live_response(lifecycle: ProcessLifecycleProvider) -> Respon
     return response
 
 
-async def lifecycle_ready_response(lifecycle: ProcessLifecycleProvider) -> Response:
+async def lifecycle_ready_response(
+    lifecycle: ProcessLifecycleProvider,
+    request: Request | None = None,
+    draining_response_headers: Callable[[Request], Mapping[str, str]] | None = None,
+) -> Response:
     report = await lifecycle.is_ready()
     status = "ready" if report["ready"] else "not_ready"
     if report["draining"]:
@@ -291,6 +302,18 @@ async def lifecycle_ready_response(lifecycle: ProcessLifecycleProvider) -> Respo
         200 if report["ready"] else 503,
     )
     response.headers["Cache-Control"] = "no-store"
+    if report["draining"] and not report["ready"]:
+        extra = (
+            draining_response_headers(request)
+            if draining_response_headers and request is not None
+            else None
+        )
+        version = (
+            request.scope.get("http_version", "1.1") if request is not None else "1.1"
+        )
+        response.headers.update(
+            apply_draining_response_headers(lifecycle, extra, http_version=version)
+        )
     return response
 
 
@@ -310,6 +333,7 @@ def create_app(
     framework: str | None = None,
     use_bond_middleware: bool = True,
     lifecycle_mode: Literal["internal", "external", "disabled"] = "internal",
+    draining_response_headers: Callable[[Request], Mapping[str, str]] | None = None,
 ) -> FastAPI:
     """Mount selected resources, manage the database lifecycle and provide health routes."""
     databases = Databases(bonds)
@@ -646,7 +670,10 @@ def create_app(
             app_errors.capture_exception(
                 RuntimeError("An API request failed.") if portable_errors else error,
                 {
-                    "tags": {"source": framework or ("hono" if portable_errors else "fastapi")},
+                    "tags": {
+                        "source": framework
+                        or ("hono" if portable_errors else "fastapi")
+                    },
                     "request": context,
                 },
             )
@@ -739,9 +766,11 @@ def create_app(
             return json_response({"status": "ok"})
         return await lifecycle_live_response(lifecycle)
 
-    async def ready() -> Response:
+    async def ready(request: Request) -> Response:
         if lifecycle is not None:
-            return await lifecycle_ready_response(lifecycle)
+            return await lifecycle_ready_response(
+                lifecycle, request, draining_response_headers
+            )
         try:
             await check_database()
         except Exception as error:  # noqa: BLE001 - any failed driver round trip means unavailable

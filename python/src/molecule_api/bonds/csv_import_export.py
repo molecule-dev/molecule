@@ -70,12 +70,20 @@ def _filter(filter: Filter, parameters: list[object]) -> str:
 
 
 def _duplicate(error: Exception) -> bool:
-    return getattr(error, "sqlstate", None) == "23505" or getattr(
-        error, "sqlite_errorcode", None
-    ) in {
-        SQLITE_CONSTRAINT_PRIMARYKEY,
-        SQLITE_CONSTRAINT_UNIQUE,
-    }
+    if (sqlstate := getattr(error, "sqlstate", None)) is not None:
+        return sqlstate == "23505"
+    if (sqlite_code := getattr(error, "sqlite_errorcode", None)) is not None:
+        return sqlite_code in {SQLITE_CONSTRAINT_PRIMARYKEY, SQLITE_CONSTRAINT_UNIQUE}
+    message = str(error).lower()
+    return any(
+        marker in message
+        for marker in (
+            "duplicate key",
+            "unique constraint",
+            "unique_violation",
+            "already exists",
+        )
+    )
 
 
 def _too_large(max_bytes: int) -> ValueError:
@@ -234,7 +242,15 @@ class CsvImportExport:
         self, table: str, data: Sequence[object], options: ImportOptions | None = None
     ) -> ImportResult:
         async def read() -> Sequence[Mapping[str, object]]:
-            return [row if isinstance(row, Mapping) else {"value": row} for row in data]
+            rows = []
+            for row in data:
+                if isinstance(row, Mapping):
+                    rows.append(row)
+                elif isinstance(row, (list, tuple)):
+                    rows.append({str(index): value for index, value in enumerate(row)})
+                else:
+                    rows.append({"value": row})
+            return rows
 
         return await self._import(table, read, options)
 

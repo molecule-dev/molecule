@@ -5523,16 +5523,16 @@
         "@molecule/api-database",
         "@molecule/api-import-export"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_csv_import_export.py",
-          "case": "Quoted CSV with custom delimiters, BOM, newlines, long and partially quoted fields, Unicode, formula escaping, and byte-exact XML spreadsheet output compared to TypeScript",
+          "case": "Quoted CSV with custom delimiters, BOM, newlines, long and partially quoted fields, Unicode, formula escaping, numeric coercion and header order, and byte-exact XML spreadsheet output compared to TypeScript",
           "mode": "contract"
         },
         {
           "path": "python/tests/test_csv_import_export.py",
-          "case": "UTF-8 stream and byte limit with early reader closure, row limit before mutation, column mapping, duplicate skipping, sanitized row failures, typed JSON, job progress, and bounded filtered exports on both SQL engines",
+          "case": "UTF-8 stream and byte limit with early reader closure, row limit before mutation, column mapping, duplicate skipping, sanitized row failures, typed and positional JSON, job progress and completion, and bounded filtered exports compared to the original provider on both SQL engines",
           "mode": "local-live"
         }
       ],
@@ -8398,16 +8398,22 @@
         "@molecule/api-bond",
         "@molecule/api-process-lifecycle"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_process_lifecycle.py",
-          "case": "bounded warm-up and probes, consecutive readiness, critical and optional checks, streamed request tracking, drain headers, ordered and idempotent teardown",
+          "case": "Original TypeScript comparison of the reusable warm-up gate reset and readiness streak, config and environment precedence, zero overrides, and derived shutdown windows and diagnostics, plus bounded ordered hooks with error callbacks.",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_express_project.py",
+          "case": "Live HTTP and trusted HTTPS on SQLite and PostgreSQL, actual SIGTERM, readiness withdrawal with scoped handoff headers while live and API traffic still work, connection closure, and ordered teardown.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/asgi_lifecycle.py",
+        "python/src/molecule_api/express_project.py",
         "python/src/molecule_api/server.py"
       ]
     },
@@ -11203,6 +11209,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-451c50b2.json",
+          "case": "Checksum-verified hosted Chromium at backend ecf1f49f and mlcl draft head 451c50b2. Nine journey and CLI checks and all six scaffold tests passed across the live SQLite, PostgreSQL and RabbitMQ, and PostgreSQL and SQS configurations.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
           "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11728,6 +11739,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-0a1ee610.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-ecf1f49f.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.",
           "mode": "local-live"
         }
       ],

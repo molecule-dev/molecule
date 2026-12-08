@@ -1,7 +1,8 @@
 """Check the Python ASGI factory against the original live Express server."""
 
-import os
 import asyncio
+import os
+import signal
 import socket
 import ssl
 from pathlib import Path
@@ -9,7 +10,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import APIRouter, Request
-
 from molecule_api.body_parser import BodyParser
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.asgi_body_parser import AsgiBodyParser
@@ -254,7 +254,15 @@ async def test_express_factory_live_listener_and_database(resource_database, tls
         return router
 
     app = await create_server_factory(
-        bonds, setup_bonds=setup, run_migrations=migrate, get_router=get_router
+        bonds,
+        setup_bonds=setup,
+        run_migrations=migrate,
+        get_router=get_router,
+        draining_response_headers=lambda request: (
+            {"Fly-Replay": "elsewhere=true"}
+            if request.query_params.get("handoff") == "1"
+            else {}
+        ),
     )()
     certificate = None
     async with prepare_server(
@@ -294,11 +302,26 @@ async def test_express_factory_live_listener_and_database(resource_database, tls
                         "database": "ready"
                     }
                     assert (await client.get("/health")).json()["status"] == "ok"
-                    server.request_shutdown()
-                    during_drain = await client.get("/health/ready")
+                    assert (
+                        "Fly-Replay"
+                        not in (await client.get("/health/ready?handoff=1")).headers
+                    )
+                    assert signal.getsignal(signal.SIGTERM) == server.handle_exit
+                    signal.raise_signal(signal.SIGTERM)
+                    during_drain = await client.get("/health/ready?handoff=1")
                     assert during_drain.status_code == 503
                     assert during_drain.headers["Connection"] == "close"
+                    assert during_drain.headers["Fly-Replay"] == "elsewhere=true"
                     assert during_drain.json()["status"] == "draining"
+                    liveness = await client.get("/health/live?handoff=1")
+                    assert (
+                        liveness.status_code == 200
+                        and "Fly-Replay" not in liveness.headers
+                    )
+                    query = await client.get("/api/database?handoff=1")
+                    assert (
+                        query.status_code == 200 and "Fly-Replay" not in query.headers
+                    )
                 await asyncio.wait_for(asyncio.shield(running), 8)
             finally:
                 if not running.done():

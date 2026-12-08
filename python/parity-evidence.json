@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-ecf1f49f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2175,6 +2175,11 @@
       {
         "path": "python/evidence/browser-e2e-hosted-29fe7e2f.json",
         "case": "Checksum-verified hosted Chromium at backend 0a1ee610 and mlcl draft head 29fe7e2f. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-451c50b2.json",
+        "case": "Checksum-verified hosted Chromium at backend ecf1f49f and mlcl draft head 451c50b2. Nine journey and CLI checks and all six scaffold tests passed across the live SQLite, PostgreSQL and RabbitMQ, and PostgreSQL and SQS configurations.",
         "mode": "browser-e2e"
       },
       {
@@ -5125,16 +5130,22 @@
     ]
   },
   "@molecule/api-process-lifecycle-express": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/asgi_lifecycle.py",
+      "python/src/molecule_api/express_project.py",
       "python/src/molecule_api/server.py"
     ],
     "checks": [
       {
         "path": "python/tests/test_process_lifecycle.py",
-        "case": "bounded warm-up and probes, consecutive readiness, critical and optional checks, streamed request tracking, drain headers, ordered and idempotent teardown",
+        "case": "Original TypeScript comparison of the reusable warm-up gate reset and readiness streak, config and environment precedence, zero overrides, and derived shutdown windows and diagnostics, plus bounded ordered hooks with error callbacks.",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_express_project.py",
+        "case": "Live HTTP and trusted HTTPS on SQLite and PostgreSQL, actual SIGTERM, readiness withdrawal with scoped handoff headers while live and API traffic still work, connection closure, and ordered teardown.",
+        "mode": "local-live"
       }
     ]
   },
@@ -6079,11 +6090,11 @@
     "checks": [{"path": "python/tests/test_csv_import_export.py", "case": "app-scoped provider selection, import options, filtered export, and isolated job status with SQLite and PostgreSQL", "mode": "contract"}]
   },
   "@molecule/api-import-export-csv": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/csv_format.py", "python/src/molecule_api/bonds/csv_import_export.py"],
     "checks": [
-      {"path": "python/tests/test_csv_import_export.py", "case": "Quoted CSV with custom delimiters, BOM, newlines, long and partially quoted fields, Unicode, formula escaping, and byte-exact XML spreadsheet output compared to TypeScript", "mode": "contract"},
-      {"path": "python/tests/test_csv_import_export.py", "case": "UTF-8 stream and byte limit with early reader closure, row limit before mutation, column mapping, duplicate skipping, sanitized row failures, typed JSON, job progress, and bounded filtered exports on both SQL engines", "mode": "local-live"}
+      {"path": "python/tests/test_csv_import_export.py", "case": "Quoted CSV with custom delimiters, BOM, newlines, long and partially quoted fields, Unicode, formula escaping, numeric coercion and header order, and byte-exact XML spreadsheet output compared to TypeScript", "mode": "contract"},
+      {"path": "python/tests/test_csv_import_export.py", "case": "UTF-8 stream and byte limit with early reader closure, row limit before mutation, column mapping, duplicate skipping, sanitized row failures, typed and positional JSON, job progress and completion, and bounded filtered exports compared to the original provider on both SQL engines", "mode": "local-live"}
     ]
   },
   "@molecule/api-uptime": {

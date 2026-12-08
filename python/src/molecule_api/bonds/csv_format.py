@@ -4,6 +4,8 @@ import re
 from collections.abc import Iterator, Mapping, Sequence
 from xml.sax.saxutils import escape
 
+from molecule_api.js_values import js_string
+
 _NUMERIC_STRING = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 _EXCEL_HEADER = (
     '<?xml version="1.0"?>',
@@ -24,7 +26,8 @@ def parse_csv(
     text: str, delimiter: str = ",", *, max_rows: int | None = None
 ) -> list[dict[str, str]]:
     rows = (
-        row for row in _rows(text.removeprefix("\ufeff"), validate_delimiter(delimiter))
+        row
+        for row in _rows(text.removeprefix("\ufeff"), validate_delimiter(delimiter))
         if any(row)
     )
     headers = next(rows, ())
@@ -35,10 +38,12 @@ def parse_csv(
                 f"This CSV has more than {max_rows} rows, and was not read past that. "
                 "Pass a larger maxImportRows to the provider to import it."
             )
-        records.append({
-            name: row[index] if index < len(row) else ""
-            for index, name in enumerate(headers)
-        })
+        records.append(
+            {
+                name: row[index] if index < len(row) else ""
+                for index, name in enumerate(headers)
+            }
+        )
     return records
 
 
@@ -84,15 +89,27 @@ def _rows(text: str, delimiter: str) -> Iterator[list[str]]:
 def _text(value: object) -> str:
     if value is None:
         return ""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if isinstance(value, float) and value.is_integer():
-        return str(int(value))
-    if isinstance(value, Mapping):
-        return "[object Object]"
-    if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
-        return ",".join(map(_text, value))
+    if isinstance(value, (bool, int, float, str, list, tuple, Mapping)):
+        return js_string(value)
     return str(value)
+
+
+def _headers(row: Mapping[str, object], columns: Sequence[str] | None) -> Sequence[str]:
+    if columns is not None:
+        return columns
+    indices, named = [], []
+    for key in row:
+        if (
+            key.isascii()
+            and key.isdecimal()
+            and len(key) <= 10
+            and key == str(int(key))
+            and int(key) < 2**32 - 1
+        ):
+            indices.append(key)
+        else:
+            named.append(key)
+    return [*sorted(indices, key=int), *named]
 
 
 def _field(value: object, delimiter: str) -> str:
@@ -117,7 +134,7 @@ def format_csv(
     validate_delimiter(delimiter)
     if not rows:
         return ""
-    headers = tuple(rows[0]) if columns is None else columns
+    headers = _headers(rows[0], columns)
     lines = [delimiter.join(_field(name, delimiter) for name in headers)]
     lines.extend(
         delimiter.join(_field(row.get(name), delimiter) for name in headers)
@@ -142,7 +159,7 @@ def format_excel(
                 "".join((*_EXCEL_HEADER[2:], "</Table></Worksheet></Workbook>")),
             )
         )
-    headers = tuple(rows[0]) if columns is None else columns
+    headers = _headers(rows[0], columns)
     lines = [*_EXCEL_HEADER, "<Row>" + "".join(map(_cell, headers)) + "</Row>"]
     lines.extend(
         "<Row>" + "".join(_cell(row.get(name)) for name in headers) + "</Row>"

@@ -4,7 +4,14 @@ import asyncio
 import logging
 import os
 import signal
-from collections.abc import AsyncIterator, Awaitable, Callable, Iterable, Iterator
+from collections.abc import (
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Iterable,
+    Iterator,
+    Mapping,
+)
 from contextlib import AsyncExitStack, asynccontextmanager, contextmanager
 from datetime import UTC, datetime, timedelta
 from html import escape
@@ -29,7 +36,14 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from molecule_api.body_parser import BodyParser
 from molecule_api.bond import BondRegistry
-from molecule_api.bonds.asgi_lifecycle import ASGILifecycle, LifecycleMiddleware
+from molecule_api.bonds.asgi_lifecycle import (
+    ASGILifecycle,
+    LifecycleMiddleware,
+    check_healthcheck_consistency,
+    resolve_flip_wait_ms,
+    resolve_healthcheck_declaration,
+    resolve_lifecycle_number,
+)
 from molecule_api.cookie_parser import CookieParsers
 from molecule_api.cors import Cors
 from molecule_api.database_provider import Databases
@@ -47,6 +61,7 @@ from molecule_api.process_lifecycle import (
     Work,
 )
 from molecule_api.realtime import ASGIRealtimeProvider, Realtime
+from molecule_api.secrets import Secrets, log_config_report
 from molecule_api.server import (
     close_bond,
     create_app,
@@ -55,7 +70,6 @@ from molecule_api.server import (
     lifecycle_live_response,
     lifecycle_ready_response,
 )
-from molecule_api.secrets import Secrets, log_config_report
 from molecule_api.session import AuthOptions
 
 type AppHook = Callable[[FastAPI], Awaitable[None] | None]
@@ -106,7 +120,9 @@ async def _health() -> Response:
 
 
 def _standalone_app(
-    bonds: BondRegistry, lifecycle: ProcessLifecycleProvider | None
+    bonds: BondRegistry,
+    lifecycle: ProcessLifecycleProvider | None,
+    draining_response_headers: Callable[[Request], Mapping[str, str]] | None,
 ) -> FastAPI:
     realtime = Realtime(bonds)
     provider = realtime.get_provider() if realtime.has_provider() else None
@@ -142,8 +158,10 @@ def _standalone_app(
         return await lifecycle_live_response(lifecycle)
 
     @app.get("/health/ready")
-    async def ready() -> Response:
-        return await lifecycle_ready_response(lifecycle)
+    async def ready(request: Request) -> Response:
+        return await lifecycle_ready_response(
+            lifecycle, request, draining_response_headers
+        )
 
     return app
 
@@ -158,6 +176,7 @@ def create_server_factory(
     post_bonds_setup: Work | None = None,
     pre_api_router: AppHook | None = None,
     lifecycle_enabled: bool = True,
+    draining_response_headers: Callable[[Request], Mapping[str, str]] | None = None,
     resources: Iterable[str] = (),
     production: bool | None = None,
 ) -> Callable[[], Awaitable[FastAPI]]:
@@ -194,9 +213,10 @@ def create_server_factory(
                 framework="express",
                 use_bond_middleware=False,
                 lifecycle_mode="external" if lifecycle_enabled else "disabled",
+                draining_response_headers=draining_response_headers,
             )
         else:
-            backend = _standalone_app(bonds, lifecycle)
+            backend = _standalone_app(bonds, lifecycle, draining_response_headers)
         backend.state.bonds = bonds
 
         if pre_body_parser is None:
@@ -243,7 +263,7 @@ def create_server_factory(
                     return await _tagged_error(request, error)
                 except ExpressUnauthorized as error:
                     return await _unauthorized(request, error)
-                except Exception:
+                except Exception:  # noqa: BLE001 - route failures use the public error envelope
                     ErrorTracking(bonds).capture_exception(
                         RuntimeError("An API request failed."),
                         {
@@ -275,7 +295,7 @@ class ExpressASGIServer(uvicorn.Server):
         config: uvicorn.Config,
         *,
         lifecycle: ProcessLifecycleProvider | None,
-        flip_wait_ms: int,
+        flip_wait_ms: float,
         signals: tuple[signal.Signals, ...],
         exit: Callable[[int], None] | None,
     ) -> None:
@@ -296,7 +316,7 @@ class ExpressASGIServer(uvicorn.Server):
         try:
             report = await Secrets(self.config.app.state.bonds).build_config_report()
             log_config_report(report)
-        except Exception as error:
+        except Exception as error:  # noqa: BLE001 - reporting cannot interrupt startup
             logger.debug(
                 "Startup configuration report failed (%s)", type(error).__name__
             )
@@ -329,7 +349,12 @@ class ExpressASGIServer(uvicorn.Server):
     async def _finish_draining(self, reason: str) -> None:
         try:
             if self._lifecycle is not None:
-                await self._lifecycle.run_drain_hooks(reason)
+                try:
+                    await self._lifecycle.run_drain_hooks(reason)
+                except Exception as error:  # noqa: BLE001 - the load balancer still needs the flip window
+                    logger.error(
+                        "Lifecycle drain hooks failed (%s).", type(error).__name__
+                    )
                 await asyncio.sleep(self._flip_wait)
         finally:
             self.should_exit = True
@@ -345,6 +370,8 @@ class ExpressASGIServer(uvicorn.Server):
                 await asyncio.gather(self._stop_task, return_exceptions=True)
                 if self._exit is not None:
                     self._exit(int(self.force_exit))
+                elif self.force_exit:
+                    raise SystemExit(1)
 
 
 def _create_development_certificate(folder: Path, host: str) -> tuple[str, str]:
@@ -391,19 +418,28 @@ async def prepare_server(
     host: str = "127.0.0.1",
     port: int | None = None,
     https: bool | None = None,
-    drain_timeout_ms: int | None = None,
-    flip_wait_ms: int | None = None,
+    drain_timeout_ms: float | None = None,
+    flip_wait_ms: float | None = None,
     signals: tuple[signal.Signals, ...] = (signal.SIGTERM, signal.SIGINT),
     exit: Callable[[int], None] | None = None,
 ) -> AsyncIterator[ExpressASGIServer]:
     """Prepare an HTTP or development HTTPS listener, then run its one-shot hooks."""
     port = (js_decimal_prefix(os.getenv("PORT", "")) or 4000) if port is None else port
     use_tls = bool(os.getenv("HTTPS")) if https is None else https
+    bonds: BondRegistry = app.state.bonds
     timeout = (
         drain_timeout_ms
         if drain_timeout_ms is not None
-        else (js_decimal_prefix(os.getenv("SHUTDOWN_TIMEOUT_MS", "")) or 25_000)
+        else resolve_lifecycle_number(bonds, "SHUTDOWN_TIMEOUT_MS", 25_000)
     )
+    declaration = resolve_healthcheck_declaration(bonds)
+    wait = resolve_flip_wait_ms(
+        bonds, flip_wait_ms=flip_wait_ms, declaration=declaration
+    )
+    if app.state.lifecycle is not None and (
+        warning := check_healthcheck_consistency(declaration, wait)
+    ):
+        logger.warning("%s", warning)
     with TemporaryDirectory(prefix="molecule-server-") as directory:
         certfile, keyfile = (
             _create_development_certificate(Path(directory), host)
@@ -422,14 +458,6 @@ async def prepare_server(
             ssl_keyfile=keyfile,
             server_header=False,
         )
-        fallback_flip_wait = 5000 if os.getenv("NODE_ENV") == "production" else 0
-        wait = (
-            flip_wait_ms
-            if flip_wait_ms is not None
-            else js_decimal_prefix(
-                os.getenv("SHUTDOWN_LB_FLIP_WAIT_MS", ""), fallback_flip_wait
-            )
-        )
         server = ExpressASGIServer(
             config,
             lifecycle=app.state.lifecycle,
@@ -437,7 +465,6 @@ async def prepare_server(
             signals=signals,
             exit=exit,
         )
-        bonds: BondRegistry = app.state.bonds
         hooks = bonds.get_all(_SERVER_HOOKS)
         bonds.unbond_all(_SERVER_HOOKS)
         for hook in hooks.values():
