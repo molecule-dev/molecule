@@ -678,6 +678,12 @@
           "mode": "contract",
           "path": "go/bonds/aiagents/llm/llm_test.go",
           "case": "TestLLMAgentProviderFailureAndSynthesisToolGuard"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aiagents/llm/llm_test.go",
+          "case": "TestLiveLLMWithKnownTool",
+          "receipt": "go/evidence/vendor-live-llm-agent-7fea3e2b1a.json"
         }
       ],
       "implementation": [
