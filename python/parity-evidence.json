@@ -2062,6 +2062,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-9f0e01c4.json",
+        "case": "Checksum-verified hosted Chromium for 9634104c and mlcl merge 6a56ab22 from head 9f0e01c4, across three live configurations and six generated Playwright tests",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-local-9f0e01c4.json",
         "case": "Exact local Chromium on 9634104c and 9f0e01c4 across three live configurations, with nine browser and CLI checks and six scaffold Playwright cases",
         "mode": "browser-e2e"
