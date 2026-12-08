@@ -4758,11 +4758,16 @@
       "dependencies": [
         "@molecule/api-external-auth"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_external_auth.py",
           "case": "project-key and user bearer separation, GoTrue identity verification and expired-token handling, lazy settings, and scoped PostgREST wire requests",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_external_auth.py",
+          "case": "Pinned original Supabase SDK and Python agree on public identity and expiry, malformed successful identity rejection, lazy configuration and client reset, schema-specific RLS reads, separate admin reads and writes, and returning the updated row",
           "mode": "stub-server"
         }
       ],
