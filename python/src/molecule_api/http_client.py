@@ -87,6 +87,28 @@ class HttpClient(Protocol):
     ) -> HttpResponse: ...
 
 
+@runtime_checkable
+class HttpClientFactory(Protocol):
+    """Optional factory for a client with isolated defaults."""
+
+    def create(self, defaults: HttpRequestOptions) -> HttpClient: ...
+
+
+@runtime_checkable
+class HttpClientInterceptors(Protocol):
+    """Optional interception hooks whose return values remove the hooks."""
+
+    def add_request_interceptor(
+        self, interceptor: RequestInterceptor
+    ) -> Callable[[], None]: ...
+    def add_response_interceptor(
+        self, interceptor: ResponseInterceptor
+    ) -> Callable[[], None]: ...
+    def add_error_interceptor(
+        self, interceptor: ErrorInterceptor
+    ) -> Callable[[], None]: ...
+
+
 class Http:
     """Use the active HTTP bond or the built-in fetch-compatible client."""
 

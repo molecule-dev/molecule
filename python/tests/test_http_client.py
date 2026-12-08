@@ -13,8 +13,14 @@ import httpx
 import pytest
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.axios_http import AxiosHttp
-from molecule_api.bonds.native_http import FetchHttp
-from molecule_api.http_client import Http, HttpClient, HttpError
+from molecule_api.bonds.native_http import FetchHttp, NativeHttp
+from molecule_api.http_client import (
+    Http,
+    HttpClient,
+    HttpClientFactory,
+    HttpClientInterceptors,
+    HttpError,
+)
 
 
 @pytest.fixture
@@ -41,7 +47,7 @@ def origin():
                     payload = "\ufeffcafé".encode()
                 case "/invalid-number":
                     payload = b'{"value":NaN}'
-                case "/denied":
+                case "/denied" | "/custom-denied":
                     status, payload = 403, b'{"error":"denied"}'
                 case _:
                     payload = json.dumps(
@@ -56,7 +62,10 @@ def origin():
                             },
                         }
                     ).encode()
-            reason = "Fixture Accepted" if parts.path == "/charset" else None
+            reason = {
+                "/charset": "Fixture Accepted",
+                "/custom-denied": "Fixture Denied",
+            }.get(parts.path)
             self.send_response(status, reason)
             self.send_header("Content-Type", content_type)
             self.send_header("Content-Length", str(len(payload)))
@@ -119,6 +128,7 @@ async def test_core_client_defaults_and_delegation(origin):
     ] == "ordinary text"
 
     bond = FetchHttp()
+    assert not isinstance(bond, (HttpClientFactory, HttpClientInterceptors))
     http.set_client(bond)
     assert http.has_client() and http.get_client() is bond
     assert (await http.get(f"{origin}/items"))["data"][
@@ -137,18 +147,23 @@ async def test_core_http_response_and_string_payload_match_typescript(origin):
         node,
         "--input-type=module",
         "-e",
-        """
+        r"""
         const { defaultClient } = await import(process.argv[1]);
         const origin = process.argv[2];
         const plain = await defaultClient.post(`${origin}/items`, 'café');
         const text = await defaultClient.get(`${origin}/charset`, { responseType: 'text' });
         const invalid = await defaultClient.get(`${origin}/invalid-number`);
         const binary = await defaultClient.get(`${origin}/binary`, { responseType: 'blob' });
+        const escaped = await defaultClient.post(`${origin}/items`, { text: '\ud83d' });
+        const denied = await defaultClient.get(`${origin}/custom-denied`).catch(error =>
+          [error.message, error.response.statusText, error.response.data]);
         console.log(JSON.stringify({ plain: plain.data, text: text.data,
-          reason: text.statusText, invalid: invalid.data, binary: binary.data }));
+          reason: text.statusText, invalid: invalid.data, binary: binary.data,
+          escaped: escaped.data, denied }));
         """,
         source.as_uri(),
         origin,
+        env={"NO_PROXY": "127.0.0.1"},
         stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
@@ -160,12 +175,22 @@ async def test_core_http_response_and_string_payload_match_typescript(origin):
     text = await http.get(f"{origin}/charset", {"responseType": "text"})
     invalid = await http.get(f"{origin}/invalid-number")
     binary = await http.get(f"{origin}/binary", {"responseType": "blob"})
+    escaped = await http.post(f"{origin}/items", {"text": "\ud83d"})
+    with pytest.raises(HttpError) as denied:
+        await http.get(f"{origin}/custom-denied")
+    assert denied.value.response is not None
     assert {
         "plain": plain["data"],
         "text": text["data"],
         "reason": text["statusText"],
         "invalid": invalid["data"],
         "binary": binary["data"],
+        "escaped": escaped["data"],
+        "denied": [
+            str(denied.value),
+            denied.value.response["statusText"],
+            denied.value.response["data"],
+        ],
     } == json.loads(output)
 
 
@@ -346,7 +371,27 @@ async def test_fetch_uses_the_callers_abort_signal_as_its_deadline():
     assert response["data"] == {"completed": True}
 
 
+async def test_core_timeout_ends_at_headers_while_fetch_bounds_the_response_body():
+    class SlowBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            await asyncio.sleep(0.06)
+            yield b'{"completed":true}'
+
+    async def transport(_request):
+        return httpx.Response(200, stream=SlowBody())
+
+    http = NativeHttp(transport=httpx.MockTransport(transport))
+    fetch = FetchHttp(transport=httpx.MockTransport(transport))
+    url = "https://example.test/stream"
+    assert (await http.get(url, {"timeout": 20}))["data"] == {"completed": True}
+    with pytest.raises(HttpError) as timeout:
+        await fetch.get(url, {"timeout": 20})
+    assert timeout.value.isTimeout
+
+
 async def test_axios_bond_merges_defaults_and_runs_removable_interceptors(origin):
+    assert isinstance(AxiosHttp(), HttpClientFactory)
+    assert isinstance(AxiosHttp(), HttpClientInterceptors)
     client = AxiosHttp({"baseURL": origin, "headers": {"X-Base": "default"}})
     sequence = []
 

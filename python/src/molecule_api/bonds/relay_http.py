@@ -206,6 +206,8 @@ class RelayHttp(FetchHttp):
         headers: httpx.Headers,
         body: bytes | str | None,
         options: HttpRequest,
+        *,
+        on_headers: Callable[[], None] | None = None,
     ) -> httpx.Response:
         destination = httpx.URL(url)
         request = sanitize_request(self._request_info(options, url))

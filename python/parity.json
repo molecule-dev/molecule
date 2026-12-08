@@ -5100,11 +5100,11 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "default and bonded client operations, methods, headers, JavaScript numeric query encoding, and refusals for credentials in URLs or GET and HEAD request bodies; original TypeScript comparison for UTF-8 text, custom HTTP status reasons, fallback on invalid JSON and blob response options, and inferred string body content type",
+          "case": "Core fallback and bonded verbs, optional client factory and interceptor contracts, original TypeScript wire comparison for UTF-8 text, unpaired UTF-16 JSON, custom success and error status text, empty and invalid JSON responses, string content types, credentials in URLs, and GET and HEAD body rejection; native header deadline and cancellation checks",
           "mode": "stub-server"
         }
       ],
@@ -5139,11 +5139,11 @@
       "dependencies": [
         "@molecule/api-http"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_http_client.py",
-          "case": "original TypeScript loopback comparison for query encoding, header casing, body serialization, UTF-8, binary and empty responses, HTTP errors and disallowed request shapes, plus native JSON validation, redaction and caller-controlled timeouts",
+          "case": "original TypeScript loopback comparison for query encoding, header casing, body serialization, UTF-8, binary and empty responses, HTTP errors and disallowed request shapes; native strict JSON, redaction and abort checks, with separate transfer deadlines and caller-controlled signals",
           "mode": "stub-server"
         }
       ],

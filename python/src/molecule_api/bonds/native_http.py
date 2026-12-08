@@ -3,7 +3,7 @@
 import asyncio
 import json
 from collections.abc import Awaitable, Callable, Mapping
-from http import HTTPStatus
+from contextlib import nullcontext
 from urllib.parse import quote, quote_plus, urlencode, urlsplit, urlunsplit
 
 import httpx
@@ -68,18 +68,12 @@ def sanitize_request(request: HttpRequest) -> HttpRequest:
     return safe
 
 
-def _status_text(status: int) -> str:
-    try:
-        return HTTPStatus(status).phrase
-    except ValueError:
-        return ""
-
-
 class NativeHttp:
     """Default HTTP client available when an application has no custom bond."""
 
     _caller_signal_owns_deadline = False
     _allow_non_fetch_requests = False
+    _timeout_through_body = False
 
     def __init__(
         self,
@@ -113,9 +107,11 @@ class NativeHttp:
         if isinstance(body, str):
             headers.setdefault("Content-Type", "text/plain;charset=UTF-8")
             return body
-        if isinstance(body, (dict, list)):
+        if isinstance(body, (dict, list, tuple)):
             headers.setdefault("Content-Type", "application/json")
-            return json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+            return json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode(
+                "utf-8", "backslashreplace"
+            )
         return None
 
     def _data(self, response: httpx.Response, request: HttpRequest) -> object:
@@ -129,15 +125,10 @@ class NativeHttp:
         except (ValueError, RecursionError):
             return None
 
-    def _reason(self, response: httpx.Response) -> str:
-        if response.is_success:
-            return response.reason_phrase
-        return _status_text(response.status_code)
-
     async def request(
         self, url: str, options: HttpRequestOptions | None = None
     ) -> HttpResponse:
-        return await self._execute({"url": url, **(options or {})})
+        return await self._execute({**(options or {}), "url": url})
 
     async def _execute(self, options: HttpRequest) -> HttpResponse:
         url = self._url(options)
@@ -152,9 +143,18 @@ class NativeHttp:
 
         try:
             body = self._payload(options, headers)
-            async with asyncio.timeout(timeout / 1000 if timeout > 0 else None):
+            async with asyncio.timeout(
+                timeout / 1000 if timeout > 0 else None
+            ) as limit:
+                on_headers = (
+                    None
+                    if self._timeout_through_body or limit.when() is None
+                    else lambda: limit.reschedule(None)
+                )
                 reply = await self._wait(
-                    lambda: self._send(method, url, headers, body, options),
+                    lambda: self._send(
+                        method, url, headers, body, options, on_headers=on_headers
+                    ),
                     signal,
                     safe_request,
                 )
@@ -173,7 +173,7 @@ class NativeHttp:
             ) from None
 
         status = reply.status_code
-        reason = self._reason(reply)
+        reason = reply.reason_phrase
         response: HttpResponse = {
             "status": status,
             "statusText": reason,
@@ -223,6 +223,8 @@ class NativeHttp:
         headers: httpx.Headers,
         body: bytes | str | None,
         options: HttpRequest,
+        *,
+        on_headers: Callable[[], None] | None = None,
     ) -> httpx.Response:
         if not self._allow_non_fetch_requests:
             error = None
@@ -237,7 +239,7 @@ class NativeHttp:
                     code="REQUEST_FAILED",
                 )
         return await self._send_direct(
-            method, url, headers, body, follow_redirects=True
+            method, url, headers, body, follow_redirects=True, on_headers=on_headers
         )
 
     async def _send_direct(
@@ -248,23 +250,27 @@ class NativeHttp:
         body: bytes | str | None,
         *,
         follow_redirects: bool,
+        on_headers: Callable[[], None] | None = None,
     ) -> httpx.Response:
-        if self._instance is not None:
-            return await self._instance.request(
+        context = (
+            nullcontext(self._instance)
+            if self._instance is not None
+            else httpx.AsyncClient(timeout=None, transport=self._transport)
+        )
+        async with (
+            context as client,
+            client.stream(
                 method,
                 url,
                 headers=headers,
                 content=body,
                 follow_redirects=follow_redirects,
-            )
-        async with httpx.AsyncClient(timeout=None, transport=self._transport) as client:
-            return await client.request(
-                method,
-                url,
-                headers=headers,
-                content=body,
-                follow_redirects=follow_redirects,
-            )
+            ) as response,
+        ):
+            if on_headers is not None:
+                on_headers()
+            await response.aread()
+            return response
 
     async def _verb(
         self,
@@ -308,6 +314,7 @@ class FetchHttp(NativeHttp):
     """Fetch bond supporting binary results and strict JSON decoding."""
 
     _caller_signal_owns_deadline = True
+    _timeout_through_body = True
 
     def _url(self, request: HttpRequest) -> str:
         url = request.get("baseURL", "") + request["url"]
@@ -328,7 +335,9 @@ class FetchHttp(NativeHttp):
         return (
             body
             if isinstance(body, str)
-            else json.dumps(body, separators=(",", ":"), ensure_ascii=False)
+            else json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode(
+                "utf-8", "backslashreplace"
+            )
         )
 
     def _data(self, response: httpx.Response, request: HttpRequest) -> object:
