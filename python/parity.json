@@ -526,7 +526,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_native_ai.py",
@@ -535,7 +535,7 @@
         },
         {
           "path": "python/tests/test_native_ai.py",
-          "case": "Messages wire requests, prompt cache, fast and adaptive thinking flags, legacy budget, streamed tool input and usage, request trace and sanitized stream errors",
+          "case": "Original TypeScript and Python match Messages wire requests, prompt cache, streamed reasoning and tool input, terminal usage including the served speed tier, and request attribution. Native tests cover adaptive thinking, legacy budget, and credential-safe stream errors",
           "mode": "stub-server"
         }
       ],
@@ -1010,11 +1010,11 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_native_ai.py",
-          "case": "Gemini generateContent and SSE requests, media and tool response formatting, thought signature replay, native tool config, grounded search and reasoning usage, and header-only authentication",
+          "case": "Original TypeScript and Python match Gemini generateContent and SSE requests with header-only authentication, thought signatures, grounded search, separately metered output and reasoning, and terminal events. Native tests cover media and tool-result formatting and thought-signature replay",
           "mode": "stub-server"
         }
       ],
@@ -1183,11 +1183,11 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_local_ai.py",
-          "case": "local OpenAI-compatible request shape, optional key, tool and image history, streamed thinking and tool arguments, prompt-cache and reasoning metering, retry and early cancellation, and incomplete stream handling",
+          "case": "Original TypeScript and Python match keyless and authenticated OpenAI-compatible requests, protected request fields, streamed thinking and tool arguments, request attribution, and metering. Native tests cover tool and image history, retry and early cancellation, and incomplete streams",
           "mode": "stub-server"
         }
       ],
@@ -3573,6 +3573,11 @@
         {
           "path": "python/evidence/local-python-suite-e0b83134.json",
           "case": "Exact native suite on e0b83134 with 1,221 first-run passes and 19 successful replays after local disk recovery. The runs cover 1,240 distinct passes and 62 skips with live services.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-python-suite-d9f6be26.json",
+          "case": "Exact native suite on d9f6be26 recorded 1,253 passes, 62 skips and zero failures with the configured local services, model contract receivers, and an unchanged client.",
           "mode": "local-live"
         },
         {
@@ -11053,6 +11058,11 @@
         {
           "path": "python/evidence/browser-e2e-local-7634178a.json",
           "case": "Exact local Chromium on backend deb693ed and CLI 7634178a passed nine checks across three live configurations and all six generated Playwright cases, with zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-7634178a.json",
+          "case": "Checksum-verified GitHub Actions Chromium on backend deb693ed and CLI merge 41d6d49a from draft head 7634178a passed all nine checks and six generated Playwright cases, with zero browser errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
         },
         {

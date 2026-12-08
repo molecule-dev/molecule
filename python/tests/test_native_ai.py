@@ -1,5 +1,6 @@
 """Verify the native Gemini and Anthropic model APIs with local receivers."""
 
+import asyncio
 import json
 import os
 import shutil
@@ -7,6 +8,7 @@ import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from urllib.parse import parse_qsl, urlencode, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -75,7 +77,10 @@ def native_receiver():
 
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
-            path = self.path
+            target = urlsplit(self.path)
+            query_fields = dict(parse_qsl(target.query))
+            query = urlencode({"alt": query_fields["alt"]}) if "alt" in query_fields else ""
+            path = f"{target.path}?{query}" if query else target.path
             if path == "/v1/messages":
                 authenticated = self.headers.get("X-Api-Key") == key
                 calls.append(
@@ -106,18 +111,30 @@ def native_receiver():
                 events = [
                     {"type": "message_start", "message": message},
                     {
+                        "type": "content_block_start",
+                        "index": 0,
+                        "content_block": {"type": "thinking", "thinking": ""},
+                    },
+                    {
                         "type": "content_block_delta",
                         "index": 0,
                         "delta": {"type": "thinking_delta", "thinking": "Reasoning"},
                     },
-                    {
-                        "type": "content_block_delta",
-                        "index": 0,
-                        "delta": {"type": "text_delta", "text": "Fixture"},
-                    },
+                    {"type": "content_block_stop", "index": 0},
                     {
                         "type": "content_block_start",
                         "index": 1,
+                        "content_block": {"type": "text", "text": ""},
+                    },
+                    {
+                        "type": "content_block_delta",
+                        "index": 1,
+                        "delta": {"type": "text_delta", "text": "Fixture"},
+                    },
+                    {"type": "content_block_stop", "index": 1},
+                    {
+                        "type": "content_block_start",
+                        "index": 2,
                         "content_block": {
                             "type": "tool_use",
                             "id": "tool-new",
@@ -127,7 +144,7 @@ def native_receiver():
                     },
                     {
                         "type": "content_block_delta",
-                        "index": 1,
+                        "index": 2,
                         "delta": {
                             "type": "input_json_delta",
                             "partial_json": '{"item":',
@@ -135,13 +152,13 @@ def native_receiver():
                     },
                     {
                         "type": "content_block_delta",
-                        "index": 1,
+                        "index": 2,
                         "delta": {
                             "type": "input_json_delta",
                             "partial_json": '"fixture"}',
                         },
                     },
-                    {"type": "content_block_stop", "index": 1},
+                    {"type": "content_block_stop", "index": 2},
                     {"type": "message_delta", "usage": terminal_usage},
                     {"type": "message_stop"},
                 ]
@@ -161,7 +178,7 @@ def native_receiver():
                         ),
                     )
                 return
-            authenticated = self.headers.get("X-Goog-Api-Key") == key
+            authenticated = self.headers.get("X-Goog-Api-Key") == key and "key" not in query_fields
             calls.append((path, authenticated, body, None, None))
             usage = {
                 "promptTokenCount": 13,
@@ -221,6 +238,75 @@ def native_receiver():
 
 async def _lookup(input):
     raise AssertionError("The native chat adapter must return the tool call")
+
+
+@pytest.mark.parametrize("stream", [True, False])
+@pytest.mark.parametrize(
+    ("factory", "name", "model", "suffix"),
+    [(GoogleAI, "google", "gemini-3-test", "/v1beta"),
+     (AnthropicAI, "anthropic", "claude-sonnet-4-6", "")],
+)
+async def test_native_model_wire_and_output_match_typescript(
+    native_receiver, factory, name, model, suffix, stream
+):
+    fixture = os.getenv("MOLECULE_TEST_NATIVE_AI_JS_DIR")
+    node = shutil.which("node")
+    if not fixture or not node or not Path(fixture, name, "dist/index.js").is_file():
+        pytest.skip("The compiled original native API adapter is required")
+    origin, key, calls = native_receiver
+    base_url = origin + suffix
+    params = {
+        "model": model,
+        "requestId": "native-fixture-request",
+        "endUserId": "native-fixture-user",
+        "messages": [{"role": "user", "content": "Fixture"}],
+        "system": "Fixture instructions",
+        "cacheControl": {"type": "ephemeral"},
+        "maxTokens": 256,
+        "stream": stream,
+        "tools": [{"name": "lookup", "description": "Find fixture", "parameters": {"type": "object"}}],
+    }
+    provider = factory(base_url=base_url, api_key=key)
+    try:
+        expected = [
+            event async for event in provider.chat({
+                **params, "tools": [{**tool, "execute": _lookup} for tool in params["tools"]],
+            })
+        ]
+        assert expected[-1]["type"] == "done"
+    finally:
+        await provider.close()
+    expected_calls = list(calls)
+    calls.clear()
+
+    script = r"""
+        import {readFileSync} from 'node:fs';
+        import {createProvider} from './dist/index.js';
+        const {baseUrl, key, params} = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({apiKey: key, baseUrl});
+        const tools = params.tools.map(tool => ({...tool, execute() { throw Error('Unexpected tool execution'); }}));
+        const events = [];
+        for await (const event of provider.chat({...params, tools})) events.push(event);
+        process.stdout.write(JSON.stringify(events));
+    """
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, cwd=Path(fixture, name), env={},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"baseUrl": base_url, "key": key, "params": params}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 15)
+    assert process.returncode == 0, "The original native model fixture did not complete"
+    assert key.encode() not in output + diagnostics
+    assert calls == expected_calls
+
+    def delivered(events):
+        return [
+            {key: value for key, value in event.items() if key != "provider" or stream}
+            for event in events if event["type"] not in {"keep_alive", "usage"}
+        ]
+
+    assert delivered(json.loads(output)) == delivered(expected)
 
 
 async def test_gemini_native_stream_uses_signature_and_counts_search(native_receiver):
@@ -317,6 +403,7 @@ async def test_gemini_native_stream_uses_signature_and_counts_search(native_rece
             "outputTokens": 10,
             "cacheReadInputTokens": 3,
             "reasoningOutputTokens": 4,
+            "meteredOutputTokens": 6,
             "webSearchRequests": 2,
         }
         prior = [event for event in events if event["type"] == "tool_use"]

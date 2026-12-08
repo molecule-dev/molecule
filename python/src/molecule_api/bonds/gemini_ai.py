@@ -161,14 +161,17 @@ class _GeminiStream:
         cached = _count(self._usage.get("cachedContentTokenCount"))
         reasoning = self._usage.get("thoughtsTokenCount")
         reasoning_count = _count(reasoning)
+        candidates = _count(self._usage.get("candidatesTokenCount"))
         result: TokenUsage = {
             "inputTokens": max(0, _count(self._usage.get("promptTokenCount")) - cached),
-            "outputTokens": _count(self._usage.get("candidatesTokenCount"))
-            + reasoning_count,
-            "cacheReadInputTokens": cached,
+            "outputTokens": candidates + reasoning_count,
         }
+        if cached:
+            result["cacheReadInputTokens"] = cached
         if type(reasoning) is int:
             result["reasoningOutputTokens"] = reasoning_count
+        if reasoning_count:
+            result["meteredOutputTokens"] = candidates
         searches = max(self._search_calls, self._grounded)
         if searches:
             result["webSearchRequests"] = searches

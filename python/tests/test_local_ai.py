@@ -3,6 +3,8 @@
 import asyncio
 import json
 import os
+import shutil
+from pathlib import Path
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from uuid import uuid4
@@ -289,6 +291,62 @@ async def test_local_ai_preserves_wire_fields_tool_history_and_usage(model_recei
         }
     finally:
         await provider.close()
+
+
+async def test_local_ai_matches_typescript_with_optional_auth(model_receiver):
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_LOCAL_AI_JS_DIR")
+    if not node or not fixture or not Path(fixture, "dist/index.js").is_file():
+        pytest.skip("The compiled original local model adapter is required")
+    origin, key, calls = model_receiver
+    payload = {
+        "system": "Fixture instructions",
+        "messages": [{"role": "user", "content": "Fixture"}],
+        "maxTokens": 128,
+        "requestId": "same-local-request",
+        "endUserId": "local-fixture-user",
+        "toolChoice": "auto",
+        "stop": ["one", "two", "three", "four", "five"],
+        "extraBody": {"model": "ignored", "messages": [], "max_completion_tokens": 5, "top_p": 0.4},
+    }
+    scenarios = [{"apiKey": key, "stream": False}, {"apiKey": "", "stream": True}]
+    expected = []
+    for scenario in scenarios:
+        provider = LocalAI(base_url=origin, api_key=scenario["apiKey"], model="fixture")
+        try:
+            expected.append([event async for event in provider.chat({**payload, "stream": scenario["stream"]})])
+        finally:
+            await provider.close()
+    expected_calls = list(calls)
+    calls.clear()
+    script = r"""
+        import {readFileSync} from 'node:fs';
+        import {createProvider} from './dist/index.js';
+        const { origin, payload, scenarios } = JSON.parse(readFileSync(0, 'utf8'));
+        const batches = [];
+        for (const { apiKey, stream } of scenarios) {
+          const provider = createProvider({apiKey, model: 'fixture', baseUrl: origin});
+          const events = [];
+          for await (const event of provider.chat({...payload, stream})) events.push(event);
+          batches.push(events);
+        }
+        process.stdout.write(JSON.stringify(batches));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, cwd=fixture, env={},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    wire = json.dumps({"origin": origin, "payload": payload, "scenarios": scenarios}).encode()
+    output, diagnostics = await asyncio.wait_for(child.communicate(wire), 15)
+    assert child.returncode == 0, "The original local model fixture did not complete"
+    assert key.encode() not in output + diagnostics
+    assert calls == expected_calls
+
+    def delivered(batches):
+        return [[event for event in events if event["type"] not in {"keep_alive", "usage"}] for events in batches]
+
+    assert delivered(json.loads(output)) == delivered(expected)
 
 
 async def test_local_ai_stream_events_retry_and_cancellation(model_receiver, caplog):
