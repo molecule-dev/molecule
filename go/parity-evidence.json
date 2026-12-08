@@ -3147,7 +3147,7 @@
     ]
   },
   "@molecule/api-git-provider-github": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/gitprovider/github/github.go",
       "go/bonds/gitprovider/internal/forge/forge.go",
@@ -3158,6 +3158,12 @@
         "mode": "stub-server",
         "path": "go/core/gitprovider/provider_test.go",
         "case": "TestGitProviderWire/github"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/gitprovider/github/live_test.go",
+        "case": "TestGitHubReadOnlyVendorLive",
+        "receipt": "go/evidence/vendor-live-github-20c3449a27.json"
       }
     ]
   },
