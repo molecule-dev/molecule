@@ -1,0 +1,164 @@
+package audiorender
+
+import (
+	"context"
+	"encoding/binary"
+	"errors"
+	"math"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestAudioRenderArgvConfinement(t *testing.T) {
+	media, output := t.TempDir(), t.TempDir()
+	source := writeTone(t, media)
+	app, err := Open(Config{MediaRoot: media, OutputRoot: output})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(output, "go-mix.wav")
+	options := Options{Format: WAV, SampleRate: 8000}
+	session := Session{Duration: .25, Channels: []Channel{{ID: "go-track", Pan: -1,
+		Clips:   []Clip{{AudioURL: filepath.Base(source), StartTime: .1, Duration: .08, SourceOffset: .02}},
+		Effects: []Effect{{Kind: "lowpass", Params: map[string]any{"frequency": 2200}}, {Kind: "future-effect", Params: map[string]any{"placeholder": true}}}}}}
+	command, err := app.Build(session, options, name)
+	if err != nil || !slices.Contains(command.Args, "file") || !slices.Contains(command.Args, source) ||
+		!strings.Contains(command.FilterGraph, "adelay=800S:all=1") || !strings.Contains(command.FilterGraph, "lowpass=f=2200") ||
+		!strings.Contains(command.FilterGraph, "atrim=start=0.02:end=0.1") || strings.Contains(command.FilterGraph, "future-effect") {
+		t.Fatalf("the command lost sample timing, effects, or path policy: %v", err)
+	}
+	outside := filepath.Join(t.TempDir(), "go-elsewhere.wav")
+	if err := os.WriteFile(outside, []byte("fixture"), 0600); err != nil {
+		t.Fatal("could not create an out-of-scope audio fixture")
+	}
+	link := filepath.Join(media, "go-alias.wav")
+	if err := os.Symlink(outside, link); err != nil {
+		t.Fatal("could not create the symlink fixture")
+	}
+	for _, candidate := range []string{outside, link, "../go-elsewhere.wav", "https://go-example.test/go-tone.wav"} {
+		session.Channels[0].Clips[0].AudioURL = candidate
+		if _, err := app.Build(session, options, name); !errors.Is(err, ErrPath) {
+			t.Fatalf("unapproved audio source returned %v", err)
+		}
+	}
+	session.Channels[0].Clips[0].AudioURL = source
+	session.Channels[0].Effects[0].Params["frequency"] = "invalid filter value"
+	if _, err := app.Build(session, options, name); !errors.Is(err, ErrOptions) {
+		t.Fatalf("untyped effect parameter returned %v", err)
+	}
+}
+
+func TestAudioRenderFFmpegFormatsAndTimeline(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_FFMPEG") != "1" {
+		t.Skip("set MOLECULE_TEST_FFMPEG=1 to verify with local FFmpeg")
+	}
+	if _, err := exec.LookPath("ffmpeg"); err != nil {
+		t.Fatal("required FFmpeg is unavailable")
+	}
+	media, output := t.TempDir(), t.TempDir()
+	source := writeTone(t, media)
+	app, err := Open(Config{MediaRoot: media, OutputRoot: output})
+	if err != nil {
+		t.Fatal(err)
+	}
+	session := Session{Duration: .30, Channels: []Channel{{ID: "go-unmuted", Pan: -1,
+		Clips: []Clip{{AudioURL: source, Duration: .08, StartTime: .10, SourceOffset: .02}}},
+		{ID: "go-muted", Muted: true, Clips: []Clip{{AudioURL: source, Duration: .2}}}}}
+	path, err := app.Render(t.Context(), session, Options{Format: WAV, SampleRate: 8000, OutputPath: "go-rendered.wav"})
+	if err != nil {
+		t.Fatalf("FFmpeg did not render the isolated mix: %v", err)
+	}
+	files, err := os.ReadDir(output)
+	if err != nil || len(files) != 1 || files[0].Name() != "go-rendered.wav" {
+		t.Fatal("render scratch was not removed after publication")
+	}
+	payload, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal("could not read the generated WAV")
+	}
+	data := wavChunk(t, payload, "data")
+	if len(data) != 2400*4 {
+		t.Fatalf("incorrect duration or stereo sample layout: %d bytes", len(data))
+	}
+	var heard bool
+	for sample := range len(data) / 4 {
+		left := int16(binary.LittleEndian.Uint16(data[sample*4:]))
+		right := int16(binary.LittleEndian.Uint16(data[sample*4+2:]))
+		if right != 0 || (sample < 800 || sample >= 1440) && left != 0 {
+			t.Fatal("audio leaked outside the requested timeline or into the right channel")
+		}
+		heard = heard || left != 0
+	}
+	if !heard {
+		t.Fatal("the positioned clip did not survive mixdown")
+	}
+	if _, err := app.Render(t.Context(), session, Options{Format: WAV, SampleRate: 8000, OutputPath: "go-rendered.wav"}); !errors.Is(err, ErrRender) {
+		t.Fatalf("an existing result was overwritten: %v", err)
+	}
+	for _, format := range []Format{MP3, FLAC} {
+		name, err := app.Render(t.Context(), Session{Duration: .15}, Options{Format: format})
+		if err != nil || filepath.Ext(name) != "."+string(format) {
+			t.Fatalf("could not render a silent %s: %v", format, err)
+		}
+		bytes, err := os.ReadFile(name)
+		if err != nil || len(bytes) < 100 || format == FLAC && string(bytes[:4]) != "fLaC" || format == MP3 && string(bytes[:3]) != "ID3" {
+			t.Fatalf("the generated %s had invalid container metadata", format)
+		}
+	}
+	cancelled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := app.Render(cancelled, session, Options{Format: WAV}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled FFmpeg render returned %v", err)
+	}
+}
+
+func writeTone(t *testing.T, root string) string {
+	t.Helper()
+	const samples = 2000
+	wave := make([]byte, 44+samples*2)
+	copy(wave[:4], "RIFF")
+	binary.LittleEndian.PutUint32(wave[4:8], uint32(len(wave)-8))
+	copy(wave[8:16], "WAVEfmt ")
+	binary.LittleEndian.PutUint32(wave[16:20], 16)
+	binary.LittleEndian.PutUint16(wave[20:22], 1)
+	binary.LittleEndian.PutUint16(wave[22:24], 1)
+	binary.LittleEndian.PutUint32(wave[24:28], 8000)
+	binary.LittleEndian.PutUint32(wave[28:32], 16000)
+	binary.LittleEndian.PutUint16(wave[32:34], 2)
+	binary.LittleEndian.PutUint16(wave[34:36], 16)
+	copy(wave[36:40], "data")
+	binary.LittleEndian.PutUint32(wave[40:44], samples*2)
+	for index := range samples {
+		recorded := int16(14000 * math.Sin(2*math.Pi*200*float64(index)/8000))
+		binary.LittleEndian.PutUint16(wave[44+index*2:], uint16(recorded))
+	}
+	name := filepath.Join(root, "go-tone.wav")
+	if err := os.WriteFile(name, wave, 0600); err != nil {
+		t.Fatal("could not write the isolated audio fixture")
+	}
+	return name
+}
+
+func wavChunk(t *testing.T, waveform []byte, wanted string) []byte {
+	t.Helper()
+	if len(waveform) < 12 || string(waveform[:4]) != "RIFF" || string(waveform[8:12]) != "WAVE" {
+		t.Fatal("invalid WAV header")
+	}
+	for offset := 12; offset+8 < len(waveform); {
+		identifier := string(waveform[offset : offset+4])
+		size := int(binary.LittleEndian.Uint32(waveform[offset+4 : offset+8]))
+		if size < 0 || offset+8+size > len(waveform) {
+			t.Fatal("invalid WAV chunk length")
+		}
+		if wanted == identifier {
+			return waveform[offset+8 : offset+8+size]
+		}
+		offset += 8 + size + size%2
+	}
+	t.Fatal("requested WAV chunk was missing")
+	return nil
+}

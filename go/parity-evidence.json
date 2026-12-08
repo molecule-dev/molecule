@@ -11034,6 +11034,19 @@
       }
     ]
   },
+  "@molecule/api-audio-render": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/audiorender/render.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioRenderArgvConfinement"
+      }
+    ]
+  },
   "@molecule/api-pdf": {
     "status": "verified",
     "implementation": [

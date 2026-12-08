@@ -2851,9 +2851,17 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/audiorender/render_test.go",
+          "case": "TestAudioRenderArgvConfinement"
+        }
+      ],
+      "implementation": [
+        "go/utilities/audiorender/render.go"
+      ]
     },
     "@molecule/api-audit": {
       "group": "core",
