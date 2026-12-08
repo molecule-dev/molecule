@@ -3596,6 +3596,11 @@
           "mode": "local-live"
         },
         {
+          "path": "python/evidence/local-python-suite-bddf9473.json",
+          "case": "The exact 363-Verified native suite passed 1,272 cases with 62 skips and zero failures, including live cross-runtime RabbitMQ, SQS and Typesense. The unavailable public Photon probe remained excluded.",
+          "mode": "local-live"
+        },
+        {
           "path": "python/evidence/local-python-suite-5c81f9ef.json",
           "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
           "mode": "local-live"
