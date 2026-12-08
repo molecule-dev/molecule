@@ -12698,9 +12698,22 @@
         "@molecule/api-encryption",
         "@molecule/api-uploads"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+          "case": "TestEncryptedUploadPreservesContextsAndRejectsTampering"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+          "case": "TestEncryptedMinIOLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/uploads/encrypted/encrypted.go"
+      ]
     },
     "@molecule/api-uploads-filesystem": {
       "group": "bonds",

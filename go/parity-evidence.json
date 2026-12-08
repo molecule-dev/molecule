@@ -9155,5 +9155,23 @@
         "case": "TestActivityCaptureWithoutEndpointKeepsProvider"
       }
     ]
+  },
+  "@molecule/api-uploads-encrypted": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/uploads/encrypted/encrypted.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+        "case": "TestEncryptedUploadPreservesContextsAndRejectsTampering"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+        "case": "TestEncryptedMinIOLive"
+      }
+    ]
   }
 }

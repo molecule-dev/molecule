@@ -16,27 +16,9 @@ const DefaultMaxBytes = 64 << 20
 
 // Copy refuses active content and copies at most limit bytes into staging.
 func Copy(ctx context.Context, destination io.Writer, input uploads.Input, limit int64) (int64, error) {
-	if err := ctx.Err(); err != nil {
-		return 0, errors.Join(uploads.ErrAborted, err)
-	}
-	if input.Body == nil {
-		return 0, errors.New("uploads: a source stream is required")
-	}
-	if !input.AllowActiveTypes && uploads.BlockedType(input.MIMEType) {
-		return 0, uploads.ErrActiveType
-	}
-	source := bufio.NewReader(contextReader{ctx: ctx, reader: input.Body})
-	if !input.AllowActiveTypes {
-		head, err := source.Peek(512)
-		if err != nil && !errors.Is(err, io.EOF) {
-			if ctx.Err() != nil {
-				return 0, errors.Join(uploads.ErrAborted, ctx.Err())
-			}
-			return 0, err
-		}
-		if uploads.BlockedType(http.DetectContentType(head)) {
-			return 0, uploads.ErrActiveType
-		}
+	source, err := Source(ctx, input)
+	if err != nil {
+		return 0, err
 	}
 	count, err := io.Copy(destination, io.LimitReader(source, limit+1))
 	if ctx.Err() != nil {
@@ -49,6 +31,33 @@ func Copy(ctx context.Context, destination io.Writer, input uploads.Input, limit
 		return 0, uploads.ErrTooLarge
 	}
 	return count, nil
+}
+
+// Source checks the declared and detected content type before bytes are stored.
+func Source(ctx context.Context, input uploads.Input) (io.Reader, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, errors.Join(uploads.ErrAborted, err)
+	}
+	if input.Body == nil {
+		return nil, errors.New("uploads: a source stream is required")
+	}
+	if !input.AllowActiveTypes && uploads.BlockedType(input.MIMEType) {
+		return nil, uploads.ErrActiveType
+	}
+	source := bufio.NewReader(contextReader{ctx: ctx, reader: input.Body})
+	if !input.AllowActiveTypes {
+		head, err := source.Peek(512)
+		if err != nil && !errors.Is(err, io.EOF) {
+			if ctx.Err() != nil {
+				return nil, errors.Join(uploads.ErrAborted, ctx.Err())
+			}
+			return nil, err
+		}
+		if uploads.BlockedType(http.DetectContentType(head)) {
+			return nil, uploads.ErrActiveType
+		}
+	}
+	return source, nil
 }
 
 // File resolves common wire metadata for a completed upload.
