@@ -483,6 +483,7 @@ jobs:
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           cargo +stable test -p molecule-api-media-streaming --locked --test streaming_contract hls_live_ffmpeg_segments_and_transcodes_local_media -- --exact --ignored
+          cargo +stable test -p molecule-api-audio-render --locked --test audio_render_contract audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output -- --exact --ignored
       - name: Run native Tesseract OCR contract
         working-directory: rust
         run: |

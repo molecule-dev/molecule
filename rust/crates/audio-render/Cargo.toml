@@ -1,0 +1,18 @@
+[package]
+name = "molecule-api-audio-render"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+serde.workspace = true
+tempfile = "=3.27.0"
+tokio = { workspace = true, features = ["fs", "process"] }
+tokio-util.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
+
+[lints]
+workspace = true

@@ -2481,7 +2481,23 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "audio_render_rejects_bad_filters_paths_and_cancelled_jobs_before_starting_ffmpeg",
+          "mode": "contract",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs"
+        },
+        {
+          "case": "audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output",
+          "mode": "local-live",
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/audio-render/src/lib.rs",
+        "rust/crates/audio-render/src/graph.rs"
+      ]
     },
     "@molecule/api-audit": {
       "group": "core",

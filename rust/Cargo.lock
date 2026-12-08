@@ -3853,6 +3853,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-audio-render"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "molecule-api-audit-providers"
 version = "0.1.0"
 dependencies = [
