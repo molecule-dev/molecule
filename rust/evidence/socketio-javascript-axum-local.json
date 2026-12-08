@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "e2882f1ea3ae141e8af6d70543131d7c42bdf299",
+  "services": {
+    "Socket.IO JavaScript Client": {
+      "clientVersion": "4.8.4",
+      "transport": "websocket",
+      "cases": [
+        {
+          "case": "socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout",
+          "path": "rust/crates/realtime-socketio/tests/socketio_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The unchanged pinned socket.io-client joined a live Axum socket with its authorized peer, observed a rejected join for the second peer, received only the authorized message and left the room."
+}
