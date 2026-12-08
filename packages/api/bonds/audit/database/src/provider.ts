@@ -86,7 +86,10 @@ const buildQueryOptions = (
 
   const options: FindManyOptions = {
     where,
-    orderBy: [{ field: 'timestamp', direction: 'desc' }],
+    orderBy: [
+      { field: 'timestamp', direction: 'desc' },
+      { field: 'id', direction: 'desc' },
+    ],
     limit: perPage,
     offset,
   }
@@ -178,7 +181,10 @@ export const createProvider = (config?: DatabaseAuditConfig): AuditProvider => {
 
       const rows = await findMany<AuditRow>(tableName, {
         where,
-        orderBy: [{ field: 'timestamp', direction: 'desc' }],
+        orderBy: [
+          { field: 'timestamp', direction: 'desc' },
+          { field: 'id', direction: 'desc' },
+        ],
       })
       const records = rows.map(rowToRecord)
 

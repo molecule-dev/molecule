@@ -138,7 +138,10 @@ describe('database audit provider', () => {
           { field: 'timestamp', operator: '>=', value: start.toISOString() },
           { field: 'timestamp', operator: '<=', value: end.toISOString() },
         ],
-        orderBy: [{ field: 'timestamp', direction: 'desc' }],
+        orderBy: [
+          { field: 'timestamp', direction: 'desc' },
+          { field: 'id', direction: 'desc' },
+        ],
         limit: 5,
         offset: 5,
       })

@@ -2296,8 +2296,13 @@
         "@molecule/api-audit",
         "@molecule/api-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "path": "python/tests/test_audit.py",
+          "case": "Both runtimes write and read the same live PostgreSQL audit table, with inclusive date bounds, deterministic paging and byte-exact complete CSV export",
+          "mode": "local-live"
+        },
         {
           "path": "python/tests/test_audit.py",
           "case": "managed and pre-existing tables, text and SQL timestamps, filtered paginated reads and CSV and JSON export on SQLite and live PostgreSQL",
