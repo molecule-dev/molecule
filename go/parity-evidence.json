@@ -6775,13 +6775,36 @@
     "status": "partial",
     "implementation": [
       "go/resources/aimodels/catalog.go",
-      "go/resources/aimodels/catalog.json"
+      "go/resources/aimodels/catalog.json",
+      "go/resources/aimodels/index.go",
+      "go/resources/aimodels/pricing.go",
+      "go/app/ai_models.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/resources/aimodels/catalog_test.go",
         "case": "TestEmbeddedModelCatalog"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/aimodels/pricing_test.go",
+        "case": "TestModelCatalogRetainsHistoricalDefinitionsAndResolvesSelection"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/aimodels/pricing_test.go",
+        "case": "TestModelCatalogEffectivePricingAndPeakWindows"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_models_test.go",
+        "case": "TestSQLiteAIModelCatalogHTTP"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/ai_models_test.go",
+        "case": "TestPostgreSQLAIModelCatalogHTTP"
       }
     ]
   },

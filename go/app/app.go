@@ -98,6 +98,7 @@ type Resource string
 
 const (
 	ResourceAIConversation          Resource = "@molecule/api-resource-ai-conversation"
+	ResourceAIModels                Resource = "@molecule/api-resource-ai-models"
 	ResourceUser                    Resource = "@molecule/api-resource-user"
 	ResourceDevice                  Resource = "@molecule/api-resource-device"
 	ResourceDeviceAuthToken         Resource = "@molecule/api-resource-device-auth-token"
@@ -609,6 +610,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
 	}
+	if resources[ResourceAIModels] {
+		h.aiModels, err = modelCatalogHandler(h.auth, registry, cfg.ChatProvider, clock)
+		if err != nil {
+			return nil, err
+		}
+	}
 	if resources[ResourceProject] {
 		h.projects = project.New(transactionalStore, clock)
 		cfg.TagOwners = registerProjectOwner(cfg.TagOwners, h.projects.Owns)
@@ -910,14 +917,14 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 		switch resource {
 		case ResourceUser, ResourceDevice, ResourceDeviceAuthToken, ResourceAPIKey, ResourceBookmark, ResourceAddress, ResourceBooking,
 			ResourceFollow, ResourceFeatureFlag, ResourceFirmware, ResourceNotification, ResourceNotificationPreferences, ResourceTag, ResourceGrade, ResourceReadings, ResourceMedication, ResourceShare, ResourceTemplate,
-			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceAIConversation, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
+			ResourceVersionHistory, ResourceTrash, ResourceProject, ResourceAIConversation, ResourceAIModels, ResourceProperty, ResourceTask, ResourceSubscriber, ResourceStatusPage, ResourceJournalEntry, ResourceCourse,
 			ResourceProduct, ResourceCart, ResourceInventory, ResourceInvoice, ResourceOrder, ResourcePayment, ResourcePaymentMethod, ResourceReaction, ResourceComment, ResourceThread, ResourceForumThread, ResourceMessage, ResourceArticle, ResourceActivityFeed, ResourceReputation, ResourceWikiPage, ResourceStreak, ResourceReview, ResourceWorkspace, ResourceMeeting, ResourceEventType, ResourceRoomType:
 			selected[resource] = true
 		default:
 			return nil, fmt.Errorf("app: unknown resource %q", resource)
 		}
 	}
-	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] ||
+	if !selected[ResourceUser] && (selected[ResourceDevice] || selected[ResourceAPIKey] || selected[ResourceBookmark] || selected[ResourceAIModels] ||
 		selected[ResourceAddress] || selected[ResourceArticle] || selected[ResourceBooking] || selected[ResourceActivityFeed] || selected[ResourceReputation] || selected[ResourceWikiPage] || selected[ResourceStreak] || selected[ResourceFollow] || selected[ResourceFeatureFlag] ||
 		selected[ResourceNotification] || selected[ResourceNotificationPreferences] || selected[ResourceTag] || selected[ResourceGrade] || selected[ResourceReadings] || selected[ResourceFirmware] || selected[ResourceMedication] || selected[ResourceShare] || selected[ResourceTemplate] ||
 		selected[ResourceVersionHistory] || selected[ResourceTrash] || selected[ResourceProject] || selected[ResourceProperty] || selected[ResourceTask] || selected[ResourceJournalEntry] ||
@@ -940,6 +947,7 @@ type handlers struct {
 	passwords               password.Provider
 	secondFactor            twofactor.Provider
 	bookmarks               *bookmark.Service
+	aiModels                http.HandlerFunc
 	addresses               *address.Service
 	articles                *article.Service
 	activities              *activityfeed.Service
@@ -1111,6 +1119,9 @@ func (h handlers) mount(r chi.Router, resources map[Resource]bool) {
 	}
 	if resources[ResourceAIConversation] {
 		h.mountConversations(r)
+	}
+	if resources[ResourceAIModels] {
+		r.Get("/ai/models", h.aiModels)
 	}
 	if resources[ResourceArticle] {
 		h.mountArticles(r, resources)
