@@ -10,8 +10,6 @@
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when provider.js is imported directly
 // (not through the package barrel).
-import { randomUUID } from 'node:crypto'
-
 import './secrets.js'
 import type { EnqueuedTaskPromise, Hit, RecordAny, SearchParams } from 'meilisearch'
 import { Meilisearch } from 'meilisearch'
@@ -120,7 +118,7 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
         throw new RangeError('Invalid search page or perPage')
       }
       const startTime = Date.now()
-      const marker = query.highlight ? randomUUID().replaceAll('-', '') : undefined
+      const marker = query.highlight ? crypto.randomUUID().replaceAll('-', '') : undefined
 
       const params: SearchParams = {
         limit: perPage,
