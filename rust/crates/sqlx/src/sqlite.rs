@@ -7,6 +7,7 @@ use chrono::SecondsFormat;
 use futures_util::TryStreamExt;
 use molecule_api::database::{
     Cell, DatabaseError, Field, Parameter, QueryResult, Row,
+    sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
     sqlite_syntax::{Placeholder, placeholders},
 };
 use sqlx::sqlite::{
@@ -26,6 +27,30 @@ pub struct Sqlite {
 }
 
 impl Sqlite {
+    /// SQL constructs supported by the configured SQLite connection pool.
+    pub fn sql_capabilities() -> SqlCapabilities {
+        SqlCapabilities::from([
+            (
+                SqlFeature::FkReferentialAction,
+                SqlCapability::native(
+                    "This bond sets PRAGMA foreign_keys = ON on every connection so SQLite enforces referential actions.",
+                ),
+            ),
+            (
+                SqlFeature::PartialIndex,
+                SqlCapability::native(
+                    "The bond preserves SQLite partial index predicates when translating PostgreSQL type and function syntax.",
+                ),
+            ),
+            (
+                SqlFeature::UniquePartialIndex,
+                SqlCapability::native(
+                    "SQLite enforces unique partial indexes only for rows that match the predicate.",
+                ),
+            ),
+        ])
+    }
+
     /// Open a SQLite URL and apply foreign keys, a busy timeout and file WAL.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
         let options = SqliteConnectOptions::from_str(url)

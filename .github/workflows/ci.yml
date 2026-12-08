@@ -547,6 +547,7 @@ jobs:
           MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
         run: |
           cargo +stable test -p molecule-api-sqlx --locked --test database_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-sqlx --locked --test sql_capabilities_contract postgres_enforces_declared_sql_features -- --ignored --exact
           cargo +stable test -p molecule-api-sqlx --locked --test postgres_provision_contract -- --ignored
           cargo +stable test -p molecule-api-sqlx --locked --test migration_contract postgres_migrations -- --ignored --test-threads=1
           cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored

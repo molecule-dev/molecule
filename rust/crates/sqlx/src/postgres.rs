@@ -10,6 +10,7 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
 use molecule_api::database::{
     Cell, DatabaseError, Field, Parameter, ParameterType, QueryResult, Row,
+    sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
@@ -25,6 +26,30 @@ pub struct Postgres {
 }
 
 impl Postgres {
+    /// SQL constructs supported by the native PostgreSQL connection pool.
+    pub fn sql_capabilities() -> SqlCapabilities {
+        SqlCapabilities::from([
+            (
+                SqlFeature::FkReferentialAction,
+                SqlCapability::native(
+                    "The bond applies the foreign key statement as written and PostgreSQL enforces the referential action.",
+                ),
+            ),
+            (
+                SqlFeature::PartialIndex,
+                SqlCapability::native(
+                    "The bond applies PostgreSQL partial index statements as written.",
+                ),
+            ),
+            (
+                SqlFeature::UniquePartialIndex,
+                SqlCapability::native(
+                    "PostgreSQL enforces unique partial indexes only for rows that match the predicate.",
+                ),
+            ),
+        ])
+    }
+
     /// Open PostgreSQL with verified TLS for remote hosts and redacted statement telemetry.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
         let options = connection_options(url)

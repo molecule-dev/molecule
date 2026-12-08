@@ -1,7 +1,7 @@
 use std::{fs, path::PathBuf};
 
 use molecule_api::database::{
-    Cell, Database, Parameter,
+    Cell, Database, ErrorKind, Parameter,
     migration::{MigrationError, MigrationOptions, MigrationPlan, MigrationWarningKind, Migrator},
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -114,6 +114,56 @@ async fn database_cleanup(fixture: &Fixture, db: &impl Database, table: &str) {
     }
 }
 
+async fn referential_actions_and_partial_indexes(db: &(impl Database + Migrator)) {
+    let fixture = Fixture::new();
+    let parent = format!("\"{}\"", fixture.namespace);
+    let child = format!("\"{}-child\"", fixture.namespace);
+    let ordinary = format!("\"{}-active\"", fixture.namespace);
+    let unique = format!("\"{}-unique\"", fixture.namespace);
+    fixture.write(
+        "010.sql",
+        &format!(
+            "CREATE TABLE {parent} (id BIGINT PRIMARY KEY);\n\
+         CREATE TABLE {child} (parent_id BIGINT REFERENCES {parent}(id) ON DELETE CASCADE,\n\
+             label TEXT NOT NULL, active BOOLEAN NOT NULL);\n\
+         CREATE INDEX {ordinary} ON {child} (parent_id) WHERE active = TRUE;\n\
+         CREATE UNIQUE INDEX {unique} ON {child} (label) WHERE active = TRUE;\n\
+         INSERT INTO {parent} VALUES (1);\n\
+         INSERT INTO {child} VALUES (1, 'rust-label', TRUE), (1, 'rust-label', FALSE);"
+        ),
+    );
+    let report = db.migrate(&fixture.load()).await.unwrap();
+    assert_eq!(report.applied, [format!("{}/010.sql", fixture.namespace)]);
+    let duplicate = db
+        .query(
+            &format!("INSERT INTO {child} VALUES (1, 'rust-label', TRUE)"),
+            &[],
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(duplicate.kind(), ErrorKind::UniqueViolation);
+    db.query(
+        &format!("INSERT INTO {child} VALUES (1, 'rust-label', FALSE)"),
+        &[],
+    )
+    .await
+    .unwrap();
+    let query = format!("SELECT COUNT(*) AS total FROM {child}");
+    assert_eq!(
+        db.query(&query, &[]).await.unwrap().rows[0]["total"],
+        Cell::Integer(3)
+    );
+    db.query(&format!("DELETE FROM {parent} WHERE id = 1"), &[])
+        .await
+        .unwrap();
+    assert_eq!(
+        db.query(&query, &[]).await.unwrap().rows[0]["total"],
+        Cell::Integer(0)
+    );
+    db.query(&format!("DROP TABLE {child}"), &[]).await.unwrap();
+    database_cleanup(&fixture, db, &parent).await;
+}
+
 async fn reports_all_failed_migration_files_and_keeps_independent_work(
     db: &(impl Database + Migrator),
 ) {
@@ -207,6 +257,15 @@ async fn sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script()
     ledger_and_restarts(&fixture, &first, &second).await;
     first.close().await;
     second.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_migrations_preserve_referential_actions_and_partial_indexes() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    referential_actions_and_partial_indexes(&database).await;
+    database.close().await;
 }
 
 #[tokio::test]
@@ -384,6 +443,16 @@ async fn postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script
     ledger_and_restarts(&fixture, &first, &second).await;
     first.close().await;
     second.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_migrations_preserve_referential_actions_and_partial_indexes() {
+    let database = Postgres::open(&postgres_test_url(), FailureReporter::default())
+        .await
+        .unwrap();
+    referential_actions_and_partial_indexes(&database).await;
+    database.close().await;
 }
 
 async fn adopts_legacy_owner_without_replaying_sql(db: &(impl Database + Migrator)) {

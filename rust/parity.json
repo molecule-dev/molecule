@@ -4079,6 +4079,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "sqlite_enforces_declared_sql_features",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/sql_capabilities_contract.rs"
+        },
+        {
           "case": "sqlite_bindings_pragmas_returning_and_rollback",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/database_contract.rs"
@@ -4133,7 +4138,8 @@
       "implementation": [
         "rust/crates/molecule-api/src/database.rs",
         "rust/crates/molecule-api/src/data_store.rs",
-        "rust/crates/molecule-api/src/database/migration.rs"
+        "rust/crates/molecule-api/src/database/migration.rs",
+        "rust/crates/molecule-api/src/database/sql_compatibility.rs"
       ]
     },
     "@molecule/api-database-d1": {
@@ -4319,6 +4325,16 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "postgres_enforces_declared_sql_features",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/sql_capabilities_contract.rs"
+        },
+        {
+          "case": "postgres_migrations_preserve_referential_actions_and_partial_indexes",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
           "case": "postgres_bindings_metadata_errors_and_rollback",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs",
@@ -4464,6 +4480,16 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "sqlite_enforces_declared_sql_features",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/sql_capabilities_contract.rs"
+        },
+        {
+          "case": "sqlite_migrations_preserve_referential_actions_and_partial_indexes",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
         {
           "case": "sqlite_bindings_pragmas_returning_and_rollback",
           "mode": "contract",
