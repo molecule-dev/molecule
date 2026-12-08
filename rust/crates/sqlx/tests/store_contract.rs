@@ -26,7 +26,7 @@ async fn store_contract(database: Arc<dyn Database>) {
     let id = Parameter::Text("rust-first");
     let fields = [
         (column("id"), id),
-        (column("label"), Parameter::Text("rust-label")),
+        (column("label"), Parameter::Text(r"rust-50%_Off\Now!")),
         (column("weight"), Parameter::Null(ParameterType::Integer)),
     ];
     let row = store.create(&table, &fields, &[]).await.unwrap().unwrap();
@@ -99,6 +99,23 @@ async fn store_contract(database: Arc<dyn Database>) {
         };
         assert_eq!(store.count(&table, &[filter]).await.unwrap(), expected);
     }
+    for (comparison, expected) in [
+        (Comparison::Like("RUST-5_%"), 1),
+        (Comparison::Like(r"RUST-50\%\_OFF\\NOW!"), 1),
+        (Comparison::Like("50%"), 0),
+        (Comparison::ILike(r"%_oFf\n"), 1),
+        (Comparison::ILike("!"), 1),
+        (Comparison::ILike("_o_f"), 0),
+        (Comparison::ILike("%off"), 0),
+        (Comparison::ILike("'"), 0),
+        (Comparison::ILike(""), 1),
+    ] {
+        let filter = Filter {
+            column: column("label"),
+            comparison,
+        };
+        assert_eq!(store.count(&table, &[filter]).await.unwrap(), expected);
+    }
     let first = store
         .find_many(
             &table,
@@ -127,6 +144,10 @@ async fn store_contract(database: Arc<dyn Database>) {
 #[tokio::test]
 async fn sqlite_store_contract() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    database
+        .query("PRAGMA case_sensitive_like = ON", &[])
         .await
         .unwrap();
     store_contract(Arc::new(database)).await;
