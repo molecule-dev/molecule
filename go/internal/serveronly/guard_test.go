@@ -17,20 +17,23 @@ func TestBrowserImportGuard(t *testing.T) {
 	if err != nil {
 		t.Skip("Node is required to run the JavaScript WebAssembly fixture")
 	}
-	for _, module := range []string{"ai", "payments"} {
-		t.Run(module, func(t *testing.T) { verifyModuleGuard(t, node, module) })
+	for _, module := range []struct{ name, path string }{
+		{"ai", "core/ai"}, {"payments", "core/payments"},
+		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
+	} {
+		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}
 }
 
-func verifyModuleGuard(t *testing.T, node, module string) {
+func verifyModuleGuard(t *testing.T, node, name, path string) {
 	t.Helper()
 	directory := t.TempDir()
 	main := filepath.Join(directory, "main.go")
 	wasm := filepath.Join(directory, "module.wasm")
 	fixture := fmt.Sprintf(`package main
-import _ "github.com/molecule-dev/molecule/go/core/%s"
+import _ "github.com/molecule-dev/molecule/go/%s"
 func main() {}
-`, module)
+`, path)
 	if err := os.WriteFile(main, []byte(fixture), 0600); err != nil {
 		t.Fatal(err)
 	}
@@ -57,7 +60,7 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 	for _, mode := range []string{"browser", "node"} {
 		t.Run(mode, func(t *testing.T) {
 			output, err := exec.CommandContext(t.Context(), node, "-e", runner, wasmExec, wasm, mode).CombinedOutput()
-			guardMessage := "molecule " + module + " is server-only"
+			guardMessage := "molecule " + name + " is server-only"
 			if mode == "browser" {
 				if err == nil || !strings.Contains(string(output), guardMessage) {
 					t.Fatal("browser import was not rejected by the server guard")

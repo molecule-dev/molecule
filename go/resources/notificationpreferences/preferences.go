@@ -52,6 +52,9 @@ func (s *Service) IsEnabled(ctx context.Context, userID, kind string, channel Ch
 }
 
 func ParsePatch(body map[string]json.RawMessage) (Preferences, error) {
+	if body == nil {
+		return nil, ErrInvalidPatch
+	}
 	prefs := make(Preferences, len(body))
 	for kind, raw := range body {
 		var channels map[Channel]json.RawMessage

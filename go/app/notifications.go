@@ -149,8 +149,13 @@ func (h handlers) getNotificationTypePreferences(w http.ResponseWriter, r *http.
 }
 
 func (h handlers) updateNotificationTypePreferences(w http.ResponseWriter, r *http.Request, viewer identity) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return
+	}
 	var body map[string]json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &body) {
+	if json.Unmarshal(raw, &body) != nil || body == nil {
+		invalidNotificationPreferences(w)
 		return
 	}
 	patch, err := notificationpreferences.ParsePatch(body)
@@ -165,5 +170,9 @@ func (h handlers) updateNotificationTypePreferences(w http.ResponseWriter, r *ht
 			return
 		}
 	}
+	invalidNotificationPreferences(w)
+}
+
+func invalidNotificationPreferences(w http.ResponseWriter) {
 	httpmiddleware.WriteError(w, http.StatusBadRequest, "notificationsPreferences.error.validationFailed", "Invalid notification preferences payload")
 }

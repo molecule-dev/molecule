@@ -153,7 +153,7 @@ func (s *Service) RecordEvent(ctx context.Context, userID, kind string, delta in
 }
 
 func (s *Service) GetScore(ctx context.Context, userID string) (Score, error) {
-	if !uuid.Valid(userID) {
+	if userID == "" {
 		return Score{}, ErrInput
 	}
 	row, err := s.store.FindOne(ctx, scores, []database.Condition{equal("userId", userID)})
@@ -218,7 +218,7 @@ func (s *Service) AwardBadge(ctx context.Context, userID, kind string) (Badge, e
 }
 
 func (s *Service) ListBadges(ctx context.Context, userID string) ([]Badge, error) {
-	if !uuid.Valid(userID) {
+	if userID == "" {
 		return nil, ErrInput
 	}
 	rows, err := s.store.FindMany(ctx, badges, database.FindOptions{

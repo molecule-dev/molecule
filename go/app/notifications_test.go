@@ -204,8 +204,16 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	if len(typePrefs(owner)) != 0 {
 		t.Fatal("notification center preferences leaked into per-type preferences")
 	}
-	if response := call(400, "PUT", preferences, owner, `{"go-order":{"email":null}}`); !strings.Contains(response.Body.String(), "notificationsPreferences.error.validationFailed") {
-		t.Fatal("invalid per-type preference did not include its stable error key")
+	for _, invalid := range []string{
+		`null`, `[]`, `42`, `true`, `"go-type"`, `{"":{}}`, `{"go-order":null}`, `{"go-order":[]}`,
+		`{"go-order":{"email":null}}`, `{"go-order":{"email":"false"}}`, `{"go-order":{"fax":true}}`,
+	} {
+		if response := call(400, "PUT", preferences, owner, invalid); !strings.Contains(response.Body.String(), "notificationsPreferences.error.validationFailed") {
+			t.Errorf("invalid per-type preference did not return its resource validation key: %s", invalid)
+		}
+	}
+	if body := call(200, "PUT", preferences, owner, `{}`).Body.String(); body != `{"preferences":{}}` {
+		t.Fatal("empty valid patch did not return a neutral map")
 	}
 	for _, patch := range []string{
 		`{"go-order":{"email":false}}`, `{"go-order":{"push":false}}`,
@@ -229,5 +237,33 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	}
 	if enabled, err := service.IsEnabled(ctx, ownerID, "go-new-type", center.Email); !enabled || err != nil {
 		t.Fatal("missing channel preference did not default on")
+	}
+	updated, err := store.UpdateMany(ctx, "notifications_preferences", []database.Condition{
+		{Field: "userId", Operator: database.Equal, Value: ownerID},
+	}, database.Record{"preferences": `{"go-legacy":{"email":false}}`})
+	if err != nil || updated.Affected != 1 {
+		t.Fatal("seed a preference row from the TypeScript layout")
+	}
+	if enabled, err := service.IsEnabled(ctx, ownerID, "go-legacy", center.SMS); !enabled || err != nil {
+		t.Fatal("a legacy partial row disabled an unspecified channel")
+	}
+	call(200, "PUT", preferences, owner, `{"go-legacy":{"push":false}}`)
+	legacy := typePrefs(owner)["go-legacy"]
+	if len(legacy) != 2 || legacy[center.Email] || legacy[center.Push] {
+		t.Fatal("updating the legacy row changed omitted settings")
+	}
+	if _, err := pool.Exec(ctx, `ALTER TABLE "notifications_preferences" RENAME TO "go_preferences_unavailable"`); err != nil {
+		t.Fatal("make the isolated preference store unavailable")
+	}
+	defer func() {
+		if _, err := pool.Exec(ctx, `ALTER TABLE "go_preferences_unavailable" RENAME TO "notifications_preferences"`); err != nil {
+			t.Error("restore the isolated preference store")
+		}
+	}()
+	if response := call(500, "GET", preferences, owner, ""); !strings.Contains(response.Body.String(), "notificationsPreferences.error.loadFailed") {
+		t.Fatal("preference read failure lost its public error key")
+	}
+	if response := call(500, "PUT", preferences, owner, `{}`); !strings.Contains(response.Body.String(), "notificationsPreferences.error.updateFailed") {
+		t.Fatal("preference update failure lost its public error key")
 	}
 }
