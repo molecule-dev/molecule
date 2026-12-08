@@ -13,6 +13,8 @@ require (
 	github.com/aws/aws-sdk-go-v2/service/translate v1.43.12
 	github.com/aws/smithy-go v1.28.11
 	github.com/casbin/casbin/v2 v2.135.0
+	github.com/chromedp/cdproto v0.160.12
+	github.com/chromedp/chromedp v0.24.6
 	github.com/coder/websocket v1.8.16
 	github.com/emersion/go-message v0.18.2
 	github.com/getsentry/sentry-go v0.50.0
@@ -58,6 +60,7 @@ require (
 	github.com/casbin/govaluate v1.3.0 // indirect
 	github.com/cespare/xxhash/v2 v2.3.0 // indirect
 	github.com/clipperhouse/uax29/v2 v2.7.0 // indirect
+	github.com/go-json-experiment/json v0.0.0-20260213210345-44df1a37e875 // indirect
 	github.com/go-shiori/dom v0.0.0-20230515143342-73569d674e1c // indirect
 	github.com/gogs/chardet v0.0.0-20211120154057-b7413eaefb8f // indirect
 	github.com/gookit/color v1.5.4 // indirect

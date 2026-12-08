@@ -9989,5 +9989,47 @@
         "case": "TestZoomUserTokenResolverSkipsAccountCredentials"
       }
     ]
+  },
+  "@molecule/api-screenshots": {
+    "status": "verified",
+    "implementation": [
+      "go/core/screenshots/screenshots.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/screenshots/molecule/molecule_test.go",
+        "case": "TestHostedScreenshotWireBudgetAndMetadata"
+      }
+    ]
+  },
+  "@molecule/api-screenshots-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/screenshots/molecule/molecule.go",
+      "go/internal/screenshotwire/plan.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/screenshots/molecule/molecule_test.go",
+        "case": "TestHostedScreenshotWireBudgetAndMetadata"
+      }
+    ]
+  },
+  "@molecule/api-screenshots-puppeteer": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/screenshots/puppeteer/puppeteer.go",
+      "go/internal/browsercapture/browser.go",
+      "go/internal/browsercapture/proxy.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+        "case": "TestChromiumLiveScreenshotPNGJPEGEgress"
+      }
+    ]
   }
 }

@@ -12260,9 +12260,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/screenshots/molecule/molecule_test.go",
+          "case": "TestHostedScreenshotWireBudgetAndMetadata"
+        }
+      ],
+      "implementation": [
+        "go/core/screenshots/screenshots.go"
+      ]
     },
     "@molecule/api-screenshots-molecule": {
       "group": "bonds",
@@ -12272,9 +12280,18 @@
         "@molecule/api-screenshots",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/screenshots/molecule/molecule_test.go",
+          "case": "TestHostedScreenshotWireBudgetAndMetadata"
+        }
+      ],
+      "implementation": [
+        "go/bonds/screenshots/molecule/molecule.go",
+        "go/internal/screenshotwire/plan.go"
+      ]
     },
     "@molecule/api-screenshots-puppeteer": {
       "group": "bonds",
@@ -12284,9 +12301,19 @@
         "@molecule/api-screenshots",
         "@molecule/api-uptime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+          "case": "TestChromiumLiveScreenshotPNGJPEGEgress"
+        }
+      ],
+      "implementation": [
+        "go/bonds/screenshots/puppeteer/puppeteer.go",
+        "go/internal/browsercapture/browser.go",
+        "go/internal/browsercapture/proxy.go"
+      ]
     },
     "@molecule/api-search": {
       "group": "core",
