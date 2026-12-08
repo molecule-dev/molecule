@@ -4605,6 +4605,18 @@
         "case": "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions",
         "mode": "contract",
         "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs"
+      },
+      {
+        "case": "mapbox_live_forward_and_reverse_geocoding_returns_public_results",
+        "mode": "vendor-live",
+        "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs",
+        "receipt": "rust/evidence/mapbox-geocoding-live.json"
+      },
+      {
+        "case": "mapbox_live_search_box_returns_public_suggestions",
+        "mode": "vendor-live",
+        "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs",
+        "receipt": "rust/evidence/mapbox-searchbox-live.json"
       }
     ],
     "implementation": [
