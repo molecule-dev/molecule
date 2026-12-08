@@ -9443,7 +9443,8 @@
           "mode": "client-e2e",
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47984428912/job/147201281959",
           "runtimeCommit": "16b9d137a515c2d97d239db64f0e6a54799bcc33",
-          "url": "https://github.com/molecule-dev/mlcl/blob/62ae67b1c4a52b2fdf6ecee3cd2a0743a8413118/scripts/verify-rust-backend.mjs"
+          "url": "https://github.com/molecule-dev/mlcl/blob/62ae67b1c4a52b2fdf6ecee3cd2a0743a8413118/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-invoice-live.json"
         }
       ],
       "implementation": [
