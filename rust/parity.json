@@ -4077,7 +4077,33 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "native_duckdb_roundtrips_bound_values_and_persistent_rows",
+          "mode": "contract",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs"
+        },
+        {
+          "case": "native_duckdb_leases_serialize_waiters_and_roll_back_on_drop",
+          "mode": "contract",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs"
+        },
+        {
+          "case": "native_duckdb_rejects_bound_batches_before_the_first_statement",
+          "mode": "contract",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs"
+        },
+        {
+          "case": "native_duckdb_disables_external_file_access_by_default",
+          "mode": "contract",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/database-duckdb/src/lib.rs",
+        "rust/crates/database-duckdb/src/values.rs"
+      ]
     },
     "@molecule/api-database-motherduck": {
       "group": "bonds",

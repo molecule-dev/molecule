@@ -470,6 +470,13 @@ jobs:
       - run: node rust/scripts/sync-ci-workflows.mjs --check
       - name: Install Rust toolchain components
         run: rustup toolchain install stable --profile minimal --component rustfmt,clippy
+      - name: Install the pinned native DuckDB library
+        run: |
+          tools="$RUNNER_TEMP/rust-duckdb-native"
+          mkdir -p "$tools"
+          npm pack --silent --pack-destination "$tools" @duckdb/node-bindings-linux-x64@1.4.4-r.1
+          tar -xf "$tools/duckdb-node-bindings-linux-x64-1.4.4-r.1.tgz" --strip-components=1 -C "$tools" package/libduckdb.so
+          printf 'DUCKDB_LIB_DIR=%s\nLD_LIBRARY_PATH=%s\n' "$tools" "$tools" >> "$GITHUB_ENV"
       - name: Format, lint and run Rust contracts
         working-directory: rust
         run: |
