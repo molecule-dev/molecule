@@ -2840,9 +2840,19 @@
       "source": "packages/api/utilities/animation-renderer",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/animationrenderer/animation_test.go",
+          "case": "TestAnimationKeyframesAndLottieShapes"
+        }
+      ],
+      "implementation": [
+        "go/utilities/animationrenderer/animation.go",
+        "go/utilities/animationrenderer/lottie.go",
+        "go/utilities/animationrenderer/ffmpeg.go"
+      ]
     },
     "@molecule/api-audio-render": {
       "group": "utilities",

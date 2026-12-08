@@ -1,4 +1,19 @@
 {
+  "@molecule/api-animation-renderer": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/animationrenderer/animation.go",
+      "go/utilities/animationrenderer/lottie.go",
+      "go/utilities/animationrenderer/ffmpeg.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/animationrenderer/animation_test.go",
+        "case": "TestAnimationKeyframesAndLottieShapes"
+      }
+    ]
+  },
   "@molecule/api-activity": {
     "status": "verified",
     "implementation": [
