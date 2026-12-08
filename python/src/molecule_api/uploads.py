@@ -163,7 +163,9 @@ class ReadableUploadProvider(UploadProvider, Protocol):
 class UploadLifecycleAware(Protocol):
     """An upload provider with application-scoped lifecycle checks."""
 
-    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> None: ...
+    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> bool:
+        """Register lifecycle checks and report whether they own shutdown."""
+        ...
 
 
 class Uploads:

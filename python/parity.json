@@ -10909,6 +10909,16 @@
           "path": "python/evidence/browser-e2e-hosted-29af1217.json",
           "case": "Checksum-verified GitHub Actions Chromium UI and six scaffold Playwright tests on the exact 639140ff backend and 29af1217 CLI pair",
           "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-local-ba8bab87.json",
+          "case": "Local Chromium UI and six scaffold Playwright tests on the exact 55939ac7 backend and ba8bab87 CLI pair",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/cli-contracts-local-29af1217.json",
+          "case": "The exact public 524-package catalog and unchanged-client CLI contract suite passed with live local services",
+          "mode": "client-e2e"
         }
       ],
       "implementation": [
@@ -11628,12 +11638,22 @@
         "@molecule/api-secrets",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_upload_bonds.py",
           "case": "signed real boto3 requests, object metadata and absence, multipart abort, Object Lock configuration probing, and checksum and retention headers",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "Environment-selected buckets with stable in-flight uploads, lazy client creation, and ordered noncritical storage lifecycle checks",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_upload_bonds.py",
+          "case": "The original TypeScript AWS SDK and Python boto3 read each other's objects on authenticated local Garage, including multipart writes, metadata, and authenticated cleanup",
+          "mode": "local-live"
         },
         {
           "path": "python/evidence/local-garage-uploads-s3.json",
@@ -11643,7 +11663,8 @@
       ],
       "implementation": [
         "python/src/molecule_api/bonds/s3_uploads.py",
-        "python/src/molecule_api/bonds/private_aws.py"
+        "python/src/molecule_api/bonds/private_aws.py",
+        "python/src/molecule_api/server.py"
       ]
     },
     "@molecule/api-upstream-balancer": {

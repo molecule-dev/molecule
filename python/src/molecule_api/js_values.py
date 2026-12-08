@@ -19,6 +19,13 @@ def js_decimal_prefix(value: str) -> int:
     return int(match[1][:300])
 
 
+def utf16_prefix(value: str, length: int) -> str:
+    """Slice a string to the same number of UTF-16 units as JavaScript."""
+    return value.encode("utf-16-le", "surrogatepass")[: length * 2].decode(
+        "utf-16-le", "surrogatepass"
+    )
+
+
 def js_string(value: object) -> str:
     if value is UNDEFINED:
         return "undefined"

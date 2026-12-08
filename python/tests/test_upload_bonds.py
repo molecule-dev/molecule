@@ -1,8 +1,12 @@
 """Encrypted and mirrored uploads plus the S3 protocol through the genuine SDK."""
 
 import asyncio
+import hashlib
+import json
 import os
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
@@ -424,4 +428,225 @@ async def test_s3_live_streams_to_a_local_compatible_service():
             await provider.delete_file(uploaded.id)
         assert await provider.get_file(uploaded.id) is None
     finally:
+        await provider.close()
+
+
+async def test_s3_lifecycle_and_environment_bucket_switch_during_upload(monkeypatch):
+    pytest.importorskip("boto3")
+    from molecule_api.bonds.asgi_lifecycle import ASGILifecycle
+    from molecule_api.bonds.s3_uploads import S3Uploads
+    from molecule_api.bonds.sqlite import SQLitePool
+    from molecule_api.process_lifecycle import ProcessLifecycle, ShutdownHook
+    from molecule_api.project import from_environment
+
+    class RecordingS3:
+        def __init__(self):
+            self.buckets = []
+            self.closed = 0
+
+        def head_bucket(self, *, Bucket):
+            self.buckets.append(("head", Bucket))
+            return {}
+
+        def put_object(self, *, Bucket, **_options):
+            self.buckets.append(("put", Bucket))
+            return {}
+
+        def close(self):
+            self.closed += 1
+
+    client = RecordingS3()
+    provider = S3Uploads(client=client)
+    database = SQLitePool(":memory:")
+    app = from_environment(
+        database,
+        (),
+        providers={"uploads": provider, "process-lifecycle": ASGILifecycle()},
+    )
+    lifecycle = ProcessLifecycle(app.state.bonds)
+    shutdown_verified = []
+
+    async def verify_closure():
+        assert client.closed == 1
+        await database.query("SELECT 1")
+        shutdown_verified.append(True)
+
+    lifecycle.register_shutdown_hook(
+        ShutdownHook("verify-storage", verify_closure, order=40)
+    )
+    monkeypatch.setenv("AWS_S3_BUCKET", "first-bucket")
+    started, finish = asyncio.Event(), asyncio.Event()
+
+    async def stream():
+        started.set()
+        await finish.wait()
+        yield b"fixture"
+
+    async with app.router.lifespan_context(app):
+        report = await lifecycle.is_ready()
+        storage = next(
+            check for check in report["checks"] if check["name"] == "storage"
+        )
+        assert storage["ok"] and not storage["critical"]
+        uploaded = provider.upload("asset", stream(), _INFO)
+        await started.wait()
+        monkeypatch.setenv("AWS_S3_BUCKET", "next-bucket")
+        finish.set()
+        await uploaded.wait()
+        await provider.ping()
+        assert client.buckets == [
+            ("head", "first-bucket"),
+            ("put", "first-bucket"),
+            ("head", "next-bucket"),
+        ]
+    assert shutdown_verified == [True] and client.closed == 1
+
+
+async def test_s3_sdk_interoperates_with_original_provider_on_garage():
+    endpoint = os.getenv("MOLECULE_TEST_S3_ENDPOINT")
+    oracle = os.getenv("MOLECULE_TEST_S3_JS_DIR")
+    node = shutil.which("node")
+    if not endpoint or not oracle or node is None:
+        pytest.skip(
+            "Live S3-compatible storage and the pinned original SDK are required"
+        )
+    pytest.importorskip("boto3")
+    from molecule_api.bonds.s3_uploads import S3Uploads, S3UploadsConfig
+
+    root = Path(__file__).resolve().parents[2] / "packages/api/bonds/uploads/s3"
+    dependencies = json.loads((root / "package.json").read_text())["dependencies"]
+    for name in ("@aws-sdk/client-s3", "@aws-sdk/lib-storage"):
+        metadata = Path(oracle) / "node_modules" / name / "package.json"
+        assert json.loads(metadata.read_text())["version"] == dependencies[name]
+
+    bucket = os.environ["MOLECULE_TEST_S3_BUCKET"]
+    credentials = {
+        "accessKeyId": os.environ["MOLECULE_TEST_S3_ACCESS_KEY"],
+        "secretAccessKey": os.environ["MOLECULE_TEST_S3_SECRET_KEY"],
+    }
+    prefix = f"cross-language/{uuid4().hex}/"
+    provider = S3Uploads(
+        S3UploadsConfig(
+            bucket,
+            region="garage",
+            endpoint=endpoint,
+            force_path_style=True,
+            key_prefix=prefix,
+            credentials=credentials,
+            checksum_algorithm="none",
+        )
+    )
+    script = """
+      import {registerHooks} from 'node:module';
+      import {readFileSync} from 'node:fs';
+      import {Readable} from 'node:stream';
+      const oracle = process.argv[2];
+      const stubs = {
+        '@molecule/api-bond': 'export const getLogger = () => ({warn() {}, error() {}, debug() {}});',
+        '@molecule/api-analytics': 'export function trackBondFailure() {}',
+        '@molecule/api-proxy-agent': 'export const getProxyAgents = () => ({});',
+        '@molecule/api-uploads': 'export const blockedTypeRefusal = () => null; export class UploadAbortedError extends Error {}',
+        '@molecule/api-i18n': 'export const t = (_, __, opts) => opts.defaultValue;',
+        '@molecule/api-process-lifecycle': 'export function registerReadinessCheck() {}; export function registerShutdownHook() {}',
+        '@molecule/api-secrets': 'export function registerSecrets() {}',
+      };
+      registerHooks({
+        resolve(name, context, next) {
+          if (name in stubs) {
+            return {url: 'data:text/javascript,' + encodeURIComponent(stubs[name]),
+                    shortCircuit: true};
+          }
+          if (name.startsWith('@aws-sdk/')) {
+            return next(name, {...context, parentURL: oracle});
+          }
+          if (name.startsWith('./') && name.endsWith('.js')) {
+            return next(name.slice(0, -3) + '.ts', context);
+          }
+          return next(name, context);
+        }
+      });
+      const {createProvider} = await import(process.argv[1]);
+      const {config, pythonId} = JSON.parse(readFileSync(0, 'utf8'));
+      const provider = createProvider(config);
+      let uploaded;
+      try {
+        await provider.ping();
+        const head = await provider.headFile(pythonId);
+        const body = [];
+        for await (const piece of await provider.getFile(pythonId)) body.push(piece);
+        uploaded = provider.upload('asset', Readable.from([
+          Buffer.alloc(5 * 1024 * 1024, 49), Buffer.from('node fixture'),
+        ]), {filename: 'fixture.txt', encoding: 'utf-8', mimeType: 'text/plain'},
+        () => {});
+        await uploaded.uploadPromise;
+        process.stdout.write(JSON.stringify({
+          bytes: head.bytes, body: Buffer.concat(body).toString('utf8'),
+          nodeId: uploaded.id, uploaded: uploaded.uploaded,
+        }));
+      } catch {
+        if (uploaded) {
+          try { await provider.deleteFile(uploaded.id); } catch {}
+        }
+        process.exitCode = 1;
+      } finally {
+        await provider.close();
+      }
+    """
+    first = provider.upload("asset", chunks(b"python fixture"), _INFO)
+    node_id = None
+    try:
+        await first.wait()
+        process = await asyncio.create_subprocess_exec(
+            node,
+            "--input-type=module",
+            "-e",
+            script,
+            (root / "src/provider.ts").as_uri(),
+            (Path(oracle) / "package.json").as_uri(),
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+            env={},
+        )
+        data, _ = await asyncio.wait_for(
+            process.communicate(
+                json.dumps(
+                    {
+                        "pythonId": first.id,
+                        "config": {
+                            "bucket": bucket,
+                            "region": "garage",
+                            "endpoint": endpoint,
+                            "forcePathStyle": True,
+                            "credentials": credentials,
+                            "keyPrefix": prefix,
+                            "checksumAlgorithm": "none",
+                        },
+                    }
+                ).encode()
+            ),
+            25,
+        )
+        assert process.returncode == 0
+        observed = json.loads(data)
+        node_id = observed.pop("nodeId")
+        assert observed == {
+            "bytes": first.size,
+            "body": "python fixture",
+            "uploaded": True,
+        }
+        expected = b"1" * (5 * 1024 * 1024) + b"node fixture"
+        head = await provider.head_file(node_id)
+        assert head is not None and head["bytes"] == len(expected)
+        digest = hashlib.sha256()
+        stream = await provider.get_file(node_id)
+        assert stream is not None
+        async for part in stream:
+            digest.update(part)
+        assert digest.digest() == hashlib.sha256(expected).digest()
+    finally:
+        if node_id is not None:
+            await provider.delete_file(node_id)
+        if first.uploaded:
+            await provider.delete_file(first.id)
         await provider.close()

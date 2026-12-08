@@ -18,6 +18,12 @@ from botocore.config import Config
 from botocore.exceptions import BotoCoreError, ClientError
 
 from molecule_api.bonds.private_aws import private_aws_request
+from molecule_api.js_values import utf16_prefix
+from molecule_api.process_lifecycle import (
+    LifecycleCheck,
+    ProcessLifecycle,
+    ShutdownHook,
+)
 from molecule_api.secrets import SecretDefinition
 from molecule_api.uploads import (
     FileInfo,
@@ -148,6 +154,7 @@ def config_from_env() -> S3UploadsConfig:
 @dataclass
 class _Transfer:
     file: UploadedFile
+    bucket: str
     task: asyncio.Task[None] | None = None
     upload_id: str | None = None
     published: bool = False
@@ -155,16 +162,49 @@ class _Transfer:
 
 class S3Uploads:
     secret_definitions = (
-        SecretDefinition("AWS_S3_BUCKET", "S3 bucket used for uploads."),
-        SecretDefinition("AWS_S3_REGION", "S3 service region.", required=False),
+        SecretDefinition(
+            "AWS_ACCESS_KEY_ID",
+            "AWS access key ID — Create an IAM user with the needed policy (SES/S3/SQS) and create an access key under Security credentials.",
+            help_url="https://console.aws.amazon.com/iam/",
+            example="AKIA...",
+        ),
+        SecretDefinition(
+            "AWS_SECRET_ACCESS_KEY",
+            "AWS secret access key — Shown once when creating the IAM access key — store it immediately.",
+            help_url="https://console.aws.amazon.com/iam/",
+        ),
+        SecretDefinition(
+            "AWS_S3_BUCKET",
+            "S3 bucket name — Name of the S3 bucket to store uploads in (create one in the S3 console).",
+            help_url="https://console.aws.amazon.com/s3/",
+            example="my-app-uploads",
+        ),
+        SecretDefinition(
+            "AWS_S3_REGION",
+            "S3 bucket region — The AWS region of your uploads bucket.",
+            required=False,
+            example="us-east-1",
+            default="us-east-1",
+        ),
         SecretDefinition(
             "AWS_S3_ENDPOINT",
-            "Custom endpoint for an S3-compatible store.",
+            "S3 endpoint override — Endpoint URL for S3-compatible stores (MinIO, Cloudflare R2, DigitalOcean Spaces) — molecule's managed storage sets this automatically; leave empty for real AWS S3.",
             required=False,
+            example="http://localhost:9000",
+        ),
+        SecretDefinition(
+            "AWS_S3_FORCE_PATH_STYLE",
+            "S3 path-style addressing — Set to 'true' for MinIO-style path addressing (http://host/bucket instead of virtual-hosted buckets); set automatically by molecule's managed storage. Leave unset for real AWS S3.",
+            required=False,
+            example="true",
         ),
     )
 
-    def __init__(self, config: S3UploadsConfig, *, client: Any = None) -> None:
+    def __init__(
+        self, config: S3UploadsConfig | None = None, *, client: Any = None
+    ) -> None:
+        self._configured = config
+        config = self.config
         if len(config.key_prefix.encode("utf-8")) + 36 > 1024:
             raise ValueError("S3 key prefix is too long.")
         if not _MIN_PART <= config.part_size_bytes <= _MAX_PART:
@@ -178,14 +218,32 @@ class S3Uploads:
             raise ValueError(
                 "S3 Object Lock requires a positive retention period, a retention mode, and a checksum."
             )
-        self.config = config
         self._client = client
         self._client_lock = Lock()
         self._pending: dict[str, _Transfer] = {}
 
     @classmethod
     def from_environment(cls) -> "S3Uploads":
-        return cls(config_from_env())
+        return cls()
+
+    @property
+    def config(self) -> S3UploadsConfig:
+        return self._configured if self._configured is not None else config_from_env()
+
+    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> bool:
+        lifecycle.register_readiness_check(
+            LifecycleCheck(
+                "storage",
+                self.ping,
+                timeout_ms=2000,
+                critical=False,
+                description="S3 bucket answers a HEAD request",
+            )
+        )
+        lifecycle.register_shutdown_hook(
+            ShutdownHook("storage", self._close_if_created, order=30, timeout_ms=5000)
+        )
+        return True
 
     @property
     def bucket(self) -> str:
@@ -199,7 +257,7 @@ class S3Uploads:
                 credentials = config.credentials or {}
                 self._client = boto3.session.Session().client(
                     "s3",
-                    region_name=config.region,
+                    region_name=config.region or "us-east-1",
                     endpoint_url=config.endpoint,
                     aws_access_key_id=credentials.get("accessKeyId"),
                     aws_secret_access_key=credentials.get("secretAccessKey"),
@@ -229,11 +287,12 @@ class S3Uploads:
         )
 
     def _sync(self, operation: str, **params: Any) -> dict[str, Any]:
-        if not self.bucket:
+        bucket = params.pop("Bucket") if "Bucket" in params else self.bucket
+        if not bucket:
             raise ValueError("AWS_S3_BUCKET is required for S3 uploads.")
         try:
             with private_aws_request():
-                return getattr(self.client, operation)(Bucket=self.bucket, **params)
+                return getattr(self.client, operation)(Bucket=bucket, **params)
         except ClientError as error:
             metadata = error.response.get("ResponseMetadata", {})
             code = error.response.get("Error", {}).get("Code")
@@ -284,15 +343,16 @@ class S3Uploads:
         refusal = blocked_type_refusal(info)
         if refusal is not None and on_error is None:
             raise refusal
-        if refusal is None and not self.bucket:
+        bucket = self.bucket
+        if refusal is None and not bucket:
             raise ValueError("AWS_S3_BUCKET is required for S3 uploads.")
         loop = asyncio.get_running_loop()
         file = UploadedFile(
             self.config.key_prefix + str(uuid4()),
             fieldname,
-            (info.filename or "")[:1023],
-            info.encoding[:1023],
-            info.mime_type[:255],
+            utf16_prefix(info.filename or "", 1023),
+            utf16_prefix(info.encoding, 1023),
+            utf16_prefix(info.mime_type, 255),
             completion=loop.create_future() if refusal is None else None,
         )
         if on_error is not None:
@@ -300,7 +360,7 @@ class S3Uploads:
                 on_error(refusal)
                 return file
             file.report_failure_to(on_error)
-        state = _Transfer(file)
+        state = _Transfer(file, bucket)
         state.task = loop.create_task(self._store(state, stream))
         self._pending[file.id] = state
         state.task.add_done_callback(lambda _: self._pending.pop(file.id, None))
@@ -334,7 +394,7 @@ class S3Uploads:
         pending = bytearray()
         parts: list[dict[str, Any]] = []
         part_size = self.config.part_size_bytes
-        params = self._upload_params(file)
+        params = {"Bucket": state.bucket, **self._upload_params(file)}
         checksums = (
             "ChecksumCRC32",
             "ChecksumCRC32C",
@@ -358,6 +418,7 @@ class S3Uploads:
             if state.upload_id is None:
                 await self._call("create_multipart_upload", after=started, **params)
             options: dict[str, Any] = {
+                "Bucket": state.bucket,
                 "Key": file.id,
                 "UploadId": state.upload_id,
                 "PartNumber": len(parts) + 1,
@@ -395,6 +456,7 @@ class S3Uploads:
                 await self._call(
                     "complete_multipart_upload",
                     after=published,
+                    Bucket=state.bucket,
                     Key=file.id,
                     UploadId=state.upload_id,
                     MultipartUpload={"Parts": parts},
@@ -415,10 +477,13 @@ class S3Uploads:
     async def _cleanup(self, state: _Transfer) -> None:
         try:
             if state.published:
-                await self._call("delete_object", Key=state.file.id)
+                await self._call(
+                    "delete_object", Bucket=state.bucket, Key=state.file.id
+                )
             elif state.upload_id is not None:
                 await self._call(
                     "abort_multipart_upload",
+                    Bucket=state.bucket,
                     Key=state.file.id,
                     UploadId=state.upload_id,
                 )
@@ -486,11 +551,12 @@ class S3Uploads:
         return result
 
     async def describe_bucket_protection(self) -> BucketProtection:
-        response = await self._call("get_bucket_versioning")
+        bucket = self.bucket
+        response = await self._call("get_bucket_versioning", Bucket=bucket)
         versioning = response.get("Status")
         lock: BucketLock = {"enabled": False}
         try:
-            response = await self._call("get_object_lock_configuration")
+            response = await self._call("get_object_lock_configuration", Bucket=bucket)
         except S3UploadError as error:
             if error.code != "ObjectLockConfigurationNotFoundError" and not (
                 error.status == 404 and error.code != "NoSuchBucket"
@@ -519,11 +585,19 @@ class S3Uploads:
     async def ping(self) -> None:
         await self._call("head_bucket")
 
+    async def _close_if_created(self) -> None:
+        if self._client is not None or self._pending:
+            await self.close()
+
+    def _disconnect_client(self) -> None:
+        with self._client_lock:
+            client = self._client
+            self._client = None
+        if client is not None:
+            client.close()
+
     async def close(self) -> None:
         await asyncio.gather(
             *(self.abort_upload(state.file) for state in tuple(self._pending.values()))
         )
-        if self._client is not None:
-            client = self._client
-            self._client = None
-            await asyncio.to_thread(client.close)
+        await asyncio.to_thread(self._disconnect_client)

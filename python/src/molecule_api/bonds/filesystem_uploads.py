@@ -12,6 +12,7 @@ from contextlib import suppress
 from pathlib import Path
 from uuid import uuid4
 
+from molecule_api.js_values import utf16_prefix
 from molecule_api.process_lifecycle import LifecycleCheck, ProcessLifecycle
 from molecule_api.uploads import (
     FileInfo,
@@ -24,12 +25,6 @@ from molecule_api.uploads import (
 _ID = re.compile(r"[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}")
 _MISSING = {errno.ENOENT, errno.ENOTDIR, errno.ENAMETOOLONG, errno.ELOOP}
 logger = logging.getLogger(__name__)
-
-
-def _utf16_prefix(value: str, length: int) -> str:
-    return value.encode("utf-16-le", "surrogatepass")[: length * 2].decode(
-        "utf-16-le", "surrogatepass"
-    )
 
 
 async def _disk[T](call: Callable[[], T]) -> T:
@@ -60,7 +55,7 @@ class FilesystemUploads:
         """Read the production or local storage directory from FILE_UPLOAD_PATH."""
         return cls(os.getenv("FILE_UPLOAD_PATH") or "uploads")
 
-    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> None:
+    def register_upload_lifecycle(self, lifecycle: ProcessLifecycle) -> bool:
         lifecycle.register_readiness_check(
             LifecycleCheck(
                 "storage",
@@ -70,6 +65,7 @@ class FilesystemUploads:
                 description="The upload directory is writable",
             )
         )
+        return False
 
     def _ensure_directory(self) -> None:
         try:
@@ -100,9 +96,9 @@ class FilesystemUploads:
         file = UploadedFile(
             str(uuid4()),
             fieldname,
-            _utf16_prefix(info.filename or "", 1023),
-            _utf16_prefix(info.encoding, 1023),
-            _utf16_prefix(info.mime_type, 255),
+            utf16_prefix(info.filename or "", 1023),
+            utf16_prefix(info.encoding, 1023),
+            utf16_prefix(info.mime_type, 255),
             completion=loop.create_future() if refusal is None else None,
         )
         if on_error is not None:

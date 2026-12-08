@@ -483,14 +483,15 @@ def create_app(
         await database.query("SELECT 1")
 
     lifecycle_cache = bonds.get("cache")
+    storage = bonds.get("uploads")
     cache_owns_lifecycle = lifecycle is not None and isinstance(
         lifecycle_cache, CacheLifecycleAware
     )
+    storage_owns_shutdown = False
     if lifecycle is not None:
         lifecycle.register_readiness_check(LifecycleCheck("database", check_database))
-        storage = bonds.get("uploads")
         if isinstance(storage, UploadLifecycleAware):
-            storage.register_upload_lifecycle(process)
+            storage_owns_shutdown = storage.register_upload_lifecycle(process)
         probes = ("queue",)
         if cache_owns_lifecycle:
             lifecycle_cache.register_lifecycle(process)
@@ -524,7 +525,9 @@ def create_app(
             if lifecycle is not None:
                 stack.push_async_callback(database.close)
             for provider in managed_providers:
-                if cache_owns_lifecycle and provider is lifecycle_cache:
+                if (cache_owns_lifecycle and provider is lifecycle_cache) or (
+                    storage_owns_shutdown and provider is storage
+                ):
                     continue
                 if callable(close := getattr(provider, "close", None)):
                     stack.push_async_callback(close_bond, close)
