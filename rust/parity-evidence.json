@@ -8435,5 +8435,45 @@
       "rust/crates/import-export-csv/src/query.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-course": {
+    "checks": [
+      {
+        "case": "sqlite_course_hierarchy_and_access",
+        "mode": "contract",
+        "path": "rust/crates/course/tests/course_contract.rs"
+      },
+      {
+        "case": "postgres_course_hierarchy_and_access",
+        "mode": "local-live",
+        "path": "rust/crates/course/tests/course_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/course/src/store.rs",
+      "rust/crates/course/src/model.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-resource-grade": {
+    "checks": [
+      {
+        "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "contract",
+        "path": "rust/crates/grade/tests/grade_contract.rs"
+      },
+      {
+        "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
+        "mode": "local-live",
+        "path": "rust/crates/grade/tests/grade_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/grade/src/routes.rs",
+      "rust/crates/grade/src/store.rs",
+      "rust/crates/grade/src/aggregate.rs",
+      "rust/crates/grade/src/model.rs"
+    ],
+    "status": "partial"
   }
 }

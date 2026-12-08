@@ -513,11 +513,13 @@ jobs:
           cargo +stable test -p molecule-api-bookmark --locked --test bookmark_contract postgres -- --ignored
           cargo +stable test -p molecule-api-cart --locked --test cart_contract postgres_cart_contract -- --ignored --exact
           cargo +stable test -p molecule-api-comment --locked --test comment_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-course --locked --test course_contract postgres_course_hierarchy_and_access -- --ignored --exact
           cargo +stable test -p molecule-api-device-auth-token --locked --test device_token_contract postgres -- --ignored
           cargo +stable test -p molecule-api-entitlements --locked --test entitlement_contract postgres -- --ignored
           cargo +stable test -p molecule-api-event-type --locked --test event_type_contract postgres -- --ignored
           cargo +stable test -p molecule-api-feature-flag-resource --locked --test feature_flag_resource_contract postgres -- --ignored
           cargo +stable test -p molecule-api-follow --locked --test follow_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-grade --locked --test grade_contract postgres_grades_scope_records_and_preserve_academic_wire_shapes -- --ignored --exact
           cargo +stable test -p molecule-api-invoice --locked --test invoice_contract postgres -- --ignored
           cargo +stable test -p molecule-api-journal-entry --locked --test journal_contract postgres -- --ignored
           cargo +stable test -p molecule-api-medication --locked --test medication_contract postgres -- --ignored

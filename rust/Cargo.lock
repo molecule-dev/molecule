@@ -3695,6 +3695,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-course"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "molecule-api",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-cron-tokio"
 version = "0.1.0"
 dependencies = [
@@ -4118,6 +4131,23 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "molecule-api-grade"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "indexmap",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
 ]
 
 [[package]]
