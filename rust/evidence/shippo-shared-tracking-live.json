@@ -1,0 +1,33 @@
+{
+  "schemaVersion": 1,
+  "case": "shippo_live_tracks_the_documented_sandbox_fixture",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T06:51:09Z",
+  "runtimeCommit": "1d620b9fe11464182243b6841f1f1799b9bda40d",
+  "sourceTree": "85dbbd2e7e577f654a52876c84b3757949b9d7a4",
+  "environment": "Codex Cloud",
+  "workingDirectory": "rust",
+  "command": [
+    "cargo",
+    "test",
+    "-p",
+    "molecule-api-shipping",
+    "--locked",
+    "--test",
+    "shippo_contract",
+    "shippo_live_tracks_the_documented_sandbox_fixture",
+    "--",
+    "--ignored",
+    "--exact"
+  ],
+  "scope": {
+    "operation": "read-only Shippo sandbox tracking lookup after extracting shared address and tracking fields",
+    "credentialsConfigured": 1
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

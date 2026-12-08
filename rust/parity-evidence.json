@@ -7191,11 +7191,12 @@
         "case": "shippo_live_tracks_the_documented_sandbox_fixture",
         "mode": "vendor-live",
         "path": "rust/crates/shipping/tests/shippo_contract.rs",
-        "receipt": "rust/evidence/shippo-tracking-live.json"
+        "receipt": "rust/evidence/shippo-shared-tracking-live.json"
       }
     ],
     "implementation": [
-      "rust/crates/shipping/src/shippo.rs"
+      "rust/crates/shipping/src/shippo.rs",
+      "rust/crates/shipping/src/wire.rs"
     ],
     "status": "verified"
   },
