@@ -151,7 +151,13 @@ export function createD1ExternalStateProvider(
           throw new Error('The archived D1 database has an unexpected or duplicate destination.')
         }
         const path = input.partPath(record.part)
-        if (!isAbsolute(path) || !(await lstat(path).catch(() => undefined))?.isFile()) {
+        const part = isAbsolute(path)
+          ? await lstat(path).catch((_error) => {
+              // Treat inaccessible files as invalid parts without exposing their paths.
+              return undefined
+            })
+          : undefined
+        if (!part?.isFile()) {
           throw new Error('The D1 part resolver must name an absolute file path.')
         }
         destinations.set(record.id, path)

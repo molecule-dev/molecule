@@ -47,6 +47,21 @@ class SqlCapability(TypedDict):
 
 type SqlCapabilities = Mapping[SqlFeature, SqlCapability]
 
+POSTGRESQL_SQL_CAPABILITIES: SqlCapabilities = {
+    "fk-referential-action": {
+        "support": "native",
+        "note": "PostgreSQL applies the migration as written and enforces its referential actions.",
+    },
+    "partial-index": {
+        "support": "native",
+        "note": "The bond applies PostgreSQL partial indexes as written.",
+    },
+    "unique-partial-index": {
+        "support": "native",
+        "note": "PostgreSQL enforces uniqueness only on rows that match the predicate.",
+    },
+}
+
 
 class SqlRequirement(TypedDict):
     feature: SqlFeature

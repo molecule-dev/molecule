@@ -17,33 +17,18 @@ from urllib.parse import parse_qs, unquote, urlencode, urlsplit
 import asyncpg
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
+from molecule_api.database import POSTGRESQL_SQL_CAPABILITIES as SQL_CAPABILITIES
 from molecule_api.database import (
     DatabaseConfig,
     Field,
     PoolStatistics,
     QueryResult,
-    SqlCapabilities,
     Values,
 )
 from molecule_api.secrets import SecretDefinition
 from molecule_api.sql_script import migration_body
 
 _LOG = logging.getLogger(__name__)
-
-SQL_CAPABILITIES: SqlCapabilities = {
-    "fk-referential-action": {
-        "support": "native",
-        "note": "PostgreSQL applies the migration as written and enforces its referential actions.",
-    },
-    "partial-index": {
-        "support": "native",
-        "note": "The bond applies PostgreSQL partial indexes as written.",
-    },
-    "unique-partial-index": {
-        "support": "native",
-        "note": "PostgreSQL enforces uniqueness only on rows that match the predicate.",
-    },
-}
 
 
 class _ConnectionOptions(TypedDict):

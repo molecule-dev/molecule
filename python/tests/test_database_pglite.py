@@ -3,6 +3,8 @@
 import asyncio
 import os
 import secrets
+import subprocess
+import sys
 from uuid import uuid4
 
 import pytest
@@ -17,11 +19,27 @@ from molecule_api.database import DataStore
 from molecule_api.migrations import MIGRATION_LEDGER, create_migrator
 from molecule_api.server import USER, create_app
 
-pytestmark = pytest.mark.skipif(
+requires_pglite_engine = pytest.mark.skipif(
     not os.getenv("PGLITE_NODE_PACKAGES"), reason="PGlite Node engine is opt-in"
 )
 
 
+def test_pglite_scaffold_requires_only_its_selected_driver():
+    result = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import sys; sys.modules['asyncpg'] = None; "
+            "from molecule_api.default_bonds import DefaultBonds; "
+            "assert DefaultBonds().setup('database-pglite').database.provider == 'pglite'",
+        ],
+        capture_output=True,
+        timeout=10,
+    )
+    assert result.returncode == 0, "The PGlite scaffold loaded an unselected database driver"
+
+
+@requires_pglite_engine
 async def test_pglite_persists_data_and_serializes_private_leases(tmp_path):
     path = tmp_path / "nested" / "pglite"
     database = PGlitePool(str(path))
@@ -61,6 +79,7 @@ async def test_pglite_persists_data_and_serializes_private_leases(tmp_path):
         await restarted.close()
 
 
+@requires_pglite_engine
 async def test_pglite_lease_deadline_cleanup_and_simple_query_protocol():
     pool = PGlitePool("memory://", acquire_timeout=0.02)
     try:
@@ -89,6 +108,7 @@ async def test_pglite_lease_deadline_cleanup_and_simple_query_protocol():
         await pool.close()
 
 
+@requires_pglite_engine
 async def test_pglite_file_migrations_record_success_and_retry_failed_files(tmp_path):
     migrations = tmp_path / "migrations"
     migrations.mkdir()
@@ -124,6 +144,7 @@ async def test_pglite_file_migrations_record_success_and_retry_failed_files(tmp_
         await pool.close()
 
 
+@requires_pglite_engine
 def test_pglite_runs_standard_auth_routes():
     bonds = BondRegistry()
     bonds.bond("database", PGlitePool("memory://"))
