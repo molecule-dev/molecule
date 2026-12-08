@@ -1,4 +1,10 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+    sync::Arc,
+    time::Duration,
+};
 
 use axum::{
     Router,
@@ -15,7 +21,108 @@ use molecule_api::{
     },
 };
 use regex_lite::Regex;
+use serde_json::{Value, json};
 use tower::ServiceExt;
+
+#[tokio::test]
+async fn hono_default_cors_policy_matches_portable_origin_and_header_configuration() {
+    let env = json!({
+        "APP_ORIGIN": " https://rust-app.example.test/deep?ignore ",
+        "SITE_ORIGIN": "https://rust-www.example.test, https://rust-app.example.test",
+        "APP_URL_SCHEME": "rust-desktop",
+        "NODE_ENV": "test",
+    });
+    let origins = [
+        "https://rust-app.example.test",
+        "https://rust-www.example.test",
+        "https://rust-app.example.test.invalid",
+        "capacitor://localhost",
+        "capacitor-electron://-",
+        "rust-desktop://-",
+        "http://127.0.0.1:7788",
+        "http://localhost:3445",
+        "http://127.0.0.2:7788",
+    ];
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/hono-cors-fixture.mjs");
+    let mut child = Command::new("node")
+        .arg(file)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(json!({"env":env,"origins":origins}).to_string().as_bytes())
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success());
+    let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let allowed = result["allowed"].as_array().unwrap();
+    assert_eq!(allowed.len(), origins.len());
+    let policy = Cors::from_configuration(|key| env[key].as_str().map(str::to_owned));
+    let router = Router::new()
+        .route(
+            "/rust",
+            options(|| async { StatusCode::METHOD_NOT_ALLOWED }).get(|| async { StatusCode::OK }),
+        )
+        .layer(middleware::from_fn_with_state(policy, apply));
+    for (origin, expected) in origins.iter().zip(allowed) {
+        let reply = router
+            .clone()
+            .oneshot(
+                Request::get("/rust")
+                    .header(header::ORIGIN, *origin)
+                    .body(Body::empty())
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        if expected == true {
+            assert_eq!(
+                reply.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+                *origin
+            );
+            assert_eq!(
+                reply.headers()[header::ACCESS_CONTROL_ALLOW_CREDENTIALS],
+                result["credentials"].to_string()
+            );
+            assert_eq!(
+                reply.headers()[header::ACCESS_CONTROL_EXPOSE_HEADERS],
+                result["exposedHeaders"].as_str().unwrap()
+            );
+            let preflight = router
+                .clone()
+                .oneshot(
+                    Request::builder()
+                        .method(Method::OPTIONS)
+                        .uri("/rust")
+                        .header(header::ORIGIN, *origin)
+                        .header(header::ACCESS_CONTROL_REQUEST_METHOD, "POST")
+                        .header(
+                            header::ACCESS_CONTROL_REQUEST_HEADERS,
+                            "authorization,content-type",
+                        )
+                        .body(Body::empty())
+                        .unwrap(),
+                )
+                .await
+                .unwrap();
+            assert_eq!(preflight.status(), StatusCode::NO_CONTENT);
+            assert_eq!(
+                preflight.headers()[header::ACCESS_CONTROL_ALLOW_HEADERS],
+                "authorization,content-type"
+            );
+        } else {
+            assert!(
+                !reply
+                    .headers()
+                    .contains_key(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+            );
+        }
+    }
+}
 
 #[tokio::test]
 async fn cors_factory_configures_methods_header_policy_and_preflight_continuation() {

@@ -1,9 +1,64 @@
+use std::{
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+};
+
 use axum::http::{HeaderMap, HeaderValue, header};
 use base64::Engine;
 use base64::engine::general_purpose::STANDARD_NO_PAD;
 use hmac::{Hmac, Mac};
 use molecule_api::middleware::cookies::CookieParser;
 use serde_json::json;
+
+#[test]
+fn hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation() {
+    let value = "j:{\"name\":\"rust-雪.part\"}";
+    let current = "rust-cookie-current-fixture";
+    let previous = "rust-cookie-previous-fixture";
+    let parser = CookieParser::with_signing_keys(vec![current.into(), previous.into()]).unwrap();
+    let signed = parser.sign(value).unwrap();
+    assert!(CookieParser::default().sign(value).is_err());
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/hono-cookie-fixture.mjs");
+    let mut child = Command::new("node")
+        .arg(file)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            json!({"value":value,"rust":signed,"current":current,"previous":previous})
+                .to_string()
+                .as_bytes(),
+        )
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success());
+    let result: serde_json::Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(result["accepted"], true);
+    assert_eq!(result["acceptedByPrevious"], false);
+    let wire = result["wire"].as_str().unwrap();
+    let mut headers = HeaderMap::new();
+    headers.insert(
+        header::COOKIE,
+        format!("old={wire}; invalid={wire}x").parse().unwrap(),
+    );
+    let cookies = parser.parse(&headers);
+    assert_eq!(
+        cookies.get_signed("old"),
+        Some(&json!({"name":"rust-雪.part"}))
+    );
+    assert_eq!(cookies.get_signed("invalid"), Some(&json!(false)));
+    let current_only = CookieParser::with_signing_keys(vec![current.into()]).unwrap();
+    assert_eq!(
+        current_only.parse(&headers).get_signed("old"),
+        Some(&json!(false))
+    );
+}
 use sha2::Sha256;
 
 #[test]

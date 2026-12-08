@@ -24,6 +24,8 @@ pub const MAX_JSON_BYTES: usize = 2 * 1024 * 1024;
 const MAX_FORM_FIELDS: usize = 100;
 const MAX_FORM_FIELD_BYTES: usize = 1024 * 1024;
 const MAX_FORM_WIRE_BYTES: usize = 3 * MAX_JSON_BYTES + 2 * MAX_FORM_FIELDS;
+const HONO_ROUTE_LIMIT: usize = 100 * 1024;
+const UTF8_BOM: &[u8] = b"\xef\xbb\xbf";
 
 /// A deserialized JSON body and the exact bytes used to deserialize it.
 pub struct JsonBody<T> {
@@ -43,6 +45,7 @@ pub enum BodyRejection {
     UnsupportedMediaType,
     TooLarge,
     BadRequest,
+    HonoJsonFailure,
     InvalidField { field: String, code: &'static str },
 }
 
@@ -73,6 +76,10 @@ impl IntoResponse for BodyRejection {
                 json!({
                     "error": "Bad request.", "errorKey": "middleware.error.badRequest"
                 }),
+            ),
+            Self::HonoJsonFailure => (
+                StatusCode::INTERNAL_SERVER_ERROR,
+                json!({"error": "Internal Server Error"}),
             ),
             Self::InvalidField { field, code } => (
                 StatusCode::BAD_REQUEST,
@@ -115,6 +122,7 @@ impl JsonParserFactory for AxumBodyParser {
         BodyParser {
             json: options,
             forms: false,
+            hono: false,
         }
     }
 }
@@ -124,6 +132,7 @@ impl JsonParserFactory for AxumBodyParser {
 pub struct BodyParser {
     json: JsonOptions,
     forms: bool,
+    hono: bool,
 }
 
 impl Default for BodyParser {
@@ -131,11 +140,32 @@ impl Default for BodyParser {
         Self {
             json: JsonOptions::default(),
             forms: true,
+            hono: false,
         }
     }
 }
 
 impl BodyParser {
+    /// Use the Fetch/Hono bond's global parsing limits and error responses.
+    pub fn hono() -> Self {
+        Self {
+            hono: true,
+            ..Self::default()
+        }
+    }
+
+    /// Configure the Fetch/Hono bond's route parser, which defaults to 100 KiB.
+    pub fn hono_json(options: Option<JsonOptions>) -> Self {
+        Self {
+            json: options.unwrap_or_else(|| JsonOptions {
+                limit: NonZeroUsize::new(HONO_ROUTE_LIMIT).expect("nonzero route limit"),
+                ..JsonOptions::default()
+            }),
+            forms: false,
+            hono: true,
+        }
+    }
+
     pub fn mount<S: Clone + Send + Sync + 'static>(&self, routes: Router<S>) -> Router<S> {
         routes.layer(from_fn_with_state(Arc::new(self.clone()), parse_request))
     }
@@ -159,16 +189,20 @@ async fn parse_request(
     request: Request,
     next: Next,
 ) -> Result<Response, BodyRejection> {
+    if parser.hono && request.extensions().get::<ParsedBody>().is_some() {
+        return Ok(next.run(request).await);
+    }
     let media = content_type(request.headers()).unwrap_or_default();
     let format = if parser.forms && media.eq_ignore_ascii_case("application/x-www-form-urlencoded")
     {
         Some(Format::Form)
     } else if !media.to_ascii_lowercase().starts_with("multipart/")
-        && parser
-            .json
-            .media_types
-            .iter()
-            .any(|pattern| matches_media(media, pattern))
+        && parser.json.media_types.iter().any(|pattern| {
+            match (parser.hono, pattern.contains('/')) {
+                (true, false) => media.eq_ignore_ascii_case(pattern),
+                _ => matches_media(media, pattern),
+            }
+        })
     {
         Some(Format::Json)
     } else {
@@ -177,30 +211,38 @@ async fn parse_request(
     let (mut parts, body) = request.into_parts();
     let (body, parsed) = match format {
         Some(format) => {
-            if parts
-                .headers
-                .get(header::CONTENT_ENCODING)
-                .is_some_and(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
+            if !parser.hono
+                && parts
+                    .headers
+                    .get(header::CONTENT_ENCODING)
+                    .is_some_and(|value| !value.as_bytes().eq_ignore_ascii_case(b"identity"))
             {
                 return Err(BodyRejection::UnsupportedMediaType);
             }
-            let limit = match format {
-                Format::Json => parser.json.limit.get(),
-                Format::Form => MAX_FORM_WIRE_BYTES,
+            let limit = if format == Format::Form && !parser.hono {
+                MAX_FORM_WIRE_BYTES
+            } else {
+                parser.json.limit.get()
             };
-            let raw = collect(body, limit).await?;
-            let value = match format {
-                Format::Form => parse_form(&raw)?,
-                Format::Json if raw.is_empty() => Value::Object(Map::new()),
-                Format::Json => {
-                    let value: Value =
-                        serde_json::from_slice(&raw).map_err(|_| BodyRejection::BadRequest)?;
-                    if parser.json.strict && !value.is_object() && !value.is_array() {
-                        return Err(BodyRejection::BadRequest);
-                    }
-                    value
+            let parser_error = |error| {
+                if parser.hono && format == Format::Json {
+                    BodyRejection::HonoJsonFailure
+                } else {
+                    error
                 }
             };
+            if parser.hono
+                && parts
+                    .headers
+                    .get(header::CONTENT_LENGTH)
+                    .and_then(|value| value.to_str().ok())
+                    .and_then(|value| value.parse::<u64>().ok())
+                    .is_some_and(|size| size > limit as u64)
+            {
+                return Err(parser_error(BodyRejection::TooLarge));
+            }
+            let raw = collect(body, limit).await.map_err(parser_error)?;
+            let value = parser.parse_wire(format, &raw).map_err(parser_error)?;
             (
                 Body::from(raw.clone()),
                 ParsedBody {
@@ -221,6 +263,36 @@ async fn parse_request(
     };
     parts.extensions.insert(parsed);
     Ok(next.run(Request::from_parts(parts, body)).await)
+}
+
+impl BodyParser {
+    fn parse_wire(&self, format: Format, raw: &[u8]) -> Result<Value, BodyRejection> {
+        let bytes = if self.hono {
+            raw.strip_prefix(UTF8_BOM).unwrap_or(raw)
+        } else {
+            raw
+        };
+        if format == Format::Form {
+            return if self.hono {
+                form_fields(bytes, false)
+            } else {
+                parse_form(bytes)
+            };
+        }
+        if bytes.is_empty() {
+            return Ok(Value::Object(Map::new()));
+        }
+        let value: Value = if self.hono {
+            serde_json::from_str(&String::from_utf8_lossy(bytes))
+        } else {
+            serde_json::from_slice(bytes)
+        }
+        .map_err(|_| BodyRejection::BadRequest)?;
+        if self.json.strict && !value.is_object() && !value.is_array() {
+            return Err(BodyRejection::BadRequest);
+        }
+        Ok(value)
+    }
 }
 
 fn matches_media(media: &str, pattern: &str) -> bool {
@@ -310,11 +382,17 @@ fn parse_form(raw: &[u8]) -> Result<Value, BodyRejection> {
             return Err(BodyRejection::BadRequest);
         }
     }
+    form_fields(raw, true)
+}
+
+fn form_fields(raw: &[u8], bound_decoded_size: bool) -> Result<Value, BodyRejection> {
     let mut fields = Map::new();
     let mut total = 0;
     for (count, (name, value)) in url::form_urlencoded::parse(raw).enumerate() {
         total += name.len() + value.len();
-        if count >= MAX_FORM_FIELDS || value.len() > MAX_FORM_FIELD_BYTES || total > MAX_JSON_BYTES
+        if count >= MAX_FORM_FIELDS
+            || value.len() > MAX_FORM_FIELD_BYTES
+            || (bound_decoded_size && total > MAX_JSON_BYTES)
         {
             return Err(BodyRejection::TooLarge);
         }

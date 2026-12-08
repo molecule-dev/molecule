@@ -3843,6 +3843,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-middleware-body-parser-hono": {
+    "checks": [
+      {
+        "case": "hono_body_parser_matches_the_typescript_source_for_wire_formats_and_limits",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/hono_body_contract.rs"
+      },
+      {
+        "case": "hono_global_parser_preserves_unread_streams_for_route_consumers",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/hono_body_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/body.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-middleware-cookie-parser": {
     "checks": [
       {
@@ -3926,6 +3944,29 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "checks": [
+      {
+        "case": "hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+      },
+      {
+        "case": "parses_rotated_signatures_json_and_malformed_wire_values",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+      },
+      {
+        "case": "axum_cookie_factory_binds_custom_decoding_and_rejects_empty_keys",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/cookies.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-middleware-cors": {
     "checks": [
       {
@@ -3973,6 +4014,29 @@
       },
       {
         "case": "cors_factory_does_not_apply_headers_when_the_origin_predicate_fails",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cors_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/molecule-api/src/middleware/cors.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "checks": [
+      {
+        "case": "hono_default_cors_policy_matches_portable_origin_and_header_configuration",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cors_contract.rs"
+      },
+      {
+        "case": "cors_factory_configures_methods_header_policy_and_preflight_continuation",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/cors_contract.rs"
+      },
+      {
+        "case": "cors_factory_refuses_wildcard_credentials_and_accepts_public_preflight",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/cors_contract.rs"
       }

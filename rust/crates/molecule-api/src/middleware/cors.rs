@@ -175,16 +175,21 @@ impl Cors {
 
     /// Read the standard TypeScript CORS environment settings once at startup.
     pub fn from_environment() -> Self {
+        Self::from_configuration(|name| std::env::var(name).ok())
+    }
+
+    /// Read Molecule's portable CORS settings from the application's configuration source.
+    pub fn from_configuration(setting: impl Fn(&str) -> Option<String>) -> Self {
         let mut origins = ["APP_ORIGIN", "SITE_ORIGIN", "CORS_ORIGIN", "APP_URL"]
             .into_iter()
-            .filter_map(|name| std::env::var(name).ok())
+            .filter_map(&setting)
             .flat_map(|value| value.split(',').map(str::to_owned).collect::<Vec<_>>())
             .collect::<Vec<_>>();
-        if let Ok(scheme) = std::env::var("APP_URL_SCHEME") {
+        if let Some(scheme) = setting("APP_URL_SCHEME") {
             origins.push(format!("{scheme}://-"));
         }
-        let development = std::env::var("NODE_ENV")
-            .is_ok_and(|value| matches!(value.as_str(), "test" | "development"));
+        let development = setting("NODE_ENV")
+            .is_some_and(|value| matches!(value.as_str(), "test" | "development"));
         Self::new(origins, development)
     }
 

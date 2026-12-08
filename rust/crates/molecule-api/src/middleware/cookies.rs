@@ -92,6 +92,13 @@ impl CookieParser {
         self
     }
 
+    /// Sign an unencoded cookie value with the current key for an Express-compatible response.
+    pub fn sign(&self, value: &str) -> Result<String, InvalidSigningKeys> {
+        let key = self.keys.first().ok_or(InvalidSigningKeys)?;
+        let signature = cookie_mac(key, value).finalize().into_bytes();
+        Ok(format!("s:{value}.{}", STANDARD_NO_PAD.encode(signature)))
+    }
+
     /// Parse cookie headers in wire order and keep the first value for each name.
     pub fn parse(&self, headers: &HeaderMap) -> Cookies {
         let mut cookies = Cookies::default();
@@ -145,14 +152,15 @@ impl CookieParser {
         let signature = STANDARD_NO_PAD.decode(signature).ok()?;
         self.keys
             .iter()
-            .any(|key| {
-                let mut mac =
-                    Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts keys of any length");
-                mac.update(value.as_bytes());
-                mac.verify_slice(&signature).is_ok()
-            })
+            .any(|key| cookie_mac(key, value).verify_slice(&signature).is_ok())
             .then_some(value)
     }
+}
+
+fn cookie_mac(key: &[u8], value: &str) -> Hmac<Sha256> {
+    let mut mac = Hmac::<Sha256>::new_from_slice(key).expect("HMAC accepts keys of any length");
+    mac.update(value.as_bytes());
+    mac
 }
 
 /// Request cookies as plain strings or values using Express's `j:` convention.
