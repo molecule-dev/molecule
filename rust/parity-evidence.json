@@ -8772,5 +8772,26 @@
       "rust/crates/wiki-page/src/schema.sql"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-forum-thread": {
+    "checks": [
+      {
+        "case": "sqlite_forum_preserves_moderation_replies_votes_and_views",
+        "mode": "contract",
+        "path": "rust/crates/forum-thread/tests/forum_contract.rs"
+      },
+      {
+        "case": "postgres_forum_preserves_moderation_replies_votes_and_views",
+        "mode": "local-live",
+        "path": "rust/crates/forum-thread/tests/forum_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/forum-thread/src/model.rs",
+      "rust/crates/forum-thread/src/routes.rs",
+      "rust/crates/forum-thread/src/store.rs",
+      "rust/crates/forum-thread/src/schema.sql"
+    ],
+    "status": "partial"
   }
 }

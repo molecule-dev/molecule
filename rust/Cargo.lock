@@ -4054,6 +4054,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-forum-thread"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "serde_path_to_error",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-fx-rates-providers"
 version = "0.1.0"
 dependencies = [
