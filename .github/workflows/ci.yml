@@ -722,6 +722,7 @@ jobs:
         run: |
           cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
           cargo +stable test -p molecule-api-auth --locked --test password_reset_contract postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session -- --ignored --exact
+          cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled -- --ignored --exact
           cat > "$RUNNER_TEMP/rust-mailpit-sendmail" <<'SH'
           #!/bin/sh
           exec docker exec -i "$MOLECULE_TEST_MAILPIT_CONTAINER" /mailpit sendmail -S 127.0.0.1:1025 "$@"

@@ -85,3 +85,52 @@ async fn request_analytics_is_bounded_safe_and_independent_of_response() {
     assert!(events.try_recv().unwrap().is_none());
     assert!(events.try_recv().is_err());
 }
+
+#[tokio::test]
+async fn request_analytics_bond_is_optional_and_replacement_affects_future_completions() {
+    let registry = Arc::new(Registry::default());
+    let log = Arc::new(Log::new(registry.clone(), Level::Silent));
+    let capacity = NonZeroUsize::new(4).unwrap();
+    let (mut settings, worker) = RequestAnalytics::from_registry(registry.clone(), log, capacity);
+    settings.exclude_paths.insert("/skip".into());
+    let app = Router::new()
+        .route("/{path}", get(|| async { StatusCode::NO_CONTENT }))
+        .layer(middleware::from_fn_with_state(
+            Arc::new(settings),
+            track_request,
+        ));
+    let send = |path| {
+        app.clone()
+            .oneshot(Request::get(path).body(Body::empty()).unwrap())
+    };
+    assert_eq!(
+        send("/without-provider").await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    let (first, mut first_events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(Capture(first)) as Arc<dyn Analytics>);
+    assert_eq!(
+        send("/skip").await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    assert_eq!(
+        send("/first").await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    let (second, mut second_events) = mpsc::unbounded_channel();
+    registry.bond(ANALYTICS, Arc::new(Capture(second)) as Arc<dyn Analytics>);
+    assert_eq!(
+        send("/second").await.unwrap().status(),
+        StatusCode::NO_CONTENT
+    );
+    drop(app);
+    worker.await.unwrap();
+
+    for events in [&mut first_events, &mut second_events] {
+        let event = events.try_recv().unwrap().unwrap();
+        assert_eq!(event.name, "api.request");
+        assert_eq!(event.properties.unwrap()["path"], "/{path}");
+        assert!(events.try_recv().unwrap().is_none());
+        assert!(events.try_recv().is_err());
+    }
+}

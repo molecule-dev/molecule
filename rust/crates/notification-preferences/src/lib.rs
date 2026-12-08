@@ -9,12 +9,14 @@ use axum::middleware;
 use axum::response::{IntoResponse, Response};
 use axum::routing::get;
 use axum::{Extension, Json, Router};
+use molecule_api::bond::Registry;
 use molecule_api::database::{Database, DatabaseError};
+use molecule_api::i18n::{TranslateOptions, translate};
 use molecule_api::middleware::body::{BodyRejection, JsonBody};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::{Deserialize, Serialize};
-use serde_json::json;
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
 mod store;
@@ -157,9 +159,12 @@ impl NotificationPreferences {
 async fn get_preferences(
     State(resource): State<NotificationPreferences>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
+    registry: Option<Extension<Arc<Registry>>>,
 ) -> Result<Response, Error> {
     let preferences = resource.get(user).await.map_err(|_| {
-        Error::failed(
+        preference_error(
+            registry.as_deref().map(Arc::as_ref),
+            StatusCode::INTERNAL_SERVER_ERROR,
             "notificationsPreferences.error.loadFailed",
             "Failed to load notification preferences",
         )
@@ -170,10 +175,13 @@ async fn get_preferences(
 async fn update_preferences(
     State(resource): State<NotificationPreferences>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    value: Result<JsonBody<Patch>, BodyRejection>,
+    registry: Option<Extension<Arc<Registry>>>,
+    value: Result<JsonBody<Map<String, Value>>, BodyRejection>,
 ) -> Result<Response, Error> {
+    let registry = registry.as_deref().map(Arc::as_ref);
     let invalid = || {
-        Error::new(
+        preference_error(
+            registry,
             StatusCode::BAD_REQUEST,
             "notificationsPreferences.error.validationFailed",
             "Invalid notification preferences payload",
@@ -191,14 +199,47 @@ async fn update_preferences(
             invalid()
         })?
         .value;
-    if patch.contains_key("") {
-        return Err(invalid());
-    }
+    let patch = patch
+        .into_iter()
+        .map(|(key, value)| {
+            if key.is_empty() || !value.is_object() {
+                return Err(invalid());
+            }
+            let toggles = serde_json::from_value(value).map_err(|_| invalid())?;
+            Ok((key, toggles))
+        })
+        .collect::<Result<Patch, Error>>()?;
     let preferences = resource.update(user, &patch).await.map_err(|_| {
-        Error::failed(
+        preference_error(
+            registry,
+            StatusCode::INTERNAL_SERVER_ERROR,
             "notificationsPreferences.error.updateFailed",
             "Failed to update notification preferences",
         )
     })?;
     Ok(Json(json!({ "preferences": preferences })).into_response())
+}
+
+fn preference_error(
+    registry: Option<&Registry>,
+    status: StatusCode,
+    key: &'static str,
+    fallback: &'static str,
+) -> Error {
+    match registry {
+        None => Error::new(status, key, fallback),
+        Some(registry) => Error::new(
+            status,
+            key,
+            translate(
+                registry,
+                key,
+                None,
+                TranslateOptions {
+                    default_value: Some(fallback),
+                    ..TranslateOptions::default()
+                },
+            ),
+        ),
+    }
 }

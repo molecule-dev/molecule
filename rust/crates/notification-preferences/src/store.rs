@@ -9,9 +9,9 @@ use crate::{Patch, Preferences};
 
 const SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS notifications_preferences (
     "userId" UUID PRIMARY KEY NOT NULL,
-    preferences JSONB NOT NULL,
-    "createdAt" TIMESTAMPTZ NOT NULL,
-    "updatedAt" TIMESTAMPTZ NOT NULL
+    preferences JSONB NOT NULL DEFAULT '{}',
+    "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    "updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 )"#;
 const MAX_UPDATE_ATTEMPTS: u32 = 12;
 

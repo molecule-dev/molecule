@@ -7875,10 +7875,15 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "request_analytics_is_bounded_safe_and_independent_of_response",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
+        },
+        {
+          "case": "request_analytics_bond_is_optional_and_replacement_affects_future_completions",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/analytics_middleware_contract.rs"
         }
@@ -8712,7 +8717,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_preferences_default_on_and_merge_concurrently",
@@ -8730,6 +8735,11 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47797929621/job/146556457382",
           "runtimeCommit": "fbc9c971013036d8984efb2746f28902cb3b814f",
           "url": "https://github.com/molecule-dev/mlcl/blob/4e2affa5c70a61bc51ccd62b5b897c16a3449520/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "mailpit_delivery_applies_preferences_and_keeps_critical_email_enabled",
+          "mode": "local-live",
+          "path": "rust/crates/notification-preferences/tests/preferences_contract.rs"
         }
       ],
       "implementation": [
