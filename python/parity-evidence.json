@@ -678,6 +678,11 @@
         "path": "python/evidence/local-python-suite-7c60eaa2.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
+      },
+      {
+        "path": "python/evidence/local-python-suite-bb08b841.json",
+        "case": "Complete Python suite with live local infrastructure fixtures",
+        "mode": "local-live"
       }
     ]
   },
@@ -737,6 +742,11 @@
       },
       {
         "path": "python/evidence/local-python-suite-7c60eaa2.json",
+        "case": "Complete Python suite with live local infrastructure fixtures",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/evidence/local-python-suite-bb08b841.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
