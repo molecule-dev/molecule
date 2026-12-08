@@ -40,7 +40,9 @@ class OcrModelError(RuntimeError):
 
 class TeleOcrTruncatedError(OcrModelError):
     def __init__(self, partial_text: str, max_output_tokens: int) -> None:
-        super().__init__(f"TeleOCR reached the {max_output_tokens}-token output limit")
+        super().__init__(
+            f"TeleOCR output reached the {max_output_tokens}-token limit; the transcription is truncated."
+        )
         self.partial_text, self.max_output_tokens = partial_text, max_output_tokens
 
 
@@ -169,7 +171,9 @@ class TeleOCR(_VisionChat):
             self._max_output_tokens,
         )
         params["model"] = (
-            self._model or os.getenv("TELEOCR_MODEL") or DEFAULT_TELEOCR_MODEL
+            self._model
+            if self._model is not None
+            else os.getenv("TELEOCR_MODEL") or DEFAULT_TELEOCR_MODEL
         )
         params["temperature"] = 0
         text, spent = await self._transcribe(params)

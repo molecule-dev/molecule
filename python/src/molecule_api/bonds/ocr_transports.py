@@ -190,6 +190,8 @@ class TesseractOCR:
                 str(output),
                 "--oem",
                 "1",
+                "--psm",
+                "6",
                 "-l",
                 language,
                 "-c",
@@ -216,12 +218,14 @@ class TesseractOCR:
                     raise RuntimeError("Tesseract could not recognize the image")
                 text = output.with_suffix(".txt").read_text(encoding="utf-8")
                 table = output.with_suffix(".tsv").read_text(encoding="utf-8")
+                # The original uses Tesseract's integer MeanTextConf API.
                 confidence = [
-                    score
+                    int(score)
                     for row in csv.DictReader(io.StringIO(table), delimiter="\t")
                     if row["level"] == "5" and (score := float(row["conf"])) >= 0
                 ]
-                return single_page(text, mean(confidence) / 100 if confidence else None)
+                score = sum(confidence) // len(confidence) if confidence else 0
+                return single_page(text, score / 100)
             finally:
                 self._processes.discard(process)
                 if process.returncode is None:

@@ -5,6 +5,7 @@ import logging
 import os
 import shutil
 import subprocess
+from base64 import b64encode
 from email import policy
 from email.parser import BytesParser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -13,7 +14,6 @@ from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.ai import AI
 from molecule_api.ai_image_generation import (
     AIImageGeneration,
@@ -453,6 +453,177 @@ async def test_molecule_image_limits_key_diagnostics_and_portable_output(
         await MoleculeImageGeneration(api_key="", services_url=url).generate(
             {"prompt": "A scene"}
         )
+
+
+@pytest.mark.parametrize("package", ["molecule", "openai", "stability"])
+async def test_image_generation_matches_original_wire_and_results(
+    package, image_receiver, run_original_provider
+):
+    base, key, calls = image_receiver
+    if package == "molecule":
+        url = f"{base}/api/v1/services/"
+        config = {"servicesUrl": url}
+        images = MoleculeImageGeneration(api_key=key, services_url=url)
+        cases = [
+            ("generate", {"prompt": ""}),
+            ("generate", {"prompt": "🙂" * 1001}),
+            ("generate", {"prompt": "Studio", "n": 1.5}),
+            ("generate", {"prompt": "Studio", "model": "unsupported"}),
+            ("generate", {"prompt": "Studio", "size": "512x512"}),
+            ("generate", {"prompt": "Studio", "quality": "auto"}),
+            ("generate", {"prompt": "Studio"}),
+            (
+                "generate",
+                {
+                    "prompt": "  Illustrate a pear  ",
+                    "model": "gpt-image-1-mini",
+                    "size": "1024x1536",
+                    "n": 4,
+                    "quality": "low",
+                    "responseFormat": "url",
+                    "style": "natural",
+                },
+            ),
+            ("generate", {"prompt": "quota"}),
+            ("generate", {"prompt": "refused"}),
+        ]
+    elif package == "openai":
+        config = {"baseUrl": base, "defaultSize": "1024x1792", "defaultQuality": "high"}
+        images = OpenAIImageGeneration(
+            api_key=key, base_url=base, default_size="1024x1792", default_quality="high"
+        )
+        cases = [
+            ("generate", {"prompt": "retry", "style": "natural"}),
+            (
+                "generate",
+                {"prompt": "Studio", "size": "auto", "responseFormat": "url", "n": 2},
+            ),
+            (
+                "generate",
+                {
+                    "prompt": "Landscape",
+                    "model": "dall-e-3",
+                    "size": "3000x2000",
+                    "quality": "hd",
+                    "responseFormat": "base64",
+                },
+            ),
+            (
+                "generate",
+                {
+                    "prompt": "Reflected sky",
+                    "model": "dall-e-3",
+                    "responseFormat": "url",
+                },
+            ),
+            (
+                "edit",
+                {
+                    "prompt": "Add an object",
+                    "image": "c291cmNl",
+                    "mask": "bWFzaw==",
+                    "n": 2,
+                    "size": "1024x1024",
+                },
+            ),
+            ("edit", {"prompt": "Improve the lighting", "image": "c291cmNl"}),
+            ("generate", {"prompt": "refused"}),
+            ("generate", {"prompt": "malformed"}),
+        ]
+    else:
+        config = {"baseUrl": base}
+        images = StabilityImageGeneration(api_key=key, base_url=base)
+        cases = [
+            (
+                "generate",
+                {
+                    "prompt": "try again",
+                    "model": "sd3.5-medium",
+                    "width": 640,
+                    "height": 448,
+                    "count": 2,
+                    "seed": 24,
+                    "steps": 12,
+                    "guidanceScale": 0.5,
+                    "negativePrompt": "blur",
+                },
+            ),
+            (
+                "generate",
+                {
+                    "prompt": "Studio",
+                    "model": "core",
+                    "width": 1600,
+                    "height": 900,
+                    "stylePreset": "anime",
+                    "steps": 3,
+                },
+            ),
+            ("generate", {"prompt": "Studio", "model": "ultra", "aspectRatio": "3:2"}),
+            (
+                "imageToImage",
+                {
+                    "prompt": "Refine the outline",
+                    "image": "c291cmNl",
+                    "strength": 0,
+                    "negativePrompt": "blur",
+                },
+            ),
+            (
+                "upscale",
+                {
+                    "image": "b3JpZ2luYWw=",
+                    "height": 2048,
+                    "prompt": "Enhance the outline",
+                    "outputFormat": "webp",
+                },
+            ),
+        ]
+
+    reference = await run_original_provider(
+        f"bonds/ai-image-generation/{package}",
+        """
+        const images = provider.createProvider({...data.config, apiKey: data.key});
+        const results = [];
+        for (const [method, input] of data.cases) {
+          try { results.push({result: await images[method](input)}); }
+          catch (error) {
+            results.push({rejected: true, status: error.status ?? null, key: error.errorKey ?? null});
+          }
+        }
+        process.stdout.write(JSON.stringify(results, (_key, value) =>
+          value?.type === 'Buffer' ? Buffer.from(value.data).toString('base64') : value));
+        """,
+        {"config": config, "key": key, "cases": cases},
+        fixtures=(os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"),),
+    )
+    original_calls = list(calls)
+    calls.clear()
+    actual = []
+    try:
+        for method, params in cases:
+            try:
+                python_method = "image_to_image" if method == "imageToImage" else method
+                result = await getattr(images, python_method)(params)
+                for image in result["images"]:
+                    if "data" in image:
+                        image["data"] = b64encode(image["data"]).decode()
+                actual.append({"result": result})
+            except ImageGenerationError as error:
+                assert key not in str(error)
+                actual.append({"rejected": True, "status": None, "key": None})
+            except MoleculeServiceError as error:
+                assert key not in str(error)
+                actual.append(
+                    {"rejected": True, "status": error.status, "key": error.error_key}
+                )
+    finally:
+        if package != "molecule":
+            await images.close()
+    assert calls == original_calls and all(
+        authenticated for _, authenticated, _ in calls
+    )
+    assert actual == reference
 
 
 async def test_image_generation_pipeline_dispatch_and_graceful_fallbacks(

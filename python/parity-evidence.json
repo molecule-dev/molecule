@@ -2232,6 +2232,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-cfbd73d5.json",
+        "case": "Checksum-verified hosted Chromium at backend 236c3ef9 and mlcl draft head cfbd73d5. Nine live journey and CLI checks and six generated scaffold tests passed on SQLite and two PostgreSQL service configurations with zero uncaught page errors and unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-293d4d65.json",
         "case": "Checksum-verified Chromium at backend 5fb030bb and mlcl draft head 293d4d65. Nine journey and CLI checks and six scaffold tests passed across live SQLite and two PostgreSQL service configurations.",
         "mode": "browser-e2e"
@@ -3895,6 +3900,11 @@
         "path": "python/tests/test_ocr_bonds.py",
         "case": "native Tesseract recognition of a real PNG, page confidence, safe language names and process disposal, plus gzip and raw traineddata from a local mirror, cache reuse after a failed download and concurrent recognition, and offline file URLs",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "Pinned Tesseract.js WebAssembly and native Tesseract use the same English traineddata and agree on real PNG text, page numbering, language validation, and reuse after disposal. Confidence differs by one percentage point across the tested builds.",
+        "mode": "local-live"
       }
     ]
   },
@@ -3912,7 +3922,7 @@
     ]
   },
   "@molecule/api-ocr-teleocr": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/vision_ocr.py",
       "python/src/molecule_api/bonds/teleocr_tables.py"
@@ -3927,11 +3937,16 @@
         "path": "python/tests/test_ocr_bonds.py",
         "case": "original TypeScript OTSL row and column spans, escaped cell text, safe table markup, and formula delimiters",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "Original TeleOCR and Python produce the same image and text prompts, model resolution, greedy decoding, trimmed images-to-text response, token-budget truncation message and partial text, and stable refusal key",
+        "mode": "contract"
       }
     ]
   },
   "@molecule/api-ocr-textract": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/ocr_transports.py"
     ],
@@ -3939,6 +3954,11 @@
       {
         "path": "python/tests/test_ocr_bonds.py",
         "case": "SigV4-authenticated DetectDocumentText wire shape, PNG and JPEG validation, line confidence, and lazy AWS client lifecycle against a local receiver",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_ocr_bonds.py",
+        "case": "Original AWS SDK and boto3 produce the same signed DetectDocumentText action and image bytes with transient session credentials. Public text and page scores, JPEG aliases and MIME refusal match.",
         "mode": "stub-server"
       }
     ]
@@ -6547,19 +6567,28 @@
     "checks": [{"path": "python/tests/test_image_generation.py", "case": "branding and style options, queued and failed outcomes, base64 image URL mapping, and prompt refinement with selected model and fallback", "mode": "contract"}]
   },
   "@molecule/api-ai-image-generation-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/openai_images.py", "python/src/molecule_api/bonds/image_wire.py"],
-    "checks": [{"path": "python/tests/test_image_generation.py", "case": "model-specific output and size normalization, multipart image and mask uploads, authenticated JSON, retry behavior and private diagnostics", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_image_generation.py", "case": "model-specific output and size normalization, multipart image and mask uploads, authenticated JSON, retry behavior and private diagnostics", "mode": "stub-server"},
+      {"path": "python/tests/test_image_generation.py", "case": "Original TypeScript comparison of authenticated GPT Image and DALL-E JSON, both multipart edit formats, retry sequence, normalized images, and malformed or refused responses", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-ai-image-generation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_images.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_image_generation.py", "case": "input and character limits, project bearer authentication, portable base64 results, moderation refusals and quota diagnostics", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_image_generation.py", "case": "input and character limits, project bearer authentication, portable base64 results, moderation refusals and quota diagnostics", "mode": "stub-server"},
+      {"path": "python/tests/test_image_generation.py", "case": "Original TypeScript comparison of exact allowlisted JSON, UTF-16 prompt limit, dimensions and quality rejection before sending, portable results, and stable refusal and quota keys", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-ai-image-generation-stability": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/stability_images.py", "python/src/molecule_api/bonds/image_wire.py"],
-    "checks": [{"path": "python/tests/test_image_generation.py", "case": "multipart SD3, Core and Ultra selection, seeded batches, transient retries, image-to-image strength, MIME and binary upscaling responses", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_image_generation.py", "case": "multipart SD3, Core and Ultra selection, seeded batches, transient retries, image-to-image strength, MIME and binary upscaling responses", "mode": "stub-server"},
+      {"path": "python/tests/test_image_generation.py", "case": "Original TypeScript comparison of exact multipart fields and bytes, SD3 retry and incremental seeds, Core and Ultra aspect selection, zero transformation strength, and raw WebP upscaling", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-ai-image-generation-minimax": {
     "status": "partial",
