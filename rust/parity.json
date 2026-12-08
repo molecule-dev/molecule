@@ -2798,7 +2798,7 @@
       "source": "packages/api/infrastructure/bond",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "resolves_singletons_and_named_bonds_with_independent_category_and_app_scope",
@@ -2824,6 +2824,14 @@
           "case": "runtime_rejects_unresolved_bond_requirements_before_mounting_routes",
           "mode": "contract",
           "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "Generated standalone and React servers validate required database and rate limiting bonds during startup on both databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48092826163/job/147570792588",
+          "runtimeCommit": "87c68b2a419cb8688c1e3d42c8a64b3a6ef75142",
+          "url": "https://github.com/molecule-dev/mlcl/blob/54943c3dd7f721f474f33973a934449c7a03562f/src/lib/rust-project.ts",
+          "receipt": "rust/evidence/playwright-required-bonds-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -12658,6 +12666,14 @@
           "runtimeCommit": "af3bfe0f0a2f2ad4d30620d25ea80b575c1fbf68",
           "url": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-ff50005-dual-environment-live.json"
+        },
+        {
+          "case": "The exact generated Vite app completes three Chromium journeys per database with zero uncaught page errors or unexpected API 5xx responses",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48092826163/job/147570792588",
+          "runtimeCommit": "87c68b2a419cb8688c1e3d42c8a64b3a6ef75142",
+          "url": "https://github.com/molecule-dev/mlcl/blob/54943c3dd7f721f474f33973a934449c7a03562f/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+          "receipt": "rust/evidence/playwright-required-bonds-scaffold-live.json"
         }
       ],
       "implementation": [
