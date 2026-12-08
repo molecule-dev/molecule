@@ -67,7 +67,7 @@ async def test_sqlite_search_browse_prefix_filters_facets_and_snippet_safety(tmp
                 {"id": "invalid", "document": {"price": float("nan")}},
             ],
         )
-        assert batch == {"indexed": 2, "failed": 1, "errors": {"invalid": "ValueError"}}
+        assert batch == {"indexed": 2, "failed": 1, "errors": {"invalid": "SQLite rejected the document."}}
         assert await facade.get_document("products", "one") == lamp
         query = await facade.search("products", {"text": "lamp", "highlight": True})
         assert query["total"] == 2
@@ -127,10 +127,12 @@ async def test_sqlite_fts_index_is_shared_with_the_typescript_provider(tmp_path)
     await database.open()
     try:
         await native.create_index("Lamps!", {"searchableFields": ["title"]})
-        await native.index("Lamps!", "one", {"title": "<desk> Lamp", "category": "portable"})
-        await native.index("Lamps!", "two", {"title": "Lamp shade", "category": "fixture"})
+        await native.index("Lamps!", "one", {"title": "<desk> Lamp", "category": "portable", "power": 1.0})
+        await native.index("Lamps!", "two", {"title": "Lamp shade", "category": "fixture", "power": 1})
+        await native.index("Lamps!", "three", {"title": "Lamp cord", "category": "fixture", "power": True})
         request = {
             "text": "lamp", "highlight": True, "facets": ["category"],
+            "filters": {"power": 1},
             "sort": [{"field": "title", "direction": "desc"}],
         }
         script = """
@@ -145,10 +147,12 @@ try {
   const provider = createProvider();
   const before = await provider.search('Lamps!', fixture.query);
   const suggestions = await provider.suggest('Lamps!', 'lam', { fields: ['title'] });
+  await provider.createIndex('Lamps!', { fields: {}, searchableFields: [] });
+  const batch = await provider.bulkIndex('Lamps!', fixture.batch);
   await provider.index('Lamps!', 'node', { title: 'Reading lamp', category: 'portable' });
   await provider.bulkDelete('Lamps!', ['two']);
   const { processingTimeMs, ...page } = before;
-  process.stdout.write(JSON.stringify({ page, suggestions }) + '\\n');
+  process.stdout.write(JSON.stringify({ page, suggestions, batch }) + '\\n');
 } finally {
   await pool.end();
 }
@@ -158,19 +162,23 @@ try {
         runner.write_text(script, encoding="utf-8")
         before = await native.search("Lamps!", request)
         del before["processingTimeMs"]
+        assert before["total"] == 2
         suggestions = await native.suggest("Lamps!", "lam", {"fields": ["title"]})
+        batch = [{"id": "__proto__", "document": None}]
+        partial = await native.bulk_index("Lamps!", batch)
+        assert partial == {"indexed": 0, "failed": 1, "errors": {"__proto__": "SQLite rejected the document."}}
         process = await asyncio.create_subprocess_exec(
             node, str(runner), stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
             env={"PATH": os.environ.get("PATH", os.defpath)},
         )
         fixture_input = json.dumps({
-            "module": module.as_uri(), "database": str(database_path), "query": request,
+            "module": module.as_uri(), "database": str(database_path), "query": request, "batch": batch,
         }).encode()
         output, _ = await asyncio.wait_for(process.communicate(fixture_input), 25)
         assert process.returncode == 0, "The TypeScript FTS5 fixture did not complete"
         original = json.loads(output.splitlines()[-1])
-        assert original == {"page": before, "suggestions": suggestions}
+        assert original == {"page": before, "suggestions": suggestions, "batch": partial}
         assert await native.get_document("Lamps!", "two") is None
         assert (await native.get_document("Lamps!", "node"))["title"] == "Reading lamp"
     finally:
@@ -190,7 +198,7 @@ async def test_sqlite_search_reports_operation_and_batch_failures_without_values
             {"id": "invalid", "document": {"marker": float("nan")}},
             {"id": "valid", "document": {"label": "reading"}},
         ])
-        assert batch == {"indexed": 1, "failed": 1, "errors": {"invalid": "ValueError"}}
+        assert batch == {"indexed": 1, "failed": 1, "errors": {"invalid": "SQLite rejected the document."}}
         with pytest.raises(ValueError, match="page"):
             await search.search("fixture", {"text": "", "page": 0})
         await asyncio.sleep(0)

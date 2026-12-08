@@ -4351,12 +4351,12 @@
     ]
   },
   "@molecule/api-search-sqlite": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/sqlite_search.py", "python/src/molecule_api/default_bonds.py", "python/src/molecule_api/server.py"],
     "checks": [
       {
         "path": "python/tests/test_sqlite_search.py",
-        "case": "Shared live SQLite FTS5 index with TypeScript, synchronized writes and deletes, batch results and sanitized operation telemetry, browse and prefix search, JSON filters, facets, suggestions and safe highlighting",
+        "case": "Original TypeScript and Python share a live SQLite FTS5 index across upgrades and writes. They agree on numeric JSON filter equivalence for older and new rows, per-document batch errors, filtering, facets, suggestions, pagination and HTML-escaped snippets. Native checks also cover operation telemetry and private article visibility on both databases.",
         "mode": "local-live"
       }
     ]

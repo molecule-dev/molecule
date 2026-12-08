@@ -168,7 +168,7 @@ class SQLiteSearch:
                     except (sqlite3.DatabaseError, TypeError, ValueError) as error:
                         self._track_failure("bulkIndex", error)
                         result["failed"] += 1
-                        result["errors"][document["id"]] = type(error).__name__
+                        result["errors"][document["id"]] = "SQLite rejected the document."
                     else:
                         result["indexed"] += 1
         return result
@@ -218,8 +218,16 @@ class SQLiteSearch:
             conditions.append(f"{fts} MATCH ?")
             values.append(_match(query["text"]))
         for field, value in query.get("filters", {}).items():
-            conditions.append("(d.document -> ?) = ?")
-            values.extend((_path(field), _json(value)))
+            field_path = _path(field)
+            if type(value) in (int, float):
+                conditions.append(
+                    "(json_type(d.document, ?) IN ('integer', 'real') "
+                    "AND json_extract(d.document, ?) = json_extract(?, '$'))"
+                )
+                values.extend((field_path, field_path, _json(value)))
+            else:
+                conditions.append("(d.document -> ?) = ?")
+                values.extend((field_path, _json(value)))
         if conditions:
             source += f" WHERE {' AND '.join(conditions)}"
         score = f"-{fts}.rank" if matching else "0"
