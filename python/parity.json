@@ -5351,6 +5351,11 @@
           "path": "python/tests/test_git_workspace.py",
           "case": "native Git discovery, checkpoint with unused global filters, active filter refusal before staging, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_git_workspace.py",
+          "case": "Original TypeScript and Python discover the same native repository and restore each other\u2019s bundles, including refs, symlinks, paths containing spaces, truncated archives, and fail-closed reporting of hidden index state.",
+          "mode": "local-live"
         }
       ],
       "implementation": [

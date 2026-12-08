@@ -23,6 +23,92 @@ async def initialize(root):
     await git(root, "config", "user.email", "fixture@example.test")
 
 
+async def test_original_and_python_restore_each_others_native_bundles(
+    tmp_path, run_original_provider
+):
+    workspace, scratch = tmp_path / "workspace", tmp_path / "scratch"
+    workspace.mkdir()
+    scratch.mkdir()
+    repo = workspace / "project with spaces"
+    await initialize(repo)
+    (repo / "tracked.txt").write_bytes(b"contents\n")
+    (repo / "pointer").symlink_to("tracked.txt")
+    service = GitWorkspace()
+    head = await service.checkpoint_repo(repo, "Shared fixture")
+    await git(repo, "branch", "archive")
+    await git(repo, "tag", "release")
+    python_bundle, node_bundle = scratch / "python.bundle", scratch / "node.bundle"
+    await service.bundle_repo(repo, python_bundle)
+    truncated = scratch / "truncated.bundle"
+    truncated.write_bytes(python_bundle.read_bytes()[:64])
+    observed = await service.discover_repos(workspace)
+    archive = [{"repoPath": repo.name, "bundlePath": str(python_bundle)}]
+    reference = await run_original_provider(
+        "utilities/git-workspace",
+        """
+        const {execFile} = await import('node:child_process');
+        const fs = await import('node:fs/promises');
+        const {join} = await import('node:path');
+        const exec = (args,options={}) => new Promise((resolve,reject) => {
+          execFile('git',args,{cwd:options.cwd??data.scratch,maxBuffer:4*1024*1024},
+            (error,stdout,stderr)=> {
+              if (error && typeof error.code !== 'number') return reject(error);
+              resolve({exitCode:error?.code??0,stdout,stderr});
+            });
+        });
+        const discovery = await provider.discoverRepos(exec,data.workspace);
+        const header = await provider.verifyBundle(exec,data.pythonBundle,join(data.scratch,'node-verify'));
+        const broken = await provider.verifyBundleRestorable(exec,data.truncated,join(data.scratch,'node-broken'));
+        const healthy = await provider.verifyWorkspaceReconstruction(exec,data.workspace,data.archives,data.scratch);
+        const restored = join(data.scratch,'node-restore');
+        await provider.restoreRepo(exec,data.pythonBundle,restored,{headBranch:'archive'});
+        const ref = (await exec(['rev-parse','refs/tags/release'],{cwd:restored})).stdout.trim();
+        const branch = (await exec(['branch','--show-current'],{cwd:restored})).stdout.trim();
+        const file = await fs.readFile(join(restored,'tracked.txt'),'utf8');
+        const link = await fs.readlink(join(restored,'pointer'));
+        await provider.bundleRepo(exec,data.repo,data.nodeBundle);
+        await exec(['update-index','--assume-unchanged','tracked.txt'],{cwd:data.repo});
+        const hiddenScratch = join(data.scratch,'node-hidden');
+        await fs.mkdir(hiddenScratch);
+        const hidden = await provider.verifyWorkspaceReconstruction(exec,data.workspace,data.archives,hiddenScratch);
+        process.stdout.write(JSON.stringify({discovery,header,broken,healthy,ref,branch,file,link,
+          hidden:hidden.mismatches.map(({kind,path})=>[kind,path])}));
+        """,
+        {
+            "workspace": str(workspace),
+            "repo": str(repo),
+            "scratch": str(scratch),
+            "pythonBundle": str(python_bundle),
+            "nodeBundle": str(node_bundle),
+            "truncated": str(truncated),
+            "archives": archive,
+        },
+    )
+    restored = scratch / "python-restore"
+    await service.restore_repo(node_bundle, restored, head_branch="archive")
+    assert await git(restored, "rev-parse", "refs/tags/release") == head
+    assert await git(restored, "branch", "--show-current") == "archive"
+    assert (restored / "tracked.txt").read_bytes() == b"contents\n"
+    assert (restored / "pointer").readlink().as_posix() == "tracked.txt"
+    broken = await service.verify_bundle_restorable(
+        truncated, scratch / "python-broken"
+    )
+    assert not broken
+    hidden = await service.verify_workspace_reconstruction(workspace, archive, scratch)
+    assert not hidden["ok"]
+    assert reference == {
+        "discovery": observed,
+        "header": await service.verify_bundle(node_bundle, scratch / "python-verify"),
+        "broken": broken,
+        "healthy": {"ok": True, "mismatches": [], "checkedRepos": 1},
+        "ref": head,
+        "branch": "archive",
+        "file": "contents\n",
+        "link": "tracked.txt",
+        "hidden": [[item["kind"], item["path"]] for item in hidden["mismatches"]],
+    }
+
+
 async def test_native_checkpoint_refs_restore_and_reconstruction(tmp_path):
     workspace = tmp_path / "workspace"
     workspace.mkdir()
@@ -67,8 +153,8 @@ async def test_native_checkpoint_refs_restore_and_reconstruction(tmp_path):
     report = await service.verify_workspace_reconstruction(workspace, archived, scratch)
     assert not report["ok"]
     assert {mismatch["kind"] for mismatch in report["mismatches"]} == {
-        "dirty-repo",
-        "file-mismatch",
+        "uncommitted-work",
+        "content-mismatch",
         "unarchived-file",
     }
     with pytest.raises(ValueError, match="empty destination"):

@@ -498,7 +498,7 @@ class GitWorkspace:
             if repo["dirty"]:
                 mismatches.append(
                     {
-                        "kind": "dirty-repo",
+                        "kind": "uncommitted-work",
                         "path": name,
                         "detail": "Git reports changes outside the archived HEAD",
                     }
@@ -540,6 +540,20 @@ class GitWorkspace:
                             }
                         )
                     if not repo["bare"]:
+                        flags = await self._git(live, "ls-files", "-v", "-z")
+                        for record in flags.stdout.split("\0"):
+                            if (
+                                len(record) > 2
+                                and record[1] == " "
+                                and (record[0] == "S" or "a" <= record[0] <= "z")
+                            ):
+                                mismatches.append(
+                                    {
+                                        "kind": "unattestable-content",
+                                        "path": (relative / record[2:]).as_posix(),
+                                        "detail": "The file has skip-worktree or assume-unchanged state",
+                                    }
+                                )
                         index = await self._git(live, "ls-files", "--stage", "-z")
                         for entry in index.stdout.split("\0"):
                             if not entry:
@@ -572,7 +586,7 @@ class GitWorkspace:
                             ):
                                 mismatches.append(
                                     {
-                                        "kind": "file-mismatch",
+                                        "kind": "content-mismatch",
                                         "path": relative_file,
                                         "detail": "Content, link target or executable bit differs after checkout",
                                     }
