@@ -1,6 +1,6 @@
 //! Molecule API contracts and composable runtime components.
 
-mod timestamp;
+pub mod timestamp;
 
 pub mod activity;
 pub mod agent_run;

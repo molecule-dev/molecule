@@ -2,7 +2,6 @@
 
 use std::{error::Error, fmt, sync::Arc};
 
-use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::{DateTime, NaiveDateTime, Utc};
 use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order},
@@ -10,13 +9,14 @@ use molecule_api::{
 };
 use serde::Serialize;
 use serde_json::Value;
-use sha2::{Digest, Sha256};
-use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
-const DEFAULT_PREFIX: &str = "dvt_";
+pub mod utilities;
+
+use utilities::{constant_time_equal, generate_plaintext_token, hash_plaintext_token};
+
 const HASH_VERSION: u16 = 1;
-const EMPTY_HASH: &[u8] = b"0000000000000000000000000000000000000000000000000000000000000000";
+const EMPTY_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Dialect {
@@ -70,10 +70,14 @@ pub struct DeviceAuthToken {
     hashed_token: String,
     pub masked: String,
     pub scopes: Vec<String>,
+    #[serde(serialize_with = "molecule_api::timestamp::serialize_optional_iso_millis")]
     pub last_used_at: Option<DateTime<Utc>>,
     pub last_used_ip: Option<String>,
+    #[serde(serialize_with = "molecule_api::timestamp::serialize_optional_iso_millis")]
     pub expires_at: Option<DateTime<Utc>>,
+    #[serde(serialize_with = "molecule_api::timestamp::serialize_iso_millis")]
     pub created_at: DateTime<Utc>,
+    #[serde(serialize_with = "molecule_api::timestamp::serialize_optional_iso_millis")]
     pub revoked_at: Option<DateTime<Utc>>,
     pub version: u16,
 }
@@ -136,7 +140,7 @@ impl DeviceTokens {
     }
 
     pub async fn verify(&self, plaintext: &str) -> Result<Option<DeviceAuthToken>, TokenError> {
-        let digest = hash(plaintext);
+        let digest = hash_plaintext_token(plaintext);
         let row = self
             .store()
             .find_one(
@@ -147,8 +151,8 @@ impl DeviceTokens {
         let token = row.map(parse).transpose()?;
         let actual = token
             .as_ref()
-            .map_or(EMPTY_HASH, |item| item.hashed_token.as_bytes());
-        let matches_hash = bool::from(actual.ct_eq(digest.as_bytes()));
+            .map_or(EMPTY_HASH, |item| item.hashed_token.as_str());
+        let matches_hash = constant_time_equal(actual, &digest);
         Ok(token.filter(|item| {
             matches_hash
                 && item.version == HASH_VERSION
@@ -242,21 +246,9 @@ impl DeviceTokens {
 }
 
 async fn issue(store: &DataStore<'_>, input: IssueToken) -> Result<IssuedToken, TokenError> {
-    let prefix = input.prefix.as_deref().unwrap_or(DEFAULT_PREFIX);
-    if prefix.is_empty()
-        || prefix.len() > 64
-        || !prefix
-            .bytes()
-            .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-'))
-    {
-        return Err(TokenError::InvalidPrefix);
-    }
-    let mut bytes = [0u8; 32];
-    getrandom::fill(&mut bytes).map_err(|_| TokenError::RandomUnavailable)?;
-    let encoded = URL_SAFE_NO_PAD.encode(bytes);
-    let plaintext = format!("{prefix}{encoded}");
-    let digest = hash(&plaintext);
-    let masked = format!("{prefix}…{}", &encoded[encoded.len() - 4..]);
+    let plain = generate_plaintext_token(input.prefix.as_deref())?;
+    let digest = hash_plaintext_token(plain.expose());
+    let masked = plain.masked();
     let scopes = serde_json::json!(input.scopes);
     let fields = [
         (column("id"), Parameter::Uuid(Uuid::new_v4())),
@@ -283,7 +275,7 @@ async fn issue(store: &DataStore<'_>, input: IssueToken) -> Result<IssuedToken, 
         .ok_or(TokenError::InvalidRow)?;
     Ok(IssuedToken {
         token: parse(row)?,
-        plaintext,
+        plaintext: plain.into_string(),
     })
 }
 
@@ -310,10 +302,6 @@ fn active(id: Uuid) -> [Filter<'static>; 2] {
             comparison: Comparison::IsNull,
         },
     ]
-}
-
-fn hash(plaintext: &str) -> String {
-    format!("{:x}", Sha256::digest(plaintext.as_bytes()))
 }
 
 fn parse(mut row: Row) -> Result<DeviceAuthToken, TokenError> {

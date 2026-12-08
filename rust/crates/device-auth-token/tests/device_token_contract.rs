@@ -6,6 +6,49 @@ use molecule_api_device_auth_token::{DeviceTokens, Dialect, IssueToken, TokenErr
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use uuid::Uuid;
 
+#[test]
+fn device_token_utilities_match_typescript_hashes_and_never_infer_a_random_prefix() {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+    use molecule_api_device_auth_token::utilities::{
+        DEFAULT_PREFIX, MASKED_TAIL_LENGTH, PLAINTEXT_BYTES, constant_time_equal,
+        generate_plaintext_token, hash_plaintext_token,
+    };
+
+    assert_eq!(
+        hash_plaintext_token("rust-device-token-fixture"),
+        "6ab4e1338542dee1a76efb9b73bb702a2d947a96bd770f17222c1370ae759bfd"
+    );
+    assert!(constant_time_equal("rust-é", "rust-é"));
+    assert!(!constant_time_equal("rust\0x", "rust"));
+    assert!(!constant_time_equal("rust-x", "rust-y"));
+    assert!(constant_time_equal("", ""));
+    assert!(!constant_time_equal("rust-é", "rust-e\u{301}"));
+
+    for explicit in [None, Some("rust-live_"), Some("rust-device_2026_")] {
+        let token = generate_plaintext_token(explicit).unwrap();
+        let prefix = explicit.unwrap_or(DEFAULT_PREFIX);
+        let encoded = token
+            .expose()
+            .strip_prefix(prefix)
+            .expect("issuance prefix");
+        assert_eq!(
+            URL_SAFE_NO_PAD
+                .decode(encoded)
+                .expect("URL-safe random bytes")
+                .len(),
+            PLAINTEXT_BYTES
+        );
+        let tail = &encoded[encoded.len() - MASKED_TAIL_LENGTH..];
+        assert!(token.masked() == format!("{prefix}…{tail}"));
+    }
+    for prefix in ["", "rust/invalid", "rust-é"] {
+        assert!(matches!(
+            generate_plaintext_token(Some(prefix)),
+            Err(TokenError::InvalidPrefix)
+        ));
+    }
+}
+
 #[tokio::test]
 async fn sqlite_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
@@ -98,6 +141,21 @@ async fn verify_lifecycle(database: Arc<dyn Database>, dialect: Dialect, device:
     let public_metadata = serde_json::to_string(&existing).unwrap();
     assert!(!public_metadata.contains(&plaintext));
     assert!(!public_metadata.contains("hashed_token"));
+    let wire: serde_json::Value = serde_json::from_str(&public_metadata).unwrap();
+    assert_eq!(
+        wire["created_at"],
+        existing
+            .created_at
+            .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    );
+    assert_eq!(
+        wire["expires_at"],
+        existing
+            .expires_at
+            .unwrap()
+            .to_rfc3339_opts(chrono::SecondsFormat::Millis, true)
+    );
+    assert!(wire["last_used_at"].is_null() && wire["revoked_at"].is_null());
 
     let stored = database
         .query(
