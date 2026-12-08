@@ -7864,7 +7864,7 @@
     ]
   },
   "@molecule/api-resource-feature-flag": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/featureflag/service.go",
       "go/resources/featureflag/validation.go",
@@ -7886,6 +7886,18 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-feature-flag"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/feature_flags_test.go",
+        "case": "TestPostgreSQLFeatureFlagHTTP",
+        "receipt": "go/evidence/local-live-feature-flag-contract-65fcd8972f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/feature_flags_test.go",
+        "case": "TestSQLiteFeatureFlagHTTP",
+        "receipt": "go/evidence/local-live-feature-flag-contract-65fcd8972f.json"
       }
     ]
   },

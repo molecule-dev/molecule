@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "65fcd8972f714cf306f430bf64d961b5c018ffda",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T11:52:40Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/feature_flags_test.go",
+      "case": "TestPostgreSQLFeatureFlagHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/feature_flags_test.go",
+      "case": "TestSQLiteFeatureFlagHTTP",
+      "status": "passed"
+    }
+  ]
+}
