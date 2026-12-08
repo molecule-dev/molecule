@@ -3,7 +3,9 @@
 import json
 import os
 import secrets
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from uuid import uuid4
 
@@ -243,3 +245,152 @@ def test_live_typesense_article_tag_arrays():
         finally:
             assert client.portal is not None
             client.portal.call(provider.delete_index, "articles")
+
+
+
+async def test_original_typesense_provider_shares_live_collection():
+    node_dependencies = os.getenv("MOLECULE_TEST_TYPESENSE_JS_DIR")
+    if not node_dependencies:
+        pytest.skip("The pinned Node Typesense client is required")
+    native = _live_bond()
+    host = os.environ["MOLECULE_TEST_TYPESENSE_URL"]
+    credential = os.environ["MOLECULE_TEST_TYPESENSE_KEY"]
+    name = f"parity_{uuid4().hex}"
+    schema = {
+        "fields": {"title": "text", "tags": "text", "kind": "keyword", "price": "number"},
+        "filterableFields": ["kind", "price"],
+        "sortableFields": ["price"],
+    }
+    query = {
+        "text": "lamp",
+        "highlight": True,
+        "filters": {"kind": "Lighting (office)"},
+        "sort": [{"field": "price", "direction": "asc"}],
+        "facets": ["kind"],
+    }
+    wide = {
+        "text": "book", "perPage": 260, "sort": [{"field": "price", "direction": "asc"}]
+    }
+    script = """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { resolve } from 'node:path';
+        import { pathToFileURL } from 'node:url';
+        const cfg = JSON.parse(readFileSync(0, 'utf8'));
+        const root = pathToFileURL(process.cwd() + '/');
+        const packages = {
+          '@molecule/api-bond': 'infrastructure/bond',
+          '@molecule/api-secrets': 'core/secrets',
+        };
+        registerHooks({
+          resolve(name, context, next) {
+            if (name === 'typesense') return next(name, {
+              ...context, parentURL: pathToFileURL(resolve(cfg.nodeDependencies, 'package.json')).href,
+            });
+            if (Object.hasOwn(packages, name)) {
+              return next(new URL('packages/api/' + packages[name] + '/src/index.ts', root).href, context);
+            }
+            if (name.startsWith('.') && name.endsWith('.js') &&
+                context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
+            return next(name, context);
+          },
+        });
+        let stage = 'load';
+        try {
+          const { createProvider } = await import('./packages/api/bonds/search/typesense/src/provider.ts');
+          const url = new URL(cfg.host);
+          const node = {host: url.hostname, port: Number(url.port), protocol: url.protocol.slice(0, -1)};
+          const provider = createProvider({nodes: [node], apiKey: cfg.credential, numRetries: 0});
+          const { name } = cfg;
+          stage = 'create';
+          await provider.createIndex(name, cfg.schema);
+          stage = 'search';
+          const search = await provider.search(name, cfg.query);
+          stage = 'wide';
+          const wide = await provider.search(name, cfg.wide);
+          stage = 'suggest';
+          const suggestion = await provider.suggest(name, 'desk', {fields: ['title'], limit: 1, fuzzy: true});
+          stage = 'bulk';
+          const invalid = await provider.bulkIndex(name, [
+            {id: 'missing-price', document: {title: 'Invalid', kind: 'Other'}},
+          ]);
+          stage = 'read';
+          const result = {
+            search, wide: wide.hits.map((hit) => hit.id), suggestion, invalid,
+            absent: await provider.getDocument(name, 'missing'),
+            present: await provider.getDocument(name, 'desk'),
+          };
+          stage = 'index';
+          await provider.index(name, 'node', {title: 'Node title', tags: ['Text', 'array'], kind: 'Other', price: 1});
+          stage = 'delete';
+          await provider.delete(name, 'desk');
+          console.log(JSON.stringify(result));
+        } catch (error) {
+          console.error(JSON.stringify([stage, error?.name, error?.httpStatus ?? null]));
+          process.exitCode = 1;
+        }
+    """
+    await native.create_index(name, schema)
+    try:
+        await native.bulk_index(name, [
+            {"id": "desk", "document": {
+                "kind": "Lighting (office)", "title": "<sample> Desk Lamp", "price": 8,
+            }},
+            {"id": "bed", "document": {
+                "kind": "Lighting (office)", "title": "Bed Lamp", "price": 3,
+            }},
+            *[
+                {"id": f"book-{index}", "document": {
+                    "kind": "Books", "title": "Book", "price": index,
+                }}
+                for index in range(260)
+            ],
+        ])
+        observed = {
+            "search": await native.search(name, query),
+            "wide": [row["id"] for row in (await native.search(name, wide))["hits"]],
+            "suggestion": await native.suggest(
+                name, "desk", {"fields": ["title"], "limit": 1, "fuzzy": True}
+            ),
+            "invalid": await native.bulk_index(name, [
+                {"id": "missing-price", "document": {"title": "Invalid", "kind": "Other"}}
+            ]),
+            "absent": await native.get_document(name, "missing"),
+            "present": await native.get_document(name, "desk"),
+        }
+        run = subprocess.run(
+            ["node", "--input-type=module", "-e", script],
+            cwd=Path(__file__).resolve().parents[2],
+            input=json.dumps({
+                "host": host, "credential": credential, "name": name, "schema": schema,
+                "query": query, "wide": wide, "nodeDependencies": node_dependencies,
+            }),
+            capture_output=True,
+            text=True,
+            timeout=40,
+        )
+        if run.returncode:
+            diagnostic = None
+            try:
+                stage, _, status = json.loads(run.stderr.splitlines()[-1])
+                if stage in ("load", "create", "search", "wide", "suggest", "bulk", "read", "index", "delete"):
+                    diagnostic = (stage, status if type(status) is int else None)
+            except (IndexError, TypeError, ValueError):
+                pass
+            pytest.fail(f"Original Typesense client failed ({run.returncode}, {diagnostic})")
+        original = json.loads(run.stdout)
+        for result in (observed, original):
+            assert result["search"].pop("processingTimeMs") >= 0
+            for item in [*result["search"]["hits"], *result["suggestion"]]:
+                item["score"] = float(item["score"])
+        assert observed == original
+        assert len(original["wide"]) == 260
+        assert original["search"]["hits"][1]["highlights"]["title"] == [
+            "&lt;sample&gt; Desk <em>Lamp</em>"
+        ]
+        assert await native.get_document(name, "desk") is None
+        assert await native.get_document(name, "node") == {
+            "title": "Node title", "tags": ["Text", "array"], "kind": "Other", "price": 1,
+        }
+    finally:
+        await native.delete_index(name)
