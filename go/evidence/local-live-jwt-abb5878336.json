@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "abb587833615c7e3f1f116fda37333bfbec1882f",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T13:31:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+      "case": "TestJSONWebTokenNodeInteroperability",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/jwt_backends_test.go",
+      "case": "TestPostgreSQLRSASessionProvider",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/jwt_backends_test.go",
+      "case": "TestSQLiteRSASessionProvider",
+      "status": "passed"
+    }
+  ]
+}

@@ -7356,16 +7356,57 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/jwt/hs256/jwt_test.go",
           "case": "TestJWTContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+          "case": "TestJSONWebTokenNodeInteroperability",
+          "receipt": "go/evidence/local-live-jwt-abb5878336.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/jwt_backends_test.go",
+          "case": "TestPostgreSQLRSASessionProvider",
+          "receipt": "go/evidence/local-live-jwt-abb5878336.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/jwt_backends_test.go",
+          "case": "TestSQLiteRSASessionProvider",
+          "receipt": "go/evidence/local-live-jwt-abb5878336.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+          "case": "TestJSONWebTokenAlgorithmsAndClaims"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+          "case": "TestJSONWebTokenLifetimeAndDeviceSession"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/jwt/keys_test.go",
+          "case": "TestRSAKeyPairConcurrentStartupAndRecovery"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/jwt/keys_test.go",
+          "case": "TestJWTEnvironmentSettingsAndExplicitKeys"
         }
       ],
       "implementation": [
-        "go/core/jwt/jwt.go"
+        "go/core/jwt/jwt.go",
+        "go/core/jwt/keys.go",
+        "go/core/jwt/settings.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-jwt-jsonwebtoken": {
@@ -7376,16 +7417,47 @@
         "@molecule/api-jwt",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/jwt/hs256/jwt_test.go",
           "case": "TestJWTContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+          "case": "TestJSONWebTokenNodeInteroperability",
+          "receipt": "go/evidence/local-live-jwt-abb5878336.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/jwt_backends_test.go",
+          "case": "TestPostgreSQLRSASessionProvider",
+          "receipt": "go/evidence/local-live-jwt-abb5878336.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/jwt_backends_test.go",
+          "case": "TestSQLiteRSASessionProvider",
+          "receipt": "go/evidence/local-live-jwt-abb5878336.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+          "case": "TestJSONWebTokenAlgorithmsAndClaims"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/jwt/jsonwebtoken/provider_test.go",
+          "case": "TestJSONWebTokenLifetimeAndDeviceSession"
         }
       ],
       "implementation": [
-        "go/bonds/jwt/hs256/jwt.go"
+        "go/bonds/jwt/hs256/jwt.go",
+        "go/bonds/jwt/jsonwebtoken/provider.go",
+        "go/bonds/jwt/jsonwebtoken/keys.go",
+        "go/bonds/jwt/jsonwebtoken/session.go"
       ]
     },
     "@molecule/api-jwt-webcrypto": {
