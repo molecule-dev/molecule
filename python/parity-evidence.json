@@ -2227,6 +2227,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-e5969c9c.json",
+        "case": "Checksum-verified Chromium at backend 934d0a71 and mlcl draft head e5969c9c. Nine journey and CLI checks and six scaffold tests passed across SQLite and two PostgreSQL configurations with zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-293d4d65.json",
         "case": "Checksum-verified Chromium at backend 5fb030bb and mlcl draft head 293d4d65. Nine journey and CLI checks and six scaffold tests passed across live SQLite and two PostgreSQL service configurations.",
         "mode": "browser-e2e"

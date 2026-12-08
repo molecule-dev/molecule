@@ -248,8 +248,9 @@ console.log(JSON.stringify({batch, stream: pieces.join(' ')}));
         result["words"], original["batch"]["words"], strict=True
     ):
         assert actual["word"] == expected["word"]
-        assert actual["start"] == pytest.approx(expected["start"], abs=0.08)
-        assert actual["end"] == pytest.approx(expected["end"], abs=0.08)
+        # Preserve the 80 ms boundary when subtracting binary floating point timestamps.
+        assert actual["start"] == pytest.approx(expected["start"], abs=0.08 + 1e-9)
+        assert actual["end"] == pytest.approx(expected["end"], abs=0.08 + 1e-9)
     events = [
         event
         async for event in provider.transcribe_stream(
