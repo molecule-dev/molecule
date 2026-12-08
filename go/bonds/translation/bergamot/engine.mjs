@@ -75,9 +75,10 @@ for (const text of input.texts) {
   options.push_back({ qualityScores: false, alignment: false, html: input.html })
 }
 const service = new module.BlockingService({ cacheSize: 0 })
-const translated = models.length === 1
-  ? service.translate(models[0], texts, options)
-  : service.translateViaPivoting(models[0], models[1], texts, options)
+const translated =
+  models.length === 1
+    ? service.translate(models[0], texts, options)
+    : service.translateViaPivoting(models[0], models[1], texts, options)
 const output = []
 for (let i = 0; i < translated.size(); i++) output.push(translated.get(i).getTranslatedText())
 process.stdout.write(JSON.stringify(output))
