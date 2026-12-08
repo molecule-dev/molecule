@@ -91,7 +91,7 @@ func NewPortable(options PortableOptions) (*bond.Registry, error) {
 		return nil, err
 	}
 	if options.Pool != nil {
-		if err := errors.Join(bond.Register(registry, database.Category, options.Pool), bond.Register(registry, database.StoreCategory, options.Store)); err != nil {
+		if err := registerDatabase(registry, options.Pool, options.Store); err != nil {
 			return nil, err
 		}
 	}

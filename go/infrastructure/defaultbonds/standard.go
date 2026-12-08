@@ -141,7 +141,7 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 		return nil, err
 	}
 	if options.Database != nil {
-		if err := errors.Join(bond.Register(registry, database.Category, options.Database), bond.Register(registry, database.StoreCategory, options.Store)); err != nil {
+		if err := registerDatabase(registry, options.Database, options.Store); err != nil {
 			return nil, err
 		}
 	}
@@ -151,6 +151,16 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 		}
 	}
 	return registry, nil
+}
+
+func registerDatabase(registry *bond.Registry, pool database.Pool, store database.DataStore) error {
+	if err := errors.Join(bond.Register(registry, database.Category, pool), bond.Register(registry, database.StoreCategory, store)); err != nil {
+		return err
+	}
+	if migrator, ok := pool.(database.MigrationProvider); ok {
+		return database.SetMigrator(registry, migrator.RunMigrations)
+	}
+	return nil
 }
 
 type scopedSecrets struct{ values map[string]string }

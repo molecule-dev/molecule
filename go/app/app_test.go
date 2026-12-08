@@ -95,6 +95,9 @@ func httpContract(t *testing.T, pool database.Pool) {
 		t.Fatal(err)
 	}
 	defer application.Close()
+	if !database.HasMigrator(application.Registry()) {
+		t.Fatal("the selected database bond did not publish its migrator at startup")
+	}
 
 	call := func(method, path, token, body string, status int) testResponse {
 		t.Helper()

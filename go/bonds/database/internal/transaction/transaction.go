@@ -4,7 +4,6 @@ package transaction
 import (
 	"context"
 	"errors"
-	"strings"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlcode"
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -13,20 +12,29 @@ import (
 type currentPoolKey struct{}
 
 type currentTransaction struct {
-	pool database.Pool
-	tx   database.Transaction
+	pool   database.Pool
+	tx     database.Transaction
+	parent *currentTransaction
+}
+
+func active(ctx context.Context, pool database.Pool) *currentTransaction {
+	current, _ := ctx.Value(currentPoolKey{}).(*currentTransaction)
+	for ; current != nil; current = current.parent {
+		if current.pool == pool {
+			return current
+		}
+	}
+	return nil
 }
 
 // PoolInContext reports whether ctx belongs to pool's transaction.
 func PoolInContext(ctx context.Context, pool database.Pool) bool {
-	current, _ := ctx.Value(currentPoolKey{}).(currentTransaction)
-	return current.pool == pool
+	return active(ctx, pool) != nil
 }
 
 // Executor returns the contextual transaction when ctx belongs to this pool.
 func Executor(ctx context.Context, pool database.Pool) database.Executor {
-	current, _ := ctx.Value(currentPoolKey{}).(currentTransaction)
-	if current.pool == pool {
+	if current := active(ctx, pool); current != nil {
 		return current.tx
 	}
 	return pool
@@ -48,7 +56,8 @@ func Within(ctx context.Context, pool database.Pool, fn func(context.Context, da
 		}
 	}()
 
-	if err = fn(context.WithValue(ctx, currentPoolKey{}, currentTransaction{pool, tx}), tx); err != nil {
+	parent, _ := ctx.Value(currentPoolKey{}).(*currentTransaction)
+	if err = fn(context.WithValue(ctx, currentPoolKey{}, &currentTransaction{pool: pool, tx: tx, parent: parent}), tx); err != nil {
 		return err
 	}
 	return tx.Commit(ctx)
@@ -57,30 +66,10 @@ func Within(ctx context.Context, pool database.Pool, fn func(context.Context, da
 // CheckSQL keeps transaction control on the typed transaction API. The first
 // executable word of each statement is considered without exposing literals.
 func CheckSQL(sql string) error {
-	atStart := true
-	for span := range sqlcode.Spans(sql) {
-		if !span.Code {
-			continue
-		}
-		code := span.Text
-		for len(code) > 0 {
-			part, rest, more := strings.Cut(code, ";")
-			if atStart {
-				if word := strings.TrimSpace(part); word != "" {
-					if i := strings.IndexAny(word, " \r\n\t(/-"); i >= 0 {
-						word = word[:i]
-					}
-					switch strings.ToUpper(word) {
-					case "BEGIN", "START", "COMMIT", "END", "ROLLBACK", "ABORT", "SAVEPOINT", "RELEASE":
-						return database.ErrTransactionSQL
-					}
-					atStart = false
-				}
-			}
-			code = rest
-			if more {
-				atStart = true
-			}
+	for statement := range sqlcode.Statements(sql) {
+		switch sqlcode.FirstWord(statement.Command) {
+		case "BEGIN", "START", "COMMIT", "END", "ROLLBACK", "ABORT", "SAVEPOINT", "RELEASE":
+			return database.ErrTransactionSQL
 		}
 	}
 	return nil

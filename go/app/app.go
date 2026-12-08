@@ -346,6 +346,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if err = bond.Register(registry, database.Category, cfg.Database); err != nil {
 		return nil, err
 	}
+	if native, ok := cfg.Database.(database.MigrationProvider); ok {
+		if err = database.SetMigrator(registry, native.RunMigrations); err != nil {
+			return nil, err
+		}
+	}
 	dataStore := cfg.DataStore
 	if dataStore == nil {
 		if provider, ok := cfg.Database.(database.Stores); ok {

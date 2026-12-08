@@ -22,12 +22,15 @@ type Store struct {
 }
 
 var _ database.TransactionalDataStore = (*Store)(nil)
+var _ database.PoolScopedStore = (*Store)(nil)
 
 // New creates a CRUD adapter. SQLite and PostgreSQL use different modifiers
 // for offset-only queries.
 func New(db database.Pool, offsetWithoutLimit string) *Store {
 	return &Store{db: db, offsetWithoutLimit: offsetWithoutLimit}
 }
+
+func (s *Store) TransactionPool() database.Pool { return s.db }
 
 // WithinTransaction runs resource operations in a transaction on this store.
 func (s *Store) WithinTransaction(ctx context.Context, fn func(context.Context, database.DataStore) error) error {

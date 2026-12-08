@@ -51,6 +51,9 @@ func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
 	if provider, ok := bond.Get[database.DataStore](registry, database.StoreCategory); !ok || provider != store {
 		t.Fatal("portable database store not paired")
 	}
+	if !database.HasMigrator(registry) {
+		t.Fatal("portable database migrator not wired")
+	}
 	settings, err := bond.Require[config.Mutable](registry, config.Category)
 	if err != nil {
 		t.Fatal(err)
