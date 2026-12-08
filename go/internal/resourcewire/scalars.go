@@ -24,6 +24,11 @@ func Time(value any) string {
 	switch date := value.(type) {
 	case time.Time:
 		return date.UTC().Format("2006-01-02T15:04:05.000Z")
+	case *time.Time:
+		if date == nil {
+			return ""
+		}
+		return Time(*date)
 	case string:
 		if parsed, err := time.Parse(time.RFC3339Nano, date); err == nil {
 			return parsed.UTC().Format("2006-01-02T15:04:05.000Z")

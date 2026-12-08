@@ -3,14 +3,35 @@ package deviceauthtoken
 
 import (
 	"context"
+	"encoding/json"
 	"net"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/secrettoken"
 )
 
 // Category is the device auth token service bond category.
 const Category = "device-auth-token"
+
+const (
+	DefaultPrefix    = "dvt_"
+	PlaintextBytes   = secrettoken.PlaintextBytes
+	MaskedTailLength = secrettoken.MaskedTailLength
+)
+
+// GeneratePlaintextToken creates a new token with the supplied prefix.
+func GeneratePlaintextToken(prefix string) string { return secrettoken.GeneratePlaintext(prefix) }
+
+func HashPlaintextToken(plaintext string) string { return secrettoken.HashPlaintext(plaintext) }
+
+func MaskPlaintextToken(plaintext string) string { return secrettoken.Mask(plaintext, DefaultPrefix) }
+
+func MaskPlaintextTokenWithPrefix(plaintext, prefix string) string {
+	return secrettoken.MaskWithPrefix(plaintext, prefix)
+}
+
+func ConstantTimeEqual(a, b string) bool { return secrettoken.ConstantTimeEqual(a, b) }
 
 // Token is the public metadata of a device credential.
 type Token struct {
@@ -26,6 +47,23 @@ type Token struct {
 	Version    int        `json:"version"`
 }
 
+func (value Token) MarshalJSON() ([]byte, error) {
+	type fields Token
+	var ip *string
+	if value.LastUsedIP != "" {
+		ip = &value.LastUsedIP
+	}
+	return json.Marshal(struct {
+		fields
+		CreatedAt  string  `json:"created_at"`
+		LastUsedAt *string `json:"last_used_at"`
+		LastUsedIP *string `json:"last_used_ip"`
+		ExpiresAt  *string `json:"expires_at"`
+		RevokedAt  *string `json:"revoked_at"`
+	}{fields(value), resourcewire.Time(value.CreatedAt), resourcewire.OptionalTime(value.LastUsedAt),
+		ip, resourcewire.OptionalTime(value.ExpiresAt), resourcewire.OptionalTime(value.RevokedAt)})
+}
+
 // Repository is the token storage contract for the device credential bond.
 type Repository = secrettoken.Repository
 
@@ -37,12 +75,18 @@ type Service struct{ token *secrettoken.Service }
 
 // New constructs a service from its injected storage.
 func New(repository Repository, clock func() time.Time) *Service {
-	return &Service{token: secrettoken.New(repository, "dvt_", clock)}
+	return &Service{token: secrettoken.New(repository, DefaultPrefix, clock)}
 }
 
 // Issue creates a device credential and returns plaintext exactly once.
 func (s *Service) Issue(ctx context.Context, device string, scopes []string, expires *time.Time) (Token, string, error) {
 	value, token, err := s.token.Issue(ctx, device, "", scopes, expires)
+	return public(value), token, err
+}
+
+// IssueWithPrefix creates a device credential with a trusted application-selected prefix.
+func (s *Service) IssueWithPrefix(ctx context.Context, device string, scopes []string, expires *time.Time, prefix string) (Token, string, error) {
+	value, token, err := s.token.IssueWithPrefix(ctx, device, "", scopes, expires, prefix)
 	return public(value), token, err
 }
 

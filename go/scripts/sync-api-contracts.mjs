@@ -67,6 +67,33 @@ await syncData(
   JSON.stringify({ initial: streakInitial, fixtures: streakFixtures }, null, 2) + '\n',
 )
 
+const apiKeyUtilities = await import('../../packages/api/resources/api-key/src/utilities.ts')
+const deviceTokenUtilities =
+  await import('../../packages/api/resources/device-auth-token/src/utilities.ts')
+const credentialSamples = ['', 'go-fixture', 'sk_live_go_demo', 'dvt_stage_go_case', 'sample🧪abcd']
+const credentialFixtures = [apiKeyUtilities, deviceTokenUtilities].map((tools) => ({
+  prefix: tools.DEFAULT_PREFIX,
+  bytes: tools.PLAINTEXT_BYTES,
+  tail: tools.MASKED_TAIL_LENGTH,
+  masks: credentialSamples.map((value) => ({
+    value,
+    hash: tools.hashPlaintextToken(value),
+    mask: tools.maskPlaintextToken(value),
+    explicit: tools.maskPlaintextToken(value, 'go-fixture-'),
+  })),
+  comparisons: [
+    ['', ''],
+    ['go-a', 'go-a'],
+    ['go-a', 'go-b'],
+    ['go-a', 'go-a\0'],
+    ['go-å', 'go-å'],
+  ].map(([left, right]) => ({ left, right, equal: tools.constantTimeEqual(left, right) })),
+}))
+await syncData(
+  new URL('../internal/secrettoken/testdata/contract.json', import.meta.url),
+  JSON.stringify(credentialFixtures, null, 2) + '\n',
+)
+
 const algorithms = ['hn', 'reddit-hot', 'reddit-best', 'reddit-controversial', 'recency', 'score']
 const voteFixtures = [
   { ups: 0, downs: 0, createdAt: '2026-04-30T12:00:00Z' },

@@ -9,8 +9,10 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"errors"
+	"regexp"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
@@ -52,6 +54,11 @@ func New(repo Repository, prefix string, clock func() time.Time) *Service {
 
 // Issue persists a new credential and returns its plaintext exactly once.
 func (s *Service) Issue(ctx context.Context, owner, name string, scopes []string, expires *time.Time) (Token, string, error) {
+	return s.IssueWithPrefix(ctx, owner, name, scopes, expires, s.prefix)
+}
+
+// IssueWithPrefix issues a credential using a trusted application-specified display prefix.
+func (s *Service) IssueWithPrefix(ctx context.Context, owner, name string, scopes []string, expires *time.Time, prefix string) (Token, string, error) {
 	if owner == "" || len(name) > 255 || !validScopes(scopes) {
 		return Token{}, "", errors.New("secret token: invalid owner, name or scopes")
 	}
@@ -59,7 +66,7 @@ func (s *Service) Issue(ctx context.Context, owner, name string, scopes []string
 	if expires != nil && !expires.After(now) {
 		return Token{}, "", errors.New("secret token: expiry is in the past")
 	}
-	token, plaintext := s.issue(now)
+	token, plaintext := issue(now, prefix)
 	token.OwnerID, token.Name, token.ExpiresAt = owner, name, expires
 	token.Scopes = append([]string{}, scopes...)
 	stored, err := s.repo.Insert(ctx, token)
@@ -71,20 +78,13 @@ func (s *Service) Issue(ctx context.Context, owner, name string, scopes []string
 
 // Verify returns only active credentials matching the constant-time digest check.
 func (s *Service) Verify(ctx context.Context, plaintext string) (Token, bool, error) {
-	data, ok := strings.CutPrefix(plaintext, s.prefix)
-	if !ok || len(data) != 43 {
-		return Token{}, false, nil
-	}
-	if _, err := base64.RawURLEncoding.DecodeString(data); err != nil {
-		return Token{}, false, nil
-	}
-	hash := digest(plaintext)
+	hash := HashPlaintext(plaintext)
 	token, found, err := s.repo.ByDigest(ctx, hash)
 	if err != nil || !found {
 		return Token{}, false, err
 	}
-	if token.Version != 1 || token.RevokedAt != nil || token.ExpiresAt != nil && !token.ExpiresAt.After(s.clock()) ||
-		subtle.ConstantTimeCompare([]byte(hash), []byte(token.Digest)) != 1 {
+	if !ConstantTimeEqual(hash, token.Digest) || token.Version != 1 || token.RevokedAt != nil ||
+		token.ExpiresAt != nil && !token.ExpiresAt.After(s.clock()) {
 		return Token{}, false, nil
 	}
 	return token, true, nil
@@ -97,7 +97,7 @@ func (s *Service) Revoke(ctx context.Context, owner, id string) (bool, error) {
 
 // Rotate creates a replacement and revokes its predecessor in one transaction.
 func (s *Service) Rotate(ctx context.Context, owner, id string) (Token, string, bool, error) {
-	token, plaintext := s.issue(s.clock().UTC())
+	token, plaintext := issue(s.clock().UTC(), s.prefix)
 	result, found, err := s.repo.Rotate(ctx, owner, id, token)
 	if err != nil || !found {
 		return Token{}, "", false, err
@@ -115,17 +115,60 @@ func (s *Service) RecordUse(ctx context.Context, id, ip string) error {
 	return s.repo.RecordUse(ctx, id, ip, s.clock().UTC())
 }
 
-func (s *Service) issue(now time.Time) (Token, string) {
-	random := [32]byte{}
-	rand.Read(random[:])
-	plaintext := s.prefix + base64.RawURLEncoding.EncodeToString(random[:])
-	return Token{ID: uuid.New(), Digest: digest(plaintext), Masked: s.prefix + "…" + plaintext[len(plaintext)-4:],
+func issue(now time.Time, prefix string) (Token, string) {
+	plaintext := GeneratePlaintext(prefix)
+	return Token{ID: uuid.New(), Digest: HashPlaintext(plaintext), Masked: MaskWithPrefix(plaintext, prefix),
 		CreatedAt: now, Version: 1}, plaintext
 }
 
-func digest(value string) string {
+const (
+	PlaintextBytes   = 32
+	MaskedTailLength = 4
+)
+
+var inferredPrefix = regexp.MustCompile(`^[a-z]+(?:_[a-z]+)*_`)
+
+func GeneratePlaintext(prefix string) string {
+	var random [PlaintextBytes]byte
+	rand.Read(random[:])
+	return prefix + base64.RawURLEncoding.EncodeToString(random[:])
+}
+
+func HashPlaintext(value string) string {
 	hash := sha256.Sum256([]byte(value))
 	return hex.EncodeToString(hash[:])
+}
+
+func Mask(plaintext, defaultPrefix string) string {
+	if suffixLength := base64.RawURLEncoding.EncodedLen(PlaintextBytes); len(plaintext) >= suffixLength {
+		prefix, suffix := plaintext[:len(plaintext)-suffixLength], plaintext[len(plaintext)-suffixLength:]
+		decoded, err := base64.RawURLEncoding.Strict().DecodeString(suffix)
+		if err == nil && len(decoded) == PlaintextBytes {
+			if prefix == "" || inferredPrefix.FindString(prefix) != prefix {
+				prefix = defaultPrefix
+			}
+			return MaskWithPrefix(plaintext, prefix)
+		}
+	}
+	prefix := inferredPrefix.FindString(plaintext)
+	if prefix == "" {
+		prefix = defaultPrefix
+	}
+	return MaskWithPrefix(plaintext, prefix)
+}
+
+func MaskWithPrefix(plaintext, prefix string) string {
+	characters := utf16.Encode([]rune(plaintext))
+	tail := characters[max(0, len(characters)-MaskedTailLength):]
+	return prefix + "…" + string(utf16.Decode(tail))
+}
+
+func ConstantTimeEqual(a, b string) bool {
+	length := max(len(a), len(b))
+	left, right := make([]byte, length), make([]byte, length)
+	copy(left, a)
+	copy(right, b)
+	return subtle.ConstantTimeCompare(left, right) == 1 && len(a) == len(b)
 }
 
 func validScopes(scopes []string) bool {

@@ -164,6 +164,10 @@ func httpContract(t *testing.T, pool database.Pool) {
 	if devicePlain == "" || deviceRecord["hashed_token"] != nil || !isID(deviceTokenID) {
 		t.Fatal("device token issuance leaked its digest or omitted the plaintext")
 	}
+	if ip, present := deviceRecord["last_used_ip"]; !present || ip != nil ||
+		deviceRecord["created_at"] != now.Format("2006-01-02T15:04:05.000Z") {
+		t.Fatal("device token's nullable IP or millisecond timestamp differed from TypeScript")
+	}
 	if value, valid, err := deviceService.Verify(t.Context(), devicePlain); err != nil || !valid || value.DeviceID != current[0].ID {
 		t.Fatal("device token verification failed")
 	}
@@ -217,6 +221,7 @@ func httpContract(t *testing.T, pool database.Pool) {
 	if _, ok, err := deviceService.Verify(t.Context(), deviceNewPlain); err != nil || !ok {
 		t.Fatal("replacement device credential could not be verified")
 	}
+	verifyCustomCredentials(t, keyService, deviceService, firstID, current[0].ID, now)
 
 	bookmarkPath := "/api/bookmarks"
 	unauthenticated := call("GET", bookmarkPath, "", "", 401)
@@ -398,6 +403,55 @@ func httpContract(t *testing.T, pool database.Pool) {
 	reset = readReset()
 	now = now.Add(time.Hour + time.Second)
 	call("POST", "/api/users/reset-password", "", `{"token":"`+reset+`","password":"go-expired-password"}`, 401)
+}
+
+func verifyCustomCredentials(t *testing.T, keys *apikey.Service, devices *deviceauthtoken.Service, userID, deviceID string, now time.Time) {
+	t.Helper()
+	const sharedPrefix = "go_custom_"
+	const keyName = "go-custom-prefix-api-key"
+	expires := now.Add(time.Hour)
+	key, keyPlain, err := keys.IssueWithPrefix(t.Context(), userID, keyName, []string{"go:read"}, &expires, sharedPrefix)
+	if err != nil || !strings.HasPrefix(keyPlain, sharedPrefix) || key.Masked != apikey.MaskPlaintextTokenWithPrefix(keyPlain, sharedPrefix) {
+		t.Fatal("API key did not persist the application-selected prefix")
+	}
+	device, devicePlain, err := devices.IssueWithPrefix(t.Context(), deviceID, []string{"go:device"}, &expires, sharedPrefix)
+	if err != nil || !strings.HasPrefix(devicePlain, sharedPrefix) || device.Masked != deviceauthtoken.MaskPlaintextTokenWithPrefix(devicePlain, sharedPrefix) {
+		t.Fatal("device credential did not persist the application-selected prefix")
+	}
+	if err := keys.RecordUse(t.Context(), key.ID); err != nil {
+		t.Fatal("API key usage could not be recorded")
+	}
+	if value, valid, err := keys.Verify(t.Context(), keyPlain); err != nil || !valid || value.ID != key.ID || value.LastUsedAt == nil {
+		t.Fatal("issued custom API key could not be verified or lost its usage metadata")
+	}
+	if value, valid, err := devices.Verify(t.Context(), devicePlain); err != nil || !valid || value.ID != device.ID || value.DeviceID != deviceID {
+		t.Fatal("issued custom device credential could not be verified")
+	}
+	if _, valid, err := keys.Verify(t.Context(), devicePlain); err != nil || valid {
+		t.Fatal("API key verification crossed into the device credential family")
+	}
+	if _, valid, err := devices.Verify(t.Context(), keyPlain); err != nil || valid {
+		t.Fatal("device credential verification crossed into the API key family")
+	}
+	replacement, plaintext, rotated, err := keys.Rotate(t.Context(), userID, key.ID)
+	if err != nil || !rotated || !strings.HasPrefix(plaintext, apikey.DefaultPrefix) || replacement.Name != keyName ||
+		replacement.ExpiresAt == nil || !replacement.ExpiresAt.Equal(expires) || len(replacement.Scopes) != 1 || replacement.Scopes[0] != "go:read" {
+		t.Fatal("rotation did not restore the default prefix and preserve key settings")
+	}
+	wire, err := json.Marshal(replacement)
+	var projected map[string]any
+	if err != nil || json.Unmarshal(wire, &projected) != nil || projected["expires_at"] != expires.Format("2006-01-02T15:04:05.000Z") {
+		t.Fatal("API key projection lost its typed millisecond expiration timestamp")
+	}
+	if _, valid, err := keys.Verify(t.Context(), keyPlain); err != nil || valid {
+		t.Fatal("rotated custom API key remained valid")
+	}
+	if revoked, err := devices.Revoke(t.Context(), deviceID, device.ID); err != nil || !revoked {
+		t.Fatal("custom device credential could not be revoked")
+	}
+	if _, valid, err := devices.Verify(t.Context(), devicePlain); err != nil || valid {
+		t.Fatal("revoked custom device credential remained valid")
+	}
 }
 
 func totpCode(key []byte, step int64) string {

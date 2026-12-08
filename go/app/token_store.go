@@ -74,10 +74,12 @@ func (s tokenStore) List(ctx context.Context, owner string) ([]secrettoken.Token
 		return nil, errors.New("app: invalid credential owner")
 	}
 	statement := `SELECT ` + s.fields() + ` FROM "` + s.table + `" WHERE "` + s.owner + `" = $1`
+	limit := ""
 	if !s.device {
 		statement += ` AND "revoked_at" IS NULL`
+		limit = " LIMIT 500"
 	}
-	rows, err := readRows(ctx, s.store.db, statement+` ORDER BY "created_at" DESC, "id" ASC LIMIT 500`, owner)
+	rows, err := readRows(ctx, s.store.db, statement+` ORDER BY "created_at" DESC, "id" ASC`+limit, owner)
 	if err != nil {
 		return nil, err
 	}
