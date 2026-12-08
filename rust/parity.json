@@ -3075,7 +3075,23 @@
       "dependencies": [
         "@molecule/api-crypto-prices"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "coingecko_maps_all_operations_and_separates_pro_and_public_authentication",
+          "mode": "stub-server",
+          "path": "rust/crates/crypto-prices/tests/coingecko_contract.rs"
+        },
+        {
+          "case": "coingecko_rejects_cleartext_remote_credentials_and_embedded_url_secrets",
+          "mode": "contract",
+          "path": "rust/crates/crypto-prices/tests/coingecko_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/crypto-prices/src/coingecko.rs",
+        "rust/crates/crypto-prices/src/lib.rs"
+      ]
     },
     "@molecule/api-crypto-prices-coinmarketcap": {
       "group": "bonds",
