@@ -167,14 +167,16 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
         "runtimeCommit": check["runtimeCommit"],
         "schemaVersion": 1,
     }
+    cloud_report = "independentCloudReportSha256"
     if (
-        receipt.keys()
+        receipt.keys() - {cloud_report}
         != expected.keys() | {"archiveSha256", "artifact", "cases", "cliCommit", "playwrightVersion"}
         or any(receipt[key] != value for key, value in expected.items())
         or artifact.scheme != "https"
         or artifact.netloc != "github.com"
         or not re.fullmatch(rf"{re.escape(run_path)}/artifacts/\d+", artifact.path)
         or not re.fullmatch(r"[a-f0-9]{64}", receipt.get("archiveSha256", ""))
+        or (cloud_report in receipt and not re.fullmatch(r"[a-f0-9]{64}", receipt[cloud_report]))
         or not re.fullmatch(r"[a-f0-9]{40}", cli_commit)
         or not source_path.startswith(f"/molecule-dev/mlcl/blob/{cli_commit}/")
         or not re.fullmatch(r"\d+\.\d+\.\d+", receipt.get("playwrightVersion", ""))
