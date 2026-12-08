@@ -1,5 +1,11 @@
 # @molecule/app-annotation-pin-svelte
 
+## 1.1.5
+
+### Patch Changes
+
+- Fix layout, alignment, hit-target, and click-handling regressions across interactive feature rows, headers, overlays, and autocomplete options without introducing nested interactive controls.
+
 ## 1.1.4
 
 ### Patch Changes

@@ -1,5 +1,11 @@
 # @molecule/app-collapsible-section-svelte
 
+## 2.0.4
+
+### Patch Changes
+
+- Fix layout, alignment, hit-target, and click-handling regressions across interactive feature rows, headers, overlays, and autocomplete options without introducing nested interactive controls.
+
 ## 2.0.3
 
 ### Patch Changes
