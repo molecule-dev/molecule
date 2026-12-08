@@ -101,6 +101,60 @@ async def test_live_chroma_collections_ranking_and_filters(metric, expected):
         await store.close()
 
 
+async def test_live_chroma_shares_collection_with_original_sdk(run_original_provider):
+    base = os.getenv("MOLECULE_TEST_CHROMA_URL")
+    node_fixture = os.getenv("MOLECULE_TEST_VECTOR_JS_DIR")
+    if not base or not node_fixture:
+        pytest.skip("Live Chroma and the pinned Node SDK are required")
+    prefix = f"parity_{uuid4().hex}_"
+    args = {"base": base, "prefix": prefix}
+    store = ChromaVectorStore(base_url=base, api_key="", collection_prefix=prefix)
+    original_script = """
+        const endpoint = new URL(data.base);
+        const store = provider.createProvider({host:endpoint.hostname, port:Number(endpoint.port),
+          collectionPrefix:data.prefix});
+        if (data.create) {
+          await store.createCollection({name:'docs',dimension:2,metric:'inner_product'});
+          await store.upsert({collection:'docs',records:[{id:'node',embedding:[1,0],
+            metadata:{category:'fixture',rank:10,nested:{discarded:true}},content:'Original client'}]});
+          console.log(JSON.stringify(await store.listCollections()));
+        } else {
+          const query = await store.query({collection:'docs',embedding:[0,1],topK:1,
+            filter:[{field:'rank',operator:'gte',value:20}]});
+          const found = await store.fetch({collection:'docs',ids:['python','missing']});
+          await store.delete({collection:'docs',ids:['node']});
+          console.log(JSON.stringify({query,found}));
+        }
+        """
+    try:
+        assert await run_original_provider(
+            "bonds/ai-vector-store/chroma", original_script, {**args, "create": True},
+            fixtures=(node_fixture,),
+        ) == ["docs"]
+        original_record = {
+            "id": "node", "embedding": [1, 0],
+            "metadata": {"category": "fixture", "rank": 10}, "content": "Original client",
+        }
+        assert await store.fetch({"collection": "docs", "ids": ["node"]}) == [original_record]
+        native_record = {
+            "id": "python", "embedding": [0, 1],
+            "metadata": {"rank": 20}, "content": "Python client",
+        }
+        await store.upsert({"collection": "docs", "records": [native_record]})
+        reply = await run_original_provider(
+            "bonds/ai-vector-store/chroma", original_script, {**args, "create": False},
+            fixtures=(node_fixture,),
+        )
+        assert reply == {"query": [{"record": native_record, "score": 0}], "found": [native_record]}
+        assert await store.fetch({"collection": "docs", "ids": ["node"]}) == []
+    finally:
+        try:
+            if "docs" in await store.list_collections():
+                await store.delete_collection("docs")
+        finally:
+            await store.close()
+
+
 @pytest.fixture
 def vector_receiver():
     calls = []
@@ -200,6 +254,52 @@ def vector_receiver():
         finally:
             server.shutdown()
             thread.join(timeout=5)
+
+
+async def test_pinecone_agrees_with_original_sdk_on_authenticated_transport(
+    vector_receiver, run_original_provider,
+):
+    node_fixture = os.getenv("MOLECULE_TEST_VECTOR_JS_DIR")
+    if not node_fixture:
+        pytest.skip("The pinned Pinecone SDK fixture is required")
+    url, key, calls = vector_receiver
+    store = PineconeVectorStore(base_url=url, api_key=key, index_prefix="fixture-", readiness_interval=0)
+    python_row = {"id": "row-1", "embedding": [0, 1], "metadata": {"kind": "note"}}
+    node_row = {"id": "a+1", "embedding": [1, 0], "content": "Original", "metadata": {"kind": "article"}}
+    try:
+        await store.create_collection({"name": "docs", "dimension": 2, "metric": "euclidean"})
+        await store.upsert({"collection": "docs", "records": [python_row]})
+        start = len(calls)
+        original = await run_original_provider("bonds/ai-vector-store/pinecone", """
+            const nativeFetch = globalThis.fetch.bind(globalThis);
+            const fixture = new URL(data.url);
+            globalThis.fetch = (input, init) => {
+              const url = new URL(typeof input === 'string' || input instanceof URL ? input : input.url);
+              if (url.origin === 'https://api.pinecone.io') {
+                if (url.pathname.startsWith('//')) throw new Error('Invalid fixture request path');
+                return nativeFetch(new URL(url.pathname + url.search, fixture), init);
+              }
+              if (url.origin === fixture.origin) return nativeFetch(input, init);
+              throw new Error('Unexpected Pinecone network destination');
+            };
+            const store = provider.createProvider({apiKey:data.key, indexPrefix:'fixture-'});
+            await store.upsert({collection:'docs',records:[data.row]});
+            const query = await store.query({collection:'docs',embedding:[1,0],topK:2,minScore:0.7,
+              filter:[{field:'kind',operator:'eq',value:'article'}]});
+            const fetched = await store.fetch({collection:'docs',ids:['a+1','row-1']});
+            const names = await store.listCollections();
+            await store.delete({collection:'docs',ids:['row-1']});
+            console.log(JSON.stringify({query,names,fetched:fetched.sort((a,b)=>a.id.localeCompare(b.id))}));
+            """, {"url": url, "key": key, "row": node_row}, fixtures=(node_fixture,))
+        assert original == {
+            "query": [{"record": node_row, "score": 0.8}],
+            "names": ["abc", "docs"], "fetched": [node_row, python_row],
+        }
+        node_requests = calls[start:]
+        assert node_requests and all(call[-1] for call in node_requests)
+        assert await store.fetch({"collection": "docs", "ids": ["a+1", "row-1"]}) == [node_row]
+    finally:
+        await store.close()
 
 
 async def test_pinecone_control_data_batching_and_private_endpoints(

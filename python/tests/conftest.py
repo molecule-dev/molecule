@@ -87,22 +87,22 @@ async def resource_database(request):
 
 
 @pytest.fixture
-def run_original_database():
-    async def run(provider, program, payload, *, fixtures=()):
+def run_original_provider():
+    async def run(package_path, program, payload, *, fixtures=()):
         node = shutil.which("node")
-        loader = Path(__file__).with_name("node_database_provider.ts").resolve().as_uri()
+        loader = Path(__file__).with_name("node_api_provider.ts").resolve().as_uri()
         if not node:
-            pytest.skip("Node is required to run the original database provider")
+            pytest.skip("Node is required to run the original Molecule provider")
         script = """
         import {readFileSync} from 'node:fs';
         const [loader, name, ...fixtures] = process.argv.slice(1);
-        const {loadDatabaseProvider} = await import(loader);
-        const provider = await loadDatabaseProvider(name, fixtures);
+        const {loadApiProvider} = await import(loader);
+        const provider = await loadApiProvider(name, fixtures);
         const data = JSON.parse(readFileSync(0,'utf8'));
         """
         parents = [str(Path(path).resolve() / "package.json") for path in fixtures if path]
         child = await asyncio.create_subprocess_exec(
-            node, "--input-type=module", "-e", script + program, loader, provider, *parents,
+            node, "--input-type=module", "-e", script + program, loader, package_path, *parents,
             stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env={"PATH": os.environ.get("PATH", os.defpath)},
@@ -113,9 +113,18 @@ def run_original_database():
             if child.returncode is None:
                 child.kill()
                 await child.wait()
-            pytest.fail(f"The isolated Node {provider} test timed out", pytrace=False)
+            pytest.fail(f"The isolated Node {package_path} test timed out", pytrace=False)
         if child.returncode != 0 or not lines:
-            pytest.fail(f"The original Node {provider} contract probe failed", pytrace=False)
+            pytest.fail(f"The original Node {package_path} contract probe failed", pytrace=False)
         return json.loads(lines.splitlines()[-1])
+
+    return run
+
+
+@pytest.fixture
+def run_original_database(run_original_provider):
+    async def run(provider, program, payload, *, fixtures=()):
+        package_path = "utilities/database-remote" if provider == "remote" else f"bonds/database/{provider}"
+        return await run_original_provider(package_path, program, payload, fixtures=fixtures)
 
     return run

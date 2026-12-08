@@ -249,7 +249,7 @@ async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
     oracle = launcher.parents[1] / "package.json"
     assert oracle.is_file()
     node_dependencies = os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR")
-    loader = Path(__file__).with_name("node_database_provider.ts").resolve().as_uri()
+    loader = Path(__file__).with_name("node_api_provider.ts").resolve().as_uri()
     script = """
       import { createRequire } from 'node:module';
       import { createInterface } from 'node:readline';
@@ -261,7 +261,7 @@ async def test_live_workers_d1_binding_rolls_back_the_entire_batch(tmp_path):
       const runtime = new Miniflare(convertV4MiniflareOptions?.(options) ?? options);
       try {
         const database = await runtime.getD1Database('DB');
-        const original = fixtures.length ? await (await import(loader)).loadDatabaseProvider('d1', fixtures) : undefined;
+        const original = fixtures.length ? await (await import(loader)).loadApiProvider('bonds/database/d1', fixtures) : undefined;
         const originalPool = original?.createPool({database});
         const originalStore = original?.createProvider({database});
         for await (const line of createInterface({input: process.stdin, crlfDelay: Infinity})) {

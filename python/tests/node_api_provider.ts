@@ -3,17 +3,20 @@ import { registerHooks } from 'node:module'
 import { pathToFileURL, URL } from 'node:url'
 
 /** Import the original provider with its pinned dependencies in an isolated npm fixture. */
-export async function loadDatabaseProvider(
-  provider: string,
+export async function loadApiProvider(
+  packagePath: string,
   fixturePaths: readonly string[],
 ): Promise<Record<string, unknown>> {
-  const databaseRoot = new URL('../../packages/api/bonds/database/', import.meta.url)
+  const apiRoot = new URL('../../packages/api/', import.meta.url)
   const parents = fixturePaths.map((file) => pathToFileURL(file).href)
   registerHooks({
     resolve(name, context, next) {
       if (name.startsWith('@molecule/api-database-duckdb/') && name.endsWith('.js')) {
         const file = name.split('/').at(-1).replace(/\.js$/, '.ts')
-        return { shortCircuit: true, url: new URL(`duckdb/src/${file}`, databaseRoot).href }
+        return {
+          shortCircuit: true,
+          url: new URL(`bonds/database/duckdb/src/${file}`, apiRoot).href,
+        }
       }
       if (name.startsWith('.') && name.endsWith('.js') && context.parentURL?.startsWith('file:')) {
         const location = new URL(name.replace(/\.js$/, '.ts'), context.parentURL)
@@ -37,6 +40,5 @@ export async function loadDatabaseProvider(
       return next(name, context)
     },
   })
-  const packagePath = provider === 'remote' ? '../../utilities/database-remote' : provider
-  return import(new URL(`${packagePath}/src/index.ts`, databaseRoot).href)
+  return import(new URL(`${packagePath}/src/index.ts`, apiRoot).href)
 }

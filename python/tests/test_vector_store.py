@@ -237,6 +237,53 @@ async def test_pgvector_persists_across_instances_and_collection_conflicts(
         await second.close()
 
 
+async def test_pgvector_shares_live_tables_with_original_provider(postgres_vectors, run_original_provider):
+    node_fixture = os.getenv("MOLECULE_TEST_VECTOR_JS_DIR")
+    if not node_fixture:
+        pytest.skip("The pinned Node pgvector fixture is required")
+    dsn, schema = postgres_vectors
+    settings = {"connectionString": dsn, "schema": schema}
+    java_script = """
+        const store = provider.createProvider(data.settings);
+        try {
+          if (data.create) {
+            await store.createCollection({name:'docs',dimension:2,metric:'euclidean'});
+            await store.upsert({collection:'docs',records:[{id:'node',embedding:[1,0],
+              metadata:{rank:10,tags:{note:'original'}},content:'Node'}]});
+            console.log(JSON.stringify(await store.listCollections()));
+          } else {
+            const filters = [{field:'rank',operator:'gte',value:20},{field:'kind',operator:'in',value:['article','note']}];
+            const result = await store.query({collection:'docs',embedding:[0,1],filter:filters});
+            const records = await store.fetch({collection:'docs',ids:['node','python','absent']});
+            await store.delete({collection:'docs',ids:['node']});
+            console.log(JSON.stringify({result, records:records.sort((a,b)=>a.id.localeCompare(b.id))}));
+          }
+        } finally { await store.destroy(); }
+        """
+    native = PgvectorStore(connection_string=dsn, schema=schema)
+    try:
+        assert await run_original_provider(
+            "bonds/ai-vector-store/pgvector", java_script, {"settings": settings, "create": True},
+            fixtures=(node_fixture,),
+        ) == ["docs"]
+        original_row = {"id": "node", "embedding": [1, 0],
+                        "metadata": {"rank": 10, "tags": {"note": "original"}}, "content": "Node"}
+        assert await native.fetch({"collection": "docs", "ids": ["node"]}) == [original_row]
+        row = {"id": "python", "embedding": [0, 1],
+               "metadata": {"rank": 20, "kind": "article"}, "content": "Python"}
+        await native.upsert({"collection": "docs", "records": [row]})
+        result = await run_original_provider(
+            "bonds/ai-vector-store/pgvector", java_script, {"settings": settings, "create": False},
+            fixtures=(node_fixture,),
+        )
+        assert result == {"result": [{"record": row, "score": 1}], "records": [original_row, row]}
+        assert await native.fetch({"collection": "docs", "ids": ["node"]}) == []
+        await native.delete_collection("docs")
+        assert await native.list_collections() == []
+    finally:
+        await native.close()
+
+
 async def test_memory_store_matches_original_typescript():
     root = Path(__file__).resolve().parents[2]
     source = root / "packages/api/bonds/ai-vector-store/memory/src/provider.ts"
