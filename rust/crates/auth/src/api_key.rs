@@ -161,12 +161,12 @@ impl ApiKeys {
         Ok((key.revoked_at.is_none() && !expired).then_some(key))
     }
 
-    /// Record a successful use without updating the key's validity.
+    /// Record a successful authentication even if the key was revoked before this write.
     pub async fn record_use(&self, key: Uuid) -> Result<(), DatabaseError> {
         let key = key.to_string();
         self.0
             .query(
-                "UPDATE api_keys SET last_used_at = $2 WHERE id = $1 AND revoked_at IS NULL",
+                "UPDATE api_keys SET last_used_at = $2 WHERE id = $1",
                 &[Parameter::Text(&key), Parameter::Text(&timestamp())],
             )
             .await?;
