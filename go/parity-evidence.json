@@ -5257,9 +5257,11 @@
     ]
   },
   "@molecule/api-http-relay": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/http/relay/relay.go"
+      "go/bonds/http/relay/relay.go",
+      "go/bonds/http/relay/browser_js.go",
+      "go/bonds/http/relay/secrets.go"
     ],
     "checks": [
       {
@@ -5276,6 +5278,16 @@
         "mode": "stub-server",
         "path": "go/bonds/http/relay/relay_test.go",
         "case": "TestRelayRefusalProtocolAndCredentialBoundaries"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/http-relay"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/relay/relay_test.go",
+        "case": "TestRelayRedirectPolicyAndScopedBootstrap"
       }
     ]
   },
@@ -5312,28 +5324,71 @@
     ]
   },
   "@molecule/api-http-axios": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/http/nethttp/client.go"
+      "go/bonds/http/nethttp/client.go",
+      "go/bonds/http/axios/browser_js.go",
+      "go/bonds/http/axios/axios.go",
+      "go/core/httpclient/native.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/http/nethttp/client_test.go",
         "case": "TestHTTPContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/http-axios"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/axios/axios_test.go",
+        "case": "TestAxiosOrderedInterceptorsAndChildDefaults"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/axios/axios_test.go",
+        "case": "TestAxiosCustomTransportErrorAndConcurrentRegistration"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/http/nethttp/client_test.go",
+        "case": "TestHTTPCompatibilityProvidersOnMailpit/axios",
+        "receipt": "go/evidence/local-live-http-bonds-55a2c1caf9.json"
       }
     ]
   },
   "@molecule/api-http-fetch": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/http/nethttp/client.go"
+      "go/bonds/http/nethttp/client.go",
+      "go/bonds/http/fetch/browser_js.go",
+      "go/bonds/http/fetch/fetch.go",
+      "go/core/httpclient/native.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/http/nethttp/client_test.go",
         "case": "TestHTTPContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/http-fetch"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/http/fetch/fetch_test.go",
+        "case": "TestFetchWireModesAndRequestScope"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/http/nethttp/client_test.go",
+        "case": "TestHTTPCompatibilityProvidersOnMailpit/fetch",
+        "receipt": "go/evidence/local-live-http-bonds-55a2c1caf9.json"
       }
     ]
   },
