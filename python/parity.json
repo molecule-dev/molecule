@@ -3477,7 +3477,7 @@
       "evidence": [
         {
           "path": "python/tests/test_database_pglite.py",
-          "case": "the upstream PGlite engine over a private Unix socket, persistent directory ownership, bound JSON and UUID rows, transactional savepoints, and standard ASGI signup and login",
+          "case": "The real PGlite engine over a private Unix socket, persisted data directories, first-use startup, bounded leases and statistics, SQL scripts, bigint wire options, abandoned transaction and savepoint rollback, and unchanged signup and login routes",
           "mode": "local-live"
         }
       ],

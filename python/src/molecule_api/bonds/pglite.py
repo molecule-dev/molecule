@@ -8,25 +8,38 @@ import shutil
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager, suppress
 from importlib.resources import as_file, files
+from math import isfinite
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from typing import BinaryIO
 from uuid import UUID
 
 import psycopg
+from psycopg.adapt import Loader
+from psycopg.pq import TransactionStatus
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 
 from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
-from molecule_api.database import Field, QueryResult, Row, Values
+from molecule_api.database import Field, PoolStatistics, QueryResult, Row, Values
 
 _SOCKET_PORT = 5432
 _START_TIMEOUT = 25
 
 
+class _BigIntTextLoader(Loader):
+    def load(self, data: bytes) -> str:
+        return bytes(data).decode("ascii")
+
+
 class _PGliteConnection(DriverConnection):
     def __init__(self, driver: psycopg.AsyncConnection) -> None:
         self._driver = driver
+
+    def in_transaction(self) -> bool:
+        return self._driver.info.transaction_status in (
+            TransactionStatus.INTRANS, TransactionStatus.INERROR
+        )
 
     async def query(self, text: str, values: Values = ()) -> QueryResult:
         parameters = tuple(
@@ -71,9 +84,15 @@ class PGlitePool(SqlPool):
         data_dir: str | None = None,
         *,
         node_packages: str | None = None,
+        acquire_timeout: float = 10,
+        int8_as_string: bool = False,
         on_failure: FailureSink | None = None,
     ) -> None:
         super().__init__(on_failure)
+        if not isfinite(acquire_timeout) or acquire_timeout <= 0:
+            raise ValueError("The PGlite connection timeout must be positive and finite")
+        self._acquire_timeout = acquire_timeout
+        self._int8_as_string = int8_as_string
         self._data_dir = data_dir
         self._packages = node_packages
         self._lifecycle = asyncio.Lock()
@@ -82,6 +101,8 @@ class PGlitePool(SqlPool):
         self._directory_lock: BinaryIO | None = None
         self._connection: psycopg.AsyncConnection | None = None
         self._lease = asyncio.Lock()
+        self._waiting = 0
+        self._ended = False
 
     def _storage(self) -> str:
         storage = (
@@ -108,65 +129,79 @@ class PGlitePool(SqlPool):
 
     async def open(self) -> None:
         async with self._lifecycle:
-            if self._server is not None and self._server.returncode is None:
-                return
-            if self._server is not None:
-                try:
-                    await self._close_connection()
-                finally:
-                    await self._stop()
-            node = shutil.which("node")
-            if node is None:
-                raise RuntimeError(
-                    "PGlite requires Node.js and the PGlite socket package"
-                )
-            packages = self.node_packages
+            await self._open_server()
+            self._ended = False
+
+    async def _open_server(self) -> None:
+        if (
+            self._server is not None
+            and self._server.returncode is None
+            and self._connection is not None
+            and not self._connection.closed
+        ):
+            return
+        if self._server is not None:
             try:
-                storage = self._storage()
-                self._socket_dir = TemporaryDirectory(prefix="mol-pg-")
-                socket_dir = self._socket_dir.name
-                socket_path = str(Path(socket_dir) / f".s.PGSQL.{_SOCKET_PORT}")
-                server_script = files("molecule_api.bonds").joinpath(
-                    "pglite_server.mjs"
-                )
-                with as_file(server_script) as program:
-                    self._server = await asyncio.create_subprocess_exec(
-                        node,
-                        str(program),
-                        socket_path,
-                        storage,
-                        packages,
-                        stdin=asyncio.subprocess.PIPE,
-                        stdout=asyncio.subprocess.PIPE,
-                        stderr=asyncio.subprocess.DEVNULL,
-                        env={"PATH": os.environ.get("PATH", os.defpath), "TZ": "UTC"},
-                        limit=1024 * 1024,
-                    )
-                    if (
-                        self._server.stdout is None
-                        or await asyncio.wait_for(
-                            self._server.stdout.readline(), _START_TIMEOUT
-                        )
-                        != b"ready\n"
-                    ):
-                        raise RuntimeError(
-                            "PGlite could not start. Verify the installed PGlite and socket packages."
-                        )
-                self._connection = await asyncio.wait_for(
-                    psycopg.AsyncConnection.connect(
-                        host=socket_dir,
-                        port=_SOCKET_PORT,
-                        user="postgres",
-                        dbname="postgres",
-                        sslmode="disable",
-                        autocommit=True,
-                        prepare_threshold=None,
-                    ),
-                    _START_TIMEOUT,
-                )
-            except BaseException:
+                await self._close_connection()
+            finally:
                 await self._stop()
-                raise
+        node = shutil.which("node")
+        if node is None:
+            raise RuntimeError(
+                "PGlite requires Node.js and the PGlite socket package"
+            )
+        packages = self.node_packages
+        try:
+            storage = self._storage()
+            self._socket_dir = TemporaryDirectory(prefix="mol-pg-")
+            socket_dir = self._socket_dir.name
+            socket_path = str(Path(socket_dir) / f".s.PGSQL.{_SOCKET_PORT}")
+            server_script = files("molecule_api.bonds").joinpath(
+                "pglite_server.mjs"
+            )
+            with as_file(server_script) as program:
+                self._server = await asyncio.create_subprocess_exec(
+                    node,
+                    str(program),
+                    socket_path,
+                    storage,
+                    packages,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.DEVNULL,
+                    env={"PATH": os.environ.get("PATH", os.defpath), "TZ": "UTC"},
+                    limit=1024 * 1024,
+                )
+                if (
+                    self._server.stdout is None
+                    or await asyncio.wait_for(
+                        self._server.stdout.readline(), _START_TIMEOUT
+                    )
+                    != b"ready\n"
+                ):
+                    raise RuntimeError(
+                        "PGlite could not start. Verify the installed PGlite and socket packages."
+                    )
+            self._connection = await asyncio.wait_for(
+                psycopg.AsyncConnection.connect(
+                    host=socket_dir,
+                    port=_SOCKET_PORT,
+                    user="postgres",
+                    dbname="postgres",
+                    sslmode="disable",
+                    autocommit=True,
+                    prepare_threshold=None,
+                ),
+                _START_TIMEOUT,
+            )
+            if self._int8_as_string:
+                self._connection.adapters.register_loader("int8", _BigIntTextLoader)
+        except BaseException:
+            try:
+                await self._close_connection()
+            finally:
+                await self._stop()
+            raise
 
     async def _stop(self) -> None:
         server, self._server = self._server, None
@@ -194,13 +229,55 @@ class PGlitePool(SqlPool):
             raise RuntimeError(
                 "Use the active PGlite transaction instead of leasing another connection"
             )
-        await asyncio.wait_for(self._lease.acquire(), timeout=10)
+        if self._connection is None:
+            async with self._lifecycle:
+                if self._ended:
+                    raise RuntimeError("The PGlite connection is closed")
+                await self._open_server()
+        self._waiting += 1
         try:
-            if self._connection is None or self._connection.closed:
+            async with asyncio.timeout(self._acquire_timeout):
+                await self._lease.acquire()
+        except TimeoutError:
+            raise TimeoutError("Timed out waiting for the PGlite connection") from None
+        finally:
+            self._waiting -= 1
+        try:
+            driver = self._connection
+            if self._ended or driver is None or driver.closed:
                 raise RuntimeError("The PGlite connection is closed")
-            yield _PGliteConnection(self._connection)
+            connection = _PGliteConnection(driver)
+            if connection.in_transaction():
+                await self._reset_connection(driver)
+            try:
+                yield connection
+            finally:
+                if not driver.closed and connection.in_transaction():
+                    await self._reset_connection(driver)
         finally:
             self._lease.release()
+
+    async def _reset_connection(self, driver: psycopg.AsyncConnection) -> None:
+        try:
+            await driver.execute("ROLLBACK")
+        except Exception as error:
+            self._record_failure("rollback", error)
+            raise
+
+    async def exec(self, sql: str) -> None:
+        """Execute one or more trusted SQL statements without binding values."""
+        async with self.connect() as lease:
+            await lease.driver.migrate((sql,))
+            if lease.driver.in_transaction():
+                raise RuntimeError("Use pool.connect() or pool.transaction() for a PGlite transaction")
+
+    def stats(self) -> PoolStatistics:
+        total = int(self._connection is not None and not self._connection.closed)
+        return {
+            "total": total,
+            "idle": total if not self._lease.locked() else 0,
+            "waiting": self._waiting,
+        }
 
     async def _close_connection(self) -> None:
         async with self._lease:
@@ -278,7 +355,10 @@ class PGlitePool(SqlPool):
                 self._lease.release()
 
     async def close(self) -> None:
+        if self._transaction.get() is not None:
+            raise RuntimeError("End the active transaction before closing the PGlite pool")
         async with self._lifecycle:
+            self._ended = True
             try:
                 await self._close_connection()
             finally:
