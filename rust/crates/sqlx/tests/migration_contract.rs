@@ -2,7 +2,7 @@ use std::{fs, path::PathBuf};
 
 use molecule_api::database::{
     Cell, Database, Parameter,
-    migration::{MigrationError, MigrationPlan, Migrator},
+    migration::{MigrationError, MigrationOptions, MigrationPlan, Migrator},
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use uuid::Uuid;
@@ -191,4 +191,127 @@ async fn postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script
     ledger_and_restarts(&fixture, &first, &second).await;
     first.close().await;
     second.close().await;
+}
+
+async fn adopts_legacy_owner_without_replaying_sql(db: &(impl Database + Migrator)) {
+    let original = Fixture::new();
+    let alternate = Fixture::new();
+    let file = format!("{}.sql", original.namespace);
+    let table = format!("\"{}\"", original.namespace);
+    let timestamp = "2024-01-01T01:02:03.000Z";
+    db.query(
+        &format!("CREATE TABLE {table} (id INTEGER PRIMARY KEY)"),
+        &[],
+    )
+    .await
+    .unwrap();
+    db.query(&format!("INSERT INTO {table} VALUES (1)"), &[])
+        .await
+        .unwrap();
+    db.query(
+        &format!(r#"INSERT INTO "_molecule_migrations" ("file", "applied_at") VALUES ($1, '{timestamp}')"#),
+        &[Parameter::Text(&file)],
+    )
+    .await
+    .unwrap();
+    let read_timestamp = r#"SELECT CAST("applied_at" AS TEXT) AS "stamp"
+                            FROM "_molecule_migrations" WHERE "file" = $1"#;
+    let before = db
+        .query(read_timestamp, &[Parameter::Text(&file)])
+        .await
+        .unwrap()
+        .rows;
+    original.write(&file, &format!("INSERT INTO {table} VALUES (1)"));
+    alternate.write(&file, &format!("INSERT INTO {table} VALUES (2)"));
+
+    let bare = MigrationPlan::load(&original.directory, None).unwrap();
+    assert_eq!(db.migrate(&bare).await.unwrap().skipped, [file.as_str()]);
+    let qualified = MigrationPlan::load(&original.directory, Some(&original.namespace)).unwrap();
+    let plan_with_owners = |legacy_directories| {
+        MigrationPlan::load_with_options(
+            &original.directory,
+            MigrationOptions {
+                namespace: Some(original.namespace.clone()),
+                legacy_directories: Some(legacy_directories),
+            },
+        )
+        .unwrap()
+    };
+    for plan in [
+        qualified,
+        plan_with_owners(vec![alternate.directory.clone()]),
+    ] {
+        assert!(matches!(
+            db.migrate(&plan).await,
+            Err(MigrationError::AmbiguousLegacy { file: name }) if name == file
+        ));
+    }
+    let found = db
+        .query(read_timestamp, &[Parameter::Text(&file)])
+        .await
+        .unwrap();
+    assert_eq!(found.rows, before);
+
+    let qualified = format!("{}/{file}", original.namespace);
+    let upgrade = db.migrate(&plan_with_owners(vec![])).await.unwrap();
+    assert!(upgrade.applied.is_empty());
+    assert_eq!(upgrade.skipped, [qualified.as_str()]);
+    let found = db
+        .query(read_timestamp, &[Parameter::Text(&qualified)])
+        .await
+        .unwrap();
+    assert_eq!(found.rows, before);
+
+    let alternate_key = format!("{}/{file}", alternate.namespace);
+    assert_eq!(
+        db.migrate(&alternate.load()).await.unwrap().applied,
+        [alternate_key.as_str()]
+    );
+    let values = db
+        .query(&format!("SELECT id FROM {table} ORDER BY id"), &[])
+        .await
+        .unwrap();
+    assert_eq!(values.rows.len(), 2);
+    assert_eq!(values.rows[1]["id"], Cell::Integer(2));
+    db.query(&format!("DROP TABLE {table}"), &[]).await.unwrap();
+    db.query(
+        r#"DELETE FROM "_molecule_migrations" WHERE "file" IN ($1, $2)"#,
+        &[Parameter::Text(&qualified), Parameter::Text(&alternate_key)],
+    )
+    .await
+    .unwrap();
+}
+
+#[tokio::test]
+async fn sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evidence() {
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    db.query(
+        r#"CREATE TABLE "_molecule_migrations" ("file" TEXT PRIMARY KEY, "applied_at" TEXT NOT NULL)"#,
+        &[],
+    )
+    .await
+    .unwrap();
+    adopts_legacy_owner_without_replaying_sql(&db).await;
+    db.close().await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("configure the test database");
+    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("invalid test database URL"));
+    assert!(parsed.path().starts_with("/rust-"));
+    let db = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    db.query(
+        r#"CREATE TABLE IF NOT EXISTS "_molecule_migrations" ("file" TEXT PRIMARY KEY, "applied_at" TIMESTAMPTZ NOT NULL)"#,
+        &[],
+    )
+    .await
+    .unwrap();
+    adopts_legacy_owner_without_replaying_sql(&db).await;
+    db.close().await;
 }

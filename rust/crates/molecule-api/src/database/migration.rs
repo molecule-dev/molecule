@@ -1,6 +1,13 @@
 //! Typed database migration plans and execution results.
 
-use std::{fmt, fs, future::Future, io, path::Path, pin::Pin};
+use std::{
+    collections::BTreeSet,
+    fmt, fs,
+    future::Future,
+    io,
+    path::{Path, PathBuf},
+    pin::Pin,
+};
 
 use super::DatabaseError;
 use crate::bond::Category;
@@ -13,15 +20,37 @@ pub struct Migration {
     pub sql: String,
 }
 
+#[derive(Debug, Default)]
+pub struct MigrationOptions {
+    pub namespace: Option<String>,
+    /// All other directories that could own an old bare ledger entry.
+    /// An empty list confirms that this is the only migration directory.
+    pub legacy_directories: Option<Vec<PathBuf>>,
+}
+
 /// An ordered snapshot of SQL files and their ledger namespace.
 pub struct MigrationPlan {
     namespace: Option<String>,
     entries: Vec<Migration>,
+    legacy_conflicts: Option<BTreeSet<String>>,
 }
 
 impl MigrationPlan {
     pub fn load(directory: &Path, namespace: Option<&str>) -> Result<Self, MigrationError> {
-        if namespace.is_some_and(|namespace| {
+        Self::load_with_options(
+            directory,
+            MigrationOptions {
+                namespace: namespace.map(str::to_owned),
+                ..MigrationOptions::default()
+            },
+        )
+    }
+
+    pub fn load_with_options(
+        directory: &Path,
+        options: MigrationOptions,
+    ) -> Result<Self, MigrationError> {
+        if options.namespace.as_deref().is_some_and(|namespace| {
             namespace.is_empty()
                 || namespace == "."
                 || namespace == ".."
@@ -49,6 +78,24 @@ impl MigrationPlan {
             }
         }
         files.sort_by(|left, right| left.0.cmp(&right.0));
+        let legacy_conflicts = options
+            .legacy_directories
+            .map(|directories| {
+                let mut conflicts = BTreeSet::new();
+                for directory in directories {
+                    for (file, _) in &files {
+                        if directory
+                            .join(file)
+                            .try_exists()
+                            .map_err(MigrationError::Directory)?
+                        {
+                            conflicts.insert(file.clone());
+                        }
+                    }
+                }
+                Ok::<_, MigrationError>(conflicts)
+            })
+            .transpose()?;
         let entries = files
             .into_iter()
             .map(|(file, path)| {
@@ -60,8 +107,9 @@ impl MigrationPlan {
             })
             .collect::<Result<_, MigrationError>>()?;
         Ok(Self {
-            namespace: namespace.map(str::to_owned),
+            namespace: options.namespace,
             entries,
+            legacy_conflicts,
         })
     }
 
@@ -72,6 +120,17 @@ impl MigrationPlan {
     pub fn entries(&self) -> &[Migration] {
         &self.entries
     }
+
+    /// Returns whether a bare migration row can be attributed to this directory.
+    pub fn adopt_legacy(&self, file: &str) -> Result<bool, MigrationError> {
+        match &self.legacy_conflicts {
+            None if self.namespace.is_none() => Ok(false),
+            Some(conflicts) if !conflicts.contains(file) => Ok(true),
+            _ => Err(MigrationError::AmbiguousLegacy {
+                file: file.to_owned(),
+            }),
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -80,6 +139,7 @@ pub enum MigrationError {
     InvalidNamespace,
     InvalidFileName,
     ReadFile { file: String, source: io::Error },
+    AmbiguousLegacy { file: String },
     InvalidTransaction { file: String },
     Database(DatabaseError),
     WriteFile { file: String, source: DatabaseError },
@@ -92,6 +152,10 @@ impl fmt::Display for MigrationError {
             Self::InvalidNamespace => formatter.write_str("Invalid migration namespace"),
             Self::InvalidFileName => formatter.write_str("Migration file names must be UTF-8"),
             Self::ReadFile { file, .. } => write!(formatter, "Could not read migration {file}"),
+            Self::AmbiguousLegacy { file } => write!(
+                formatter,
+                "Ambiguous legacy migration {file}. Confirm its source directory before retrying."
+            ),
             Self::InvalidTransaction { file } => write!(
                 formatter,
                 "Invalid transaction boundary in migration {file}"

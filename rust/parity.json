@@ -4086,6 +4086,16 @@
           "case": "sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evidence",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [
@@ -4347,6 +4357,11 @@
           "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
           "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-verified-middleware-live.json"
+        },
+        {
+          "case": "postgres_migrations_adopt_legacy_ledger_with_explicit_directory_evidence",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [
@@ -4461,6 +4476,11 @@
           "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
           "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
           "receipt": "rust/evidence/playwright-verified-middleware-live.json"
+        },
+        {
+          "case": "sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evidence",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [

@@ -55,7 +55,8 @@ crate::migrations::implement_migrator!(
     Sqlite,
     "BEGIN IMMEDIATE",
     crate::migrations::SQLITE_LEDGER,
-    Sqlite
+    Sqlite,
+    "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')"
 );
 
 async fn query_on<'a>(

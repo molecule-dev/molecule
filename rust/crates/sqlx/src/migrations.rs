@@ -7,13 +7,16 @@ pub(crate) const POSTGRES_LEDGER: &str = r#"
     SELECT pg_advisory_xact_lock(hashtextextended('_molecule_migrations', 0));
     CREATE TABLE IF NOT EXISTS "_molecule_migrations" (
         "file" TEXT PRIMARY KEY NOT NULL,
-        "applied_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
-    )
+        "applied_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+        "namespace" TEXT
+    );
+    ALTER TABLE "_molecule_migrations" ADD COLUMN IF NOT EXISTS "namespace" TEXT
 "#;
 pub(crate) const SQLITE_LEDGER: &str = r#"
     CREATE TABLE IF NOT EXISTS "_molecule_migrations" (
         "file" TEXT PRIMARY KEY NOT NULL,
-        "applied_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+        "applied_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now')),
+        "namespace" TEXT
     )
 "#;
 
@@ -33,7 +36,7 @@ impl Dialect {
 }
 
 macro_rules! implement_migrator {
-    ($provider:ident, $begin:literal, $setup:path, $dialect:ident) => {
+    ($provider:ident, $begin:literal, $setup:path, $dialect:ident, $clock:literal) => {
         impl molecule_api::database::migration::Migrator for $provider {
             fn migrate<'a>(
                 &'a self,
@@ -42,6 +45,13 @@ macro_rules! implement_migrator {
                 use crate::migrations::{Dialect, transaction_body};
                 use molecule_api::database::migration::{MigrationError, MigrationSummary};
                 Box::pin(async move {
+                    const RECORDED_NAMESPACE: &str =
+                        r#"SELECT "namespace" FROM "_molecule_migrations" WHERE "file" = $1"#;
+                    const RECORD: &str = concat!(
+                        r#"INSERT INTO "_molecule_migrations" ("file", "namespace", "applied_at") VALUES ($1, $2, "#,
+                        $clock,
+                        ")"
+                    );
                     let mut summary = MigrationSummary::default();
                     for migration in plan.entries() {
                         let key = plan.namespace().map_or_else(
@@ -56,14 +66,52 @@ macro_rules! implement_migrator {
                         sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql($setup))
                             .await
                             .map_err(fail)?;
-                        let recorded: i64 = sqlx::query_scalar(
-                            r#"SELECT COUNT(*) FROM "_molecule_migrations" WHERE "file" = $1"#,
-                        )
-                        .bind(&key)
-                        .fetch_one(&mut *transaction)
-                        .await
-                        .map_err(fail)?;
-                        if recorded != 0 {
+                        if Dialect::$dialect == Dialect::Sqlite {
+                            let columns: i64 = sqlx::query_scalar(
+                                "SELECT COUNT(*) FROM pragma_table_info('_molecule_migrations') \
+                                 WHERE name = 'namespace'",
+                            )
+                            .fetch_one(&mut *transaction)
+                            .await
+                            .map_err(fail)?;
+                            if columns == 0 {
+                                sqlx::query(
+                                    r#"ALTER TABLE "_molecule_migrations" ADD COLUMN "namespace" TEXT"#,
+                                )
+                                .execute(&mut *transaction)
+                                .await
+                                .map_err(fail)?;
+                            }
+                        }
+                        let recorded: Option<Option<String>> = sqlx::query_scalar(RECORDED_NAMESPACE)
+                            .bind(&key)
+                            .fetch_optional(&mut *transaction)
+                            .await
+                            .map_err(fail)?;
+                        let bare: Option<Option<String>> = if recorded.is_none() && key != migration.file {
+                            sqlx::query_scalar(RECORDED_NAMESPACE)
+                                .bind(&migration.file)
+                                .fetch_optional(&mut *transaction)
+                                .await
+                                .map_err(fail)?
+                        } else {
+                            None
+                        };
+                        let has_legacy_row = matches!(bare, Some(None))
+                            || key == migration.file && matches!(recorded, Some(None));
+                        if has_legacy_row && plan.adopt_legacy(&migration.file)? {
+                            sqlx::query(
+                                r#"UPDATE "_molecule_migrations" SET "file" = $1, "namespace" = $2
+                                   WHERE "file" = $3 AND "namespace" IS NULL"#,
+                            )
+                            .bind(&key)
+                            .bind(plan.namespace().unwrap_or_default())
+                            .bind(&migration.file)
+                            .execute(&mut *transaction)
+                            .await
+                            .map_err(fail)?;
+                        }
+                        if recorded.is_some() || has_legacy_row {
                             transaction.commit().await.map_err(fail)?;
                             summary.skipped.push(key);
                             continue;
@@ -75,8 +123,9 @@ macro_rules! implement_migrator {
                         sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql(sql.as_ref()))
                             .await
                             .map_err(fail)?;
-                        sqlx::query(r#"INSERT INTO "_molecule_migrations" ("file") VALUES ($1)"#)
+                        sqlx::query(RECORD)
                             .bind(&key)
+                            .bind(plan.namespace().unwrap_or_default())
                             .execute(&mut *transaction)
                             .await
                             .map_err(fail)?;

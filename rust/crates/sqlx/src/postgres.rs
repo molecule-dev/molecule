@@ -105,7 +105,8 @@ crate::migrations::implement_migrator!(
     Postgres,
     "BEGIN",
     crate::migrations::POSTGRES_LEDGER,
-    Postgres
+    Postgres,
+    "CURRENT_TIMESTAMP"
 );
 
 async fn query_on<'a>(
