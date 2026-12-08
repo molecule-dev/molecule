@@ -9797,9 +9797,10 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/bonds/image/sharp/sharp_test.go",
-        "case": "TestNativeImageMagickAndAVIFLive"
+        "case": "TestNativeImageMagickAndAVIFLive",
+        "receipt": "go/evidence/local-live-image-f11cb669c9.json"
       }
     ]
   }
