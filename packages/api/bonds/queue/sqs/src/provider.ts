@@ -128,8 +128,8 @@ export const createProvider = (options?: SQSOptions): QueueProvider => {
     async createQueue(name: string, queueOptions?: QueueCreateOptions): Promise<Queue> {
       const attributes: Record<string, string> = {}
 
-      if (queueOptions?.visibilityTimeout) {
-        attributes.VisibilityTimeout = String(queueOptions.visibilityTimeout)
+      if (queueOptions?.visibilityTimeout !== undefined) {
+        attributes.VisibilityTimeout = String(Math.trunc(queueOptions.visibilityTimeout))
       }
 
       if (queueOptions?.messageRetentionSeconds) {
@@ -153,7 +153,9 @@ export const createProvider = (options?: SQSOptions): QueueProvider => {
         })
       }
 
-      const queueName = queueOptions?.fifo ? `${name}.fifo` : name
+      const fifo = queueOptions?.fifo || name.endsWith('.fifo')
+      if (fifo) attributes.FifoQueue = 'true'
+      const queueName = fifo && !name.endsWith('.fifo') ? `${name}.fifo` : name
 
       const command = new CreateQueueCommand({
         QueueName: queueName,

@@ -4993,7 +4993,7 @@
     ]
   },
   "@molecule/api-queue-sqs": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/sqs_queue.py"],
     "checks": [
       {
@@ -5004,6 +5004,11 @@
       {
         "path": "python/evidence/browser-e2e.json",
         "case": "Generated PostgreSQL browser project swaps to ElasticMQ and sends, receives, and acknowledges a test message",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_queue.py",
+        "case": "The original AWS SQS SDK and Python exchange standard and FIFO messages through live ElasticMQ. The runtimes agree on signed operations, attribute encoding, visibility and settlement, 12-item batching, and explicit FIFO names and deduplication.",
         "mode": "local-live"
       }
     ]

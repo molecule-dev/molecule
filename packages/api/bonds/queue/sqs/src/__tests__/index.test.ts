@@ -378,7 +378,10 @@ describe('@molecule/api-queue-sqs', () => {
       expect(mockSend).toHaveBeenCalledWith(
         expect.objectContaining({
           _type: 'CreateQueueCommand',
-          input: expect.objectContaining({ QueueName: 'fifo-queue.fifo' }),
+          input: expect.objectContaining({
+            QueueName: 'fifo-queue.fifo',
+            Attributes: expect.objectContaining({ FifoQueue: 'true' }),
+          }),
         }),
       )
     })
@@ -1151,6 +1154,22 @@ describe('@molecule/api-queue-sqs', () => {
     })
 
     describe('settle-once', () => {
+      it('allows retry after a settlement fails without consuming the receipt', async () => {
+        const client = new SQSClient({})
+        const queueUrl = 'https://sqs.us-east-1.amazonaws.com/123456789012/test-queue'
+        const message = createReceivedMessage(client, queueUrl, {
+          MessageId: 'message',
+          ReceiptHandle: 'fixture-receipt',
+        })
+        mockSend.mockRejectedValueOnce(new Error('Temporarily unavailable'))
+        mockSend.mockResolvedValueOnce({})
+        await expect(message.ack()).rejects.toThrow('Temporarily unavailable')
+        await message.ack()
+        await message.nack!()
+        const requests = mockSend.mock.calls.map((call) => (call[0] as MockCommand)._type)
+        expect(requests).toEqual(['DeleteMessageCommand', 'DeleteMessageCommand'])
+      })
+
       it('ack after ack, and ack after nack, are no-ops', async () => {
         const mockClient = new SQSClient({})
         const queueUrl = 'https://sqs.us-east-1.amazonaws.com/123456789012/test-queue'

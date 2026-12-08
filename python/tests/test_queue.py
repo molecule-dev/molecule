@@ -452,11 +452,12 @@ async def _original_queue(steps, **fixture):
           '@molecule/api-bond': 'infrastructure/bond',
           '@molecule/api-secrets': 'core/secrets',
           '@molecule/api-i18n': 'core/i18n',
+          '@molecule/api-proxy-agent': 'utilities/proxy-agent',
         };
         registerHooks({
           resolve(name, context, next) {
-            if (fixture.external.includes(name)) {
-              return next(name, {...context, parentURL: pathToFileURL(resolve(fixture.dependencies, 'package.json')).href});
+            if (Object.hasOwn(fixture.external, name)) {
+              return next(name, {...context, parentURL: pathToFileURL(resolve(fixture.external[name], 'package.json')).href});
             }
             if (Object.hasOwn(packages, name)) {
               return next(new URL('packages/api/' + packages[name] + '/src/index.ts', root).href, context);
@@ -559,8 +560,8 @@ async def test_original_redis_bond_consumes_and_produces_on_live_broker():
 
     async def original(action):
         return await _original_queue(
-            script, url=url, dependencies=dependencies, prefix=prefix, name=name,
-            action=action, privateValue=private, external=["bullmq"],
+            script, url=url, prefix=prefix, name=name, action=action,
+            privateValue=private, external={"bullmq": dependencies},
         )
 
     queue = await provider.create_queue(name)
@@ -678,8 +679,8 @@ async def test_original_rabbitmq_bond_delivers_across_runtimes():
 
     async def original(action):
         return await _original_queue(
-            script, url=url, dependencies=dependencies, name=name, dead=dead,
-            options=options, action=action, external=["amqplib"],
+            script, url=url, name=name, dead=dead, options=options,
+            action=action, external={"amqplib": dependencies},
         )
 
     try:
@@ -712,3 +713,98 @@ async def test_original_rabbitmq_bond_delivers_across_runtimes():
         async with await aio_pika.connect(url) as connection:
             cleanup = await connection.channel()
             await cleanup.queue_delete(f"{name}.delay.330", if_unused=False, if_empty=False)
+
+
+
+async def test_original_sqs_bond_delivers_across_runtimes(monkeypatch):
+    endpoint = os.getenv("MOLECULE_TEST_SQS_ENDPOINT")
+    sdk = os.getenv("MOLECULE_TEST_SQS_JS_DIR")
+    proxy_dependencies = os.getenv("MOLECULE_TEST_SQS_PROXY_JS_DIR")
+    if not endpoint or not sdk or not proxy_dependencies:
+        pytest.skip("The local SQS broker and pinned AWS SDK are required")
+    from molecule_api.bonds.sqs_queue import SQSQueues
+
+    access_key, secret_key = uuid4().hex, uuid4().hex
+    monkeypatch.setenv("AWS_ACCESS_KEY_ID", access_key)
+    monkeypatch.setenv("AWS_SECRET_ACCESS_KEY", secret_key)
+    monkeypatch.delenv("AWS_SESSION_TOKEN", raising=False)
+    monkeypatch.setenv("AWS_EC2_METADATA_DISABLED", "true")
+    monkeypatch.setenv("SQS_ENDPOINT", endpoint)
+    provider = SQSQueues.from_environment()
+    name = f"queue-parity-{uuid4().hex}"
+    fifo = f"{name}-group.fifo"
+    queue = await provider.create_queue(name, {"visibilityTimeout": 0})
+    script = """
+        const { endpoint, name, fifo, accessKeyId, secretAccessKey } = fixture;
+        const { createProvider } = await import('./packages/api/bonds/queue/sqs/src/provider.ts');
+        const provider = createProvider({endpoint, accessKeyId, secretAccessKey, region: 'us-east-1'});
+        const fields = ({id, body, attributes, receiveCount, receiptHandle}) =>
+          ({id, body, attributes, receiveCount, receiptHandle});
+        try {
+          const queue = await provider.createQueue(name, {visibilityTimeout: 0});
+          const empty = await queue.receive({maxMessages: 0});
+          const receive = {maxMessages: 1, visibilityTimeout: 10, waitTimeSeconds: 1};
+          const [first] = await queue.receive(receive);
+          await first.nack();
+          await first.ack();
+          const [second] = await queue.receive(receive);
+          await Promise.all([second.ack(), second.ack()]);
+          const batch = await queue.sendBatch(
+            Array.from({length: 12}, (_, index) => ({body: {index}, attributes: {count: index}})),
+          );
+          const group = await provider.createQueue(fifo, {fifo: true});
+          await group.send({body: 'first', groupId: 'ordered', deduplicationId: 'same'});
+          await group.send({body: 'duplicate', groupId: 'ordered', deduplicationId: 'same'});
+          console.log(JSON.stringify({empty, first: fields(first), second: fields(second), batch}));
+        } finally {
+          await provider.close();
+        }
+    """
+    try:
+        sent = await queue.send(
+            {"body": {"origin": "python"}, "attributes": {"active": True, "count": 2}}
+        )
+        result = await _original_queue(
+            script,
+            endpoint=endpoint, name=name, fifo=fifo,
+            accessKeyId=access_key, secretAccessKey=secret_key,
+            external={
+                "@aws-sdk/client-sqs": sdk,
+                "http-proxy-agent": proxy_dependencies,
+                "https-proxy-agent": proxy_dependencies,
+                "proxy-from-env": proxy_dependencies,
+            },
+        )
+        assert result["empty"] == []
+        for count, message in enumerate((result["first"], result["second"]), start=1):
+            assert message["id"] == sent and message["body"] == {"origin": "python"}
+            assert message["attributes"] == {"active": "true", "count": "2"}
+            assert message["receiveCount"] == count
+        assert result["first"]["receiptHandle"] != result["second"]["receiptHandle"]
+
+        identifiers = set(result["batch"])
+        assert len(identifiers) == 12
+        read = []
+        async with asyncio.timeout(6):
+            while len(read) < 12:
+                messages = await queue.receive({"visibilityTimeout": 10, "waitTimeSeconds": 1})
+                for message in messages:
+                    assert message.id in identifiers
+                    assert message.attributes == {"count": str(message.body["index"])}
+                    read.append(message.body["index"])
+                    await message.ack()
+        assert sorted(read) == list(range(12))
+
+        group = provider.queue(fifo)
+        [message] = await group.receive({"maxMessages": 1, "waitTimeSeconds": 1})
+        assert message.body == "first"
+        await message.ack()
+        assert await group.receive({"waitTimeSeconds": 1}) == []
+    finally:
+        try:
+            known = await provider.list_queues()
+            for owned in (fifo, name):
+                if owned in known:
+                    await provider.delete_queue(owned)
+        finally:
+            await provider.close()
