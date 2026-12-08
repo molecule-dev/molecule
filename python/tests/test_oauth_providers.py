@@ -193,11 +193,15 @@ async def test_profile_oauth_authorization_exchange_and_email_verification(
             assert exchanged == [True] * 6 and len(requested_fields) == 2
             node = shutil.which("node")
             fixture = os.getenv("MOLECULE_TEST_PROFILE_OAUTH_JS_DIR")
-            if node is not None and fixture and name != "microsoft":
+            if node is not None and fixture and Path(fixture, name, "dist/index.js").is_file():
                 await _verify_original_profile(
                     node, Path(fixture, name), name, base, redirect, verifier,
                     (token, other_token, redirect_token, secret), expected_query,
-                    [verified, unverified, None, None, "transport failure", "transport failure"],
+                    [
+                        verified, unverified, None,
+                        "transport failure" if name == "microsoft" else None,
+                        "transport failure", "transport failure",
+                    ],
                 )
                 assert exchanged == [True] * 12
                 assert requested_fields[2:] == requested_fields[:2]
@@ -213,7 +217,20 @@ async def _verify_original_profile(
     script = """
         import { readFileSync } from 'node:fs';
         import { getAuthorizeUrl, verify } from './dist/index.js';
-        const { redirect, verifier } = JSON.parse(readFileSync(0, 'utf8'));
+        const { name, base, redirect, verifier } = JSON.parse(readFileSync(0, 'utf8'));
+        if (name === 'microsoft') {
+          // Keep the provider's destination selection intact and deliver the same wire request locally.
+          const originalFetch = globalThis.fetch;
+          const endpoints = new Map([
+            ['https://login.microsoftonline.com/common/oauth2/v2.0/token', '/token'],
+            ['https://graph.microsoft.com/v1.0/me', '/profile'],
+          ]);
+          globalThis.fetch = (url, options) => {
+            const path = endpoints.get(String(url));
+            if (!path) throw Error('The original provider selected an unexpected URL');
+            return originalFetch(base + path, options);
+          };
+        }
         const authorization = getAuthorizeUrl({
           state: 'state-value', redirectUri: redirect, codeChallenge: 'challenge',
         });
@@ -221,7 +238,10 @@ async def _verify_original_profile(
         for (const code of ['accepted', 'unverified', 'declined', 'tokenless', 'unavailable', 'redirect']) {
           try { results.push(await verify(code, verifier, redirect)); }
           catch (error) {
-            if (code !== 'unavailable' && code !== 'redirect') throw Error('The original OAuth exchange failed');
+            if (code !== 'unavailable' && code !== 'redirect' &&
+                !(name === 'microsoft' && code === 'tokenless')) {
+              throw Error('The original OAuth exchange failed');
+            }
             results.push('transport failure');
           }
         }
@@ -241,10 +261,16 @@ async def _verify_original_profile(
         stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    payload = json.dumps({"redirect": redirect, "verifier": verifier}).encode()
+    payload = json.dumps({"name": name, "base": base, "redirect": redirect, "verifier": verifier}).encode()
     output, diagnostics = await asyncio.wait_for(process.communicate(payload), 20)
     assert process.returncode == 0, "The original OAuth fixture did not complete"
     assert not any(value.encode() in output + diagnostics for value in (*sensitive, verifier))
     result = json.loads(output.splitlines()[-1])
-    assert parse_qs(urlsplit(result["authorization"]).query) == expected_query
+    authorization = urlsplit(result["authorization"])
+    if name == "microsoft":
+        assert authorization.scheme == "https"
+        assert authorization.netloc == "login.microsoftonline.com"
+        assert authorization.path == "/common/oauth2/v2.0/authorize"
+        expected_query = {key: value for key, value in expected_query.items() if key != "source"}
+    assert parse_qs(authorization.query) == expected_query
     assert result["results"] == expected

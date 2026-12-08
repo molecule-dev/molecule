@@ -1,10 +1,12 @@
 """Sign Apple client credentials and verify the identity token after code exchange."""
 
 import os
+import re
 from collections.abc import Mapping
 from time import time
 from typing import cast
 
+import httpx
 import jwt
 from cryptography.exceptions import UnsupportedAlgorithm
 from cryptography.hazmat.primitives import serialization
@@ -25,6 +27,10 @@ from molecule_api.secrets import SecretDefinition
 
 APPLE_ISSUER = "https://appleid.apple.com"
 APPLE_MAX_SECRET_LIFETIME = 15_777_000
+
+
+class AppleOAuthCodeRejectedError(OAuthTransportError):
+    """Apple rejected the authorization code."""
 
 
 def create_apple_client_secret(
@@ -132,10 +138,10 @@ class AppleOAuth:
             raise OAuthConfigurationError(
                 "Apple authorization requires the client ID, state, and redirect URI."
             )
-        effective = response_mode or (
-            "form_post" if {"email", "name"} & set(scope.split()) else "query"
+        effective = response_mode if response_mode is not None else (
+            "form_post" if re.search(r"\b(?:email|name)\b", scope, re.ASCII) else "query"
         )
-        return authorize_url(
+        url = authorize_url(
             self._authorize,
             {
                 "client_id": self._client,
@@ -147,6 +153,7 @@ class AppleOAuth:
                 "nonce": nonce,
             },
         )
+        return url if scope else str(httpx.URL(url).copy_set_param("scope", ""))
 
     def get_authorize_url(self, params: OAuthAuthorizeParams) -> str | None:
         if not self._client:
@@ -167,7 +174,7 @@ class AppleOAuth:
 
     async def _request_tokens(
         self, grant: Mapping[str, str | None], *, identity: bool
-    ) -> dict[str, object] | None:
+    ) -> dict[str, object]:
         secret = create_apple_client_secret(
             self._team, self._client, self._key_id, self._private
         )
@@ -180,7 +187,7 @@ class AppleOAuth:
                 isinstance(rejection, dict)
                 and rejection.get("error") == "invalid_grant"
             ):
-                return None
+                raise AppleOAuthCodeRejectedError("Apple OAuth rejected the authorization code.")
         if not reply.is_success:
             raise OAuthTransportError(
                 f"Apple OAuth token endpoint returned HTTP {reply.status_code}."
@@ -202,7 +209,7 @@ class AppleOAuth:
 
     async def exchange_code_for_tokens(
         self, code: str, redirect_uri: str | None = None
-    ) -> dict[str, object] | None:
+    ) -> dict[str, object]:
         return await self._request_tokens(
             {
                 "code": code,
@@ -213,12 +220,10 @@ class AppleOAuth:
         )
 
     async def refresh_access_token(self, refresh_token: str) -> dict[str, object]:
-        data = await self._request_tokens(
+        return await self._request_tokens(
             {"refresh_token": refresh_token, "grant_type": "refresh_token"},
             identity=False,
         )
-        assert data is not None
-        return data
 
     async def verify_id_token(self, token: str) -> dict[str, object]:
         if not self._client:
@@ -239,12 +244,15 @@ class AppleOAuth:
         code_verifier: str | None = None,
         redirect_uri: str | None = None,
     ) -> OAuthProfile | None:
-        tokens = await self.exchange_code_for_tokens(code, redirect_uri)
-        if tokens is None:
+        try:
+            tokens = await self.exchange_code_for_tokens(code, redirect_uri)
+        except AppleOAuthCodeRejectedError:
             return None
         claims = await self.verify_id_token(cast(str, tokens["id_token"]))
         identity = cast(str, claims["sub"])
         email = claims.get("email")
+        if not isinstance(email, str):
+            email = None
         verified = claims.get("email_verified")
         profile: OAuthProfile = {
             "username": f"{email or identity}@apple",
@@ -253,7 +261,7 @@ class AppleOAuth:
             "oauthData": claims,
             "emailVerified": False,
         }
-        if isinstance(email, str) and email:
+        if email is not None:
             profile["email"] = email
             profile["emailVerified"] = verified is True or verified == "true"
         return profile

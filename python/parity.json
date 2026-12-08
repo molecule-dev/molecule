@@ -7462,11 +7462,11 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_oauth_id_tokens.py",
-          "case": "form-post authorization, ES256 client credentials, authorization and refresh grants, RS256 identity verification, audience and issuer checks, expiration, and JWKS rotation",
+          "case": "Original TypeScript and Python match form-post and scoped authorization, ES256 credentials validated by the same token receiver, authorization and refresh grants, rejected codes, RS256 identity, audience and issuer enforcement, expiration, and JWKS rotation",
           "mode": "stub-server"
         }
       ],
@@ -7600,16 +7600,16 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_oauth_providers.py",
-          "case": "Entra authorization and PKCE exchange, Graph identity and mailbox mapping, invalid grant and malformed token handling",
+          "case": "Original TypeScript and Python match Entra authorization and S256 exchange, authenticated Graph identity and mailbox mapping, invalid grants, malformed tokens, redirect refusal, and credential-safe diagnostics",
           "mode": "stub-server"
         },
         {
           "path": "python/tests/test_oauth_id_tokens.py",
-          "case": "refresh grants and signed ID-token directory, audience, issuer and signing-key issuer checks",
+          "case": "Original TypeScript and Python share authenticated token and Graph receivers, refresh grants, signing keys, normalized RS256 claims, and configured directory, organizational, consumer, audience and issuer validation",
           "mode": "stub-server"
         }
       ],

@@ -5580,11 +5580,11 @@
     "checks": [{"path": "python/tests/test_oauth_providers.py", "case": "Original TypeScript and Python match self-managed endpoint overrides, S256 form exchange, authenticated profile, confirmation timestamps, rejected and incomplete grants, and redirect refusal against the same authenticated receiver", "mode": "stub-server"}]
   },
   "@molecule/api-oauth-microsoft": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/microsoft_oauth.py", "python/src/molecule_api/bonds/oauth_http.py", "python/src/molecule_api/bonds/oauth_signing_keys.py"],
     "checks": [
-      {"path": "python/tests/test_oauth_providers.py", "case": "Entra authorization and PKCE exchange, Graph identity and mailbox mapping, invalid grant and malformed token handling", "mode": "stub-server"},
-      {"path": "python/tests/test_oauth_id_tokens.py", "case": "refresh grants and signed ID-token directory, audience, issuer and signing-key issuer checks", "mode": "stub-server"}
+      {"path": "python/tests/test_oauth_providers.py", "case": "Original TypeScript and Python match Entra authorization and S256 exchange, authenticated Graph identity and mailbox mapping, invalid grants, malformed tokens, redirect refusal, and credential-safe diagnostics", "mode": "stub-server"},
+      {"path": "python/tests/test_oauth_id_tokens.py", "case": "Original TypeScript and Python share authenticated token and Graph receivers, refresh grants, signing keys, normalized RS256 claims, and configured directory, organizational, consumer, audience and issuer validation", "mode": "stub-server"}
     ]
   },
   "@molecule/api-oauth-twitter": {
@@ -5593,9 +5593,9 @@
     "checks": [{"path": "python/tests/test_oauth_providers.py", "case": "Original TypeScript and Python match Basic-authenticated S256 form exchange, selected profile fields, avatar normalization, unverified emails, rejected and incomplete grants, and redirect refusal against the same authenticated receiver", "mode": "stub-server"}]
   },
   "@molecule/api-oauth-apple": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/apple_oauth.py", "python/src/molecule_api/bonds/oauth_signing_keys.py", "python/src/molecule_api/bonds/oauth_http.py"],
-    "checks": [{"path": "python/tests/test_oauth_id_tokens.py", "case": "form-post authorization, ES256 client credentials, authorization and refresh grants, RS256 identity verification, audience and issuer checks, expiration, and JWKS rotation", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_oauth_id_tokens.py", "case": "Original TypeScript and Python match form-post and scoped authorization, ES256 credentials validated by the same token receiver, authorization and refresh grants, rejected codes, RS256 identity, audience and issuer enforcement, expiration, and JWKS rotation", "mode": "stub-server"}]
   },
   "@molecule/api-entitlements": {
     "status": "verified",

@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import cast
 from urllib.parse import quote
 
-from molecule_api.bonds.oauth_http import ProfileOAuth
+from molecule_api.bonds.oauth_http import ProfileOAuth, authorize_url
 from molecule_api.bonds.oauth_signing_keys import OAuthSigningKeys
 from molecule_api.oauth import (
     OAuthConfigurationError,
@@ -31,6 +31,10 @@ class MicrosoftTokens:
     scope: str | None = None
 
 
+class MicrosoftOAuthCodeRejectedError(OAuthTransportError):
+    """Microsoft rejected the authorization code or PKCE verifier."""
+
+
 def _tokens(data: Mapping[str, object]) -> MicrosoftTokens:
     return MicrosoftTokens(
         access_token=cast(str, data["access_token"]),
@@ -39,7 +43,7 @@ def _tokens(data: Mapping[str, object]) -> MicrosoftTokens:
         if isinstance(data.get("refresh_token"), str)
         else None,
         token_type=data["token_type"]
-        if isinstance(data.get("token_type"), str)
+        if isinstance(data.get("token_type"), str) and data["token_type"]
         else "Bearer",
         expires_in=data["expires_in"]
         if type(data.get("expires_in")) in {int, float}
@@ -110,14 +114,33 @@ class MicrosoftOAuth(ProfileOAuth):
             timeout=timeout,
         )
 
+    def get_authorization_url(
+        self, *, state: str, redirect_uri: str, scope: str | None = None
+    ) -> str:
+        if not state.strip():
+            raise ValueError("OAuth state is required.")
+        return authorize_url(
+            self._authorize,
+            {
+                "client_id": self._client_id,
+                "response_type": self.response_type,
+                "redirect_uri": redirect_uri,
+                "response_mode": self.response_mode,
+                "scope": scope or self.scope,
+                "state": state,
+            },
+        )
+
     async def exchange_code_for_tokens(
         self,
         code: str,
         redirect_uri: str | None = None,
         code_verifier: str | None = None,
-    ) -> MicrosoftTokens | None:
+    ) -> MicrosoftTokens:
         data = await self._exchange_code(code, code_verifier, redirect_uri)
-        return _tokens(data) if data is not None else None
+        if data is None:
+            raise MicrosoftOAuthCodeRejectedError("Microsoft OAuth rejected the authorization code.")
+        return _tokens(data)
 
     async def refresh_access_token(self, refresh_token: str) -> MicrosoftTokens:
         data = await self._request_tokens(
@@ -128,6 +151,10 @@ class MicrosoftOAuth(ProfileOAuth):
         return _tokens(data)
 
     async def get_user_info(self, access_token: str) -> dict[str, str]:
+        if not isinstance(access_token, str) or not access_token or any(
+            not 33 <= ord(character) <= 126 for character in access_token
+        ):
+            raise OAuthTransportError("Microsoft Graph access token has an invalid format.")
         profile = await self._http.get(
             self._profile_url(), access_token, operation="profile lookup"
         )
@@ -138,7 +165,10 @@ class MicrosoftOAuth(ProfileOAuth):
         identity = profile.get("id")
         if not isinstance(identity, str) or not identity.strip():
             raise OAuthTransportError("Microsoft Graph profile has no valid user ID.")
-        email = profile.get("mail") or profile.get("userPrincipalName")
+        mailbox = (profile.get("mail"), profile.get("userPrincipalName"))
+        email = next(
+            (value for value in mailbox if isinstance(value, str) and value), None
+        )
         name = profile.get("displayName")
         if not isinstance(name, str) or not name:
             parts = (profile.get("givenName"), profile.get("surname"))
@@ -193,7 +223,11 @@ class MicrosoftOAuth(ProfileOAuth):
             raise OAuthTransportError(
                 "Microsoft ID token signing key issuer does not match its directory."
             )
-        return claims
+        public = {name: claims[name] for name in ("sub", "iss", "aud", "exp", "iat", "tid")}
+        for name in ("email", "preferred_username", "name", "oid"):
+            if isinstance(claims.get(name), str):
+                public[name] = claims[name]
+        return {**public, "claims": claims}
 
     async def verify(
         self,
@@ -201,8 +235,11 @@ class MicrosoftOAuth(ProfileOAuth):
         code_verifier: str | None = None,
         redirect_uri: str | None = None,
     ) -> OAuthProfile | None:
-        tokens = await self.exchange_code_for_tokens(code, redirect_uri, code_verifier)
-        if tokens is None:
+        try:
+            tokens = await self.exchange_code_for_tokens(
+                code, redirect_uri, code_verifier
+            )
+        except MicrosoftOAuthCodeRejectedError:
             return None
         profile = await self.get_user_info(tokens.access_token)
         identity = profile["id"]

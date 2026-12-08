@@ -2,6 +2,9 @@
 
 import asyncio
 import json
+import os
+import shutil
+from pathlib import Path
 from time import time
 from typing import NamedTuple
 from urllib.parse import parse_qs, urlsplit
@@ -15,9 +18,13 @@ from cryptography.hazmat.primitives.asymmetric import ec, rsa
 from molecule_api.bonds.apple_oauth import (
     APPLE_ISSUER,
     AppleOAuth,
+    AppleOAuthCodeRejectedError,
     create_apple_client_secret,
 )
-from molecule_api.bonds.microsoft_oauth import MicrosoftOAuth
+from molecule_api.bonds.microsoft_oauth import (
+    MicrosoftOAuth,
+    MicrosoftOAuthCodeRejectedError,
+)
 from molecule_api.oauth import (
     OAuthAuthorizeParams,
     OAuthConfigurationError,
@@ -85,6 +92,8 @@ async def issuer_stub(monkeypatch, caplog):
             status, data = 200, {}
             if method == "GET" and path == "/keys":
                 data = {"keys": keys}
+            elif method == "GET" and path == "/rotated-keys" and "rotated_keys" in behavior:
+                data = {"keys": behavior["rotated_keys"]}
             elif (
                 method == "GET"
                 and path == "/profile"
@@ -136,6 +145,10 @@ async def issuer_stub(monkeypatch, caplog):
                     authentic
                     and form.get("code") == ["accepted"]
                     and form.get("redirect_uri") == ["https://app.example.test/login"]
+                    and (
+                        not behavior.get("verifier")
+                        or form.get("code_verifier") == [behavior["verifier"]]
+                    )
                 ):
                     behavior["exchange_ok"] = True
                     data = {
@@ -226,7 +239,8 @@ async def test_apple_form_post_client_signature_identity_token_and_key_rotation(
                 provider.get_authorization_url(
                     state="csrf", redirect_uri=uri, scope="", nonce="nonce-value"
                 )
-            ).query
+            ).query,
+            keep_blank_values=True,
         )
         assert (
             direct["response_type"] == ["code id_token"]
@@ -248,19 +262,48 @@ async def test_apple_form_post_client_signature_identity_token_and_key_rotation(
         refreshed = await provider.refresh_access_token(grant["refresh_token"])
         assert refreshed["expires_in"] == 90
         assert await provider.verify("declined", redirect_uri=uri) is None
+        with pytest.raises(AppleOAuthCodeRejectedError):
+            await provider.exchange_code_for_tokens("declined", uri)
         keys[:] = [key_document(active, "new")]
         rotated = signed(active, "new", "client-id", APPLE_ISSUER)
-        assert (await provider.get_user_info(rotated))["sub"] == "account-id"
+        rotated_identity = await provider.get_user_info(rotated)
+        assert rotated_identity["sub"] == "account-id"
         assert calls.count("/keys") == 2
-        for invalid in [
+        invalid_tokens = [
             signed(active, "new", "wrong-audience", APPLE_ISSUER),
             signed(active, "new", "client-id", "https://wrong-issuer.example"),
             signed(active, "new", "client-id", APPLE_ISSUER, exp=1),
             signed(old, "new", "client-id", APPLE_ISSUER),
-        ]:
+        ]
+        for invalid in invalid_tokens:
             with pytest.raises(OAuthTransportError, match="signature or claims"):
                 await provider.verify_id_token(invalid)
         assert calls.count("/keys") == 2
+        node = shutil.which("node")
+        fixture = os.getenv("MOLECULE_TEST_PROFILE_OAUTH_JS_DIR")
+        if node and fixture and Path(fixture, "apple", "dist/index.js").is_file():
+            behavior["rotated_keys"] = keys[:]
+            keys[:] = [key_document(old, "old")]
+            original = await _original_apple_identity(
+                node,
+                Path(fixture, "apple"),
+                origin,
+                uri,
+                pem,
+                rotated,
+                invalid_tokens,
+                (grant["access_token"], grant["refresh_token"], grant["id_token"], issuer_stub.secret),
+            )
+            assert original == {
+                "account": account,
+                "authorization": start,
+                "direct": direct,
+                "refreshed": refreshed["expires_in"],
+                "rotated": rotated_identity,
+                "rejected": [True] * 6,
+                "keyRequests": 2,
+            }
+            assert calls.count("/keys") == 3 and calls.count("/rotated-keys") == 1
         with pytest.raises(ValueError, match="lifetime"):
             create_apple_client_secret(
                 "team-id", "client-id", "client-key", pem, lifetime_seconds=0
@@ -270,6 +313,74 @@ async def test_apple_form_post_client_signature_identity_token_and_key_rotation(
     finally:
         await provider.close()
     assert auth_checks and all(auth_checks)
+
+
+async def _original_apple_identity(
+    node, fixture, origin, redirect, private_key, rotated, invalid, credentials
+):
+    script = r"""
+        import { readFileSync } from 'node:fs';
+        import {
+          exchangeCodeForTokens, getAuthorizationUrl, getAuthorizeUrl, getUserInfo,
+          refreshAccessToken, verify, verifyIdToken,
+        } from './dist/index.js';
+        const { origin, redirect, privateKey, rotated, invalid } = JSON.parse(readFileSync(0, 'utf8'));
+        Object.assign(process.env, {
+          OAUTH_APPLE_CLIENT_ID: 'client-id', OAUTH_APPLE_TEAM_ID: 'team-id',
+          OAUTH_APPLE_KEY_ID: 'client-key', OAUTH_APPLE_PRIVATE_KEY: privateKey,
+        });
+        let keyRequests = 0;
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = (url, options) => {
+          const endpoint = String(url);
+          if (endpoint === 'https://appleid.apple.com/auth/token') {
+            return originalFetch(origin + '/token', options);
+          }
+          if (endpoint === 'https://appleid.apple.com/auth/keys') {
+            return originalFetch(origin + (++keyRequests === 1 ? '/keys' : '/rotated-keys'), options);
+          }
+          throw Error('The original provider selected an unexpected URL');
+        };
+        function authorizationQuery(result) {
+          const url = new URL(result);
+          if (url.origin !== 'https://appleid.apple.com' || url.pathname !== '/auth/authorize') {
+            throw Error('The original provider selected an unexpected authorization URL');
+          }
+          return Object.fromEntries([...url.searchParams.keys()].map(key => [key, url.searchParams.getAll(key)]));
+        }
+        const authorization = authorizationQuery(getAuthorizeUrl({ state: 'csrf', redirectUri: redirect, codeChallenge: 'unused-pkce' }));
+        const direct = authorizationQuery(getAuthorizationUrl({state: 'csrf', redirectUri: redirect, scope: '', nonce: 'nonce-value'}));
+        const account = await verify('accepted', undefined, redirect);
+        const grant = await exchangeCodeForTokens('accepted', redirect);
+        const refreshed = await refreshAccessToken(grant.refresh_token);
+        const rejected = [(await verify('declined', undefined, redirect)) === null];
+        try { await exchangeCodeForTokens('declined', redirect); rejected.push(false); }
+        catch (error) { rejected.push(error.response?.data?.error === 'invalid_grant'); }
+        const identity = await getUserInfo(rotated);
+        for (const token of invalid) {
+          try { await verifyIdToken(token); rejected.push(false); }
+          catch { rejected.push(true); }
+        }
+        process.stdout.write(JSON.stringify({
+          authorization, direct, account, refreshed: refreshed.expires_in, rotated: identity,
+          rejected, keyRequests,
+        }) + '\n');
+    """
+    runner = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    data = json.dumps({
+        "origin": origin, "redirect": redirect, "privateKey": private_key,
+        "rotated": rotated, "invalid": invalid,
+    }).encode()
+    output, diagnostics = await asyncio.wait_for(runner.communicate(data), 20)
+    assert runner.returncode == 0, "The original Apple identity run did not complete"
+    sensitive = (*credentials, rotated, *invalid, *private_key.splitlines()[1:-1])
+    assert not any(value.encode() in output + diagnostics for value in sensitive)
+    return json.loads(output.splitlines()[-1])
 
 
 async def test_microsoft_refresh_and_signed_directory_restrictions(
@@ -301,27 +412,36 @@ async def test_microsoft_refresh_and_signed_directory_restrictions(
         for tid in (allowed, other, personal)
     }
     behavior["token"] = tokens[allowed]
+    verifier = uuid4().hex
+    behavior["verifier"] = verifier
+    redirect = "https://app.example.test/login"
     try:
         flow = parse_qs(
             urlsplit(
                 single.get_authorize_url(
                     OAuthAuthorizeParams(
-                        "csrf", "https://app.example.test/login", "challenge"
+                        "csrf", redirect, "challenge"
                     )
                 )
             ).query
         )
         assert flow["response_mode"] == ["query"]
-        grant = await single.exchange_code_for_tokens(
-            "accepted", "https://app.example.test/login", "verifier"
-        )
-        assert (await single.get_user_info(grant.access_token))[
-            "name"
-        ] == "Graph Member"
-        assert (await single.refresh_access_token(grant.refresh_token)).expires_in == 90
-        assert (await single.verify_id_token(grant.id_token))["tid"] == allowed
-        assert (await enterprise.verify_id_token(tokens[other]))["tid"] == other
-        assert (await consumer.verify_id_token(tokens[personal]))["tid"] == personal
+        grant = await single.exchange_code_for_tokens("accepted", redirect, verifier)
+        profile = await single.get_user_info(grant.access_token)
+        assert profile["name"] == "Graph Member"
+        refreshed = await single.refresh_access_token(grant.refresh_token)
+        assert refreshed.expires_in == 90
+        with pytest.raises(MicrosoftOAuthCodeRejectedError):
+            await single.exchange_code_for_tokens("declined", redirect, verifier)
+        approved = [
+            await provider.verify_id_token(token)
+            for provider, token in [
+                (single, grant.id_token),
+                (enterprise, tokens[other]),
+                (consumer, tokens[personal]),
+            ]
+        ]
+        assert [claims["tid"] for claims in approved] == [allowed, other, personal]
         for provider, token in [
             (single, tokens[other]),
             (enterprise, tokens[personal]),
@@ -329,6 +449,32 @@ async def test_microsoft_refresh_and_signed_directory_restrictions(
         ]:
             with pytest.raises(OAuthTransportError, match="tenant does not match"):
                 await provider.verify_id_token(token)
+        node = shutil.which("node")
+        fixture = os.getenv("MOLECULE_TEST_PROFILE_OAUTH_JS_DIR")
+        if node and fixture and Path(fixture, "microsoft", "dist/index.js").is_file():
+            original = await _original_microsoft_identity(
+                node,
+                Path(fixture, "microsoft"),
+                origin,
+                allowed,
+                secret,
+                redirect,
+                verifier,
+                [tokens[allowed], tokens[other], tokens[personal]],
+                (grant.access_token, grant.refresh_token),
+            )
+            authorization = urlsplit(
+                single.get_authorization_url(state="csrf", redirect_uri=redirect)
+            )
+            assert original == {
+                "authorization": (
+                    authorization._replace(query="").geturl(), parse_qs(authorization.query)
+                ),
+                "profile": profile,
+                "refreshExpiry": refreshed.expires_in,
+                "approved": approved,
+                "rejected": [True, True, True, True],
+            }
         wrong_key = MicrosoftOAuth(tenant_id=allowed, **parameters)
         try:
             keys[:] = [
@@ -341,3 +487,69 @@ async def test_microsoft_refresh_and_signed_directory_restrictions(
     finally:
         await asyncio.gather(single.close(), enterprise.close(), consumer.close())
     assert auth_checks and all(auth_checks)
+
+
+async def _original_microsoft_identity(
+    node, fixture, origin, allowed, secret, redirect, verifier, tokens, credentials
+):
+    script = r"""
+        import { readFileSync } from 'node:fs';
+        import { createMicrosoftProvider, MicrosoftOAuthCodeRejectedError } from './dist/index.js';
+        const { origin, allowed, secret, redirect, verifier, tokens } = JSON.parse(readFileSync(0, 'utf8'));
+        const authorities = [allowed, 'organizations', 'consumers'];
+        const routes = new Map([
+          [`https://login.microsoftonline.com/${allowed}/oauth2/v2.0/token`, '/token'],
+          ['https://graph.microsoft.com/v1.0/me', '/profile'],
+          ...authorities.map(tenant => [`https://login.microsoftonline.com/${tenant}/discovery/v2.0/keys`, '/keys']),
+        ]);
+        const originalFetch = globalThis.fetch;
+        globalThis.fetch = (url, options) => {
+          const route = routes.get(String(url));
+          if (!route) throw Error('The original provider selected an unexpected URL');
+          return originalFetch(origin + route, options);
+        };
+        const providers = authorities.map(tenantId => createMicrosoftProvider({
+          tenantId, clientId: 'client-id', clientSecret: secret,
+        }));
+        const single = providers[0];
+        const authorization = single.getAuthorizationUrl({ state: 'csrf', redirectUri: redirect });
+        const grant = await single.exchangeCodeForTokens('accepted', redirect, verifier);
+        const profile = await single.getUserInfo(grant.accessToken);
+        const refreshed = await single.refreshAccessToken(grant.refreshToken);
+        let codeRejected = false;
+        try { await single.exchangeCodeForTokens('declined', redirect, verifier); }
+        catch (error) { codeRejected = error instanceof MicrosoftOAuthCodeRejectedError; }
+        const approved = await Promise.all(providers.map((provider, i) => provider.verifyIdToken(tokens[i])));
+        const rejected = await Promise.all(providers.map(async (provider, i) => {
+          try { await provider.verifyIdToken(tokens[(i + 1) % tokens.length]); }
+          catch { return true; }
+          return false;
+        }));
+        process.stdout.write(JSON.stringify({
+          authorization, profile, refreshExpiry: refreshed.expiresIn, approved, rejected: [codeRejected, ...rejected],
+        }) + '\n');
+    """
+    runner = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath)},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    data = json.dumps({
+        "origin": origin, "allowed": allowed, "secret": secret,
+        "redirect": redirect, "verifier": verifier, "tokens": tokens,
+    }).encode()
+    output, diagnostics = await asyncio.wait_for(runner.communicate(data), 20)
+    assert runner.returncode == 0, "The original Microsoft identity run did not complete"
+    assert not any(
+        value.encode() in output + diagnostics
+        for value in (secret, verifier, *tokens, *credentials)
+    )
+    original = json.loads(output.splitlines()[-1])
+    authorization = urlsplit(original.pop("authorization"))
+    query = parse_qs(authorization.query)
+    original["authorization"] = authorization._replace(
+        query=""
+    ).geturl(), query
+    return original

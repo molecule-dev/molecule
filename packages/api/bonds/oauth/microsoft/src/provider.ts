@@ -165,16 +165,16 @@ interface MicrosoftTokenResponse {
 }
 
 const normalizeTokenResponse = (data: MicrosoftTokenResponse): MicrosoftTokenSet => {
-  if (typeof data?.access_token !== 'string' || !data.access_token) {
+  if (typeof data?.access_token !== 'string' || !/^[\x21-\x7e]+$/.test(data.access_token)) {
     throw new InvalidOAuthResponse('Microsoft OAuth token response missing access_token')
   }
   return {
     accessToken: data.access_token,
-    idToken: data.id_token,
-    refreshToken: data.refresh_token,
-    tokenType: data.token_type || 'Bearer',
-    expiresIn: typeof data.expires_in === 'number' ? data.expires_in : undefined,
-    scope: data.scope,
+    idToken: typeof data.id_token === 'string' ? data.id_token : undefined,
+    refreshToken: typeof data.refresh_token === 'string' ? data.refresh_token : undefined,
+    tokenType: typeof data.token_type === 'string' && data.token_type ? data.token_type : 'Bearer',
+    expiresIn: Number.isFinite(data.expires_in) ? data.expires_in : undefined,
+    scope: typeof data.scope === 'string' ? data.scope : undefined,
   }
 }
 
@@ -192,9 +192,16 @@ const normalizeGraphMe = (data: MicrosoftGraphMeResponse): OAuthUserInfo => {
   if (typeof id !== 'string' || !id.trim() || !Object.hasOwn(data, 'id')) {
     throw new InvalidOAuthResponse('Microsoft profile has no valid user ID')
   }
-  const email = data.mail || data.userPrincipalName || undefined
+  const email = [data.mail, data.userPrincipalName].find(
+    (value): value is string => typeof value === 'string' && !!value,
+  )
   const name =
-    data.displayName || [data.givenName, data.surname].filter(Boolean).join(' ').trim() || undefined
+    (typeof data.displayName === 'string' && data.displayName) ||
+    [data.givenName, data.surname]
+      .filter((value) => typeof value === 'string')
+      .join(' ')
+      .trim() ||
+    undefined
   return {
     id,
     email: email ?? undefined,
@@ -273,12 +280,16 @@ export const createMicrosoftProvider = (overrides?: MicrosoftOAuthConfig): OAuth
     async getUserInfo(accessToken) {
       const cfg = resolveConfig(overrides)
       try {
+        if (typeof accessToken !== 'string' || !/^[\x21-\x7e]+$/.test(accessToken)) {
+          throw new InvalidOAuthResponse('Microsoft Graph access token has an invalid format')
+        }
         validateHeaderValue('authorization', `Bearer ${accessToken}`)
         const { data } = await get<MicrosoftGraphMeResponse>(GRAPH_ME_URL, {
           headers: {
             accept: 'application/json',
             authorization: `Bearer ${accessToken}`,
           },
+          redirect: 'error',
           timeout: 15_000,
         })
         return normalizeGraphMe(data)
