@@ -2,12 +2,12 @@
 
 import asyncio
 import json
+import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bonds.molecule_push import MoleculePush
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.push_notifications import PushDeliveryError
@@ -20,7 +20,9 @@ def _subscription(path):
     }
 
 
-async def test_molecule_push_http_contract_and_retryable_key_cache(caplog):
+async def test_molecule_push_http_contract_and_retryable_key_cache(
+    caplog, run_original_provider
+):
     credential = uuid4().hex
     received = []
     key_requests = 0
@@ -84,11 +86,16 @@ async def test_molecule_push_http_contract_and_retryable_key_cache(caplog):
             base = f"http://127.0.0.1:{stub.server_port}/services"
             push = MoleculePush(api_key=credential, services_url=base)
             assert push.get_public_key() is None
-            with pytest.raises(MoleculeServiceError) as unavailable:
-                await push.fetch_public_key()
-            assert (unavailable.value.status, unavailable.value.error_key) == (
-                503,
-                "broker.error.disabled",
+            refusals = await asyncio.gather(
+                push.fetch_public_key(),
+                push.fetch_public_key(),
+                return_exceptions=True,
+            )
+            assert key_requests == 1
+            assert all(
+                isinstance(error, MoleculeServiceError)
+                and (error.status, error.error_key) == (503, "broker.error.disabled")
+                for error in refusals
             )
             assert (
                 await asyncio.gather(
@@ -150,12 +157,84 @@ async def test_molecule_push_http_contract_and_retryable_key_cache(caplog):
             assert len(received) == before
             if (
                 credential in caplog.text
-                or credential in str(unavailable.value)
+                or any(credential in str(refusal) for refusal in refusals)
                 or credential in str(limited.value)
             ):
                 raise AssertionError(
                     "The hosted push bond exposed a private credential"
                 )
+            if fixtures := os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"):
+                received.clear()
+                key_requests = 0
+                reference = await run_original_provider(
+                    "bonds/push-notifications/molecule",
+                    """
+                    const subject = new provider.MoleculePushProvider({
+                      servicesUrl: data.services, apiKey: data.key,
+                    });
+                    const result = {
+                      initial: subject.getPublicKey() ?? null,
+                      refused: (await Promise.allSettled([
+                        subject.fetchPublicKey(), subject.fetchPublicKey(),
+                      ])).map(entry => [entry.reason.status, entry.reason.errorKey]),
+                    };
+                    result.keys = await Promise.all([subject.fetchPublicKey(), subject.fetchPublicKey()]);
+                    result.cached = subject.getPublicKey();
+                    result.delivery = (
+                      await subject.sendMany(data.subscriptions, data.payload, data.options)
+                    ).map(entry => entry.result ?? {
+                      status: entry.error.statusCode,
+                      headers: entry.error.headers,
+                      body: entry.error.body,
+                    });
+                    process.stdout.write(JSON.stringify(result));
+                    """,
+                    {
+                        "services": base,
+                        "key": credential,
+                        "subscriptions": [one, expired],
+                        "payload": payload,
+                        "options": options,
+                    },
+                    fixtures=(fixtures,),
+                )
+                assert key_requests == 2
+                assert reference == {
+                    "initial": None,
+                    "refused": [[503, "broker.error.disabled"]] * 2,
+                    "keys": ["example-public"] * 2,
+                    "cached": "example-public",
+                    "delivery": [
+                        results[0]["result"],
+                        {
+                            "status": error.status_code,
+                            "headers": error.headers,
+                            "body": error.body,
+                        },
+                    ],
+                }
+                assert [path for path, _, _ in received] == [
+                    "/services/push/vapid-key",
+                    "/services/push/vapid-key",
+                    "/services/push/send",
+                    "/services/push/send",
+                ]
+                assert all(authorized for _, authorized, _ in received)
+                expected = {
+                    sub["endpoint"]: {
+                        "subscription": sub,
+                        "payload": payload,
+                        "options": options,
+                    }
+                    for sub in (one, expired)
+                }
+                if {
+                    body["subscription"]["endpoint"]: body
+                    for _, _, body in received[2:]
+                } != expected:
+                    raise AssertionError(
+                        "The original push bond sent different fixture subscriptions"
+                    )
         finally:
             stub.shutdown()
             worker.join()

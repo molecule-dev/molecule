@@ -53,7 +53,7 @@ class MoleculeWebContent:
         fetch: bool,
     ) -> WebContentResult:
         try:
-            plan = validate_source(source, fetch=fetch)
+            plan = validate_source(source, fetch=fetch, hosted=True)
             settings = validate_options(options)
         except WebContentTooLarge as error:
             raise MoleculeServiceError(

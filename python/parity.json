@@ -8705,11 +8705,16 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_molecule_push.py",
           "case": "hosted push request format, Bearer project authorization, TTL and topic forwarding, relayed expired-subscription status, input size limits, rate-limit metadata, and synchronized retryable VAPID public key reads",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_molecule_push.py",
+          "case": "Original TypeScript and Python match mixed-success batches, order and delivery status, two concurrent callers sharing a failed VAPID request, successful retry and key caching against a loopback service",
           "mode": "stub-server"
         }
       ],
@@ -12720,11 +12725,16 @@
         "@molecule/api-secrets",
         "@molecule/api-web-content"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_web_content.py",
           "case": "authenticated fetch and extract protocols, browser and settle options, private response diagnostics, size bounds, and rate-limit metadata",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_web_content.py",
+          "case": "Original TypeScript comparison of browser and raw fetch, local HTML extraction, exact options allowlist and base URL handling, stable refusal keys, and response metadata through a loopback service",
           "mode": "stub-server"
         }
       ],
@@ -12809,11 +12819,16 @@
         "@molecule/api-secrets",
         "@molecule/api-web-search"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_web_search.py",
           "case": "authenticated hosted search protocol, allowlisted options, result validation, input bounds, missing credentials, and redacted broker rate limits",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_web_search.py",
+          "case": "Original TypeScript comparison of exact hosted query and localization payloads, result order and response shape, whitespace handling, size refusal and rate-limit status and error keys",
           "mode": "stub-server"
         }
       ],

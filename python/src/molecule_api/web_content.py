@@ -66,7 +66,9 @@ def validate_content_url(value: str, field: str = "url") -> httpx.URL:
     return parsed.copy_with(fragment=None)
 
 
-def validate_source(raw: object, *, fetch: bool) -> WebContentSource:
+def validate_source(
+    raw: object, *, fetch: bool, hosted: bool = False
+) -> WebContentSource:
     if not isinstance(raw, Mapping):
         raise TypeError('Pass exactly one of "url" or "html".')
     field, other = ("url", "html") if fetch else ("html", "url")
@@ -77,17 +79,18 @@ def validate_source(raw: object, *, fetch: bool) -> WebContentSource:
     if isinstance(base, str) and base:
         validate_content_url(base, "baseUrl")
         source["baseUrl"] = base
-    elif "baseUrl" in raw and base != "":
+    elif "baseUrl" in raw and (base != "" or hosted):
         raise ValueError(
             '"baseUrl" must be an absolute http(s) URL without credentials.'
         )
     if fetch:
         url = value.strip()
-        length = len(url.encode("utf-16-le", errors="surrogatepass")) // 2
+        original = value if hosted else url
+        length = len(original.encode("utf-16-le", errors="surrogatepass")) // 2
         if not 1 <= length <= MAX_URL_CHARS:
             raise ValueError(f'"url" must be 1-{MAX_URL_CHARS} characters.')
         validate_content_url(url)
-        source["url"] = url
+        source["url"] = original
     else:
         if not value:
             raise ValueError('"html" must be non-empty text.')
@@ -123,11 +126,15 @@ def validate_options(raw: object) -> WebContentOptions:
         options["includeLinks"] = include_links
     if "settleMs" in raw:
         settle = raw["settleMs"]
-        if type(settle) is not int or not 0 <= settle <= MAX_SETTLE_MS:
+        if (
+            type(settle) not in (int, float)
+            or not 0 <= settle <= MAX_SETTLE_MS
+            or int(settle) != settle
+        ):
             raise ValueError(
                 f'"options.settleMs" must be an integer from 0 to {MAX_SETTLE_MS}.'
             )
-        options["settleMs"] = settle
+        options["settleMs"] = int(settle)
     return options
 
 

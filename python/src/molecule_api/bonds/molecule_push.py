@@ -137,7 +137,7 @@ class MoleculePush:
             error_code_fields=("errorKey", "code"),
         )
         self._public_key: str | None = None
-        self._public_key_lock = asyncio.Lock()
+        self._public_key_request: asyncio.Task[str] | None = None
 
     def configure(self, config: VapidConfig | None = None) -> None:
         """The hosted service manages its own VAPID configuration."""
@@ -202,17 +202,31 @@ class MoleculePush:
     def get_public_key(self) -> str | None:
         return self._public_key
 
+    async def _load_public_key(self) -> str:
+        response = await self._request("vapid-key", {})
+        key = response.get("publicKey")
+        if not isinstance(key, str) or not key:
+            raise MoleculeServiceError(
+                "The hosted push service returned no public VAPID key.", 502
+            )
+        self._public_key = key
+        return key
+
+    def _key_request_done(self, task: asyncio.Task[str]) -> None:
+        self._public_key_request = None
+        if not task.cancelled():
+            # A shared lookup can outlive all of its callers.
+            task.exception()
+
     async def fetch_public_key(self) -> str:
-        async with self._public_key_lock:
-            if self._public_key is None:
-                response = await self._request("vapid-key", {})
-                key = response.get("publicKey")
-                if not isinstance(key, str) or not key:
-                    raise MoleculeServiceError(
-                        "The hosted push service returned no public VAPID key.", 502
-                    )
-                self._public_key = key
+        if self._public_key is not None:
             return self._public_key
+        task = self._public_key_request
+        if task is None:
+            task = asyncio.create_task(self._load_public_key())
+            self._public_key_request = task
+            task.add_done_callback(self._key_request_done)
+        return await asyncio.shield(task)
 
     def generate_vapid_keys(self) -> NoReturn:
         raise MoleculeServiceError(

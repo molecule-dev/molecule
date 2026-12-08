@@ -84,6 +84,8 @@ def search_fixture():
                     {"errorKey": "broker.error.rateLimited", "error": key},
                     **{"Retry-After": "3"},
                 )
+            elif not data["query"].strip():
+                self.respond(400, {"errorKey": "hostedServices.error.invalidInput"})
             elif data["query"] == "malformed":
                 self.respond(200, {"query": "malformed"})
             else:
@@ -272,11 +274,60 @@ async def test_molecule_search_wire_and_local_validation(search_fixture):
         413,
         "hostedServices.error.inputTooLarge",
     )
-    with pytest.raises(MoleculeServiceError, match="non-empty"):
+    with pytest.raises(MoleculeServiceError) as invalid:
         await search.search(" ")
+    assert (invalid.value.status, invalid.value.error_key) == (
+        400,
+        "hostedServices.error.invalidInput",
+    )
     with pytest.raises(MoleculeServiceError, match="MOLECULE_API_KEY"):
         await MoleculeWebSearch(services_url=endpoint, api_key="").search("Tartu")
-    assert len(calls) == 3
+    assert len(calls) == 4
+
+
+async def test_molecule_search_matches_original_loopback(
+    search_fixture, run_original_provider
+):
+    fixtures = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixtures:
+        pytest.skip("The original provider dependencies are required")
+    origin, key, requests = search_fixture
+    services = origin + "/services/"
+    queries = [
+        ["Tallinn & Tartu ☀", {"country": "ee", "searchLang": "et", "count": 5}],
+        ["Tartu", {"country": "", "searchLang": "", "count": 0, "other": 44}],
+        ["  Tallinn  "],
+        [" "],
+        ["limited"],
+        ["🌿" * 201],
+    ]
+    reference = await run_original_provider(
+        "bonds/web-search/molecule",
+        """
+        const subject = new provider.MoleculeWebSearchProvider({
+          servicesUrl: data.services, apiKey: data.key,
+        });
+        const results = [];
+        for (const args of data.queries) {
+          try { results.push(await subject.search(...args)); }
+          catch (error) { results.push([error.status, error.errorKey]); }
+        }
+        process.stdout.write(JSON.stringify(results));
+        """,
+        {"services": services, "key": key, "queries": queries},
+        fixtures=(fixtures,),
+    )
+    original_requests = requests.copy()
+    requests.clear()
+    provider = MoleculeWebSearch(api_key=key, services_url=services)
+    actual = []
+    for args in queries:
+        try:
+            actual.append(await provider.search(*args))
+        except MoleculeServiceError as error:
+            actual.append([error.status, error.error_key])
+    assert actual == reference
+    assert requests == original_requests
 
 
 @pytest.mark.parametrize(

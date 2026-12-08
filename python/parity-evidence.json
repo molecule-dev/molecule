@@ -6088,9 +6088,12 @@
     "checks": [{"path": "python/tests/test_push_capture.py", "case": "Original TypeScript intercept receipt, tee outcomes, batch failure ordering, and configured, empty, hosted and generated public keys, with app-scoped recording, sink failure isolation, and redacted subscription capabilities", "mode": "contract"}]
   },
   "@molecule/api-push-notifications-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_push.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_molecule_push.py", "case": "hosted push request format, Bearer project authorization, TTL and topic forwarding, relayed expired-subscription status, input size limits, rate-limit metadata, and synchronized retryable VAPID public key reads", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_molecule_push.py", "case": "hosted push request format, Bearer project authorization, TTL and topic forwarding, relayed expired-subscription status, input size limits, rate-limit metadata, and synchronized retryable VAPID public key reads", "mode": "stub-server"},
+      {"path": "python/tests/test_molecule_push.py", "case": "Original TypeScript and Python match mixed-success batches, order and delivery status, two concurrent callers sharing a failed VAPID request, successful retry and key caching against a loopback service", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-push-notifications-web-push": {
     "status": "partial",
@@ -6183,9 +6186,12 @@
     "checks": [{"path": "python/tests/test_web_search.py", "case": "original TypeScript REST path, authentication, localized and Unicode query parameters, count bounds, ordered results and typed non-JSON failures, plus rate limits, credential-safe errors and redirect refusal on a local receiver", "mode": "stub-server"}]
   },
   "@molecule/api-web-search-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_web_search.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_web_search.py", "case": "authenticated hosted search protocol, allowlisted options, result validation, input bounds, missing credentials, and redacted broker rate limits", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_web_search.py", "case": "authenticated hosted search protocol, allowlisted options, result validation, input bounds, missing credentials, and redacted broker rate limits", "mode": "stub-server"},
+      {"path": "python/tests/test_web_search.py", "case": "Original TypeScript comparison of exact hosted query and localization payloads, result order and response shape, whitespace handling, size refusal and rate-limit status and error keys", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-web-content": {
     "status": "verified",
@@ -6201,9 +6207,12 @@
     ]
   },
   "@molecule/api-web-content-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_web_content.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_web_content.py", "case": "authenticated fetch and extract protocols, browser and settle options, private response diagnostics, size bounds, and rate-limit metadata", "mode": "stub-server"}]
+    "checks": [
+      {"path": "python/tests/test_web_content.py", "case": "authenticated fetch and extract protocols, browser and settle options, private response diagnostics, size bounds, and rate-limit metadata", "mode": "stub-server"},
+      {"path": "python/tests/test_web_content.py", "case": "Original TypeScript comparison of browser and raw fetch, local HTML extraction, exact options allowlist and base URL handling, stable refusal keys, and response metadata through a loopback service", "mode": "stub-server"}
+    ]
   },
   "@molecule/api-calendar": {
     "status": "verified",

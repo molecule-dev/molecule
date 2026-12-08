@@ -7,7 +7,6 @@ from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.molecule_web_content import MoleculeWebContent
@@ -239,3 +238,68 @@ async def test_credentialed_extract_content():
     result = await MoleculeWebContent().extract({"html": ARTICLE}, {"format": "text"})
     if "simple rules" not in result["content"]:
         pytest.fail("The hosted content extractor omitted the article text")
+
+
+async def test_molecule_web_content_matches_original_loopback(
+    content_receiver,
+    run_original_provider,
+):
+    fixtures = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixtures:
+        pytest.skip("The original provider dependencies are required")
+    origin, key, requests = content_receiver
+    services = origin + "/service"
+    cases = [
+        [
+            "fetch",
+            {"url": " https://example.test/content "},
+            {
+                "mode": "browser",
+                "format": "text",
+                "includeLinks": True,
+                "settleMs": 250.0,
+                "ignored": True,
+            },
+        ],
+        ["fetch", {"url": "https://example.test/raw"}, {"mode": "raw", "settleMs": 0}],
+        [
+            "extract",
+            {"html": "<p>Local fixture</p>", "baseUrl": "https://example.test/"},
+            {"format": "markdown", "includeLinks": False},
+        ],
+        ["extract", {"html": "<p>Local fixture</p>"}],
+        ["extract", {"html": "<p>Local fixture</p>", "baseUrl": ""}],
+        ["fetch", {"url": "https://example.test/limited"}],
+        ["fetch", {"url": "https://example.test/empty"}],
+        ["fetch", {"url": "https://example.test", "html": "Conflicting inputs"}],
+        ["fetch", {"url": "https://example.test"}, {"settleMs": 5001}],
+        ["extract", {"html": ""}],
+        ["extract", {"html": "<p>Local fixture</p>"}, {"format": "rtf"}],
+    ]
+    reference = await run_original_provider(
+        "bonds/web-content/molecule",
+        """
+        const subject = new provider.MoleculeWebContentProvider({
+          servicesUrl: data.services, apiKey: data.key,
+        });
+        const results = [];
+        for (const [method, ...args] of data.cases) {
+          try { results.push(await subject[method](...args)); }
+          catch (error) { results.push([error.status, error.errorKey]); }
+        }
+        process.stdout.write(JSON.stringify(results));
+        """,
+        {"services": services, "key": key, "cases": cases},
+        fixtures=(fixtures,),
+    )
+    original_requests = requests.copy()
+    requests.clear()
+    provider = MoleculeWebContent(api_key=key, services_url=services)
+    actual = []
+    for method, *args in cases:
+        try:
+            actual.append(await getattr(provider, method)(*args))
+        except MoleculeServiceError as error:
+            actual.append([error.status, error.error_key])
+    assert actual == reference
+    assert requests == original_requests

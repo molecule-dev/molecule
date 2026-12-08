@@ -260,6 +260,7 @@ jobs:
           MOLECULE_TEST_IMAGE_JS_DIR: ${{ runner.temp }}/molecule-image-test
           MOLECULE_TEST_COMPOSITOR_JS_DIR: ${{ runner.temp }}/molecule-image-test
           MOLECULE_TEST_BROWSER_JS_DIR: ${{ runner.temp }}/molecule-browser-test
+          MOLECULE_TEST_HOSTED_JS_DIR: ${{ runner.temp }}/molecule-utility-test
           MOLECULE_TEST_STAGING_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_TEMPLATE_JS_DIR: ${{ runner.temp }}/molecule-template-test
           MOLECULE_TEST_PAYROLL_JS_DIR: ${{ runner.temp }}/molecule-utility-test

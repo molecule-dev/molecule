@@ -40,7 +40,7 @@ class MoleculeWebSearch:
     async def search(
         self, query: str, options: WebSearchOptions | None = None
     ) -> WebSearchResult:
-        if not isinstance(query, str) or not query.strip():
+        if not isinstance(query, str):
             raise MoleculeServiceError(
                 '"query" must be non-empty text.',
                 400,
