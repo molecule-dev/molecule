@@ -81,3 +81,35 @@ func TestWebhookDoesNotFollowRedirects(t *testing.T) {
 		t.Fatal("webhook transport followed a redirect")
 	}
 }
+
+func TestWebhookSafeFetchUsesValidatedTransport(t *testing.T) {
+	transport := NewTransport(time.Second, true)
+	defer transport.Close()
+	var requests int
+	transport.client.Transport = roundTripFunc(func(r *http.Request) (*http.Response, error) {
+		requests++
+		if r.Method != http.MethodGet || r.URL.Path != "/go-public" || r.Header.Get("Accept") != "application/json" {
+			t.Fatal("validated request lost its HTTP semantics")
+		}
+		return &http.Response{StatusCode: http.StatusFound, Header: http.Header{"Location": {"/go-other"}},
+			Body: io.NopCloser(strings.NewReader(`{"fixture":true}`))}, nil
+	})
+	request, err := http.NewRequest(http.MethodGet, "https://example.com/go-public", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	request.Header.Set("Accept", "application/json")
+	response, err := transport.Do(t.Context(), request)
+	if err != nil || response.StatusCode != http.StatusFound {
+		t.Fatal("safe fetch did not preserve the redirect response")
+	}
+	body, err := io.ReadAll(response.Body)
+	response.Body.Close()
+	if err != nil || string(body) != `{"fixture":true}` {
+		t.Fatal("safe fetch did not expose the response body")
+	}
+	request.Host = "different.example.com"
+	if _, err := transport.Do(t.Context(), request); !errors.Is(err, ErrDestination) || requests != 1 {
+		t.Fatal("safe fetch changed the validated request authority")
+	}
+}

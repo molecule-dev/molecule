@@ -9,6 +9,7 @@ import (
 	"net"
 	"net/http"
 	"net/url"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/internal/publicnet"
@@ -63,29 +64,52 @@ func (t *Transport) Validate(raw string) error {
 }
 
 func (t *Transport) Post(ctx context.Context, raw string, header http.Header, payload []byte) (int, error) {
-	if err := t.Validate(raw); err != nil {
-		return 0, err
-	}
 	request, err := http.NewRequestWithContext(ctx, http.MethodPost, raw, bytes.NewReader(payload))
 	if err != nil {
 		return 0, ErrDestination
 	}
 	request.Header = header.Clone()
-	response, err := t.client.Do(request)
+	response, err := t.Do(ctx, request)
 	if err != nil {
-		if ctx.Err() != nil {
-			return 0, ctx.Err()
-		}
-		if errors.Is(err, ErrDestination) {
-			return 0, ErrDestination
-		}
-		return 0, errTransport
+		return 0, err
 	}
 	defer response.Body.Close()
 	// Discard at most a small response so a receiver cannot force an
 	// unbounded read or send raw body text into diagnostics.
 	_, _ = io.Copy(io.Discard, io.LimitReader(response.Body, 4<<10))
 	return response.StatusCode, nil
+}
+
+// Do executes a request through the validated direct transport without following redirects.
+func (t *Transport) Do(ctx context.Context, request *http.Request) (*http.Response, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if request == nil || request.URL == nil {
+		return nil, ErrDestination
+	}
+	request = request.Clone(ctx)
+	if err := t.Validate(request.URL.String()); err != nil {
+		return nil, err
+	}
+	if request.Host != "" && !strings.EqualFold(request.Host, request.URL.Host) {
+		return nil, ErrDestination
+	}
+	switch strings.ToUpper(request.Method) {
+	case http.MethodConnect, http.MethodTrace, "TRACK":
+		return nil, errTransport
+	}
+	response, err := t.client.Do(request)
+	if err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		if errors.Is(err, ErrDestination) {
+			return nil, ErrDestination
+		}
+		return nil, errTransport
+	}
+	return response, nil
 }
 
 func (t *Transport) Close() { t.client.CloseIdleConnections() }
