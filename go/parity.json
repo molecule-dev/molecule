@@ -3877,7 +3877,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/database/d1/d1_test.go",
-          "case": "TestD1BindingAgainstNativeSQLite"
+          "case": "TestD1BindingAgainstNativeSQLite",
+          "receipt": "go/evidence/local-live-d1-sqlite-c04b49ee45.json"
         },
         {
           "mode": "stub-server",
