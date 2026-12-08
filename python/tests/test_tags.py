@@ -1,15 +1,29 @@
 """Exercise tag authorization, taxonomy, and polymorphic associations."""
 
 import asyncio
+import json
 import secrets
+import shutil
+from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.custom_permissions import CustomPermissions
-from molecule_api.resources.tags import TagOwnershipResolvers, Tags
+from molecule_api.permissions import Permissions
+from molecule_api.resources.tags import (
+    TAG_ADMIN_PERMISSION,
+    TAG_PERMISSION_ACTION,
+    TAG_PERMISSION_RESOURCE,
+    TagOwnership,
+    TagOwnershipResolvers,
+    Tags,
+    is_tag_admin,
+)
 from molecule_api.server import TAG, USER, create_app
+from molecule_api.session import Session
 
 
 def _bonds(database):
@@ -19,6 +33,113 @@ def _bonds(database):
     bonds.bond("jwt", JwtSessionTokens(key, key, "HS256"))
     bonds.bond("password", BcryptPassword(4))
     return bonds
+
+
+async def test_tag_registries_and_admin_predicate_match_original_typescript():
+    node = shutil.which("node")
+    directory = Path(__file__).resolve().parents[2] / "packages/api/resources/tag/src"
+    if not node or not directory.is_dir():
+        pytest.skip("Node and the original TypeScript tag policy are required")
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { registerHooks } from 'node:module';
+        const modules = {
+          '@molecule/api-logger': 'export const logger = { debug() {}, warn() {} };',
+          '@molecule/api-i18n': 'export const t = (_, values, options) => options.defaultValue;',
+          '@molecule/api-permissions': 'export const hasProvider = () => false; export const can = async () => false;',
+        };
+        registerHooks({
+          resolve(specifier, context, next) {
+            return modules[specifier] ? {
+              shortCircuit: true,
+              url: 'data:text/javascript,' + encodeURIComponent(modules[specifier]),
+            } : next(specifier, context);
+          },
+        });
+        const base = process.argv[1];
+        const tags = await import(base + '/registry.ts');
+        const auth = await import(base + '/authorizers/index.ts');
+        const parent = { resourceType: 'article', resourceId: 'fixture', userId: 'owner' };
+        const decisions = [await tags.isTagWriteAuthorized(parent)];
+        const resolver = context => context.userId === 'owner';
+        tags.registerTagOwnershipResolver('article', resolver);
+        decisions.push(tags.getTagOwnershipResolver('article') === resolver);
+        decisions.push(await tags.isTagWriteAuthorized(parent));
+        decisions.push(await tags.isTagWriteAuthorized({ ...parent, userId: 'other' }));
+        decisions.push(tags.unregisterTagOwnershipResolver('article'));
+        decisions.push(tags.unregisterTagOwnershipResolver('article'));
+        tags.registerTagOwnershipResolver('article', async () => { throw new Error('fixture'); });
+        decisions.push(await tags.isTagWriteAuthorized(parent));
+        tags.clearTagOwnershipResolvers();
+        decisions.push(await tags.isTagWriteAuthorized(parent));
+        const claims = [
+          undefined, { isAdmin: true }, { userId: 'fixture' },
+          { userId: 'fixture', isAdmin: true }, { userId: 'fixture', isAdmin: 'true' },
+          { userId: 'fixture', roles: ['admin'] }, { userId: 'fixture', role: 'admin' },
+          { userId: 'fixture', permissions: ['tag:manage'] },
+        ];
+        const admin = await Promise.all(claims.map(session => auth.isTagAdmin({ locals: { session } })));
+        console.log(JSON.stringify({
+          decisions, admin, constants: [auth.TAG_ADMIN_PERMISSION, auth.TAG_PERMISSION_ACTION, auth.TAG_PERMISSION_RESOURCE],
+        }));
+        """,
+        directory.as_uri(),
+        env={},
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, diagnostic = await asyncio.wait_for(process.communicate(), 10)
+    assert process.returncode == 0, diagnostic.decode()
+
+    owners = TagOwnershipResolvers()
+    parent = TagOwnership("article", "fixture", "owner")
+    decisions = [await owners.allows(parent)]
+
+    def resolver(context):
+        return context.user_id == "owner"
+
+    owners.register("article", resolver)
+    decisions.extend(
+        (
+            owners.get("article") is resolver,
+            await owners.allows(parent),
+            await owners.allows(TagOwnership("article", "fixture", "other")),
+            owners.unregister("article"),
+            owners.unregister("article"),
+        )
+    )
+
+    async def unavailable(_parent):
+        raise OSError("fixture")
+
+    owners.register("article", unavailable)
+    decisions.append(await owners.allows(parent))
+    owners.clear()
+    decisions.append(await owners.allows(parent))
+
+    permissions = Permissions(BondRegistry())
+    sessions = (
+        None,
+        Session("", "device", None, {"isAdmin": True}),
+        Session("fixture", "device", None),
+        Session("fixture", "device", None, {"isAdmin": True}),
+        Session("fixture", "device", None, {"isAdmin": "true"}),
+        Session("fixture", "device", None, {"roles": ["admin"]}),
+        Session("fixture", "device", None, {"role": "admin"}),
+        Session("fixture", "device", None, {"permissions": ["tag:manage"]}),
+    )
+    assert {
+        "decisions": decisions,
+        "admin": [await is_tag_admin(session, permissions) for session in sessions],
+        "constants": [
+            TAG_ADMIN_PERMISSION,
+            TAG_PERMISSION_ACTION,
+            TAG_PERMISSION_RESOURCE,
+        ],
+    } == json.loads(output)
 
 
 async def test_concurrent_tag_creation_and_idempotent_attachment(resource_database):

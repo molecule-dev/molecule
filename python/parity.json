@@ -9992,8 +9992,13 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "path": "python/tests/test_tags.py",
+          "case": "direct TypeScript comparison for admin permission constants, signed session claim semantics, scoped tag ownership resolver dispatch, replacement and removal, and fail-closed errors",
+          "mode": "contract"
+        },
         {
           "path": "python/tests/test_tags.py",
           "case": "all nine tag routes and operation-specific error envelopes, signed admin claims and permission grants, parent ownership checks, unique slugs, bounded popular limits with JavaScript query number forms, idempotent attachment, and cascading deletion on SQLite and PostgreSQL",

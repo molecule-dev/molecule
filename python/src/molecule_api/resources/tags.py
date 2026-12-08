@@ -21,8 +21,12 @@ from molecule_api.resources.access import (
     ResourceOwnership,
     can_manage,
 )
-from molecule_api.session import Sessions, resource_id
+from molecule_api.session import Session, Sessions, resource_id
 from molecule_api.slug import slugify, unique_slug_in_table
+
+TAG_PERMISSION_ACTION = "manage"
+TAG_PERMISSION_RESOURCE = "tag"
+TAG_ADMIN_PERMISSION = f"{TAG_PERMISSION_RESOURCE}:{TAG_PERMISSION_ACTION}"
 
 TagOwnership = ResourceOwnership
 TagOwnershipResolver = OwnershipResolver
@@ -39,6 +43,15 @@ class TagFields(BaseModel):
 class AttachTag(BaseModel):
     model_config = ConfigDict(strict=True)
     tagId: str
+
+
+async def is_tag_admin(session: Session | None, permissions: Permissions) -> bool:
+    """Check whether an authenticated session can manage the shared taxonomy."""
+    return bool(
+        session is not None
+        and session.user_id
+        and await can_manage(session, permissions, TAG_PERMISSION_RESOURCE)
+    )
 
 
 def _not_found() -> ApiError:
@@ -191,9 +204,9 @@ class TagRoutes:
         )
         return router
 
-    async def _require_admin(self, request: Request) -> None:
+    async def require_admin(self, request: Request) -> None:
         session = await self.sessions.authenticate(request)
-        if not await can_manage(session, self.permissions, "tag"):
+        if not await is_tag_admin(session, self.permissions):
             raise ApiError(
                 403, "tag.error.forbidden", "Admin access required to manage tags"
             )
@@ -240,7 +253,7 @@ class TagRoutes:
         return json_response(matches)
 
     async def create(self, request: Request) -> Response:
-        await self._require_admin(request)
+        await self.require_admin(request)
         data = await parse_resource_input(
             request,
             TagFields,
@@ -260,7 +273,7 @@ class TagRoutes:
         return json_response(tag)
 
     async def update(self, id: str, request: Request) -> Response:
-        await self._require_admin(request)
+        await self.require_admin(request)
         normalized = resource_id(id)
         if normalized is None:
             raise _not_found()
@@ -281,7 +294,7 @@ class TagRoutes:
         return json_response(tag)
 
     async def delete(self, id: str, request: Request) -> Response:
-        await self._require_admin(request)
+        await self.require_admin(request)
         normalized = resource_id(id)
         with resource_operation("tag.error.deleteFailed", "Failed to delete tag"):
             deleted = normalized is not None and await self.tags.delete(normalized)
