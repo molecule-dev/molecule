@@ -4893,7 +4893,7 @@
           "mode": "stub-server"
         },
         {
-          "path": "python/tests/test_geolocation.py",
+          "path": "python/evidence/vendor-nominatim-37231c71.json",
           "case": "keyless public geocoding and reverse geocoding with an identifying user agent and request rate limit",
           "mode": "vendor-live"
         }
@@ -4918,7 +4918,7 @@
           "mode": "stub-server"
         },
         {
-          "path": "python/tests/test_geolocation.py",
+          "path": "python/evidence/vendor-photon-37231c71.json",
           "case": "keyless public Photon address and reverse geocoding",
           "mode": "vendor-live"
         }
@@ -12062,7 +12062,7 @@
           "mode": "stub-server"
         },
         {
-          "path": "python/evidence/vendor-open-meteo.json",
+          "path": "python/evidence/vendor-open-meteo-37231c71.json",
           "case": "current, daily, and hourly metric weather from the public keyless Open-Meteo forecast API",
           "mode": "vendor-live"
         }

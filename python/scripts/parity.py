@@ -455,11 +455,19 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             or operations != expected
         ):
             raise ValueError(f"Invalid Garage S3 verification data: {relative}")
-    elif (vendor := receipt.get("vendor")) in {"open-meteo", "ecb"}:
+    elif (vendor := receipt.get("vendor")) in {"open-meteo", "ecb", "nominatim", "photon"}:
         expected = {
             "open-meteo": (
                 "test_open_meteo_live",
                 [["current-conditions", "daily-forecast", "hourly-forecast"]],
+            ),
+            "nominatim": (
+                "test_openstreetmap_live",
+                [["forward-geocoding", "reverse-geocoding"]],
+            ),
+            "photon": (
+                "test_openstreetmap_live",
+                [["forward-geocoding", "reverse-geocoding"]],
             ),
             "ecb": (
                 "test_live_ecb_reference_feed",
