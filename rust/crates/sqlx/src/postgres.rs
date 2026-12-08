@@ -1,17 +1,17 @@
 //! Native PostgreSQL queries, SQLSTATE errors and transactional connection leases.
 
-use std::str::FromStr;
+use std::net::IpAddr;
 #[cfg(unix)]
-use std::{path::Path, time::Duration};
+use std::path::Path;
+use std::str::FromStr;
+use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
 use molecule_api::database::{
     Cell, DatabaseError, Field, Parameter, ParameterType, QueryResult, Row,
 };
-#[cfg(unix)]
-use sqlx::postgres::PgSslMode;
-use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow};
+use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
 use uuid::Uuid;
 
@@ -25,12 +25,15 @@ pub struct Postgres {
 }
 
 impl Postgres {
-    /// Open PostgreSQL with the connection URL's TLS policy and disable SQL logging.
+    /// Open PostgreSQL with verified TLS for remote hosts and redacted statement telemetry.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
-        let options = PgConnectOptions::from_str(url)
+        let options = connection_options(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
         let pool = PgPoolOptions::new()
+            .max_connections(10)
+            .acquire_timeout(Duration::from_secs(10))
+            .idle_timeout(Duration::from_secs(30))
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
@@ -64,7 +67,46 @@ impl Postgres {
     }
 }
 
+fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
+    let mut url =
+        url::Url::parse(input).map_err(|error| sqlx::Error::Configuration(Box::new(error)))?;
+    let tls = url
+        .query_pairs()
+        .find_map(|(key, value)| (key == "sslmode").then(|| value.into_owned()));
+    if tls.as_deref() == Some("no-verify") {
+        let params = url
+            .query_pairs()
+            .into_owned()
+            .filter(|(key, _)| key != "sslmode")
+            .collect::<Vec<_>>();
+        url.query_pairs_mut()
+            .clear()
+            .extend_pairs(params)
+            .append_pair("sslmode", "require");
+    }
+    let options = PgConnectOptions::from_str(url.as_str())?;
+    let host = options.get_host().trim_matches(['[', ']']);
+    let local = options.get_socket().is_some()
+        || host.eq_ignore_ascii_case("localhost")
+        || host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback());
+    let mode = match tls.as_deref() {
+        Some("disable") => PgSslMode::Disable,
+        Some("no-verify") => PgSslMode::Require,
+        Some("verify-ca") => PgSslMode::VerifyCa,
+        Some("verify-full" | "require") => PgSslMode::VerifyFull,
+        None | Some("allow" | "prefer") if local => PgSslMode::Disable,
+        _ => PgSslMode::VerifyFull,
+    };
+    Ok(options.ssl_mode(mode))
+}
+
 implement_pool!(Postgres, sqlx::Postgres);
+crate::migrations::implement_migrator!(
+    Postgres,
+    "BEGIN",
+    crate::migrations::POSTGRES_LEDGER,
+    Postgres
+);
 
 async fn query_on<'a>(
     executor: &'a mut sqlx::PgConnection,
@@ -164,4 +206,46 @@ fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {
             Ok((column.name().to_owned(), cell))
         })
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn postgres_verifies_remote_tls_and_honors_explicit_mode() {
+        for (url, expected) in [
+            ("postgres://rust@localhost/rust-fixture", PgSslMode::Disable),
+            ("postgres://rust@[::1]/rust-fixture", PgSslMode::Disable),
+            (
+                "postgres://rust@db.rust.example.test/rust-fixture",
+                PgSslMode::VerifyFull,
+            ),
+            (
+                "postgres://localhost@db.rust.example.test/rust-fixture",
+                PgSslMode::VerifyFull,
+            ),
+            (
+                "postgres://rust@db.rust.example.test/rust-fixture?sslmode=require",
+                PgSslMode::VerifyFull,
+            ),
+            (
+                "postgres://rust@db.rust.example.test/rust-fixture?sslmode=disable",
+                PgSslMode::Disable,
+            ),
+            (
+                "postgres://rust@db.rust.example.test/rust-fixture?sslmode=no-verify",
+                PgSslMode::Require,
+            ),
+            (
+                "postgres://rust@localhost/rust-fixture?sslmode=verify-ca",
+                PgSslMode::VerifyCa,
+            ),
+        ] {
+            assert_eq!(
+                std::mem::discriminant(&connection_options(url).unwrap().get_ssl_mode()),
+                std::mem::discriminant(&expected),
+            );
+        }
+    }
 }

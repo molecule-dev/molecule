@@ -2895,11 +2895,22 @@
         "case": "postgres_store_contract",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/store_contract.rs"
+      },
+      {
+        "case": "postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/migration_contract.rs"
+      },
+      {
+        "case": "sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/migration_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/database.rs",
-      "rust/crates/molecule-api/src/data_store.rs"
+      "rust/crates/molecule-api/src/data_store.rs",
+      "rust/crates/molecule-api/src/database/migration.rs"
     ],
     "status": "partial"
   },
@@ -3084,10 +3095,21 @@
         "runtimeCommit": "0d1494ba4d4861718a0d2bd3c5c068e02438dbbd",
         "url": "https://github.com/molecule-dev/mlcl/blob/8fceb631590f82f472fc4124900e4938e6c1ea28/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-tags-live.json"
+      },
+      {
+        "case": "postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/migration_contract.rs"
+      },
+      {
+        "case": "postgres_verifies_remote_tls_and_honors_explicit_mode",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/src/postgres.rs"
       }
     ],
     "implementation": [
-      "rust/crates/sqlx/src/postgres.rs"
+      "rust/crates/sqlx/src/postgres.rs",
+      "rust/crates/sqlx/src/migrations.rs"
     ],
     "status": "partial"
   },
@@ -3164,10 +3186,16 @@
         "runtimeCommit": "0d1494ba4d4861718a0d2bd3c5c068e02438dbbd",
         "url": "https://github.com/molecule-dev/mlcl/blob/8fceb631590f82f472fc4124900e4938e6c1ea28/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-tags-live.json"
+      },
+      {
+        "case": "sqlite_migrations_serialize_file_replay_and_roll_back_a_failed_script",
+        "mode": "contract",
+        "path": "rust/crates/sqlx/tests/migration_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/sqlx/src/sqlite.rs"
+      "rust/crates/sqlx/src/sqlite.rs",
+      "rust/crates/sqlx/src/migrations.rs"
     ],
     "status": "partial"
   },

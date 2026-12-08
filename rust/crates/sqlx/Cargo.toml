@@ -11,6 +11,7 @@ futures-util.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 serde_json.workspace = true
 sqlx.workspace = true
+url.workspace = true
 uuid.workspace = true
 
 [features]
@@ -18,7 +19,6 @@ mysql = ["sqlx/mysql"]
 
 [dev-dependencies]
 tokio.workspace = true
-url.workspace = true
 
 [lints]
 workspace = true

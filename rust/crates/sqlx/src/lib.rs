@@ -5,6 +5,7 @@ use std::sync::Arc;
 use molecule_api::database::{DatabaseError, ErrorKind};
 
 mod adapter;
+mod migrations;
 #[cfg(feature = "mysql")]
 mod mysql;
 mod postgres;
@@ -25,6 +26,7 @@ pub enum Operation {
     Commit,
     Rollback,
     Reset,
+    Migrate,
 }
 
 /// Redacted telemetry. A consumer receives neither statement text nor values.

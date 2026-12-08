@@ -51,6 +51,12 @@ impl Sqlite {
 }
 
 implement_pool!(Sqlite, sqlx::Sqlite);
+crate::migrations::implement_migrator!(
+    Sqlite,
+    "BEGIN IMMEDIATE",
+    crate::migrations::SQLITE_LEDGER,
+    Sqlite
+);
 
 async fn query_on<'a>(
     connection: &'a mut sqlx::SqliteConnection,

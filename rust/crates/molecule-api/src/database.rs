@@ -12,6 +12,7 @@ use uuid::Uuid;
 
 use crate::bond::Category;
 
+pub mod migration;
 pub mod sqlite_syntax;
 
 /// The core database category.

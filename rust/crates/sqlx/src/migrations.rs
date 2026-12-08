@@ -1,0 +1,244 @@
+use std::ops::Range;
+
+pub(crate) const POSTGRES_LEDGER: &str = r#"
+    SELECT pg_advisory_xact_lock(hashtextextended('_molecule_migrations', 0));
+    CREATE TABLE IF NOT EXISTS "_molecule_migrations" (
+        "file" TEXT PRIMARY KEY NOT NULL,
+        "applied_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+    )
+"#;
+pub(crate) const SQLITE_LEDGER: &str = r#"
+    CREATE TABLE IF NOT EXISTS "_molecule_migrations" (
+        "file" TEXT PRIMARY KEY NOT NULL,
+        "applied_at" TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))
+    )
+"#;
+
+#[derive(Clone, Copy, Eq, PartialEq)]
+pub(crate) enum Dialect {
+    Postgres,
+    Sqlite,
+}
+
+macro_rules! implement_migrator {
+    ($provider:ident, $begin:literal, $setup:path, $dialect:ident) => {
+        impl molecule_api::database::migration::Migrator for $provider {
+            fn migrate<'a>(
+                &'a self,
+                plan: &'a molecule_api::database::migration::MigrationPlan,
+            ) -> molecule_api::database::migration::MigrationFuture<'a> {
+                use crate::migrations::{Dialect, transaction_body};
+                use molecule_api::database::migration::{MigrationError, MigrationSummary};
+                Box::pin(async move {
+                    let mut summary = MigrationSummary::default();
+                    for migration in plan.entries() {
+                        let key = plan.namespace().map_or_else(
+                            || migration.file.clone(),
+                            |namespace| format!("{namespace}/{}", migration.file),
+                        );
+                        let fail = |error| MigrationError::WriteFile {
+                            file: key.clone(),
+                            source: self.reporter.driver(Operation::Migrate, error),
+                        };
+                        let mut transaction = self.pool.begin_with($begin).await.map_err(fail)?;
+                        sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql($setup))
+                            .await
+                            .map_err(fail)?;
+                        let recorded: i64 = sqlx::query_scalar(
+                            r#"SELECT COUNT(*) FROM "_molecule_migrations" WHERE "file" = $1"#,
+                        )
+                        .bind(&key)
+                        .fetch_one(&mut *transaction)
+                        .await
+                        .map_err(fail)?;
+                        if recorded != 0 {
+                            transaction.commit().await.map_err(fail)?;
+                            summary.skipped.push(key);
+                            continue;
+                        }
+                        let sql = transaction_body(&migration.sql, Dialect::$dialect).ok_or_else(
+                            || MigrationError::InvalidTransaction { file: key.clone() },
+                        )?;
+                        sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql(sql))
+                            .await
+                            .map_err(fail)?;
+                        sqlx::query(r#"INSERT INTO "_molecule_migrations" ("file") VALUES ($1)"#)
+                            .bind(&key)
+                            .execute(&mut *transaction)
+                            .await
+                            .map_err(fail)?;
+                        transaction.commit().await.map_err(fail)?;
+                        summary.applied.push(key);
+                    }
+                    Ok(summary)
+                })
+            }
+        }
+    };
+}
+
+pub(crate) use implement_migrator;
+
+/// Allow one outer transaction wrapper while leaving ledger ownership to the runner.
+pub(crate) fn transaction_body(sql: &str, dialect: Dialect) -> Option<&str> {
+    let masked = mask(sql, dialect);
+    let mut offset = 0;
+    let mut begin = None;
+    let mut end = None;
+    let mut first = true;
+    let mut trigger = false;
+    for statement in masked.split_inclusive(';') {
+        let start = offset;
+        offset += statement.len();
+        let command = statement.trim().trim_end_matches(';').trim();
+        if command.is_empty() {
+            continue;
+        }
+        let upper = command.to_ascii_uppercase();
+        let words = upper.split_ascii_whitespace().collect::<Vec<_>>();
+        if trigger {
+            if words == ["END"] {
+                trigger = false;
+            }
+            continue;
+        }
+        if end.is_some() {
+            return None;
+        }
+        match words.as_slice() {
+            ["CREATE", "TRIGGER", ..] | ["CREATE", "TEMP" | "TEMPORARY", "TRIGGER", ..]
+                if dialect == Dialect::Sqlite =>
+            {
+                trigger = true;
+            }
+            ["BEGIN"]
+            | [
+                "BEGIN",
+                "TRANSACTION" | "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE",
+            ]
+            | [
+                "BEGIN",
+                "DEFERRED" | "IMMEDIATE" | "EXCLUSIVE",
+                "TRANSACTION",
+            ] if first => {
+                begin = Some(offset);
+            }
+            ["COMMIT" | "END"] | ["COMMIT" | "END", "TRANSACTION"] if begin.is_some() => {
+                end = Some(start);
+            }
+            [
+                "BEGIN" | "COMMIT" | "END" | "ABORT" | "ROLLBACK" | "SAVEPOINT" | "RELEASE",
+                ..,
+            ]
+            | ["START" | "PREPARE", "TRANSACTION", ..] => return None,
+            _ => {}
+        }
+        first = false;
+    }
+    match (begin, end) {
+        (Some(begin), Some(end)) => sql.get(begin..end),
+        (None, None) => Some(sql),
+        _ => None,
+    }
+}
+
+fn mask(sql: &str, dialect: Dialect) -> String {
+    let bytes = sql.as_bytes();
+    let mut masked = bytes.to_vec();
+    let mut cursor = 0;
+    while cursor < bytes.len() {
+        let skip = match bytes[cursor..] {
+            [b'-', b'-', ..] => Some(
+                cursor
+                    + bytes[cursor..]
+                        .iter()
+                        .position(|byte| *byte == b'\n')
+                        .unwrap_or(bytes.len() - cursor),
+            ),
+            [b'/', b'*', ..] => Some(skip_comment(
+                bytes,
+                cursor + 2,
+                dialect == Dialect::Postgres,
+            )),
+            [quote @ (b'\'' | b'"'), ..] => {
+                let escape = dialect == Dialect::Postgres
+                    && quote == b'\''
+                    && cursor > 0
+                    && matches!(bytes[cursor - 1], b'e' | b'E');
+                Some(skip_quote(bytes, cursor + 1, quote, escape))
+            }
+            [quote @ (b'`' | b'['), ..] if dialect == Dialect::Sqlite => Some(skip_quote(
+                bytes,
+                cursor + 1,
+                if quote == b'[' { b']' } else { quote },
+                false,
+            )),
+            [b'$', ..] if dialect == Dialect::Postgres => {
+                dollar_delimiter(bytes, cursor).map(|delimiter| {
+                    bytes[delimiter.end..]
+                        .windows(delimiter.len())
+                        .position(|window| window == &bytes[delimiter.clone()])
+                        .map_or(bytes.len(), |offset| {
+                            delimiter.end + offset + delimiter.len()
+                        })
+                })
+            }
+            _ => None,
+        };
+        if let Some(end) = skip {
+            masked[cursor..end].fill(b' ');
+            cursor = end;
+        } else {
+            cursor += 1;
+        }
+    }
+    String::from_utf8(masked).expect("masking complete SQL tokens preserves UTF-8")
+}
+
+fn skip_comment(bytes: &[u8], mut cursor: usize, nested: bool) -> usize {
+    let mut depth = 1;
+    while cursor + 1 < bytes.len() {
+        match &bytes[cursor..cursor + 2] {
+            b"/*" if nested => {
+                depth += 1;
+                cursor += 2;
+            }
+            b"*/" => {
+                cursor += 2;
+                depth -= 1;
+                if depth == 0 {
+                    return cursor;
+                }
+            }
+            _ => cursor += 1,
+        }
+    }
+    bytes.len()
+}
+
+fn skip_quote(bytes: &[u8], mut cursor: usize, quote: u8, escape: bool) -> usize {
+    while let Some(&byte) = bytes.get(cursor) {
+        cursor += 1;
+        if escape && byte == b'\\' && cursor < bytes.len() {
+            cursor += 1;
+        } else if byte == quote {
+            if quote == b']' || bytes.get(cursor) != Some(&quote) {
+                return cursor;
+            }
+            cursor += 1;
+        }
+    }
+    cursor
+}
+
+fn dollar_delimiter(bytes: &[u8], start: usize) -> Option<Range<usize>> {
+    let rest = bytes.get(start + 1..)?;
+    if rest.first()?.is_ascii_digit() {
+        return None;
+    }
+    let tag = rest
+        .iter()
+        .take_while(|byte| byte.is_ascii_alphanumeric() || **byte == b'_')
+        .count();
+    (rest.get(tag) == Some(&b'$')).then_some(start..start + tag + 2)
+}
