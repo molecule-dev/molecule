@@ -82,29 +82,88 @@ function selectorNameOf(token) {
 
 /**
  * A rule's CSS with the class it is written for taken out of its selector, to compare two
- * spellings of one rule; `null` where the selector does not name the class as expected.
+ * spellings of one rule; `null` where no selector names the class.
+ *
+ * @remarks
+ * Only a class in a selector is taken out, which is a name after a dot. A declaration can say the
+ * same name (`font-headline` is `font-family: var(--font-headline)`), and that is the rule's own
+ * text: left alone, it is the same on both sides.
  *
  * @param {string} css - The CSS of one class.
  * @param {string} token - The class name.
- * @returns {string | null} The CSS with the class name in place of every occurrence, or `null`.
+ * @returns {string | null} The CSS with the class name in place of each selector's, or `null`.
  */
 function withoutClassName(css, token) {
-  const bare = css.replace(selectorNameOf(token), '&')
+  const inSelector = new RegExp(`(?<=\\.)${selectorNameOf(token).source}`, 'g')
+  const bare = css.replace(inSelector, '&')
   return bare === css ? null : alike(bare)
 }
 
 /**
- * A rule's CSS with two ways of writing one value written the same: a share of opacity as its
- * fraction (`opacity: 7%` is `opacity: 0.07`), and a value the build negates through a calculation
- * (`calc(6deg * -1)` is `-6deg`).
+ * The text outside its quoted parts, as `transform` writes it; the quoted parts are left as they
+ * are, so a value that says `0px` or `color-mix` is not taken for a length or a colour.
+ *
+ * @param {string} css - A rule's CSS.
+ * @param {(text: string) => string} transform - What writes the text outside quotes.
+ * @returns {string} The CSS with each part outside quotes transformed.
+ */
+function outsideQuotes(css, transform) {
+  let at = 0
+  let out = ''
+  for (const match of css.matchAll(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g)) {
+    out += transform(css.slice(at, match.index)) + match[0]
+    at = match.index + match[0].length
+  }
+  return out + transform(css.slice(at))
+}
+
+/**
+ * Every colour mixed towards transparent in a rule's text, as mixed in no space in particular:
+ * `color-mix(in oklab, X 10%, transparent)` and `color-mix(in srgb,X 10%,transparent)` are both
+ * `color-mix(in *,X 10%,transparent)`.
+ *
+ * @remarks
+ * A colour mixed towards transparent keeps its own colour at that share of its opacity, whatever
+ * space it is mixed in: the interpolation is of premultiplied values. A mix towards any other
+ * colour depends on the space, and is left as it is.
+ *
+ * @param {string} css - A rule's text outside quotes.
+ * @returns {string} The text with each mix towards transparent written the one way.
+ */
+function oneMixSpace(css) {
+  const at = css.indexOf('color-mix(')
+  if (at === -1) return css
+  const open = at + 'color-mix('.length
+  let depth = 1
+  let close = open
+  for (; close < css.length && depth > 0; close++) {
+    if (css[close] === '(') depth++
+    else if (css[close] === ')') depth--
+  }
+  if (depth !== 0) return css.slice(0, open) + oneMixSpace(css.slice(open))
+  const inner = oneMixSpace(css.slice(open, close - 1))
+  const mix = inner.match(/^in\s+[\w-]+\s*,\s*(.*?)\s+([\d.]+)%\s*,\s*transparent$/)
+  const written = mix ? `in *,${mix[1]} ${mix[2]}%,transparent` : inner
+  return `${css.slice(0, at)}color-mix(${written})${oneMixSpace(css.slice(close))}`
+}
+
+/**
+ * A rule's CSS with two ways of writing one value written the same:
+ *   - a share of opacity as its fraction (`opacity: 7%` is `opacity: 0.07`);
+ *   - a value the build negates through a calculation (`calc(6deg * -1)` is `-6deg`);
+ *   - a length of zero with its unit and without (`0px 12px` is `0 12px`);
+ *   - a colour mixed towards transparent in one space and in another.
  *
  * @param {string} css - The CSS of one class.
  * @returns {string} The CSS with each of those values as the other writes it.
  */
 function alike(css) {
-  return css
-    .replace(/opacity:\s*([\d.]+)%/g, (_, percent) => `opacity: ${Number(percent) / 100}`)
-    .replace(/calc\((-?[\d.]+[a-z%]*) \* -1\)/g, (_, value) => `-${value}`)
+  return outsideQuotes(css, (text) =>
+    oneMixSpace(text)
+      .replace(/opacity:\s*([\d.]+)%/g, (_, percent) => `opacity: ${Number(percent) / 100}`)
+      .replace(/calc\((-?[\d.]+[a-z%]*) \* -1\)/g, (_, value) => `-${value}`)
+      .replace(/\b0px\b/g, '0'),
+  )
 }
 
 /**

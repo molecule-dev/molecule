@@ -87,6 +87,38 @@ describe('loadTailwindOracle', () => {
     // A name the build gives no CSS spells nothing.
     expect(oracle.sameRule('p-4', 'chart-tooltip')).toBe(false)
     expect(oracle.sameRule('chart-tooltip', 'p-4')).toBe(false)
+    // A class whose own value says its name, as a font family named after its class.
+    expect(oracle.sameRule('[font-family:var(--font-sans)]', 'font-sans')).toBe(true)
+    expect(oracle.sameRule('[font-family:var(--font-sans)]', 'font-serif')).toBe(false)
+    // A length of zero is the same with its unit and without it.
+    expect(
+      oracle.sameRule('shadow-[0px_12px_rgba(0,0,0,0.1)]', 'shadow-[0_12px_rgba(0,0,0,0.1)]'),
+    ).toBe(true)
+    expect(
+      oracle.sameRule('shadow-[0px_12px_rgba(0,0,0,0.1)]', 'shadow-[0_14px_rgba(0,0,0,0.1)]'),
+    ).toBe(false)
+    // A colour mixed towards transparent is that colour at that share, whatever the space.
+    expect(
+      oracle.sameRule(
+        'bg-[color-mix(in_srgb,var(--color-red-500)_10%,transparent)]',
+        'bg-red-500/10',
+      ),
+    ).toBe(true)
+    expect(
+      oracle.sameRule(
+        'bg-[color-mix(in_srgb,var(--color-red-500)_10%,transparent)]',
+        'bg-red-500/20',
+      ),
+    ).toBe(false)
+    // Towards another colour, the space is part of the colour.
+    expect(
+      oracle.sameRule(
+        'bg-[color-mix(in_srgb,white_10%,black)]',
+        'bg-[color-mix(in_oklab,white_10%,black)]',
+      ),
+    ).toBe(false)
+    // A quoted text is not a value: `0px` as content is the text it says.
+    expect(oracle.sameRule("content-['0px']", "content-['0']")).toBe(false)
     // The CSS of one class is the build's answer itself.
     expect(oracle.ruleOf('shrink-0')).toBe('.shrink-0 {\n  flex-shrink: 0;\n}\n')
     expect(oracle.ruleOf('chart-tooltip')).toBeNull()
