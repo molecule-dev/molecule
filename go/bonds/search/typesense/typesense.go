@@ -8,8 +8,10 @@ import (
 	"errors"
 	"io"
 	"maps"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -37,6 +39,21 @@ var _ search.Provider = (*Provider)(nil)
 
 // New creates a scoped Typesense client.
 func New(cfg Config) (*Provider, error) {
+	if cfg.URL == "" && cfg.Client == nil {
+		if host := os.Getenv("TYPESENSE_HOST"); host != "" {
+			port, protocol := os.Getenv("TYPESENSE_PORT"), os.Getenv("TYPESENSE_PROTOCOL")
+			if port == "" {
+				port = "8108"
+			}
+			if protocol == "" {
+				protocol = "http"
+			}
+			cfg.URL = (&url.URL{Scheme: protocol, Host: net.JoinHostPort(host, port)}).String()
+			if cfg.APIKey == "" {
+				cfg.APIKey = os.Getenv("TYPESENSE_API_KEY")
+			}
+		}
+	}
 	if cfg.URL == "" {
 		cfg.URL = "http://localhost:8108"
 	}
@@ -177,6 +194,10 @@ func (p *Provider) BulkIndex(ctx context.Context, name string, docs []search.Doc
 }
 
 func (p *Provider) Search(ctx context.Context, name string, query search.Query) (search.Result, error) {
+	return p.search(ctx, name, query, nil)
+}
+
+func (p *Provider) search(ctx context.Context, name string, query search.Query, suggest *search.SuggestOptions) (search.Result, error) {
 	path, err := p.path(name)
 	if err != nil {
 		return search.Result{}, err
@@ -202,6 +223,12 @@ func (p *Provider) Search(ctx context.Context, name string, query search.Query) 
 	}
 	parameters := url.Values{
 		"q": {text}, "query_by": {queryBy}, "page": {strconv.Itoa(page)}, "per_page": {strconv.Itoa(perPage)},
+	}
+	if suggest != nil {
+		parameters.Set("prefix", "true")
+		if suggest.Fuzzy {
+			parameters.Set("num_typos", "2")
+		}
 	}
 	if len(sort) > 0 {
 		parameters.Set("sort_by", strings.Join(sort, ","))
@@ -277,7 +304,7 @@ func (p *Provider) Suggest(ctx context.Context, name, text string, options searc
 	if options.Limit == 0 {
 		options.Limit = 10
 	}
-	result, err := p.Search(ctx, name, search.Query{Text: text, PerPage: options.Limit, Fields: options.Fields})
+	result, err := p.search(ctx, name, search.Query{Text: text, PerPage: options.Limit, Fields: options.Fields}, &options)
 	if err != nil {
 		return nil, err
 	}

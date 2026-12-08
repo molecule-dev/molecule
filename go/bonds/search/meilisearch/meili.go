@@ -3,10 +3,13 @@ package meilisearch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"maps"
 	"net/http"
 	"net/url"
+	"os"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -36,6 +39,12 @@ var _ search.Provider = (*Provider)(nil)
 
 // New constructs an isolated Meilisearch provider.
 func New(cfg Config) (*Provider, error) {
+	if cfg.URL == "" && cfg.Client == nil {
+		cfg.URL = os.Getenv("MEILISEARCH_URL")
+		if cfg.URL != "" && cfg.APIKey == "" {
+			cfg.APIKey = os.Getenv("MEILISEARCH_API_KEY")
+		}
+	}
 	if cfg.URL == "" {
 		cfg.URL = "http://localhost:7700"
 	}
@@ -43,7 +52,7 @@ func New(cfg Config) (*Provider, error) {
 		return nil, errors.New("meilisearch: invalid task timeout")
 	}
 	if cfg.TaskTimeout == 0 {
-		cfg.TaskTimeout = 15 * time.Second
+		cfg.TaskTimeout = 30 * time.Second
 	}
 	if cfg.Client == nil {
 		header := make(http.Header)
@@ -75,15 +84,25 @@ func (p *Provider) path(name string) (string, error) {
 
 type taskFailed struct{ code string }
 
-func (e taskFailed) Error() string { return "meilisearch: asynchronous task failed (" + e.code + ")" }
+var taskCode = regexp.MustCompile(`^[a-z][a-z0-9_]{0,63}$`)
+
+func (e taskFailed) Error() string {
+	if !taskCode.MatchString(e.code) {
+		return "meilisearch: asynchronous task failed"
+	}
+	return "meilisearch: asynchronous task failed (" + e.code + ")"
+}
 
 func (p *Provider) work(ctx context.Context, request httpclient.Request) error {
 	type task struct {
-		TaskUID int64 `json:"taskUid"`
+		TaskUID *int64 `json:"taskUid"`
 	}
 	result, _, err := httpclient.JSON[task](ctx, p.client, request)
 	if err != nil {
 		return err
+	}
+	if result.TaskUID == nil || *result.TaskUID < 0 {
+		return errors.New("meilisearch: invalid asynchronous task receipt")
 	}
 	bounded, cancel := context.WithTimeout(ctx, p.taskTimeout)
 	defer cancel()
@@ -91,7 +110,7 @@ func (p *Provider) work(ctx context.Context, request httpclient.Request) error {
 		status, _, err := httpclient.JSON[struct {
 			Status string
 			Error  struct{ Code string }
-		}](bounded, p.client, httpclient.Request{URL: "/tasks/" + strconv.FormatInt(result.TaskUID, 10)})
+		}](bounded, p.client, httpclient.Request{URL: "/tasks/" + strconv.FormatInt(*result.TaskUID, 10)})
 		if err != nil {
 			return err
 		}
@@ -296,8 +315,14 @@ func (p *Provider) Get(ctx context.Context, name, id string) (map[string]any, er
 		return nil, err
 	}
 	doc, resp, err := httpclient.JSON[map[string]any](ctx, p.client, httpclient.Request{URL: path + "/documents/" + url.PathEscape(id)})
-	if resp.Status == 404 {
-		return nil, nil
+	if resp.Status == http.StatusNotFound {
+		var body struct{ Code string }
+		if json.Unmarshal(resp.Body, &body) == nil && body.Code == "document_not_found" {
+			return nil, nil
+		}
+		if err == nil {
+			err = &httpclient.Error{Code: "HTTP_ERROR", Status: resp.Status}
+		}
 	}
 	if err != nil {
 		return nil, err

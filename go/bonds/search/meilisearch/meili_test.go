@@ -13,6 +13,46 @@ import (
 	"github.com/molecule-dev/molecule/go/core/search"
 )
 
+func TestTaskReceiptAndDocumentNotFoundContract(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer go-meili-fixture" {
+			t.Error("provider did not bind the configured endpoint credential")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch r.Method + " " + r.URL.Path {
+		case "POST /indexes/go-contract/documents":
+			w.WriteHeader(http.StatusAccepted)
+			_, _ = w.Write([]byte(`{"status":"enqueued"}`))
+		case "GET /indexes/go-contract/documents/go-missing":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"code":"document_not_found"}`))
+		case "GET /indexes/go-missing/documents/go-record":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = w.Write([]byte(`{"code":"index_not_found"}`))
+		default:
+			t.Errorf("unexpected Meilisearch fixture request %s %s", r.Method, r.URL.Path)
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("MEILISEARCH_URL", server.URL)
+	t.Setenv("MEILISEARCH_API_KEY", "go-meili-fixture")
+	provider, err := meilisearch.New(meilisearch.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, err := provider.BulkIndex(ctx, "go-contract", []search.Document{{ID: "go-record", Fields: map[string]any{"title": "go-fixture"}}}); err == nil {
+		t.Fatal("a missing task receipt was reported as successful")
+	}
+	if document, err := provider.Get(ctx, "go-contract", "go-missing"); err != nil || document != nil {
+		t.Fatal("a missing document did not return a neutral result")
+	}
+	if _, err := provider.Get(ctx, "go-missing", "go-record"); err == nil {
+		t.Fatal("a missing index was silently reported as an absent document")
+	}
+}
+
 func TestBulkIndexDistinguishesUnconfirmedTasks(t *testing.T) {
 	for _, sample := range []struct {
 		name, status string
