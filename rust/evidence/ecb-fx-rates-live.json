@@ -3,30 +3,30 @@
   "case": "ecb_live_reads_daily_and_90_day_reference_feeds",
   "mode": "vendor-live",
   "result": "passed",
-  "verifiedAt": "2026-12-07T22:22:33Z",
-  "runtimeCommit": "a7c874fc9d7fd9f73a297a19b319a2d802140624",
-  "sourceTree": "9f88665b4e506251cfb321817743a73b3ddeaf88",
-  "environment": "Codex Cloud",
+  "verifiedAt": "2026-12-08T22:21:10Z",
+  "runtimeCommit": "9894ddca71d292f319d791580fb3968032d02a80",
+  "sourceTree": "884e8064d7f5d3615d35dff3895e3c97780026e6",
+  "environment": "Molecule Codex Cloud",
   "command": [
     "cargo",
     "test",
     "--manifest-path",
     "rust/Cargo.toml",
     "--locked",
+    "-j1",
     "-p",
     "molecule-api-fx-rates-providers",
     "--test",
     "fx_contract",
-    "ecb_live_reads_daily_and_90_day_reference_feeds",
     "--",
     "--ignored",
     "--test-threads=1"
   ],
   "scope": {
-    "operation": "public read-only daily EUR reference rates and the 90-day historical feed"
+    "operation": "public read-only daily EUR reference rates and the 90-day historical feed through the active application FX provider"
   },
   "tests": {
-    "passed": 1,
+    "passed": 2,
     "failed": 0,
     "ignored": 0
   }

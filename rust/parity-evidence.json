@@ -4445,6 +4445,18 @@
   "@molecule/api-fx-rates": {
     "checks": [
       {
+        "case": "openexchange_live_authenticates_latest_historical_and_currencies",
+        "mode": "vendor-live",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs",
+        "receipt": "rust/evidence/openexchange-fx-rates-live.json"
+      },
+      {
+        "case": "ecb_live_reads_daily_and_90_day_reference_feeds",
+        "mode": "vendor-live",
+        "path": "rust/crates/fx-rates/tests/fx_contract.rs",
+        "receipt": "rust/evidence/ecb-fx-rates-live.json"
+      },
+      {
         "case": "fx_rates_application_methods_forward_options_and_preserve_daily_and_quote_shapes",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/fx_rates_core_contract.rs"
