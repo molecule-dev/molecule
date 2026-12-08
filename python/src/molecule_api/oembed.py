@@ -1,6 +1,5 @@
 """Discover and normalize JSON oEmbed documents."""
 
-import json
 import re
 from collections.abc import Sequence
 from dataclasses import dataclass
@@ -10,6 +9,8 @@ from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 
 import httpx
 
+from molecule_api.config import parse_config_json
+from molecule_api.js_values import js_string
 from molecule_api.site_metadata import (
     HTML_ACCEPT,
     HTML_TYPES,
@@ -72,8 +73,8 @@ class OEmbedProvider:
 class OEmbedOptions(MetadataOptions, total=False):
     cache: MetadataCache[OEmbedResponse]
     providers: Sequence[OEmbedProvider]
-    maxWidth: int
-    maxHeight: int
+    maxWidth: int | float
+    maxHeight: int | float
 
 
 builtin_providers = tuple(
@@ -91,12 +92,12 @@ builtin_providers = tuple(
         ),
         (
             "Vimeo",
-            r"^https?://(?:www\.)?vimeo\.com/(?:\d+|channels/|groups/)",
+            r"^https?://(?:www\.)?vimeo\.com/(?:[0-9]+|channels/|groups/)",
             "https://vimeo.com/api/oembed.json",
         ),
         (
             "Twitter",
-            r"^https?://(?:www\.)?(?:twitter\.com|x\.com)/[^/]+/status/\d+",
+            r"^https?://(?:www\.)?(?:twitter\.com|x\.com)/[^/]+/status/[0-9]+",
             "https://publish.twitter.com/oembed?format=json",
         ),
         (
@@ -131,25 +132,31 @@ def find_provider(
     )
 
 
-def _dimensions(max_width: int | None, max_height: int | None) -> list[tuple[str, str]]:
+def _dimensions(
+    max_width: float | None, max_height: float | None
+) -> list[tuple[str, str]]:
     return [
-        (key, str(value))
+        (key, js_string(value))
         for key, value in (("maxwidth", max_width), ("maxheight", max_height))
         if value is not None and not isinstance(value, bool)
     ]
 
 
+def _encode_query(items: list[tuple[str, str]]) -> str:
+    return urlencode(items, safe="*").replace("~", "%7E")
+
+
 def build_provider_endpoint(
     provider: OEmbedProvider,
     target_url: str,
-    max_width: int | None = None,
-    max_height: int | None = None,
+    max_width: float | None = None,
+    max_height: float | None = None,
 ) -> str:
     separator = "&" if "?" in provider.endpoint else "?"
     return (
         provider.endpoint
         + separator
-        + urlencode([("url", target_url), *_dimensions(max_width, max_height)])
+        + _encode_query([("url", target_url), *_dimensions(max_width, max_height)])
     )
 
 
@@ -171,14 +178,14 @@ def sanitize_html(html: str) -> str:
 
 def _parse_oembed(raw: str, url: str) -> OEmbedResponse:
     try:
-        obj = json.loads(raw)
+        obj = parse_config_json(raw)
     except (ValueError, RecursionError):
         raise OEmbedError(
-            "invalid-oembed-payload", "oEmbed returned invalid JSON", url
+            "invalid-oembed-payload", "oEmbed payload is not valid JSON", url
         ) from None
     if not isinstance(obj, dict):
         raise OEmbedError(
-            "invalid-oembed-payload", "oEmbed JSON must be an object", url
+            "invalid-oembed-payload", "oEmbed payload is not a JSON object", url
         )
     type_ = obj.get("type")
     if not isinstance(type_, str) or type_ not in _TYPES:
@@ -212,7 +219,7 @@ def _set_dimensions(endpoint: str, dimensions: list[tuple[str, str]]) -> str:
         )
         params = [pair for pair in params if pair[0] != key]
         params.insert(index, (key, value))
-    return urlunsplit(url._replace(query=urlencode(params)))
+    return urlunsplit(url._replace(query=_encode_query(params)))
 
 
 async def oembed(url: str, options: OEmbedOptions | None = None) -> OEmbedResponse:
@@ -237,7 +244,7 @@ async def oembed(url: str, options: OEmbedOptions | None = None) -> OEmbedRespon
         discovered = discover_oembed_url(page["body"], page["finalUrl"])
         if discovered is None:
             raise OEmbedError(
-                "no-oembed-endpoint", "The page does not advertise JSON oEmbed", url
+                "no-oembed-endpoint", "No oEmbed discovery link found on page", url
             )
         endpoint = _set_dimensions(discovered, _dimensions(width, height))
     result = await fetch_text(

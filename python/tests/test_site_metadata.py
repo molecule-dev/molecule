@@ -13,7 +13,6 @@ from urllib.parse import parse_qs, urlsplit
 
 import httpx
 import pytest
-
 from molecule_api.link_preview import (
     LinkPreviewError,
     fetch_html,
@@ -70,6 +69,9 @@ def metadata_server():
             if path in {"/embed", "/provider"}:
                 body = json.dumps(_EMBED).encode()
                 content_type = "application/json; charset=utf-8"
+            elif path == "/invalid-json-number":
+                body = b'{"type":"rich","width":NaN}'
+                content_type = "application/json"
             elif path == "/wrong" or path == "/malformed-json":
                 body = b"not a document"
                 content_type = "image/png" if path == "/wrong" else "application/json"
@@ -217,12 +219,15 @@ async def test_oembed_discovery_and_custom_provider_use_the_same_http_contract(
     with pytest.raises(OEmbedError) as missing:
         await oembed(origin + "/none", options)
     assert missing.value.code == "no-oembed-endpoint"
-    invalid = OEmbedProvider(
-        "Bad response", re.compile(r"youtu\.be/"), origin + "/malformed-json"
-    )
-    with pytest.raises(OEmbedError) as invalid_payload:
-        await oembed(target, {**options, "providers": [invalid]})
-    assert invalid_payload.value.code == "invalid-oembed-payload"
+    for path in ("/malformed-json", "/invalid-json-number"):
+        invalid = OEmbedProvider(
+            "Bad response", re.compile(r"youtu\.be/"), origin + path
+        )
+        with pytest.raises(
+            OEmbedError, match="oEmbed payload is not valid JSON"
+        ) as invalid_payload:
+            await oembed(target, {**options, "providers": [invalid]})
+        assert invalid_payload.value.code == "invalid-oembed-payload"
 
 
 def test_published_metadata_contract_matches_python():
@@ -239,9 +244,9 @@ const html = process.argv[1], payload = JSON.parse(process.argv[2]), page = 'htt
 const fetch = async (url) => new Response(new URL(url).pathname === '/embed' ? JSON.stringify(payload) : html,
     {headers: {'content-type': new URL(url).pathname === '/embed' ? 'application/json' : 'text/html'}});
 const options = {fetch, allowPrivateNetworks: true};
-const target = 'https://youtu.be/example';
+const target = 'https://youtu.be/example?key=~*+é';
 console.log(JSON.stringify({preview: await getLinkPreview(page, options), rich: await oembed(page, options),
-    endpoint: buildProviderEndpoint(findProvider(target), target, 640, 480)}));
+    endpoint: buildProviderEndpoint(findProvider(target), target, 640.5, 480.0)}));
 """
     result = subprocess.run(
         [node, "--input-type=module", "-e", program, _PAGE, json.dumps(_EMBED)],
@@ -256,9 +261,9 @@ console.log(JSON.stringify({preview: await getLinkPreview(page, options), rich: 
     assert parse_html(_PAGE, page) == actual["preview"]
     assert discover_oembed_url(_PAGE, page) == actual["preview"]["oembedUrl"]
     assert sanitize_html(_EMBED["html"]) == actual["rich"]["html"]
-    target = "https://youtu.be/example"
+    target = "https://youtu.be/example?key=~*+é"
     assert (
-        build_provider_endpoint(find_provider(target), target, 640, 480)
+        build_provider_endpoint(find_provider(target), target, 640.5, 480.0)
         == actual["endpoint"]
     )
 

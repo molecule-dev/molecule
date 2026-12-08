@@ -2499,7 +2499,7 @@
     "checks": [
       {
         "path": "python/tests/test_site_metadata.py",
-        "case": "original provider URL construction and sanitizer comparison, discovered relative URL and dimensions, override priority, normalization, and typed JSON failures against a local receiver",
+        "case": "published TypeScript URLSearchParams encoding and dimensions, sanitizer comparison, discovered relative URL, override priority, normalization, and strict rejection of invalid JSON numbers against a local receiver",
         "mode": "stub-server"
       },
       {
