@@ -4728,7 +4728,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
-          "case": "TestWebCryptoAESNodeInterop"
+          "case": "TestWebCryptoAESNodeInterop",
+          "receipt": "go/evidence/local-live-web-crypto-837a34a8fb.json"
         }
       ],
       "implementation": [
@@ -5898,7 +5899,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
-          "case": "TestWebCryptoJWTNodeInterop"
+          "case": "TestWebCryptoJWTNodeInterop",
+          "receipt": "go/evidence/local-live-web-crypto-837a34a8fb.json"
         }
       ],
       "implementation": [
