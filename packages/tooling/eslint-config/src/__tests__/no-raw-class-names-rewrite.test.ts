@@ -228,6 +228,14 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
+      name: "a hook's callback that lists `cm` among its dependencies keeps using that one: it is a dependency it declared",
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  const cm = getClassMap()\n  const Row = useMemo(\n    () =>\n      function Row() {\n        return <td className="p-4" />\n      },\n    [cm],\n  )\n  return <Row />\n}',
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  const Row = useMemo(\n    () =>\n      function Row() {\n        return <td className={cm.sp('p', 4)} />\n      },\n    [cm],\n  )\n  return <Row />\n}",
+      errors: [calls('p-4', "cm.sp('p', 4)")],
+      options: tailwindMode,
+    },
+    {
       name: "a hook's callback that returns an expression takes the calls on getClassMap(): nothing depends on a name outside it",
       code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cls = useMemo(() => cn('p-4'), [])\n  return <div className={cls} />\n}",
       output:

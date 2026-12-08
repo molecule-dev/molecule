@@ -880,8 +880,9 @@ export const noRawClassNames = {
         if (at.type === 'function' || at.type === 'arrow') {
           deferred = true
           if (at.block.body.type === 'BlockStatement') home = at
-          // A hook's callback is where its dependencies are read: the map is read inside it.
-          if (hookCallback(at.block)) {
+          // A hook's callback is where its dependencies are read: the map is read inside it, unless
+          // the callback lists `cm` among its dependencies, and so names the one it reads.
+          if (hookCallback(at.block) && !listsClassMap(hookCallOf(at.block))) {
             boundary = at
             break
           }
@@ -923,13 +924,13 @@ export const noRawClassNames = {
     }
 
     /**
-     * Whether a function is the callback a hook call takes (`useEffect(() => { … }, [])`), named
-     * as React's rules name hooks. It is then the place its dependencies are read from.
+     * The hook call that takes a function as its callback (`useEffect(() => { … }, [])`), named
+     * as React's rules name hooks. The callback is then the place its dependencies are read from.
      *
      * @param {import('estree').Node} fn - The function node.
-     * @returns {boolean} Whether a hook call takes it.
+     * @returns {import('estree').Node | undefined} The call, or undefined.
      */
-    function hookCallback(fn) {
+    function hookCallOf(fn) {
       let outer = fn
       while (
         WRAPPERS.has(outer.parent?.type) &&
@@ -937,12 +938,26 @@ export const noRawClassNames = {
       )
         outer = outer.parent
       const call = outer.parent
-      return (
-        call.type === 'CallExpression' &&
+      return call.type === 'CallExpression' &&
         call.arguments.includes(outer) &&
         HOOK_NAME.test(calleeInfo(call).name)
-      )
+        ? call
+        : undefined
     }
+
+    /** Whether a function is the callback a hook call takes (`useEffect(() => { … }, [])`). */
+    const hookCallback = (fn) => hookCallOf(fn) !== undefined
+
+    /** Whether a hook call's dependency list names `cm` (`useMemo(() => {…}, [cm])`). */
+    const listsClassMap = (call) =>
+      !!call &&
+      call.arguments.some(
+        (argument) =>
+          argument.type === 'ArrayExpression' &&
+          argument.elements.some(
+            (element) => element?.type === 'Identifier' && element.name === 'cm',
+          ),
+      )
 
     /** Whether the class field around a node, before any function, is a static one. */
     const staticFieldOf = (node) => {
