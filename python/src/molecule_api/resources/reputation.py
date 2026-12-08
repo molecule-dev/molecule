@@ -1,6 +1,5 @@
 """Reputation scores, append-only events, and idempotent badge awards."""
 
-import json
 from collections.abc import Sequence
 from datetime import UTC, datetime
 from typing import NotRequired, TypedDict
@@ -8,8 +7,9 @@ from uuid import uuid4
 
 from fastapi import APIRouter, Response
 
+from molecule_api.config import parse_config_json
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response
+from molecule_api.http import ApiError, json_response, resource_operation
 from molecule_api.session import resource_id
 
 DEFAULT_LEVEL_THRESHOLDS = (0, 100, 500, 1000, 5000)
@@ -20,6 +20,30 @@ _INT32_MIN, _INT32_MAX = -(2**31), 2**31 - 1
 class ReputationEventSource(TypedDict):
     sourceId: NotRequired[str]
     metadata: NotRequired[dict[str, object]]
+
+
+class ReputationScore(TypedDict):
+    userId: str
+    score: int
+    level: int
+    updatedAt: datetime | None
+
+
+class ReputationEvent(TypedDict):
+    id: str
+    userId: str
+    kind: str
+    delta: int
+    sourceId: str | None
+    metadata: object
+    createdAt: datetime | None
+
+
+class Badge(TypedDict):
+    id: str
+    userId: str
+    kind: str
+    awardedAt: datetime | None
 
 
 def compute_level(
@@ -34,11 +58,51 @@ def compute_level(
     return level
 
 
-def _timestamp(row: Row, field: str) -> Row:
-    date = row[field]
-    return (
-        {**row, field: datetime.fromisoformat(date)} if isinstance(date, str) else row
-    )
+def _timestamp(date: object) -> datetime | None:
+    if isinstance(date, str):
+        try:
+            date = datetime.fromisoformat(date)
+        except ValueError:
+            return None
+    if not isinstance(date, datetime):
+        return None
+    return date.replace(tzinfo=date.tzinfo or UTC).astimezone(UTC)
+
+
+def _score(row: Row) -> ReputationScore:
+    return {
+        "userId": row["userId"],
+        "score": row["score"],
+        "level": row["level"],
+        "updatedAt": _timestamp(row["updatedAt"]),
+    }
+
+
+def _event(row: Row) -> ReputationEvent:
+    metadata = row["metadata"]
+    if isinstance(metadata, str):
+        try:
+            metadata = parse_config_json(metadata)
+        except (ValueError, RecursionError):
+            pass
+    return {
+        "id": row["id"],
+        "userId": row["userId"],
+        "kind": row["kind"],
+        "delta": row["delta"],
+        "sourceId": row["sourceId"],
+        "metadata": metadata,
+        "createdAt": _timestamp(row["createdAt"]),
+    }
+
+
+def _badge(row: Row) -> Badge:
+    return {
+        "id": row["id"],
+        "userId": row["userId"],
+        "kind": row["kind"],
+        "awardedAt": _timestamp(row["awardedAt"]),
+    }
 
 
 class Reputation:
@@ -51,7 +115,7 @@ class Reputation:
         kind: str,
         delta: int,
         source: ReputationEventSource | None = None,
-    ) -> Row:
+    ) -> ReputationScore:
         if type(delta) is not int or not _INT32_MIN <= delta <= _INT32_MAX:
             raise ValueError(
                 "A reputation event delta must fit a signed 32-bit integer"
@@ -92,12 +156,12 @@ class Reputation:
                 raise RuntimeError(
                     "The reputation score disappeared while recording an event"
                 )
-            return _timestamp(row, "updatedAt")
+            return _score(row)
 
-    async def get_score(self, user_id: str) -> Row:
+    async def get_score(self, user_id: str) -> ReputationScore:
         result = await self.store.find_one("reputation_scores", userId=user_id)
         return (
-            _timestamp(result, "updatedAt")
+            _score(result)
             if result
             else {
                 "userId": user_id,
@@ -107,22 +171,16 @@ class Reputation:
             }
         )
 
-    async def get_events(self, user_id: str, limit: int = 50) -> list[Row]:
+    async def get_events(self, user_id: str, limit: int = 50) -> list[ReputationEvent]:
         rows = await self.store.find_many(
             "reputation_events",
             userId=user_id,
             order_by=(("createdAt", True), "id"),
             limit=max(0, limit),
         )
-        events = []
-        for row in rows:
-            event = _timestamp(row, "createdAt")
-            if isinstance(event["metadata"], str):
-                event = {**event, "metadata": json.loads(event["metadata"])}
-            events.append(event)
-        return events
+        return [_event(row) for row in rows]
 
-    async def award_badge(self, user_id: str, kind: str) -> Row:
+    async def award_badge(self, user_id: str, kind: str) -> Badge:
         if len(kind) > 64:
             raise ValueError("A badge kind must be at most 64 characters")
         badge = await self.store.create(
@@ -135,16 +193,16 @@ class Reputation:
             },
             unique=("userId", "kind"),
         )
-        return _timestamp(badge, "awardedAt")
+        return _badge(badge)
 
-    async def list_badges(self, user_id: str) -> list[Row]:
+    async def list_badges(self, user_id: str) -> list[Badge]:
         rows = await self.store.find_many(
             "badges",
             userId=user_id,
             order_by=(("awardedAt", True), "id"),
             limit=None,
         )
-        return [_timestamp(row, "awardedAt") for row in rows]
+        return [_badge(row) for row in rows]
 
     async def revoke_badge(self, user_id: str, kind: str) -> bool:
         return bool(await self.store.delete("badges", userId=user_id, kind=kind))
@@ -168,7 +226,17 @@ class ReputationRoutes:
         return router
 
     async def score(self, id: str) -> Response:
-        return json_response(await self.reputation.get_score(_user(id)))
+        user = _user(id)
+        with resource_operation(
+            "reputation.error.readFailed", "Failed to read reputation"
+        ):
+            score = await self.reputation.get_score(user)
+        return json_response(score)
 
     async def badges(self, id: str) -> Response:
-        return json_response(await self.reputation.list_badges(_user(id)))
+        user = _user(id)
+        with resource_operation(
+            "reputation.error.badgesFailed", "Failed to list badges"
+        ):
+            badges = await self.reputation.list_badges(user)
+        return json_response(badges)

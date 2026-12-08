@@ -9,7 +9,6 @@ from uuid import uuid4
 
 import pytest
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.resources.reputation import Reputation, compute_level
 from molecule_api.server import REPUTATION, create_app
@@ -110,7 +109,9 @@ async def test_reputation_score_and_event_update_are_atomic(resource_database):
         assert not await reputation.revoke_badge(user, "teacher")
 
 
-def test_public_reputation_and_badges_do_not_offer_write_routes(resource_database):
+def test_public_reputation_and_badges_do_not_offer_write_routes(
+    resource_database, monkeypatch
+):
     app, reputation = _app(resource_database)
     user, unknown = str(uuid4()), str(uuid4())
     with TestClient(app) as client:
@@ -135,3 +136,20 @@ def test_public_reputation_and_badges_do_not_offer_write_routes(resource_databas
             == 405
         )
         assert client.get("/api/users/invalid/badges").status_code == 400
+
+        async def unavailable(_user):
+            raise RuntimeError("internal fixture diagnostic")
+
+        monkeypatch.setattr(reputation, "get_score", unavailable)
+        monkeypatch.setattr(reputation, "list_badges", unavailable)
+        failed_score = client.get(f"/api/users/{user}/reputation")
+        failed_badges = client.get(f"/api/users/{user}/badges")
+        assert failed_score.status_code == failed_badges.status_code == 500
+        assert failed_score.json() == {
+            "error": "Failed to read reputation",
+            "errorKey": "reputation.error.readFailed",
+        }
+        assert failed_badges.json() == {
+            "error": "Failed to list badges",
+            "errorKey": "reputation.error.badgesFailed",
+        }

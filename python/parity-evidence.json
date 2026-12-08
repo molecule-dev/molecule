@@ -3795,7 +3795,7 @@
     ]
   },
   "@molecule/api-reputation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/reputation.py",
       "python/src/molecule_api/schemas/reputation_scores.sql",
@@ -3811,7 +3811,7 @@
       },
       {
         "path": "python/tests/test_reputation.py",
-        "case": "public score and badge reads, transactional event history, concurrent score updates and idempotent awards on SQLite and PostgreSQL",
+        "case": "Both public routes with typed score and badge payloads, empty state and sanitized operation failures, plus positioned event history, scoped removal, rollback, concurrent score updates and idempotent awards on SQLite and PostgreSQL",
         "mode": "local-live"
       }
     ]
