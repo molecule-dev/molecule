@@ -10902,6 +10902,12 @@
           "case": "sqs_registers_canonical_public_aws_configuration_metadata",
           "mode": "contract",
           "path": "rust/crates/sqs/tests/sqs_contract.rs"
+        },
+        {
+          "case": "sqs_live_dedicated_batch_attributes_and_purge",
+          "mode": "vendor-live",
+          "path": "rust/crates/sqs/tests/sqs_contract.rs",
+          "receipt": "rust/evidence/sqs-batch-and-purge-live.json"
         }
       ],
       "implementation": [

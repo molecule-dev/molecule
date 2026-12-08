@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "case": "sqs_live_dedicated_batch_attributes_and_purge",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T20:32:38Z",
+  "runtimeCommit": "9accc3dcec6dc45c697f6068f354f5db2af23d71",
+  "sourceTree": "8932267f966db95fb87c53570d71dfa4c62833ab",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "-j1",
+    "--locked",
+    "-p",
+    "molecule-api-sqs",
+    "--test",
+    "sqs_contract",
+    "sqs_live_dedicated_batch_attributes_and_purge",
+    "--",
+    "--ignored",
+    "--exact",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "queuePrefix": "codex-test-rust-",
+    "queuesCreated": 1,
+    "queuesDeleted": 1,
+    "batchMessagesAccepted": 2,
+    "approximateSizeRead": true,
+    "purged": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
