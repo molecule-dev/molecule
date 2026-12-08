@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "14bf9fa03f1fca46f95a227ce71a2df46f7caa7d",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T20:46:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/ragqa/pipeline_test.go",
+      "case": "TestRAGQAOpenAIAndPgvector",
+      "status": "passed"
+    }
+  ]
+}
