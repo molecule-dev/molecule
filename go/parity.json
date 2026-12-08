@@ -5218,6 +5218,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/606583c90dfcc4b27accb9d972c0a4a8f2fd9aac/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-606583c90d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
         }
       ],
       "implementation": [
@@ -5523,6 +5529,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/606583c90dfcc4b27accb9d972c0a4a8f2fd9aac/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-606583c90d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
         }
       ],
       "implementation": [
@@ -9524,6 +9536,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/606583c90dfcc4b27accb9d972c0a4a8f2fd9aac/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-606583c90d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
         }
       ],
       "implementation": [
@@ -12603,6 +12627,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/606583c90dfcc4b27accb9d972c0a4a8f2fd9aac/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-606583c90d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
         }
       ],
       "implementation": [
@@ -15519,6 +15555,18 @@
           "path": "go/app/user_provision_test.go",
           "case": "TestSQLiteUserProvisioning",
           "receipt": "go/evidence/local-live-user-provision-34f9fd11dc.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
         }
       ],
       "implementation": [
