@@ -17,22 +17,28 @@
 
 import type {
   AppColors,
+  AppFonts,
+  BoxShadow,
+  Corner,
   CssColorVariable,
   Fraction,
+  GridTrack,
   Length,
+  LinearGradient,
   Measure,
   NegativeSpacingScale,
   SignedLength,
   SpacingScale,
-  StyleCondition,
   TailwindArbitraryBracket,
   ThemeColor,
   UIClassMapPrimitives,
+  Whole,
 } from '@molecule/app-ui'
 
 import type {
   COLOR_NAMES,
   CONDITION_VALUES,
+  ConditionValue,
   EnumArg,
   FRACTION_NAMES,
   OneArg,
@@ -62,7 +68,7 @@ type ColourMissing = Exclude<
 /** The names a condition key takes in the interface that the table does not read. */
 type ConditionMissing = {
   [Key in keyof typeof CONDITION_VALUES]: Exclude<
-    NonNullable<StyleCondition[Key]>,
+    ConditionValue<Key>,
     (typeof CONDITION_VALUES)[Key][number]
   >
 }[keyof typeof CONDITION_VALUES]
@@ -89,6 +95,16 @@ interface KindValues {
   readonly number: number
   readonly alpha: number
   readonly count: number
+  readonly percent: Whole
+  readonly bracket: number
+  readonly fr: { fr: number }
+  readonly track: GridTrack
+  readonly tracks: readonly GridTrack[]
+  readonly quoted: string
+  readonly font: keyof AppFonts
+  readonly boxShadow: BoxShadow | readonly BoxShadow[]
+  readonly gradient: LinearGradient
+  readonly radii: Partial<Record<Corner, Measure>>
 }
 
 /** Whether an argument's type has a property, and with it the list of names it gives. */

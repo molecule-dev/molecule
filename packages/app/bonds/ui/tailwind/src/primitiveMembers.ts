@@ -11,6 +11,7 @@
  */
 
 import type {
+  Measure,
   NegativeSpacingScale,
   SpacingOverrides,
   SpacingProperty,
@@ -82,8 +83,11 @@ type MarginProperty = 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr'
  * values has no class to put a condition in front of, and comes back as it is.
  */
 function spUnder(prefix: string): UIClassMapPrimitives['sp'] {
-  function sp(property: SpacingProperty, scale: SpacingScale): string
-  function sp(property: MarginProperty, scale: SpacingScale | NegativeSpacingScale | 'auto'): string
+  function sp(property: SpacingProperty, scale: SpacingScale | Measure): string
+  function sp(
+    property: MarginProperty,
+    scale: SpacingScale | NegativeSpacingScale | Measure | 'auto',
+  ): string
   function sp(overrides: SpacingOverrides): Record<string, string>
   /**
    * The class for a property and a step, or the style object for several values.
@@ -94,11 +98,17 @@ function spUnder(prefix: string): UIClassMapPrimitives['sp'] {
    */
   function sp(
     propertyOrOverrides: SpacingProperty | SpacingOverrides,
-    scale?: SpacingScale | NegativeSpacingScale | 'auto',
+    scale?: SpacingScale | NegativeSpacingScale | Measure | 'auto',
   ): string | Record<string, string> {
     if (typeof propertyOrOverrides !== 'string') return spStyle(propertyOrOverrides)
     checkSpacing(propertyOrOverrides, scale ?? 0)
     if (scale === 'auto') return `${prefix}${propertyOrOverrides}-auto`
+    if (typeof scale === 'object') {
+      const [unit] = Object.keys(scale)
+      const amount = unit === undefined ? 0 : scale[unit as keyof Measure]
+      // A minus stays inside the brackets, and no second one goes in front.
+      return `${prefix}${propertyOrOverrides}-[${amount}${unit}]`
+    }
     const step = scale ?? 0
     return `${prefix}${step < 0 ? '-' : ''}${propertyOrOverrides}-${Math.abs(step)}`
   }
@@ -181,7 +191,9 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       accentColor: (color) => emit('accentColor', color),
       caretColor: (color) => emit('caretColor', color),
       fillColor: (color) => emit('fillColor', color),
-      strokeColor: (color) => emit('strokeColor', color),
+      fillNone: emit('fillNone'),
+      strokeColor: (color, alpha) => emit('strokeColor', color, alpha),
+      strokeWidth: (width) => emit('strokeWidth', width),
       gradientFrom: (color, alpha) => emit('gradientFrom', color, alpha),
       gradientVia: (color, alpha) => emit('gradientVia', color, alpha),
       gradientTo: (color, alpha) => emit('gradientTo', color, alpha),
@@ -207,6 +219,12 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       spaceBetween: (scale, axis) => emit('spaceBetween', scale, axis),
       gridColumns: (columns) => emit('gridColumns', columns),
       gridRows: (rows) => emit('gridRows', rows),
+      gridTemplate: (tracks, axis) => emit('gridTemplate', tracks, axis),
+      gridAutoTracks: (size, axis) => emit('gridAutoTracks', size, axis),
+      tableBorders: (value) => emit('tableBorders', value),
+      snapType: (axis) => emit('snapType', axis),
+      snapAlign: (edge) => emit('snapAlign', edge),
+      snapStrictness: (value) => emit('snapStrictness', value),
       columnSpan: (columns) => emit('columnSpan', columns),
       rowSpan: (rows) => emit('rowSpan', rows),
       columnStart: (column) => emit('columnStart', column),
@@ -234,6 +252,7 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       inset: (value, axis) => emit('inset', value, axis),
       zIndex: (value) => emit('zIndex', value),
       inset0: emit('inset0'),
+      scrollMargin: (scale, side) => emit('scrollMargin', scale, side),
 
       // ---- Typography ----
 
@@ -254,17 +273,22 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       tabularNumbers: emit('tabularNumbers'),
       antialiased: emit('antialiased'),
       verticalAlign: (value) => emit('verticalAlign', value),
+      notItalic: emit('notItalic'),
+      textWrap: (value) => emit('textWrap', value),
+      content: (text) => emit('content', text),
 
       // ---- Surfaces ----
 
       cornerRadius: (value, corners) => emit('cornerRadius', value, corners),
+      cornerRadii: (radii) => emit('cornerRadii', radii),
       roundedFull: emit('roundedFull'),
       borderWidth: (width, side) => emit('borderWidth', width, side),
       borderStyle: (value) => emit('borderStyle', value),
-      divider: (axis) => emit('divider', axis),
+      divider: (axis, width) => emit('divider', axis, width),
       shadow: (value) => emit('shadow', value),
       dropShadow: (value) => emit('dropShadow', value),
       ring: (width) => emit('ring', width),
+      ringInset: emit('ringInset'),
       ringOffset: (width) => emit('ringOffset', width),
       outline: (value) => emit('outline', value),
       outlineOffset: (width) => emit('outlineOffset', width),
@@ -280,6 +304,9 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       bgSize: (value) => emit('bgSize', value),
       bgRepeat: (value) => emit('bgRepeat', value),
       bgAttachment: (value) => emit('bgAttachment', value),
+      bgGradient: (gradient) => emit('bgGradient', gradient),
+      // A style of the app's own is its name, under a condition like any class.
+      appStyle: (name) => prefix + name,
 
       // ---- Effects ----
 

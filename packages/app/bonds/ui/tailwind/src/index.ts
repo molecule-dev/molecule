@@ -62,6 +62,9 @@
  */
 
 export * from './classMap.js'
+// What an app declares beside the theme, read out of its declaration files: the build and the
+// lint rule name a colour, a family or a style the app declares from there.
+export * from './appNames.js'
 export * from './components.js'
 export * from './layout.js'
 // How a theme's colour mode reaches Tailwind: registered when the class map is loaded.

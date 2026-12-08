@@ -35,13 +35,43 @@ import type {
 // ============================================================================
 
 /** A fraction of the parent's size. */
-export type Fraction = '1/2' | '1/3' | '2/3' | '1/4' | '3/4' | '1/5' | '2/5' | '3/5' | '4/5'
+export type Fraction =
+  | '1/2'
+  | '1/3'
+  | '2/3'
+  | '1/4'
+  | '3/4'
+  | '1/5'
+  | '2/5'
+  | '3/5'
+  | '4/5'
+  | '1/6'
+  | '5/6'
+  | '1/8'
+  | '3/8'
+  | '5/8'
+  | '7/8'
+  | '1/12'
+  | '5/12'
+  | '7/12'
+  | '11/12'
 
 /**
  * A length that is always given with its unit, for a value that is not on the spacing
  * scale: a corner radius, a ring width, a text size.
  */
 export type Measure = { px: number } | { rem: number } | { em: number }
+
+/**
+ * A whole number. A percentage is a whole number of percent: `50`, never `0.5`. A fraction
+ * written as a literal does not compile (`cm.opacity(0.5)`); a number held in a variable is
+ * checked as the app runs in a development build.
+ */
+export type Whole<T extends number = number> = number extends T
+  ? T
+  : `${T}` extends `${bigint}`
+    ? T
+    : never
 
 /** The negative steps of the spacing scale (a margin that pulls, an offset above). */
 export type NegativeSpacingScale =
@@ -261,6 +291,102 @@ export type PaletteColor = {
 export interface AppColors {}
 
 /**
+ * The font families an app adds to the theme's own, by name. An app declares each family it uses
+ * in `src/app-fonts.d.ts`, and every styling bond answers that name. On the web it is a family
+ * the app's stylesheet defines (`--font-handwriting`) or one the app loads by name (`Inter`).
+ *
+ * @example
+ * ```ts
+ * // src/app-fonts.d.ts
+ * export {}
+ *
+ * declare module '@molecule/app-ui' {
+ *   interface AppFonts {
+ *     Inter: true
+ *     handwriting: true
+ *   }
+ * }
+ * ```
+ */
+// Empty until an app declares its families: a declaration-merging target.
+export interface AppFonts {}
+
+/**
+ * The styles an app defines for itself, by name, for an effect the style primitives do not
+ * express: a patterned background, the typography of an article, a scrollbar hidden. An app
+ * declares each name it uses in `src/app-styles.d.ts`, and calls it with
+ * {@link UIClassMapPrimitives.appStyle}. On the web the app's stylesheet defines the rule under
+ * that name; an app built for another platform implements the same name there.
+ */
+// Empty until an app declares its styles: a declaration-merging target.
+export interface AppStyles {}
+
+/** A colour as its red, green and blue shares, from 0 to 255, and how opaque it is, from 0 to 1 (`1` when left out). */
+export interface RgbColor {
+  readonly rgb: readonly [number, number, number]
+  readonly alpha?: number
+}
+
+/** A colour written as a hex number, such as `#1a1a2e`. */
+export type HexColor = `#${string}`
+
+/**
+ * A colour a shadow or a gradient stop takes: written as red, green and blue, as a hex number, as
+ * a role of the theme (read from the theme's variable for it), from a CSS variable, or as one of
+ * `black` and `white`.
+ */
+export type EffectColor =
+  RgbColor | HexColor | ThemeColorRole | CssColorVariable | 'black' | 'white'
+
+/**
+ * One shadow an element casts: how far it falls to the right and down, how far its edge blurs
+ * and spreads beyond the element (each in whole pixels; a negative value falls or shrinks the
+ * other way), and its colour.
+ *
+ * @remarks
+ * A length left out is `0`. A spread needs a blur before it, as the web writes a shadow by
+ * position. A shadow with no colour takes the element's own text colour, as the web does.
+ *
+ * `alpha` is how much of the colour the shadow shows, in percent of a whole. The web mixes the
+ * colour towards transparent; a platform without that mixing shows the colour at that share of
+ * its opacity, which is the same colour.
+ *
+ * `inset` is a shadow inside the element's edge, as the `inner` step of the shadow scale is.
+ *
+ * @example
+ * ```tsx
+ * cm.shadow({ y: 12, blur: 40, color: { rgb: [15, 15, 35], alpha: 0.06 } })
+ * cm.shadow({ x: 0, y: 4, blur: 20, spread: -2, color: { var: '--shadow-ink' }, alpha: 4 })
+ * cm.shadow([{ y: 4, blur: 20, color: 'primary', alpha: 4 }, { y: 12, blur: 40, spread: -8, color: 'primary', alpha: 8 }])
+ * ```
+ */
+export interface BoxShadow {
+  readonly inset?: boolean
+  readonly x?: number
+  readonly y?: number
+  readonly blur?: number
+  readonly spread?: number
+  readonly color?: EffectColor
+  /** How much of the colour the shadow shows, in percent of a whole: `50` is half. */
+  readonly alpha?: number
+}
+
+/**
+ * One colour band of a gradient: the colour, and where along the gradient it sits, as a
+ * percentage of the way (`0` at the start, `100` at the end; left out at an end).
+ */
+export interface GradientStop {
+  readonly color: EffectColor
+  readonly at?: number
+}
+
+/** A background that blends from one colour to another along a line: the stops, and the line's angle in degrees, clockwise from pointing up (`135` runs to the bottom right). */
+export interface LinearGradient {
+  readonly angle: number
+  readonly stops: readonly GradientStop[]
+}
+
+/**
  * A colour read where the element sits, from a CSS variable: one the theme sets for each mode, or
  * one an element sets for itself (`style={{ '--chart-color': color }}`). Web only: a platform
  * without CSS variables has no value to read there, and shows none.
@@ -272,9 +398,9 @@ export interface CssColorVariable {
 
 /**
  * A colour a call takes: a role of the standard theme, a colour of the standard palette, a
- * colour the app adds ({@link AppColors}), a CSS variable, or one of the five that are the same
- * everywhere: `white`, `black`, `transparent`, `current` (the element's own text colour) and
- * `inherit`.
+ * colour the app adds ({@link AppColors}), a CSS variable, a colour written as a hex number
+ * (`#1a1a2e`), or one of the five that are the same everywhere: `white`, `black`,
+ * `transparent`, `current` (the element's own text colour) and `inherit`.
  *
  * @example
  * ```tsx
@@ -282,6 +408,7 @@ export interface CssColorVariable {
  * cm.bgColor('emerald-500', 15)
  * cm.bgColor('tile-absent')
  * cm.bgColor({ var: '--chart-color' })
+ * cm.textColor('#1a1a2e')
  * ```
  */
 export type ThemeColor =
@@ -289,6 +416,7 @@ export type ThemeColor =
   | PaletteColor
   | keyof AppColors
   | CssColorVariable
+  | HexColor
   | 'white'
   | 'black'
   | 'transparent'
@@ -298,8 +426,11 @@ export type ThemeColor =
 /** A side of an element's border. */
 export type BorderSide = 'top' | 'right' | 'bottom' | 'left'
 
+/** One corner of an element. */
+export type Corner = 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left'
+
 /** A corner, a side, or every corner when left out. */
-export type Corners = BorderSide | 'top-left' | 'top-right' | 'bottom-right' | 'bottom-left'
+export type Corners = BorderSide | Corner
 
 /** The font families the standard theme provides. */
 export type FontFamily = 'sans' | 'serif' | 'mono' | 'body' | 'label' | 'display' | 'headline'
@@ -374,9 +505,36 @@ export type Overflow = 'visible' | 'hidden' | 'clip' | 'scroll' | 'auto'
 /** The direction a gradient runs. */
 export type GradientDirection = 't' | 'tr' | 'r' | 'br' | 'b' | 'bl' | 'l' | 'tl'
 
-/** Which property a transition animates. */
+/**
+ * Which property a transition animates. `width` and `height` animate a change of size;
+ * `stroke-dashoffset` a line being drawn.
+ */
 export type TransitionKind =
-  'none' | 'all' | 'default' | 'colors' | 'opacity' | 'shadow' | 'transform'
+  | 'none'
+  | 'all'
+  | 'default'
+  | 'colors'
+  | 'opacity'
+  | 'shadow'
+  | 'transform'
+  | 'width'
+  | 'height'
+  | 'stroke-dashoffset'
+
+/** How a scrolling container settles on its children: on both axes, one, or none. */
+export type SnapAxis = 'both' | 'x' | 'y' | 'none'
+
+/** Where a child of a scrolling container settles against the container's edge. */
+export type SnapAlign = 'start' | 'end' | 'center'
+
+/** Whether a scrolling container must stop at each child it snaps to, or may pass over several. */
+export type SnapStrictness = 'mandatory' | 'proximity'
+
+/**
+ * One track of a grid: content-sized (`'auto'`), a share of the free room (`{ fr: 1 }`), or a
+ * length with its unit (`{ px: 320 }`, `{ percent: 30 }`).
+ */
+export type GridTrack = 'auto' | { fr: number } | Measure | { percent: number }
 
 /** The timing curve of a transition. */
 export type Ease = 'linear' | 'in' | 'out' | 'in-out'
@@ -438,13 +596,16 @@ export type PeerState = 'checked' | 'focus' | 'focus-visible' | 'disabled'
  * @remarks
  * `on`, `group`, `peer`, `first`, `last`, `from` and `below` apply where an element has
  * states, siblings and a window width. A fixed-size screen (a phone) applies the rules of
- * its own width only. `part` styles text the platform draws for the element (a field's
- * placeholder, the selected part of a text); a platform that does not let an app style it
- * shows the platform's own.
+ * its own width only. `part` styles what the platform draws for the element: text it draws
+ * inside it (a field's placeholder, the selected part of a text), a list item's marker, and a
+ * decoration before or after the content (a toggle's knob, a badge's dot). A platform that
+ * does not let an app style the first shows the platform's own; one that draws no marker or
+ * decoration draws nothing, so an app that targets it gives the element or a child of its own
+ * that style.
  */
 export interface StyleCondition {
-  /** The state of the element itself. */
-  on?: ElementState
+  /** The state of the element itself; with several, all of them at once (`{ on: ['disabled', 'hover'] }`). */
+  on?: ElementState | readonly ElementState[]
   /** The state of the group around it. */
   group?: GroupState
   /** The state of the form control before it. */
@@ -455,12 +616,22 @@ export interface StyleCondition {
   last?: boolean
   /** Only while the user's colour scheme is dark. */
   dark?: boolean
+  /** Only while the app is laid out right to left. */
+  rtl?: boolean
+  /** Only on a printed page. */
+  print?: boolean
   /** Only from this screen width up. */
   from?: ResponsiveBreakpoint
   /** Only below this screen width. */
   below?: ResponsiveBreakpoint
-  /** Only for a part of the element the platform draws. */
-  part?: 'placeholder' | 'selection'
+  /** Only for a part of the element the platform draws for it. */
+  part?: 'placeholder' | 'selection' | 'marker' | 'before' | 'after'
+  /**
+   * Only for each direct child of the element, as a style of the child's own. Web only: a
+   * platform that cannot style one element from another shows the children as they are, so an
+   * app that targets it gives each child the style.
+   */
+  children?: boolean
 }
 
 // ============================================================================
@@ -514,8 +685,12 @@ export interface UIClassMapPrimitives {
   caretColor(color: ThemeColor): string
   /** The colour an SVG shape is filled with. */
   fillColor(color: ThemeColor): string
-  /** The colour an SVG shape's line is drawn in. */
-  strokeColor(color: ThemeColor): string
+  /** An SVG shape is not filled: its line alone shows. */
+  fillNone: string
+  /** The colour an SVG shape's line is drawn in, and how much of it: `alpha` is a percent of a whole. */
+  strokeColor(color: ThemeColor, alpha?: number): string
+  /** How thick an SVG shape's line is, in whole pixels. */
+  strokeWidth(width: number): string
   /** Where a background gradient starts. Pairs with {@link gradientDirection} and {@link gradientTo}. Web only; a platform without gradients shows the start colour flat. */
   gradientFrom(color: ThemeColor, alpha?: number): string
   /** The colour a background gradient passes through at its middle. Web only. */
@@ -561,14 +736,17 @@ export interface UIClassMapPrimitives {
   flexShrink(value: number): string
   /** How much a flex child grows into the free room, as a whole number. `1` when left out; `0` keeps its width. */
   flexGrow(value?: number): string
-  /** The room between children, on both axes. */
-  gap(scale: SpacingScale): string
-  /** The room between rows of children. */
-  rowGap(scale: SpacingScale): string
-  /** The room between columns of children. */
-  columnGap(scale: SpacingScale): string
-  /** The room between stacked children, added as a margin on each child after the first. Default is vertical. */
-  spaceBetween(scale: SpacingScale, axis?: 'vertical' | 'horizontal'): string
+  /** The room between children, on both axes: a step of the spacing scale, or a number with its unit (`{ px: 1 }`). */
+  gap(scale: SpacingScale | Measure): string
+  /** The room between rows of children; as {@link gap}. */
+  rowGap(scale: SpacingScale | Measure): string
+  /** The room between columns of children; as {@link gap}. */
+  columnGap(scale: SpacingScale | Measure): string
+  /**
+   * The room between stacked children, added as a margin on each child after the first.
+   * Default is vertical. A negative step pulls the children over one another, so borders meet.
+   */
+  spaceBetween(scale: SpacingScale | NegativeSpacingScale, axis?: 'vertical' | 'horizontal'): string
   /**
    * The number of equal columns of a grid, from 1 to 12. Web only; a platform without a grid
    * lays the children out as wrapping rows.
@@ -576,6 +754,33 @@ export interface UIClassMapPrimitives {
   gridColumns(columns: number): string
   /** The number of equal rows of a grid, from 1 to 12. Web only; as {@link gridColumns}. */
   gridRows(rows: number): string
+  /**
+   * The columns of a grid, track by track: a flexible main column and a fixed side one
+   * (`[{ fr: 1 }, { px: 320 }]`). `axis` limits it to rows. Web only; as {@link gridColumns}.
+   */
+  gridTemplate(tracks: readonly GridTrack[], axis?: 'x' | 'y'): string
+  /**
+   * The size of the rows a grid adds beyond the ones its template names; `axis` makes it the
+   * columns. Web only; as {@link gridColumns}.
+   */
+  gridAutoTracks(size: GridTrack, axis?: 'x' | 'y'): string
+  /** Whether the borders of a table's cells share one line (`collapse`, the usual) or each cell draws its own with room between. Web only. */
+  tableBorders(value: 'collapse' | 'separate'): string
+  /**
+   * How a scrolling container settles on its children once the user lets go: on one axis or
+   * both. Web only; a platform without scroll snapping scrolls freely.
+   */
+  snapType(axis: SnapAxis): string
+  /**
+   * Where an element settles against the edge of the scrolling container that snaps to it.
+   * Web only; as {@link snapType}.
+   */
+  snapAlign(edge: SnapAlign): string
+  /**
+   * Whether a container that snaps must stop at each child (`'mandatory'`) or may pass over
+   * several (`'proximity'`, the usual). Web only; as {@link snapType}.
+   */
+  snapStrictness(value: SnapStrictness): string
   /** How many grid columns an element spans, from 1 to 12. `full` spans them all. Web only. */
   columnSpan(columns: number | 'full'): string
   /** How many grid rows an element spans, from 1 to 12. Web only. */
@@ -598,16 +803,17 @@ export interface UIClassMapPrimitives {
    * ```tsx
    * cm.sp('p', 3) // padding on every side
    * cm.sp('pr', 2) // padding on the right
+   * cm.sp('mb', { px: -1 }) // a margin of one pixel the other way
    * ```
    */
-  sp(property: SpacingProperty, scale: SpacingScale): string
+  sp(property: SpacingProperty, scale: SpacingScale | Measure): string
   /**
    * A margin at one step of the spacing scale. A negative step pulls the element
    * past its parent's edge; `'auto'` gives it the free room.
    */
   sp(
     property: 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr',
-    scale: SpacingScale | NegativeSpacingScale | 'auto',
+    scale: SpacingScale | NegativeSpacingScale | Measure | 'auto',
   ): string
   /**
    * A style object resolved from several spacing values, for the `style` prop. A
@@ -641,8 +847,8 @@ export interface UIClassMapPrimitives {
   shrink0: string
   /** The width a flex child starts from before it grows or shrinks. */
   flexBasis(value: Length | 'auto'): string
-  /** The ratio of width to height the element keeps. A pair is `[width, height]`. Web only. */
-  aspectRatio(value: 'auto' | 'square' | 'video' | readonly [number, number]): string
+  /** The ratio of width to height the element keeps: a number (`1.5`), or a pair `[width, height]`. Web only. */
+  aspectRatio(value: 'auto' | 'square' | 'video' | number | readonly [number, number]): string
 
   // ---- Position ----
 
@@ -659,19 +865,24 @@ export interface UIClassMapPrimitives {
   zIndex(value: number): string
   /** The element fills its parent, touching every edge. */
   inset0: string
+  /**
+   * Room left around the element when a scrolling container scrolls it into view: the height
+   * of a sticky header it would otherwise slide under. `side` limits it to one side or a pair.
+   */
+  scrollMargin(scale: SpacingScale | Measure, side?: BorderSide | 'x' | 'y'): string
 
   // ---- Typography ----
 
   /** The size of the text: a step of the type scale, or a length with its unit (`{ px: 13 }`). */
   textSize(size: TextScale | Measure): string
-  /** How heavy the letters are. */
-  fontWeight(weight: FontWeightScale): string
-  /** The font family. */
-  fontFamily(family: FontFamily): string
+  /** How heavy the letters are: a step of the scale, or a number from 1 to 1000 (`200`). */
+  fontWeight(weight: FontWeightScale | number): string
+  /** The font family: one the standard theme provides, or one the app declares in {@link AppFonts}. */
+  fontFamily(family: FontFamily | keyof AppFonts): string
   /** How tightly letters sit together, or a length such as `{ em: 0.2 }`. */
   letterSpacing(value: LetterSpacing | { em: number }): string
-  /** How much room a line of text gets. */
-  lineHeight(value: LineHeight): string
+  /** How much room a line of text gets: a named size, a spacing step, a multiple of the text size, or a length. */
+  lineHeight(value: LineHeight | Measure): string
   /** How a line of text sits in its box. */
   textAlign(value: TextAlign): string
   /** How text is capitalised. */
@@ -698,11 +909,35 @@ export interface UIClassMapPrimitives {
   verticalAlign(
     value: 'baseline' | 'top' | 'middle' | 'bottom' | 'text-top' | 'text-bottom',
   ): string
+  /** The element's text is upright, whatever it inherits. */
+  notItalic: string
+  /**
+   * How lines of a paragraph are made even: `balance` splits a short heading evenly over its
+   * lines, `pretty` keeps a word's end from a line of its own. Platforms without each show the
+   * text as it wraps.
+   */
+  textWrap(value: 'wrap' | 'nowrap' | 'balance' | 'pretty'): string
+  /**
+   * What a decoration drawn before or after the element's content shows: usually nothing
+   * (`''`, which makes the decoration exist at all), sometimes a character. Web only; as
+   * `part: 'before'` and `part: 'after'` of {@link UIClassMapPrimitives.when}.
+   */
+  content(text: string | 'none'): string
 
   // ---- Surfaces ----
 
   /** The roundness of the corners, or of one corner or side. */
   cornerRadius(value: CornerRadius | Measure, corners?: Corners): string
+  /**
+   * The roundness of each corner on its own, for a shape the radius scale does not draw: a speech
+   * bubble with one small corner. A corner left out is square.
+   *
+   * @example
+   * ```tsx
+   * cm.cornerRadii({ 'top-left': { px: 4 }, 'top-right': { px: 16 }, 'bottom-right': { px: 16 }, 'bottom-left': { px: 16 } })
+   * ```
+   */
+  cornerRadii(radii: Partial<Record<Corner, Measure>>): string
   /** Every corner is a full curve: a circle on a square, a pill on a row. */
   roundedFull: string
   /**
@@ -719,14 +954,20 @@ export interface UIClassMapPrimitives {
   borderWidth(width?: number, side?: BorderSide | 'x' | 'y'): string
   /** How the border is drawn. */
   borderStyle(value: 'solid' | 'dashed' | 'dotted' | 'double' | 'hidden' | 'none'): string
-  /** Lines between the children of a column or a row. Colour comes from {@link dividerColor}. Web only; a platform without them shows no lines. */
-  divider(axis: 'x' | 'y'): string
-  /** The shadow under the element: a step of the shadow scale, or a length (its blur). */
-  shadow(value?: ShadowSize | Measure): string
+  /** Lines between the children of a column or a row, the theme's width (1 px) or `width` pixels. Colour comes from {@link dividerColor}. Web only; a platform without them shows no lines. */
+  divider(axis: 'x' | 'y', width?: number): string
+  /**
+   * The shadow under the element: a step of the shadow scale, a length (its blur), or a shadow
+   * described exactly: where it falls, how far it blurs and spreads, and its colour; several
+   * cast one above the other, the first on top.
+   */
+  shadow(value?: ShadowSize | Measure | BoxShadow | readonly BoxShadow[]): string
   /** A shadow behind the element's own shape (its letters, an icon). Web only. */
   dropShadow(value?: DropShadowSize): string
   /** A ring just outside the border, `width` whole pixels thick (1 when left out), or a length. Web only; a platform without a ring draws a border. */
   ring(width?: number | Measure): string
+  /** The ring is drawn inside the border's edge instead of outside it. Web only. */
+  ringInset: string
   /** A gap, `width` whole pixels wide, in the parent's background colour between the border and the ring. Web only. */
   ringOffset(width: number): string
   /** The colour of that gap. Web only. */
@@ -735,8 +976,11 @@ export interface UIClassMapPrimitives {
   outline(value?: number | Measure | 'none' | 'hidden'): string
   /** A gap, `width` whole pixels wide, between the border and the outline; a negative value puts the outline inside. Web only. */
   outlineOffset(width: number): string
-  /** How solid the element is, as a percentage: `0` is invisible. */
-  opacity(percent: number): string
+  /**
+   * How solid the element is, as a whole percentage: `0` is invisible, `50` is half. A
+   * fraction written as a literal does not compile (`0.5` would be a twentieth of a percent).
+   */
+  opacity(percent: Whole): string
   /** How the element's colours mix with what is behind it. Web only; a platform without blend modes shows it plain. */
   mixBlend(value: 'normal' | 'multiply' | 'screen' | 'overlay' | 'darken' | 'lighten'): string
   /** Keeps the element's blending inside its own group. Web only. */
@@ -773,6 +1017,17 @@ export interface UIClassMapPrimitives {
   ): string
   /** Whether a background image scrolls with the page or stays fixed. Web only. */
   bgAttachment(value: 'fixed' | 'local' | 'scroll'): string
+  /**
+   * A background that blends from one colour to another along a line, stop by stop. A platform
+   * without gradients shows the first stop's colour flat.
+   */
+  bgGradient(gradient: LinearGradient): string
+  /**
+   * A style the app defines by this name, for an effect no primitive expresses: on the web a
+   * rule of its stylesheet. `name` is one the app declares in {@link AppStyles}; an app built
+   * for another platform implements the same name there.
+   */
+  appStyle(name: keyof AppStyles): string
 
   // ---- Effects ----
 
@@ -781,7 +1036,7 @@ export interface UIClassMapPrimitives {
   /** Blurs what is behind the element. Web only; a platform without it shows the background sharp, so give the element a solid colour too. */
   backdropBlur(value?: BlurSize | Measure): string
   /** Brightens (`percent` above 100) or dims the element, by a whole percentage. Web only. */
-  brightness(percent: number): string
+  brightness(percent: Whole): string
   /** Removes the element's colour. Web only. */
   grayscale: string
   /** Swaps the element's light and dark colours. Web only. */

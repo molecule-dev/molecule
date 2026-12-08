@@ -7,3 +7,4 @@ The build loads the Tailwind bond's theme without the list of every value a prim
 `classMapCandidatesPlugin` is exported from `/class-map` for a config that builds its own plugin list.
 The app's `typescript` is a peer: the build reads the app's source with it.
 A declaration file (`.d.ts`) is left out of what Tailwind scans, so a class name that a type only mentions is not built into the stylesheet.
+The build reads what the app declares in those files, so a colour, a font family or a style a call passes in a variable reaches the stylesheet, and a style the app defines is a class of its own.

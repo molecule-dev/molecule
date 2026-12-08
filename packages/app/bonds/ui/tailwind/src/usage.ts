@@ -38,7 +38,7 @@ import type * as TypeScript from 'typescript'
 
 import type { StyleCondition, UIClassMap, UIClassMapPrimitives } from '@molecule/app-ui'
 
-import { argDomain, type PrimitiveName, shownValue } from './primitives.js'
+import { type AppNames, argDomain, type PrimitiveName, shownValue } from './primitives.js'
 import {
   type ArgSpec,
   CONDITION_VALUES,
@@ -90,6 +90,13 @@ export interface UsedClassesOptions {
   readonly classMap: UIClassMap
   /** The `.d.ts` beside a compiled JavaScript file: its types name the parameters the JavaScript lost. */
   readonly declarations?: string
+  /**
+   * What the app declares beside the theme, as `src/app-colors.d.ts`, `src/app-fonts.d.ts` and
+   * `src/app-styles.d.ts` declare them ({@link appNamesIn} reads them). A colour, a family or a
+   * style the call does not write out stands for the declared ones too; a style the app defines
+   * is read only from what it declares.
+   */
+  readonly app?: AppNames
 }
 
 type Node = TypeScript.Node
@@ -152,6 +159,7 @@ const WRITTEN_BY_HAND: Readonly<Record<string, readonly ArgSpec[]>> = {
       of: [
         { kind: 'spacing' },
         { kind: 'signedSpacing' },
+        { kind: 'measure' },
         { kind: 'enum', options: { auto: 'auto' } },
       ],
     },
@@ -167,12 +175,15 @@ const WRITTEN_EXAMPLE: Readonly<Record<string, string>> = {
   hiddenBelow: "hiddenBelow('md')",
   hiddenFrom: "hiddenFrom('md')",
 }
-/** What each key of a condition takes; the three switches take `true` or `false`. */
+/** What each key of a condition takes; the six switches take `true` or `false`. */
 const CONDITION_DOMAIN: Readonly<Record<string, readonly (string | boolean)[]>> = {
   ...CONDITION_VALUES,
   first: [true, false],
   last: [true, false],
   dark: [true, false],
+  rtl: [true, false],
+  print: [true, false],
+  children: [true, false],
 }
 const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 
@@ -635,15 +646,15 @@ function containers(markup: string): Container[] {
 }
 
 /** Every list of values an argument may stand for; `null` when the build cannot see it. */
-function valuesOf(argument: Argument, spec: ArgSpec | undefined): Values {
+function valuesOf(argument: Argument, spec: ArgSpec | undefined, app?: AppNames): Values {
   switch (argument.kind) {
     case 'value':
       return [[argument.value]]
     case 'choice':
-      return merge(argument.of.map((one) => valuesOf(one, spec)))
+      return merge(argument.of.map((one) => valuesOf(one, spec, app)))
     case 'unknown': {
       // Only a value with a list can stand for what arrives at run time.
-      const listed = spec ? argDomain(spec) : null
+      const listed = spec ? argDomain(spec, app) : null
       // An optional argument's list holds nothing but "left out": that is no value to give.
       const values = listed?.filter((value) => value !== undefined) ?? null
       return values && values.length > 0 ? values.map((value) => [value]) : null
@@ -707,6 +718,7 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
   for (const entries of objects) {
     for (const [key, item] of entries) {
       // What the key is given: as written, or every value it takes.
+      const listed = item.kind === 'list' ? valuesOf(item, undefined) : null
       const given: readonly unknown[] | null =
         item.kind === 'value'
           ? [item.value]
@@ -714,7 +726,10 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
             ? item.of.every((one) => one.kind === 'value')
               ? item.of.map((one) => (one as { value: unknown }).value)
               : null
-            : (CONDITION_DOMAIN[key] ?? null)
+            : // Several states written as a list are one value: all of them at once.
+              item.kind === 'list' && listed !== null && listed.length > 0
+              ? [listed[0][0]]
+              : (CONDITION_DOMAIN[key] ?? null)
       if (given === null) return null
       conditions = conditions.flatMap((held) => given.map((value) => ({ ...held, [key]: value })))
       if (conditions.length > MAX_VALUES) return null
@@ -724,7 +739,20 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
 }
 
 /** What a member's arguments take, or `null` for a member the table does not describe. */
-function specsOf(member: string, first: Argument | undefined): readonly ArgSpec[] | null {
+function specsOf(
+  member: string,
+  first: Argument | undefined,
+  app?: AppNames,
+): readonly ArgSpec[] | null {
+  // A style the app defines takes the names the app declares: each is its own class.
+  if (member === 'appStyle') {
+    return [
+      {
+        kind: 'enum',
+        options: Object.fromEntries([...(app?.styles ?? [])].map((name) => [name, name])),
+      },
+    ]
+  }
   if (Object.hasOwn(WRITTEN_BY_HAND, member)) {
     const specs = WRITTEN_BY_HAND[member]
     // A padding never takes a negative step: only a margin does.
@@ -823,14 +851,14 @@ export function classesUsedIn(
   for (const call of reader.found) {
     const position = at(text, call.offset)
     calls.push({ ...position, member: call.member, written: call.written })
-    const specs = specsOf(call.member, call.args[0])
+    const specs = specsOf(call.member, call.args[0], options.app)
     const conditions: readonly (readonly StyleCondition[])[] | null =
       call.conditions.length === 0
         ? [[]]
         : (combine(call.conditions.map(conditionsOf), (held) => [held.flat()]) as
             readonly (readonly StyleCondition[])[] | null)
     const written = call.args.map((argument, index) =>
-      valuesOf(argument, specs ? specs[index] : undefined),
+      valuesOf(argument, specs ? specs[index] : undefined, options.app),
     )
     const valueUnseen = written.some((part) => part === null)
     const given = valueUnseen ? null : combine(written, (values) => [values])
@@ -839,12 +867,16 @@ export function classesUsedIn(
       given !== null && conditions !== null && given.length * conditions.length > MAX_VALUES
     if (conditions === null || given === null || tooMany) {
       // A member the table does not describe (a component helper) covers its own options in `theme.css`.
+      // A style the app defines is described by what the app declares, which may be nothing.
       if (specs) {
-        const example = exampleOf(
-          call.member,
-          specs,
-          written.findIndex((part) => part === null),
-        )
+        const example =
+          call.member === 'appStyle'
+            ? `appStyle('${[...(options.app?.styles ?? [])][0] ?? '…'}')`
+            : exampleOf(
+                call.member,
+                specs,
+                written.findIndex((part) => part === null),
+              )
         unseen.push({
           ...position,
           written: call.written,

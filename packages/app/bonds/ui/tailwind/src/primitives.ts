@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { StyleCondition } from '@molecule/app-ui'
+import type { ElementState, Measure, StyleCondition } from '@molecule/app-ui'
 
 import {
   type ArgSpec,
@@ -59,6 +59,8 @@ interface Written {
 
 const UNITS = { px: 'px', rem: 'rem', em: 'em', percent: '%', vh: 'vh', vw: 'vw' } as const
 type Unit = keyof typeof UNITS
+/** The corners of an element, in the order a class writes their roundness: round from top left. */
+const CORNERS = ['top-left', 'top-right', 'bottom-right', 'bottom-left'] as const
 const LENGTH_UNIT = /^\[(-?\d+(?:\.\d+)?)(px|rem|em|%|vh|vw)\]$/
 const NUMBER = /^-?\d+(?:\.\d+)?$/
 
@@ -95,7 +97,8 @@ function writeLength(spec: ArgSpec, value: unknown, keywords: readonly string[])
     const negative = value.startsWith('-')
     const bare = negative ? value.slice(1) : value
     if (negative && !signed) return null
-    if (FRACTIONS.has(bare)) return { text: bare, negative }
+    // A length that may point the other way also takes the whole of the parent, either way.
+    if (FRACTIONS.has(bare) || (signed && bare === 'full')) return { text: bare, negative }
     if (!negative && keywords.includes(value)) return { text: value, negative: false }
     return null
   }
@@ -122,6 +125,7 @@ function readLength(spec: ArgSpec, text: string, keywords: readonly string[]): u
   }
   if (isStep(spec, bare)) return negative ? -Number(bare) : Number(bare)
   if (FRACTIONS.has(bare)) return negative ? `-${bare}` : bare
+  if (signed && bare === 'full') return negative ? '-full' : 'full'
   if (keywords.includes(bare)) return bare
   const bracket = text.match(LENGTH_UNIT)
   if (!bracket) {
@@ -153,7 +157,259 @@ function colorVariableOf(value: unknown): string | undefined {
 }
 
 /**
- * Writes a colour: one the table names, one the app adds, or one read from a CSS variable.
+ * A grid track as the class writes it: `auto`, a share of the free room (`1.5fr`), or a number
+ * with its unit (`320px`, `30%`); `null` for anything else.
+ */
+function writeTrack(track: unknown): string | null {
+  if (track === 'auto') return 'auto'
+  if (!isRecord(track)) return null
+  const [key] = Object.keys(track)
+  const amount = key === undefined ? undefined : track[key]
+  if (typeof amount !== 'number' || !Number.isFinite(amount)) return null
+  if (key === 'fr') return `${amount}fr`
+  return key !== undefined && key in UNITS ? `${amount}${UNITS[key as Unit]}` : null
+}
+
+/** A grid track as the class writes it inside a template: `1.5fr`, `320px`, `30%`, `auto`. */
+const TRACK = /^(-?\d+(?:\.\d+)?)(fr|%|px|rem|em)$/
+
+/**
+ * A grid track as the class writes it, read back into what {@link writeTrack} takes: in
+ * brackets when it stands alone; else {@link INVALID}.
+ */
+function readTrack(text: string): unknown {
+  const inner = text.startsWith('[') && text.endsWith(']') ? text.slice(1, -1) : text
+  if (inner === 'auto') return 'auto'
+  const track = inner.match(TRACK)
+  if (!track) return INVALID
+  if (track[2] === 'fr') return { fr: Number(track[1]) }
+  const unit = (Object.entries(UNITS) as [Unit, string][]).find(([, suffix]) => suffix === track[2])
+  return unit ? { [unit[0]]: Number(track[1]) } : INVALID
+}
+
+/** A name the theme writes a family after (`font-handwriting`). */
+const FAMILY_NAME = /^[a-z][a-z0-9-]*$/
+
+/**
+ * What a workspace declares beside the theme, as `src/app-colors.d.ts`, `src/app-fonts.d.ts` and
+ * `src/app-styles.d.ts` declare them for the type checker: {@link appNamesIn} reads them.
+ */
+export interface AppNames {
+  readonly colours?: ReadonlySet<string>
+  readonly fonts?: ReadonlySet<string>
+  readonly styles?: ReadonlySet<string>
+}
+
+/**
+ * A colour a shadow or a gradient stop takes, as the class writes it: as red, green and blue, a
+ * hex number, `black` or `white`, the theme's variable for one of its roles, or a variable read
+ * where the element sits.
+ */
+function writeEffectColor(color: unknown): string | null {
+  if (typeof color === 'string')
+    return color.startsWith('#')
+      ? color
+      : color === 'black' || color === 'white'
+        ? color
+        : (THEME_COLORS as readonly string[]).includes(color)
+          ? `var(--color-${color})`
+          : null
+  if (!isRecord(color)) return null
+  if ('var' in color)
+    return typeof color.var === 'string' && CSS_VARIABLE.test(color.var)
+      ? `var(${color.var})`
+      : null
+  if ('rgb' in color && Array.isArray(color.rgb)) {
+    const [red, green, blue] = color.rgb
+    if (![red, green, blue].every((share) => typeof share === 'number' && Number.isFinite(share)))
+      return null
+    return typeof color.alpha === 'number' && Number.isFinite(color.alpha)
+      ? `rgba(${red},${green},${blue},${color.alpha})`
+      : `rgb(${red},${green},${blue})`
+  }
+  return null
+}
+
+/** The same colour, read back into what {@link writeEffectColor} takes; else {@link INVALID}. */
+function readEffectColor(text: string): unknown {
+  const written = text.trim()
+  if (written === 'black' || written === 'white') return written
+  if (/^#[\da-fA-F]{3,8}$/.test(written)) return written
+  // As commas or as spaces between the numbers, as a class writes its underscores.
+  const rgb = written.match(
+    /^rgba?\(\s*(\d+)\s*[, ]\s*(\d+)\s*[, ]\s*(\d+)\s*(?:[, ]\s*([\d.]+)\s*)?\)$/,
+  )
+  if (rgb) {
+    const color: { rgb: [number, number, number]; alpha?: number } = {
+      rgb: [Number(rgb[1]), Number(rgb[2]), Number(rgb[3])],
+    }
+    if (rgb[4] !== undefined) color.alpha = Number(rgb[4])
+    return color
+  }
+  const variable = written.match(/^var\(\s*(--[\w-]+)\s*\)$/)
+  if (!variable) return INVALID
+  // The theme's variable for one of its roles names that role; any other is read as it is.
+  const role = variable[1].replace(/^--color-/, '')
+  return role !== variable[1] && (THEME_COLORS as readonly string[]).includes(role)
+    ? role
+    : { var: variable[1] }
+}
+
+/** A shadow's length as the class writes it: a number of pixels, and nothing for zero. */
+const writePx = (value: unknown): string | null | undefined =>
+  value === undefined
+    ? undefined
+    : typeof value === 'number' && Number.isFinite(value)
+      ? value === 0
+        ? '0'
+        : `${value}px`
+      : null
+
+/**
+ * One shadow as the class writes it inside `shadow-[…]`: `0_12px_40px_rgba(15,15,35,0.06)`.
+ *
+ * @remarks
+ * The two offsets are always written, as zero when left out. A colour at a share of a whole is
+ * the colour mixed towards transparent, as the build writes a share of a colour.
+ */
+function writeShadowLayer(shadow: unknown): string | null {
+  if (!isRecord(shadow)) return null
+  const x = writePx(shadow.x)
+  const y = writePx(shadow.y)
+  const blur = writePx(shadow.blur)
+  const spread = writePx(shadow.spread)
+  if (x === null || y === null || blur === null || spread === null) return null
+  // A spread without a blur before it is no shadow the class can write.
+  if (spread !== undefined && blur === undefined) return null
+  const parts: string[] = []
+  if (shadow.inset === true) parts.push('inset')
+  parts.push(`${x ?? '0'}_${y ?? '0'}`)
+  if (blur !== undefined) parts.push(blur)
+  if (spread !== undefined) parts.push(spread)
+  if (shadow.color !== undefined) {
+    const color = writeEffectColor(shadow.color)
+    if (color === null) return null
+    if (shadow.alpha === undefined) parts.push(color)
+    else {
+      if (!isAlpha(shadow.alpha)) return null
+      parts.push(`color-mix(in_srgb,${color}_${shadow.alpha}%,transparent)`)
+    }
+  } else if (shadow.alpha !== undefined) return null
+  return parts.join('_')
+}
+
+/** A number of pixels, or zero with no unit; else {@link INVALID}. */
+const readPx = (text: string): number | typeof INVALID =>
+  /^-?\d+(?:\.\d+)?(?:px)?$/.test(text) ? Number(text.replace(/px$/, '')) : INVALID
+
+/** A colour mixed towards transparent, as a class writes it: the colour, and its share of a whole. */
+const MIX_TOWARDS_TRANSPARENT = /^color-mix\(in [\w-]+,\s*(.*?) (\d+(?:\.\d+)?)%,\s*transparent\)$/
+
+/**
+ * One shadow as the class writes it, read back into what {@link writeShadowLayer} takes: the two
+ * offsets always, the blur and the spread when the class has them, the colour when it names one.
+ */
+function readShadowLayer(text: string): unknown {
+  const parts = text.split('_')
+  const inset = parts[0] === 'inset'
+  if (inset) parts.shift()
+  const lengths: number[] = []
+  while (lengths.length < 4) {
+    const length = readPx(parts[0])
+    if (length === INVALID) break
+    lengths.push(length)
+    parts.shift()
+  }
+  if (lengths.length < 2) return INVALID
+  const [x, y, blur, spread] = lengths
+  const layer: Record<string, unknown> = {}
+  if (inset) layer.inset = true
+  layer.x = x
+  layer.y = y
+  if (blur !== undefined) layer.blur = blur
+  if (spread !== undefined) layer.spread = spread
+  // The underscores inside the colour are the spaces of the colour's own text.
+  const colorText = parts.join(' ')
+  if (colorText !== '') {
+    const mix = colorText.match(MIX_TOWARDS_TRANSPARENT)
+    const color = readEffectColor(mix ? mix[1] : colorText)
+    if (color === INVALID) return INVALID
+    layer.color = color
+    if (mix) {
+      if (!/^\d+$/.test(mix[2])) return INVALID
+      layer.alpha = Number(mix[2])
+    }
+  }
+  return layer
+}
+
+/**
+ * A list's text split where a top-level comma separates two items, not two numbers of one colour:
+ * the stops of a gradient, or the shadows of one `shadow-[…]`.
+ */
+function splitTopLevel(text: string): string[] {
+  const items: string[] = []
+  let depth = 0
+  let at = 0
+  for (let index = 0; index < text.length; index++) {
+    const char = text[index]
+    if (char === '(') depth++
+    else if (char === ')') depth--
+    else if (char === ',' && depth === 0) {
+      items.push(text.slice(at, index))
+      at = index + 1
+    }
+  }
+  items.push(text.slice(at))
+  return items
+}
+
+/** A gradient along a line as the class writes it: `linear-gradient(135deg,#667eea_0%,#764ba2_100%)`. */
+function writeGradient(gradient: unknown): string | null {
+  if (
+    !isRecord(gradient) ||
+    typeof gradient.angle !== 'number' ||
+    !Number.isFinite(gradient.angle) ||
+    !Array.isArray(gradient.stops) ||
+    !gradient.stops.length
+  )
+    return null
+  const stops = gradient.stops.map((stop: unknown) => {
+    if (!isRecord(stop)) return null
+    const color = writeEffectColor(stop.color)
+    if (color === null) return null
+    return typeof stop.at === 'number' && Number.isFinite(stop.at) ? `${color}_${stop.at}%` : color
+  })
+  if (stops.some((stop) => stop === null)) return null
+  return `linear-gradient(${gradient.angle}deg,${stops.join(',')})`
+}
+
+/** The same gradient, read back into what {@link writeGradient} takes; else {@link INVALID}. */
+function readGradient(text: string): unknown {
+  const outer = text.match(/^\[linear-gradient\((.+)\)\]$/)
+  if (!outer) return INVALID
+  const [angle, ...rest] = splitTopLevel(outer[1])
+  const degrees = angle.match(/^(-?\d+(?:\.\d+)?)deg$/)
+  if (!degrees || !rest.length) return INVALID
+  const stops = rest.map((stop) => {
+    const at = stop.match(/^(.*)_(-?\d+(?:\.\d+)?)%$/)
+    const color = readEffectColor(at ? at[1] : stop)
+    if (color === INVALID) return INVALID
+    return at ? { color, at: Number(at[2]) } : { color }
+  })
+  if (stops.some((stop) => stop === INVALID)) return INVALID
+  return { angle: Number(degrees[1]), stops }
+}
+
+/** A number in brackets, as the class writes it (`[1.5]`, `[12.5%]`, `[320px]`). */
+const IN_BRACKETS = /^\[(-?\d+(?:\.\d+)?)(%|px|rem|em|fr)?\]$/
+
+/** A colour written as a hex number, as a class holds it: `text-[#1a1a2e]`. */
+const HEX_COLOR = /^#([\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})$/
+
+/**
+ * Writes a colour: one the table names, one the app adds, one read from a CSS variable, or one
+ * written as a hex number.
  *
  * @param value - The colour.
  * @returns The text the class holds, or `null` for a value that is no colour.
@@ -163,9 +419,9 @@ function writeColor(value: unknown): Written | null {
   if (variable !== undefined) return { text: `[var(${variable})]`, negative: false }
   // An app's own colour is known to the app alone (`AppColors` declares it to the compiler);
   // any name spelled as the theme's are is written, for a bond to answer with its own class.
-  return typeof value === 'string' && COLOR_NAME.test(value)
-    ? { text: value, negative: false }
-    : null
+  if (typeof value !== 'string') return null
+  if (HEX_COLOR.test(value)) return { text: `[${value}]`, negative: false }
+  return COLOR_NAME.test(value) ? { text: value, negative: false } : null
 }
 
 /** Writes one argument. A `side` is written as its infix text; an `alpha` is not written here. */
@@ -189,9 +445,85 @@ function write(spec: ArgSpec, value: unknown): Written | null {
       return { text: String(Math.abs(value)), negative: value < 0 }
     }
     case 'number':
+      // A fraction is written in brackets: the utility's bare numbers are whole (`flex-1`, `flex-[1.5]`).
       return typeof value === 'number' && Number.isFinite(value)
-        ? { text: String(Math.abs(value)), negative: value < 0 }
+        ? Number.isInteger(value)
+          ? { text: String(Math.abs(value)), negative: value < 0 }
+          : { text: `[${value}]`, negative: false }
         : null
+    case 'percent':
+      // As a percentage of a whole: a whole number bare (`opacity-50`), a fraction in brackets
+      // (`opacity-[12.5%]`), never as a bare fraction, which the build reads as that percent.
+      return typeof value === 'number' && Number.isFinite(value)
+        ? Number.isInteger(value)
+          ? { text: String(value), negative: false }
+          : { text: `[${value}%]`, negative: false }
+        : null
+    case 'bracket':
+      return typeof value === 'number' && Number.isFinite(value)
+        ? { text: `[${value}]`, negative: false }
+        : null
+    case 'fr':
+      return isRecord(value) && typeof value.fr === 'number' && Number.isFinite(value.fr)
+        ? { text: `${value.fr}fr`, negative: false }
+        : null
+    case 'track': {
+      const track = writeTrack(value)
+      // One track of its own is in brackets, unless it is the one word the utility takes bare.
+      return track === null
+        ? null
+        : { text: track === 'auto' ? track : `[${track}]`, negative: false }
+    }
+    case 'tracks': {
+      if (!Array.isArray(value) || !value.length) return null
+      const tracks = value.map(writeTrack)
+      return tracks.every((track) => track !== null)
+        ? { text: `[${tracks.join('_')}]`, negative: false }
+        : null
+    }
+    case 'quoted': {
+      // The text as it is, in brackets and in quotes; a quote inside is escaped the way the class escapes it.
+      if (typeof value !== 'string' || /['\\]/.test(value)) return null
+      return { text: `['${value}']`, negative: false }
+    }
+    case 'font': {
+      // A family the theme names is written as the theme writes one; one loaded by name, in quotes.
+      if (typeof value !== 'string' || /['\\]/.test(value)) return null
+      const text = FAMILY_NAME.test(value) ? value : `['${value}']`
+      return { text, negative: false }
+    }
+    case 'boxShadow': {
+      const layers = (Array.isArray(value) ? value : [value]).map(writeShadowLayer)
+      if (!layers.length || layers.some((layer) => layer === null)) return null
+      return { text: `[${layers.join(',')}]`, negative: false }
+    }
+    case 'gradient': {
+      const gradient = writeGradient(value)
+      return gradient === null ? null : { text: `[${gradient}]`, negative: false }
+    }
+    case 'radii': {
+      if (!isRecord(value)) return null
+      // From the top left round to the bottom left, as the web writes them; a corner left out is square.
+      const radii = CORNERS.map((corner) => {
+        const measure: unknown = value[corner]
+        if (measure === undefined) return '0'
+        if (!isRecord(measure)) return null
+        const [unit] = Object.keys(measure)
+        const amount = unit === undefined ? undefined : measure[unit]
+        return unit !== undefined &&
+          (UNITS as Record<string, string>)[unit] !== undefined &&
+          ['px', 'rem', 'em'].includes(unit) &&
+          typeof amount === 'number' &&
+          Number.isFinite(amount)
+          ? amount === 0
+            ? '0'
+            : `${amount}${unit}`
+          : null
+      })
+      return radii.some((radius) => radius === null)
+        ? null
+        : { text: `[${radii.join('_')}]`, negative: false }
+    }
     case 'length':
     case 'signedLength':
       return writeLength(spec, value, spec.kind === 'length' ? (spec.keywords ?? []) : [])
@@ -248,7 +580,7 @@ function write(spec: ArgSpec, value: unknown): Written | null {
 }
 
 /** Reads one argument back. A `side` is read from its infix text. */
-function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>): unknown {
+function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>, app?: AppNames): unknown {
   switch (spec.kind) {
     case 'enum':
       return Object.entries(spec.options).find(([, option]) => option === text)?.[0] ?? INVALID
@@ -260,7 +592,14 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>): unkno
       const negative = text.startsWith('-')
       const bare = negative ? text.slice(1) : text
       const integral = spec.kind === 'integer' || spec.kind === 'signedInteger'
-      const numeric = integral ? /^\d+$/.test(bare) : NUMBER.test(text)
+      const numeric = integral
+        ? /^\d+$/.test(bare)
+        : NUMBER.test(text) ||
+          // A fraction of a number the class writes in brackets.
+          (spec.kind === 'number' &&
+            IN_BRACKETS.test(text) &&
+            !text.includes('%') &&
+            !/[a-z]/.test(text))
       if (!numeric) return INVALID
       if (negative && !(spec.kind === 'signedSpacing' || spec.kind === 'signedInteger')) {
         return INVALID
@@ -268,7 +607,65 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>): unkno
       if ((spec.kind === 'spacing' || spec.kind === 'signedSpacing') && !SPACING_STEPS.has(bare)) {
         return INVALID
       }
+      if (spec.kind === 'number' && text.startsWith('[')) return Number(IN_BRACKETS.exec(text)?.[1])
       return negative ? -Number(bare) : Number(bare)
+    }
+    case 'percent': {
+      if (/^\d+$/.test(text)) return Number(text)
+      const bracket = text.match(IN_BRACKETS)
+      return bracket?.[2] === '%' ? Number(bracket[1]) : INVALID
+    }
+    case 'bracket': {
+      const bracket = text.match(IN_BRACKETS)
+      return bracket && bracket[2] === undefined ? Number(bracket[1]) : INVALID
+    }
+    case 'fr': {
+      const bracket = text.match(IN_BRACKETS)
+      return bracket?.[2] === 'fr' ? { fr: Number(bracket[1]) } : INVALID
+    }
+    case 'track': {
+      const track = readTrack(text)
+      return track === INVALID ? INVALID : track
+    }
+    case 'tracks': {
+      if (!text.startsWith('[') || !text.endsWith(']')) return INVALID
+      const tracks = text.slice(1, -1).split('_').map(readTrack)
+      return tracks.some((track) => track === INVALID) ? INVALID : tracks
+    }
+    case 'quoted': {
+      const match = text.match(/^\['([^'\\]*)'\]$/)
+      return match ? match[1] : INVALID
+    }
+    case 'font': {
+      const quoted = text.match(/^\['([^'\\]*)'\]$/)
+      const family = quoted ? quoted[1] : FAMILY_NAME.test(text) ? text : INVALID
+      // A family the workspace declares alone: the build compiles any name, and the app says which it has.
+      return family !== INVALID && app?.fonts?.has(family) ? family : INVALID
+    }
+    case 'boxShadow': {
+      if (!text.startsWith('[') || !text.endsWith(']')) return INVALID
+      // A colour of a shadow has commas of its own, so the layers are split between them only.
+      const layers = splitTopLevel(text.slice(1, -1)).map(readShadowLayer)
+      if (!layers.length || layers.some((layer) => layer === INVALID)) return INVALID
+      return layers.length === 1 ? layers[0] : layers
+    }
+    case 'gradient':
+      return readGradient(text)
+    case 'radii': {
+      const inner = text.match(/^\[(\S+)_(\S+)_(\S+)_(\S+)\]$/)
+      if (!inner) return INVALID
+      const radii: Record<string, unknown> = {}
+      for (const [index, corner] of CORNERS.entries()) {
+        // Zero needs no unit, as anywhere a length is written.
+        if (inner[index + 1] === '0') {
+          radii[corner] = { px: 0 }
+          continue
+        }
+        const radius = inner[index + 1].match(/^(\d+(?:\.\d+)?)(px|rem|em)$/)
+        if (!radius) return INVALID
+        radii[corner] = { [radius[2]]: Number(radius[1]) }
+      }
+      return radii
     }
     case 'length':
     case 'signedLength':
@@ -276,11 +673,15 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>): unkno
     case 'color': {
       // `bg-[var(--chart-color)]` and `bg-[color:var(--chart-color)]` read from a variable.
       const variable = text.match(CSS_VARIABLE_CLASS)
+      // `text-[#1a1a2e]` is a colour written out.
+      const hex = text.match(/^\[#([\da-fA-F]{3,8})\]$/)
       return variable
         ? { var: variable[1] }
-        : COLOR_SET.has(text) || colours?.has(text)
-          ? text
-          : INVALID
+        : hex
+          ? `#${hex[1]}`
+          : COLOR_SET.has(text) || colours?.has(text) || app?.colours?.has(text) === true
+            ? text
+            : INVALID
     }
     case 'ratio': {
       const match = text.match(/^\[(\d+)\/(\d+)\]$/)
@@ -306,7 +707,7 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>): unkno
       return Object.entries(spec.options).find(([, option]) => option === text)?.[0] ?? INVALID
     case 'one':
       for (const inner of spec.of) {
-        const value = read(inner, text, colours)
+        const value = read(inner, text, colours, app)
         if (value !== INVALID) return value
       }
       return INVALID
@@ -354,10 +755,16 @@ function writeCall(spec: PrimitiveSpec, args: readonly unknown[]): WrittenCall {
       if (given === undefined) return { invalid: index }
     }
     if (arg.kind === 'side') {
-      const written = write(arg, given)
+      // A side the call leaves out may be every side together, which is a text of its own.
+      const written =
+        leftOut && arg.omitted !== undefined
+          ? { text: arg.omitted, negative: false }
+          : write(arg, given)
       if (!written) return { invalid: index }
       if (arg.place === 'utility') utility = written.text
-      else if (arg.place === 'suffix') utility = `${utility}-${written.text}`
+      // A side left out adds nothing: `scroll-m-4`, not `scroll--4`.
+      else if (arg.place === 'suffix')
+        utility = written.text ? `${utility}-${written.text}` : utility
       else infix = written.text ? `-${written.text}` : ''
     } else if (arg.kind === 'alpha') {
       if (!isAlpha(given)) return { invalid: index }
@@ -393,6 +800,7 @@ export function emitPrimitive(spec: PrimitiveSpec, args: readonly unknown[]): st
 /** A value as a call writes it, for a message. */
 const show = (value: unknown): string => {
   if (typeof value === 'string') return `'${value}'`
+  if (Array.isArray(value)) return `[${value.map(show).join(', ')}]`
   if (typeof value === 'object' && value !== null) {
     return `{ ${Object.entries(value)
       .map(([key, inner]) => `${key}: ${show(inner)}`)
@@ -413,7 +821,27 @@ function takes(arg: ArgSpec | OptionalArg): string {
     case 'signedInteger':
       return 'a whole number, negative to go the other way'
     case 'number':
+      return 'a number: whole as a step of the utility, a fraction in brackets'
+    case 'percent':
+      return 'a whole percentage, such as 50'
+    case 'bracket':
       return 'a number'
+    case 'fr':
+      return 'a share of the free room as { fr: 1 }'
+    case 'track':
+      return "a grid track: 'auto', a share of the free room as { fr: 1 }, or a number with its unit as { px: 320 }"
+    case 'tracks':
+      return "a list of grid tracks: 'auto', { fr: 1 }, { px: 320 }"
+    case 'quoted':
+      return 'text with no quote and no backslash in it'
+    case 'font':
+      return "a font family the app declares in AppFonts, such as 'Inter' or 'handwriting'"
+    case 'boxShadow':
+      return 'a shadow as { y: 12, blur: 40, color: { rgb: [15, 15, 35], alpha: 0.06 } }, or a list of them'
+    case 'gradient':
+      return "a gradient as { angle: 135, stops: [{ color: '#667eea', at: 0 }, { color: '#764ba2', at: 100 }] }"
+    case 'radii':
+      return "the roundness of each corner as { 'top-left': { px: 4 }, 'top-right': { px: 16 } }"
     case 'length':
     case 'signedLength': {
       const keywords = arg.kind === 'length' ? (arg.keywords ?? []) : []
@@ -432,7 +860,7 @@ function takes(arg: ArgSpec | OptionalArg): string {
     case 'count':
       return `a whole number from 1 to ${MOST_COUNT}`
     case 'color':
-      return "a colour such as 'primary', 'on-primary', 'surface', 'emerald-500', one the app declares in AppColors, or a CSS variable as { var: '--name' }"
+      return "a colour such as 'primary', 'on-primary', 'surface', 'emerald-500', one the app declares in AppColors, a hex number such as '#1a1a2e', or a CSS variable as { var: '--name' }"
     case 'alpha':
       return 'a whole percentage from 0 to 100'
     case 'ratio':
@@ -490,13 +918,35 @@ export function rejected(method: PrimitiveName, args: readonly unknown[]): strin
 
 /**
  * In a development build, stops `sp` for a property it does not have, a step off the spacing
- * scale, or `'auto'` on a padding.
+ * scale, or `'auto'` on a padding. A number with its unit is written as it is given.
  */
-export function checkSpacing(property: string, scale: number | 'auto'): void {
+export function checkSpacing(property: string, scale: number | 'auto' | Measure): void {
   if (!isDevelopment()) return
   const accepted = `a padding (${PADDING_PROPERTIES.map((name) => `'${name}'`).join(', ')}) or a margin (${MARGIN_PROPERTIES.map((name) => `'${name}'`).join(', ')})`
   if (!PADDING_PROPERTIES.includes(property) && !MARGIN_PROPERTIES.includes(property)) {
     reject('sp', [property, scale], 0, accepted)
+  }
+  if (typeof scale === 'object') {
+    const [unit] = Object.keys(scale)
+    const amount = unit === undefined ? undefined : (scale as Record<string, unknown>)[unit]
+    if (
+      unit &&
+      ['px', 'rem', 'em'].includes(unit) &&
+      typeof amount === 'number' &&
+      Number.isFinite(amount)
+    ) {
+      // A padding never pulls the other way.
+      if (!MARGIN_PROPERTIES.includes(property) && (amount < 0 || Object.is(amount, -0)))
+        reject('sp', [property, scale], 1, 'a number with its unit, positive on a padding')
+      return
+    }
+    reject(
+      'sp',
+      [property, scale],
+      1,
+      'a number with its unit: { px: 12 }, { rem: 1.5 } or { em: 0.5 }',
+    )
+    return
   }
   const step =
     scale === 'auto'
@@ -508,21 +958,34 @@ export function checkSpacing(property: string, scale: number | 'auto'): void {
 
 // ---- Conditions ----
 
+/** The value of a condition's key as the class writes it: a name, a switch, or several states. */
+type ConditionValue = string | boolean | readonly string[]
+
 /** Writes a condition key's value in front of a class. */
-const WRITE_CONDITION: Record<keyof StyleCondition, (value: string | boolean) => string> = {
-  on: (value) => `${value}:`,
+const WRITE_CONDITION: Record<keyof StyleCondition, (value: ConditionValue) => string> = {
+  // Several states all hold at once: `disabled:hover:`.
+  on: (value) =>
+    [value]
+      .flat()
+      .map((state) => `${state}:`)
+      .join(''),
   group: (value) => `group-${value}:`,
   peer: (value) => `peer-${value}:`,
   first: () => 'first:',
   last: () => 'last:',
   dark: () => 'dark:',
+  rtl: () => 'rtl:',
+  print: () => 'print:',
   from: (value) => `${value}:`,
   below: (value) => `max-${value}:`,
   part: (value) => `${value}:`,
+  children: () => '[&>*]:',
 }
 
 /** The values each key of a condition takes, by key. */
 const CONDITION_OPTIONS: Readonly<Record<string, readonly string[]>> = CONDITION_VALUES
+/** The keys that are switches. */
+const CONDITION_FLAGS = new Set(['first', 'last', 'dark', 'rtl', 'print', 'children'])
 
 /** In a development build, a key or a value the interface does not have stops the call. */
 function checkCondition(condition: StyleCondition): void {
@@ -530,16 +993,27 @@ function checkCondition(condition: StyleCondition): void {
   for (const [key, value] of Object.entries(condition)) {
     // A key that is missing or false says nothing, the same as in the class.
     if (value === undefined || value === false) continue
-    const flag = key === 'first' || key === 'last' || key === 'dark'
     const options = CONDITION_OPTIONS[key]
-    if (flag ? typeof value === 'boolean' : options?.includes(value as string)) continue
+    const taken = CONDITION_FLAGS.has(key)
+      ? typeof value === 'boolean'
+      : options === undefined
+        ? false
+        : key === 'on' && Array.isArray(value)
+          ? // Several states, each one the key takes.
+            value.length > 0 && value.every((state) => options.includes(state))
+          : options.includes(value as string)
+    if (taken) continue
     throw new Error(
       options
         ? `cm.when({ ${key}: ${show(value)} }): ${show(value)} is not a value '${key}' takes. It takes ${options.map((name) => `'${name}'`).join(', ')}.`
-        : `cm.when({ ${key}: ${show(value)} }): '${key}' is not a condition. A condition has on, group, peer, from, below, first, last, dark and part.`,
+        : `cm.when({ ${key}: ${show(value)} }): '${key}' is not a condition. A condition has ${listed(Object.keys(WRITE_CONDITION))}.`,
     )
   }
 }
+
+/** A list of names as a sentence writes it: `a, b and c`. */
+const listed = (names: readonly string[]): string =>
+  names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
 
 /**
  * Writes a condition in front of a class, in the order its keys are given.
@@ -550,7 +1024,7 @@ function checkCondition(condition: StyleCondition): void {
 export function conditionPrefix(condition: StyleCondition): string {
   checkCondition(condition)
   let prefix = ''
-  const entries = Object.entries(condition) as [keyof StyleCondition, string | boolean][]
+  const entries = Object.entries(condition) as [keyof StyleCondition, ConditionValue][]
   for (const [key, value] of entries) {
     if (value === undefined || value === false) continue
     prefix += WRITE_CONDITION[key](value)
@@ -570,16 +1044,21 @@ const named = (key: keyof typeof CONDITION_VALUES): string => longestFirst(CONDI
 const CONDITION = new RegExp(
   `^(?:(?:group-(?<group>${named('group')}))|(?:peer-(?<peer>${named('peer')}))` +
     `|(?:max-(?<below>${named('below')}))` +
-    `|(?<state>first|last|dark|${named('on')}|${named('part')})|(?<from>${named('from')})):`,
+    `|(?<children>\\[&>\\*\\])` +
+    `|(?<state>first|last|dark|rtl|print|${named('on')}|${named('part')})` +
+    `|(?<from>${named('from')})):`,
 )
+/** The keys that are read from a state written in the class. */
+const FLAG_STATES = new Set(['first', 'last', 'dark', 'rtl', 'print'])
 /** The key each condition prefix is written under, and its value. */
 function readCondition(match: RegExpMatchArray): [keyof StyleCondition, string | boolean] {
-  const { group, peer, below, state, from } = match.groups ?? {}
+  const { group, peer, below, children, state, from } = match.groups ?? {}
   if (group) return ['group', group]
   if (peer) return ['peer', peer]
   if (below) return ['below', below]
-  if (state === 'first' || state === 'last' || state === 'dark') return [state, true]
-  if (state === 'placeholder' || state === 'selection') return ['part', state]
+  if (children) return ['children', true]
+  if (state && FLAG_STATES.has(state)) return [state as 'first', true]
+  if (state && CONDITION_OPTIONS.part.includes(state)) return ['part', state]
   return from ? ['from', from] : ['on', state ?? '']
 }
 
@@ -599,12 +1078,14 @@ function splitCondition(
     const match = rest.match(CONDITION)
     if (!match) break
     const [key, value] = readCondition(match)
-    // A class may name the element's state twice (`disabled:hover:`); one key holds one state.
-    if (Object.hasOwn(condition, key)) return null
-    Object.assign(condition, { [key]: value })
+    if (Object.hasOwn(condition, key)) {
+      // An element may be in two states at once (`disabled:hover:`): `on` holds both, in order.
+      if (key !== 'on') return null
+      condition.on = [[condition.on as string].flat(), value as string].flat() as ElementState[]
+    } else Object.assign(condition, { [key]: value })
     rest = rest.slice(match[0].length)
   }
-  // A prefix that is left over, such as `before:` or `[&>*]:`, is not a condition of this interface.
+  // A prefix that is left over, such as `[&:nth-child(2)]:`, is not a condition of this interface.
   if (/^(\w[\w-]*|\[[^\]]*\]):/.test(rest)) return null
   return { condition, rest }
 }
@@ -623,7 +1104,8 @@ interface Slot {
 /** A value with its sign the other way, or {@link INVALID} when it has none. */
 function negate(value: unknown): unknown {
   if (typeof value === 'number') return -value
-  if (typeof value === 'string' && /^\d+\/\d+$/.test(value)) return `-${value}`
+  if (typeof value === 'string' && (/^\d+\/\d+$/.test(value) || value === 'full'))
+    return `-${value}`
   return INVALID
 }
 
@@ -631,14 +1113,21 @@ function negate(value: unknown): unknown {
 const endsHere = (rest: string, text: string): boolean =>
   rest === text || rest.startsWith(`${text}-`) || rest.startsWith(`${text}[`)
 
-/** The side a class writes and how many characters it takes, the longest text first. */
+/** The key a side's left-out text is read under: every side together, written as the entry says. */
+const LEFT_OUT = ''
+
+/**
+ * The side a class writes and how many characters it takes, the longest text first. A side left
+ * out, which the entry writes as a text of its own (`scroll-m`), is read under {@link LEFT_OUT}.
+ */
 function matchSide(
   arg: Side,
   work: string,
   utility: string,
 ): readonly [key: string, length: number] | null {
-  const options = Object.entries(arg.options).sort((a, b) => b[1].length - a[1].length)
-  for (const [key, text] of options) {
+  const options: [string, string][] = Object.entries(arg.options)
+  if (arg.omitted !== undefined) options.push([LEFT_OUT, arg.omitted])
+  for (const [key, text] of options.sort((a, b) => b[1].length - a[1].length)) {
     if (text === '') continue
     if (arg.place === 'infix') {
       const dash = work.startsWith('-') ? 1 : 0
@@ -657,6 +1146,7 @@ function readValue(
   rest: string,
   negative: boolean,
   colours?: ReadonlySet<string>,
+  app?: AppNames,
 ): Slot | null {
   const arg = spec.args.find((candidate) => !isSide(candidate) && candidate.kind !== 'alpha')
   if (!arg) return rest === '' ? ABSENT : null
@@ -668,12 +1158,12 @@ function readValue(
       present = false
     } else {
       // A default the class leaves out: `shadow` is the shadow primitive with its default size.
-      value = read(arg, rest, colours)
+      value = read(arg, rest, colours, app)
       if (value === INVALID) return null
       present = false
     }
   } else {
-    value = read(arg, rest, colours)
+    value = read(arg, rest, colours, app)
     if (value === INVALID) return null
     if (negative) value = negate(value)
     if (value === INVALID) return null
@@ -689,10 +1179,11 @@ function readSpec(
   spec: PrimitiveSpec,
   token: string,
   colours?: ReadonlySet<string>,
+  app?: AppNames,
 ): readonly unknown[] | null {
   // A primitive whose options are whole class names is read by its text alone.
   if (spec.utility === '' && !spec.args.some(isSide)) {
-    const key = read(spec.args[0], token, colours)
+    const key = read(spec.args[0], token, colours, app)
     return key === INVALID ? null : key === '' ? [] : [key]
   }
   let negative = false
@@ -703,16 +1194,25 @@ function readSpec(
   }
   const slots = new Map<ArgSpec, Slot>()
   const outer = spec.args.find((arg): arg is Side => isSide(arg) && arg.place !== 'infix')
+  // Whether a side took the utility with it: a side that was matched, or every side together.
+  let utilityTaken = false
   if (outer) {
     const matched = matchSide(outer, work, spec.utility)
     if (matched) {
       work = work.slice(matched[1])
-      slots.set(outer, { value: matched[0], present: true })
+      utilityTaken = true
+      // A side the call leaves out is read as left out, also where the class writes the very side
+      // it stands for (`grid-cols-[…]` is the columns, which the call leaves to be the default).
+      const leftOut =
+        matched[0] === LEFT_OUT || (isOptional(outer) && outer.fallback === matched[0])
+      const omitted = isOptional(outer) ? outer.fallback : ''
+      slots.set(
+        outer,
+        leftOut ? { value: omitted, present: false } : { value: matched[0], present: true },
+      )
     } else if (isOptional(outer)) slots.set(outer, { value: outer.fallback, present: false })
     else return null
   }
-  // A side that is the utility's name, or part of it, has taken the utility with it.
-  const utilityTaken = outer !== undefined && slots.get(outer)?.present === true
   if (spec.utility !== '' && !utilityTaken) {
     if (!(
       work === spec.utility ||
@@ -733,8 +1233,18 @@ function readSpec(
     else return null
   }
   let rest = work.replace(/^-/, '')
+  // A colour mixed towards transparent (`bg-[color-mix(in_srgb,var(--color-primary)_10%,transparent)]`)
+  // is that colour at that share of a whole, as the modifier writes it (`bg-primary/10`).
+  // The underscore inside a class stands for the space of the colour's own text.
+  const mixed = rest.match(
+    /^\[color-mix\(in[_\s]+[\w-]+,[_\s]*(.*?)[_\s]+([\d.]+)%,[_\s]*transparent[_\s]*\)\]$/,
+  )
+  if (mixed) rest = `[${mixed[1]}]`
   const alphaArg = spec.args.find((arg) => arg.kind === 'alpha')
-  if (alphaArg) {
+  if (alphaArg && mixed) {
+    if (!/^\d+$/.test(mixed[2])) return null
+    slots.set(alphaArg, { value: Number(mixed[2]), present: true })
+  } else if (alphaArg) {
     const at = rest.lastIndexOf('/')
     const opacity = at === -1 ? '' : rest.slice(at + 1)
     if (at !== -1 && /^\d+$/.test(opacity)) {
@@ -742,8 +1252,8 @@ function readSpec(
       rest = rest.slice(0, at)
     } else if (!isOptional(alphaArg)) return null
     else slots.set(alphaArg, { value: alphaArg.fallback, present: false })
-  }
-  const value = readValue(spec, rest, negative, colours)
+  } else if (mixed) return null
+  const value = readValue(spec, rest, negative, colours, app)
   if (!value) return null
   const valueArg = spec.args.find((arg) => !isSide(arg) && arg.kind !== 'alpha')
   if (valueArg) slots.set(valueArg, value)
@@ -755,8 +1265,13 @@ function readSpec(
 
 /** A spacing property written by hand: padding and margin. */
 const SPACING_PROPERTY = /^(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr)-(.+)$/
+/** A spacing property with a number and its unit: `mb-[4px]`, `mb-[-1px]`, `-mb-[1px]`. */
+const SPACING_MEASURE = /^\[(-?\d+(?:\.\d+)?)(px|rem|em)\]$/
 
-/** Reads `p-3`, `-mt-2` and `mx-auto` into the call of `sp` that writes them. */
+/**
+ * Reads `p-3`, `-mt-2`, `mx-auto` and `mb-[4px]` into the call of `sp` that writes them. A
+ * negative step is written as a minus in front of the class, a negative measure inside the brackets.
+ */
 function readSpacing(token: string): readonly unknown[] | null {
   let negative = false
   let work = token
@@ -769,6 +1284,13 @@ function readSpacing(token: string): readonly unknown[] | null {
   const [, property, value] = match
   const margin = property.startsWith('m')
   if (value === 'auto') return margin && !negative ? [property, 'auto'] : null
+  const measure = value.match(SPACING_MEASURE)
+  if (measure) {
+    const amount = Number(measure[1])
+    // A padding never pulls the other way.
+    if ((negative || amount < 0) && !margin) return null
+    return [property, { [measure[2]]: negative ? -Math.abs(amount) : amount }]
+  }
   if (!SPACING_STEPS.has(value)) return null
   if (negative && !margin) return null
   const scale = Number(value)
@@ -798,8 +1320,9 @@ export interface ParsedPrimitive {
 export function parsePrimitive(
   className: string,
   colours?: ReadonlySet<string>,
+  app?: AppNames,
 ): ParsedPrimitive | null {
-  return primitiveReadings(className, colours)[0] ?? null
+  return primitiveReadings(className, colours, app)[0] ?? null
 }
 
 /**
@@ -807,27 +1330,36 @@ export function parsePrimitive(
  * or else one for each other spelling of it the table reads.
  *
  * @param className - One class, with any conditions.
+ * @param colours - The colours of the caller's workspace the table does not name.
+ * @param app - The font families and styles the caller's workspace declares.
  * @returns The readings, the table's first; empty for a class none of them reads.
  */
 export function primitiveReadings(
   className: string,
   colours?: ReadonlySet<string>,
+  app?: AppNames,
 ): readonly ParsedPrimitive[] {
-  const own = readTable(className, colours)
+  const own = readTable(className, colours, app)
   if (own) return [own]
   const readings: ParsedPrimitive[] = []
   for (const other of spellingsOf(className)) {
-    const parsed = readTable(other, colours)
+    const parsed = readTable(other, colours, app)
     if (parsed) readings.push(parsed)
   }
   return readings
 }
 
 /** The class as the table and the older members read it: under its own spelling only. */
-function readTable(className: string, colours?: ReadonlySet<string>): ParsedPrimitive | null {
+function readTable(
+  className: string,
+  colours?: ReadonlySet<string>,
+  app?: AppNames,
+): ParsedPrimitive | null {
   const split = splitCondition(className)
   if (!split) return null
   const { condition, rest } = split
+  // A style the app declares is the app's own, whatever a utility spelled the same would say.
+  if (app?.styles?.has(rest)) return { method: 'appStyle', args: [rest], condition }
   const keys = Object.keys(condition)
   const only = (key: keyof StyleCondition): boolean => keys.length === 1 && keys[0] === key
   // Hiding from a width, or below it, is a member of its own.
@@ -840,7 +1372,7 @@ function readTable(className: string, colours?: ReadonlySet<string>): ParsedPrim
   const spacing = readSpacing(rest)
   if (spacing) return { method: 'sp', args: spacing, condition }
   for (const [method, spec] of Object.entries(PRIMITIVE_SPECS)) {
-    const args = readSpec(spec, rest, colours)
+    const args = readSpec(spec, rest, colours, app)
     if (args) return { method, args, condition }
   }
   return legacy(rest, condition)
@@ -900,8 +1432,14 @@ function spellingsOf(token: string): readonly string[] {
   }
   const full = rest.match(FULL)
   if (full) add(`${full[1]}-[100%]`)
+  // One pixel as the utility writes it bare (`gap-px`, `-mb-px`).
+  const pixel = rest.match(/^(.+)-px$/)
+  if (pixel) add(`${pixel[1]}-[1px]`)
   const placeholder = rest.match(/^placeholder-(.+)$/)
   if (placeholder) add(`placeholder:text-${placeholder[1]}`)
+  // A font family by its property and variable, as the family's own class writes it.
+  const family = rest.match(/^\[font-family:var\(--font-([\w-]+)\)\]$/)
+  if (family) add(`font-${family[1]}`)
   return out
 }
 
@@ -928,7 +1466,46 @@ const KIND_SAMPLE: Record<ArgSpec['kind'], readonly unknown[]> = {
   signedSpacing: [],
   integer: [2, 0, 1, 12],
   signedInteger: [1, -1],
-  number: [50, 0, 0.5, 95],
+  number: [50, 1.5],
+  percent: [50, 12.5],
+  bracket: [1.5],
+  fr: [{ fr: 1 }],
+  track: ['auto', { px: 180 }],
+  tracks: [[{ fr: 1 }, { px: 320 }]],
+  quoted: ['', 'a'],
+  // A family of the app's is the app's to declare: no name can be tried for it.
+  font: [],
+  boxShadow: [
+    { y: 12, blur: 40, color: { rgb: [15, 15, 35], alpha: 0.06 } },
+    [
+      { x: 0, y: 4, blur: 20, spread: -2, color: { rgb: [19, 27, 46], alpha: 0.04 } },
+      { x: 0, y: 12, blur: 40, spread: -8, color: { rgb: [19, 27, 46], alpha: 0.08 } },
+    ],
+    { inset: true, blur: 2, color: { rgb: [75, 8, 201], alpha: 0.4 } },
+    { x: 0, y: 30, blur: 70, spread: -30, color: { var: '--glow' } },
+    { y: 8, blur: 32, color: 'primary', alpha: 8 },
+    { y: 20, blur: 40, spread: -15 },
+    { y: 20, blur: 50, color: 'black', alpha: 50 },
+  ],
+  radii: [
+    {
+      'top-left': { px: 4 },
+      'top-right': { px: 16 },
+      'bottom-right': { px: 16 },
+      'bottom-left': { px: 16 },
+    },
+    { 'top-right': { rem: 0.25 } },
+  ],
+  gradient: [
+    {
+      angle: 135,
+      stops: [
+        { color: '#667eea', at: 0 },
+        { color: { rgb: [118, 75, 162] }, at: 100 },
+        { color: { var: '--chart-to' } },
+      ],
+    },
+  ],
   length: [{ px: 10 }, { rem: 2 }, { percent: 40 }, { vh: 90 }],
   signedLength: [{ px: -10 }, { percent: -10 }],
   color: [],
@@ -946,10 +1523,16 @@ const KIND_SAMPLE: Record<ArgSpec['kind'], readonly unknown[]> = {
  * The values an argument can take, when they can be listed: every option, colour, spacing
  * step and keyword. `null` when they cannot (any number, any pixel value).
  *
+ * @remarks
+ * A colour, a font family or a style the app declares is the app's to name: the list has them
+ * only when the caller passes what the app declares (`app`). Without them, a value the call does
+ * not write out stands for the theme's alone, which is all there is where the app declares none.
+ *
  * @param arg - The argument's entry in the table.
+ * @param app - What the workspace declares beside the theme.
  * @returns The values, `undefined` first for an optional argument; or `null`.
  */
-export function argDomain(arg: ArgSpec): readonly unknown[] | null {
+export function argDomain(arg: ArgSpec, app?: AppNames): readonly unknown[] | null {
   const optional = isOptional(arg) ? [undefined] : []
   switch (arg.kind) {
     case 'enum':
@@ -967,18 +1550,24 @@ export function argDomain(arg: ArgSpec): readonly unknown[] | null {
         ...optional,
         ...[...SPACING_STEPS].flatMap((step) => [Number(step), -Number(step)]),
         ...[...FRACTIONS].flatMap((fraction) => [fraction, `-${fraction}`]),
+        'full',
+        '-full',
       ]
     case 'color':
-      // Every colour the table names, for a build to hand its styling tool. A CSS variable
-      // cannot be listed: its names are the app's.
-      return [...optional, ...COLOR_NAMES]
+      // Every colour the table names and every one the app declares, for a build to hand its
+      // styling tool. A CSS variable cannot be listed: its names are the app's own at run time.
+      return [...new Set([...optional, ...COLOR_NAMES, ...(app?.colours ?? [])])]
+    case 'font': {
+      const fonts = [...(app?.fonts ?? [])]
+      return fonts.length ? [...optional, ...fonts] : optional.length ? optional : null
+    }
     case 'count':
       return [...optional, ...Array.from({ length: MOST_COUNT }, (_, index) => index + 1)]
     case 'side':
       return [...optional, ...Object.keys(arg.options)]
     case 'one': {
       const listed = arg.of
-        .map(argDomain)
+        .map((part) => argDomain(part, app))
         .filter((values): values is readonly unknown[] => values !== null)
         .flat()
       return listed.length ? [...optional, ...listed] : optional.length ? optional : null
@@ -997,7 +1586,17 @@ function valuesToTry(arg: ArgSpec): readonly unknown[] {
   const optional = isOptional(arg) ? [undefined] : []
   if (arg.kind === 'color')
     return [...optional, ...THEME_COLORS, ...PALETTE_SAMPLE, { var: '--chart-color' }]
-  return argDomain(arg) ?? [...optional, ...samples(arg)]
+  const listed = argDomain(arg)
+  if (!listed) return [...optional, ...samples(arg)]
+  // Of an argument that takes several kinds, a kind whose values cannot be listed is tried with a
+  // sample of it: a shadow described by its parts beside the shadow scale.
+  const unlisted =
+    arg.kind === 'one'
+      ? arg.of.flatMap((part) =>
+          part.kind !== 'color' && argDomain(part) === null ? samples(part) : [],
+        )
+      : []
+  return [...listed, ...unlisted]
 }
 
 /** One value of each kind an argument of `one` may be, so every part of it is tried. */

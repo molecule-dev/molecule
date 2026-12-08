@@ -97,6 +97,13 @@ interface Read {
   readonly problems: readonly Problem[]
 }
 
+/** What an app declares beside the theme, as its declaration files declare it for the type checker. */
+interface AppNames {
+  readonly colours?: ReadonlySet<string>
+  readonly fonts?: ReadonlySet<string>
+  readonly styles?: ReadonlySet<string>
+}
+
 /** The part of `@molecule/app-ui-tailwind` the plugin calls. */
 interface Bond {
   readonly classMap: object
@@ -107,6 +114,7 @@ interface Bond {
       readonly typescript: object
       readonly classMap: object
       readonly declarations?: string
+      readonly app?: AppNames
     },
   ) => {
     readonly classes: readonly string[]
@@ -117,6 +125,8 @@ interface Bond {
       readonly fix: string
     }[]
   }
+  /** Reads what an app declares out of the text of its declaration files; absent in a bond published before it could. */
+  readonly appNamesIn?: (texts: readonly string[]) => AppNames
 }
 
 /** The parser and the class map, loaded once from the app's own install. */
@@ -278,7 +288,11 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
           "[molecule] The installed @molecule/app-ui-tailwind is older than this build needs: it cannot say which classes the app's style calls produce. Update it: npm install @molecule/app-ui-tailwind@latest",
         )
       }
-      const bond: Bond = { classMap: loaded.classMap ?? {}, classesUsedIn: loaded.classesUsedIn }
+      const bond: Bond = {
+        classMap: loaded.classMap ?? {},
+        classesUsedIn: loaded.classesUsedIn,
+        appNamesIn: loaded.appNamesIn,
+      }
       let typescript: object
       try {
         typescript = createRequire(join(directory, 'package.json'))('typescript') as object
@@ -299,11 +313,34 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
     const classes = new Set<string>()
     const problems: Problem[] = []
     const watched = new Set<string>()
+    // A declaration file holds types only, and Tailwind would read a name in it as a class: an app
+    // colour an app declares there (`'bg-tertiary': true`) is spelled like a class of another colour.
+    const declarations: string[] = []
+    const declared: string[] = []
+    for (const file of filesUnder(root, (path) => inScope(path) || DECLARATION.test(path))) {
+      // Every app file is watched, so that a change in any of them makes the dev server read it again.
+      watched.add(file)
+      if (!DECLARATION.test(file)) continue
+      declarations.push(file)
+      try {
+        declared.push(readFileSync(file, 'utf8'))
+      } catch (_error) {
+        // Gone or unreadable since it was listed: it declares nothing this time.
+      }
+    }
+    // What the app declares for the type checker: a colour, a font family or a style a call does
+    // not write out stands for the declared ones, and a style the app defines is known by them alone.
+    const app = bond.appNamesIn?.(declared)
+    // A file is read again when it changes, and when what the app declares changes under a call of it.
+    const declaredStamp = createHash('sha256')
+      .update(declared.join('\n'))
+      .digest('hex')
+      .slice(0, 12)
     const readOne = (file: string, shownAs: string, declarations?: string): void => {
       let stamp: string
       let text: string
       try {
-        stamp = stampOf(file)
+        stamp = `${stampOf(file)}:${declaredStamp}`
         text = readFileSync(file, 'utf8')
       } catch (_error) {
         // Gone or unreadable since it was listed: nothing to read.
@@ -317,6 +354,7 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
           typescript,
           classMap: bond.classMap,
           declarations,
+          app,
         })
         kept = {
           stamp,
@@ -346,15 +384,8 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
         readOne(file, shown(store, file), declarations)
       }
     }
-    // A declaration file holds types only, and Tailwind would read a name in it as a class: an app
-    // colour an app declares there (`'bg-tertiary': true`) is spelled like a class of another colour.
-    const declarations: string[] = []
-    for (const file of filesUnder(root, (path) => inScope(path) || DECLARATION.test(path))) {
-      if (DECLARATION.test(file)) declarations.push(file)
-      else readOne(file, shown(root, file))
-      // Every app file is watched, so that a change in any of them makes the dev server read it again.
-      watched.add(file)
-    }
+    for (const file of filesUnder(root, (path) => inScope(path) && !DECLARATION.test(path)))
+      readOne(file, shown(root, file))
     for (const file of read.keys()) {
       // A package file is watched only while it gives a class or a problem.
       if (!file.startsWith(root) && read.get(file)?.classes.length) watched.add(file)

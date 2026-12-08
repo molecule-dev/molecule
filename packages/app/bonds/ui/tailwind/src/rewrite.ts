@@ -15,7 +15,7 @@
  */
 
 import { classMap } from './classMap.js'
-import { type ParsedPrimitive, primitiveReadings } from './primitives.js'
+import { type AppNames, type ParsedPrimitive, primitiveReadings } from './primitives.js'
 import { type ArgSpec, PRIMITIVE_SPECS, type PrimitiveSpec } from './primitiveSpecs.js'
 
 /**
@@ -33,6 +33,9 @@ export interface ClassListCalls {
   readonly unread: readonly string[]
 }
 
+/** An object's key as source text: bare where it is a name, in quotes where it is not (`'top-left'`). */
+const keyShown = (key: string): string => (/^[A-Za-z_$][\w$]*$/.test(key) ? key : `'${key}'`)
+
 /** A call's argument as source text: a string in quotes, a list in brackets, an object in braces. */
 function shown(value: unknown): string {
   if (typeof value === 'string') return `'${value.replaceAll("'", "\\'")}'`
@@ -40,7 +43,7 @@ function shown(value: unknown): string {
   if (value === null || typeof value !== 'object') return String(value)
   const entries = Object.entries(value).filter(([, entry]) => entry !== undefined)
   return entries.length
-    ? `{ ${entries.map(([key, entry]) => `${key}: ${shown(entry)}`).join(', ')} }`
+    ? `{ ${entries.map(([key, entry]) => `${keyShown(key)}: ${shown(entry)}`).join(', ')} }`
     : '{}'
 }
 
@@ -150,14 +153,16 @@ export function callSource(call: ParsedPrimitive): string | null {
  * @param token - One class, with any conditions.
  * @param colours - The colours of the caller's workspace the table does not name.
  * @param same - Whether the caller's build writes two class names as one rule.
+ * @param app - The font families and styles the caller's workspace declares.
  * @returns The call, or `null`.
  */
 export function classCallOf(
   token: string,
   colours?: ReadonlySet<string>,
   same?: SameRule,
+  app?: AppNames,
 ): ParsedPrimitive | null {
-  for (const parsed of primitiveReadings(token, colours)) {
+  for (const parsed of primitiveReadings(token, colours, app)) {
     const out = emitted(parsed)
     if (out === null) continue
     if (out === token || out === token.replaceAll('[color:var(', '[var(')) return parsed
@@ -190,14 +195,17 @@ export function classCallOf(
  *   its stylesheet declares (`--color-accent`); without them a class naming one is left unread.
  * @param same - Whether the caller's build writes two class names as one rule; without it a class
  *   under another spelling is left unread.
+ * @param app - The font families and styles the caller's workspace declares; without them a class
+ *   naming one is left unread.
  * @returns The call as source text, or `null`.
  */
 export function classCallSource(
   token: string,
   colours?: ReadonlySet<string>,
   same?: SameRule,
+  app?: AppNames,
 ): string | null {
-  const call = classCallOf(token, colours, same)
+  const call = classCallOf(token, colours, same, app)
   return call ? callSource(call) : null
 }
 
@@ -213,17 +221,19 @@ export function classCallSource(
  * @param colours - The colours of the caller's workspace the table does not name.
  * @param same - Whether the caller's build writes two class names as one rule; without it a class
  *   under another spelling is left unread.
+ * @param app - The font families and styles the caller's workspace declares.
  * @returns The calls, and the classes the interface does not express.
  */
 export function classListCalls(
   classList: string,
   colours?: ReadonlySet<string>,
   same?: SameRule,
+  app?: AppNames,
 ): ClassListCalls {
   const calls: string[] = []
   const unread: string[] = []
   for (const token of classList.split(/\s+/).filter(Boolean)) {
-    const call = classCallSource(token, colours, same)
+    const call = classCallSource(token, colours, same, app)
     if (call) calls.push(call)
     else unread.push(token)
   }

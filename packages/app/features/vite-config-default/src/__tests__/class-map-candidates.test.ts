@@ -24,6 +24,17 @@ import { classesUsedIn, classMap } from '@molecule/app-ui-tailwind'
 import { classMapCandidatesPlugin } from '../class-map-candidates.js'
 import { createDefaultViteConfig } from '../config.js'
 
+// A font family an app loads and a style it defines, as an app declares them for the type checker.
+declare module '@molecule/app-ui' {
+  interface AppFonts {
+    Inter: true
+    Roboto: true
+  }
+  interface AppStyles {
+    'dot-grid': true
+  }
+}
+
 const require = createRequire(import.meta.url)
 /** The installed `@molecule` packages: the workspace's, beside the installed Vite. */
 const moleculeDir = resolve(dirname(require.resolve('vite/package.json')), '..', '@molecule')
@@ -42,6 +53,16 @@ const listed = classMap.sp('p', 72)
  * taken from the bond, so this file writes no class name of its own.
  */
 const appColours = `declare module '@molecule/app-ui' {\n  interface AppColors {\n    '${classMap.bgColor('primary')}': true\n  }\n}\n`
+/** A declaration file of an app, as its scaffold writes one. */
+const declaring = (body: string): string =>
+  `export {}\ndeclare module '@molecule/app-ui' {\n${body}}\n`
+/** A card whose call takes a font family and a style's name it does not write out. */
+const declared = `${SETUP}export const card = (family: string, name: string) =>
+  getClassMap().cn(
+    getClassMap().fontFamily(family as Parameters<typeof classMap.fontFamily>[0]),
+    getClassMap().appStyle(name),
+  )
+`
 
 /** The classes the bond reads in the fixture's card. */
 const classesOf = (source: string): readonly string[] =>
@@ -222,6 +243,29 @@ describe("the classes of an app's class-map calls in a real build", () => {
     expect(rules).toContain(classMap.opacity(40))
   })
 
+  it('come from what the app declares for the type checker: a font family it loads, and a style it defines', async () => {
+    const root = await fixture({
+      'src/card.ts': declared,
+      'src/app-fonts.d.ts': declaring('  interface AppFonts {\n    Inter: true\n  }\n'),
+      'src/app-styles.d.ts': declaring("  interface AppStyles {\n    'dot-grid': true\n  }\n"),
+    })
+    await build(config(root))
+    const folder = join(root, '.vite/molecule')
+    const name = (await readdir(folder))[0]
+    const told = classSources(await readFile(join(folder, name ?? ''), 'utf8'))
+    // The family the app declares, beside each of the theme's the call may also name.
+    expect(told).toContain(classMap.fontFamily('Inter'))
+    expect(told).toContain(classMap.fontFamily('mono'))
+    // A style the app defines is its own name.
+    expect(told).toContain(classMap.appStyle('dot-grid'))
+  })
+
+  it('stop the build on a style the app has not declared, naming what to write', async () => {
+    const root = await fixture({ 'src/card.ts': declared })
+    const message = await said(() => build(config(root)))
+    expect(message).toContain("for example appStyle('…')")
+  })
+
   it('leave the base stylesheet in place when the stylesheet does not name it by its package name', async () => {
     const byPath = stylesheet.replace(
       '@molecule/app-ui-tailwind/base.css',
@@ -389,6 +433,46 @@ describe('a dev server', () => {
     await writeFile(join(root, 'src/card.ts'), seen)
     expect(classRules(await settled(server, `.${classMap.opacity(40)}`))).toContain(
       classMap.opacity(40),
+    )
+  }, 30_000)
+
+  it('reads the calls again when what the app declares changes', async () => {
+    const card = `${SETUP}export const card = (family: string) =>
+  getClassMap().fontFamily(family as Parameters<typeof classMap.fontFamily>[0])
+`
+    const root = await fixture({
+      'src/card.ts': card,
+      'src/app-fonts.d.ts': declaring('  interface AppFonts {\n    Inter: true\n  }\n'),
+    })
+    const server = await serve(root)
+    // The stylesheet is asked for once, which is when the stylesheet written for the app is.
+    await stylesheetOf(server)
+    const folder = join(root, '.vite/molecule')
+    const name = (await readdir(folder))[0] ?? ''
+    /**
+     * The class names the stylesheet written for the app tells Tailwind, once it has the one named
+     * or for as long as the server takes to hand the stylesheet out again. Asking for the
+     * stylesheet is what makes the server hand it out, as a page's reload does.
+     */
+    const toldSettled = async (className: string): Promise<string[]> => {
+      let told = classSources(await readFile(join(folder, name), 'utf8'))
+      for (let tries = 0; tries < 100 && !told.includes(className); tries++) {
+        await new Promise((done) => setTimeout(done, 100))
+        await stylesheetOf(server)
+        told = classSources(await readFile(join(folder, name), 'utf8'))
+      }
+      return told
+    }
+    const before = await toldSettled(classMap.fontFamily('Inter'))
+    expect(before).toContain(classMap.fontFamily('Inter'))
+    expect(before).not.toContain(classMap.fontFamily('Roboto'))
+    // A family added to what the app declares reaches the stylesheet without a call changing.
+    await writeFile(
+      join(root, 'src/app-fonts.d.ts'),
+      declaring('  interface AppFonts {\n    Inter: true\n    Roboto: true\n  }\n'),
+    )
+    expect(await toldSettled(classMap.fontFamily('Roboto'))).toContain(
+      classMap.fontFamily('Roboto'),
     )
   }, 30_000)
 

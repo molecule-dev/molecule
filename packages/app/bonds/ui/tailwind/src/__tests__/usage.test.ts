@@ -15,7 +15,9 @@ import { compile } from 'tailwindcss'
 import * as ts from 'typescript'
 import { describe, expect, it } from 'vitest'
 
+import { appNamesIn } from '../appNames.js'
 import { classMap } from '../classMap.js'
+import type { AppNames } from '../primitives.js'
 import { COLOR_NAMES } from '../primitiveSpecs.js'
 import type { UsedClasses } from '../usage.js'
 import { classesUsedIn } from '../usage.js'
@@ -472,6 +474,89 @@ describe('a value the file does not write out', () => {
         `${SETUP}function one() {\n  const size = 'lg'\n  return cm.textSize(size)\n}\nfunction two(size: number) {\n  return cm.textSize(size)\n}\n`,
       ),
     ).toHaveLength(13)
+  })
+})
+
+describe('a colour, a font family or a style the app declares', () => {
+  const app = appNamesIn([
+    `declare module '@molecule/app-ui' {
+  interface AppColors { accent: true }
+  interface AppFonts { Inter: true, handwriting: true }
+  interface AppStyles { 'dot-grid': true }
+}`,
+  ])
+  const none = appNamesIn([])
+  /**
+   * Reads a file as the build does with what the app declares. What it gives is not kept for the
+   * build's own test: a colour, a family or a style the app declares has CSS only in the app's
+   * own stylesheet.
+   */
+  const readWith = (text: string, declared: AppNames): UsedClasses =>
+    classesUsedIn('Card.tsx', `${SETUP}${text}`, {
+      typescript: ts,
+      classMap,
+      app: declared,
+    })
+  const THEME_FAMILIES = [
+    'font-body',
+    'font-display',
+    'font-headline',
+    'font-label',
+    'font-mono',
+    'font-sans',
+    'font-serif',
+  ]
+
+  it('is a class of its own when the call names a style the app defines', () => {
+    expect(
+      readWith("export const a = cm.when({ dark: true }).appStyle('dot-grid')\n", app),
+    ).toEqual({
+      classes: ['dark:dot-grid'],
+      calls: [
+        {
+          line: 3,
+          column: 18,
+          member: 'appStyle',
+          written: "cm.when({ dark: true }).appStyle('dot-grid')",
+        },
+      ],
+      unseen: [],
+    })
+  })
+
+  it('stands, with the theme’s families, for every family the app declares where the call does not write it', () => {
+    const used = readWith(
+      'export const a = (family: string) => cm.fontFamily(family as Parameters<typeof cm.fontFamily>[0])\n',
+      app,
+    )
+    expect(used.unseen).toEqual([])
+    same(used.classes, [...THEME_FAMILIES, "font-['Inter']", 'font-handwriting'])
+  })
+
+  it("is the theme's alone where the app declares no family", () => {
+    const used = readWith(
+      'export const a = (family: string) => cm.fontFamily(family as Parameters<typeof cm.fontFamily>[0])\n',
+      none,
+    )
+    expect(used.unseen).toEqual([])
+    same(used.classes, THEME_FAMILIES)
+  })
+
+  it("stands, with the table's colours, for every colour the app declares", () => {
+    const text =
+      'export const a = (tone: string) => cm.bgColor(tone as Parameters<typeof cm.bgColor>[0])\n'
+    expect(readWith(text, app).classes).toContain('bg-accent')
+    expect(readWith(text, none).classes).not.toContain('bg-accent')
+  })
+
+  it('is reported where a style is not written out and the app declares none, naming what to write', () => {
+    const used = readWith('export const a = (name: string) => cm.appStyle(name)\n', none)
+    expect(used.unseen).toHaveLength(1)
+    expect(used.unseen[0]?.fix).toContain("for example appStyle('…')")
+    // Where the app declares one, the example names it.
+    expect(readWith('export const a = (name: string) => cm.appStyle(name)\n', app).unseen).toEqual(
+      [],
+    )
   })
 })
 

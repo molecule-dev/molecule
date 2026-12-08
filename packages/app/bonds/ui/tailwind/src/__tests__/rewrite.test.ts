@@ -108,13 +108,104 @@ describe('classCallSource', () => {
       'bg-accent',
       'emerald-500',
       'bg-[not-a-colour]',
-      'after:absolute',
+      'after:prose',
       'prose',
       'hover:sr-only',
       'p-',
       '',
+      // An effect of the app's own, and a font family the caller does not know the app declares.
+      'hide-scrollbar',
+      "font-['Inter']",
     ])
       expect(classCallSource(token), token).toBeNull()
+  })
+
+  it('reads the parts before and after the content, several states at once, and text to show', () => {
+    expect(classCallSource('after:absolute')).toBe(
+      "cm.when({ part: 'after' }).position('absolute')",
+    )
+    expect(classCallSource("after:content-['']")).toBe("cm.when({ part: 'after' }).content('')")
+    expect(classCallSource('peer-checked:after:translate-x-full')).toBe(
+      "cm.when({ peer: 'checked', part: 'after' }).translateX('full')",
+    )
+    expect(classCallSource('disabled:hover:translate-y-0')).toBe(
+      "cm.when({ on: ['disabled', 'hover'] }).translateY(0)",
+    )
+    expect(classCallSource('rtl:peer-checked:after:-translate-x-full')).toBe(
+      "cm.when({ rtl: true, peer: 'checked', part: 'after' }).translateX('-full')",
+    )
+    expect(classCallSource('print:hidden')).toBe("cm.when({ print: true }).display('hidden')")
+    expect(classCallSource('[&>*]:min-w-0')).toBe('cm.when({ children: true }).minW(0)')
+    expect(classCallSource('marker:text-primary')).toBe(
+      "cm.when({ part: 'marker' }).textColor('primary')",
+    )
+  })
+
+  it('reads a shadow described by its parts, and a colour at a share of a whole', () => {
+    const vouches = () => true
+    expect(classCallSource('shadow-[0_12px_40px_rgba(15,15,35,0.06)]')).toBe(
+      'cm.shadow({ x: 0, y: 12, blur: 40, color: { rgb: [15, 15, 35], alpha: 0.06 } })',
+    )
+    expect(classCallSource('focus:shadow-[inset_0_0_0_2px_rgba(75,8,201,0.4)]')).toBe(
+      "cm.when({ on: 'focus' }).shadow({ inset: true, x: 0, y: 0, blur: 0, spread: 2, color: { rgb: [75, 8, 201], alpha: 0.4 } })",
+    )
+    expect(
+      classCallSource(
+        'shadow-[0_8px_30px_-10px_color-mix(in_srgb,var(--color-primary)_55%,transparent)]',
+      ),
+    ).toBe("cm.shadow({ x: 0, y: 8, blur: 30, spread: -10, color: 'primary', alpha: 55 })")
+    // The build writes a colour at a share as a mix towards transparent in another space: read
+    // only where the caller's own build says the two are one rule.
+    expect(
+      classCallSource(
+        'bg-[color-mix(in_srgb,var(--color-primary)_10%,transparent)]',
+        undefined,
+        vouches,
+      ),
+    ).toBe("cm.bgColor({ var: '--color-primary' }, 10)")
+    expect(
+      classCallSource('bg-[color-mix(in_srgb,var(--color-primary)_10%,transparent)]'),
+    ).toBeNull()
+    expect(classCallSource('text-[#1a1a2e]')).toBe("cm.textColor('#1a1a2e')")
+    expect(classCallSource('rounded-[4px_16px_16px_16px]')).toBe(
+      "cm.cornerRadii({ 'top-left': { px: 4 }, 'top-right': { px: 16 }, 'bottom-right': { px: 16 }, 'bottom-left': { px: 16 } })",
+    )
+    expect(classCallSource('lg:grid-cols-[1fr_320px]')).toBe(
+      "cm.when({ from: 'lg' }).gridTemplate([{ fr: 1 }, { px: 320 }])",
+    )
+    expect(classCallSource('scroll-mt-8')).toBe("cm.scrollMargin(8, 'top')")
+    expect(classCallSource('pl-[30px]')).toBe("cm.sp('pl', { px: 30 })")
+    expect(classCallSource('w-11/12')).toBe("cm.w('11/12')")
+    expect(classCallSource('font-[200]')).toBe('cm.fontWeight(200)')
+    expect(classCallSource('bg-[linear-gradient(135deg,var(--a),var(--b))]')).toBe(
+      "cm.bgGradient({ angle: 135, stops: [{ color: { var: '--a' } }, { color: { var: '--b' } }] })",
+    )
+  })
+
+  it('reads a font family and a style the app declares when the caller passes their names', () => {
+    const app = { fonts: new Set(['Inter', 'handwriting']), styles: new Set(['dot-grid']) }
+    expect(classCallSource("font-['Inter']", undefined, undefined, app)).toBe(
+      "cm.fontFamily('Inter')",
+    )
+    expect(classCallSource('font-handwriting', undefined, undefined, app)).toBe(
+      "cm.fontFamily('handwriting')",
+    )
+    expect(classCallSource('dark:dot-grid', undefined, undefined, app)).toBe(
+      "cm.when({ dark: true }).appStyle('dot-grid')",
+    )
+    // Without the names nothing is read.
+    expect(classCallSource("font-['Inter']")).toBeNull()
+    expect(classCallSource('dot-grid')).toBeNull()
+  })
+
+  it("reads a class under another spelling when told the app's own build gives both one rule", () => {
+    const vouches = () => true
+    expect(classCallSource('[font-family:var(--font-sans)]', undefined, vouches)).toBe(
+      "cm.fontFamily('sans')",
+    )
+    expect(classCallSource('flex-shrink-0', undefined, vouches)).toBe('cm.flexShrink(0)')
+    // Without that word, the spelling is left alone.
+    expect(classCallSource('[font-family:var(--font-sans)]')).toBeNull()
   })
 
   it('reads a class a component member also returns as the style primitive whose class it is', () => {
@@ -180,9 +271,9 @@ describe('classListCalls', () => {
   })
 
   it('leaves a class the interface does not express unread, and reads the rest', () => {
-    expect(classListCalls('bg-surface chart-tooltip after:absolute')).toEqual({
+    expect(classListCalls('bg-surface chart-tooltip before:prose')).toEqual({
       calls: ["cm.bgColor('surface')"],
-      unread: ['chart-tooltip', 'after:absolute'],
+      unread: ['chart-tooltip', 'before:prose'],
     })
   })
 

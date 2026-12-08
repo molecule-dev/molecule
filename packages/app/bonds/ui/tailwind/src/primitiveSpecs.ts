@@ -12,6 +12,7 @@
  */
 
 import type {
+  ElementState,
   Fraction,
   PaletteColor,
   SpacingProperty,
@@ -72,6 +73,16 @@ export const FRACTION_NAMES = [
   '2/5',
   '3/5',
   '4/5',
+  '1/6',
+  '5/6',
+  '1/8',
+  '3/8',
+  '5/8',
+  '7/8',
+  '1/12',
+  '5/12',
+  '7/12',
+  '11/12',
 ] as const satisfies readonly Fraction[]
 /** The fractions, to look a name up in. */
 export const FRACTIONS = new Set<string>(FRACTION_NAMES)
@@ -219,21 +230,28 @@ export const COLOR_NAMES = [...THEME_COLORS, ...PALETTE_COLORS]
 /** A few palette colours, to try a primitive with. */
 export const PALETTE_SAMPLE = ['slate-50', 'emerald-500', 'rose-950'] as const
 /** The keys of a condition whose value is one of a fixed set of names. */
-type NamedConditionKey = Exclude<keyof StyleCondition, 'first' | 'last' | 'dark'>
+export type NamedConditionKey = Exclude<
+  keyof StyleCondition,
+  'first' | 'last' | 'dark' | 'rtl' | 'print' | 'children'
+>
+/** The names one such key takes: `on` takes a state, or several. */
+export type ConditionValue<K extends keyof StyleCondition> = K extends 'on'
+  ? ElementState
+  : NonNullable<StyleCondition[K]>
 
 /**
  * The names each key of a condition takes. The reading of a class, the check a development
  * build makes and the message of that check all read this table.
  */
 export const CONDITION_VALUES: {
-  readonly [K in NamedConditionKey]: readonly NonNullable<StyleCondition[K]>[]
+  readonly [K in NamedConditionKey]: readonly ConditionValue<K>[]
 } = {
   on: ['hover', 'focus', 'focus-visible', 'focus-within', 'active', 'disabled', 'enabled', 'open'],
   group: ['hover', 'focus-within', 'focus', 'open'],
   peer: ['checked', 'focus-visible', 'focus', 'disabled'],
   from: ['sm', 'md', 'lg', 'xl'],
   below: ['sm', 'md', 'lg', 'xl'],
-  part: ['placeholder', 'selection'],
+  part: ['placeholder', 'selection', 'marker', 'before', 'after'],
 }
 
 /** The padding properties of `sp`. */
@@ -275,6 +293,11 @@ export interface SideArg<
   /** `infix` sits between the utility and its value, `suffix` inside the utility's name, `utility` replaces it. */
   readonly place: Place
   readonly options: Options
+  /**
+   * The text written where the call leaves the side out and that is not one side of them: `m`,
+   * every side together (`scroll-m-8`).
+   */
+  readonly omitted?: string
 }
 
 /** An argument that takes a value of any of several kinds. */
@@ -315,6 +338,26 @@ export type ArgSpec =
   | { readonly kind: 'bracketNumber' }
   /** A number of ems, passed as `{ em: number }`. */
   | { readonly kind: 'em' }
+  /** A percentage of a whole: a whole number bare (`opacity-50`), else in brackets (`opacity-[12.5%]`). */
+  | { readonly kind: 'percent' }
+  /** A share of a grid's free room, passed as `{ fr: number }` and written `1.5fr`. */
+  | { readonly kind: 'fr' }
+  /** A list of grid tracks, written in brackets and joined with underscores (`grid-cols-[1fr_320px]`). */
+  | { readonly kind: 'tracks' }
+  /** One grid track, for the rows or columns a grid adds: `auto`, or in brackets (`auto-rows-[180px]`). */
+  | { readonly kind: 'track' }
+  /** Text as it is given, written in brackets in quotes (`content-['…']`). */
+  | { readonly kind: 'quoted' }
+  /** A number always written in brackets (`aspect-[1.5]`): the utility has no bare numbers. */
+  | { readonly kind: 'bracket' }
+  /** A font family the app declares, written as the theme writes one (`font-handwriting`) or in quotes (`font-['Inter']`). */
+  | { readonly kind: 'font' }
+  /** A shadow described by its parts (`shadow-[0_12px_40px_rgba(15,15,35,0.06)]`), one or several. */
+  | { readonly kind: 'boxShadow' }
+  /** A gradient along a line, by its angle and its stops (`bg-[linear-gradient(135deg,#667eea,#764ba2)]`). */
+  | { readonly kind: 'gradient' }
+  /** The roundness of each corner, written in brackets from top left round to bottom left (`rounded-[4px_16px_16px_16px]`). */
+  | { readonly kind: 'radii' }
   | SideArg
   | OneArg
 
@@ -367,17 +410,46 @@ const classes = <const Options extends Record<string, string>>(
 /** A primitive with no argument that is one class. */
 const flag = (className: string): PrimitiveSpec<readonly [EnumArg<{ '': string }>]> =>
   classes({ '': className })
+/**
+ * A side as the class writes it: an argument that is one of `options`' names, each written as its
+ * own name or as the text the option gives.
+ */
 const side = <
   const Place extends 'infix' | 'suffix' | 'utility',
-  const Options extends readonly string[],
+  const Options extends readonly string[] | Record<string, string>,
 >(
   place: Place,
   options: Options,
-): SideArg<Place, Record<Options[number], string>> => ({
-  kind: 'side',
-  place,
-  options: same(...options),
-})
+): SideArg<Place, Options extends readonly string[] ? Record<Options[number], string> : Options> =>
+  ({
+    kind: 'side',
+    place,
+    options: Array.isArray(options) ? same(...options) : options,
+  }) as SideArg<
+    Place,
+    Options extends readonly string[] ? Record<Options[number], string> : Options
+  >
+/**
+ * A side the call may leave out, written then as `omitted`, a text of its own: every side together
+ * (`scroll-m-8`).
+ */
+const sideLeftOut = <
+  const Place extends 'infix' | 'suffix' | 'utility',
+  const Options extends Record<string, string>,
+>(
+  place: Place,
+  options: Options,
+  omitted: string,
+): OptionalArg<SideArg<Place, Options>> =>
+  // Written here from the options alone, as `side` is, so each option is a key.
+  ({
+    kind: 'side',
+    place,
+    options,
+    optional: true,
+    fallback: '',
+    omitted,
+  }) as OptionalArg<SideArg<Place, Options>>
 const SIDES = ['top', 'right', 'bottom', 'left'] as const
 /** The sides of a border as the class writes them. */
 const BORDER_SIDES = { top: 't', right: 'r', bottom: 'b', left: 'l', x: 'x', y: 'y' }
@@ -418,7 +490,9 @@ const COLOR_SPECS = {
   accentColor: entry({ utility: 'accent', args: [{ kind: 'color' }] }),
   caretColor: entry({ utility: 'caret', args: [{ kind: 'color' }] }),
   fillColor: entry({ utility: 'fill', args: [{ kind: 'color' }] }),
-  strokeColor: entry({ utility: 'stroke', args: [{ kind: 'color' }] }),
+  fillNone: flag('fill-none'),
+  strokeColor: entry({ utility: 'stroke', args: COLOR_WITH_ALPHA }),
+  strokeWidth: entry({ utility: 'stroke', args: [{ kind: 'integer' }] }),
   gradientFrom: entry({ utility: 'from', args: COLOR_WITH_ALPHA }),
   gradientVia: entry({ utility: 'via', args: COLOR_WITH_ALPHA }),
   gradientTo: entry({ utility: 'to', args: COLOR_WITH_ALPHA }),
@@ -482,21 +556,43 @@ const LAYOUT_SPECS = {
   }),
   flexShrink: entry({ utility: 'shrink', args: [{ kind: 'integer' }] }),
   flexGrow: entry({ utility: 'grow', args: [optional({ kind: 'integer' }, 1)] }),
-  gap: entry({ utility: 'gap', args: [{ kind: 'spacing' }] }),
-  rowGap: entry({ utility: 'gap-y', args: [{ kind: 'spacing' }] }),
-  columnGap: entry({ utility: 'gap-x', args: [{ kind: 'spacing' }] }),
+  gap: entry({
+    utility: 'gap',
+    args: [{ kind: 'one', of: [{ kind: 'spacing' }, { kind: 'measure' }] }],
+  }),
+  rowGap: entry({
+    utility: 'gap-y',
+    args: [{ kind: 'one', of: [{ kind: 'spacing' }, { kind: 'measure' }] }],
+  }),
+  columnGap: entry({
+    utility: 'gap-x',
+    args: [{ kind: 'one', of: [{ kind: 'spacing' }, { kind: 'measure' }] }],
+  }),
   spaceBetween: entry({
     utility: 'space',
     args: [
-      { kind: 'spacing' },
+      { kind: 'one', of: [{ kind: 'spacing' }, { kind: 'signedSpacing' }] },
       optional(
         { kind: 'side', place: 'suffix', options: { vertical: 'y', horizontal: 'x' } },
         'vertical',
       ),
     ],
+    negative: true,
   }),
   gridColumns: entry({ utility: 'grid-cols', args: [{ kind: 'count' }] }),
   gridRows: entry({ utility: 'grid-rows', args: [{ kind: 'count' }] }),
+  gridTemplate: entry({
+    utility: 'grid',
+    args: [{ kind: 'tracks' }, optional(side('suffix', { x: 'cols', y: 'rows' }), 'x')],
+  }),
+  gridAutoTracks: entry({
+    utility: 'auto',
+    args: [{ kind: 'track' }, optional(side('suffix', { y: 'rows', x: 'cols' }), 'y')],
+  }),
+  tableBorders: classes({ collapse: 'border-collapse', separate: 'border-separate' }),
+  snapType: classes({ both: 'snap-both', x: 'snap-x', y: 'snap-y', none: 'snap-none' }),
+  snapAlign: entry({ utility: 'snap', args: [named('start', 'end', 'center')] }),
+  snapStrictness: entry({ utility: 'snap', args: [named('mandatory', 'proximity')] }),
   columnSpan: entry({
     utility: 'col-span',
     args: [{ kind: 'one', of: [named('full'), { kind: 'count' }] }],
@@ -607,7 +703,12 @@ const SIZE_SPECS = {
   }),
   aspectRatio: entry({
     utility: 'aspect',
-    args: [{ kind: 'one', of: [named('auto', 'square', 'video'), { kind: 'ratio' }] }],
+    args: [
+      {
+        kind: 'one',
+        of: [named('auto', 'square', 'video'), { kind: 'ratio' }, { kind: 'bracket' }],
+      },
+    ],
   }),
   shrink0: flag('shrink-0'),
 } satisfies Record<string, PrimitiveSpec>
@@ -634,6 +735,18 @@ const POSITION_SPECS = {
   }),
   inset0: flag('inset-0'),
   zIndex: entry({ utility: 'z', args: [{ kind: 'signedInteger' }], negative: true }),
+  scrollMargin: entry({
+    utility: 'scroll',
+    args: [
+      { kind: 'one', of: [{ kind: 'spacing' }, { kind: 'measure' }] },
+      // Every side together is the utility's `m` (`scroll-m-8`); `scroll-8` is no class.
+      sideLeftOut(
+        'suffix',
+        { top: 'mt', right: 'mr', bottom: 'mb', left: 'ml', x: 'mx', y: 'my' },
+        'm',
+      ),
+    ],
+  }),
 } satisfies Record<string, PrimitiveSpec>
 
 // ---- Typography ----
@@ -667,22 +780,37 @@ const TYPOGRAPHY_SPECS = {
   }),
   fontFamily: entry({
     utility: 'font',
-    args: [named('sans', 'serif', 'mono', 'body', 'label', 'display', 'headline')],
+    args: [
+      {
+        kind: 'one',
+        of: [
+          named('sans', 'serif', 'mono', 'body', 'label', 'display', 'headline'),
+          { kind: 'font' },
+        ],
+      },
+    ],
   }),
   fontWeight: entry({
     utility: 'font',
     args: [
-      named(
-        'thin',
-        'extralight',
-        'light',
-        'normal',
-        'medium',
-        'semibold',
-        'bold',
-        'extrabold',
-        'black',
-      ),
+      {
+        kind: 'one',
+        of: [
+          named(
+            'thin',
+            'extralight',
+            'light',
+            'normal',
+            'medium',
+            'semibold',
+            'bold',
+            'extrabold',
+            'black',
+          ),
+          // A number the scale does not name, as Tailwind writes one (`font-[200]`; `font-200` is no class).
+          { kind: 'bracket' },
+        ],
+      },
     ],
   }),
   letterSpacing: entry({
@@ -703,6 +831,7 @@ const TYPOGRAPHY_SPECS = {
           named('none', 'tight', 'snug', 'normal', 'relaxed', 'loose'),
           { kind: 'spacing' },
           { kind: 'bracketNumber' },
+          { kind: 'measure' },
         ],
       },
     ],
@@ -747,6 +876,17 @@ const TYPOGRAPHY_SPECS = {
     args: [named('baseline', 'top', 'middle', 'bottom', 'text-top', 'text-bottom')],
   }),
   textTruncate: flag('truncate'),
+  notItalic: flag('not-italic'),
+  textWrap: classes({
+    wrap: 'text-wrap',
+    nowrap: 'text-nowrap',
+    balance: 'text-balance',
+    pretty: 'text-pretty',
+  }),
+  content: entry({
+    utility: 'content',
+    args: [{ kind: 'one', of: [named('none'), { kind: 'quoted' }] }],
+  }),
 } satisfies Record<string, PrimitiveSpec>
 
 /** The sizes of the theme's blur scale, as the class writes them. */
@@ -804,6 +944,7 @@ const SURFACE_SPECS = {
     ],
   }),
   roundedFull: flag('rounded-full'),
+  cornerRadii: entry({ utility: 'rounded', args: [{ kind: 'radii' }] }),
   borderWidth: entry({
     utility: 'border',
     args: [
@@ -819,7 +960,10 @@ const SURFACE_SPECS = {
     hidden: 'border-hidden',
     none: 'border-none',
   }),
-  divider: entry({ utility: 'divide', args: [side('suffix', ['x', 'y'])] }),
+  divider: entry({
+    utility: 'divide',
+    args: [side('suffix', ['x', 'y']), optional({ kind: 'integer' }, 1)],
+  }),
   shadow: entry({
     utility: 'shadow',
     args: [
@@ -840,6 +984,7 @@ const SURFACE_SPECS = {
               inner: 'inner',
             }),
             { kind: 'measure' },
+            { kind: 'boxShadow' },
           ],
         },
         'default',
@@ -868,6 +1013,7 @@ const SURFACE_SPECS = {
     utility: 'ring',
     args: [optional({ kind: 'one', of: [{ kind: 'integer' }, { kind: 'measure' }] }, 1)],
   }),
+  ringInset: flag('ring-inset'),
   ringOffset: entry({ utility: 'ring-offset', args: [{ kind: 'integer' }] }),
   outline: entry({
     utility: 'outline',
@@ -883,7 +1029,7 @@ const SURFACE_SPECS = {
     args: [{ kind: 'signedInteger' }],
     negative: true,
   }),
-  opacity: entry({ utility: 'opacity', args: [{ kind: 'number' }] }),
+  opacity: entry({ utility: 'opacity', args: [{ kind: 'percent' }] }),
   mixBlend: classes({
     normal: 'mix-blend-normal',
     multiply: 'mix-blend-multiply',
@@ -927,6 +1073,7 @@ const SURFACE_SPECS = {
     'repeat-y': 'bg-repeat-y',
   }),
   bgAttachment: classes({ fixed: 'bg-fixed', local: 'bg-local', scroll: 'bg-scroll' }),
+  bgGradient: entry({ utility: 'bg', args: [{ kind: 'gradient' }] }),
 
   // ---- Effects ----
 
@@ -938,7 +1085,7 @@ const SURFACE_SPECS = {
     utility: 'backdrop-blur',
     args: [optional({ kind: 'one', of: [BLUR, { kind: 'measure' }] }, 'default')],
   }),
-  brightness: entry({ utility: 'brightness', args: [{ kind: 'integer' }] }),
+  brightness: entry({ utility: 'brightness', args: [{ kind: 'percent' }] }),
   grayscale: flag('grayscale'),
   invert: flag('invert'),
 
@@ -956,6 +1103,9 @@ const SURFACE_SPECS = {
           opacity: 'opacity',
           shadow: 'shadow',
           transform: 'transform',
+          width: '[width]',
+          height: '[height]',
+          'stroke-dashoffset': '[stroke-dashoffset]',
         }),
         'default',
       ),
@@ -1062,8 +1212,8 @@ export const PRIMITIVE_SPECS = {
   ...SURFACE_SPECS,
 } satisfies Record<PrimitiveName, PrimitiveSpec>
 
-/** The members of the interface this table provides; `when`, `sp`, `stack`, `hiddenBelow` and `hiddenFrom` are written by hand. */
+/** The members of the interface this table provides; `when`, `sp`, `stack`, `hiddenBelow`, `hiddenFrom` and `appStyle` are written by hand. */
 type PrimitiveName = Exclude<
   keyof UIClassMapPrimitives,
-  'when' | 'sp' | 'stack' | 'hiddenBelow' | 'hiddenFrom'
+  'when' | 'sp' | 'stack' | 'hiddenBelow' | 'hiddenFrom' | 'appStyle'
 >

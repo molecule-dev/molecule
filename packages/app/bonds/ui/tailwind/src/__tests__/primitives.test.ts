@@ -20,10 +20,17 @@ import { classMap } from '../classMap.js'
 import { emitPrimitive, parsePrimitive, primitiveReadings, sampleCalls } from '../primitives.js'
 import { PRIMITIVE_SPECS } from '../primitiveSpecs.js'
 
-// A colour this app adds, as an app declares the ones it uses.
+// A colour, a font family and a style this app adds, as an app declares the ones it uses.
 declare module '@molecule/app-ui' {
   interface AppColors {
     'tile-absent': true
+  }
+  interface AppFonts {
+    Inter: true
+    handwriting: true
+  }
+  interface AppStyles {
+    'dot-grid': true
   }
 }
 
@@ -55,6 +62,9 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.textColor('transparent'), className: 'text-transparent' },
   { call: (p) => p.textColor('current'), className: 'text-current' },
   { call: (p) => p.bgColor('on-primary'), className: 'bg-on-primary' },
+  { call: (p) => p.textColor('tile-absent'), className: 'text-tile-absent' },
+  // A colour written out, as a hex number.
+  { call: (p) => p.textColor('#1a1a2e'), className: 'text-[#1a1a2e]' },
   { call: (p) => p.borderColor('error'), className: 'border-error' },
   { call: (p) => p.borderColor('error', 'bottom'), className: 'border-b-error' },
   { call: (p) => p.borderColor('primary', 'x', 30), className: 'border-x-primary/30' },
@@ -68,6 +78,9 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.caretColor('primary'), className: 'caret-primary' },
   { call: (p) => p.fillColor('primary'), className: 'fill-primary' },
   { call: (p) => p.strokeColor('outline'), className: 'stroke-outline' },
+  { call: (p) => p.strokeColor('white', 20), className: 'stroke-white/20' },
+  { call: (p) => p.fillNone, className: 'fill-none' },
+  { call: (p) => p.strokeWidth(2), className: 'stroke-2' },
   { call: (p) => p.gradientFrom('primary'), className: 'from-primary' },
   { call: (p) => p.gradientVia('secondary'), className: 'via-secondary' },
   { call: (p) => p.gradientTo('tertiary'), className: 'to-tertiary' },
@@ -89,6 +102,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.justifyContent('between'), className: 'justify-between' },
   { call: (p) => p.alignSelf('end'), className: 'self-end' },
   { call: (p) => p.flexFactor(1), className: 'flex-1' },
+  // A fraction is a class in brackets alone: `flex-1.5` is no class.
+  { call: (p) => p.flexFactor(1.5), className: 'flex-[1.5]' },
   { call: (p) => p.flexFactor('none'), className: 'flex-none' },
   { call: (p) => p.flexFactor('auto'), className: 'flex-auto' },
   { call: (p) => p.flexShrink(0), className: 'shrink-0' },
@@ -96,12 +111,26 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.flexGrow(0), className: 'grow-0' },
   { call: (p) => p.gap(3), className: 'gap-3' },
   { call: (p) => p.gap(3.5), className: 'gap-3.5' },
+  { call: (p) => p.gap({ px: 1 }), className: 'gap-[1px]' },
   { call: (p) => p.rowGap(2), className: 'gap-y-2' },
   { call: (p) => p.columnGap(4), className: 'gap-x-4' },
   { call: (p) => p.spaceBetween(4), className: 'space-y-4' },
   { call: (p) => p.spaceBetween(2, 'horizontal'), className: 'space-x-2' },
+  { call: (p) => p.spaceBetween(-2, 'horizontal'), className: '-space-x-2' },
   { call: (p) => p.gridColumns(3), className: 'grid-cols-3' },
   { call: (p) => p.gridRows(2), className: 'grid-rows-2' },
+  {
+    call: (p) => p.gridTemplate([{ fr: 1 }, { px: 320 }]),
+    className: 'grid-cols-[1fr_320px]',
+  },
+  { call: (p) => p.gridTemplate(['auto', { fr: 2 }], 'y'), className: 'grid-rows-[auto_2fr]' },
+  { call: (p) => p.gridAutoTracks({ px: 180 }), className: 'auto-rows-[180px]' },
+  { call: (p) => p.gridAutoTracks('auto', 'x'), className: 'auto-cols-auto' },
+  { call: (p) => p.tableBorders('collapse'), className: 'border-collapse' },
+  { call: (p) => p.snapType('both'), className: 'snap-both' },
+  { call: (p) => p.snapType('x'), className: 'snap-x' },
+  { call: (p) => p.snapAlign('start'), className: 'snap-start' },
+  { call: (p) => p.snapStrictness('mandatory'), className: 'snap-mandatory' },
   { call: (p) => p.columnSpan(2), className: 'col-span-2' },
   { call: (p) => p.columnSpan('full'), className: 'col-span-full' },
   { call: (p) => p.rowSpan('full'), className: 'row-span-full' },
@@ -120,6 +149,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.sp('m', 0), className: 'm-0' },
   { call: (p) => p.sp('mt', -2), className: '-mt-2' },
   { call: (p) => p.sp('mx', 'auto'), className: 'mx-auto' },
+  { call: (p) => p.sp('mb', { px: -1 }), className: 'mb-[-1px]' },
+  { call: (p) => p.sp('p', { rem: 1.5 }), className: 'p-[1.5rem]' },
   { call: (p) => p.stack(4), className: 'flex flex-col items-stretch gap-4' },
   { call: (p) => p.mxAuto, className: 'mx-auto' },
 
@@ -129,6 +160,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.w(13), className: 'w-13' },
   { call: (p) => p.w('full'), className: 'w-full' },
   { call: (p) => p.w('1/2'), className: 'w-1/2' },
+  { call: (p) => p.w('11/12'), className: 'w-11/12' },
+  { call: (p) => p.maxW('5/6'), className: 'max-w-5/6' },
   { call: (p) => p.w('auto'), className: 'w-auto' },
   { call: (p) => p.w('max'), className: 'w-max' },
   { call: (p) => p.w('px'), className: 'w-px' },
@@ -150,6 +183,7 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.shrink0, className: 'shrink-0' },
   { call: (p) => p.aspectRatio('video'), className: 'aspect-video' },
   { call: (p) => p.aspectRatio([4, 3]), className: 'aspect-[4/3]' },
+  { call: (p) => p.aspectRatio(1.5), className: 'aspect-[1.5]' },
 
   // Position
 
@@ -160,6 +194,7 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.offset('bottom', -2), className: '-bottom-2' },
   { call: (p) => p.offset('right', 'auto'), className: 'right-auto' },
   { call: (p) => p.offset('left', { percent: -10 }), className: 'left-[-10%]' },
+  { call: (p) => p.offset('top', '1/6'), className: 'top-1/6' },
   { call: (p) => p.inset(0), className: 'inset-0' },
   { call: (p) => p.inset(-2), className: '-inset-2' },
   { call: (p) => p.inset('auto'), className: 'inset-auto' },
@@ -167,6 +202,9 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.zIndex(10), className: 'z-10' },
   { call: (p) => p.zIndex(-1), className: '-z-1' },
   { call: (p) => p.inset0, className: 'inset-0' },
+  { call: (p) => p.scrollMargin(8, 'top'), className: 'scroll-mt-8' },
+  { call: (p) => p.scrollMargin(4), className: 'scroll-m-4' },
+  { call: (p) => p.scrollMargin({ px: 56 }, 'y'), className: 'scroll-my-[56px]' },
 
   // Typography
 
@@ -175,14 +213,20 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.textSize({ px: 13 }), className: 'text-[13px]' },
   { call: (p) => p.fontWeight('semibold'), className: 'font-semibold' },
   { call: (p) => p.fontWeight('black'), className: 'font-black' },
+  // A number the scale does not name goes in brackets: `font-200` is no class.
+  { call: (p) => p.fontWeight(200), className: 'font-[200]' },
   { call: (p) => p.fontFamily('mono'), className: 'font-mono' },
   { call: (p) => p.fontFamily('display'), className: 'font-display' },
+  // A family the app declares: one its stylesheet names, and one it loads by name.
+  { call: (p) => p.fontFamily('handwriting'), className: 'font-handwriting' },
+  { call: (p) => p.fontFamily('Inter'), className: "font-['Inter']" },
   { call: (p) => p.letterSpacing('wide'), className: 'tracking-wide' },
   { call: (p) => p.letterSpacing({ em: 0.2 }), className: 'tracking-[0.2em]' },
   { call: (p) => p.letterSpacing({ em: -0.5 }), className: 'tracking-[-0.5em]' },
   { call: (p) => p.lineHeight('tight'), className: 'leading-tight' },
   { call: (p) => p.lineHeight(6), className: 'leading-6' },
   { call: (p) => p.lineHeight({ ratio: 1.4 }), className: 'leading-[1.4]' },
+  { call: (p) => p.lineHeight({ px: 24 }), className: 'leading-[24px]' },
   { call: (p) => p.textAlign('center'), className: 'text-center' },
   { call: (p) => p.textAlign('end'), className: 'text-end' },
   { call: (p) => p.textTransform('uppercase'), className: 'uppercase' },
@@ -202,6 +246,11 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.tabularNumbers, className: 'tabular-nums' },
   { call: (p) => p.antialiased, className: 'antialiased' },
   { call: (p) => p.verticalAlign('middle'), className: 'align-middle' },
+  { call: (p) => p.notItalic, className: 'not-italic' },
+  { call: (p) => p.textWrap('balance'), className: 'text-balance' },
+  { call: (p) => p.textWrap('pretty'), className: 'text-pretty' },
+  { call: (p) => p.content(''), className: "content-['']" },
+  { call: (p) => p.content('none'), className: 'content-none' },
 
   // Surfaces
 
@@ -211,6 +260,21 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.cornerRadius('md', 'top'), className: 'rounded-t-md' },
   { call: (p) => p.cornerRadius('xl', 'top-left'), className: 'rounded-tl-xl' },
   { call: (p) => p.cornerRadius({ rem: 2 }), className: 'rounded-[2rem]' },
+  {
+    // Each corner on its own, from the top left round; a corner left out is square.
+    call: (p) =>
+      p.cornerRadii({
+        'top-left': { px: 4 },
+        'top-right': { px: 16 },
+        'bottom-right': { px: 16 },
+        'bottom-left': { px: 16 },
+      }),
+    className: 'rounded-[4px_16px_16px_16px]',
+  },
+  {
+    call: (p) => p.cornerRadii({ 'top-right': { rem: 0.25 } }),
+    className: 'rounded-[0_0.25rem_0_0]',
+  },
   { call: (p) => p.roundedFull, className: 'rounded-full' },
   { call: (p) => p.borderWidth(), className: 'border' },
   { call: (p) => p.borderWidth(0), className: 'border-0' },
@@ -219,16 +283,65 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.borderWidth(0, 'y'), className: 'border-y-0' },
   { call: (p) => p.borderStyle('dashed'), className: 'border-dashed' },
   { call: (p) => p.divider('y'), className: 'divide-y' },
+  { call: (p) => p.divider('y', 2), className: 'divide-y-2' },
   { call: (p) => p.shadow(), className: 'shadow' },
   { call: (p) => p.shadow('lg'), className: 'shadow-lg' },
   { call: (p) => p.shadow('inner'), className: 'shadow-inner' },
   { call: (p) => p.shadow('none'), className: 'shadow-none' },
   { call: (p) => p.shadow({ px: 20 }), className: 'shadow-[20px]' },
+  // A shadow described by its parts; the two offsets are always written.
+  {
+    call: (p) => p.shadow({ x: 0, y: 12, blur: 40, color: { rgb: [15, 15, 35], alpha: 0.06 } }),
+    className: 'shadow-[0_12px_40px_rgba(15,15,35,0.06)]',
+  },
+  {
+    call: (p) => p.shadow({ y: 12, blur: 40, color: { rgb: [15, 15, 35], alpha: 0.06 } }),
+    className: 'shadow-[0_12px_40px_rgba(15,15,35,0.06)]',
+  },
+  {
+    call: (p) =>
+      p.shadow({ x: 0, y: 4, blur: 20, spread: -2, color: { rgb: [19, 27, 46], alpha: 0.04 } }),
+    className: 'shadow-[0_4px_20px_-2px_rgba(19,27,46,0.04)]',
+  },
+  {
+    call: (p) =>
+      p.shadow([
+        { x: 0, y: 4, blur: 20, spread: -2, color: { rgb: [19, 27, 46], alpha: 0.04 } },
+        { x: 0, y: 12, blur: 40, spread: -8, color: { rgb: [19, 27, 46], alpha: 0.08 } },
+      ]),
+    className: 'shadow-[0_4px_20px_-2px_rgba(19,27,46,0.04),0_12px_40px_-8px_rgba(19,27,46,0.08)]',
+  },
+  // Inside the edge; from a variable; a colour at a share; with no colour, which is the text's own.
+  {
+    call: (p) =>
+      p.shadow({
+        inset: true,
+        x: 0,
+        y: 0,
+        blur: 0,
+        spread: 2,
+        color: { rgb: [75, 8, 201], alpha: 0.4 },
+      }),
+    className: 'shadow-[inset_0_0_0_2px_rgba(75,8,201,0.4)]',
+  },
+  {
+    call: (p) => p.shadow({ x: 0, y: 8, blur: 32, color: { var: '--glow' } }),
+    className: 'shadow-[0_8px_32px_var(--glow)]',
+  },
+  {
+    call: (p) => p.shadow({ x: 0, y: 8, blur: 32, color: { var: '--color-primary' }, alpha: 8 }),
+    className: 'shadow-[0_8px_32px_color-mix(in_srgb,var(--color-primary)_8%,transparent)]',
+  },
+  {
+    call: (p) => p.shadow({ x: 0, y: 20, blur: 40, spread: -15 }),
+    className: 'shadow-[0_20px_40px_-15px]',
+  },
   { call: (p) => p.dropShadow(), className: 'drop-shadow' },
   { call: (p) => p.dropShadow('md'), className: 'drop-shadow-md' },
   { call: (p) => p.ring(), className: 'ring' },
   { call: (p) => p.ring(2), className: 'ring-2' },
   { call: (p) => p.ring({ px: 3 }), className: 'ring-[3px]' },
+  { call: (p) => p.ringInset, className: 'ring-inset' },
   { call: (p) => p.ringOffset(2), className: 'ring-offset-2' },
   { call: (p) => p.outline(), className: 'outline' },
   { call: (p) => p.outline('none'), className: 'outline-none' },
@@ -238,6 +351,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.outlineOffset(-1), className: '-outline-offset-1' },
   { call: (p) => p.opacity(50), className: 'opacity-50' },
   { call: (p) => p.opacity(0), className: 'opacity-0' },
+  // A fraction of a percent goes in brackets: bare, `opacity-12.5` is no class.
+  { call: (p) => p.opacity(12.5 as Whole), className: 'opacity-[12.5%]' },
   { call: (p) => p.mixBlend('multiply'), className: 'mix-blend-multiply' },
   { call: (p) => p.isolate, className: 'isolate' },
   { call: (p) => p.overflow('hidden'), className: 'overflow-hidden' },
@@ -249,6 +364,16 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.bgClip('text'), className: 'bg-clip-text' },
   { call: (p) => p.bgSize('cover'), className: 'bg-cover' },
   { call: (p) => p.bgSize('auto'), className: 'bg-auto' },
+  {
+    call: (p) =>
+      p.bgGradient({
+        angle: 135,
+        stops: [{ color: '#667eea', at: 0 }, { color: { var: '--chart-to' } }],
+      }),
+    className: 'bg-[linear-gradient(135deg,#667eea_0%,var(--chart-to))]',
+  },
+  // A style the app defines for itself is its name, as the app's stylesheet defines it.
+  { call: (p) => p.appStyle('dot-grid'), className: 'dot-grid' },
   { call: (p) => p.bgRepeat('no-repeat'), className: 'bg-no-repeat' },
   { call: (p) => p.bgRepeat('repeat-x'), className: 'bg-repeat-x' },
   { call: (p) => p.bgPosition('top-left'), className: 'bg-top-left' },
@@ -263,6 +388,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.backdropBlur('md'), className: 'backdrop-blur-md' },
   { call: (p) => p.brightness(110), className: 'brightness-110' },
   { call: (p) => p.brightness(75), className: 'brightness-75' },
+  { call: (p) => p.transition('width'), className: 'transition-[width]' },
+  { call: (p) => p.transition('stroke-dashoffset'), className: 'transition-[stroke-dashoffset]' },
   { call: (p) => p.grayscale, className: 'grayscale' },
   { call: (p) => p.invert, className: 'invert' },
 
@@ -281,6 +408,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.rotate(45), className: 'rotate-45' },
   { call: (p) => p.rotate(-90), className: '-rotate-90' },
   { call: (p) => p.translateX(4), className: 'translate-x-4' },
+  { call: (p) => p.translateX('full'), className: 'translate-x-full' },
+  { call: (p) => p.translateY('-full'), className: '-translate-y-full' },
   { call: (p) => p.translateY(-2), className: '-translate-y-2' },
   { call: (p) => p.translateX({ percent: -50 }), className: 'translate-x-[-50%]' },
   { call: (p) => p.transformOrigin('top-left'), className: 'origin-top-left' },
@@ -383,7 +512,14 @@ describe('the class each call writes', () => {
       })
     for (const golden of GOLDEN) golden.call(record(classMap))
     expect([...seen].sort()).toEqual(
-      [...Object.keys(PRIMITIVE_SPECS), 'sp', 'stack', 'hiddenBelow', 'hiddenFrom'].sort(),
+      [
+        ...Object.keys(PRIMITIVE_SPECS),
+        'sp',
+        'stack',
+        'hiddenBelow',
+        'hiddenFrom',
+        'appStyle',
+      ].sort(),
     )
   })
 
@@ -578,9 +714,6 @@ describe('reading a class back', () => {
 
   it('gives nothing for a class the interface does not express', () => {
     for (const className of [
-      'before:p-4',
-      '[&>*]:p-2',
-      'disabled:hover:text-primary',
       // A colour the app adds is read only when the caller knows of it.
       'bg-accent',
       'bg-not-a-colour',
@@ -588,10 +721,21 @@ describe('reading a class back', () => {
       // A share that is not a whole percent has no spelling on the scale.
       'bg-[var(--x)]/[0.025]',
       'p-3.7',
-      'gap-px',
       'grid-cols-13',
       'peer-hover:underline',
       'sm:xl:p-2',
+      // An effect of the app's own, which it names as a style; a colour mixed towards another colour.
+      'prose',
+      'hide-scrollbar',
+      '[scrollbar-width:none]',
+      '[&::-webkit-scrollbar]:hidden',
+      'bg-[radial-gradient(circle_at_2px_2px,rgba(255,255,255,0.18)_1px,transparent_0)]',
+      'bg-[color-mix(in_srgb,var(--color-primary)_10%,white)]',
+      // A shadow's colour by a theme function, and a family the caller does not know the app has.
+      'shadow-[0_1px_0_theme(colors.slate.200)]',
+      'shadow-[0_12px_40px_hsla(0,0%,0%,0.1)]',
+      "font-['Inter']",
+      'dot-grid',
     ]) {
       expect(parsePrimitive(className), className).toBeNull()
     }
@@ -611,11 +755,10 @@ describe('reading a class back', () => {
       condition: {},
     })
     expect(parsePrimitive('shrink')).toEqual({ method: 'flexShrink', args: [1], condition: {} })
-    // A fraction may be a number or a share: both readings are given, the number first.
-    expect(primitiveReadings('opacity-[0.07]').map((reading) => reading.args)).toEqual([
-      [0.07],
-      [7],
-    ])
+    // A number in brackets is that share of a whole (`opacity-[0.07]` is `opacity: 0.07`): read as
+    // the percent it is, for the caller's build to vouch for. The percent it would spell bare
+    // (`opacity-0.07`, which is `opacity: 0.07%`) is not offered.
+    expect(primitiveReadings('opacity-[0.07]').map((reading) => reading.args)).toEqual([[7]])
     expect(parsePrimitive('hover:bg-white/[0.05]')).toEqual({
       method: 'bgColor',
       args: ['white', 5],
@@ -623,7 +766,13 @@ describe('reading a class back', () => {
     })
     expect(parsePrimitive('top-full')).toEqual({
       method: 'offset',
-      args: ['top', { percent: 100 }],
+      args: ['top', 'full'],
+      condition: {},
+    })
+    // Every side together is the utility's own `m`.
+    expect(parsePrimitive('scroll-m-8')).toEqual({
+      method: 'scrollMargin',
+      args: [8],
       condition: {},
     })
     expect(parsePrimitive('placeholder-foreground-tertiary')).toEqual({
@@ -639,6 +788,150 @@ describe('reading a class back', () => {
 
   it('writes the fleet classes again exactly', () => {
     expect(FLEET.filter((className) => writeAgain(className) !== className)).toEqual([])
+  })
+
+  it('reads a shadow described by its parts', () => {
+    expect(parsePrimitive('shadow-[0_4px_20px_-2px_rgba(19,27,46,0.04)]')).toEqual({
+      method: 'shadow',
+      args: [{ x: 0, y: 4, blur: 20, spread: -2, color: { rgb: [19, 27, 46], alpha: 0.04 } }],
+      condition: {},
+    })
+    expect(parsePrimitive('shadow-[inset_0_0_0_2px_rgba(0,0,0,0.1)]')).toEqual({
+      method: 'shadow',
+      args: [
+        { inset: true, x: 0, y: 0, blur: 0, spread: 2, color: { rgb: [0, 0, 0], alpha: 0.1 } },
+      ],
+      condition: {},
+    })
+    // Several shadows, split between their colours' own commas.
+    expect(
+      parsePrimitive(
+        'shadow-[0_4px_20px_-2px_rgba(19,27,46,0.04),0_12px_40px_-8px_rgba(19,27,46,0.08)]',
+      ),
+    ).toEqual({
+      method: 'shadow',
+      args: [
+        [
+          { x: 0, y: 4, blur: 20, spread: -2, color: { rgb: [19, 27, 46], alpha: 0.04 } },
+          { x: 0, y: 12, blur: 40, spread: -8, color: { rgb: [19, 27, 46], alpha: 0.08 } },
+        ],
+      ],
+      condition: {},
+    })
+    // The theme's variable for one of its roles names that role; another is read as it is.
+    expect(parsePrimitive('shadow-[0_8px_32px_var(--color-primary)]')?.args[0]).toEqual({
+      x: 0,
+      y: 8,
+      blur: 32,
+      color: 'primary',
+    })
+    expect(parsePrimitive('shadow-[0_0_28px_var(--glow)]')?.args[0]).toEqual({
+      x: 0,
+      y: 0,
+      blur: 28,
+      color: { var: '--glow' },
+    })
+    // A colour mixed towards transparent is the colour at that share.
+    expect(
+      parsePrimitive(
+        'shadow-[0_8px_30px_-10px_color-mix(in_srgb,var(--color-primary)_55%,transparent)]',
+      )?.args[0],
+    ).toEqual({ x: 0, y: 8, blur: 30, spread: -10, color: 'primary', alpha: 55 })
+    // With no colour, the shadow takes the element's own text colour.
+    expect(parsePrimitive('shadow-[0_20px_40px_-15px]')?.args[0]).toEqual({
+      x: 0,
+      y: 20,
+      blur: 40,
+      spread: -15,
+    })
+  })
+
+  it('reads a colour mixed towards transparent as that colour at that share', () => {
+    for (const space of ['srgb', 'oklab']) {
+      expect(
+        parsePrimitive(`bg-[color-mix(in_${space},var(--color-primary)_10%,transparent)]`),
+        space,
+      ).toEqual({ method: 'bgColor', args: [{ var: '--color-primary' }, 10], condition: {} })
+      expect(
+        parsePrimitive(`hover:border-[color-mix(in_${space},var(--anim-primary)_40%,transparent)]`),
+        space,
+      ).toEqual({
+        // The side stands between the colour and its share, left out here.
+        method: 'borderColor',
+        args: [{ var: '--anim-primary' }, undefined, 40],
+        condition: { on: 'hover' },
+      })
+    }
+    // A colour written out.
+    expect(parsePrimitive('text-[#1a1a2e]')).toEqual({
+      method: 'textColor',
+      args: ['#1a1a2e'],
+      condition: {},
+    })
+  })
+
+  it('reads a font family the app declares, a family by its variable, and a style of the app', () => {
+    const app = { fonts: new Set(['Inter', 'handwriting']), styles: new Set(['dot-grid']) }
+    expect(parsePrimitive("font-['Inter']", undefined, app)).toEqual({
+      method: 'fontFamily',
+      args: ['Inter'],
+      condition: {},
+    })
+    expect(parsePrimitive('font-handwriting', undefined, app)).toEqual({
+      method: 'fontFamily',
+      args: ['handwriting'],
+      condition: {},
+    })
+    // Without the app's names, a family of the app is left unread.
+    expect(parsePrimitive("font-['Inter']")).toBeNull()
+    expect(parsePrimitive("font-['Not Loaded']", undefined, app)).toBeNull()
+    // A family by its property and variable is the family's own class.
+    expect(parsePrimitive('[font-family:var(--font-headline)]')).toEqual({
+      method: 'fontFamily',
+      args: ['headline'],
+      condition: {},
+    })
+    expect(parsePrimitive('[font-family:var(--font-handwriting)]', undefined, app)).toEqual({
+      method: 'fontFamily',
+      args: ['handwriting'],
+      condition: {},
+    })
+    expect(parsePrimitive('dark:dot-grid', undefined, app)).toEqual({
+      method: 'appStyle',
+      args: ['dot-grid'],
+      condition: { dark: true },
+    })
+    expect(parsePrimitive('dot-grid')).toBeNull()
+  })
+
+  it('reads the corners on their own, a weight by its number, and a share of a line', () => {
+    expect(parsePrimitive('rounded-[4px_16px_16px_16px]')).toEqual({
+      method: 'cornerRadii',
+      args: [
+        {
+          'top-left': { px: 4 },
+          'top-right': { px: 16 },
+          'bottom-right': { px: 16 },
+          'bottom-left': { px: 16 },
+        },
+      ],
+      condition: {},
+    })
+    expect(parsePrimitive('font-[200]')).toEqual({
+      method: 'fontWeight',
+      args: [200],
+      condition: {},
+    })
+    expect(parsePrimitive('stroke-white/20')).toEqual({
+      method: 'strokeColor',
+      args: ['white', 20],
+      condition: {},
+    })
+    expect(parsePrimitive('md:divide-y-2')).toEqual({
+      method: 'divider',
+      args: ['y', 2],
+      condition: { from: 'md' },
+    })
   })
 })
 
@@ -669,8 +962,11 @@ describe('conditions', () => {
       last: true,
       dark: true,
       from: 'xl',
+      rtl: true,
+      print: true,
       below: 'sm',
       part: 'selection',
+      children: true,
     }).map(([key, value]) => classMap.when({ [key]: value } as StyleCondition).gap(2))
     expect(written).toEqual([
       'hover:gap-2',
@@ -680,9 +976,36 @@ describe('conditions', () => {
       'last:gap-2',
       'dark:gap-2',
       'xl:gap-2',
+      'rtl:gap-2',
+      'print:gap-2',
       'max-sm:gap-2',
       'selection:gap-2',
+      '[&>*]:gap-2',
     ])
+    // A part drawn before or after the content, a list item's marker, and two states at once.
+    expect(classMap.when({ part: 'after' }).content('')).toBe("after:content-['']")
+    expect(classMap.when({ part: 'before', peer: 'checked' }).translateX('full')).toBe(
+      'before:peer-checked:translate-x-full',
+    )
+    expect(classMap.when({ part: 'marker' }).textColor('primary')).toBe('marker:text-primary')
+    expect(classMap.when({ on: ['disabled', 'hover'] }).translateY(0)).toBe(
+      'disabled:hover:translate-y-0',
+    )
+    expect(classMap.when({ on: 'hover' }).translateY(0)).toBe('hover:translate-y-0')
+  })
+})
+
+describe('a whole percentage', () => {
+  it('is refused by the compiler where a fraction is written as a literal', () => {
+    // A percentage is whole: 50 is half, 0.5 is half of one percent.
+    // @ts-expect-error a fraction is no whole number
+    classMap.opacity(0.5)
+    // @ts-expect-error as it is no brightness
+    classMap.brightness(0.9)
+    const held = 50 as number
+    expect(classMap.opacity(held)).toBe('opacity-50')
+    // A fraction held in a variable is written as the share of a percent it names.
+    expect(untyped('opacity')(0.5)).toBe('opacity-[0.5%]')
   })
 })
 
@@ -742,7 +1065,7 @@ describe('an argument a member does not take', () => {
       'cm.gridColumns(13): 13 is not a value it takes. It takes a whole number from 1 to 12.',
     )
     expect(() => untyped('textColor')('blue 500')).toThrowError(
-      "cm.textColor('blue 500'): 'blue 500' is not a value it takes. It takes a colour such as 'primary', 'on-primary', 'surface', 'emerald-500', one the app declares in AppColors, or a CSS variable as { var: '--name' }.",
+      "cm.textColor('blue 500'): 'blue 500' is not a value it takes. It takes a colour such as 'primary', 'on-primary', 'surface', 'emerald-500', one the app declares in AppColors, a hex number such as '#1a1a2e', or a CSS variable as { var: '--name' }.",
     )
     expect(() => untyped('textColor')({ var: 'chart-color' })).toThrowError(
       /^cm\.textColor\(\{ var: 'chart-color' \}\): \{ var: 'chart-color' \} is not a value it takes\. It takes a colour/,
@@ -764,7 +1087,7 @@ describe('an argument a member does not take', () => {
       "cm.when({ on: 'mouseover' }): 'mouseover' is not a value 'on' takes. It takes 'hover', 'focus', 'focus-visible', 'focus-within', 'active', 'disabled', 'enabled', 'open'.",
     )
     expect(() => classMap.when({ colour: 'dark' } as StyleCondition)).toThrowError(
-      "cm.when({ colour: 'dark' }): 'colour' is not a condition. A condition has on, group, peer, from, below, first, last, dark and part.",
+      "cm.when({ colour: 'dark' }): 'colour' is not a condition. A condition has on, group, peer, first, last, dark, rtl, print, from, below, part and children.",
     )
   })
 
@@ -817,6 +1140,12 @@ describe('the Tailwind build', () => {
     'first:',
     'group-hover:',
     'placeholder:',
+    'rtl:',
+    'print:',
+    'before:',
+    'after:',
+    'marker:',
+    '[&>*]:',
   ]
 
   it('knows every class the primitives can emit, under every kind of condition', async () => {
