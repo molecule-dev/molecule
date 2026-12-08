@@ -2151,6 +2151,26 @@
       }
     ]
   },
+  "@molecule/api-database-d1": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/database/d1/d1.go",
+      "go/bonds/database/d1/rest.go",
+      "go/bonds/database/sqlite/bind.go"
+    ],
+    "checks": [
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/d1/d1_test.go",
+        "case": "TestD1BindingAgainstNativeSQLite"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/database/d1/d1_test.go",
+        "case": "TestD1CloudflareRESTProtocol"
+      }
+    ]
+  },
   "@molecule/api-database-mysql": {
     "status": "partial",
     "implementation": [

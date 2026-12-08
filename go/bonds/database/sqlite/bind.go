@@ -16,6 +16,12 @@ var numbered = regexp.MustCompile(`\$[0-9]+`)
 var ErrBind = errors.New("sqlite: invalid parameter binding")
 
 func bind(statement string, args []any) (string, []any, error) {
+	return BindParameters(statement, args, false)
+}
+
+// BindParameters converts database pool placeholders to SQLite ordinal bindings.
+// D1 bindings can ignore arguments for statements with no placeholders.
+func BindParameters(statement string, args []any, ignoreUnused bool) (string, []any, error) {
 	var rewritten strings.Builder
 	var bound []any
 	maxIndex := 0
@@ -48,6 +54,9 @@ func bind(statement string, args []any) (string, []any, error) {
 	}
 	if len(bound) == 0 {
 		if len(args) > 0 && !questionMark {
+			if ignoreUnused {
+				return statement, nil, nil
+			}
 			return "", nil, fmt.Errorf("%w: values supplied with no positional placeholders", ErrBind)
 		}
 		return statement, args, nil
