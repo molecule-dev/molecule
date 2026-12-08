@@ -2471,6 +2471,53 @@
       }
     ]
   },
+  "@molecule/api-deploy-rollout-fly": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/deployrollout/fly/machines.go",
+      "go/bonds/deployrollout/fly/provider.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/fly/fly_test.go",
+        "case": "TestFlyMachineReadinessTargets"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/fly/fly_test.go",
+        "case": "TestFlyInPlaceRestartAndRecovery"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/fly/fly_test.go",
+        "case": "TestFlyReplacementLifecycle"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout-sandbox": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/deployrollout/sandbox/sandbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+        "case": "TestSandboxReadinessFallbackAndRedirectScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+        "case": "TestSandboxAdapterOperations"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+        "case": "TestLiveDockerSandboxRollingDeployment"
+      }
+    ]
+  },
   "@molecule/api-deploy-target": {
     "status": "partial",
     "implementation": [

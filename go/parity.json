@@ -4300,9 +4300,28 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/fly/fly_test.go",
+          "case": "TestFlyMachineReadinessTargets"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/fly/fly_test.go",
+          "case": "TestFlyInPlaceRestartAndRecovery"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/fly/fly_test.go",
+          "case": "TestFlyReplacementLifecycle"
+        }
+      ],
+      "implementation": [
+        "go/bonds/deployrollout/fly/machines.go",
+        "go/bonds/deployrollout/fly/provider.go"
+      ]
     },
     "@molecule/api-deploy-rollout-sandbox": {
       "group": "bonds",
@@ -4312,9 +4331,27 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+          "case": "TestSandboxReadinessFallbackAndRedirectScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+          "case": "TestSandboxAdapterOperations"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+          "case": "TestLiveDockerSandboxRollingDeployment"
+        }
+      ],
+      "implementation": [
+        "go/bonds/deployrollout/sandbox/sandbox.go"
+      ]
     },
     "@molecule/api-deploy-target": {
       "group": "core",
