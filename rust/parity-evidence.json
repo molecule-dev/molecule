@@ -3430,6 +3430,37 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-export-pptx": {
+    "checks": [
+      {
+        "case": "pptx_exports_ordered_shapes_text_charts_notes_and_inline_media",
+        "mode": "contract",
+        "path": "rust/crates/export-pptx/tests/pptx_contract.rs"
+      },
+      {
+        "case": "pptx_refuses_unresolved_or_spoofed_images_and_unsafe_filenames",
+        "mode": "contract",
+        "path": "rust/crates/export-pptx/tests/pptx_contract.rs"
+      },
+      {
+        "case": "pptx_route_returns_download_headers_and_refuses_unresolved_asset_sources",
+        "mode": "contract",
+        "path": "rust/crates/export-pptx/tests/pptx_contract.rs"
+      },
+      {
+        "case": "pptx_live_reader_opens_the_export_and_recognizes_notes_chart_and_media",
+        "mode": "local-live",
+        "path": "rust/crates/export-pptx/tests/pptx_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/export-pptx/src/lib.rs",
+      "rust/crates/export-pptx/src/drawing.rs",
+      "rust/crates/export-pptx/src/package.rs",
+      "rust/crates/export-pptx/src/http.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-external-auth": {
     "checks": [
       {
