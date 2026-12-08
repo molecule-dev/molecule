@@ -1,5 +1,11 @@
 # @molecule/api-middleware-cors-express
 
+## 1.0.6
+
+### Patch Changes
+
+- Support Fetch-native resource mounting and asynchronous session signing while preserving the Express entry points. Add Hono middleware and Web Crypto bonds for native API hosts.
+
 ## 1.0.5
 
 ### Patch Changes
