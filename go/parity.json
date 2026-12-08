@@ -13847,6 +13847,18 @@
           "path": "go/app/tags_test.go",
           "case": "TestSQLiteTagsHTTP",
           "receipt": "go/evidence/local-live-tag-contract-4037e95831.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tags_test.go",
+          "case": "TestPostgreSQLTagsHTTP",
+          "receipt": "go/evidence/local-live-version-history-contract-b595a3e4d4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/tags_test.go",
+          "case": "TestSQLiteTagsHTTP",
+          "receipt": "go/evidence/local-live-version-history-contract-b595a3e4d4.json"
         }
       ],
       "implementation": [
@@ -14392,7 +14404,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -14409,12 +14421,26 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-version-history"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/version_history_test.go",
+          "case": "TestPostgreSQLVersionHistoryHTTP",
+          "receipt": "go/evidence/local-live-version-history-contract-b595a3e4d4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/version_history_test.go",
+          "case": "TestSQLiteVersionHistoryHTTP",
+          "receipt": "go/evidence/local-live-version-history-contract-b595a3e4d4.json"
         }
       ],
       "implementation": [
         "go/resources/versionhistory/versionhistory.go",
         "go/resources/versionhistory/diff.go",
-        "go/app/version_history.go"
+        "go/app/version_history.go",
+        "go/resources/versionhistory/access.go",
+        "go/resources/versionhistory/validation.go"
       ]
     },
     "@molecule/api-resource-wiki-page": {
@@ -15734,6 +15760,18 @@
           "path": "go/app/trash_test.go",
           "case": "TestSQLiteTrashHTTP",
           "receipt": "go/evidence/local-live-trash-contract-41bdb8b4c5.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/trash_test.go",
+          "case": "TestPostgreSQLTrashHTTP",
+          "receipt": "go/evidence/local-live-version-history-contract-b595a3e4d4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/trash_test.go",
+          "case": "TestSQLiteTrashHTTP",
+          "receipt": "go/evidence/local-live-version-history-contract-b595a3e4d4.json"
         }
       ],
       "implementation": [
