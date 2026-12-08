@@ -108,7 +108,9 @@ func New(config Config) (*Provider, error) {
 	return &Provider{key: config.APIKey, endpoint: base + "/web-search/search", timeout: config.Timeout, client: config.Client}, nil
 }
 
-func (*Provider) Name() string { return "molecule" }
+func (*Provider) Name() string       { return "molecule" }
+func (*Provider) String() string     { return "Molecule hosted web search provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func (p *Provider) Search(ctx context.Context, query string, opts websearch.Options) (websearch.Result, error) {
 	if len(query) > 4*MaxQueryCharacters || len(utf16.Encode([]rune(query))) > MaxQueryCharacters {
