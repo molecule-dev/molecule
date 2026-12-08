@@ -1,0 +1,15 @@
+[package]
+name = "molecule-api-image-jimp"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+image = { version = "=0.25.9", default-features = false, features = ["bmp", "gif", "jpeg", "png", "tiff"] }
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+tokio = { workspace = true, features = ["sync"] }
+
+[lints]
+workspace = true

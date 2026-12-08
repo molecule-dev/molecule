@@ -4691,6 +4691,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-image-jimp"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "image",
+ "molecule-api",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-import-export-csv"
 version = "0.1.0"
 dependencies = [

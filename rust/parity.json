@@ -5481,7 +5481,22 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "native_image_jimp_dimensions_metadata_crop_and_flips_use_real_decoded_pixels",
+          "mode": "contract",
+          "path": "rust/crates/image-jimp/tests/native_image_contract.rs"
+        },
+        {
+          "case": "native_image_jimp_advertises_real_codecs_and_rejects_unsupported_or_oversized_operations",
+          "mode": "contract",
+          "path": "rust/crates/image-jimp/tests/native_image_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/image-jimp/src/lib.rs"
+      ]
     },
     "@molecule/api-image-molecule": {
       "group": "bonds",
