@@ -70,5 +70,12 @@
   "caseSources": {
     "browserJourney": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
     "publishedClient": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/scripts/verify-rust-backend.mjs"
+  },
+  "independentCloudVerification": {
+    "environment": "Molecule Codex Cloud",
+    "sourceReceipt": "rust/evidence/playwright-ff50005-dual-environment-live.json",
+    "reportSha256": "d8e970ca6b5d1b95742df34968bc80f9f4b4a0e45783055bbad9b591311a8acb",
+    "publishedClientCasesPassed": 4,
+    "chromiumCasesPassed": 6
   }
 }

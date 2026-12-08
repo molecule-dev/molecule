@@ -9263,7 +9263,8 @@
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48080624850/job/147527376390",
         "runtimeCommit": "af3bfe0f0a2f2ad4d30620d25ea80b575c1fbf68",
-        "url": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl"
+        "url": "https://github.com/molecule-dev/mlcl/blob/ff5000559da8c4e62c40f8a0234e6a399ca55100/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-ff50005-dual-environment-live.json"
       }
     ],
     "implementation": [
