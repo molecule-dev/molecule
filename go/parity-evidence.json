@@ -9209,5 +9209,42 @@
         "receipt": "go/evidence/local-live-mirror-minio-bf4566ab7f.json"
       }
     ]
+  },
+  "@molecule/api-media-streaming": {
+    "status": "verified",
+    "implementation": [
+      "go/core/mediastreaming/media.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestPlaylistContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestFFmpegHLSLive"
+      }
+    ]
+  },
+  "@molecule/api-media-streaming-hls": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/mediastreaming/hls/hls.go",
+      "go/bonds/mediastreaming/hls/playlist.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestPlaylistContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/mediastreaming/hls/hls_test.go",
+        "case": "TestFFmpegHLSLive"
+      }
+    ]
   }
 }

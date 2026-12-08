@@ -6798,9 +6798,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/mediastreaming/hls/hls_test.go",
+          "case": "TestPlaylistContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/mediastreaming/hls/hls_test.go",
+          "case": "TestFFmpegHLSLive"
+        }
+      ],
+      "implementation": [
+        "go/core/mediastreaming/media.go"
+      ]
     },
     "@molecule/api-media-streaming-hls": {
       "group": "bonds",
@@ -6809,9 +6822,23 @@
       "dependencies": [
         "@molecule/api-media-streaming"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/mediastreaming/hls/hls_test.go",
+          "case": "TestPlaylistContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/mediastreaming/hls/hls_test.go",
+          "case": "TestFFmpegHLSLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/mediastreaming/hls/hls.go",
+        "go/bonds/mediastreaming/hls/playlist.go"
+      ]
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",
