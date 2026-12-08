@@ -2,6 +2,8 @@
 
 import asyncio
 import json
+import os
+from base64 import b64encode
 from collections import Counter
 from email import policy
 from email.parser import BytesParser
@@ -10,7 +12,6 @@ from threading import Thread
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.ai_video_generation import AIVideoGeneration, VideoUpscaleProvider
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.json_http import VendorError
@@ -76,18 +77,27 @@ def kandinsky(monkeypatch):
                     },
                 )
             elif self.path == "/v1/videos/clip%2F8/content":
-                if self.headers.get("Authorization") != f"Bearer {credential}":
+                token = self.headers.get("Authorization")
+                if token not in {f"Bearer {credential}", f"Bearer {credential[::-1]}"}:
                     self.send_json(403, {})
                     return
                 self.send_response(200)
                 self.send_header("Content-Type", "video/mp4")
                 self.end_headers()
-                self.wfile.write(VIDEO)
+                self.wfile.write(
+                    VIDEO if token == f"Bearer {credential}" else VIDEO + b"-rotated"
+                )
             elif self.path == "/v1/videos/failure":
-                self.send_json(503, {"error": credential})
+                self.send_json(
+                    503, {"error": {"code": "unavailable", "message": credential}}
+                )
             else:
                 self.send_json(
-                    200, {"status": "failed", "error": {"message": credential}}
+                    200,
+                    {
+                        "status": "failed",
+                        "error": {"code": "OOM", "message": credential},
+                    },
                 )
 
         def log_message(self, _format, *args):
@@ -189,3 +199,97 @@ async def test_kandinsky_validation_and_private_failures(kandinsky):
     assert response["status"] == "failed"
     if credential in str(failed.value) or credential in repr(response):
         pytest.fail("The Kandinsky bond exposed a credential")
+
+
+async def test_kandinsky_matches_original_multipart_and_content(
+    kandinsky, monkeypatch, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original Kandinsky provider dependencies are required")
+    counts, submissions, credential = kandinsky
+    params = {
+        "prompt": "Ocean waves",
+        "negativePrompt": "blur",
+        "width": 865,
+        "height": 481,
+        "durationSeconds": 5,
+        "fps": 24.0,
+        "guidanceScale": 1.0,
+        "generateAudio": False,
+    }
+    image = b"\xff\xd8\xffimage"
+    original = await run_original_provider(
+        "bonds/ai-video-generation/kandinsky",
+        """
+        process.env.KANDINSKY_API_KEY = data.key;
+        const video = provider.createProvider({baseUrl:data.origin});
+        const job = await video.generate({...data.params,image:Buffer.from(data.image,'base64')});
+        const pending = await video.getStatus(job.id);
+        const serialize = status => ({...status,result:{...status.result,data:status.result.data.toString('base64')}});
+        const completed = (await Promise.all([video.getStatus(job.id),video.getStatus(job.id)])).map(serialize);
+        process.env.KANDINSKY_API_KEY = data.rotated;
+        const rotated = serialize(await video.getStatus(job.id));
+        const publicVideo = provider.createProvider({baseUrl:data.origin,apiKey:''});
+        const publicStatus = await publicVideo.getStatus(job.id);
+        const failed = await video.getStatus('failed-clip');
+        let denial;
+        try { await video.getStatus('failure'); }
+        catch(error) { denial = {status:error.status,code:error.code,message:error.message}; }
+        process.stdout.write(JSON.stringify({job,pending,completed,rotated,publicStatus,failed,denial}));
+        """,
+        {
+            "origin": os.environ["KANDINSKY_BASE_URL"],
+            "key": credential,
+            "rotated": credential[::-1],
+            "params": params,
+            "image": b64encode(image).decode(),
+        },
+        fixtures=(fixture,),
+    )
+    if credential in repr(original) or credential[::-1] in repr(original):
+        pytest.fail("The original Kandinsky bond exposed a fixture credential")
+    reference_counts, reference_fields = dict(counts), submissions[0]
+    counts.clear()
+    submissions.clear()
+
+    def serialize(status):
+        return {
+            **status,
+            "result": {
+                **status["result"],
+                "data": b64encode(status["result"]["data"]).decode(),
+            },
+        }
+
+    video = KandinskyVideo()
+    job = await video.generate({**params, "image": image})
+    pending = await video.get_status(job["id"])
+    completed = [
+        serialize(item)
+        for item in await asyncio.gather(
+            video.get_status(job["id"]), video.get_status(job["id"])
+        )
+    ]
+    monkeypatch.setenv("KANDINSKY_API_KEY", credential[::-1])
+    rotated = serialize(await video.get_status(job["id"]))
+    public_status = await KandinskyVideo(api_key="").get_status(job["id"])
+    failed = await video.get_status("failed-clip")
+    with pytest.raises(VendorError) as denied:
+        await video.get_status("failure")
+    assert dict(counts) == reference_counts
+    assert counts["/v1/videos/clip%2F8/content"] == 2
+    assert submissions == [reference_fields]
+    assert original == {
+        "job": job,
+        "pending": pending,
+        "completed": completed,
+        "rotated": rotated,
+        "publicStatus": public_status,
+        "failed": failed,
+        "denial": {
+            "status": denied.value.status,
+            "code": denied.value.vendor_code,
+            "message": str(denied.value),
+        },
+    }

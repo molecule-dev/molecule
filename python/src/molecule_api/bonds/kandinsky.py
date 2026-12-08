@@ -20,6 +20,7 @@ from molecule_api.ai_video_generation import (
     VideoJobStatus,
 )
 from molecule_api.bonds.json_http import VendorError
+from molecule_api.js_values import js_string
 
 DEFAULT_MODEL = "kandinskylab/Kandinsky-6.0-Lite-distill-5s-Diffusers"
 DEFAULT_SIZE = "864x480"
@@ -76,6 +77,17 @@ def _job_id(value: object) -> bool:
             for segment in value.split("/")
         )
     )
+
+
+def _error_code(value: object, credential: str) -> str | None:
+    if type(value) not in (str, int, float):
+        return None
+    code = js_string(value)
+    if re.fullmatch(r"[a-zA-Z0-9_.:-]{1,50}", code) and (
+        not credential or credential not in code
+    ):
+        return code
+    return None
 
 
 def _image(value: bytes | str) -> tuple[str, bytes, str]:
@@ -167,10 +179,21 @@ class KandinskyVideo:
                 "UPSTREAM_ERROR", "Kandinsky request failed.", 0
             ) from None
         if not response.is_success:
+            try:
+                payload = response.json()
+            except ValueError:
+                payload = None
+            error = payload.get("error") if isinstance(payload, dict) else None
+            code = (
+                error.get("code", error.get("type"))
+                if isinstance(error, dict)
+                else None
+            )
             raise VendorError(
                 "UPSTREAM_ERROR",
                 f"Kandinsky returned HTTP {response.status_code}.",
                 response.status_code,
+                vendor_code=_error_code(code, token),
             )
         if binary:
             return response.content
@@ -235,7 +258,7 @@ class KandinskyVideo:
             ("seed", "seed"),
         ):
             if option in params:
-                values[field] = str(params[option])
+                values[field] = js_string(params[option])
         parts: dict = {key: (None, value) for key, value in values.items()}
         if "image" in params:
             parts["input_reference"] = _image(params["image"])
@@ -270,7 +293,8 @@ class KandinskyVideo:
         if not _job_id(job_id):
             raise VendorError("INVALID_INPUT", "Invalid Kandinsky job id.", 400)
         base, token, _ = self._config()
-        url = f"{base}/v1/videos/{quote(job_id, safe='')}"
+        encoded_job_id = quote(job_id, safe="!'()*")
+        url = f"{base}/v1/videos/{encoded_job_id}"
         payload = await self._request(url, token)
         raw_status = payload.get("status")
         status = _STATUSES.get(raw_status) if isinstance(raw_status, str) else None
@@ -301,4 +325,9 @@ class KandinskyVideo:
             result["result"] = delivery
         elif status == "failed":
             result["error"] = {"message": "Kandinsky video generation failed."}
+            error = payload.get("error")
+            if isinstance(error, dict) and (
+                code := _error_code(error.get("code"), token)
+            ):
+                result["error"]["type"] = code
         return result

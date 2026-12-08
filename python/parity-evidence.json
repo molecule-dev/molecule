@@ -2716,7 +2716,7 @@
     ]
   },
   "@molecule/api-ai-video-generation-kandinsky": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/kandinsky.py"
     ],
@@ -2724,6 +2724,11 @@
       {
         "path": "python/tests/test_kandinsky.py",
         "case": "self-hosted vLLM-Omni multipart submission, polling, first-frame input, public content URLs, authenticated cached downloads and sanitized failures",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_kandinsky.py",
+        "case": "Original TypeScript and Python submit identical authenticated multipart fields and first-frame bytes, normalize pending and terminal jobs, isolate downloads on credential rotation, reuse concurrent transfers, deliver public URLs, and redact upstream messages while preserving safe error codes.",
         "mode": "stub-server"
       }
     ]
