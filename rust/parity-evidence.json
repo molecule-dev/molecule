@@ -6907,6 +6907,14 @@
         "runtimeCommit": "85652ef5bcf2bcf1c6801a5bef6c926bebc629de",
         "url": "https://github.com/molecule-dev/mlcl/blob/079846d2d49548e53ebdfb6ce93d6b0bc8bdac64/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-grade-history-trash-live.json"
+      },
+      {
+        "case": "Hosted Chromium exercises real Vite and Axum auth on both generated inventory, order and template scaffold databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
       }
     ],
     "implementation": [
@@ -8670,6 +8678,14 @@
         "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
         "mode": "local-live",
         "path": "rust/crates/inventory/tests/inventory_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies administrator grants, owned reservation confirmation and the stock ledger on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
       }
     ],
     "implementation": [
@@ -8690,6 +8706,14 @@
         "case": "postgres_orders_reprice_and_serialize_owned_lifecycle",
         "mode": "local-live",
         "path": "rust/crates/order/tests/order_contract.rs"
+      },
+      {
+        "case": "Published-client preflight verifies authoritative product repricing, buyer cancellation and merchant denial on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
       }
     ],
     "implementation": [
@@ -8716,6 +8740,14 @@
         "case": "postgres_templates_isolate_visibility_and_version_changes",
         "mode": "local-live",
         "path": "rust/crates/resource-template/tests/template_contract.rs"
+      },
+      {
+        "case": "Published-client preflight exercises private visibility and owner CRUD and literal substitution on both scaffold shapes and databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48017108069/job/147308731704",
+        "runtimeCommit": "3613cad3b248fc8c890c6bc233aa9b86a6f40689",
+        "url": "https://github.com/molecule-dev/mlcl/blob/5bb06239add6998c9fc7759b6a8b4ff6e141b7b3/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-inventory-order-template-live.json"
       }
     ],
     "implementation": [
