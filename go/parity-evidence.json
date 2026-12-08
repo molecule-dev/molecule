@@ -2423,6 +2423,54 @@
       }
     ]
   },
+  "@molecule/api-deploy-rollout": {
+    "status": "verified",
+    "implementation": [
+      "go/core/deployrollout/rollout.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/deployrollout/rollout_test.go",
+        "case": "TestRolloutTypedRegistryAndErrors"
+      }
+    ]
+  },
+  "@molecule/api-deploy-rollout-default": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/deployrollout/defaultrollout/inplace.go",
+      "go/bonds/deployrollout/defaultrollout/policy.go",
+      "go/bonds/deployrollout/defaultrollout/rollout.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+        "case": "TestRolloutGrowReadyThenShrink"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+        "case": "TestRolloutRollbackKeepsOldCapacity"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+        "case": "TestRolloutRetirementFailuresAndCancellation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+        "case": "TestInPlaceRolloutCapacityAndRollback"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+        "case": "TestInPlaceRolloutSoakAndPolicy"
+      }
+    ]
+  },
   "@molecule/api-deploy-target": {
     "status": "partial",
     "implementation": [

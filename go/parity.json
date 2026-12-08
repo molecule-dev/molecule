@@ -4240,9 +4240,17 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/deployrollout/rollout_test.go",
+          "case": "TestRolloutTypedRegistryAndErrors"
+        }
+      ],
+      "implementation": [
+        "go/core/deployrollout/rollout.go"
+      ]
     },
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
@@ -4251,9 +4259,39 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestRolloutGrowReadyThenShrink"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestRolloutRollbackKeepsOldCapacity"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestRolloutRetirementFailuresAndCancellation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestInPlaceRolloutCapacityAndRollback"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestInPlaceRolloutSoakAndPolicy"
+        }
+      ],
+      "implementation": [
+        "go/bonds/deployrollout/defaultrollout/inplace.go",
+        "go/bonds/deployrollout/defaultrollout/policy.go",
+        "go/bonds/deployrollout/defaultrollout/rollout.go"
+      ]
     },
     "@molecule/api-deploy-rollout-fly": {
       "group": "bonds",
