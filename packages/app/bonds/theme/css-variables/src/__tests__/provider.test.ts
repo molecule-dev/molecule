@@ -1,5 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { setModeMarker } from '@molecule/app-styling'
+
 import { createCSSVariablesThemeProvider, darkTheme, lightTheme } from '../index.js'
 import type { ThemeStorageAdapter } from '../types.js'
 
@@ -51,6 +53,7 @@ function makeDocumentStub(): StubDocument {
 
 afterEach(() => {
   vi.unstubAllGlobals()
+  setModeMarker(null)
 })
 
 describe('createCSSVariablesThemeProvider', () => {
@@ -471,26 +474,27 @@ describe('createCSSVariablesThemeProvider', () => {
       expect(docStub.documentElement.setAttribute).toHaveBeenCalledWith('data-mol-mode', 'dark')
     })
 
-    it('toggles `.dark` class on <html> in lockstep with theme mode', () => {
+    it('tells the styling the mode on every apply, and names no class of its own', () => {
       const docStub = makeDocumentStub()
       vi.stubGlobal('document', docStub)
+      // What a Tailwind bond registers: it marks the mode with a class of the styling library.
+      const marker = vi.fn()
+      setModeMarker(marker)
 
       const provider = createCSSVariablesThemeProvider({
         themes: [lightTheme, darkTheme],
         defaultTheme: 'light',
         applyToDocument: true,
       })
-
-      // Initial light apply removes the class.
-      expect(docStub.documentElement.classList.toggle).toHaveBeenCalledWith('dark', false)
-
       provider.setTheme('dark')
-      expect(docStub.documentElement.classList.toggle).toHaveBeenCalledWith('dark', true)
-
       provider.setTheme('light')
-      // Most recent call should be the removal.
-      const calls = docStub.documentElement.classList.toggle.mock.calls
-      expect(calls[calls.length - 1]).toEqual(['dark', false])
+
+      expect(marker.mock.calls).toEqual([
+        [docStub.documentElement, 'light'],
+        [docStub.documentElement, 'dark'],
+        [docStub.documentElement, 'light'],
+      ])
+      expect(docStub.documentElement.classList.toggle).not.toHaveBeenCalled()
     })
 
     it('skips DOM apply when document is undefined (SSR)', () => {

@@ -2,6 +2,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+// A Proxy ClassMap that echoes each accessed member name back as its token, so
+// tests can assert *which* cm.* member a class came from (e.g. `cm-stack`,
+// `cm-progressColor-primary`) without naming the class of any styling library:
+// the prefix keeps a member whose name is also a class (`cm-flex`) apart from
+// it. It also records every token it handed out: a class in the markup that is
+// not one of them was written by the component itself.
+const given = vi.hoisted(() => new Set<string>())
+/** The ClassMap members the component reads as a class, without a call. */
+const CLASS_MEMBERS = vi.hoisted(() => new Set(['shrink0', 'flex1']))
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -15,8 +24,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
+        const token = `cm-${String(prop)}`
+        given.add(token)
+        return CLASS_MEMBERS.has(String(prop)) ? token : (..._args: unknown[]) => token
       },
     }
     return new Proxy({}, handler)
@@ -98,7 +108,8 @@ describe('Checklist', () => {
 
   it('strikes through completed items', () => {
     const markup = html(createElement(Checklist, { items, onToggle: () => {} }))
-    expect(markup).toContain('line-through')
+    // The strikethrough is an inline style, so the assertion reads the style text.
+    expect(markup).toContain('text-decoration:line-through')
   })
 
   it('forwards className', () => {

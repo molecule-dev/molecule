@@ -16,11 +16,13 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
-    "./base.css": "./base.css"
+    "./base.css": "./base.css",
+    "./theme.css": "./theme.css"
   },
   "files": [
     "dist",
     "base.css",
+    "theme.css",
     "README.md"
   ],
   "keywords": [
@@ -38,8 +40,8 @@
     "vitest": "4.1.12"
   },
   "peerDependencies": {
-    "@molecule/app-styling": "^1.0.1",
-    "@molecule/app-ui": "^1.8.0"
+    "@molecule/app-styling": "^1.1.0",
+    "@molecule/app-ui": "^1.19.0"
   },
   "repository": {
     "type": "git",

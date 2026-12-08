@@ -96,6 +96,18 @@
  * notes come from the app directory's conventional commits (`feat:`, `fix:`,
  * `perf:`), so a build outside a git checkout simply ships no summary.
  *
+ * **Tailwind gets every class the app's class-map calls return.** Tailwind writes CSS only for
+ * class names it finds written out, and `cm.sp('px', 4)` does not contain `px-4`. The config
+ * reads the app's source, and the compiled `@molecule` packages it declares and those they depend
+ * on, with the app's own `typescript` (a peer for that reason), and gives Tailwind the classes
+ * their calls return. A call with a value the build cannot see (`cm.opacity(progress)`, a prop or
+ * a state) stops the build at its line with what to write instead; a call whose value can only be
+ * one of a known set (`cm.sp('p', level)`) stands for every value of that set. Because the build
+ * knows the classes, the stylesheet is given `@molecule/app-ui-tailwind/theme.css` in place of
+ * the `base.css` it imports: the same theme without the list of every value a primitive can
+ * return, which holds classes an app may never call. The step runs when the app installs
+ * `@molecule/app-ui-tailwind`, and does nothing in a test run.
+ *
  * **Root-relative images must ship.** A production build fails with the original
  * source file and line when an app module names `/image.svg` (or png, jpg, jpeg,
  * gif, webp, avif, ico) but the output lacks that file. Put the file in `public/`
@@ -114,9 +126,12 @@
  *
  * **A custom config imports the plugins it needs from their own entries.** The package root
  * and `/framework` load `vite-plugin-pwa` when it is installed;
- * `@molecule/app-vite-config-default/assets` (`rootRelativeAssetsPlugin`) and `@molecule/app-vite-config-default/dist-sourcemap`
+ * `@molecule/app-vite-config-default/assets` (`rootRelativeAssetsPlugin`),
+ * `@molecule/app-vite-config-default/dist-sourcemap`
  * (`moleculeDistWithoutSourcemap`, which serves each `@molecule` package's JavaScript without
- * the sourcemaps that name source files the package does not ship) load only Vite and Node.
+ * the sourcemaps that name source files the package does not ship) and
+ * `@molecule/app-vite-config-default/class-map` (`classMapCandidatesPlugin`, placed before the
+ * config's Tailwind plugin) load only Vite and Node.
  *
  * **A SvelteKit app deploys the same site.** `@molecule/app-vite-config-default/sveltekit`
  * finishes the static site `@sveltejs/adapter-static` writes to `dist/` (with

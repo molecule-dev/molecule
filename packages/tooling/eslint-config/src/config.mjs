@@ -16,14 +16,23 @@ import simpleImportSort from 'eslint-plugin-simple-import-sort'
 import tseslint from 'typescript-eslint'
 
 import { jsxA11yGate, vueA11yGate } from './a11y.mjs'
+import { loadClassCallReader } from './class-calls.mjs'
 import { moleculeLocalPlugin } from './plugin.mjs'
 import { iconFonts, resourceTables } from './registry-snapshot.mjs'
 import { resourceTableOwners } from './rules/no-resource-table-writes.mjs'
 import { generatedResourceClientConfig } from './rules/prefer-generated-resource-clients.mjs'
+import { loadTailwindOracle } from './tailwind.mjs'
 
 /**
  * The flat config for one workspace: every rule below, with the switches its own
  * `package.json` (and `migrations/`) decide, and the framework plugins it declares.
+ *
+ * One rule is decided by what the workspace builds rather than by what it declares:
+ * `no-raw-class-names` reads the workspace's own Tailwind build, so it reports the class
+ * names that build turns into CSS and leaves the app's own class names alone, and the class
+ * map the workspace installs, so the call it names for a class is one that returns it. A
+ * workspace with no Tailwind has nothing to couple to and gets the rule off; one on Tailwind 3
+ * or NativeWind, which cannot be read, gets it reporting every class name.
  *
  * @param {string | URL} configUrl - The workspace's `eslint.config.js` URL (`import.meta.url`).
  *   Its manifest and migrations are read next to it, never from a hoisted parent.
@@ -73,6 +82,18 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
   } catch (error) {
     if (error.code !== 'ENOENT') throw error
   }
+
+  // The workspace's own Tailwind build, read once for this lint run (about 60 ms for an app).
+  const tailwind = await loadTailwindOracle(configUrl)
+  // The class map the workspace installs, which says which call returns a class: with the colours
+  // the build defines and the workspace declares, so an app's own colours are read too.
+  const reader = await loadClassCallReader(configUrl, tailwind)
+  const classCallSource = reader?.classCallSource
+  const rawClassNames = tailwind?.isClass
+    ? ['error', { classes: 'tailwind' }]
+    : tailwind
+      ? 'error'
+      : 'off'
 
   // `eslint-plugin-security` is deliberately NOT wired in. The classes its
   // low-false-positive rules target (raw SQL, direct fs access, eval) are removed
@@ -191,6 +212,17 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
         'simple-import-sort': simpleImportSort,
         'molecule-local': moleculeLocalPlugin,
       },
+      settings: {
+        'molecule-local': {
+          tailwind,
+          classCallSource,
+          undeclaredColours: reader?.undeclaredColours,
+          undeclaredFonts: reader?.undeclaredFonts,
+          composerKeeps: reader?.composerKeeps,
+          drawsNothing: reader?.drawsNothing,
+          foldClassPhrases: reader?.foldClassPhrases,
+        },
+      },
       rules: {
         // The scaffold's publicViews is an allow-list. A root glob silently opens
         // every present and future route, including undeclared private routes.
@@ -217,6 +249,10 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
           },
         ],
         'molecule-local/no-class-code': 'error',
+        // The app bonds its class map as it starts: a module that reads it as it loads throws.
+        'molecule-local/no-class-map-at-module-load': 'error',
+        // Class names written as text tie the app to one styling library (AGENTS.md Rule 5).
+        'molecule-local/no-raw-class-names': rawClassNames,
         'molecule-local/no-empty-interactive-target': ['error', { iconFonts }],
         'molecule-local/require-icon-font-setup': ['error', { iconFonts }],
         'molecule-local/prefer-declared-clients': 'error',
@@ -528,7 +564,8 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
       },
     },
     {
-      ignores: ['dist/', 'node_modules/', '.svelte-kit/'],
+      // A generated class map is a bond the scaffold writes into the app: class names are its job.
+      ignores: ['dist/', 'node_modules/', '.svelte-kit/', '**/generatedVisualClassMap.ts'],
     },
   )
 }

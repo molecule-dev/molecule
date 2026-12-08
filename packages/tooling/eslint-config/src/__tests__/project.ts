@@ -50,19 +50,34 @@ export interface LintProject {
  * @param manifest - The workspace manifest, or null for a directory without one.
  * @param files - Extra files to write first, by path inside the workspace.
  * @param options - Options passed to the factory.
+ * @param tailwindBond - The source of a stand-in for the Tailwind bond's `dist/index.js`, which
+ *   the workspace then installs in place of this repo's own; left out for the repo's.
  * @returns The workspace and its linter.
  */
 export async function lintProject(
   manifest: Record<string, unknown> | null,
   files: Record<string, string> = {},
   options: Parameters<typeof moleculeEslintConfig>[1] = {},
+  tailwindBond?: string,
 ): Promise<LintProject> {
-  const root = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
+  const home = await mkdtemp(join(tmpdir(), 'molecule-eslint-config-'))
   // The workspace resolves packages (a stylesheet's npm import) where this package does.
   await symlink(
     dirname(dirname(require.resolve('eslint/package.json'))),
-    join(root, 'node_modules'),
+    join(home, 'node_modules'),
   )
+  // With a stand-in for the Tailwind bond the workspace sits one level down: its own
+  // `node_modules` then holds that one package, and every other still resolves from above.
+  const root = tailwindBond === undefined ? home : join(home, 'app')
+  if (tailwindBond !== undefined) {
+    const bond = join(root, 'node_modules', '@molecule', 'app-ui-tailwind')
+    await mkdir(join(bond, 'dist'), { recursive: true })
+    await writeFile(
+      join(bond, 'package.json'),
+      '{ "name": "@molecule/app-ui-tailwind", "type": "module" }\n',
+    )
+    await writeFile(join(bond, 'dist', 'index.js'), tailwindBond)
+  }
   if (manifest) await writeFile(join(root, 'package.json'), JSON.stringify(manifest))
   for (const [file, text] of Object.entries(files)) {
     await mkdir(dirname(join(root, file)), { recursive: true })

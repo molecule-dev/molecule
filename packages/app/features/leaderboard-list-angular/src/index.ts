@@ -12,6 +12,7 @@
  * ```ts
  * import { Component } from '@angular/core'
  * import { LeaderboardList } from '@molecule/app-leaderboard-list-angular'
+ * import { getClassMap } from '@molecule/app-ui'
  *
  * @Component({
  *   selector: 'app-top-contributors',
@@ -21,7 +22,7 @@
  *     <div mol-leaderboard-list>
  *       <h3 slot="title">Top Contributors</h3>
  *       @for (e of entries; track e.id) {
- *         <div class="flex justify-between">
+ *         <div [class]="rowClass">
  *           <span>{{ e.rank }}. {{ e.name }}</span>
  *           <strong>{{ e.score }}</strong>
  *         </div>
@@ -30,6 +31,7 @@
  *   `,
  * })
  * export class TopContributors {
+ *   readonly rowClass = getClassMap().flex({ justify: 'between' })
  *   entries = [
  *     { id: 'u1', rank: 1, name: 'Alice Chen', score: 4820 },
  *     { id: 'u2', rank: 2, name: 'Bo Diaz', score: 4515 },

@@ -13,9 +13,14 @@ import type { JSX } from 'solid-js'
 import { render } from 'solid-js/web'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-// `getClassMap()` → a Proxy: `cn(...)` joins truthy strings, every other access
-// yields its key as a string token, so emitted classNames are inspectable —
-// the same mock the React tests use.
+// `getClassMap()` → a Proxy: `cn(...)` joins truthy strings, a call gives `cm-<member>`
+// and `bgTone` names the tone it was asked for. The members that are a class and not
+// a call are strings, so the markup shows every member the component took from the map.
+// A member whose name is also a class (`cm-uppercase`) stays apart from it.
+
+/** The ClassMap members the badge reads as a class, without a call. */
+const CLASS_MEMBERS = vi.hoisted(() => new Set(['roundedFull', 'surfaceSecondary']))
+
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -29,8 +34,9 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        const token = String(prop)
-        return (..._args: unknown[]) => token
+        const token = `cm-${String(prop)}`
+        if (prop === 'bgTone') return (tone: string) => `${token}-${tone}`
+        return CLASS_MEMBERS.has(String(prop)) ? token : () => token
       },
     }
     return new Proxy({}, handler)
@@ -103,28 +109,25 @@ describe('NotificationBadge', () => {
 
   it('maps each variant to its background token', () => {
     for (const [variant, bg] of [
-      ['error', 'bg-error'],
-      ['warning', 'bg-warning'],
-      ['info', 'bg-info'],
-      ['success', 'bg-success'],
-      ['neutral', 'bg-surface-secondary'],
+      ['error', 'cm-bgTone-error'],
+      ['warning', 'cm-bgTone-warning'],
+      ['info', 'cm-bgTone-info'],
+      ['success', 'cm-bgTone-success'],
+      ['neutral', 'cm-surfaceSecondary'],
     ] as const) {
       expect(html(() => <NotificationBadge count={1} variant={variant} />)).toContain(bg)
     }
   })
 
-  it('gives the neutral variant a visible surface (never the phantom bg-outline)', () => {
+  it('gives the neutral variant a visible surface', () => {
     const markup = html(() => <NotificationBadge count={1} variant="neutral" />)
-    // A real, theme-defined surface token — visible in light and dark themes.
-    expect(markup).toContain('bg-surface-secondary')
-    // The old phantom class no theme defines must not resurface.
-    expect(markup).not.toContain('bg-outline')
-    // Sanity: the emitted class list is non-empty.
-    expect(markup).toMatch(/class="[^"]*bg-surface-secondary[^"]*"/)
+    expect(markup).toContain('cm-surfaceSecondary')
+    // Sanity: the token rides in a class attribute, so the pill is painted.
+    expect(markup).toMatch(new RegExp(`class="[^"]*cm-surfaceSecondary`))
   })
 
   it('defaults to the error variant', () => {
-    expect(html(() => <NotificationBadge count={1} />)).toContain('bg-error')
+    expect(html(() => <NotificationBadge count={1} />)).toContain('cm-bgTone-error')
   })
 
   it('forwards className', () => {
@@ -146,14 +149,13 @@ describe('NotificationDot', () => {
   })
 
   it('maps each variant to its background token', () => {
-    expect(html(() => <NotificationDot variant="success" />)).toContain('bg-success')
-    expect(html(() => <NotificationDot variant="neutral" />)).toContain('bg-surface-secondary')
+    expect(html(() => <NotificationDot variant="success" />)).toContain('cm-bgTone-success')
+    expect(html(() => <NotificationDot variant="neutral" />)).toContain('cm-surfaceSecondary')
   })
 
-  it('gives the neutral dot a visible surface (never the phantom bg-outline)', () => {
+  it('gives the neutral dot a visible surface', () => {
     const markup = html(() => <NotificationDot variant="neutral" />)
-    expect(markup).toContain('bg-surface-secondary')
-    expect(markup).not.toContain('bg-outline')
+    expect(markup).toContain('cm-surfaceSecondary')
   })
 
   it('defaults to an 8px inline dot', () => {
@@ -222,7 +224,7 @@ describe('NotificationWrapper', () => {
         x
       </NotificationWrapper>
     ))
-    expect(markup).toContain('bg-info')
+    expect(markup).toContain('cm-bgTone-info')
   })
 
   it('forwards className onto the relative wrapper', () => {

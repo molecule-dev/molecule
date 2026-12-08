@@ -520,7 +520,7 @@ export const markdownCases: readonly MarkdownCase[] = [
       '| h |\n|---|\n| *e* **s** ~~d~~ `c` |\n\n> q\n\n---\n\n1. one\n\n![alt](https://x.com/i.png)\n\n```js\nx\n```',
     options: {
       elementAttributes: {
-        table: { class: 'table' },
+        table: { class: 'tbl' },
         thead: { class: 'thead' },
         tbody: { class: 'tbody' },
         tr: { class: 'tr' },
@@ -539,7 +539,7 @@ export const markdownCases: readonly MarkdownCase[] = [
       },
     },
     html:
-      '<table class="table"><thead class="thead"><tr class="tr"><th class="th">h</th></tr></thead>' +
+      '<table class="tbl"><thead class="thead"><tr class="tr"><th class="th">h</th></tr></thead>' +
       '<tbody class="tbody"><tr class="tr"><td class="td"><em class="em">e</em> <strong class="strong">s</strong> ' +
       '<del class="del">d</del> <code class="code">c</code></td></tr></tbody></table>' +
       '<blockquote class="quote"><p data-p="">q</p></blockquote>' +

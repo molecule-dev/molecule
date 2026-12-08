@@ -56,7 +56,6 @@ export interface IconSet {
  * Keys are icon names; values are always `true` (the interface is a name
  * registry, never instantiated).
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type -- declaration-merging target (like i18next's CustomTypeOptions); empty until augmented
 export interface CustomIconNames {}
 
 /**

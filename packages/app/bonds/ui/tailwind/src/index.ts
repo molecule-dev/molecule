@@ -15,7 +15,7 @@
  *
  * // 2. In the app's Tailwind v4 CSS entry (e.g. src/index.css):
  * //      @import 'tailwindcss';
- * //      @import '@molecule/app-ui-tailwind/base.css';   <- theme tokens
+ * //      @import '@molecule/app-ui-tailwind/base.css';   <- the molecule theme
  * //      @source "../node_modules/@molecule/app-ui-tailwind/dist";  <- keep
  * //        Tailwind's purge from stripping the classes this package emits
  * // (Scaffolded molecule apps already have both — this is only needed when
@@ -30,19 +30,19 @@
  * @remarks
  * Theming / where colors come from: the class strings here use semantic tokens
  * (`bg-primary`, `text-primary`, `bg-surface`, …), NOT literal palette classes
- * (`bg-blue-600`). Those tokens are defined in this package's `base.css`
+ * (`bg-blue-600`). Those tokens are defined in this package's `theme.css`
  * `@theme` block, where each CORE color reads
  * `--color-primary: var(--mol-color-primary, <default>)` (from the
  * `@molecule/app-theme` bond) and every other token (hover, container, Material
  * on-*, surface tiers) is AUTO-DERIVED from the cores via `color-mix()` or an
  * alias — so changing one core recolors all its shades.
  *
- * The same table ships as data: `colorTokens` (generated from `base.css`),
+ * The same table ships as data: `colorTokens` (generated from `theme.css`),
  * `resolveColorTokens(theme.colors)` (every token as RGBA, computed the way the
  * browser computes `color-mix(in srgb, …)`) and `themeVariables(theme.colors)`
  * (`--color-<name>` and `--color-<name>-rgb` for each token). A styling runtime
- * without `color-mix()` — React Native's — uses these instead of `base.css`.
- * After editing `base.css`'s `@theme`, run `npm run gen:tokens` in this package.
+ * without `color-mix()` — React Native's — uses these instead of `theme.css`.
+ * After editing `theme.css`'s `@theme`, run `npm run gen:tokens` in this package.
  *
  * To recolor a scaffolded app: edit `app/src/theme.css` (the `--color-*`
  * variables, `:root` = light, `[data-mol-mode='dark']` = dark) when it exists —
@@ -50,13 +50,35 @@
  * `--mol-color-*` from the theme bond drive the palette. NEVER hardcode a literal
  * Tailwind color class in a component — it breaks theming and the safelist.
  *
+ * Two stylesheets ship. `theme.css` is the molecule theme: the tokens, the dark variant, the base
+ * styles and the animations, and the classes of the component helpers. `base.css` imports it and
+ * adds the list of every spacing step, text size, font weight and width a primitive can return,
+ * which is what a build that cannot read the app's calls needs (PostCSS, the Tailwind CLI). An
+ * app built with `@molecule/app-vite-config-default` imports `base.css` like any other and gets
+ * the theme alone: that build reads the app's calls with `classesUsedIn`, hands Tailwind exactly
+ * the classes they return, and stops at a call whose value it cannot see.
+ *
  * @module
  */
 
 export * from './classMap.js'
+// What an app declares beside the theme, read out of its declaration files: the build and the
+// lint rule name a colour, a family or a style the app declares from there.
+export * from './appNames.js'
 export * from './components.js'
 export * from './layout.js'
+// How a theme's colour mode reaches Tailwind: registered when the class map is loaded.
+import './mode.js'
+// The table the primitives are written from, and the reading of a class back into a call: the
+// lint rule's suggestion and the build step that tells Tailwind which classes an app uses read
+// them here, so neither can disagree with what the class map returns.
+export * from './primitives.js'
+export * from './primitiveSpecs.js'
+// A class list read into the calls that return its classes: a lint rule names them, and writes them.
+export * from './rewrite.js'
 export * from './tokens.generated.js'
 export * from './tokens.js'
 export * from './types.js'
+// The classes an app's own calls produce, read out of its source for the build that hands them to Tailwind.
+export * from './usage.js'
 export * from './utilities.js'

@@ -2,6 +2,15 @@ import { createElement } from 'react'
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it, vi } from 'vitest'
 
+// A Proxy ClassMap that gives each accessed member a `cm-` token, so tests can
+// assert *which* cm.* member a class came from (`cm-sp`, `cm-stack`) without
+// naming the class of any styling library. `fontWeight` / `textSize` name their
+// argument (`cm-fontWeight-extrabold`, `cm-textSize-4xl`), so the emphasis
+// assertions are meaningful: that token can only appear when the code calls
+// `cm.fontWeight('extrabold')` / `cm.textSize('4xl')`. It also records every
+// token it handed out: a class in the markup that is not one of them was
+// written by the component itself, which `ownClasses` finds.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -15,18 +24,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .filter((c) => typeof c === 'string' && c.length > 0)
               .join(' ')
         }
-        // Mirror the real `@molecule/app-ui-tailwind` resolvers exactly:
-        // `cm.fontWeight(w)` → `font-${w}`, `cm.textSize(s)` → `text-${s}`.
-        // This is what makes the emphasis assertions meaningful — the weight
-        // utility is derived from the ARG, so `font-extrabold` can only appear
-        // when the code calls `cm.fontWeight('extrabold')`.
         if (prop === 'fontWeight') {
-          return (w: string) => `font-${w}`
+          return (w: string) => {
+            const token = `cm-fontWeight-${w}`
+            given.add(token)
+            return token
+          }
         }
         if (prop === 'textSize') {
-          return (s: string) => `text-${s}`
+          return (s: string) => {
+            const token = `cm-textSize-${s}`
+            given.add(token)
+            return token
+          }
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -38,6 +51,22 @@ const { HeroSection } = await import('../HeroSection.js')
 const { PageHeader } = await import('../PageHeader.js')
 
 const html = (el: Parameters<typeof renderToStaticMarkup>[0]): string => renderToStaticMarkup(el)
+
+/** Every class token the markup carries, in document order. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
 
 describe('HeroSection', () => {
   it('renders the title inside an <h1>', () => {
@@ -120,23 +149,22 @@ describe('PageHeader', () => {
     expect(markup).not.toContain('data-meta')
   })
 
-  // Regression for finding L110: the extrabold title used to emit a raw
-  // `font-extrabold tracking-tight` literal (unscanned → never generated).
-  // The weight must now route through `cm.fontWeight('extrabold')` (a real,
-  // safelisted utility) with no leftover raw `tracking-*` literal.
+  // Regression: the extrabold title used to emit raw, never-generated literal
+  // classes for its size and weight. Both now route through `cm.textSize` /
+  // `cm.fontWeight`, and no class outside the ClassMap may appear at all
+  // (the `ownClasses` sweep covers the old leftover tracking literal).
   it('emphasis="extrabold" emits the 4xl extrabold weight via cm.fontWeight', () => {
     const extrabold = html(createElement(PageHeader, { title: 'T', emphasis: 'extrabold' }))
-    expect(extrabold).toContain('text-4xl')
-    expect(extrabold).toContain('font-extrabold')
-    // The old raw `tracking-tight` literal is gone (no un-scanned utilities).
-    expect(extrabold).not.toContain('tracking-tight')
+    expect(extrabold).toContain('cm-textSize-4xl')
+    expect(extrabold).toContain('cm-fontWeight-extrabold')
+    expect(ownClasses(extrabold)).toEqual([])
   })
 
-  it('emphasis="normal" (default) emits the 3xl bold weight, never font-extrabold', () => {
+  it('emphasis="normal" (default) emits the 3xl bold weight, never cm-fontWeight-extrabold', () => {
     const normal = html(createElement(PageHeader, { title: 'T' }))
-    expect(normal).toContain('text-3xl')
-    expect(normal).toContain('font-bold')
-    expect(normal).not.toContain('font-extrabold')
+    expect(normal).toContain('cm-textSize-3xl')
+    expect(normal).toContain('cm-fontWeight-bold')
+    expect(normal).not.toContain('cm-fontWeight-extrabold')
   })
 
   it('sets data-mol-id and forwards className', () => {

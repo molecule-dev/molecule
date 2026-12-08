@@ -4,7 +4,7 @@
  * @module
  */
 
-import type { ClassMerger, ClassValue, CVAConfig } from './types.js'
+import type { ClassMerger, ClassValue, CVAConfig, ModeMarker, ModeRoot } from './types.js'
 
 /**
  * The active class-name merger, injected by a styling bond. This core is
@@ -23,6 +23,35 @@ let classMerger: ClassMerger | null = null
  */
 export const setClassMerger = (merger: ClassMerger | null): void => {
   classMerger = merger
+}
+
+/**
+ * The active colour-mode marker, injected by a styling bond. When none is registered,
+ * {@link applyMode} tells the styling nothing.
+ */
+let modeMarker: ModeMarker | null = null
+
+/**
+ * Registers how the styling library in use reads the document's colour mode from its root.
+ * Styling bonds call this at startup; pass `null` to clear it.
+ *
+ * @param marker - Marks the root for a mode, or `null` to remove the one registered.
+ */
+export const setModeMarker = (marker: ModeMarker | null): void => {
+  modeMarker = marker
+}
+
+/**
+ * Tells the styling library that a document root is in a colour mode (`'light'`, `'dark'`).
+ * A theme calls this instead of naming a class: a styling bond that reads the mode from a
+ * class registers that with {@link setModeMarker}, and one that reads it another way is told
+ * nothing it does not already know.
+ *
+ * @param root - The document root.
+ * @param mode - The mode's name.
+ */
+export const applyMode = (root: ModeRoot, mode: string): void => {
+  modeMarker?.(root, mode)
 }
 
 /**

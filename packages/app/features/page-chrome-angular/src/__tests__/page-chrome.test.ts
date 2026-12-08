@@ -25,10 +25,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { provideDomPlacement } from '@molecule/app-angular'
 
-// A ClassMap proxy echoing each accessed member back as its token, with the
-// real `@molecule/app-ui-tailwind` resolvers for `fontWeight` / `textSize`
-// (so the emphasis assertions can only pass when the weight is derived from
-// the argument) — the same mock the React package's own tests use.
+// A Proxy ClassMap that gives each accessed member a `cm-` token, so tests can
+// assert *which* cm.* member a class came from without naming the class of any
+// styling library. `fontWeight` / `textSize` name their argument
+// (`cm-fontWeight-extrabold`, `cm-textSize-4xl`), so the emphasis assertions
+// can only pass when the weight is derived from the argument — the same mock
+// the React package's own tests use. It also records every token it handed
+// out: a class in the markup that is not one of them was written by the
+// component itself, which `ownClasses` finds.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -43,12 +48,21 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         if (prop === 'fontWeight') {
-          return (w: string) => `font-${w}`
+          return (w: string) => {
+            const token = `cm-fontWeight-${w}`
+            given.add(token)
+            return token
+          }
         }
         if (prop === 'textSize') {
-          return (s: string) => `text-${s}`
+          return (s: string) => {
+            const token = `cm-textSize-${s}`
+            given.add(token)
+            return token
+          }
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -58,6 +72,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { HeroSection } = await import('../hero-section.component.js')
 const { PageHeader } = await import('../page-header.component.js')
+
+/** Every class token the markup carries, in document order. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -280,16 +310,17 @@ describe('PageHeader', () => {
       `<header mol-page-header [emphasis]="p['emphasis']"><span slot="title">T</span></header>`,
       { emphasis: 'extrabold' },
     )
-    expect(m.host.innerHTML).toContain('text-4xl')
-    expect(m.host.innerHTML).toContain('font-extrabold')
-    expect(m.host.innerHTML).not.toContain('tracking-tight')
+    expect(m.host.innerHTML).toContain('cm-textSize-4xl')
+    expect(m.host.innerHTML).toContain('cm-fontWeight-extrabold')
+    // The old raw tracking literal is gone: nothing outside the ClassMap.
+    expect(ownClasses(m.host.innerHTML)).toEqual([])
   })
 
-  it('emphasis="normal" (default) emits the 3xl bold weight, never font-extrabold', async () => {
+  it('emphasis="normal" (default) emits the 3xl bold weight, never cm-fontWeight-extrabold', async () => {
     const m = await render(`<header mol-page-header><span slot="title">T</span></header>`)
-    expect(m.host.innerHTML).toContain('text-3xl')
-    expect(m.host.innerHTML).toContain('font-bold')
-    expect(m.host.innerHTML).not.toContain('font-extrabold')
+    expect(m.host.innerHTML).toContain('cm-textSize-3xl')
+    expect(m.host.innerHTML).toContain('cm-fontWeight-bold')
+    expect(m.host.innerHTML).not.toContain('cm-fontWeight-extrabold')
   })
 
   it('sets data-mol-id and forwards className', async () => {

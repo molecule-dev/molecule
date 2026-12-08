@@ -12,7 +12,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 // The limits the tier carries; each test sets its own before mounting.
-const state = vi.hoisted(() => ({ limits: {} as Record<string, unknown> }))
+const state = vi.hoisted(() => ({
+  limits: {} as Record<string, unknown>,
+  rawResponse: undefined as unknown,
+}))
 
 // Class tokens echo their own name; Icon records its glyph.
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
@@ -46,16 +49,18 @@ vi.mock('@molecule/app-solid', async (importOriginal) => ({
 vi.mock('../hooks.js', () => ({
   usePricingTiers: () => ({
     data: () =>
-      ({
-        data: [
-          {
-            key: 'pro',
-            name: 'Pro',
-            prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
-            limits: state.limits,
-          },
-        ],
-      }) as { data: Array<Record<string, unknown>> },
+      (state.rawResponse !== undefined
+        ? state.rawResponse
+        : {
+            data: [
+              {
+                key: 'pro',
+                name: 'Pro',
+                prices: [{ period: 'month', price: '$19/mo', stripePriceId: 'price_pro_m' }],
+                limits: state.limits,
+              },
+            ],
+          }) as { data: Array<Record<string, unknown>> },
     loading: () => false,
     error: () => null,
   }),
@@ -68,6 +73,7 @@ const { PricingPage } = await import('../PricingPage.jsx')
 const disposers: Array<() => void> = []
 
 afterEach(() => {
+  state.rawResponse = undefined
   for (const dispose of disposers.splice(0)) dispose()
   document.body.innerHTML = ''
   vi.restoreAllMocks()
@@ -110,5 +116,11 @@ describe('PricingPage default limits text', () => {
     // A number below the sentinel stays a number.
     expect(text).toContain('500')
     expect(text).not.toContain('Unlimited')
+  })
+
+  it('renders the error fallback when tiers payload is not an array', async () => {
+    state.rawResponse = '<!doctype html><html></html>'
+    await mountPage()
+    expect(document.body.textContent).toContain('«billing.pricing.error»')
   })
 })

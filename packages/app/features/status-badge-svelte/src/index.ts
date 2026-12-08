@@ -43,8 +43,8 @@
  *   same colors the `'ui'` variant uses.
  * - `<StatusPill>` has no background surface of its own — only the dot
  *   is colored; add a surface via `className` if you need a filled pill.
- *   Its `neutral` dot uses `bg-outline`, which also needs a theme
- *   `outline` color token to be visible.
+ *   Its `neutral` dot takes the theme's outline colour, so it is visible
+ *   where the theme defines that colour.
  * - Labels are `children` — pass already-translated strings
  *   (`t('...')`); the components render no text of their own.
  *

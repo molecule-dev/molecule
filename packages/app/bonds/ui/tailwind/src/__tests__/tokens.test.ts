@@ -1,5 +1,5 @@
 /**
- * The colour token table and its resolver: the table is `base.css`'s `@theme`
+ * The colour token table and its resolver: the table is `theme.css`'s `@theme`
  * (regenerated and compared), and the resolver computes what the browser
  * computes for it.
  *
@@ -18,7 +18,7 @@ import { colorTokens } from '../tokens.generated.js'
 import { formatColor, mixSrgb, parseColor, resolveColorTokens, themeVariables } from '../tokens.js'
 
 const SCRIPT = fileURLToPath(new URL('../../scripts/build-tokens.mjs', import.meta.url))
-const BASE_CSS = readFileSync(fileURLToPath(new URL('../../base.css', import.meta.url)), 'utf8')
+const THEME_CSS = readFileSync(fileURLToPath(new URL('../../theme.css', import.meta.url)), 'utf8')
 const scratch = mkdtempSync(join(tmpdir(), 'mol-tokens-'))
 
 afterAll(() => rmSync(scratch, { recursive: true, force: true }))
@@ -26,7 +26,7 @@ afterAll(() => rmSync(scratch, { recursive: true, force: true }))
 /**
  * Runs the generator's `--check` against a stylesheet.
  *
- * @param css - The stylesheet to check the committed table against (default: `base.css`).
+ * @param css - The stylesheet to check the committed table against (default: `theme.css`).
  * @returns Its exit status and stderr.
  */
 function check(css?: string): { status: number | null; stderr: string } {
@@ -41,42 +41,42 @@ function check(css?: string): { status: number | null; stderr: string } {
 }
 
 describe('colorTokens', () => {
-  it('is the table base.css generates (npm run gen:tokens)', () => {
+  it('is the table theme.css generates (npm run gen:tokens)', () => {
     const result = check()
     expect(result.stderr).toBe('')
     expect(result.status).toBe(0)
   })
 
-  it('is reported stale when base.css changes without regenerating it', () => {
-    const edited = BASE_CSS.replace(
+  it('is reported stale when theme.css changes without regenerating it', () => {
+    const edited = THEME_CSS.replace(
       '--color-primary: var(--mol-color-primary, #4070e0);',
       '--color-primary: var(--mol-color-primary, #4070e1);',
     )
-    expect(edited).not.toBe(BASE_CSS)
+    expect(edited).not.toBe(THEME_CSS)
     const result = check(edited)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('npm run gen:tokens')
   })
 
   it('also rejects a changed check mark until the device paths are regenerated', () => {
-    const edited = BASE_CSS.replace("d='M3 7h10v2H3z'", "d='M3 6h10v4H3z'")
-    expect(edited).not.toBe(BASE_CSS)
+    const edited = THEME_CSS.replace("d='M3 7h10v2H3z'", "d='M3 6h10v4H3z'")
+    expect(edited).not.toBe(THEME_CSS)
     const result = check(edited)
     expect(result.status).toBe(1)
     expect(result.stderr).toContain('npm run gen:tokens')
   })
 
   it('refuses a value form it cannot resolve, instead of dropping the token', () => {
-    const edited = BASE_CSS.replace('@theme {', '@theme {\n  --color-odd: oklch(70% 0.1 200);')
+    const edited = THEME_CSS.replace('@theme {', '@theme {\n  --color-odd: oklch(70% 0.1 200);')
     const result = check(edited)
     expect(result.status).not.toBe(0)
     expect(result.stderr).toContain('--color-odd')
   })
 
   it('covers every colour token of the @theme block', () => {
-    const theme = BASE_CSS.slice(
-      BASE_CSS.indexOf('@theme {'),
-      BASE_CSS.indexOf('\n}', BASE_CSS.indexOf('@theme {')),
+    const theme = THEME_CSS.slice(
+      THEME_CSS.indexOf('@theme {'),
+      THEME_CSS.indexOf('\n}', THEME_CSS.indexOf('@theme {')),
     )
     const declared = [...theme.matchAll(/--color-([\w-]+):/g)].map((m) => m[1])
     expect(colorTokens.map((t) => t.name)).toEqual(declared)
@@ -103,7 +103,7 @@ describe('parseColor', () => {
 })
 
 describe('resolveColorTokens', () => {
-  it('starts every core token on base.css default', () => {
+  it('starts every core token on theme.css default', () => {
     const tokens = resolveColorTokens()
     expect(tokens.size).toBe(colorTokens.length)
     expect(tokens.get('primary')).toEqual([64, 112, 224, 1])

@@ -106,6 +106,8 @@ export function Text(props: TextProps<ElementNode> & ElementRefProps): ReactElem
       ellipsizeMode={split.lines === null ? undefined : 'tail'}
       onPress={activateLabel}
       style={[
+        split.viewStyle as NativeTextStyle | undefined,
+        split.textStyle as NativeTextStyle | undefined,
         inheritedFontStyle ? { ...tagStyle, fontStyle } : tagStyle,
         own,
         useLineStart(blockInInline(textFlow(props), props.children, true)),

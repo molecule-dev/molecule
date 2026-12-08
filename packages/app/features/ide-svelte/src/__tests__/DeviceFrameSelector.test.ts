@@ -177,7 +177,7 @@ describe('DeviceFrameSelector (P3-22 — themed device-frame dropdown)', () => {
     const trigger = getTrigger(container)
     expect(trigger.className).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
     expect(trigger.className, 'shares the BarButton touch-target token').toContain(
-      'pointer-coarse:min-h-[44px]',
+      classMap.touchTarget,
     )
   })
 
@@ -190,7 +190,7 @@ describe('DeviceFrameSelector (P3-22 — themed device-frame dropdown)', () => {
     const menu = getMenu(container) as HTMLElement
     expect(menu, 'clicking the trigger opens the menu').not.toBeNull()
     // Themed surface — bordered, elevated, theme-token background, no hex.
-    expect(menu.className).toContain('bg-surface')
+    expect(menu.className).toContain(classMap.surface)
     expect(menu.className).toMatch(/\bborder\b/)
     expect(menu.className).not.toMatch(/#[0-9a-fA-F]{3,8}\b/)
 

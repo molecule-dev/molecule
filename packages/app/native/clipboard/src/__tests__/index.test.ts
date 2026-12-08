@@ -235,8 +235,10 @@ describe('@molecule/app-clipboard', () => {
       })
 
       it('should handle complex HTML', async () => {
+        // `copied-document` is an invented token: the markup is clipboard
+        // payload, and no styling library's class belongs in it.
         const complexHtml = `
-          <div class="container">
+          <div class="copied-document">
             <h1>Title</h1>
             <p>Paragraph with <a href="https://example.com">link</a></p>
             <ul><li>Item 1</li><li>Item 2</li></ul>

@@ -26,8 +26,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { provideDomPlacement } from '@molecule/app-angular'
 
 // A ClassMap proxy: `cn(...)` joins tokens (calling function-valued args
-// first) and `badge({ variant })` maps to a real `bg-<color>` utility — the
-// same mock the React suite installs.
+// first) and every member gets a `cm-` token, with `badge({ variant })`
+// naming its argument (`cm-badge-success`) — the same mock the React suite
+// installs. Every token handed out is recorded: a class in the markup that is
+// not one of them was written by the component itself, which `ownClasses`
+// finds.
+const given = vi.hoisted(() => new Set<string>())
 vi.mock('@molecule/app-ui', async (importOriginal) => ({
   ...(await importOriginal<Record<string, unknown>>()),
   getClassMap: () => {
@@ -42,9 +46,14 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
               .join(' ')
         }
         if (prop === 'badge') {
-          return (opts?: { variant?: string }) => `badge bg-${opts?.variant ?? 'default'}`
+          return (opts?: { variant?: string }) => {
+            const token = `cm-badge-${opts?.variant ?? 'default'}`
+            given.add(token)
+            return token
+          }
         }
-        const token = String(prop)
+        const token = `cm-${String(prop)}`
+        given.add(token)
         return (..._args: unknown[]) => token
       },
     }
@@ -54,6 +63,22 @@ vi.mock('@molecule/app-ui', async (importOriginal) => ({
 
 const { StatusBadge } = await import('../status-badge.component.js')
 const { StatusPill } = await import('../status-pill.component.js')
+
+/** Every class token the markup carries, in document order. */
+function classTokens(markup: string): string[] {
+  return Array.from(markup.matchAll(/\sclass="([^"]*)"/g)).flatMap(([, value]) =>
+    value.split(/\s+/),
+  )
+}
+
+/**
+ * The distinct class tokens the markup carries that the ClassMap never gave, in order: with the
+ * echoing ClassMap every `cm.*` call comes back as a member's name, so each of these the component
+ * wrote itself.
+ */
+function ownClasses(markup: string): string[] {
+  return Array.from(new Set(classTokens(markup).filter((token) => token && !given.has(token))))
+}
 
 /** A mounted spec host: its DOM, a props setter, and a teardown. */
 interface Mounted {
@@ -171,35 +196,41 @@ describe('StatusBadge', () => {
   it('renders the ui-appearance Badge by default with the kind-mapped color', async () => {
     const m = await renderBadge({ kind: 'success' })
     const root = rootEl(m.host, 'mol-status-badge')
-    expect(root.getAttribute('class')).toContain('bg-success')
+    expect(root.getAttribute('class')).toContain('cm-badge-success')
     expect(root.textContent).toContain('Open')
   })
 
   it('maps the neutral kind to the secondary Badge color', async () => {
     const m = await renderBadge({ kind: 'neutral' }, 'Archived')
-    expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).toContain('bg-secondary')
+    expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).toContain('cm-badge-secondary')
   })
 
   it('renders a plain <span> pill (no Badge) for the uppercase-pill appearance', async () => {
     const m = await renderBadge({ kind: 'error', appearance: 'uppercase-pill' }, 'Failed')
     const root = rootEl(m.host, 'mol-status-badge')
     expect(root.tagName).toBe('SPAN')
-    expect(root.getAttribute('class')).toContain('uppercase')
+    expect(root.getAttribute('class')).toContain('cm-uppercase')
     expect(root.textContent).toContain('Failed')
   })
 
+  // Regression: the pill used to color through dead container-only tokens
+  // that exist in no theme, so it rendered colorless. Every kind must now
+  // color through `cm.badge({ variant })`, and nothing outside the ClassMap
+  // may appear at all (the `ownClasses` sweep covers the dead tokens).
   it.each([
-    ['success', 'bg-success'],
-    ['warning', 'bg-warning'],
-    ['error', 'bg-error'],
-    ['info', 'bg-info'],
-    ['neutral', 'bg-secondary'],
-  ] as const)('colors the %s uppercase-pill with a real theme token', async (kind, colorToken) => {
-    const m = await renderBadge({ kind, appearance: 'uppercase-pill' }, 'X')
-    const classes = rootEl(m.host, 'mol-status-badge').getAttribute('class') ?? ''
-    expect(classes).toContain(colorToken)
-    expect(classes).not.toContain('-container')
-  })
+    ['success', 'cm-badge-success'],
+    ['warning', 'cm-badge-warning'],
+    ['error', 'cm-badge-error'],
+    ['info', 'cm-badge-info'],
+    ['neutral', 'cm-badge-secondary'],
+  ] as const)(
+    'colors the %s uppercase-pill through cm.badge({ variant })',
+    async (kind, colorToken) => {
+      const m = await renderBadge({ kind, appearance: 'uppercase-pill' }, 'X')
+      expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).toContain(colorToken)
+      expect(ownClasses(m.host.innerHTML)).toEqual([])
+    },
+  )
 
   it('renders the leading icon', async () => {
     const m = await renderBadge({}, '<i slot="icon" data-icon></i>X')
@@ -235,9 +266,9 @@ describe('StatusBadge', () => {
 
   it('re-renders when the appearance changes', async () => {
     const m = await renderBadge({ kind: 'info' })
-    expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).not.toContain('uppercase')
+    expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).not.toContain('cm-uppercase')
     await m.setProps({ appearance: 'uppercase-pill' })
-    expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).toContain('uppercase')
+    expect(rootEl(m.host, 'mol-status-badge').getAttribute('class')).toContain('cm-uppercase')
   })
 })
 

@@ -163,6 +163,7 @@ function BoxView(
         : undefined,
     className: split.view || undefined,
     style: [
+      split.viewStyle as ViewProps['style'],
       resolvedStyle,
       useLineStart(boxFlow(props)),
       useGridCell(),
