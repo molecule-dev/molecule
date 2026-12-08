@@ -4021,12 +4021,17 @@
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_fly_rollout.py",
           "case": "Fly CLI protocol fixture for machine versions, image digest and readiness grace verification, stopped-machine recovery, ordered in-place rollback, and grow-then-shrink retirement",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_fly_rollout.py",
+          "case": "Both runtimes invoke the same test flyctl executable and agree on versioned target selection, redacted nonzero exits, app and duplicate validation, parked Machine recovery, callback arguments, readiness, bounded retirement, and force destruction arguments.",
+          "mode": "stub-server"
         }
       ],
       "implementation": [

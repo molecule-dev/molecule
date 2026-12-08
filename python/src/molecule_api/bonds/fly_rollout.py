@@ -108,7 +108,7 @@ def parse_fly_machine_list(raw: str) -> list[FlyMachine]:
     try:
         machines = json.loads(raw)
     except ValueError:
-        raise ValueError("Could not parse the flyctl Machine list") from None
+        raise ValueError("could not parse the flyctl Machine list") from None
     if not isinstance(machines, list):
         raise TypeError("flyctl Machine list did not return an array")
     result: list[FlyMachine] = []
@@ -171,9 +171,8 @@ class FlyMachines:
     async def _invoke(self, args: tuple[str, ...]) -> str:
         result = await self.run(args)
         if result.status != 0:
-            raise RuntimeError(
-                f"flyctl {args[0]} {args[1]} failed (exit {result.status})"
-            )
+            status = result.status if result.status is not None else "unknown"
+            raise RuntimeError(f"flyctl {args[0]} {args[1]} failed (exit {status})")
         return result.stdout
 
     async def list(self) -> list[FlyMachine]:
