@@ -103,6 +103,9 @@ func (p *Pipeline) IndexDocument(ctx context.Context, input IndexInput) ([]strin
 	}
 	ids := make([]string, 0, len(chunks))
 	documents := make([]semanticsearch.Document, 0, len(chunks))
+	if len(chunks) == 1 && trimText(chunks[0]) == "" {
+		return ids, nil
+	}
 	for index, chunk := range chunks {
 		id := input.DocumentID + "::" + strconv.Itoa(index)
 		metadata := make(map[string]any, len(input.Metadata)+2)
@@ -120,9 +123,9 @@ func (p *Pipeline) IndexDocument(ctx context.Context, input IndexInput) ([]strin
 
 func (p *Pipeline) DeleteDocument(ctx context.Context, collection, documentID string, maxChunks int) error {
 	if maxChunks == 0 {
-		maxChunks = 1000
+		maxChunks = maxDocumentChunks
 	}
-	if maxChunks < 1 || maxChunks > 1000 || strings.TrimSpace(documentID) == "" {
+	if maxChunks < 1 || maxChunks > maxDocumentChunks || strings.TrimSpace(documentID) == "" {
 		return semanticsearch.ErrInput
 	}
 	ids := make([]string, maxChunks)
@@ -152,10 +155,13 @@ func (p *Pipeline) Retrieve(ctx context.Context, input RetrievalInput) ([]Retrie
 }
 
 func (p *Pipeline) AnswerQuestion(ctx context.Context, input AnswerInput) (Answer, error) {
+	const contextSlot, questionSlot = "{{CONTEXT}}", "{{QUESTION}}"
 	if input.PromptTemplate == "" {
 		input.PromptTemplate = defaultPrompt
 	}
-	if len(input.PromptTemplate) > 64<<10 || !strings.Contains(input.PromptTemplate, "{{CONTEXT}}") || !strings.Contains(input.PromptTemplate, "{{QUESTION}}") {
+	contextOffset := strings.Index(input.PromptTemplate, contextSlot)
+	questionOffset := strings.Index(input.PromptTemplate, questionSlot)
+	if len(input.PromptTemplate) > 64<<10 || contextOffset < 0 || questionOffset < 0 {
 		return Answer{}, ErrPrompt
 	}
 	if len(input.Question) > 64<<10 {
@@ -183,15 +189,20 @@ func (p *Pipeline) AnswerQuestion(ctx context.Context, input AnswerInput) (Answe
 		}
 	}
 	contextText := excerpts.String()
-	promptSize := int64(len(input.PromptTemplate)) +
-		int64(strings.Count(input.PromptTemplate, "{{CONTEXT}}"))*int64(len(contextText)-len("{{CONTEXT}}")) +
-		int64(strings.Count(input.PromptTemplate, "{{QUESTION}}"))*int64(len(input.Question)-len("{{QUESTION}}"))
+	promptSize := len(input.PromptTemplate) - len(contextSlot) - len(questionSlot) + len(contextText) + len(input.Question)
 	if promptSize > maxGroundingBytes {
 		return Answer{}, ErrPrompt
 	}
-	// Rewrite only placeholders from the template, never tokens embedded in
-	// retrieved data or in the user's question.
-	prompt := strings.NewReplacer("{{CONTEXT}}", contextText, "{{QUESTION}}", input.Question).Replace(input.PromptTemplate)
+	// Replace each slot once and preserve literal slot names in the input data.
+	template := input.PromptTemplate
+	var prompt string
+	if contextOffset < questionOffset {
+		prompt = template[:contextOffset] + contextText + template[contextOffset+len(contextSlot):questionOffset] +
+			input.Question + template[questionOffset+len(questionSlot):]
+	} else {
+		prompt = template[:questionOffset] + input.Question + template[questionOffset+len(questionSlot):contextOffset] +
+			contextText + template[contextOffset+len(contextSlot):]
+	}
 	if input.Temperature == nil {
 		value := 0.2
 		input.Temperature = &value
