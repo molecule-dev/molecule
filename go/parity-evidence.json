@@ -9466,12 +9466,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
-        "case": "TestProcessLifecycleHTTPDrainLive"
+        "case": "TestProcessLifecycleHTTPDrainLive",
+        "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
-        "case": "TestProcessLifecycleSignalLive"
+        "case": "TestProcessLifecycleSignalLive",
+        "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
       }
     ]
   },
@@ -9496,12 +9498,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
-        "case": "TestProcessLifecycleHTTPDrainLive"
+        "case": "TestProcessLifecycleHTTPDrainLive",
+        "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
-        "case": "TestProcessLifecycleSignalLive"
+        "case": "TestProcessLifecycleSignalLive",
+        "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
       }
     ]
   }
