@@ -115,9 +115,10 @@ class PushCapture:
         return self._forward.generate_vapid_keys()
 
     def get_public_key(self) -> str | None:
-        return (
+        public_key = (
             self._forward.get_public_key() if self._forward is not None else None
-        ) or os.getenv("VAPID_PUBLIC_KEY")
+        )
+        return os.getenv("VAPID_PUBLIC_KEY") if public_key is None else public_key
 
     async def fetch_public_key(self) -> str | None:
         if callable(fetch := getattr(self._forward, "fetch_public_key", None)):

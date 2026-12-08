@@ -8446,11 +8446,11 @@
         "@molecule/api-activity",
         "@molecule/api-push-notifications"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_push_capture.py",
-          "case": "intercept and tee outcomes, isolated batch failures, inactive subscription status, app-scoped activity sink, and excluded subscription capabilities and provider diagnostics",
+          "case": "Original TypeScript intercept receipt, tee outcomes, batch failure ordering, and configured, empty, hosted and generated public keys, with app-scoped recording, sink failure isolation, and redacted subscription capabilities",
           "mode": "contract"
         }
       ],

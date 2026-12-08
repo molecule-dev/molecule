@@ -1,8 +1,11 @@
 """Verify push capture and application-level outbound provider selection."""
 
+import asyncio
 import json
+import shutil
 from datetime import UTC, datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from uuid import uuid4
 
@@ -91,7 +94,8 @@ async def test_push_capture_preserves_delivery_outcomes_and_omits_subscription_c
         "options": {"data": {"clientSecret": credential, "tag": "updates"}},
     }
     options = {"ttl": 0, "topic": "updates"}
-    assert (await push.send(first, payload, options))["statusCode"] == 201
+    intercepted = await push.send(first, payload, options)
+    assert intercepted["statusCode"] == 201
     assert not forward.sent
     push.set_provider(PushCapture(forward, activity=activity))
     config = VapidConfig(
@@ -114,6 +118,87 @@ async def test_push_capture_preserves_delivery_outcomes_and_omits_subscription_c
         raise AssertionError(
             "A subscription capability appeared in recorded push activity"
         )
+
+    wrapped = push.get_provider()
+    assert wrapped is not None
+    monkeypatch.setattr(forward, "get_public_key", lambda: "")
+    assert wrapped.get_public_key() == ""
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/push-notifications/capture/src/provider.ts"
+    )
+    node = shutil.which("node")
+    if node is not None and source.is_file():
+        script = """
+          import { registerHooks } from 'node:module';
+          globalThis.outcomes = [];
+          const activity = `
+            export const record = async ({status}) => {
+              globalThis.outcomes.push(status);
+              throw new Error('fixture activity unavailable');
+            };
+          `;
+          registerHooks({
+            resolve(name, context, next) {
+              if (name === '@molecule/api-activity') {
+                return {url: 'data:text/javascript,' + encodeURIComponent(activity),
+                        shortCircuit: true};
+              }
+              return next(name, context);
+            },
+          });
+          const {createPushCaptureProvider, provider} = await import(process.argv[1]);
+          const payload = {title: 'News'};
+          const subscription = {endpoint: 'https://push.example.test/fixture', keys: {}};
+          const expired = {...subscription, endpoint: 'https://push.example.test/expired'};
+          const capture = await provider.send(subscription, payload);
+          const wrapped = createPushCaptureProvider({
+            configure() {},
+            async send(target) {
+              if (target.endpoint.endsWith('/expired')) {
+                throw Object.assign(new Error('Subscription expired'), {statusCode: 410});
+              }
+              return {statusCode: 202, headers: {}, body: 'fixture response'};
+            },
+            getPublicKey: () => '',
+            fetchPublicKey: async () => 'sample-public',
+            generateVapidKeys: () => ({publicKey: 'sample-public'}),
+          });
+          const attempts = await wrapped.sendMany([expired, subscription], payload);
+          process.stdout.write(JSON.stringify({
+            capture,
+            outcomes: globalThis.outcomes,
+            codes: attempts.map(attempt => attempt.error?.statusCode ?? attempt.result.statusCode),
+            emptyKey: wrapped.getPublicKey(),
+            configuredKey: provider.getPublicKey(),
+            hostedKey: await wrapped.fetchPublicKey(),
+            generatedKey: wrapped.generateVapidKeys().publicKey,
+          }));
+        """
+        process = await asyncio.create_subprocess_exec(
+            node,
+            "--input-type=module",
+            "-e",
+            script,
+            source.as_uri(),
+            env={"VAPID_PUBLIC_KEY": "configured-public"},
+            stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.PIPE,
+        )
+        data, _ = await asyncio.wait_for(process.communicate(), 10)
+        assert process.returncode == 0
+        assert json.loads(data) == {
+            "capture": intercepted,
+            "outcomes": [event["status"] for event in records],
+            "codes": [
+                result[0]["error"].status_code,
+                result[1]["result"]["statusCode"],
+            ],
+            "emptyKey": wrapped.get_public_key(),
+            "configuredKey": "configured-public",
+            "hostedKey": await wrapped.fetch_public_key(),
+            "generatedKey": wrapped.generate_vapid_keys().public_key,
+        }
 
 
 @pytest.fixture

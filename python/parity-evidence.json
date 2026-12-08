@@ -5615,9 +5615,9 @@
     "checks": [{"path": "python/tests/test_push_capture.py", "case": "app-scoped push provider, single and batch result shapes, structured delivery options, VAPID configuration and remote public key delegation", "mode": "contract"}]
   },
   "@molecule/api-push-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/push_capture.py"],
-    "checks": [{"path": "python/tests/test_push_capture.py", "case": "intercept and tee outcomes, isolated batch failures, inactive subscription status, app-scoped activity sink, and excluded subscription capabilities and provider diagnostics", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_push_capture.py", "case": "Original TypeScript intercept receipt, tee outcomes, batch failure ordering, and configured, empty, hosted and generated public keys, with app-scoped recording, sink failure isolation, and redacted subscription capabilities", "mode": "contract"}]
   },
   "@molecule/api-push-notifications-molecule": {
     "status": "partial",
