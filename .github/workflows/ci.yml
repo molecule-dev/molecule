@@ -596,6 +596,22 @@ jobs:
         env:
           MOLECULE_TEST_MYSQL_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
         run: cargo +stable test -p molecule-api-sqlx --features mysql --locked --test database_contract mysql -- --ignored
+      - name: Run live MySQL external archive contract
+        working-directory: rust
+        env:
+          MYSQL_CONTAINER_ID: ${{ job.services.mysql.id }}
+          MOLECULE_TEST_MYSQL_ADMIN_URL: mysql://root@127.0.0.1:${{ job.services.mysql.ports[3306] }}/rust-conformance?ssl-mode=DISABLED
+          MOLECULE_TEST_MYSQL_ARCHIVE_URL: mysql://root@127.0.0.1:3306/rust-conformance?ssl-mode=DISABLED
+        run: |
+          tools="$(mktemp -d)"
+          for tool in mysql mysqldump; do
+            printf '#!/bin/sh\nexec docker exec -i -e MYSQL_PWD %s %s "$@"\n' \
+              "$MYSQL_CONTAINER_ID" "$tool" > "$tools/$tool"
+            chmod 700 "$tools/$tool"
+          done
+          export MOLECULE_TEST_MYSQL_TOOL="$tools/mysql"
+          export MOLECULE_TEST_MYSQLDUMP="$tools/mysqldump"
+          cargo +stable test -p molecule-api-project-archive-external-state-mysql --locked --test mysql_archive_contract mysql_archive_live_preserves_binary_rows_keys_and_stored_programs -- --exact --ignored
       - name: Validate standalone and React staging plans with Docker Compose
         working-directory: rust
         run: cargo +stable test -p molecule-api-staging-docker-compose --locked --test staging_compose_contract staging_compose_live -- --ignored

@@ -5496,11 +5496,27 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-project-archive-external-state-mysql"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "molecule-api",
+ "molecule-api-project-archive-process",
+ "percent-encoding",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-project-archive-external-state-postgresql"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "molecule-api",
+ "molecule-api-project-archive-process",
  "percent-encoding",
  "sqlx",
  "tempfile",
@@ -5542,6 +5558,14 @@ dependencies = [
  "unicode-normalization",
  "url",
  "uuid",
+]
+
+[[package]]
+name = "molecule-api-project-archive-process"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+ "tokio",
 ]
 
 [[package]]

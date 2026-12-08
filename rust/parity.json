@@ -9381,7 +9381,29 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "mysql_archive_refuses_unowned_and_invalid_restore_records",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs"
+        },
+        {
+          "case": "mysql_archive_live_preserves_binary_rows_keys_and_stored_programs",
+          "mode": "local-live",
+          "path": "rust/crates/project-archive-mysql/tests/mysql_archive_contract.rs"
+        },
+        {
+          "case": "archive_process_rejects_signalled_and_oversized_dumps",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-process/tests/process_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/project-archive-mysql/src/lib.rs",
+        "rust/crates/project-archive-mysql/src/connection.rs",
+        "rust/crates/project-archive-process/src/lib.rs"
+      ]
     },
     "@molecule/api-project-archive-external-state-pglite": {
       "group": "bonds",

@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 async-trait.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-project-archive-process = { path = "../project-archive-process", version = "=0.1.0" }
 percent-encoding.workspace = true
 tokio = { workspace = true, features = ["fs", "process"] }
 url.workspace = true

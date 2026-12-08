@@ -1,6 +1,7 @@
-use std::{path::Path, process::Stdio};
+use std::path::Path;
 
 use molecule_api::project_archive::Error;
+use molecule_api_project_archive_process::command;
 use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, percent_decode_str, utf8_percent_encode};
 use tokio::process::Command;
 use url::{Host, Url};
@@ -73,7 +74,7 @@ impl Connection {
     }
 
     pub fn command(&self, program: &Path) -> Command {
-        let mut command = tool(program);
+        let mut command = command(program);
         command.env("PGDATABASE", &self.database);
         let fields = [
             ("PGHOST", self.host.as_deref()),
@@ -97,20 +98,6 @@ impl Connection {
         let escaped = self.database.replace('\\', "\\\\").replace('\'', "\\'");
         format!("dbname='{escaped}'")
     }
-}
-
-pub(super) fn tool(program: &Path) -> Command {
-    let mut command = Command::new(program);
-    command
-        .env_clear()
-        .kill_on_drop(true)
-        .stdin(Stdio::null())
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-    if let Some(path) = std::env::var_os("PATH") {
-        command.env("PATH", path);
-    }
-    command
 }
 
 pub(super) fn part_path(database: &str) -> String {

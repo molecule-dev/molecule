@@ -17,7 +17,8 @@ use molecule_api::project_archive::{
     CaptureInput, Error, ExternalCapture, ExternalRecord, ExternalRestore, ExternalStateProvider,
     Metadata, Part,
 };
-use tokio::{io::AsyncReadExt, process::Command, time::timeout};
+use molecule_api_project_archive_process::{capture, command, finish};
+use tokio::io::AsyncReadExt;
 
 pub const KIND: &str = "postgresql";
 const DEADLINE: Duration = Duration::from_secs(30 * 60);
@@ -69,46 +70,21 @@ impl PostgresState {
     }
 
     async fn dump(&self, connection: &Connection) -> Result<Vec<u8>, Error> {
-        let maximum = self.max_dump_bytes.get();
-        timeout(DEADLINE, async {
-            let mut child = connection
-                .command(&self.dump)
-                .args([
-                    "--format=custom",
-                    "--no-owner",
-                    "--no-privileges",
-                    "--no-password",
-                    "--dbname",
-                ])
-                .arg(connection.database_dsn())
-                .stdout(Stdio::piped())
-                .spawn()
-                .map_err(|_| Error::Unavailable)?;
-            let mut stdout = child.stdout.take().ok_or(Error::Unavailable)?;
-            let mut bytes = Vec::new();
-            (&mut stdout)
-                .take((maximum as u64).saturating_add(1))
-                .read_to_end(&mut bytes)
-                .await
-                .map_err(|_| Error::Unavailable)?;
-            if bytes.len() > maximum {
-                return Err(Error::SizeLimit);
-            }
-            if !child
-                .wait()
-                .await
-                .map_err(|_| Error::Unavailable)?
-                .success()
-            {
-                return Err(Error::Unavailable);
-            }
-            if !bytes.starts_with(MAGIC) || bytes.len() <= MAGIC.len() {
-                return Err(Error::InvalidArtifact);
-            }
-            Ok(bytes)
-        })
-        .await
-        .map_err(|_| Error::Unavailable)?
+        let mut command = connection.command(&self.dump);
+        command
+            .args([
+                "--format=custom",
+                "--no-owner",
+                "--no-privileges",
+                "--no-password",
+                "--dbname",
+            ])
+            .arg(connection.database_dsn());
+        let bytes = capture(command, self.max_dump_bytes.get(), DEADLINE).await?;
+        if !bytes.starts_with(MAGIC) || bytes.len() <= MAGIC.len() {
+            return Err(Error::InvalidArtifact);
+        }
+        Ok(bytes)
     }
 
     async fn restore_one(&self, connection: &Connection, file: std::fs::File) -> Result<(), Error> {
@@ -126,7 +102,7 @@ impl PostgresState {
             ])
             .arg(connection.database_dsn())
             .stdin(Stdio::from(file));
-        run(&mut command).await
+        finish(&mut command, DEADLINE).await
     }
 
     async fn validate_archive(&self, file: tokio::fs::File) -> Result<std::fs::File, Error> {
@@ -154,9 +130,9 @@ impl PostgresState {
             .map_err(|_| Error::Unavailable)?
             .into_std()
             .await;
-        let mut command = connection::tool(&self.restore);
+        let mut command = command(&self.restore);
         command.arg("--list").stdin(Stdio::from(clone));
-        run(&mut command)
+        finish(&mut command, DEADLINE)
             .await
             .map_err(|_| Error::InvalidArtifact)?;
         file.rewind().await.map_err(|_| Error::Unavailable)?;
@@ -229,18 +205,5 @@ impl ExternalStateProvider for PostgresState {
             self.restore_one(target, file).await?;
         }
         Ok(())
-    }
-}
-
-async fn run(command: &mut Command) -> Result<(), Error> {
-    if timeout(DEADLINE, command.status())
-        .await
-        .map_err(|_| Error::Unavailable)?
-        .map_err(|_| Error::Unavailable)?
-        .success()
-    {
-        Ok(())
-    } else {
-        Err(Error::Unavailable)
     }
 }
