@@ -5280,6 +5280,51 @@
       }
     ]
   },
+  "@molecule/api-project-archive": {
+    "status": "verified",
+    "implementation": [
+      "go/core/projectarchive/archive.go",
+      "go/core/projectarchive/external.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/projectarchive/archive_test.go",
+        "case": "TestRequiredArchiveAndOptionalNamedState"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/projectarchive/archive_test.go",
+        "case": "TestArchiveVerificationAndExternalScalarWire"
+      }
+    ]
+  },
+  "@molecule/api-project-archive-object-storage": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/projectarchive/objectstorage/provider.go",
+      "go/bonds/projectarchive/objectstorage/artifact.go",
+      "go/bonds/projectarchive/objectstorage/tar.go",
+      "go/bonds/projectarchive/objectstorage/digest.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+        "case": "TestArchiveLifecycleAndDeterministicDigest"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+        "case": "TestArchiveFailsClosedOnInvalidOrUnverifiedArtifacts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+        "case": "TestArchiveManifestFieldSetAndTarBounds"
+      }
+    ]
+  },
   "@molecule/api-queue": {
     "status": "partial",
     "implementation": [

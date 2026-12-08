@@ -9411,9 +9411,23 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/projectarchive/archive_test.go",
+          "case": "TestRequiredArchiveAndOptionalNamedState"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/projectarchive/archive_test.go",
+          "case": "TestArchiveVerificationAndExternalScalarWire"
+        }
+      ],
+      "implementation": [
+        "go/core/projectarchive/archive.go",
+        "go/core/projectarchive/external.go"
+      ]
     },
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
@@ -9502,9 +9516,30 @@
         "@molecule/api-project-archive",
         "@molecule/api-uploads"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+          "case": "TestArchiveLifecycleAndDeterministicDigest"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+          "case": "TestArchiveFailsClosedOnInvalidOrUnverifiedArtifacts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+          "case": "TestArchiveManifestFieldSetAndTarBounds"
+        }
+      ],
+      "implementation": [
+        "go/bonds/projectarchive/objectstorage/provider.go",
+        "go/bonds/projectarchive/objectstorage/artifact.go",
+        "go/bonds/projectarchive/objectstorage/tar.go",
+        "go/bonds/projectarchive/objectstorage/digest.go"
+      ]
     },
     "@molecule/api-proxy-agent": {
       "group": "utilities",
