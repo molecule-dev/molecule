@@ -7541,7 +7541,7 @@
       "evidence": [
         {
           "path": "python/tests/test_ocr_bonds.py",
-          "case": "native Tesseract recognition of a real PNG, page confidence, language validation, and process disposal and reuse",
+          "case": "native Tesseract recognition of a real PNG, page confidence, safe language names and process disposal, plus gzip and raw traineddata from a local mirror, cache reuse after a failed download and concurrent recognition, and offline file URLs",
           "mode": "local-live"
         }
       ],

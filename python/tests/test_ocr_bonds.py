@@ -1,5 +1,7 @@
 """Native OCR, hosted OCR wire formats, and a stubbed TeleOCR model server."""
 
+import asyncio
+import gzip
 import io
 import json
 import os
@@ -11,7 +13,6 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.local_ai import LocalAI
 from molecule_api.bonds.molecule_service import MoleculeServiceError
@@ -112,6 +113,85 @@ async def test_native_tesseract_extracts_real_image_and_supports_disposal(png):
         await ocr.recognize(png, {"language": "../eng"})
     await engine.dispose()
     assert (await engine.recognize(png))["text"] == result["text"]
+
+
+@pytest.fixture
+def english_traineddata():
+    executable = shutil.which("tesseract")
+    if executable is None:
+        pytest.skip("The native Tesseract engine is unavailable")
+    listed = subprocess.run(
+        [executable, "--list-langs"],
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    if listed.returncode or '"' not in listed.stdout:
+        pytest.skip("Tesseract did not report its installed traineddata directory")
+    path = Path(listed.stdout.split('"')[1]) / "eng.traineddata"
+    if not path.is_file():
+        pytest.skip("The native Tesseract English model is unavailable")
+    return executable, path.read_bytes()
+
+
+@pytest.mark.parametrize("compressed", [True, False])
+async def test_tesseract_downloads_and_reuses_installed_models(
+    png, english_traineddata, compressed, tmp_path, monkeypatch
+):
+    executable, traineddata = english_traineddata
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+    requested = []
+    payload = gzip.compress(traineddata) if compressed else traineddata
+
+    class ModelSource(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_GET(self):
+            requested.append(self.path)
+            if len(requested) == 1:
+                self.send_error(503)
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), ModelSource) as server:
+        worker = threading.Thread(
+            target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True
+        )
+        worker.start()
+        provider = TesseractOCR(
+            executable=executable,
+            lang_path=f"http://127.0.0.1:{server.server_port}/models",
+            cache_path=str(tmp_path),
+            gzip=compressed,
+        )
+        try:
+            with pytest.raises(RuntimeError, match="could not load its traineddata"):
+                await provider.recognize(png)
+            assert not list(tmp_path.iterdir())
+            results = await asyncio.gather(
+                provider.recognize(png), provider.recognize(png)
+            )
+            assert all(
+                result["text"].strip() == "MOLECULE OCR 42" for result in results
+            )
+        finally:
+            await provider.close()
+            server.shutdown()
+            worker.join()
+    expected = "/models/eng.traineddata.gz" if compressed else "/models/eng.traineddata"
+    assert requested == [expected, expected]
+    assert (tmp_path / "eng.traineddata").read_bytes() == traineddata
+
+    offline = TesseractOCR(executable=executable, lang_path=tmp_path.as_uri())
+    try:
+        assert await offline.recognize(png) == results[0]
+    finally:
+        await offline.close()
 
 
 @pytest.fixture
