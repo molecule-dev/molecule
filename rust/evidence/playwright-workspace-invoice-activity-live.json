@@ -33,8 +33,8 @@
     }
   ],
   "runtimeCommit": "87031bb8831ecc9f44e86e350f71c2564cc0c927",
-  "cliCommit": "13cf28dfc3bce92909ac3b14b996cc2159dffdb4",
-  "run": "https://github.com/molecule-dev/mlcl/actions/runs/47988969664/job/147216264121",
-  "artifact": "https://github.com/molecule-dev/mlcl/actions/runs/47988969664/artifacts/16136142969",
-  "archiveSha256": "5a32e27caa5034eb159f53c727ce9af934b8cc226df5c11129623ab336de0984"
+  "cliCommit": "e533ad0929a842669fd85b8fd6e40e2d4abbd2fd",
+  "run": "https://github.com/molecule-dev/mlcl/actions/runs/47992083316/job/147226622693",
+  "artifact": "https://github.com/molecule-dev/mlcl/actions/runs/47992083316/artifacts/16136964192",
+  "archiveSha256": "28b555bdab0b47b842c3805b94cca794e26ef44516ebacc3693c70a2c55a4a82"
 }

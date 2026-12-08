@@ -8889,9 +8889,9 @@
         {
           "case": "Generated standalone and React APIs on SQLite and PostgreSQL verify authenticated global feed, session-owned actor identity and per-account seen markers with the published client",
           "mode": "client-e2e",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47988969664/job/147216264121",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47992083316/job/147226622693",
           "runtimeCommit": "87031bb8831ecc9f44e86e350f71c2564cc0c927",
-          "url": "https://github.com/molecule-dev/mlcl/blob/13cf28dfc3bce92909ac3b14b996cc2159dffdb4/scripts/verify-rust-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e533ad0929a842669fd85b8fd6e40e2d4abbd2fd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-workspace-invoice-activity-live.json"
         }
       ],
@@ -9526,9 +9526,9 @@
         {
           "case": "Generated standalone and React APIs on SQLite and PostgreSQL verify account-owned invoice filtering, partial and full payment recording and deletion with the published client",
           "mode": "client-e2e",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47988969664/job/147216264121",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47992083316/job/147226622693",
           "runtimeCommit": "87031bb8831ecc9f44e86e350f71c2564cc0c927",
-          "url": "https://github.com/molecule-dev/mlcl/blob/13cf28dfc3bce92909ac3b14b996cc2159dffdb4/scripts/verify-rust-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e533ad0929a842669fd85b8fd6e40e2d4abbd2fd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-workspace-invoice-activity-live.json"
         }
       ],
@@ -10482,9 +10482,9 @@
         {
           "case": "Generated standalone and React APIs on SQLite and PostgreSQL verify workspace ownership, teammate invitation, admission, membership and secret redaction with the published client",
           "mode": "client-e2e",
-          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47988969664/job/147216264121",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47992083316/job/147226622693",
           "runtimeCommit": "87031bb8831ecc9f44e86e350f71c2564cc0c927",
-          "url": "https://github.com/molecule-dev/mlcl/blob/13cf28dfc3bce92909ac3b14b996cc2159dffdb4/scripts/verify-rust-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/e533ad0929a842669fd85b8fd6e40e2d4abbd2fd/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-workspace-invoice-activity-live.json"
         }
       ],
