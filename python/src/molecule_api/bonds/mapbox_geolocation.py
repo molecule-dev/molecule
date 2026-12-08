@@ -5,6 +5,7 @@ import os
 from molecule_api.bonds.geo_data import (
     components,
     coordinates,
+    first_string,
     haversine_distance,
 )
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
@@ -13,10 +14,6 @@ from molecule_api.js_values import js_string
 from molecule_api.secrets import SecretDefinition
 
 _BASE_URL = "https://api.mapbox.com"
-
-
-def _text(*values: object) -> str | None:
-    return next((value for value in values if isinstance(value, str)), None)
 
 
 def _result(row: dict) -> GeoResult | None:
@@ -36,12 +33,12 @@ def _result(row: dict) -> GeoResult | None:
 
     def part(key: str, field: str = "name") -> str | None:
         value = context.get(key)
-        return _text(value.get(field)) if isinstance(value, dict) else None
+        return first_string(value.get(field)) if isinstance(value, dict) else None
 
     country = part("country", "country_code")
     result: GeoResult = {
         **position,
-        "formattedAddress": _text(
+        "formattedAddress": first_string(
             settings.get("full_address"),
             settings.get("place_formatted"),
             settings.get("name"),
@@ -49,10 +46,10 @@ def _result(row: dict) -> GeoResult | None:
         or "",
         "components": components(
             {
-                "streetNumber": _text(
+                "streetNumber": first_string(
                     part("address", "address_number"), part("address", "street_number")
                 ),
-                "street": _text(part("street"), part("address")),
+                "street": first_string(part("street"), part("address")),
                 "city": part("place"),
                 "state": part("region"),
                 "stateCode": part("region", "region_code"),
@@ -64,7 +61,7 @@ def _result(row: dict) -> GeoResult | None:
             }
         ),
     }
-    if (place_id := _text(settings.get("mapbox_id"))) is not None:
+    if (place_id := first_string(settings.get("mapbox_id"))) is not None:
         result["placeId"] = place_id
     if isinstance(box := row.get("bbox"), list) and len(box) == 4:
         southwest = coordinates(box[1], box[0])
@@ -168,17 +165,17 @@ class MapboxGeolocation:
         for row in payload.get("suggestions") or []:
             if (
                 isinstance(row, dict)
-                and (place_id := _text(row.get("mapbox_id"))) is not None
+                and (place_id := first_string(row.get("mapbox_id"))) is not None
             ):
-                name = _text(row.get("name")) or ""
+                name = first_string(row.get("name")) or ""
                 full = row.get("full_address")
                 place = row.get("place_formatted")
                 suggestions.append(
                     {
                         "placeId": place_id,
                         "mainText": name,
-                        "secondaryText": _text(place, full) or "",
-                        "description": _text(full, place, name) or "",
+                        "secondaryText": first_string(place, full) or "",
+                        "description": first_string(full, place, name) or "",
                     }
                 )
         return suggestions

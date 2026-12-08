@@ -6,6 +6,7 @@ from time import time
 from molecule_api.bonds.geo_data import (
     components,
     coordinates,
+    first_string,
     haversine_distance,
     number,
     text,
@@ -17,6 +18,7 @@ from molecule_api.geolocation import (
     PlaceSuggestion,
     TimezoneInfo,
 )
+from molecule_api.js_values import js_string
 from molecule_api.secrets import SecretDefinition
 
 _BASE_URL = "https://maps.googleapis.com"
@@ -48,16 +50,20 @@ def _result(row: dict) -> GeoResult | None:
                 fields.setdefault(kind, item)
 
     def component(kind: str, *, short: bool = False) -> str | None:
-        return text(fields.get(kind, {}).get("short_name" if short else "long_name"))
+        return first_string(
+            fields.get(kind, {}).get("short_name" if short else "long_name")
+        )
 
     result: GeoResult = {
         **position,
-        "formattedAddress": text(row.get("formatted_address")) or "",
+        "formattedAddress": first_string(row.get("formatted_address")) or "",
         "components": components(
             {
                 "streetNumber": component("street_number"),
                 "street": component("route"),
-                "city": component("locality") or component("sublocality_level_1"),
+                "city": first_string(
+                    component("locality"), component("sublocality_level_1")
+                ),
                 "state": component("administrative_area_level_1"),
                 "stateCode": component("administrative_area_level_1", short=True),
                 "country": component("country"),
@@ -68,7 +74,7 @@ def _result(row: dict) -> GeoResult | None:
             }
         ),
     }
-    if place_id := text(row.get("place_id")):
+    if (place_id := first_string(row.get("place_id"))) is not None:
         result["placeId"] = place_id
     bound = geometry.get("bounds") or geometry.get("viewport")
     if isinstance(bound, dict):
@@ -163,7 +169,7 @@ class GoogleGeolocation:
         return await self._geocode(address=address)
 
     async def reverse_geocode(self, lat: float, lng: float) -> list[GeoResult]:
-        return await self._geocode(latlng=f"{lat},{lng}")
+        return await self._geocode(latlng=f"{js_string(lat)},{js_string(lng)}")
 
     async def autocomplete(
         self, query: str, options: AutocompleteOptions | None = None
@@ -171,9 +177,11 @@ class GoogleGeolocation:
         options = options or {}
         params = {"input": query}
         if location := options.get("location"):
-            params["location"] = f"{location['lat']},{location['lng']}"
+            params["location"] = (
+                f"{js_string(location['lat'])},{js_string(location['lng'])}"
+            )
         if "radius" in options:
-            params["radius"] = str(options["radius"])
+            params["radius"] = js_string(options["radius"])
         if countries := options.get("countries"):
             params["components"] = "|".join(
                 f"country:{country}" for country in countries
@@ -188,19 +196,22 @@ class GoogleGeolocation:
             predictions = predictions[: options["limit"]]
         result = []
         for item in predictions:
-            if not isinstance(item, dict) or not (
-                place_id := text(item.get("place_id"))
+            if (
+                not isinstance(item, dict)
+                or (place_id := first_string(item.get("place_id"))) is None
             ):
                 continue
             formatting = item.get("structured_formatting")
             if not isinstance(formatting, dict):
                 formatting = {}
-            description = text(item.get("description")) or ""
+            description = first_string(item.get("description")) or ""
             result.append(
                 {
                     "placeId": place_id,
-                    "mainText": text(formatting.get("main_text")) or description,
-                    "secondaryText": text(formatting.get("secondary_text")) or "",
+                    "mainText": first_string(formatting.get("main_text"), description)
+                    or "",
+                    "secondaryText": first_string(formatting.get("secondary_text"))
+                    or "",
                     "description": description,
                 }
             )
@@ -210,7 +221,7 @@ class GoogleGeolocation:
         payload = await self._fetch(
             "maps/api/timezone/json",
             allow_empty=False,
-            location=f"{lat},{lng}",
+            location=f"{js_string(lat)},{js_string(lng)}",
             timestamp=str(int(time())),
         )
         zone_id, name = (

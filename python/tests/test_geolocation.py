@@ -13,6 +13,7 @@ from urllib.parse import parse_qs, urlsplit
 
 import pytest
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds import google_geolocation
 from molecule_api.bonds.google_geolocation import GoogleGeolocation
 from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.mapbox_geolocation import MapboxGeolocation
@@ -49,11 +50,23 @@ async def _original_geolocation(
     )
     if node is None or not source.is_file():
         return None
+    hooks = """
+      import {registerHooks} from 'node:module';
+      registerHooks({
+        resolve(name, context, next) {
+          if (name === '@molecule/api-secrets') {
+            return {url: 'data:text/javascript,export function registerSecrets(){}',
+                    shortCircuit: true};
+          }
+          return next(name === './secrets.js' ? './secrets.ts' : name, context);
+        },
+      });
+    """
     process = await asyncio.create_subprocess_exec(
         node,
         "--input-type=module",
         "-e",
-        script,
+        hooks + script,
         source.as_uri(),
         env={},
         stdin=asyncio.subprocess.PIPE,
@@ -172,9 +185,22 @@ def geo_stub():
                         ]
                     }
                 case "/maps/api/geocode/json":
+                    result = google
+                    if state.get("google_empty_city"):
+                        result = {
+                            **google,
+                            "address_components": [
+                                {"types": ["locality"], "long_name": ""},
+                                {
+                                    "types": ["sublocality_level_1"],
+                                    "long_name": "Fallback",
+                                },
+                                *google["address_components"],
+                            ],
+                        }
                     response = {
                         "status": state["google_status"],
-                        "results": [google],
+                        "results": [result],
                         "error_message": credential,
                     }
                 case "/maps/api/place/autocomplete/json":
@@ -381,17 +407,7 @@ async def test_mapbox_matches_the_original_provider_wire_contract(geo_stub):
     original = await _original_geolocation(
         "mapbox",
         """
-          import {registerHooks} from 'node:module';
           import {readFileSync} from 'node:fs';
-          registerHooks({
-            resolve(name, context, next) {
-              if (name === '@molecule/api-secrets') {
-                return {url: 'data:text/javascript,export function registerSecrets(){}',
-                        shortCircuit: true};
-              }
-              return next(name === './secrets.js' ? './secrets.ts' : name, context);
-            },
-          });
           const {createProvider} = await import(process.argv[1]);
           const {config, options} = JSON.parse(readFileSync(0, 'utf8'));
           const provider = createProvider(config);
@@ -414,6 +430,69 @@ async def test_mapbox_matches_the_original_provider_wire_contract(geo_stub):
     if original is not None:
         assert original == native
         assert state["requests"][:3] == state["requests"][3:]
+    assert all(verified for _, _, verified in state["requests"])
+
+
+async def test_google_maps_matches_the_original_provider_wire_contract(
+    geo_stub, monkeypatch
+):
+    timestamp = 1_700_000_000
+    monkeypatch.setattr(google_geolocation, "time", lambda: timestamp)
+    state = geo_stub.state
+    state["google_empty_city"] = True
+    provider = GoogleGeolocation(
+        base_url=geo_stub.endpoint,
+        api_key=geo_stub.credential,
+        language="en",
+        region="ee",
+    )
+    options = {
+        "location": {"lat": 59.0, "lng": 24.0},
+        "language": "et",
+        "countries": ["EE", "FI"],
+        "limit": 1,
+        "radius": 150.0,
+        "sessionToken": "common-fixture-session",
+    }
+    native = {
+        "forward": await provider.geocode("Tallinn"),
+        "reverse": await provider.reverse_geocode(59.0, 24.0),
+        "suggestions": await provider.autocomplete("Tal", options),
+        "timezone": await provider.get_timezone(59.0, 24.0),
+    }
+    assert native["forward"][0]["components"]["city"] == ""
+    assert state["requests"][1][1]["latlng"] == ["59,24"]
+    assert state["requests"][2][1]["radius"] == ["150"]
+    assert state["requests"][3][1]["timestamp"] == [str(timestamp)]
+    original = await _original_geolocation(
+        "google",
+        """
+          import {readFileSync} from 'node:fs';
+          const {createProvider} = await import(process.argv[1]);
+          const {config, options, timestamp} = JSON.parse(readFileSync(0, 'utf8'));
+          Date.now = () => timestamp * 1000;
+          const provider = createProvider(config);
+          process.stdout.write(JSON.stringify({
+            forward: await provider.geocode('Tallinn'),
+            reverse: await provider.reverseGeocode(59, 24),
+            suggestions: await provider.autocomplete('Tal', options),
+            timezone: await provider.getTimezone(59, 24),
+          }));
+        """,
+        {
+            "config": {
+                "baseUrl": geo_stub.endpoint,
+                "apiKey": geo_stub.credential,
+                "language": "en",
+                "region": "ee",
+            },
+            "options": options,
+            "timestamp": timestamp,
+        },
+    )
+    if original is not None:
+        assert original == native
+        assert state["requests"][:4] == state["requests"][4:]
     assert all(verified for _, _, verified in state["requests"])
 
 

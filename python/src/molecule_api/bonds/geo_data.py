@@ -45,6 +45,11 @@ def text(value: object) -> str | None:
     return None
 
 
+def first_string(*values: object) -> str | None:
+    """Choose the first string, including an explicitly empty vendor value."""
+    return next((value for value in values if isinstance(value, str)), None)
+
+
 def components(values: Mapping[str, str | None]) -> AddressComponents:
     return cast(
         AddressComponents,

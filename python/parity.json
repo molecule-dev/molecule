@@ -4826,11 +4826,11 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_geolocation.py",
-          "case": "authenticated forward and reverse geocoding, Places autocomplete, timezone offsets, and sanitized Google status errors",
+          "case": "Original TypeScript comparison for authenticated forward and reverse geocoding, Places autocomplete and timezone lookup, including empty city values, numeric query encoding, exact timestamp and language parameters, and redacted Google status errors",
           "mode": "stub-server"
         }
       ],
