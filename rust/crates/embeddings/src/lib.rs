@@ -1,6 +1,7 @@
 //! OpenAI, Gemini, and hosted Molecule embedding providers.
 
 mod gemini;
+pub mod local;
 mod molecule;
 mod openai;
 

@@ -14,7 +14,8 @@ molecule-api-http = { path = "../http", version = "=0.1.0" }
 regex-lite.workspace = true
 serde.workspace = true
 serde_json.workspace = true
-tokio.workspace = true
+tokio = { workspace = true, features = ["sync"] }
+tokio-util.workspace = true
 url.workspace = true
 
 [dev-dependencies]

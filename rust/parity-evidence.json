@@ -706,6 +706,19 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-embeddings-embeddinggemma": {
+    "checks": [
+      {
+        "case": "embeddinggemma_preserves_task_context_modalities_and_unit_length_prefixes",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/embeddings/src/local.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-ai-embeddings-gemini": {
     "checks": [
       {
@@ -722,6 +735,19 @@
     ],
     "implementation": [
       "rust/crates/embeddings/src/gemini.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ai-embeddings-local": {
+    "checks": [
+      {
+        "case": "local_embeddings_preserve_order_bound_batches_and_close_without_more_requests",
+        "mode": "stub-server",
+        "path": "rust/crates/embeddings/tests/local_embeddings_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/embeddings/src/local.rs"
     ],
     "status": "partial"
   },
