@@ -2389,7 +2389,28 @@
         "@molecule/api-workflow",
         "@molecule/api-workflow-database"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "local-live",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/runtime-defaults/src/lib.rs",
+        "rust/crates/molecule-api/src/server.rs"
+      ]
     },
     "@molecule/api-bonds-default-hono": {
       "group": "infrastructure",
@@ -2420,7 +2441,28 @@
         "@molecule/api-resource-user",
         "@molecule/api-server-default-hono"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "local-live",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/runtime-defaults/src/lib.rs",
+        "rust/crates/molecule-api/src/server.rs"
+      ]
     },
     "@molecule/api-breach-check": {
       "group": "utilities",
@@ -11741,7 +11783,28 @@
         "@molecule/api-middleware-cors",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "defaults_validate_crypto_and_keep_provider_profiles_application_scoped",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "contract",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        },
+        {
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "mode": "local-live",
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/runtime-defaults/src/lib.rs",
+        "rust/crates/molecule-api/src/server.rs"
+      ]
     },
     "@molecule/api-shipping": {
       "group": "core",

@@ -1,0 +1,297 @@
+use std::{future::Future, pin::Pin, sync::Arc};
+
+use axum::{
+    Json, Router,
+    body::{Body, Bytes, to_bytes},
+    http::{Request, StatusCode, header},
+    routing::post,
+};
+use molecule_api::{
+    config::{ConfigProvider, Values},
+    database::{DATABASE, Database, Parameter},
+    email::{EMAILS, Message},
+    jwt::{Claims, JWT, SignOptions, VerifyOptions},
+    middleware::{
+        body::{BODY_PARSER, JSON_PARSER_FACTORY, JsonBody},
+        cookies::{COOKIE_PARSER, COOKIE_PARSER_FACTORY, Cookies},
+        cors::{CORS, CORS_FACTORY},
+    },
+    password::PASSWORD,
+    rate_limit::RATE_LIMIT,
+    secrets::{SECRETS, SecretValue},
+    server::Readiness,
+    two_factor::TWO_FACTOR,
+};
+use molecule_api_auth::AuthConfig;
+use molecule_api_runtime_defaults::{App, Error, Options, Profile, SESSION_KEY};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde::Deserialize;
+use serde_json::{Value, json};
+use tower::ServiceExt;
+use uuid::Uuid;
+
+struct Settings(Values);
+
+impl ConfigProvider for Settings {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.clone()
+    }
+}
+
+struct DatabaseReadiness(Arc<dyn Database>);
+
+impl Readiness for DatabaseReadiness {
+    fn is_ready(&self) -> Pin<Box<dyn Future<Output = bool> + Send + '_>> {
+        Box::pin(async { self.0.query("SELECT 1", &[]).await.is_ok() })
+    }
+}
+
+#[derive(Deserialize)]
+struct TestInput {
+    display: String,
+}
+
+#[tokio::test]
+async fn defaults_validate_crypto_and_keep_provider_profiles_application_scoped() {
+    let config = Arc::new(Settings(Values::new()));
+    assert!(matches!(
+        App::new(Options {
+            config,
+            ..Options::default()
+        }),
+        Err(Error::InvalidSessionKey)
+    ));
+    let standard = App::new(options(Profile::Standard, None)).unwrap();
+    let portable = App::new(options(Profile::Portable, None)).unwrap();
+    let standard_bonds = standard.bonds();
+    let portable_bonds = portable.bonds();
+    for bonds in [&standard_bonds, &portable_bonds] {
+        assert!(bonds.get(DATABASE).is_none());
+        assert!(bonds.get(PASSWORD).is_some());
+        assert!(bonds.get(TWO_FACTOR).is_some());
+        assert!(bonds.get(RATE_LIMIT).is_some());
+        assert!(bonds.get(CORS).is_some() && bonds.get(CORS_FACTORY).is_some());
+        assert!(bonds.get(BODY_PARSER).is_some() && bonds.get(JSON_PARSER_FACTORY).is_some());
+        assert!(bonds.get(COOKIE_PARSER).is_some() && bonds.get(COOKIE_PARSER_FACTORY).is_some());
+        assert!(bonds.get(SECRETS).is_some());
+        let jwt = bonds.require(JWT).unwrap();
+        let mut claims = Claims::new();
+        claims.insert("sub".into(), "rust-default-runtime-user".into());
+        let token = jwt.sign(claims, SignOptions::default()).unwrap();
+        let claims = jwt.verify(&token, VerifyOptions::default()).unwrap().claims;
+        assert_eq!(claims["sub"], "rust-default-runtime-user");
+    }
+    assert!(!Arc::ptr_eq(
+        &standard_bonds.require(PASSWORD).unwrap(),
+        &portable_bonds.require(PASSWORD).unwrap(),
+    ));
+    let message: Message = serde_json::from_value(json!({
+        "from":"rust-runtime@example.test", "to":"rust-mail@example.test",
+        "subject":"Rust local capture", "text":"A synthetic mail fixture",
+    }))
+    .unwrap();
+    let result = portable_bonds
+        .require(EMAILS)
+        .unwrap()
+        .send_mail(message)
+        .await
+        .unwrap();
+    assert!(
+        result
+            .message_id
+            .as_deref()
+            .unwrap()
+            .starts_with("captured-")
+    );
+    let captured = portable.captured_email().unwrap().take();
+    assert_eq!(captured.len(), 1);
+    assert_eq!(
+        captured[0].recipient.as_deref(),
+        Some("rust-mail@example.test")
+    );
+    assert!(portable.captured_email().unwrap().take().is_empty());
+    assert!(standard.captured_email().unwrap().take().is_empty());
+}
+
+#[tokio::test]
+async fn sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() {
+    let sqlite = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    exercise(Arc::new(sqlite)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated PostgreSQL service"]
+async fn postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("an isolated PostgreSQL URL");
+    let postgres = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    exercise(Arc::new(postgres)).await;
+}
+
+async fn exercise(database: Arc<dyn Database>) {
+    let app = App::new(options(Profile::Portable, Some(Arc::clone(&database)))).unwrap();
+    let auth = app.auth(AuthConfig::default()).await.unwrap();
+    let normal = auth.router().route("/echo", post(echo));
+    let raw = Router::new().route("/raw", post(|body: Bytes| async move { body }));
+    let readiness = Arc::new(DatabaseReadiness(database.clone()));
+    let router = app.router(normal, raw, readiness, true).unwrap();
+    let username = format!("rust-default-{}", Uuid::new_v4().simple());
+    let result = tokio::spawn(journey(router, app, username.clone())).await;
+    database
+        .query(
+            "DELETE FROM users WHERE username = $1",
+            &[Parameter::Text(&username)],
+        )
+        .await
+        .unwrap();
+    result.unwrap();
+}
+
+async fn journey(router: Router, app: App, username: String) {
+    let email = format!("{username}@example.test");
+    let response = router
+        .clone()
+        .oneshot(
+            Request::post("/api/users")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::ORIGIN, "https://app.example.test")
+                .body(Body::from(
+                    json!({
+                        "username":username, "email":email, "password":"Rust-only fixture password!"
+                    })
+                    .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    assert_eq!(
+        response.headers()[header::ACCESS_CONTROL_ALLOW_ORIGIN],
+        "https://app.example.test"
+    );
+    assert_eq!(
+        response.headers()["content-security-policy"],
+        "frame-ancestors 'none'"
+    );
+    assert!(
+        response.headers()["strict-transport-security"]
+            .to_str()
+            .unwrap()
+            .contains("max-age=31536000")
+    );
+    let session = response
+        .headers()
+        .get_all(header::SET_COOKIE)
+        .iter()
+        .find_map(|cookie| {
+            cookie
+                .to_str()
+                .ok()?
+                .strip_prefix("__Host-token=")?
+                .split(';')
+                .next()
+        })
+        .unwrap()
+        .to_owned();
+    let request = Request::get("/api/users/me")
+        .header(header::COOKIE, format!("__Host-token={session}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = router.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    let body = to_bytes(response.into_body(), 65536).await.unwrap();
+    let account: Value = serde_json::from_slice(&body).unwrap();
+    assert_eq!(account["user"]["email"], email);
+
+    let cookie = app
+        .bonds()
+        .require(COOKIE_PARSER)
+        .unwrap()
+        .sign("rust-signed-cookie")
+        .unwrap();
+    let echoes = router
+        .clone()
+        .oneshot(
+            Request::post("/api/echo")
+                .header(header::CONTENT_TYPE, "application/json")
+                .header(header::COOKIE, format!("sample={cookie}"))
+                .body(Body::from(r#"{"display":"Rust body"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let body = to_bytes(echoes.into_body(), 65536).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap(),
+        json!({
+            "display":"Rust body", "signed":"rust-signed-cookie"
+        })
+    );
+    let raw = b"rust-unparsed-json".as_slice();
+    let response = router
+        .clone()
+        .oneshot(
+            Request::post("/api/raw")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(raw))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(to_bytes(response.into_body(), 65536).await.unwrap(), raw);
+    let health = router
+        .clone()
+        .oneshot(Request::get("/health/ready").body(Body::empty()).unwrap())
+        .await
+        .unwrap();
+    assert_eq!(health.status(), StatusCode::OK);
+    let missing = router
+        .oneshot(
+            Request::get("/api/rust-missing")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(missing.status(), StatusCode::NOT_FOUND);
+    assert_eq!(
+        to_bytes(missing.into_body(), 65536).await.unwrap(),
+        "404 Not Found"
+    );
+}
+
+async fn echo(cookies: Cookies, input: JsonBody<TestInput>) -> Json<Value> {
+    Json(json!({ "display": input.value.display, "signed": cookies.get_signed("sample") }))
+}
+
+fn options(profile: Profile, database: Option<Arc<dyn Database>>) -> Options {
+    let config = Settings(Values::from([
+        (
+            SESSION_KEY.to_owned(),
+            SecretValue::new("rust-runtime-test-key-32-bytes-plus"),
+        ),
+        (
+            "SESSION_SECRET".to_owned(),
+            SecretValue::new("rust-cookie-test-key-32-bytes-plus"),
+        ),
+        (
+            "APP_ORIGIN".to_owned(),
+            SecretValue::new("https://app.example.test"),
+        ),
+    ]));
+    Options {
+        profile,
+        config: Arc::new(config),
+        database,
+        ..Options::default()
+    }
+}

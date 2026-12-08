@@ -1,0 +1,290 @@
+//! Application-scoped defaults for starting a typed Molecule API.
+
+use std::{
+    collections::VecDeque,
+    fmt,
+    sync::{Arc, Mutex},
+};
+
+use axum::Router;
+use molecule_api::{
+    activity::{ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink},
+    bond::{MissingBond, Registry},
+    config::{CONFIG, ConfigProvider},
+    database::{DATABASE, Database},
+    email::{EMAILS, EmailTransport},
+    jwt::{Algorithm, JWT, JwtProvider},
+    middleware::{
+        body::{
+            AxumBodyParser, BODY_PARSER, BodyParser, JSON_PARSER_FACTORY, JsonOptions,
+            JsonParserFactory,
+        },
+        cookies::{
+            AxumCookieParser, COOKIE_PARSER, COOKIE_PARSER_FACTORY, CookieOptions,
+            CookieParserFactory,
+        },
+        cors::{AxumCors, CORS, CORS_FACTORY, Cors},
+    },
+    password::{PASSWORD, PasswordProvider},
+    rate_limit::{Limiter, Options as RateOptions, RATE_LIMIT},
+    secrets::{SECRETS, SecretValue, SecretsProvider},
+    server::{self, Readiness},
+    two_factor::TWO_FACTOR,
+};
+use molecule_api_auth::{Auth, AuthConfig, StartupError};
+use molecule_api_email::Capture;
+use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
+use molecule_api_password_bcrypt::Bcrypt;
+use molecule_api_password_scrypt::Scrypt;
+use molecule_api_rate_limit::Memory;
+use molecule_api_secrets_env::{Env as EnvironmentSecrets, Options as SecretOptions};
+use molecule_api_two_factor::Totp;
+
+pub const SESSION_KEY: &str = "JWT_HMAC_SECRET";
+const CAPTURE_CAPACITY: usize = 256;
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Profile {
+    Standard,
+    #[default]
+    Portable,
+}
+
+pub struct Options {
+    pub profile: Profile,
+    pub config: Arc<dyn ConfigProvider>,
+    pub database: Option<Arc<dyn Database>>,
+    pub email: Option<Arc<dyn EmailTransport>>,
+    pub limiter: Option<Arc<dyn Limiter>>,
+    pub secrets: Option<Arc<dyn SecretsProvider>>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            profile: Profile::Portable,
+            config: Arc::new(molecule_api_config_env::Env::default()),
+            database: None,
+            email: None,
+            limiter: None,
+            secrets: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub enum Error {
+    InvalidSessionKey,
+    InvalidCookieKey,
+    EnvironmentSecrets,
+    MissingBond(MissingBond),
+    Auth(StartupError),
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidSessionKey => {
+                formatter.write_str("JWT_HMAC_SECRET must contain a valid persistent HS256 key")
+            }
+            Self::InvalidCookieKey => {
+                formatter.write_str("SESSION_SECRET is not a valid cookie signing key")
+            }
+            Self::EnvironmentSecrets => {
+                formatter.write_str("could not initialize environment secrets")
+            }
+            Self::MissingBond(error) => error.fmt(formatter),
+            Self::Auth(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for Error {}
+
+pub struct App {
+    bonds: Arc<Registry>,
+    signing_key: SecretValue,
+    captured_email: Option<Arc<CapturedEmail>>,
+}
+
+impl App {
+    /// Build a fresh default registry after validating the secrets and middleware.
+    pub fn new(options: Options) -> Result<Self, Error> {
+        let signing_key = options
+            .config
+            .get(SESSION_KEY)
+            .ok_or(Error::InvalidSessionKey)?;
+        let jwt: Arc<dyn JwtProvider> = match options.profile {
+            Profile::Standard => Arc::new(
+                JsonWebToken::hmac(Algorithm::HS256, signing_key.expose().as_bytes())
+                    .map_err(|_| Error::InvalidSessionKey)?,
+            ),
+            Profile::Portable => Arc::new(
+                WebCryptoJwt::new(&signing_key, None).map_err(|_| Error::InvalidSessionKey)?,
+            ),
+        };
+        let password: Arc<dyn PasswordProvider> = match options.profile {
+            Profile::Standard => Arc::new(Bcrypt::from_environment()),
+            Profile::Portable => Arc::new(Scrypt::default()),
+        };
+        let cookie_factory = Arc::new(AxumCookieParser);
+        let cookies = cookie_factory
+            .create(CookieOptions {
+                signing_keys: options
+                    .config
+                    .get("SESSION_SECRET")
+                    .map(|value| vec![value]),
+                ..CookieOptions::default()
+            })
+            .map_err(|_| Error::InvalidCookieKey)?;
+        let cors = Cors::from_configuration(|name| {
+            options
+                .config
+                .get(name)
+                .map(|value| value.expose().to_owned())
+        });
+        let (parser, json_factory): (BodyParser, Arc<dyn JsonParserFactory>) = match options.profile
+        {
+            Profile::Standard => (BodyParser::default(), Arc::new(AxumBodyParser)),
+            Profile::Portable => (BodyParser::hono(), Arc::new(PortableJson)),
+        };
+        let secrets = match options.secrets {
+            Some(secrets) => secrets,
+            None => {
+                let cfg = options.config.clone();
+                let env = EnvironmentSecrets::with_environment(
+                    SecretOptions::default(),
+                    Arc::new(move |name| cfg.get(name)),
+                )
+                .map_err(|_| Error::EnvironmentSecrets)?;
+                Arc::new(env)
+            }
+        };
+
+        let bonds = Arc::new(Registry::default());
+        bonds.bond(CONFIG, options.config);
+        if let Some(database) = options.database {
+            bonds.bond(DATABASE, database);
+        }
+        bonds.bond(JWT, jwt);
+        bonds.bond(PASSWORD, password);
+        bonds.bond(TWO_FACTOR, Arc::new(Totp));
+        bonds.bond(
+            RATE_LIMIT,
+            options
+                .limiter
+                .unwrap_or_else(|| Arc::new(Memory::new(RateOptions::default()))),
+        );
+        bonds.bond(SECRETS, secrets);
+        bonds.bond(CORS, Arc::new(cors));
+        bonds.bond(CORS_FACTORY, Arc::new(AxumCors));
+        bonds.bond(BODY_PARSER, Arc::new(parser));
+        bonds.bond(JSON_PARSER_FACTORY, json_factory);
+        bonds.bond(COOKIE_PARSER, Arc::new(cookies));
+        bonds.bond(COOKIE_PARSER_FACTORY, cookie_factory);
+        let captured_email = match options.email {
+            Some(email) => {
+                bonds.bond(EMAILS, email);
+                None
+            }
+            None => {
+                let captured = Arc::new(CapturedEmail::new());
+                bonds.bond(ACTIVITY, captured.clone());
+                bonds.bond(EMAILS, Arc::new(Capture::with_sink(captured.clone(), None)));
+                Some(captured)
+            }
+        };
+        Ok(Self {
+            bonds,
+            signing_key,
+            captured_email,
+        })
+    }
+
+    pub fn bonds(&self) -> Arc<Registry> {
+        self.bonds.clone()
+    }
+
+    pub fn captured_email(&self) -> Option<Arc<CapturedEmail>> {
+        self.captured_email.clone()
+    }
+
+    /// Initialize the account resources against the same bonded database and crypto providers.
+    pub async fn auth(&self, config: AuthConfig) -> Result<Auth, Error> {
+        let database = self.bonds.require(DATABASE).map_err(Error::MissingBond)?;
+        let passwords = self.bonds.require(PASSWORD).map_err(Error::MissingBond)?;
+        let two_factor = self.bonds.require(TWO_FACTOR).map_err(Error::MissingBond)?;
+        Auth::with_providers(
+            database,
+            self.signing_key.expose().as_bytes(),
+            config,
+            passwords,
+            two_factor,
+        )
+        .await
+        .map_err(Error::Auth)
+    }
+
+    pub fn router(
+        &self,
+        api: Router,
+        before_body_parser: Router,
+        readiness: Arc<dyn Readiness>,
+        production: bool,
+    ) -> Result<Router, Error> {
+        server::portable_router(
+            api,
+            before_body_parser,
+            self.bonds.clone(),
+            readiness,
+            production,
+        )
+        .map_err(Error::MissingBond)
+    }
+}
+
+struct PortableJson;
+
+impl JsonParserFactory for PortableJson {
+    fn create(&self, options: JsonOptions) -> BodyParser {
+        BodyParser::hono_json(Some(options))
+    }
+}
+
+/// The bounded, in-memory mail capture used when no delivery provider is configured.
+/// Entries may contain account recovery credentials. Expose them only through trusted tooling.
+pub struct CapturedEmail {
+    messages: Mutex<VecDeque<ActivityEvent>>,
+}
+
+impl CapturedEmail {
+    fn new() -> Self {
+        Self {
+            messages: Mutex::new(VecDeque::new()),
+        }
+    }
+
+    pub fn take(&self) -> Vec<ActivityEvent> {
+        self.messages
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .drain(..)
+            .collect()
+    }
+}
+
+impl ActivitySink for CapturedEmail {
+    fn record(&self, event: ActivityEvent) -> ActivityFuture<'_> {
+        Box::pin(async move {
+            let mut messages = self
+                .messages
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
+            if messages.len() == CAPTURE_CAPACITY {
+                messages.pop_front();
+            }
+            messages.push_back(event);
+            Ok(())
+        })
+    }
+}

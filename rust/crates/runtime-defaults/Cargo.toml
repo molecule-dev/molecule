@@ -1,0 +1,30 @@
+[package]
+name = "molecule-api-runtime-defaults"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+axum.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-auth = { path = "../auth", version = "=0.1.0" }
+molecule-api-config-env = { path = "../config-env", version = "=0.1.0" }
+molecule-api-email = { path = "../email", version = "=0.1.0" }
+molecule-api-jwt-jsonwebtoken = { path = "../jwt", version = "=0.1.0" }
+molecule-api-password-bcrypt = { path = "../password-bcrypt", version = "=0.1.0" }
+molecule-api-password-scrypt = { path = "../password-scrypt", version = "=0.1.0" }
+molecule-api-rate-limit = { path = "../rate-limit", version = "=0.1.0" }
+molecule-api-secrets-env = { path = "../secrets-env", version = "=0.1.0" }
+molecule-api-two-factor = { path = "../two-factor", version = "=0.1.0" }
+
+[dev-dependencies]
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+serde.workspace = true
+serde_json.workspace = true
+tokio.workspace = true
+tower.workspace = true
+uuid.workspace = true
+
+[lints]
+workspace = true

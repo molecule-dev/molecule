@@ -5316,6 +5316,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-runtime-defaults"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-config-env",
+ "molecule-api-email",
+ "molecule-api-jwt-jsonwebtoken",
+ "molecule-api-password-bcrypt",
+ "molecule-api-password-scrypt",
+ "molecule-api-rate-limit",
+ "molecule-api-secrets-env",
+ "molecule-api-sqlx",
+ "molecule-api-two-factor",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-s3"
 version = "0.1.0"
 dependencies = [

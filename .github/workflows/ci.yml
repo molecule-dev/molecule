@@ -543,6 +543,7 @@ jobs:
           cargo +stable test -p molecule-api-reputation --locked --test reputation_contract postgres -- --ignored
           cargo +stable test -p molecule-api-resource-share --locked --test share_contract postgres_share_policy_scopes_grants_links_and_effective_roles -- --ignored --exact
           cargo +stable test -p molecule-api-resource-template --locked --test template_contract postgres_templates_isolate_visibility_and_version_changes -- --ignored --exact
+          cargo +stable test -p molecule-api-runtime-defaults --locked --test defaults_contract postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks -- --ignored --exact
           cargo +stable test -p molecule-api-review --locked --test review_contract postgres -- --ignored
           cargo +stable test -p molecule-api-room-type --locked --test room_type_contract postgres -- --ignored
           cargo +stable test -p molecule-api-status-page --locked --test status_contract postgres -- --ignored
