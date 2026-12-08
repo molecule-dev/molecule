@@ -5762,9 +5762,22 @@
       "source": "packages/api/utilities/git-workspace",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/gitworkspace/workspace_test.go",
+          "case": "TestLiveDetachedUnbornAndExcludedRepositories"
+        }
+      ],
+      "implementation": [
+        "go/utilities/gitworkspace/git.go",
+        "go/utilities/gitworkspace/discovery.go",
+        "go/utilities/gitworkspace/checkpoint.go",
+        "go/utilities/gitworkspace/bundle.go",
+        "go/utilities/gitworkspace/remote.go",
+        "go/utilities/gitworkspace/reconstruction.go"
+      ]
     },
     "@molecule/api-hotels": {
       "group": "core",

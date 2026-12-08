@@ -3209,6 +3209,24 @@
       }
     ]
   },
+  "@molecule/api-git-workspace": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/gitworkspace/git.go",
+      "go/utilities/gitworkspace/discovery.go",
+      "go/utilities/gitworkspace/checkpoint.go",
+      "go/utilities/gitworkspace/bundle.go",
+      "go/utilities/gitworkspace/remote.go",
+      "go/utilities/gitworkspace/reconstruction.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/gitworkspace/workspace_test.go",
+        "case": "TestLiveDetachedUnbornAndExcludedRepositories"
+      }
+    ]
+  },
   "@molecule/api-http": {
     "status": "partial",
     "implementation": [
