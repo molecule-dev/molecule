@@ -1967,9 +1967,34 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aispeech/whistle/whistle_test.go",
+          "case": "TestWhistleBatchWindowsAndWordOffsets"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aispeech/whistle/whistle_test.go",
+          "case": "TestWhistleStreamCleanupAndAppendOnly"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aispeech/whistle/whistle_test.go",
+          "case": "TestWhistleRejectsReuseAfterFailedCleanup"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/speechpcm/pcm_test.go",
+          "case": "TestFloatWAVPreservesFloatAndIntegerSamples"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aispeech/whistle/whistle.go",
+        "go/internal/speechpcm/float.go",
+        "go/internal/speechpcm/pcm.go"
+      ]
     },
     "@molecule/api-ai-summarization": {
       "group": "core",

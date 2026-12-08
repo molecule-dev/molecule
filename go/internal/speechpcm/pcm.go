@@ -23,64 +23,78 @@ func validRate(rate int) bool { return rate >= 4000 && rate <= 192000 }
 
 // DecodeWAV returns source-rate mono samples, averaging down interleaved channels.
 func DecodeWAV(data []byte) (int, []int16, error) {
-	if len(data) < 12 || len(data) > MaxWAVBytes || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
+	wave, err := parseWave(data)
+	if err != nil || wave.format != 1 || !validRate(wave.rate) || wave.sampleWidth != 16 {
 		return 0, nil, ErrWAV
+	}
+	output := make([]int16, len(wave.audio)/wave.blockAlign)
+	for index := range output {
+		offset := index * wave.blockAlign
+		sum := int64(0)
+		for channel := range wave.channels {
+			start := offset + channel*2
+			sum += int64(int16(binary.LittleEndian.Uint16(wave.audio[start : start+2])))
+		}
+		output[index] = rounded(sum, int64(wave.channels))
+	}
+	return wave.rate, output, nil
+}
+
+type wave struct {
+	format, channels, rate, sampleWidth, blockAlign int
+	audio                                           []byte
+}
+
+func parseWave(data []byte) (wave, error) {
+	var result wave
+	if len(data) < 12 || len(data) > MaxWAVBytes || string(data[:4]) != "RIFF" || string(data[8:12]) != "WAVE" {
+		return wave{}, ErrWAV
 	}
 	end := int64(binary.LittleEndian.Uint32(data[4:8])) + 8
 	if end < 12 || end > int64(len(data)) {
-		return 0, nil, ErrWAV
+		return wave{}, ErrWAV
 	}
 	limit := int(end)
-	var format, channels, rate, sampleWidth, blockAlign int
-	var audio []byte
 	for offset := 12; offset+8 <= limit; {
 		size := int64(binary.LittleEndian.Uint32(data[offset+4 : offset+8]))
 		start := offset + 8
 		if size > int64(limit-start) {
-			return 0, nil, ErrWAV
+			return wave{}, ErrWAV
 		}
 		stop := start + int(size)
 		chunk := data[start:stop]
 		switch string(data[offset : offset+4]) {
 		case "fmt ":
-			if format != 0 || len(chunk) < 16 {
-				return 0, nil, ErrWAV
+			if result.format != 0 || len(chunk) < 16 {
+				return wave{}, ErrWAV
 			}
-			format = int(binary.LittleEndian.Uint16(chunk[0:2]))
-			channels = int(binary.LittleEndian.Uint16(chunk[2:4]))
-			rate = int(binary.LittleEndian.Uint32(chunk[4:8]))
-			blockAlign = int(binary.LittleEndian.Uint16(chunk[12:14]))
-			sampleWidth = int(binary.LittleEndian.Uint16(chunk[14:16]))
-			if format == 0xfffe {
+			result.format = int(binary.LittleEndian.Uint16(chunk[0:2]))
+			result.channels = int(binary.LittleEndian.Uint16(chunk[2:4]))
+			result.rate = int(binary.LittleEndian.Uint32(chunk[4:8]))
+			result.blockAlign = int(binary.LittleEndian.Uint16(chunk[12:14]))
+			result.sampleWidth = int(binary.LittleEndian.Uint16(chunk[14:16]))
+			if result.format == 0xfffe {
 				pcmGuid := []byte{1, 0, 0, 0, 0, 0, 16, 0, 128, 0, 0, 170, 0, 56, 155, 113}
 				if len(chunk) < 40 || binary.LittleEndian.Uint16(chunk[16:18]) < 22 ||
 					binary.LittleEndian.Uint16(chunk[18:20]) != 16 || !bytes.Equal(chunk[24:40], pcmGuid) {
-					return 0, nil, ErrWAV
+					return wave{}, ErrWAV
 				}
+				result.format = 1
 			}
 		case "data":
-			if audio != nil {
-				return 0, nil, ErrWAV
+			if result.audio != nil {
+				return wave{}, ErrWAV
 			}
-			audio = chunk
+			result.audio = chunk
 		}
 		offset = stop + int(size%2)
 	}
-	if (format != 1 && format != 0xfffe) || !validRate(rate) || channels < 1 || channels > 8 ||
-		sampleWidth != 16 || blockAlign != channels*2 || len(audio) == 0 || len(audio)%blockAlign != 0 {
-		return 0, nil, ErrWAV
+	if result.channels < 1 || result.channels > 8 || result.sampleWidth < 8 || result.sampleWidth > 32 ||
+		result.sampleWidth%8 != 0 || result.blockAlign != result.channels*result.sampleWidth/8 ||
+		len(result.audio) == 0 || len(result.audio)%result.blockAlign != 0 {
+		return wave{}, ErrWAV
 	}
-	output := make([]int16, len(audio)/blockAlign)
-	for index := range output {
-		offset := index * blockAlign
-		sum := int64(0)
-		for channel := range channels {
-			start := offset + channel*2
-			sum += int64(int16(binary.LittleEndian.Uint16(audio[start : start+2])))
-		}
-		output[index] = rounded(sum, int64(channels))
-	}
-	return rate, output, nil
+	return result, nil
 }
 
 // TargetWAV returns a 16 kHz mono WAV, suitable for OpenAI-compatible multipart routes.

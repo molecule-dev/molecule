@@ -3,6 +3,7 @@ package speechpcm
 import (
 	"encoding/binary"
 	"errors"
+	"math"
 	"reflect"
 	"testing"
 )
@@ -21,5 +22,26 @@ func TestWAVDecodesStereoAndRejectsTruncatedChunks(t *testing.T) {
 	}
 	if _, err := NewResampler(0, 16000); !errors.Is(err, ErrPCM) {
 		t.Fatalf("zero source clock was accepted: %v", err)
+	}
+}
+
+func TestFloatWAVPreservesFloatAndIntegerSamples(t *testing.T) {
+	values := make([]byte, 12)
+	for i, sample := range []float32{0.5, -0.5, 0.25} {
+		binary.LittleEndian.PutUint32(values[4*i:], math.Float32bits(sample))
+	}
+	audio := WAV(values, 8000)
+	binary.LittleEndian.PutUint16(audio[20:], 3)
+	binary.LittleEndian.PutUint16(audio[32:], 4)
+	binary.LittleEndian.PutUint16(audio[34:], 32)
+	binary.LittleEndian.PutUint32(audio[28:], 32000)
+	converted, err := TargetFloat(audio)
+	if err != nil || !reflect.DeepEqual(converted, []float32{0.5, 0, -0.5, -0.125, 0.25, 0.25}) {
+		t.Fatalf("float WAV resampling did not preserve values: %v %v", converted, err)
+	}
+	pcm := WAV([]byte{0, 0, 0, 64}, 16000)
+	converted, err = TargetFloat(pcm)
+	if err != nil || !reflect.DeepEqual(converted, []float32{0, 0.5}) {
+		t.Fatalf("integer PCM WAV was not normalized: %v %v", converted, err)
 	}
 }

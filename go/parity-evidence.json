@@ -1106,6 +1106,36 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-whistle": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/aispeech/whistle/whistle.go",
+      "go/internal/speechpcm/float.go",
+      "go/internal/speechpcm/pcm.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/whistle/whistle_test.go",
+        "case": "TestWhistleBatchWindowsAndWordOffsets"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/whistle/whistle_test.go",
+        "case": "TestWhistleStreamCleanupAndAppendOnly"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/whistle/whistle_test.go",
+        "case": "TestWhistleRejectsReuseAfterFailedCleanup"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/speechpcm/pcm_test.go",
+        "case": "TestFloatWAVPreservesFloatAndIntegerSamples"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-openai": {
     "status": "partial",
     "implementation": [
