@@ -173,6 +173,7 @@ describe('the calls the reader writes', () => {
         "cm.textColor({ var: '--color-on-warning', fallback: '#2a1c00' })",
         "cm.sp('pb', { safeArea: 'bottom' })",
         'cm.hideScrollbar',
+        classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden')!,
         "cm.outlineStyle('dashed')",
         'cm.grayscale()',
         'cm.grayscale(30)',

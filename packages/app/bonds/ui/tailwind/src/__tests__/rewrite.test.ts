@@ -352,13 +352,13 @@ describe('classListCalls', () => {
       ]),
     ).toEqual(['flex', '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden', 'p-4'])
     expect(classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden')).toBe(
-      'cm.hideScrollbar()',
+      'cm.hideScrollbar',
     )
     expect(
       classListCalls(
         'overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
       ),
-    ).toEqual({ calls: ["cm.overflow('auto', 'x')", 'cm.hideScrollbar()'], unread: [] })
+    ).toEqual({ calls: ["cm.overflow('auto', 'x')", 'cm.hideScrollbar'], unread: [] })
     // Half of them is no phrase: each class is left to its own reading.
     expect(foldClassPhrases(['flex', '[scrollbar-width:none]'])).toEqual([
       'flex',

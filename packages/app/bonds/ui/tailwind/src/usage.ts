@@ -175,7 +175,7 @@ const WRITTEN_EXAMPLE: Readonly<Record<string, string>> = {
   stack: 'stack(4)',
   hiddenBelow: "hiddenBelow('md')",
   hiddenFrom: "hiddenFrom('md')",
-  hideScrollbar: 'hideScrollbar()',
+  hideScrollbar: 'hideScrollbar',
 }
 /**
  * What each key of a condition takes; the switches take `true` or `false`. A name of a group, a

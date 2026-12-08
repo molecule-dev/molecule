@@ -125,7 +125,7 @@
  * the comparison did not see: the state that shows it is not on a route it visits. So a hole of a
  * template and an element of a list keep the whitespace of each edge that has something beside it.
  *
- * A member that returns several classes (`cm.hideScrollbar()`) is read where all of them stand in
+ * A member that returns several classes (`cm.hideScrollbar`) is read where all of them stand in
  * one class list: the list `[scrollbar-width:none] [&::-webkit-scrollbar]:hidden` is that call, and
  * a class written beside them that no browser in use honours (`[-ms-overflow-style:none]`) goes
  * with them. Which members those are comes from `foldClassPhrases` in the same settings.
@@ -734,7 +734,7 @@ export const noRawClassNames = {
     // Whether the class map's composer leaves a list of classes as it stands, when the workspace
     // has that reading; where it does not say, nothing merges and the composer only joins.
     const composerKeeps = context.settings['molecule-local']?.composerKeeps
-    // The classes a member returns as several of them (`cm.hideScrollbar()`), where the workspace
+    // The classes a member returns as several of them (`cm.hideScrollbar`), where the workspace
     // has that reading: a list with all of them in it has them as the one text that stands for the call.
     const foldClassPhrases = context.settings['molecule-local']?.foldClassPhrases
     if (tailwindMode && !oracle?.isClass) {

@@ -193,12 +193,14 @@ function writtenArgs(call: ParsedPrimitive): string[] | null {
  * @returns The call as source text, or `null` when the interface takes no such call.
  */
 export function callSource(call: ParsedPrimitive): string | null {
-  // The classes a member returns as several are one call of its own.
-  if (call.phrase === true) return `cm.${call.method}()`
+  // The classes a member returns as several are read or called as that member is.
+  const member: unknown = Reflect.get(classMap, call.method)
+  if (call.phrase === true) {
+    return `cm.${call.method}${typeof member === 'function' ? '()' : ''}`
+  }
   const args = writtenArgs(call)
   if (args === null) return null
   // A member that is a class of its own is read, not called.
-  const member: unknown = Reflect.get(classMap, call.method)
   if (typeof member !== 'function' && args.length) return null
   const access = `${call.method}${typeof member === 'function' ? `(${args.join(', ')})` : ''}`
   const condition = said(call.condition)
@@ -266,7 +268,7 @@ export function classCallOf(
  * classCallSource('bg-[var(--chart-color)]') // "cm.bgColor({ var: '--chart-color' })"
  * classCallSource('bg-accent', new Set(['accent'])) // "cm.bgColor('accent')"
  * classCallSource('flex-shrink-0', undefined, sameRule) // "cm.flexShrink(0)"
- * classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden') // "cm.hideScrollbar()"
+ * classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden') // "cm.hideScrollbar"
  * ```
  *
  * @remarks
@@ -299,7 +301,7 @@ export function classCallSource(
  * classListCalls('bg-surface rounded-xl hover:bg-primary/10')
  * // { calls: ["cm.bgColor('surface')", "cm.cornerRadius('xl')", "cm.when({ on: 'hover' }).bgColor('primary', 10)"], unread: [] }
  * classListCalls('overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')
- * // { calls: ["cm.overflow('auto', 'x')", "cm.hideScrollbar()"], unread: [] }
+ * // { calls: ["cm.overflow('auto', 'x')", "cm.hideScrollbar"], unread: [] }
  * ```
  * @param classList - The class list: one or more classes separated by spaces.
  * @param colours - The colours of the caller's workspace the table does not name.

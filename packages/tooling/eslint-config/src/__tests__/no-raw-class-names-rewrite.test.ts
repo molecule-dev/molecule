@@ -121,14 +121,14 @@ const withSwitch = (): Record<string, unknown> => ({
   },
 })
 
-/** The classes `cm.hideScrollbar()` returns, and the one written beside them that no browser in use honours. */
+/** The classes `cm.hideScrollbar` returns, and the one written beside them that no browser in use honours. */
 const SCROLLBAR = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
 const SCROLLBAR_CLASSES = ['[scrollbar-width:none]', '[&::-webkit-scrollbar]:hidden']
 const LEGACY_SCROLLBAR = '[-ms-overflow-style:none]'
 
 /**
  * The reading of a workspace whose class map returns several classes for one member
- * (`cm.hideScrollbar()`): where they all stand in one class list, the list is read as that call.
+ * (`cm.hideScrollbar`): where they all stand in one class list, the list is read as that member.
  */
 const withPhrases = (): Record<string, unknown> => {
   const all = [...CLASSES, ...SCROLLBAR_CLASSES, LEGACY_SCROLLBAR]
@@ -140,7 +140,7 @@ const withPhrases = (): Record<string, unknown> => {
         isUtilityPrefix: (fragment: string) => all.some((name) => name.startsWith(fragment)),
       },
       classCallSource: (token: string) =>
-        token === SCROLLBAR ? 'cm.hideScrollbar()' : (CALLS[token] ?? null),
+        token === SCROLLBAR ? 'cm.hideScrollbar' : (CALLS[token] ?? null),
       foldClassPhrases: (tokens: string[]) => {
         const found = SCROLLBAR_CLASSES.map((own) => tokens.indexOf(own))
         if (found.includes(-1)) return tokens
@@ -281,11 +281,11 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       errors: [
         calls(
           'flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-4',
-          'cm.cn(cm.flex(), cm.hideScrollbar(), cm.gap(4))',
+          'cm.cn(cm.flex(), cm.hideScrollbar, cm.gap(4))',
         ),
       ],
       output:
-        "import { getClassMap } from '@molecule/app-ui'\nfunction Pane() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.flex(), cm.hideScrollbar(), cm.gap(4))} />\n}",
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Pane() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.flex(), cm.hideScrollbar, cm.gap(4))} />\n}",
     },
     {
       name: 'half of those classes is no phrase: each is left as it is, and named on its own',

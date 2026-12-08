@@ -87,7 +87,7 @@ const MAX_DECLARATIONS = 200
  * @property {ComposerKeeps} composerKeeps Whether the composer leaves a list as it stands.
  * @property {DrawsNothing} drawsNothing Whether a class draws nothing on its own.
  * @property {((tokens: string[]) => string[]) | undefined} foldClassPhrases The list with the
- *   classes a member returns as several of them (`cm.hideScrollbar()`) as the one text that stands
+ *   classes a member returns as several of them (`cm.hideScrollbar`) as the one text that stands
  *   for the call, where they all stand in it; `undefined` where the bond cannot say.
  */
 
