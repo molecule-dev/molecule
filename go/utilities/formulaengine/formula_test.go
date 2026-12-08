@@ -31,6 +31,8 @@ var formulaCases = []formulaCase{
 	{"=CONCATENATE(B1,\"=\",A1)", "\"go-first=1\""}, {"=LEFT(\"hello\",3)", "\"hel\""},
 	{"=RIGHT(\"hello\",2)", "\"lo\""}, {"=MID(\"hello\",2,3)", "\"ell\""}, {"=LEN(\"go-🙂\")", "5"},
 	{"=TRIM(\"  go   words   \")", "\"go words\""}, {"=UPPER(\"go\")", "\"GO\""}, {"=LOWER(\"GO\")", "\"go\""},
+	{"=TRIM(\"\ufeff go \u00a0 words \ufeff\")", "\"go words\""}, {"=0+\"\ufeff 12 \ufeff\"", "12"},
+	{"=0+\"0x20000000000000000\"", "36893488147419103000"}, {"=IF(\"\ufeffTRUE\ufeff\",1,0)", "1"},
 	{"=UPPER(\"straße\")", "\"STRASSE\""}, {"=\"ß\"=\"ss\"", "true"}, {"=LOWER(\"ΟΣ\")", "\"ος\""},
 	{"=SUBSTITUTE(\"a-b-c\",\"-\",\"_\",2)", "\"a-b_c\""}, {"=ROUND(-1.5)", "-1"}, {"=ROUND(157,-1)", "160"},
 	{"=ABS(-7)", "7"}, {"=MOD(-3,2)", "1"}, {"=POWER(3,4)", "81"}, {"=SQRT(81)", "9"},
@@ -47,6 +49,21 @@ var formulaCases = []formulaCase{
 }
 
 var fixtureClock = func() time.Time { return time.Date(2026, 12, 7, 19, 8, 7, 0, time.UTC) }
+
+func TestFormulaPublicErrorAndClockHelpers(t *testing.T) {
+	first := Error(BadRef, "go-first")
+	value, found := FirstError([]Value{Number(1), first, Error(Invalid, "go-later")})
+	if !found || !value.IsError() || value != first || Number(1).IsError() {
+		t.Fatal("error helpers did not preserve the first spreadsheet error")
+	}
+	if value, found := FirstError(nil); found || value.Kind() != Blank {
+		t.Fatal("missing errors did not produce the empty value")
+	}
+	now := EvaluateBuiltinWithOptions("now", EvaluateOptions{Now: fixtureClock})
+	if date, ok := now.Time(); !ok || !date.Equal(fixtureClock()) {
+		t.Fatal("direct native builtins did not honor the caller clock")
+	}
+}
 
 func newFixtureSheet(t *testing.T) *Sheet {
 	t.Helper()

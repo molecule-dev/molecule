@@ -47,6 +47,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"oembed", "utilities/oembed"},
 		{"imap", "utilities/imap"},
 		{"git-workspace", "utilities/gitworkspace"},
+		{"formula-engine", "utilities/formulaengine"},
 		{"weather-open-meteo", "bonds/weather/openmeteo"},
 		{"calendar-google", "bonds/calendar/google"}, {"calendar-microsoft", "bonds/calendar/microsoft"},
 		{"equity-prices-iex", "bonds/equityprices/iex"},

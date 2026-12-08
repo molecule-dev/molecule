@@ -1,9 +1,9 @@
 package validation
 
 import (
-	"errors"
 	"fmt"
 	"math"
+	"math/big"
 	"regexp"
 	"strconv"
 	"strings"
@@ -55,7 +55,8 @@ func BoundedInteger(field string, number float64, bounds IntegerBounds) (int, []
 	return int(number), nil
 }
 
-func numericWhitespace(value rune) bool {
+// JavaScriptWhitespace reports whether ECMAScript trims the character.
+func JavaScriptWhitespace(value rune) bool {
 	return value >= '\t' && value <= '\r' || value >= '\u2000' && value <= '\u200a' ||
 		strings.ContainsRune(" \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff", value)
 }
@@ -64,7 +65,7 @@ var decimalQueryNumber = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9
 
 // QueryNumber implements JavaScript Number coercion for one HTTP query value.
 func QueryNumber(raw string) float64 {
-	raw = strings.TrimFunc(raw, numericWhitespace)
+	raw = strings.TrimFunc(raw, JavaScriptWhitespace)
 	switch raw {
 	case "":
 		return 0
@@ -87,9 +88,12 @@ func QueryNumber(raw string) float64 {
 			base = 2
 		}
 		if base != 0 {
-			value, err := strconv.ParseUint(raw[2:], base, 64)
-			if err == nil || errors.Is(err, strconv.ErrRange) {
-				return float64(value)
+			digits := raw[2:]
+			if !strings.HasPrefix(digits, "+") && !strings.HasPrefix(digits, "-") {
+				if value, ok := new(big.Int).SetString(digits, base); ok {
+					number, _ := value.Float64()
+					return number
+				}
 			}
 			return math.NaN()
 		}

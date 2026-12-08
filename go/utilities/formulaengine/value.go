@@ -12,6 +12,8 @@ import (
 
 	"golang.org/x/text/cases"
 	"golang.org/x/text/language"
+
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type ErrorCode string
@@ -67,11 +69,22 @@ func (v Value) StringValue() (string, bool) { return v.text, v.kind == TextKind 
 func (v Value) Bool() (bool, bool)          { return v.boolean, v.kind == BooleanKind }
 func (v Value) Time() (time.Time, bool)     { return v.date, v.kind == DateKind }
 func (v Value) ErrorCode() ErrorCode        { return v.code }
+func (v Value) IsError() bool               { return v.kind == ErrorKind }
 func (v Value) ErrorMessage() string {
 	if v.kind == ErrorKind {
 		return v.text
 	}
 	return ""
+}
+
+// FirstError returns the earliest scalar error, in input order.
+func FirstError(values []Value) (Value, bool) {
+	for _, value := range values {
+		if value.IsError() {
+			return value, true
+		}
+	}
+	return Value{}, false
 }
 
 func (v Value) MarshalJSON() ([]byte, error) {
@@ -125,21 +138,10 @@ func ToNumber(v Value) Value {
 	case DateKind:
 		return Number(DateToSerial(v.date))
 	case TextKind:
-		input := strings.TrimSpace(v.text)
-		if input == "" {
-			return Number(0)
+		if number := validation.QueryNumber(v.text); !math.IsNaN(number) && !math.IsInf(number, 0) {
+			return Number(number)
 		}
-		if len(input) >= 3 && input[0] == '0' && strings.ContainsRune("xXbBoO", rune(input[1])) {
-			if n, err := strconv.ParseUint(input, 0, 64); err == nil {
-				return Number(float64(n))
-			}
-		}
-		if !strings.ContainsAny(input, "_xX") {
-			if n, err := strconv.ParseFloat(input, 64); err == nil && !math.IsNaN(n) && !math.IsInf(n, 0) {
-				return Number(n)
-			}
-		}
-		return Error(Invalid, "Cannot coerce "+strconv.Quote(v.text)+" to number")
+		return Error(Invalid, `Cannot coerce "`+v.text+`" to number`)
 	default:
 		return Error(Invalid, "")
 	}
@@ -182,13 +184,13 @@ func ToBoolean(v Value) Value {
 	case NumberKind:
 		return Boolean(v.number != 0)
 	case TextKind:
-		switch strings.ToUpper(strings.TrimSpace(v.text)) {
+		switch upper(strings.TrimFunc(v.text, validation.JavaScriptWhitespace)) {
 		case "TRUE":
 			return Boolean(true)
 		case "FALSE":
 			return Boolean(false)
 		}
-		return Error(Invalid, "Cannot coerce "+strconv.Quote(v.text)+" to boolean")
+		return Error(Invalid, `Cannot coerce "`+v.text+`" to boolean`)
 	default:
 		return Error(Invalid, "")
 	}

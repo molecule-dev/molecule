@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf16"
+
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var builtins = map[string]builtin{
@@ -18,8 +20,10 @@ var builtins = map[string]builtin{
 	"ISERROR": plain(kindTest(ErrorKind)), "ISNUMBER": plain(kindTest(NumberKind)), "ISBLANK": plain(kindTest(Blank)),
 	"CONCAT": plain(concat), "CONCATENATE": plain(concat),
 	"LEFT": plain(textSlice("LEFT")), "RIGHT": plain(textSlice("RIGHT")), "MID": plain(textSlice("MID")),
-	"LEN":        plain(textOperation(func(text string) Value { return Number(float64(len(utf16.Encode([]rune(text))))) })),
-	"TRIM":       plain(textOperation(func(text string) Value { return Text(strings.Join(strings.Fields(text), " ")) })),
+	"LEN": plain(textOperation(func(text string) Value { return Number(float64(len(utf16.Encode([]rune(text))))) })),
+	"TRIM": plain(textOperation(func(text string) Value {
+		return Text(strings.Join(strings.FieldsFunc(text, validation.JavaScriptWhitespace), " "))
+	})),
 	"UPPER":      plain(textOperation(func(text string) Value { return Text(upper(text)) })),
 	"LOWER":      plain(textOperation(func(text string) Value { return Text(lower(text)) })),
 	"SUBSTITUTE": plain(substitute),
@@ -102,7 +106,7 @@ func condition(input Value) func(Value) bool {
 				break
 			}
 		}
-		if strings.TrimSpace(expected.text) != "" {
+		if strings.TrimFunc(expected.text, validation.JavaScriptWhitespace) != "" {
 			if numeric := ToNumber(expected); numeric.kind == NumberKind {
 				expected = numeric
 			}

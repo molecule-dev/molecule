@@ -206,6 +206,11 @@ func BuiltinNames() []string {
 }
 
 func EvaluateBuiltin(name string, values ...[]Value) Value {
+	return EvaluateBuiltinWithOptions(name, EvaluateOptions{}, values...)
+}
+
+// EvaluateBuiltinWithOptions evaluates the named function with an optional clock.
+func EvaluateBuiltinWithOptions(name string, options EvaluateOptions, values ...[]Value) Value {
 	name = strings.ToUpper(name)
 	implementation := builtins[name]
 	if implementation == nil {
@@ -215,5 +220,8 @@ func EvaluateBuiltin(name string, values ...[]Value) Value {
 	for i, value := range values {
 		args[i] = argument(value)
 	}
-	return implementation(args, time.Now)
+	if options.Now == nil {
+		options.Now = time.Now
+	}
+	return implementation(args, options.Now)
 }
