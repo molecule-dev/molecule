@@ -188,7 +188,7 @@ class WearableOAuth:
         params: Mapping[str, str],
         operation: str,
         *,
-        parse: bool = True,
+        token_response: bool = True,
     ) -> dict[str, Any]:
         headers = {"Accept": "application/json"}
         payload = dict(params)
@@ -197,7 +197,7 @@ class WearableOAuth:
             headers["Authorization"] = "Basic " + b64encode(
                 f"{client_id}:{secret}".encode()
             ).decode("ascii")
-        else:
+        elif token_response:
             payload["client_id"] = client_id
         try:
             async with httpx.AsyncClient(
@@ -210,7 +210,7 @@ class WearableOAuth:
                         f"{self._display_name} {operation} failed (HTTP {response.status_code}).",
                         response.status_code,
                     )
-                if not parse:
+                if not token_response:
                     return {}
                 result = response.json()
         except (httpx.HTTPError, ValueError, UnicodeError):
@@ -312,7 +312,7 @@ class WearableOAuth:
                     self._revoke_url,
                     {self._revoke_field: record.accessToken},
                     "revocation",
-                    parse=False,
+                    token_response=False,
                 )
             except (LookupError, RuntimeError, ValueError, VendorError):
                 pass

@@ -485,17 +485,18 @@
     "checks": [{"path": "python/tests/test_wearable.py", "case": "named provider lookup, stable normalized daily records, separate provider credential stores and user-scoped operation contracts", "mode": "contract"}]
   },
   "@molecule/api-wearable-fitbit": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/fitbit_wearable.py", "python/src/molecule_api/bonds/wearable_oauth.py", "python/src/molecule_api/bonds/wearable_store.py", "python/src/molecule_api/bonds/managed_wearables.py"],
     "checks": [
       {"path": "python/tests/test_wearable.py", "case": "PKCE code challenge, form-encoded OAuth, one refresh under concurrent 401s, metric activity, sleep, heart-rate zones, weight, and revocation failure cleanup", "mode": "stub-server"},
-      {"path": "python/tests/test_wearable.py", "case": "SQLite and PostgreSQL application startup, encrypted token persistence, and atomic single-use code verifier consumption", "mode": "local-live"}
+      {"path": "python/tests/test_wearable.py", "case": "SQLite and PostgreSQL application startup, encrypted token persistence, and atomic single-use code verifier consumption", "mode": "local-live"},
+      {"path": "python/tests/test_wearable.py", "case": "Original TypeScript and Python agree on deterministic PKCE and OAuth queries, code exchange, expired-access retry, activity, sleep, heart rate, weights, and the public-client revocation body.", "mode": "stub-server"}
     ]
   },
   "@molecule/api-wearable-oura": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/oura_wearable.py", "python/src/molecule_api/bonds/wearable_oauth.py", "python/src/molecule_api/bonds/wearable_store.py", "python/src/molecule_api/bonds/managed_wearables.py"],
-    "checks": [{"path": "python/tests/test_wearable.py", "case": "Basic OAuth, proactive refresh, exact date and datetime queries, normalized activity and sleep phase runs, resting heart-rate estimate, and revocation cleanup", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_wearable.py", "case": "Basic OAuth, proactive refresh, exact date and datetime queries, normalized activity and sleep phase runs, resting heart-rate estimate, and revocation cleanup", "mode": "stub-server"}, {"path": "python/tests/test_wearable.py", "case": "Original TypeScript and Python agree on OAuth query parameters, Basic-token exchange and refresh, activity, hypnogram segments, resting heart rate, unsupported weights, and local cleanup after a failed revocation.", "mode": "stub-server"}]
   },
   "@molecule/api-external-auth": {
     "status": "verified",

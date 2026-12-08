@@ -10,7 +10,6 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.fitbit_wearable import FitbitWearable, sha256_base64_url
 from molecule_api.bonds.json_http import VendorError
@@ -344,6 +343,113 @@ async def test_oura_basic_auth_refresh_data_and_redacted_errors(wearable_server)
     assert await ring.get_weight("unknown", {"start": _DAY, "end": _DAY}) == []
     await ring.disconnect("host-user")
     assert received[-1][2]["access_token"] == ["oura-new"] and credentials.records == {}
+
+
+@pytest.mark.parametrize("vendor", ["fitbit", "oura"])
+async def test_wearable_contract_matches_original_on_same_receiver(
+    vendor, wearable_server, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_ZOD_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original Molecule dependencies are required")
+    url, received = wearable_server
+    clock = [500]
+    credentials = Credentials()
+    verifiers = Verifiers()
+    fitbit = vendor == "fitbit"
+    version = "1" if fitbit else "v2"
+    config = {
+        "clientId": "fixture-app",
+        "clientSecret": "" if fitbit else "oura-fixture",
+        "redirectUri": f"https://example.test/{vendor}",
+        "apiBaseUrl": f"{url}/{version}",
+        "tokenUrl": f"{url}/{vendor}/token",
+        "revokeUrl": f"{url}/{vendor}/revoke",
+    }
+    user, code = "fixture-user", "fixture-code"
+    reference = await run_original_provider(
+        f"bonds/wearable/{vendor}",
+        """
+        let clock = 500;
+        const stored = new Map(), verifiers = new Map();
+        const credentialsStore = {
+          async read(user, name) { return stored.get(user+':'+name) ?? null; },
+          async write(name, row) { stored.set(row.userId+':'+name,row); },
+          async remove(user, name) { stored.delete(user+':'+name); }
+        };
+        const codeVerifierStore = {
+          async put(key, value) { verifiers.set(key,value); },
+          async take(key) {
+            const value = verifiers.get(key) ?? null;
+            verifiers.delete(key);
+            return value;
+          }
+        };
+        const wearable = provider.createProvider({...data.config,credentialsStore,codeVerifierStore,
+          now:()=>clock,randomBytes:size=>new Uint8Array(size)});
+        const started = await wearable.startAuthorize();
+        if (data.fitbit) await codeVerifierStore.put(data.code, await codeVerifierStore.take(started.state));
+        const {providerAccountId, expiresAt, scopes} = await wearable.connect(data.user,data.code);
+        if (!data.fitbit) clock = 31000;
+        const activity = await wearable.getDailyActivity(data.user,data.day);
+        const sleep = await wearable.getDailySleep(data.user,data.day);
+        const heart = await wearable.getDailyHeartRate(data.user,data.day);
+        const weight = await wearable.getWeight(data.user,{start:'2026-04-01',end:data.day});
+        await wearable.disconnect(data.user);
+        process.stdout.write(JSON.stringify({started,providerAccountId,expiresAt,scopes,activity,sleep,heart,weight,
+          removed: stored.size === 0}));
+        """,
+        {"config": config, "day": _DAY, "fitbit": fitbit, "user": user, "code": code},
+        fixtures=(fixture,),
+    )
+    original_calls = received[:]
+    received.clear()
+    common = {
+        "client_id": config["clientId"],
+        "client_secret": config["clientSecret"],
+        "api_base_url": config["apiBaseUrl"],
+        "token_url": config["tokenUrl"],
+        "revoke_url": config["revokeUrl"],
+        "now": lambda: clock[0],
+        "random_bytes": bytes,
+    }
+    if fitbit:
+        wearable = FitbitWearable(
+            credentials, config["redirectUri"], code_verifier_store=verifiers, **common
+        )
+        started = await wearable.start_authorize()
+        await verifiers.put(code, await verifiers.take(started["state"]))
+    else:
+        wearable = OuraWearable(credentials, config["redirectUri"], **common)
+        started = wearable.start_authorize()
+    connection = await wearable.connect(user, code)
+    if not fitbit:
+        clock[0] = 31000
+    activity = await wearable.get_daily_activity(user, _DAY)
+    sleep = await wearable.get_daily_sleep(user, _DAY)
+    heart = await wearable.get_daily_heart_rate(user, _DAY)
+    weight = await wearable.get_weight(user, {"start": "2026-04-01", "end": _DAY})
+    await wearable.disconnect(user)
+
+    reference_started = reference.pop("started")
+    assert started["state"] == reference_started["state"]
+    actual_url, expected_url = (
+        urlsplit(started["url"]),
+        urlsplit(reference_started["url"]),
+    )
+    assert actual_url._replace(query="") == expected_url._replace(query="")
+    assert parse_qs(actual_url.query) == parse_qs(expected_url.query)
+    assert reference == {
+        "providerAccountId": connection.providerAccountId,
+        "expiresAt": connection.expiresAt,
+        "scopes": list(connection.scopes),
+        "activity": activity,
+        "sleep": sleep,
+        "heart": heart,
+        "weight": weight,
+        "removed": not credentials.records,
+    }
+    assert received == original_calls
 
 
 @pytest.mark.parametrize("engine", ["sqlite", "postgresql"])

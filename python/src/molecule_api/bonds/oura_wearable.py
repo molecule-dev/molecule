@@ -144,6 +144,7 @@ class OuraWearable(WearableOAuth):
     )
     _scopes = ("daily", "heartrate", "personal", "session")
     _revoke_field = "access_token"
+    _resource_headers: ClassVar[Mapping[str, str]] = {"Accept-Language": "*"}
     secret_definitions: ClassVar[tuple[SecretDefinition, ...]] = (
         SecretDefinition("OAUTH_OURA_CLIENT_ID", "Oura OAuth application ID."),
         SecretDefinition("OAUTH_OURA_CLIENT_SECRET", "Oura OAuth client secret."),
