@@ -3120,6 +3120,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-activity-feed"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-address"
 version = "0.1.0"
 dependencies = [

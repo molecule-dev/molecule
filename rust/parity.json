@@ -8571,7 +8571,25 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions",
+          "mode": "contract",
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs"
+        },
+        {
+          "case": "postgres_activity_feed_preserves_actor_identity_filters_and_independent_seen_positions",
+          "mode": "local-live",
+          "path": "rust/crates/activity-feed/tests/activity_feed_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/activity-feed/src/lib.rs",
+        "rust/crates/activity-feed/src/store.rs",
+        "rust/crates/activity-feed/schema/postgresql.sql",
+        "rust/crates/activity-feed/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-address": {
       "group": "resources",
