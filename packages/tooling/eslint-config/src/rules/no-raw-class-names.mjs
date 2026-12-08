@@ -77,11 +77,14 @@
  *   (`'transition'`, returned by a function named for a class) is named and never written, since a
  *   value of another kind can share its spelling. Never markup, never a selector, never a test
  *   file;
- * - it is a literal, or a template with no hole; `as const` and a tagged template keep it. A
- *   template with holes whose holes stand apart from the text around them is one list, written as
- *   the parts the template joined (`[cm.flex(), size, cm.sp('p', 4)].join(' ')`; whitespace other
- *   than one space stays as text of its own). One with a hole glued into a word builds a class
- *   name, and is left to its parts;
+ * - it is a literal, or a template with no hole; a tagged template keeps it. A literal under an
+ *   assertion of `const` is replaced as that assertion. A template with holes whose holes stand
+ *   apart from the text around them is one list, written as the parts the template joined
+ *   (`[cm.flex(), size, cm.sp('p', 4)].join(' ')`; whitespace other than one space stays as text of
+ *   its own). A hole stands apart too where its own value begins, or ends, with whitespace or with
+ *   nothing (`p-4${on ? ' mt-2' : ''}`), and the text beside it is joined to it by a sum, as the
+ *   template joined them. Any other hole glued into a word builds a class name, and is left to its
+ *   parts;
  * - the class map is reachable where the string is evaluated: `cm` where that name is bound to
  *   the map, else a `cm` the fix declares at the top of the outermost function around the string
  *   (`const cm = getClassMap()`, imported when the file lacks it), which stands for every string
@@ -95,7 +98,8 @@
  *   what the declaration holds. A constant the module declares for its own use becomes a function
  *   (`const focusRing = () => getClassMap().outline()`), and each read of it in the module a call
  *   (`focusRing()`); a list of such strings holds a function an element at a time, where it is read
- *   an element at a time. Anything else there is named and left.
+ *   an element at a time (its length may be read too, which stays the same). Anything else there
+ *   is named and left.
  *
  * An argument of a composer (`cm.cn(cm.card, 'gap-4 p-4')`) becomes the calls as separate
  * arguments; any other string becomes one call, or the arguments of the class map's own composer
@@ -116,7 +120,10 @@
  * last class of one value and the first of the next become one word. There the string is a list of
  * a composer's own, so a class with no call stays as an argument beside the calls. Found
  * 2026-12-08: the rewrite of the flagship apps joined `tabular-nums` to `text-surface` in 141
- * places, and only the browser comparison of the built apps saw it.
+ * places, and only the browser comparison of the built apps saw it. The same day, in a string
+ * inside a template's hole (`object-cover${isLast ? ' blur-[2px] brightness-50' : ''}`), which
+ * the comparison did not see: the state that shows it is not on a route it visits. So a hole of a
+ * template and an element of a list keep the whitespace of each edge that has something beside it.
  *
  * The composer is written only where it leaves the list as it stands. A Tailwind app's startup
  * registers a class merger that drops an earlier class a later one conflicts with, and a list an
@@ -805,10 +812,21 @@ export const noRawClassNames = {
         })
         return 'reported'
       }
-      // A string of classes that each draw nothing is named for removal: with no call to write
-      // beside them there is nothing the fix could put in their place.
+      // A string of classes that each draw nothing is named for removal. A string on its own is
+      // emptied: with no call to write, nothing stands in its place, and it drew nothing.
       if (offenders.every(drawsNothing)) {
-        report(node, 'drawsNothing', shown)
+        const alone =
+          node.type === 'Literal' &&
+          typeof node.value === 'string' &&
+          node.value.trim().split(/\s+/).filter(Boolean).every(drawsNothing)
+        context.report({
+          node,
+          messageId: 'drawsNothing',
+          data: { text: shown, fragment: shown },
+          fix: alone
+            ? (fixer) => fixer.replaceText(node, node.raw.startsWith('"') ? '""' : "''")
+            : null,
+        })
         return 'reported'
       }
       return { tokens, offenders, shown, kind }
@@ -1080,8 +1098,12 @@ export const noRawClassNames = {
       // file) is outside the script's scopes, so its reads cannot be written.
       if (TEMPLATE_FILE.test(context.filename ?? context.physicalFilename ?? '')) return null
       const list = node.parent.type === 'ArrayExpression' ? node.parent : null
-      const holder = (list ?? node).parent
-      if (holder.type !== 'VariableDeclarator' || holder.init !== (list ?? node)) return null
+      // What holds the value, through what only wraps it (`[…] as const`, a list the module keeps).
+      let whole = list ?? node
+      while (WRAPPERS.has(whole.parent.type) && whole.parent.expression === whole)
+        whole = whole.parent
+      const holder = whole.parent
+      if (holder.type !== 'VariableDeclarator' || holder.init !== whole) return null
       // A constant at the top of the module that no other module reads.
       const declaration = holder.parent
       if (
@@ -1125,8 +1147,13 @@ export const noRawClassNames = {
         const read = identifier.parent
         if (!enclosingFunction(identifier)) return null
         if (list) {
-          if (read.type !== 'MemberExpression' || read.object !== identifier || !read.computed)
+          if (read.type !== 'MemberExpression' || read.object !== identifier || read.optional)
             return null
+          // The length of a list is the length of the list of functions it becomes.
+          if (!read.computed) {
+            if (read.property.type === 'Identifier' && read.property.name === 'length') continue
+            return null
+          }
           // A read a pass before already calls.
           if (read.parent?.type === 'CallExpression' && read.parent.callee === read) continue
           edits.push((fixer) => fixer.insertTextAfterRange(read.range, '()'))
@@ -1228,24 +1255,28 @@ export const noRawClassNames = {
       )
         return null
       const parent = target.parent
-      // `('p-4') as const` may hold a literal only, and a tagged template keeps its template.
+      // A tagged template keeps its template.
+      if (parent.type === 'TaggedTemplateExpression') return null
+      // A literal under an assertion of `const` is replaced as that assertion: a call cannot stand
+      // under one, which only a literal may carry.
       if (
-        parent.type === 'TSTypeAssertion' ||
-        parent.type === 'TaggedTemplateExpression' ||
-        (parent.type === 'TSAsExpression' && /\bas\s+const\s*$/.test(sourceCode.getText(parent)))
+        (parent.type === 'TSAsExpression' && /\bas\s+const\s*$/.test(sourceCode.getText(parent))) ||
+        (parent.type === 'TSTypeAssertion' && sourceCode.getText(parent.typeAnnotation) === 'const')
       )
-        return null
+        return { node: parent, jsx: false }
       return { node: target, jsx: parent.type === 'JSXAttribute' && parent.value === target }
     }
 
     /**
      * The whitespace that joins a string to a value beside it, where the string is text in a list
      * built by joining values: an operand of `+` (`cm.textSize('sm') + ' text-primary'`,
-     * `'p-4 ' + tone`), or what an appending assignment adds (`el.className += ' p-4'`). The
-     * whitespace at such an edge is what separates the last class before it from the first after
-     * it: a call written in the string's place has none, so it stays as text of its own.
+     * `'p-4 ' + tone`), what an appending assignment adds (`el.className += ' p-4'`), a hole of a
+     * template or an element of a list with text or a value beside it (`` `p-4${on ? ' mt-2' : ''}` ``),
+     * and the same through a call that joins a list's values with whitespace. The whitespace at
+     * such an edge is what separates the last class before it from the first after it: a call
+     * written in the string's place has none, so it stays as text of its own.
      *
-     * @param {import('estree').Node} target - The string literal, or a template with no hole.
+     * @param {import('estree').Node} node - The string literal, or a template with no hole.
      * @param {string} text - The string as written.
      * @returns {{ leading: string, trailing: string } | null} The whitespace at each joined edge; or
      *   `null` when no value is joined to the string by its own whitespace.
@@ -1271,10 +1302,65 @@ export const noRawClassNames = {
           // The string is added to what is there: its start meets the end of that.
           if (leftOpen) leading = /^\s+/.exec(text)?.[0] ?? ''
           break
+        } else if (
+          (p.type === 'TemplateLiteral' && p.expressions.includes(n)) ||
+          (p.type === 'ArrayExpression' && p.elements.includes(n))
+        ) {
+          // A hole of a template, or an element of a list, is joined to what stands beside it
+          // there: an edge with something beside it keeps its whitespace. An edge with nothing
+          // beside it is still open to what joins the whole template or list.
+          if (p.type === 'TemplateLiteral') {
+            const at = p.expressions.indexOf(n)
+            if (leftOpen && p.quasis[at].value.cooked !== '') {
+              leading = /^\s+/.exec(text)?.[0] ?? ''
+              leftOpen = false
+            }
+            if (rightOpen && p.quasis[at + 1].value.cooked !== '') {
+              trailing = /\s+$/.exec(text)?.[0] ?? ''
+              rightOpen = false
+            }
+          } else {
+            const at = p.elements.indexOf(n)
+            if (leftOpen && at > 0) {
+              leading = /^\s+/.exec(text)?.[0] ?? ''
+              leftOpen = false
+            }
+            if (rightOpen && at < p.elements.length - 1) {
+              trailing = /\s+$/.exec(text)?.[0] ?? ''
+              rightOpen = false
+            }
+          }
+        } else if (
+          (p.type === 'MemberExpression' && methodCallee(p) && p.object === n) ||
+          givesBackListValues(p, n)
+        ) {
+          // A list is read through the method called on it, and the call that gives its values back
+          // leaves its edges as they were (`[…].filter(Boolean).join(' ')`): what the result is
+          // joined to, the first element's start and the last one's end are.
         } else if (!VALUE_WRAPPERS.has(p.type)) break
       }
       return leading || trailing ? { leading, trailing } : null
     }
+
+    /**
+     * Whether a call gives back the values of the list it is made on, as they stand: joined with
+     * whitespace, or some of them (`filter`, `flat`). A call that computes with them does not.
+     *
+     * @param {import('estree').Node} call - The call.
+     * @param {import('estree').Node} made - The member access the call is made on.
+     * @returns {boolean} Whether the call is one of these.
+     */
+    const givesBackListValues = (call, made) =>
+      call.type === 'CallExpression' &&
+      call.callee === made &&
+      methodCallee(made) &&
+      (made.property.name === 'filter' ||
+        made.property.name === 'flat' ||
+        (made.property.name === 'join' &&
+          call.arguments.length > 0 &&
+          call.arguments.every(
+            (argument) => typeof argument.value === 'string' && /^\s*$/.test(argument.value),
+          )))
 
     /** Whitespace as a string of its own; a newline or a tab inside it is written as an escape. */
     const whitespaceText = (text) =>
@@ -1945,15 +2031,161 @@ export const noRawClassNames = {
     }
 
     /**
+     * Whether a hole's value begins, or ends, with whitespace or with nothing, as the way it is
+     * written says: a string, a sum, a choice or a conjunction of such. A value of another kind
+     * (`tone`, a call) may begin with anything.
+     *
+     * @param {import('estree').Node} expression - The hole's expression.
+     * @param {'left' | 'right'} side - The edge in question.
+     * @returns {boolean} Whether no class of the text beside the hole can be glued to that edge.
+     */
+    function edgeIsApart(expression, side) {
+      const first = side === 'left'
+      switch (expression.type) {
+        case 'Literal':
+          return (
+            typeof expression.value === 'string' &&
+            (expression.value === '' || (first ? /^\s/ : /\s$/).test(expression.value))
+          )
+        case 'BinaryExpression':
+          return (
+            expression.operator === '+' &&
+            edgeIsApart(first ? expression.left : expression.right, side)
+          )
+        case 'ConditionalExpression':
+          return edgeIsApart(expression.consequent, side) && edgeIsApart(expression.alternate, side)
+        case 'LogicalExpression':
+          return edgeIsApart(expression.left, side) && edgeIsApart(expression.right, side)
+        case 'ChainExpression':
+        case 'TSAsExpression':
+        case 'TSTypeAssertion':
+        case 'TSNonNullExpression':
+        case 'TSSatisfiesExpression':
+          return edgeIsApart(expression.expression, side)
+        default:
+          return false
+      }
+    }
+
+    /**
+     * Whether an expression is class text all of which the fix has written: calls on the class map,
+     * whitespace and nothing, joined by sums, choices and conjunctions. Such a hole's value is
+     * known to the last character, so text glued to it can be joined to it by a sum, as the
+     * template joined them, and render the same.
+     *
+     * @param {import('estree').Node} expression - The hole's expression.
+     * @returns {boolean} Whether nothing in it is a string of classes or a value of another kind.
+     */
+    function isWrittenClassText(expression) {
+      switch (expression.type) {
+        case 'Literal':
+          return typeof expression.value === 'string' && /^\s*$/.test(expression.value)
+        case 'CallExpression':
+        case 'MemberExpression':
+          // A call on the class map, or a member read from it, through what the map returns:
+          // `cm.flex()`, `cm.card`, `getClassMap().when({ on: 'hover' }).bgColor('error')`.
+          return onClassMap(expression)
+        case 'BinaryExpression':
+          return (
+            expression.operator === '+' &&
+            isWrittenClassText(expression.left) &&
+            isWrittenClassText(expression.right)
+          )
+        case 'ConditionalExpression':
+          return (
+            isWrittenClassText(expression.consequent) && isWrittenClassText(expression.alternate)
+          )
+        case 'LogicalExpression':
+          return isWrittenClassText(expression.left) && isWrittenClassText(expression.right)
+        case 'ChainExpression':
+        case 'TSAsExpression':
+        case 'TSTypeAssertion':
+        case 'TSNonNullExpression':
+        case 'TSSatisfiesExpression':
+          return isWrittenClassText(expression.expression)
+        default:
+          return false
+      }
+    }
+
+    /**
+     * Whether a call or a member read is made on the class map, through what the map returns.
+     *
+     * @param {import('estree').Node} expression - The call (`cm.flex()`,
+     *   `getClassMap().when({ on: 'hover' }).bgColor('error')`) or the member read (`cm.card`).
+     * @returns {boolean} Whether what it is made on is `getClassMap()` or a name bound to the map.
+     */
+    function onClassMap(expression) {
+      let at = expression
+      for (;;) {
+        if (at.type === 'MemberExpression' && !at.computed && !at.optional) {
+          at = at.object
+          continue
+        }
+        if (
+          at.type === 'CallExpression' &&
+          !(at.callee.type === 'Identifier' && at.callee.name === 'getClassMap')
+        ) {
+          at = at.callee
+          continue
+        }
+        break
+      }
+      if (at.type === 'CallExpression') return at.callee.name === 'getClassMap'
+      if (at.type !== 'Identifier' || at.name !== 'cm') return false
+      try {
+        const bound = bindingOf(sourceCode.getScope(expression), 'cm')
+        return !!bound && boundToClassMap(bound)
+      } catch (_error) {
+        return false
+      }
+    }
+
+    /**
+     * Whether an expression still holds a string of classes the fix would write: the template
+     * waits for those, and is rewritten as one list once nothing in it is left to fix.
+     *
+     * @param {import('estree').Node} expression - The hole's expression.
+     * @returns {boolean} Whether a string inside it is class text every class of which has a call.
+     */
+    function holdsClassString(expression) {
+      let found = false
+      // The walk needs no scope: only the nodes under the expression are looked at.
+      const visit = (node) => {
+        if (found || !node || typeof node.type !== 'string') return
+        if (node.type === 'Literal' && typeof node.value === 'string') {
+          const tokens = node.value.trim().split(/\s+/).filter(Boolean)
+          if (
+            tokens.length &&
+            tokens.every((token) => drawsNothing(token) || classCallSource(token))
+          ) {
+            found = true
+            return
+          }
+        }
+        for (const key of Object.keys(node)) {
+          if (['parent', 'loc', 'range', 'tokens', 'comments'].includes(key)) continue
+          const value = node[key]
+          if (Array.isArray(value)) value.forEach((child) => visit(child))
+          else if (value && typeof value.type === 'string') visit(value)
+        }
+      }
+      visit(expression)
+      return found
+    }
+
+    /**
      * A template with holes, as one class list where it is class text: each run of class names
      * becomes the calls that return them, each hole the value it stands for, and each run of
      * whitespace between them text of its own. The template only joined its parts; the list is
      * joined the same way (`[…].join(' ')`), so the composer merges nothing here.
      *
      * Only a template whose holes stand apart from the text around them is a list: one glued into
-     * a word builds a class name, which the visitor reports on its own. A part that is no class
-     * list, or has a report of its own (markup, a colour not yet declared), keeps every part to
-     * itself.
+     * a word builds a class name, which the visitor reports on its own. A hole stands apart where
+     * whitespace parts it from the text, or where its own value begins, or ends, with whitespace
+     * or with nothing (`p-4${on ? ' mt-2' : ''}`): the text is then joined to the hole as the
+     * template joined them, by a sum. A part that is no class list, or has a report of its own
+     * (markup, a colour not yet declared), keeps every part to itself.
      *
      * @param {import('estree').Node} node - The template with holes.
      * @param {object | null} verdict - Where the template was found to be class text.
@@ -1966,15 +2198,31 @@ export const noRawClassNames = {
       const last = quasis.length - 1
       const written = (quasi) => quasi.value.cooked ?? quasi.value.raw
       // An expression with text glued to it, before or after, makes one word with that text; so do
-      // two expressions with nothing between them.
+      // two expressions with nothing between them. A hole may stand glued where its own value
+      // begins, or ends, with whitespace or with nothing, or is class text the fix has written:
+      // the text is then joined to it by a sum, exactly as the template joined them.
+      const stands = (expression, side) =>
+        edgeIsApart(expression, side) || isWrittenClassText(expression)
       for (const [index, quasi] of quasis.entries()) {
         const text = written(quasi)
         if (!text) {
           if (index > 0 && index < last) return false
           continue
         }
-        if (index > 0 && !/^\s/.test(text)) return false
-        if (index < last && !/\s$/.test(text)) return false
+        if (index > 0 && !/^\s/.test(text) && !stands(node.expressions[index - 1], 'right')) {
+          return false
+        }
+        if (index < last && !/\s$/.test(text) && !stands(node.expressions[index], 'left'))
+          return false
+      }
+      // A string of classes inside a hole is written where it stands first. Until then the text is
+      // reported part by part, as the text of a template that is no list is, and nothing is written.
+      if (node.expressions.some(holdsClassString)) {
+        for (const quasi of quasis) {
+          const text = written(quasi)
+          if (text.trim()) check(quasi, text, classify(quasi))
+        }
+        return true
       }
       const parts = []
       const unread = []
@@ -1999,7 +2247,16 @@ export const noRawClassNames = {
           kind ||= list.kind
         }
         if (trail) parts.push({ space: trail })
-        if (index < last) parts.push({ source: sourceCode.getText(node.expressions[index]) })
+        if (index < last) {
+          // A hole with no whitespace between it and the classes beside it is joined to them by a
+          // sum, as the template joined them.
+          const next = written(quasis[index + 1])
+          parts.push({
+            source: node.expressions[index],
+            gluedLeft: !!classes && !trail,
+            gluedRight: next !== '' && !/^\s/.test(next),
+          })
+        }
       }
       // A list is rewritten for a class that has a call; a name the text cannot hold in quotes stays.
       if (!parts.some((part) => part.call)) return false
@@ -2016,19 +2273,41 @@ export const noRawClassNames = {
       const lazy = reached === null ? getterFor({ node }) : null
       const access = lazy ? lazy.access : reached
       // Joined as the template joined its parts.
-      const joinedList = (reach) =>
-        `[${parts
-          .filter((part) => !single || !part.space)
-          .map((part) =>
-            part.call
-              ? reach + part.call
-              : part.source
-                ? part.source
-                : part.space
-                  ? whitespaceText(part.space)
-                  : quoted(part.text),
-          )
-          .join(', ')}].join(${single ? "' '" : "''"})`
+      const joinedList = (reach) => {
+        const items = []
+        // Whether the part before was a hole glued to what comes after it.
+        let glued = false
+        for (const part of parts) {
+          if (single && part.space) continue
+          if (part.source) {
+            // A sum binds tighter than a choice or a conjunction: a hole that enters one on either
+            // side is parenthesized, to stay one value of its own.
+            const choice =
+              (part.gluedLeft || part.gluedRight) &&
+              /^(Conditional|Logical)Expression$/.test(part.source.type)
+            const text = choice
+              ? `(${sourceCode.getText(part.source)})`
+              : sourceCode.getText(part.source)
+            if (items.length && (part.gluedLeft || glued))
+              items[items.length - 1] = `${items[items.length - 1]} + ${text}`
+            else items.push(text)
+            glued = part.gluedRight
+            continue
+          }
+          const text = part.call
+            ? reach + part.call
+            : part.space
+              ? whitespaceText(part.space)
+              : quoted(part.text)
+          if (items.length && glued)
+            items[items.length - 1] = `${items[items.length - 1]} + ${text}`
+          else items.push(text)
+          glued = false
+        }
+        return items.length === 1
+          ? items[0]
+          : `[${items.join(', ')}].join(${single ? "' '" : "''"})`
+      }
       const shown = lazy
         ? `get ${lazy.name}() { return ${joinedList(access.text)} }`
         : joinedList(access?.text ?? 'cm.')

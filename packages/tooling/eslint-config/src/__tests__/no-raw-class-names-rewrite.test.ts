@@ -189,12 +189,22 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
         "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.sp('p', 4), cm.gap(4))} />\n}",
     },
     {
-      name: 'a switch of Tailwind 3 on its own is named for removal, with no fix: nothing could stand in its place',
+      name: 'a switch of Tailwind 3 on its own is emptied: nothing could stand in its place, and it drew nothing',
       code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className="transform" />\n}',
       options: tailwindMode,
       settings: withSwitch(),
       errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
-      output: null,
+      output:
+        'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className="" />\n}',
+    },
+    {
+      name: 'a switch of Tailwind 3 alone in an argument of the composer empties that argument, and the rest stands',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.cn('transform', cm.flex())} />\n}",
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.cn('', cm.flex())} />\n}",
     },
     {
       name: 'a font family the app has not declared is named with the declaration that makes the call compile, and nothing is written',
@@ -774,20 +784,42 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       options: tailwindMode,
     },
     {
+      // The string inside the hole is written first, where it stands; the list is written on the
+      // next pass, and until then the text is reported part by part, as a template that is no list is.
       name: 'the text of a template that is no class stays as text, and a name with no call beside the calls; a class list of its own inside a hole is written where it stands, on the next pass',
       code: component(
         "return <div className={`${active ? 'p-4' : ''} flex gap-4 ${tone} chart-tip hover:bg-error`} />",
       ),
       output: component(
-        "return <div className={[active ? 'p-4' : '', cm.flex(), cm.gap(4), tone, 'chart-tip', cm.when({ on: 'hover' }).bgColor('error')].join(' ')} />",
+        "return <div className={`${active ? cm.sp('p', 4) : ''} flex gap-4 ${tone} chart-tip hover:bg-error`} />",
       ),
       errors: [
-        calls(
-          'flex gap-4 hover:bg-error',
-          "[active ? 'p-4' : '', cm.flex(), cm.gap(4), tone, 'chart-tip', cm.when({ on: 'hover' }).bgColor('error')].join(' ')",
-        ),
         calls('p-4', "cm.sp('p', 4)"),
+        calls('flex gap-4', 'cm.cn(cm.flex(), cm.gap(4))'),
+        calls('hover:bg-error', "cm.cn('chart-tip', cm.when({ on: 'hover' }).bgColor('error'))"),
       ],
+      options: tailwindMode,
+    },
+    {
+      // The string inside the hole keeps the whitespace that parts it from the text before it;
+      // the template is written as the template joined them on the next pass (see the suite below).
+      name: 'a hole glued to the text before it: the string inside keeps the whitespace that parts them',
+      code: component('return <div className={`p-4${active ? " gap-4" : ""}`} />'),
+      output: component('return <div className={`p-4${active ? \' \' + cm.gap(4) : ""}`} />'),
+      errors: [calls('p-4', "cm.sp('p', 4)"), calls('gap-4', "' ' + cm.gap(4)")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a hole glued to the text after it: the string inside keeps the whitespace that parts them',
+      code: component('return <div className={`${active ? "p-4 " : ""}gap-4`} />'),
+      output: component("return <div className={`${active ? cm.sp('p', 4) + ' ' : \"\"}gap-4`} />"),
+      errors: [calls('p-4', "cm.sp('p', 4) + ' '"), calls('gap-4', 'cm.gap(4)')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a hole glued to the text with a value nothing can vouch for keeps the template to its parts, which are named and not written',
+      code: component('return <div className={cn(`p-4${tone}gap-4`)} />'),
+      errors: [calls('p-4', "cm.sp('p', 4)"), calls('gap-4', 'cm.gap(4)')],
       options: tailwindMode,
     },
     {
@@ -1066,9 +1098,47 @@ typescriptTester.run('no-raw-class-names (the calls, in TypeScript)', noRawClass
       options: tailwindMode,
     },
     {
-      name: '`as const` may hold a literal only: the class is named and not rewritten',
+      name: 'a literal under an assertion of `const` is replaced as that assertion: a call cannot stand under one',
       code: component("return <div className={'flex' as const} />"),
+      output: component('return <div className={cm.flex()} />'),
       errors: [calls('flex', 'cm.flex()')],
+      options: tailwindMode,
+    },
+    {
+      name: 'a literal under an assertion of `const` in a property the module builds as it loads becomes a getter, as a string does',
+      code: "const TONES = [{ ok: 'bg-error' as const }]\nfunction badge() {\n  return TONES[0].ok\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst TONES = [{ get ok() { return getClassMap().bgColor('error') } }]\nfunction badge() {\n  return TONES[0].ok\n}",
+      errors: [calls('bg-error', "get ok() { return getClassMap().bgColor('error') }")],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list of class lists a declaration wraps in `as const` holds a function an element at a time, and keeps its assertion',
+      code: "const ACCENTS = ['gap-4', 'bg-error'] as const\nfunction badge(i) {\n  return ACCENTS[i]\n}",
+      // One element a pass: the fixes overlap through the import they each add.
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst ACCENTS = ['gap-4', () => getClassMap().bgColor('error')] as const\nfunction badge(i) {\n  return ACCENTS[i]\n}",
+      errors: [
+        deferred('gap-4', '() => getClassMap().gap(4)'),
+        deferred('bg-error', "() => getClassMap().bgColor('error')"),
+      ],
+      options: tailwindMode,
+    },
+    {
+      name: 'the length of a list may be read: the list of functions it becomes has the same',
+      code: "const ACCENTS = ['gap-4', 'bg-error']\nfunction badge(i) {\n  return ACCENTS[i % ACCENTS.length]\n}",
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nconst ACCENTS = ['gap-4', () => getClassMap().bgColor('error')]\nfunction badge(i) {\n  return ACCENTS[i % ACCENTS.length]\n}",
+      errors: [
+        deferred('gap-4', '() => getClassMap().gap(4)'),
+        deferred('bg-error', "() => getClassMap().bgColor('error')"),
+      ],
+      options: tailwindMode,
+    },
+    {
+      name: 'a list read through an optional chain is named and left: called, the read would throw where it stood for nothing',
+      code: "const ACCENTS = ['gap-4', 'bg-error']\nfunction badge(list) {\n  return ACCENTS?.[0]\n}",
+      errors: [constant('gap-4', 'cm.gap(4)'), constant('bg-error', "cm.bgColor('error')")],
       options: tailwindMode,
     },
     {
@@ -1213,6 +1283,17 @@ describe('a list built from parts: a template with holes, or a list joined', () 
     'return <div className={[active ? "p-4" : "", "flex gap-4"].join(" ")} />',
     'return <div className={[active && "p-4", "flex"].filter(Boolean).join(" ")} />',
     'return <div className={sizes.map((size) => `flex ${size}`).join(" ")} />',
+    // A hole glued to the text beside it, whose own value keeps the two apart (found 2026-12-08 in
+    // a photo gallery: the last photo lost its blur, and with it its fit, to a glued class name).
+    'return <div className={`p-4${active ? " flex gap-4" : ""}`} />',
+    'return <div className={`${active ? "p-4 " : ""}flex`} />',
+    'return <div className={`p-4${active ? " flex" : ""}gap-4`} />',
+    'return <div className={`flex ${active ? "p-4" : " gap-4"} p-4`} />',
+    // The edge of a string that has a value beside it inside a list, and beside the list.
+    'return <div className={[active ? "p-4 " : "", "flex"].join(" ")} />',
+    'return <div className={base + [active ? " p-4" : "", "flex"].join(" ")} />',
+    'return <div className={base + `${active ? " p-4" : ""}`} />',
+    'return <div className={`${active ? "p-4" : ""} ${base}`} />',
   ]
 
   it('renders the same after the fix, for every value of its parts', () => {
@@ -1394,5 +1475,60 @@ describe('a constant or a list at the top of a module', () => {
     expect(after).toBe(
       "import { getClassMap } from '@molecule/app-ui'\nconst PRESETS = [{ key: 'a', get tone() { return getClassMap().bgColor('error') } }, { key: 'b', get tone() { return getClassMap().bgColor('error') } }] as const",
     )
+  })
+
+  it('gives a list of class lists a declaration wraps in `as const` a function an element, and keeps its assertion', () => {
+    const after = fixedAsTypeScript(
+      "const ACCENTS = ['gap-4', 'bg-error'] as const\nfunction badge(i) {\n  return ACCENTS[i]\n}",
+    )
+    expect(fixedAsTypeScript(after)).toBe(after)
+    expect(after).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nconst ACCENTS = [() => getClassMap().gap(4), () => getClassMap().bgColor('error')] as const\nfunction badge(i) {\n  return ACCENTS[i]()\n}",
+    )
+  })
+
+  it('gives the list of functions the length the list of strings had, where that is read', () => {
+    const before =
+      "const ACCENTS = ['gap-4', 'bg-error']\nfunction badge(i) {\n  return ACCENTS[i % ACCENTS.length]\n}"
+    const after = fixed(before)
+    expect(fixed(after)).toBe(after)
+    expect(after).toBe(
+      "import { getClassMap } from '@molecule/app-ui'\nconst ACCENTS = [() => getClassMap().gap(4), () => getClassMap().bgColor('error')]\nfunction badge(i) {\n  return ACCENTS[i % ACCENTS.length]()\n}",
+    )
+    const lengths = (code: string) =>
+      [0, 1, 2, 3].map((i) =>
+        new Function('getClassMap', 'i', `${code.replace(/^import .*$/m, '')}\nreturn badge(i)`)(
+          () => classMapOf(false),
+          i,
+        ),
+      )
+    expect(lengths(after)).toEqual(lengths(before))
+  })
+
+  it('writes a template with a hole glued to its text as the template joined them, once the string inside the hole is written', () => {
+    const cases: [string, string][] = [
+      [
+        'return <div className={`p-4${active ? " gap-4" : ""}`} />',
+        "return <div className={cm.sp('p', 4) + (active ? ' ' + cm.gap(4) : \"\")} />",
+      ],
+      [
+        'return <div className={`${active ? "p-4 " : ""}gap-4`} />',
+        "return <div className={(active ? cm.sp('p', 4) + ' ' : \"\") + cm.gap(4)} />",
+      ],
+      // What the template rendered, it renders still: there two of the classes were one word.
+      [
+        'return <div className={`p-4${active ? " gap-4" : ""}flex`} />',
+        "return <div className={cm.sp('p', 4) + (active ? ' ' + cm.gap(4) : \"\") + cm.flex()} />",
+      ],
+      [
+        'return <div className={`${active ? "p-4" : ""} flex gap-4 ${tone}`} />',
+        "return <div className={[active ? cm.sp('p', 4) : \"\", cm.flex(), cm.gap(4), tone].join(' ')} />",
+      ],
+    ]
+    for (const [body, expected] of cases) {
+      const after = fixed(component(body))
+      expect(fixed(after), body).toBe(after)
+      expect(after, body).toBe(component(expected))
+    }
   })
 })
