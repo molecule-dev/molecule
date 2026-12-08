@@ -16077,13 +16077,20 @@
   "@molecule/api-image": {
     "status": "verified",
     "implementation": [
-      "go/core/image/image.go"
+      "go/core/image/image.go",
+      "go/core/image/raster.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/core/image/image_test.go",
         "case": "TestRegistryAndImageDispatch"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestCompositeLiveBondedFormats",
+        "receipt": "go/evidence/local-live-compositor-6ea2224281.json"
       }
     ]
   },
@@ -16119,7 +16126,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/image/sharp/sharp.go",
-      "go/bonds/image/sharp/codec.go"
+      "go/bonds/image/sharp/codec.go",
+      "go/bonds/image/sharp/raster.go"
     ],
     "checks": [
       {
@@ -16127,16 +16135,23 @@
         "path": "go/bonds/image/sharp/sharp_test.go",
         "case": "TestNativeImageMagickAndAVIFLive",
         "receipt": "go/evidence/local-live-image-f11cb669c9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestCompositeLiveBondedFormats",
+        "receipt": "go/evidence/local-live-compositor-6ea2224281.json"
       }
     ]
   },
   "@molecule/api-image-compositor": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/imagecompositor/composite.go",
       "go/utilities/imagecompositor/color.go",
       "go/utilities/imagecompositor/raster.go",
-      "go/utilities/imagecompositor/handler.go"
+      "go/utilities/imagecompositor/handler.go",
+      "go/utilities/imagecompositor/browser_js.go"
     ],
     "checks": [
       {
@@ -16153,6 +16168,22 @@
         "mode": "contract",
         "path": "go/utilities/imagecompositor/composite_test.go",
         "case": "TestCompositeRejectsMalformedMasksAndResourceLimits"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestCompositeLiveBondedFormats",
+        "receipt": "go/evidence/local-live-compositor-6ea2224281.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestColorAndRasterCapabilityContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/image-compositor"
       }
     ]
   },
