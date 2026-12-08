@@ -9248,7 +9248,23 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "postgres_archive_validates_scope_and_every_record_before_restore",
+          "mode": "contract",
+          "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs"
+        },
+        {
+          "case": "postgres_archive_live_preserves_schema_identity_foreign_keys_and_binary_rows",
+          "mode": "local-live",
+          "path": "rust/crates/project-archive-postgresql/tests/postgres_archive_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/project-archive-postgresql/src/lib.rs",
+        "rust/crates/project-archive-postgresql/src/connection.rs"
+      ]
     },
     "@molecule/api-project-archive-external-state-sqlite": {
       "group": "bonds",

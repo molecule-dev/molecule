@@ -5420,6 +5420,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-project-archive-external-state-postgresql"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "molecule-api",
+ "percent-encoding",
+ "sqlx",
+ "tempfile",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-project-archive-external-state-sqlite"
 version = "0.1.0"
 dependencies = [
