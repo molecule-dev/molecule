@@ -265,7 +265,20 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     assert_eq!(status, StatusCode::OK);
     assert!(keys.verify(new_token).await.unwrap().is_none());
 
-    api_key_prefix_contract(&keys, Uuid::parse_str(user).unwrap()).await;
+    let owner = Uuid::parse_str(user).unwrap();
+    let revoked_id = Uuid::parse_str(key_id).unwrap();
+    let listed = keys.list(owner).await.unwrap();
+    let before = listed.iter().find(|key| key.id == revoked_id).unwrap();
+    assert!(before.last_used_at.is_none());
+    assert!(before.revoked_at.is_some());
+    keys.record_use(revoked_id).await.unwrap();
+    let listed = keys.list(owner).await.unwrap();
+    let after = listed.iter().find(|key| key.id == revoked_id).unwrap();
+    assert!(after.last_used_at.is_some());
+    assert_eq!(after.revoked_at, before.revoked_at);
+    assert!(keys.verify(new_token).await.unwrap().is_none());
+
+    api_key_prefix_contract(&keys, owner).await;
 
     let totp_route = format!("/users/{user}/verify-two-factor");
     let (status, _, setup) = call(
