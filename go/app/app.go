@@ -100,6 +100,7 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/template"
 	"github.com/molecule-dev/molecule/go/resources/thread"
 	"github.com/molecule-dev/molecule/go/resources/trash"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
 	"github.com/molecule-dev/molecule/go/resources/versionhistory"
 	"github.com/molecule-dev/molecule/go/resources/wikipage"
 	"github.com/molecule-dev/molecule/go/resources/workspace"
@@ -289,6 +290,7 @@ type Application struct {
 	secrets  *secrets.Service
 	realtime *realtime.Service
 	metrics  *requestanalytics.Middleware
+	accounts userresource.AccountService
 }
 
 // New assembles the app and applies its schema. On success the application owns
@@ -742,6 +744,9 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
 			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies},
 	}
+	if resources[ResourceUser] {
+		h.accounts = &accountManager{store: s, auth: h.auth, registry: registry, passwords: passwords, clock: clock}
+	}
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
 	}
@@ -1045,7 +1050,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			r.Mount("/billing", http.StripPrefix("/api/billing", billingHTTP))
 		}
 	})
-	return &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, realtime: realtimeService, metrics: metrics}, nil
+	return &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, realtime: realtimeService, metrics: metrics, accounts: h.accounts}, nil
 }
 
 // Registry returns the app's provider registry.
@@ -1056,6 +1061,10 @@ func (a *Application) Secrets() *secrets.Service { return a.secrets }
 
 // Realtime exposes the application's room service and transport registration.
 func (a *Application) Realtime() *realtime.Service { return a.realtime }
+
+// Accounts exposes custom sign-up, sign-in, password and session calls when
+// the user resource is mounted.
+func (a *Application) Accounts() userresource.AccountService { return a.accounts }
 
 // Close drains request analytics and releases the pool. Callers manage the
 // lifecycle of any analytics provider shared with the app.
@@ -1111,6 +1120,7 @@ func selectResources(requested []Resource) (map[Resource]bool, error) {
 type handlers struct {
 	registry                *bond.Registry
 	store                   store
+	accounts                userresource.AccountService
 	auth                    sessions
 	clock                   func() time.Time
 	limiter                 accountLimiter

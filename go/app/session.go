@@ -101,19 +101,30 @@ func (s sessions) allowCookie(r *http.Request) bool {
 }
 
 func (s sessions) issue(w http.ResponseWriter, userID, deviceID string) (string, error) {
-	now := s.clock()
-	token, err := s.tokens.Sign(jwt.Claims{
-		UserID: userID, DeviceID: deviceID, IssuedAt: now, ExpiresAt: now.Add(sessionLifetime),
-	})
+	token, err := s.sign(userID, deviceID)
 	if err != nil {
 		return "", err
+	}
+	s.write(w, token, deviceID)
+	return token, nil
+}
+
+func (s sessions) sign(userID, deviceID string) (string, error) {
+	now := s.clock()
+	return s.tokens.Sign(jwt.Claims{
+		UserID: userID, DeviceID: deviceID, IssuedAt: now, ExpiresAt: now.Add(sessionLifetime),
+	})
+}
+
+func (s sessions) write(w http.ResponseWriter, token, deviceID string) {
+	if w == nil {
+		return
 	}
 	w.Header().Set("Authorization", "Bearer "+token)
 	w.Header().Set("Cache-Control", "no-store")
 	s.cookie(w, s.cookieName("token"), token, true, int(sessionLifetime.Seconds()))
 	s.cookie(w, s.cookieName("sessionId"), deviceID, true, int(sessionLifetime.Seconds()))
 	s.cookie(w, "mol_auth", "1", false, int(sessionLifetime.Seconds()))
-	return token, nil
 }
 
 func (s sessions) cookieName(base string) string {

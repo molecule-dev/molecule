@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"unicode/utf16"
+
+	"github.com/molecule-dev/molecule/go/resources/user"
 )
 
 const (
@@ -23,13 +25,7 @@ type Invalid string
 
 func (e Invalid) Error() string { return string(e) }
 
-type Author struct {
-	ID       string  `json:"id"`
-	Username *string `json:"username"`
-	Name     *string `json:"name"`
-	Bio      *string `json:"bio"`
-	Avatar   *string `json:"avatar"`
-}
+type Author = user.PublicProfile
 
 type Article struct {
 	ID             string         `json:"id"`

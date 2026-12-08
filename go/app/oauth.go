@@ -17,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
 
 const oauthFlowDuration = 5 * time.Minute
@@ -148,7 +149,13 @@ func (h handlers) logInOAuth(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	deviceID := randomID()
-	account, err := h.store.oauthLogin(r.Context(), input.Server, user, deviceID, input.Device, now, h.oauth.revokeAPI)
+	var avatar *string
+	if user.Avatar != "" && h.store.needsOAuthAvatar(r.Context(), input.Server, user.Subject) {
+		if image := userresource.FetchAvatarDataURI(r.Context(), user.Avatar); image != "" {
+			avatar = &image
+		}
+	}
+	account, err := h.store.oauthLogin(r.Context(), input.Server, user, avatar, deviceID, input.Device, now, h.oauth.revokeAPI)
 	if errors.Is(err, errOAuthEmailCollision) {
 		userError(w, http.StatusConflict, "oauthEmailCollision", "An account already exists for this email.")
 		return

@@ -1,7 +1,11 @@
 // Package comment manages numbered comments and replies on authorized resources.
 package comment
 
-import "errors"
+import (
+	"errors"
+
+	"github.com/molecule-dev/molecule/go/resources/user"
+)
 
 var (
 	ErrNotFound     = errors.New("comment: comment or parent is unavailable")
@@ -9,13 +13,7 @@ var (
 	ErrUnauthorized = errors.New("comment: authentication required")
 )
 
-type Author struct {
-	ID       string  `json:"id"`
-	Username *string `json:"username"`
-	Name     *string `json:"name"`
-	Bio      *string `json:"bio"`
-	Avatar   *string `json:"avatar"`
-}
+type Author = user.PublicProfile
 
 type Comment struct {
 	ID           string  `json:"id"`

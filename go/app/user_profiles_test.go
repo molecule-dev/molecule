@@ -1,0 +1,178 @@
+package app
+
+import (
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	postgresql "github.com/molecule-dev/molecule/go/bonds/database/postgresql"
+	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/oauth"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
+)
+
+func TestSQLiteUserProfilesHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-user-profiles.sqlite"))
+	if err != nil {
+		t.Fatal("could not open isolated SQLite")
+	}
+	userProfilesHTTP(t, pool)
+}
+
+func TestPostgreSQLUserProfilesHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not open isolated PostgreSQL")
+	}
+	userProfilesHTTP(t, pool)
+}
+
+func userProfilesHTTP(t *testing.T, pool database.Pool) {
+	t.Helper()
+	fixture := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser}})
+	typedAccountContract(t, fixture)
+	token, userID := fixture.signup("go-profile-user")
+	path := "/api/users/" + userID
+	dataStore, found := bond.Get[database.TransactionalDataStore](fixture.runtime.Registry(), database.StoreCategory)
+	if !found {
+		t.Fatal("application data store was not configured")
+	}
+	assertError := func(raw []byte, want string) {
+		t.Helper()
+		var body struct {
+			ErrorKey string `json:"errorKey"`
+		}
+		if json.Unmarshal(raw, &body) != nil || body.ErrorKey != want {
+			t.Fatalf("profile refusal did not report %s", want)
+		}
+	}
+	for _, tc := range []struct{ body, key string }{
+		{`{"twoFactorEnabled":true}`, "user.error.noUpdatableFields"},
+		{`{"username":"   "}`, "user.error.usernameCannotBeEmpty"},
+		{`{"oauthData":null}`, "user.error.oauthDataInvalid"},
+		{`{"avatar":"` + strings.Repeat("x", userresource.MaxAvatarLength+1) + `"}`, "user.error.avatarTooLarge"},
+		{`{"bio":"` + strings.Repeat("😀", userresource.MaxBioLength/2+1) + `"}`, "user.error.bioTooLong"},
+		{`{"email":"go-profile@example.invalid"}`, "user.error.currentPasswordRequired"},
+	} {
+		assertError(fixture.call(400, "PATCH", path, token, tc.body).Body.Bytes(), tc.key)
+	}
+	assertError(fixture.call(403, "PATCH", path, token, `{"email":"go-profile@example.invalid","currentPassword":"go-wrong"}`).Body.Bytes(), "user.error.currentPasswordIncorrect")
+	if _, err := pool.Exec(t.Context(), `UPDATE "usersSecrets" SET "passwordResetToken" = $1 WHERE "id" = $2`, "go-fixture-reset", userID); err != nil {
+		t.Fatal("could not seed the isolated reset token")
+	}
+	fixture.call(200, "PATCH", path, token, `{"name":"Go Profile","email":"GO-PROFILE@EXAMPLE.INVALID","avatar":"https://example.invalid/go-avatar.png","bio":"Go profile","oauthData":{"go":"fixture"},"currentPassword":"go-fixture-passphrase","emailVerified":true,"twoFactorEnabled":true}`)
+	row, err := dataStore.FindByID(t.Context(), "users", userID)
+	if err != nil || row["email"] != "go-profile@example.invalid" || row["emailVerified"] != false || row["twoFactorEnabled"] != false || row["oauthData"] == nil {
+		t.Fatal("profile update lost normalization or trusted server-owned state")
+	}
+	secret, err := dataStore.FindByID(t.Context(), "usersSecrets", userID)
+	if err != nil || secret["passwordResetToken"] != nil {
+		t.Fatal("changing the email did not revoke the preceding password reset token")
+	}
+	if profiles, err := userresource.GetPublicProfiles(t.Context(), nil, nil, ""); err != nil || len(profiles) != 0 {
+		t.Fatal("empty profile lookup attempted storage access")
+	}
+	profiles, err := userresource.GetPublicProfiles(t.Context(), dataStore, []string{userID, userID, randomID()}, "")
+	owner := profiles[userID]
+	if err != nil || len(profiles) != 1 || owner == nil || owner.Name == nil || *owner.Name != "Go Profile" || owner.Bio == nil || *owner.Bio != "Go profile" {
+		t.Fatal("public projection lost its fields, duplicates, or missing-user behavior")
+	}
+	payload, err := json.Marshal(owner)
+	if err != nil || strings.Contains(string(payload), "email") || strings.Contains(string(payload), "password") || strings.Contains(string(payload), "oauth") {
+		t.Fatal("public profile exposed private account data")
+	}
+	assertError(fixture.call(400, "PATCH", path, token, `{"email":null}`).Body.Bytes(), "user.error.currentPasswordRequired")
+	fixture.call(200, "PATCH", path, token, `{"email":null,"avatar":"","bio":null,"currentPassword":"go-fixture-passphrase"}`)
+	profiles, err = userresource.GetPublicProfiles(t.Context(), dataStore, []string{userID}, "users")
+	owner = profiles[userID]
+	if err != nil || owner == nil || owner.Avatar != nil || owner.Bio != nil {
+		t.Fatal("public profile served stale data after clearing text and avatar")
+	}
+	row, err = dataStore.FindByID(t.Context(), "users", userID)
+	if err != nil || row["email"] != nil {
+		t.Fatal("explicit email removal did not persist")
+	}
+	oauthToken, oauthID := fixture.signup("go-oauth-only")
+	if _, err := pool.Exec(t.Context(), `UPDATE "users" SET "oauthServer" = $1, "emailVerified" = TRUE WHERE "id" = $2`, "go-oauth-fixture", oauthID); err != nil {
+		t.Fatal("could not initialize the provider-backed user")
+	}
+	if _, err := pool.Exec(t.Context(), `UPDATE "usersSecrets" SET "passwordHash" = NULL WHERE "id" = $1`, oauthID); err != nil {
+		t.Fatal("could not initialize provider-backed credentials")
+	}
+	fixture.call(200, "PATCH", "/api/users/"+oauthID, oauthToken, `{"email":"go-oauth@example.invalid"}`)
+	row, err = dataStore.FindByID(t.Context(), "users", oauthID)
+	if err != nil || row["email"] != "go-oauth@example.invalid" || row["emailVerified"] != false {
+		t.Fatal("provider-backed profile could not change and unverify its email")
+	}
+	devices, found := bond.Get[*deviceresource.Service](fixture.runtime.Registry(), deviceresource.Category)
+	if !found {
+		t.Fatal("user sessions did not bond their device store")
+	}
+	accountStore := store{db: pool, devicesService: devices}
+	provider := oauth.User{Subject: "go-avatar-subject", Name: "Go fixture", Avatar: "https://example.invalid/go-private-source.png"}
+	image := "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMB/axHqAAAAABJRU5ErkJggg=="
+	if !accountStore.needsOAuthAvatar(t.Context(), "go-oauth-fixture", provider.Subject) {
+		t.Fatal("new OAuth account did not request an avatar")
+	}
+	account, err := accountStore.oauthLogin(t.Context(), "go-oauth-fixture", provider, &image, randomID(), "go-fixture", time.Now(), false)
+	if err != nil || account["avatar"] != image || accountStore.needsOAuthAvatar(t.Context(), "go-oauth-fixture", provider.Subject) {
+		t.Fatal("OAuth provisioning stored the raw URL or missed its verified image")
+	}
+	userAvatar := "https://example.invalid/go-user-choice.png"
+	if _, err = pool.Exec(t.Context(), `UPDATE "users" SET "avatar" = $1 WHERE "id" = $2`, userAvatar, account["id"]); err != nil {
+		t.Fatal("could not seed the user's own choice")
+	}
+	account, err = accountStore.oauthLogin(t.Context(), "go-oauth-fixture", provider, &image, randomID(), "go-fixture", time.Now(), false)
+	if err != nil || account["avatar"] != userAvatar {
+		t.Fatal("OAuth backfill overwrote the account's avatar choice")
+	}
+}
+
+func typedAccountContract(t *testing.T, fixture resourceFixture) {
+	t.Helper()
+	accounts := fixture.runtime.Accounts()
+	if accounts == nil {
+		t.Fatal("the user resource did not expose its typed account service")
+	}
+	username, email := "go-typed-account", "go-typed@example.invalid"
+	const password = "go-typed-fixture-passphrase"
+	writer := httptest.NewRecorder()
+	created, err := accounts.CreateAccount(t.Context(), writer, userresource.CreateAccountInput{Username: &username, Email: &email, Password: password, Device: "go-device"})
+	if err != nil || created.Token == "" || !isID(created.User.ID) || !isID(created.DeviceID) || created.User.Email == nil || *created.User.Email != email {
+		t.Fatal("typed account creation did not produce public properties and a device-bound session")
+	}
+	if writer.Header().Get("Authorization") != "Bearer "+created.Token || len(writer.Result().Cookies()) != 3 {
+		t.Fatal("typed session did not write the usual response headers and cookies")
+	}
+	fixture.call(200, "GET", "/api/users/me", created.Token, "")
+	var failure *userresource.AccountError
+	if _, err := accounts.CreateAccount(t.Context(), nil, userresource.CreateAccountInput{Username: &username, Password: password}); !errors.As(err, &failure) ||
+		failure.Reason != "username-taken" || failure.Field != "username" || failure.ErrorKey != "user.error.usernameUnavailable" {
+		t.Fatal("typed account creation did not preserve its structured conflict")
+	}
+	if ok, err := accounts.CheckPassword(t.Context(), created.User.ID, password); err != nil || !ok {
+		t.Fatal("typed password check did not verify the existing credential")
+	}
+	writer = httptest.NewRecorder()
+	if _, err := accounts.SignIn(t.Context(), writer, userresource.SignInInput{Username: username, Password: "go-wrong"}); !errors.As(err, &failure) ||
+		failure.Reason != "invalid-credentials" || writer.Header().Get("Authorization") != "" || len(writer.Result().Cookies()) != 0 {
+		t.Fatal("invalid credentials issued a session or lost their typed failure")
+	}
+	signed, err := accounts.SignIn(t.Context(), nil, userresource.SignInInput{Email: email, Password: password})
+	if err != nil || signed.User.ID != created.User.ID || signed.DeviceID == created.DeviceID || signed.Token == "" {
+		t.Fatal("typed sign-in did not mint a new device for the same user")
+	}
+	issued, err := accounts.IssueSession(t.Context(), nil, created.User.ID, "go-trusted-route")
+	if err != nil || issued.User.ID != created.User.ID || issued.Token == "" || issued.DeviceID == signed.DeviceID {
+		t.Fatal("trusted session issuance did not create a fresh device")
+	}
+	fixture.call(200, "GET", "/api/users/me", issued.Token, "")
+}

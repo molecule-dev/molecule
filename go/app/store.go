@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/course"
 	deviceresource "github.com/molecule-dev/molecule/go/resources/device"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
 
 type object = map[string]any
@@ -355,13 +356,7 @@ func readOne(ctx context.Context, db database.Executor, sql string, args ...any)
 	return items[0], nil
 }
 
-type accountInput struct {
-	Username *string `json:"username"`
-	Name     *string `json:"name"`
-	Email    *string `json:"email"`
-	Password string  `json:"password"`
-	Device   string  `json:"deviceName"`
-}
+type accountInput = userresource.CreateAccountInput
 
 func (s store) createUser(ctx context.Context, id, device, hash string, now time.Time, input accountInput) (object, error) {
 	var user object
@@ -640,6 +635,8 @@ func (s store) resetPassword(ctx context.Context, user, digest, password string,
 	return changed, err
 }
 
+var errUserCredentialsChanged = errors.New("user: credentials changed before the profile update")
+
 func (s store) updateUser(ctx context.Context, id, expectedPassword string, fields object) (object, error) {
 	if _, changesEmail := fields["email"]; !changesEmail {
 		return s.updateOwned(ctx, "users", userColumns, id, "", fields)
@@ -647,9 +644,12 @@ func (s store) updateUser(ctx context.Context, id, expectedPassword string, fiel
 	var record object
 	err := s.atomic(ctx, func(tx database.Transaction) error {
 		count, err := tx.Exec(ctx, `UPDATE "usersSecrets" SET "passwordResetToken" = NULL,
-			"passwordResetTokenAt" = NULL WHERE "id" = $1 AND "passwordHash" = $2`, id, expectedPassword)
-		if err != nil || count == 0 {
+			"passwordResetTokenAt" = NULL WHERE "id" = $1 AND COALESCE("passwordHash", '') = $2`, id, expectedPassword)
+		if err != nil {
 			return err
+		}
+		if count == 0 {
+			return errUserCredentialsChanged
 		}
 		record, err = updateRecord(ctx, tx, "users", userColumns, id, "", fields)
 		return err

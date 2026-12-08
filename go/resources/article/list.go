@@ -9,6 +9,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/resources/user"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -226,15 +227,9 @@ func (s *Service) hydrate(ctx context.Context, store database.DataStore, rows []
 		a := decodeArticle(row)
 		result[i], ids[i], authors[i] = a, a.ID, a.AuthorID
 	}
-	profiles, err := store.FindMany(ctx, "users", database.FindOptions{Select: []string{"id", "username", "name", "bio", "avatar"}, Where: []database.Condition{inIDs("id", authors)}})
+	byAuthor, err := user.GetPublicProfiles(ctx, store, authors, "")
 	if err != nil {
 		return nil, err
-	}
-	byAuthor := make(map[string]*Author, len(profiles))
-	for _, row := range profiles {
-		id := resourcewire.ID(row["id"])
-		byAuthor[id] = &Author{ID: id, Username: resourcewire.OptionalString(row["username"]), Name: resourcewire.OptionalString(row["name"]),
-			Bio: resourcewire.OptionalString(row["bio"]), Avatar: resourcewire.OptionalString(row["avatar"])}
 	}
 	byID := make(map[string]*Article, len(result))
 	for i := range result {

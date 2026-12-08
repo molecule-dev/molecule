@@ -1,17 +1,16 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
-	"net/mail"
 	"regexp"
 	"strings"
-	"unicode/utf8"
 
-	"github.com/molecule-dev/molecule/go/core/database"
-	"github.com/molecule-dev/molecule/go/core/twofactor"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
 
 var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,255}$`)
@@ -20,104 +19,44 @@ func userError(w http.ResponseWriter, status int, suffix, message string) {
 	httpmiddleware.WriteError(w, status, "user.error."+suffix, message)
 }
 
-func invalidCredentials(w http.ResponseWriter) {
-	userError(w, http.StatusForbidden, "invalidCredentials", "Invalid credentials.")
-}
-
 func normalizeIdentity(w http.ResponseWriter, input *accountInput) bool {
-	if input.Username != nil {
-		name := strings.TrimSpace(*input.Username)
-		if !usernamePattern.MatchString(name) {
-			userError(w, http.StatusBadRequest, "usernameInvalid", "Invalid username.")
-			return false
-		}
-		input.Username = &name
-	}
-	if input.Email != nil {
-		email := strings.ToLower(strings.TrimSpace(*input.Email))
-		if email == "" {
-			input.Email = nil
-		} else {
-			parsed, err := mail.ParseAddress(email)
-			if err != nil || parsed.Address != email || !strings.Contains(email, ".") || len(email) > 1023 {
-				userError(w, http.StatusBadRequest, "emailInvalid", "Invalid email address.")
-				return false
-			}
-			input.Email = &email
-		}
-	}
-	if input.Name != nil && utf8.RuneCountInString(*input.Name) > 255 || utf8.RuneCountInString(input.Device) > 255 {
-		userError(w, http.StatusBadRequest, "badRequest", "Invalid name.")
+	if err := normalizeAccount(input); err != nil {
+		writeAccountError(w, err)
 		return false
 	}
 	return true
 }
 
 func validPassword(w http.ResponseWriter, password string) bool {
-	switch {
-	case utf8.RuneCountInString(password) < 8:
-		userError(w, http.StatusBadRequest, "passwordTooShort", "Password must be at least 8 characters.")
-	case len(password) > 72:
-		userError(w, http.StatusBadRequest, "passwordTooLong", "Password is too long.")
-	default:
+	if err := passwordFailure(password); err != nil {
+		writeAccountError(w, err)
+		return false
+	}
+	return true
+}
+
+func credentialConflict(w http.ResponseWriter, err error) bool {
+	if failure := accountConflict(err); failure != nil {
+		writeAccountError(w, failure)
 		return true
 	}
 	return false
 }
 
-// credentialConflict keeps native diagnostics private and produces the resource key.
-func credentialConflict(w http.ResponseWriter, err error) bool {
-	var conflict *database.UniqueViolation
-	if !errors.As(err, &conflict) {
-		return false
-	}
-	if strings.Contains(conflict.Constraint, "username") {
-		userError(w, http.StatusForbidden, "usernameUnavailable", "Username is unavailable.")
-	} else {
-		userError(w, http.StatusForbidden, "emailAlreadyRegistered", "Email is already registered.")
-	}
-	return true
-}
-
 func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
-	var input accountInput
-	if !httpmiddleware.ParseJSON(r, w, &input) || !normalizeIdentity(w, &input) || !validPassword(w, input.Password) {
+	var input userresource.CreateAccountInput
+	if !httpmiddleware.ParseJSON(r, w, &input) {
 		return
 	}
-	if input.Email == nil && input.Username == nil {
-		userError(w, http.StatusBadRequest, "credentialsRequired", "An email or username is required.")
-		return
-	}
-	hash, err := h.passwords.Hash(input.Password)
-	if err != nil {
-		userError(w, http.StatusInternalServerError, "failedToHashPassword", "Could not hash the password.")
-		return
-	}
-	userID, deviceID := randomID(), randomID()
-	user, err := h.store.createUser(r.Context(), userID, deviceID, hash, h.clock().UTC(), input)
-	if err != nil {
-		if !credentialConflict(w, err) {
-			userError(w, http.StatusInternalServerError, "failedToCreateUser", "Could not create the user.")
-		}
-		return
-	}
-	h.writeSignedIn(w, http.StatusCreated, user, userID, deviceID)
+	session, err := h.accounts.CreateAccount(r.Context(), w, input)
+	writeAccountResult(w, http.StatusCreated, session, err)
 }
-
-type loginInput struct {
-	Username   string `json:"username"`
-	Email      string `json:"email"`
-	Password   string `json:"password"`
-	ResetToken string `json:"passwordResetToken"`
-	Device     string `json:"deviceName"`
-	TOTP       string `json:"twoFactorToken"`
-	Props      any    `json:"props"`
-}
-
-const dummyPasswordHash = "$2a$12$4Pqmo61NY9XfJBO6a0cyj.XcZrHkFfM60kqyiwbu5kT23dIJw9aSe"
 
 func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
-	var input loginInput
+	var input struct {
+		userresource.SignInInput
+		Props any `json:"props"`
+	}
 	if !httpmiddleware.ParseJSON(r, w, &input) {
 		return
 	}
@@ -125,81 +64,29 @@ func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
 		userError(w, http.StatusBadRequest, "credentialsNested", "Provide credentials at the top level.")
 		return
 	}
-	username, email := strings.TrimSpace(input.Username), strings.ToLower(strings.TrimSpace(input.Email))
-	if username != "" {
-		email = ""
-	}
-	if username == "" && email == "" || input.Password == "" && input.ResetToken == "" || len(input.Password) > 72 || utf8.RuneCountInString(input.Device) > 255 {
-		invalidCredentials(w)
-		return
-	}
-	row, err := h.store.credentials(r.Context(), username, email)
-	if err != nil {
-		userError(w, http.StatusInternalServerError, "loginFailed", "Login failed.")
-		return
-	}
-	hash, _ := row["passwordHash"].(string)
-	probe := hash
-	if probe == "" {
-		probe = dummyPasswordHash
-	}
-	resetHash := ""
-	matches, compareErr := h.passwords.Compare(input.Password, probe)
-	if hash == "" || !matches || compareErr != nil {
-		var valid bool
-		resetHash, valid = checkResetCredential(input.ResetToken, row, h.clock())
-		if !valid {
-			invalidCredentials(w)
-			return
-		}
-	}
+	session, err := h.accounts.SignIn(r.Context(), w, input.SignInInput)
+	writeAccountResult(w, http.StatusOK, session, err)
+}
 
-	userID, _ := row["id"].(string)
-	secret, step := "", int64(0)
-	if row["twoFactorEnabled"] == true {
-		secret, _ = row["twoFactorSecret"].(string)
-		if secret == "" {
-			userError(w, http.StatusInternalServerError, "twoFactorVerificationUnavailable", "Two-factor verification is unavailable.")
-			return
-		}
-		if input.TOTP == "" {
+func writeAccountResult(w http.ResponseWriter, status int, session userresource.AccountSession, err error) {
+	if err == nil {
+		httpmiddleware.WriteJSON(w, status, object{"props": session.User, "user": session.User, "accessToken": session.Token})
+		return
+	}
+	var failure *userresource.AccountError
+	if errors.As(err, &failure) {
+		if failure.Status == http.StatusPartialContent {
 			httpmiddleware.WriteJSON(w, http.StatusPartialContent, object{"twoFactorRequired": true})
 			return
 		}
-		after := lastTimeStep(row)
-		verified, err := twofactor.Verify(h.registry, twofactor.VerifyParams{
-			Secret: secret, Token: input.TOTP, Now: h.clock(), AfterTimeStep: &after,
-		})
-		if err != nil {
-			userError(w, http.StatusInternalServerError, "twoFactorVerificationUnavailable", "Two-factor verification is unavailable.")
-			return
-		}
-		step = verified.TimeStep
-		if !verified.Valid {
-			userError(w, http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.")
-			return
-		}
-	}
-	user, err := h.store.user(r.Context(), userID)
-	if err != nil || user == nil {
-		userError(w, http.StatusInternalServerError, "loginFailed", "Login failed.")
+		writeAccountError(w, failure)
 		return
 	}
-	deviceID := randomID()
-	created, err := h.store.newLoginDevice(r.Context(), userID, deviceID, input.Device, hash, resetHash, secret, step, h.clock().UTC())
-	if err != nil {
-		userError(w, http.StatusInternalServerError, "failedToCreateSession", "Could not create the session.")
-		return
-	}
-	if !created {
-		if secret != "" && resetHash == "" {
-			userError(w, http.StatusForbidden, "invalidTwoFactorToken", "Invalid two-factor code.")
-		} else {
-			invalidCredentials(w)
-		}
-		return
-	}
-	h.writeSignedIn(w, http.StatusOK, user, userID, deviceID)
+	userError(w, http.StatusInternalServerError, "loginFailed", "Login failed.")
+}
+
+func writeAccountError(w http.ResponseWriter, err *userresource.AccountError) {
+	httpmiddleware.WriteError(w, err.Status, err.ErrorKey, err.Message)
 }
 
 func (h handlers) writeSignedIn(w http.ResponseWriter, status int, user object, userID, deviceID string) {
@@ -259,12 +146,23 @@ func (h handlers) readUser(w http.ResponseWriter, r *http.Request, session ident
 }
 
 type updateInput struct {
-	Username        *string `json:"username"`
-	Name            *string `json:"name"`
-	Email           *string `json:"email"`
-	Avatar          *string `json:"avatar"`
-	Bio             *string `json:"bio"`
-	CurrentPassword string  `json:"currentPassword"`
+	Username        *string         `json:"username"`
+	Name            *string         `json:"name"`
+	Email           profileValue    `json:"email"`
+	Avatar          profileValue    `json:"avatar"`
+	Bio             profileValue    `json:"bio"`
+	OAuthData       json.RawMessage `json:"oauthData"`
+	CurrentPassword string          `json:"currentPassword"`
+}
+
+type profileValue struct {
+	set   bool
+	value *string
+}
+
+func (value *profileValue) UnmarshalJSON(raw []byte) error {
+	value.set = true
+	return json.Unmarshal(raw, &value.value)
 }
 
 func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session identity) {
@@ -272,39 +170,85 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 	if !httpmiddleware.ParseJSON(r, w, &input) {
 		return
 	}
-	profile := accountInput{Username: input.Username, Name: input.Name, Email: input.Email}
+	profile := accountInput{Username: input.Username, Name: input.Name, Email: input.Email.value}
+	if input.Username != nil && strings.TrimSpace(*input.Username) == "" {
+		userError(w, http.StatusBadRequest, "usernameCannotBeEmpty", "Username cannot be empty.")
+		return
+	}
 	if !normalizeIdentity(w, &profile) {
 		return
 	}
-	fields := object{"updatedAt": h.clock().UTC()}
-	for key, value := range map[string]*string{"username": profile.Username, "name": profile.Name, "avatar": input.Avatar, "bio": input.Bio} {
+	fields := object{}
+	for key, value := range map[string]*string{"username": profile.Username, "name": profile.Name} {
 		if value != nil {
 			fields[key] = *value
 		}
 	}
-	if input.Avatar != nil && len(*input.Avatar) > 256<<10 || input.Bio != nil && utf8.RuneCountInString(*input.Bio) > 1000 {
-		userError(w, http.StatusBadRequest, "badRequest", "Profile field is too long.")
-		return
+	if input.Avatar.set {
+		if input.Avatar.value != nil {
+			if _, truncated := wiretext.Prefix(*input.Avatar.value, userresource.MaxAvatarLength); truncated {
+				userProfileLimit(w, "avatarTooLarge", "Avatar must be {{max}} characters or fewer.", userresource.MaxAvatarLength)
+				return
+			}
+			if *input.Avatar.value == "" {
+				input.Avatar.value = nil
+			}
+		}
+		fields["avatar"] = input.Avatar.value
+	}
+	if input.Bio.set {
+		if input.Bio.value != nil {
+			if _, truncated := wiretext.Prefix(*input.Bio.value, userresource.MaxBioLength); truncated {
+				userProfileLimit(w, "bioTooLong", "Bio must be {{max}} characters or fewer.", userresource.MaxBioLength)
+				return
+			}
+		}
+		fields["bio"] = input.Bio.value
+	}
+	if len(input.OAuthData) != 0 {
+		if input.OAuthData[0] != '{' {
+			userError(w, http.StatusBadRequest, "oauthDataInvalid", "oauthData must be an object.")
+			return
+		}
+		fields["oauthData"] = string(input.OAuthData)
 	}
 	expectedPassword := ""
-	if input.Email != nil {
+	if input.Email.set {
 		current, err := h.store.user(r.Context(), session.UserID)
-		if err != nil || current == nil {
-			unauthorized(w)
+		if err != nil {
+			userError(w, http.StatusInternalServerError, "failedToReadUser", "Could not read the user.")
+			return
+		}
+		if current == nil {
+			userError(w, http.StatusNotFound, "notFound", "User not found.")
 			return
 		}
 		email, _ := current["email"].(string)
-		if profile.Email == nil || *profile.Email != email {
+		next := ""
+		if profile.Email != nil {
+			next = *profile.Email
+		}
+		if next != email {
 			var verified bool
-			expectedPassword, verified = h.checkCurrentPassword(w, r, session.UserID, input.CurrentPassword)
+			provider, _ := current["oauthServer"].(string)
+			expectedPassword, verified = h.authorizeEmailChange(w, r, session.UserID, input.CurrentPassword, provider != "")
 			if !verified {
 				return
 			}
 			fields["email"], fields["emailVerified"] = profile.Email, false
 		}
 	}
+	if len(fields) == 0 && !input.Email.set {
+		userError(w, http.StatusBadRequest, "noUpdatableFields", "No updatable fields were provided.")
+		return
+	}
+	fields["updatedAt"] = h.clock().UTC()
 	props, err := h.store.updateUser(r.Context(), session.UserID, expectedPassword, fields)
 	if err != nil {
+		if errors.Is(err, errUserCredentialsChanged) {
+			userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")
+			return
+		}
 		if !credentialConflict(w, err) {
 			userError(w, http.StatusInternalServerError, "failedToUpdateUser", "Could not update the user.")
 		}
@@ -317,17 +261,27 @@ func (h handlers) updateUser(w http.ResponseWriter, r *http.Request, session ide
 	httpmiddleware.WriteJSON(w, http.StatusOK, object{"props": props})
 }
 
-func (h handlers) checkCurrentPassword(w http.ResponseWriter, r *http.Request, userID, password string) (string, bool) {
-	if password == "" {
-		userError(w, http.StatusBadRequest, "currentPasswordRequired", "Current password is required.")
-		return "", false
-	}
+func userProfileLimit(w http.ResponseWriter, suffix, message string, limit int) {
+	key := "user.error." + suffix
+	httpmiddleware.WriteJSON(w, http.StatusBadRequest, httpmiddleware.ErrorBody{
+		Error: httpmiddleware.ErrorMessage(w, key, strings.ReplaceAll(message, "{{max}}", fmt.Sprint(limit)), map[string]any{"max": limit}), ErrorKey: key,
+	})
+}
+
+func (h handlers) authorizeEmailChange(w http.ResponseWriter, r *http.Request, userID, password string, oauthBacked bool) (string, bool) {
 	row, err := h.store.userSecrets(r.Context(), userID)
 	if err != nil {
 		userError(w, http.StatusInternalServerError, "failedToReadUser", "Could not read the user.")
 		return "", false
 	}
 	oldHash, _ := row["passwordHash"].(string)
+	if row != nil && oldHash == "" && oauthBacked {
+		return "", true
+	}
+	if password == "" {
+		userError(w, http.StatusBadRequest, "currentPasswordRequired", "Current password is required.")
+		return "", false
+	}
 	ok, compareErr := h.passwords.Compare(password, oldHash)
 	if oldHash == "" || !ok || compareErr != nil {
 		userError(w, http.StatusForbidden, "currentPasswordIncorrect", "Current password is incorrect.")

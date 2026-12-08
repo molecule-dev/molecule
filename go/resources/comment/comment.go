@@ -11,6 +11,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/resources/user"
 )
 
 const table = "comments"
@@ -277,17 +278,13 @@ func (s *Service) hydrateAuthors(ctx context.Context, tx database.DataStore, com
 	if len(ids) == 0 {
 		return nil
 	}
-	rows, err := tx.FindMany(ctx, "users", database.FindOptions{Select: []string{"id", "username", "name", "bio", "avatar"},
-		Where: []database.Condition{{Field: "id", Operator: database.In, Value: ids}}})
+	profiles, err := user.GetPublicProfiles(ctx, tx, ids, "")
 	if err != nil {
 		return err
 	}
-	for _, row := range rows {
-		id := resourcewire.ID(row["id"])
-		author := Author{ID: id, Username: resourcewire.OptionalString(row["username"]), Name: resourcewire.OptionalString(row["name"]),
-			Bio: resourcewire.OptionalString(row["bio"]), Avatar: resourcewire.OptionalString(row["avatar"])}
+	for id, author := range profiles {
 		for _, comment := range byUser[id] {
-			comment.Author = &author
+			comment.Author = author
 		}
 	}
 	return nil
