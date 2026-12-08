@@ -1,7 +1,6 @@
 package sprites
 
 import (
-	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
@@ -99,19 +98,6 @@ func (s *sandbox) Exec(ctx context.Context, command string, options codesandbox.
 	return s.run(ctx, "/bin/sh", []string{"-c", command}, options)
 }
 
-type bounded struct {
-	bytes.Buffer
-	exceeded bool
-}
-
-func (w *bounded) Write(input []byte) (int, error) {
-	if len(input) > (2<<20)-w.Len() {
-		w.exceeded = true
-		return 0, codesandbox.ErrOutput
-	}
-	return w.Buffer.Write(input)
-}
-
 func (s *sandbox) run(ctx context.Context, binary string, args []string, options codesandbox.ExecOptions) (codesandbox.ExecResult, error) {
 	var result codesandbox.ExecResult
 	if !validEnvironment(options.Environment) {
@@ -149,26 +135,11 @@ func (s *sandbox) run(ctx context.Context, binary string, args []string, options
 		args = append([]string{"-c", readEnvironment, "go-sprite-env", binary}, args...)
 		binary = "/bin/sh"
 	}
-	command := s.provider.exec.Sprite(s.name).CommandContext(work, binary, args...)
-	command.Dir = directory
-	command.Env = []string{}
-	if environment.Len() != 0 {
-		command.Stdin = strings.NewReader(environment.String())
-	}
-	var stdout, stderr bounded
-	command.Stdout, command.Stderr = &stdout, &stderr
-	err := command.Run()
+	result, err := s.runSocket(work, binary, args, directory, environment.String())
 	if work.Err() != nil {
-		return result, work.Err()
+		return codesandbox.ExecResult{}, work.Err()
 	}
-	if stdout.exceeded || stderr.exceeded {
-		return result, codesandbox.ErrOutput
-	}
-	var exit *fly.ExitError
-	if err != nil && !errors.As(err, &exit) {
-		return result, codesandbox.ErrUpstream
-	}
-	return codesandbox.ExecResult{Stdout: stdout.String(), Stderr: stderr.String(), ExitCode: command.ExitCode()}, nil
+	return result, err
 }
 
 const readEnvironment = `while IFS=' ' read -r name encoded; do

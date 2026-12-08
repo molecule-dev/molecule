@@ -17,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/gorilla/websocket"
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
@@ -43,9 +44,10 @@ func (Config) String() string       { return "Fly Sprites configuration" }
 func (cfg Config) GoString() string { return cfg.String() }
 
 type Provider struct {
-	config Config
-	wire   vendorwire.Transport
-	exec   *fly.Client
+	config   Config
+	wire     vendorwire.Transport
+	endpoint url.URL
+	exec     websocket.Dialer
 }
 
 var _ codesandbox.Provider = (*Provider)(nil)
@@ -90,14 +92,19 @@ func New(cfg Config) (*Provider, error) {
 	if err != nil {
 		return nil, codesandbox.ErrInput
 	}
-	var client http.Client
+	dialer := *websocket.DefaultDialer
+	dialer.HandshakeTimeout = cfg.Timeout
 	if cfg.HTTPClient != nil {
-		client = *cfg.HTTPClient
+		if transport, ok := cfg.HTTPClient.Transport.(*http.Transport); ok && transport != nil {
+			dialer.Proxy = transport.Proxy
+			dialer.NetDialContext = transport.DialContext
+			dialer.NetDialTLSContext = transport.DialTLSContext
+			if transport.TLSClientConfig != nil {
+				dialer.TLSClientConfig = transport.TLSClientConfig.Clone()
+			}
+		}
 	}
-	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
-	client.Timeout = cfg.Timeout
-	sdk := fly.New(cfg.Token, fly.WithBaseURL(cfg.BaseURL), fly.WithHTTPClient(&client), fly.WithDisableControl())
-	return &Provider{config: cfg, wire: wire, exec: sdk}, nil
+	return &Provider{config: cfg, wire: wire, endpoint: *endpoint, exec: dialer}, nil
 }
 
 func (*Provider) Name() string { return "sprites" }
@@ -377,4 +384,5 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 	return nil, codesandbox.ErrOutput
 }
 
-func (p *Provider) Close() error { return p.exec.Close() }
+// Close is safe to call after use. Each execution closes its own connection.
+func (*Provider) Close() error { return nil }

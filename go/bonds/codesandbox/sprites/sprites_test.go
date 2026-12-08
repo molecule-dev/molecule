@@ -2,6 +2,7 @@ package sprites
 
 import (
 	"bytes"
+	"context"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
@@ -18,6 +19,85 @@ import (
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
 	fly "github.com/superfly/sprites-go"
 )
+
+func TestSpritesExecTerminalFramesAndCancellation(t *testing.T) {
+	var calls int
+	var mutex sync.Mutex
+	cancelReady := make(chan struct{})
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer go-sprite-fixture" || r.URL.Query().Get("stdin") != "false" {
+			t.Error("missing authenticated execution handshake")
+		}
+		connection, err := (&websocket.Upgrader{}).Upgrade(w, r, nil)
+		if err != nil {
+			t.Error("execution fixture did not upgrade to WebSocket")
+			return
+		}
+		defer connection.Close()
+		mutex.Lock()
+		calls++
+		mutex.Unlock()
+		switch r.URL.Query().Get("path") {
+		case "go-json-exit":
+			_ = connection.WriteMessage(websocket.TextMessage, []byte(`{"type":"session_info"}`))
+			_ = connection.WriteMessage(websocket.BinaryMessage, append([]byte{byte(fly.StreamStdout)}, "go-json-output"...))
+			_ = connection.WriteMessage(websocket.TextMessage, []byte(`{"type":"exit","exit_code":19}`))
+		case "go-limit":
+			frame := make([]byte, maxExecStreamBytes+2)
+			frame[0] = byte(fly.StreamStderr)
+			_ = connection.WriteMessage(websocket.BinaryMessage, frame)
+		case "go-cancel":
+			close(cancelReady)
+			_ = connection.SetReadDeadline(time.Now().Add(2 * time.Second))
+			for {
+				if _, _, err := connection.ReadMessage(); err != nil {
+					return
+				}
+			}
+		default:
+			t.Error("unexpected execution fixture case")
+		}
+	}))
+	defer server.Close()
+	provider, err := New(Config{Token: "go-sprite-fixture", BaseURL: server.URL, HTTPClient: server.Client()})
+	if err != nil {
+		t.Fatal("could not configure the socket fixture")
+	}
+	s := sandbox{provider: provider, name: "go-sprite"}
+	result, err := s.runSocket(t.Context(), "go-json-exit", nil, "", "")
+	if err != nil || result.ExitCode != 19 || result.Stdout != "go-json-output" {
+		t.Fatal("text terminal frame lost the preceding output or terminal code")
+	}
+	if _, err := s.runSocket(t.Context(), "go-limit", nil, "", ""); !errors.Is(err, codesandbox.ErrOutput) {
+		t.Fatal("oversized frame passed the execution output bound")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	exited := make(chan error, 1)
+	go func() {
+		_, err := s.runSocket(ctx, "go-cancel", nil, "", "")
+		exited <- err
+	}()
+	select {
+	case <-cancelReady:
+	case <-time.After(5 * time.Second):
+		t.Fatal("execution did not open the waiting socket")
+	}
+	cancel()
+	select {
+	case err := <-exited:
+		if err == nil {
+			t.Fatal("canceled execution returned a successful socket result")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("canceled execution did not release its waiting socket")
+	}
+	mutex.Lock()
+	defer mutex.Unlock()
+	if calls != 3 {
+		t.Fatal("one of the execution transport paths did not reach the TLS fixture")
+	}
+}
 
 func TestSpritesRESTAndWebSocketProtocol(t *testing.T) {
 	const id = "go-sprite-go-project"

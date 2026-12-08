@@ -12790,13 +12790,19 @@
       "go/bonds/codesandbox/sprites/sprites.go",
       "go/bonds/codesandbox/sprites/sandbox.go",
       "go/bonds/codesandbox/sprites/network.go",
-      "go/core/codesandbox/sandbox.go"
+      "go/core/codesandbox/sandbox.go",
+      "go/bonds/codesandbox/sprites/exec_socket.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/codesandbox/sprites/sprites_test.go",
         "case": "TestSpritesRESTAndWebSocketProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/sprites/sprites_test.go",
+        "case": "TestSpritesExecTerminalFramesAndCancellation"
       }
     ]
   },
