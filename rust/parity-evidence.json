@@ -8665,6 +8665,11 @@
   "@molecule/api-reporting": {
     "checks": [
       {
+        "case": "reporting_core_dispatches_all_operations_and_keeps_opaque_schedule_identifiers",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/reporting_core_contract.rs"
+      },
+      {
         "case": "sqlite_reporting_contract",
         "mode": "contract",
         "path": "rust/crates/reporting-database/tests/reporting_contract.rs"
@@ -8673,7 +8678,7 @@
     "implementation": [
       "rust/crates/molecule-api/src/reporting.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-reporting-database": {
     "checks": [
