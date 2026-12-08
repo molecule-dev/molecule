@@ -6814,12 +6814,13 @@
       "evidence": [
         {
           "path": "python/tests/test_mock_server.py",
-          "case": "loopback HTTP fixture server, route precedence, custom status, request and persistent state overrides, CRUD fixtures, reports, cart, CORS, and fixture input errors",
+          "case": "loopback HTTP fixture server, route precedence, custom status, request and persistent state overrides, CRUD fixtures, reports, cart, CORS, fixture input errors, and CLI workspace discovery with an ephemeral port and graceful shutdown",
           "mode": "local-live"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/mock_server.py"
+        "python/src/molecule_api/mock_server.py",
+        "python/src/molecule_api/mock_server_cli.py"
       ]
     },
     "@molecule/api-model-hosting": {

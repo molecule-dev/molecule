@@ -1,11 +1,12 @@
 """Mock fixture routing and state behavior over real loopback HTTP."""
 
+import asyncio
 import json
+import sys
 from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-
 from molecule_api.mock_server import (
     ResponseState,
     build_mock_fixture_set,
@@ -92,3 +93,43 @@ async def test_mock_fixture_server_state_precedence_and_wire_shapes(tmp_path: Pa
             )
     finally:
         await server.close()
+
+
+async def test_mock_server_cli_resolves_workspace_fixtures_and_stops(tmp_path):
+    workspace = tmp_path / "workspace"
+    fixtures = workspace / "mlcl/templates/apps/demo/api/fixtures"
+    fixtures.mkdir(parents=True)
+    (fixtures / "widgets.json").write_text('[{"id":"example"}]', encoding="utf-8")
+    working = workspace / "molecule/python"
+    working.mkdir(parents=True)
+    process = await asyncio.create_subprocess_exec(
+        sys.executable,
+        "-m",
+        "molecule_api.mock_server_cli",
+        "--app",
+        "demo",
+        "--port",
+        "0",
+        "--state",
+        "empty",
+        cwd=working,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    try:
+        assert process.stdout is not None
+        started = await asyncio.wait_for(process.stdout.readline(), 10)
+        prefix = b"Mock API server running at "
+        assert started.startswith(prefix)
+        address = started[len(prefix) :].strip().decode()
+        assert address.startswith("http://127.0.0.1:")
+        async with AsyncClient(base_url=address) as client:
+            assert (await client.get("/health")).json()["appType"] == "demo"
+            assert (await client.get("/api/widgets")).json() == []
+            response = await client.get("/api/widgets", params={"_state": "success"})
+            assert response.json() == [{"id": "example"}]
+    finally:
+        if process.returncode is None:
+            process.terminate()
+        await asyncio.wait_for(process.communicate(), 5)
+    assert process.returncode == 0

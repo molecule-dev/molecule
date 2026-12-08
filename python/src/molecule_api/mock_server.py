@@ -425,6 +425,18 @@ class MockServer:
         await self._task
 
 
+def _workspace_fixtures(app_type: str) -> Path | None:
+    if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]*", app_type):
+        return None
+    directory = Path.cwd()
+    for root in (directory, *directory.parents[:9]):
+        mlcl = root / "mlcl"
+        if mlcl.is_dir() and (root / "molecule").is_dir():
+            candidate = mlcl / "templates" / "apps" / app_type / "api" / "fixtures"
+            return candidate if candidate.is_dir() else None
+    return None
+
+
 async def create_mock_server(
     app_type: str,
     *,
@@ -438,6 +450,8 @@ async def create_mock_server(
     logging: bool = True,
 ) -> MockServer:
     if custom_fixtures is None:
+        if fixtures_path is None:
+            fixtures_path = _workspace_fixtures(app_type)
         if fixtures_path is None:
             raise ValueError(
                 f"No fixture data available for app type {app_type}. Pass fixtures_path."

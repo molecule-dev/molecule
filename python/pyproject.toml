@@ -16,6 +16,7 @@ dependencies = [
 ]
 
 [project.scripts]
+molecule-mock-server = "molecule_api.mock_server_cli:main"
 paracrine = "molecule_api.bonds.paracrine_cli:main"
 
 [project.optional-dependencies]
