@@ -3490,11 +3490,11 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_database_pglite.py",
-          "case": "The real PGlite engine over a private Unix socket, resolved data directories, first-use startup, bounded leases and statistics, native SQL capabilities, bigint wire defaults and override, abandoned transactions and savepoints, ordered atomic file migrations with an applied-file ledger and retries, and unchanged signup and login routes",
+          "case": "Real PGlite over a private Unix socket and bidirectional interchange of its durable database with the original Node provider. Includes typed JSON and bigint, rollback, savepoints, resolved paths, bounded leases, atomic file migrations, and unchanged signup and login routes.",
           "mode": "local-live"
         }
       ],
@@ -11134,6 +11134,11 @@
         {
           "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
           "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-hosted-dd2012c0.json",
+          "case": "Checksum-verified hosted Chromium at backend 3c58c0bf and mlcl draft head dd2012c0. All nine browser and CLI checks and six generated Playwright cases passed across the three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
         },
         {

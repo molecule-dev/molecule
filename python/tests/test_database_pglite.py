@@ -159,3 +159,45 @@ def test_pglite_runs_standard_auth_routes():
         assert client.get("/api/users/me", headers=headers).status_code == 200
         client.cookies.clear()
         assert client.post("/api/users/log-in", json=credentials).status_code == 200
+
+
+@requires_pglite_engine
+async def test_pglite_shares_persistent_tables_and_rollback_with_original_node_pool(
+    tmp_path, run_original_database
+):
+    path = str(tmp_path / "shared-pglite")
+    javascript = """
+    const pool = provider.createPool({dataDir:data.path});
+    try {
+      if (data.setup) {
+        await pool.query('CREATE TABLE journal (id INT PRIMARY KEY, details JSONB NOT NULL)');
+        const tx = await pool.transaction();
+        try {
+          await tx.query('INSERT INTO journal VALUES ($1,$2::jsonb)', [99, '{"temporary":true}']);
+        } finally { await tx.rollback(); }
+        await pool.query('INSERT INTO journal VALUES ($1,$2::jsonb)', [1, '{"source":"node"}']);
+      }
+      const list = (await pool.query('SELECT * FROM journal ORDER BY id')).rows;
+      const [{count}] = (await pool.query('SELECT COUNT(*) AS count FROM journal')).rows;
+      console.log(JSON.stringify({list,count}));
+    } finally { await pool.end(); }
+    """
+    fixtures = (os.environ["PGLITE_NODE_PACKAGES"], os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR"))
+    initial = await run_original_database("pglite", javascript, {"path": path, "setup": True}, fixtures=fixtures)
+    assert initial == {"list": [{"id": 1, "details": {"source": "node"}}], "count": "1"}
+    database = PGlitePool(path)
+    try:
+        assert (await database.query("SELECT * FROM journal ORDER BY id")).rows == initial["list"]
+        async with database.transaction():
+            await DataStore(database).create("journal", {"id": 2, "details": {"source": "python"}})
+            with pytest.raises(ValueError, match="never persisted"):
+                async with database.transaction():
+                    await DataStore(database).create("journal", {"id": 3, "details": {}})
+                    raise ValueError("never persisted")
+    finally:
+        await database.close()
+    reopened = await run_original_database("pglite", javascript, {"path": path, "setup": False}, fixtures=fixtures)
+    assert reopened == {
+        "list": [{"id": 1, "details": {"source": "node"}}, {"id": 2, "details": {"source": "python"}}],
+        "count": "2",
+    }

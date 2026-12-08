@@ -2162,6 +2162,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-dd2012c0.json",
+        "case": "Checksum-verified hosted Chromium at backend 3c58c0bf and mlcl draft head dd2012c0. All nine browser and CLI checks and six generated Playwright cases passed across the three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-e40fd18f.json",
         "case": "Checksum-verified hosted Chromium at backend 8cd47dd8 and mlcl draft head e40fd18f. Three live configurations passed nine browser and CLI checks and six generated scaffold tests with zero uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
@@ -3477,13 +3482,13 @@
     "checks": [{"path": "python/tests/test_openapi.py", "case": "Original TypeScript and Python produce the same OpenAPI 3.1 document, normalized resource paths, escaped local references, structured JSON Schema validation, typed Zod and Pydantic query results, and GET, HEAD and unsupported-method wire responses", "mode": "contract"}]
   },
   "@molecule/api-database-pglite": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/pglite.py",
       "python/src/molecule_api/bonds/pglite_server.mjs",
       "python/src/molecule_api/migrations.py"
     ],
-    "checks": [{"path": "python/tests/test_database_pglite.py", "case": "The real PGlite engine over a private Unix socket, resolved data directories, first-use startup, bounded leases and statistics, native SQL capabilities, bigint wire defaults and override, abandoned transactions and savepoints, ordered atomic file migrations with an applied-file ledger and retries, and unchanged signup and login routes", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_database_pglite.py", "case": "Real PGlite over a private Unix socket and bidirectional interchange of its durable database with the original Node provider. Includes typed JSON and bigint, rollback, savepoints, resolved paths, bounded leases, atomic file migrations, and unchanged signup and login routes.", "mode": "local-live"}]
   },
   "@molecule/api-database-remote": {
     "status": "partial",

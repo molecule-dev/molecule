@@ -1,9 +1,13 @@
 """Database fixtures shared by resource contract tests."""
 
+import asyncio
 import ipaddress
+import json
 import os
+import shutil
 import ssl
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -80,3 +84,59 @@ async def resource_database(request):
     finally:
         await connection.execute(f"DROP SCHEMA {schema} CASCADE")
         await connection.close()
+
+
+@pytest.fixture
+def run_original_database():
+    async def run(provider, program, payload, *, fixtures=()):
+        node = shutil.which("node")
+        repo = Path(__file__).resolve().parents[2]
+        root = repo / "packages/api/bonds/database"
+        if not node:
+            pytest.skip("Node is required to run the original database provider")
+        script = """
+        import {existsSync, readFileSync} from 'node:fs';
+        import {registerHooks} from 'node:module';
+        import {pathToFileURL} from 'node:url';
+        const [source, ...fixtures] = process.argv.slice(1);
+        const parents = fixtures.map(file => pathToFileURL(file).href);
+        registerHooks({resolve(name, context, next) {
+          if (name.startsWith('@molecule/api-database-duckdb/') && name.endsWith('.js')) {
+            const file = name.split('/').at(-1).replace(/\\.js$/, '.ts');
+            return {shortCircuit:true,url:new URL(`../../duckdb/src/${file}`, source).href};
+          }
+          if (name.startsWith('.') && name.endsWith('.js') && context.parentURL?.startsWith('file:')) {
+            const location = new URL(name.replace(/\\.js$/, '.ts'), context.parentURL);
+            if (existsSync(location)) return {shortCircuit:true,url:location.href};
+          }
+          if (!name.startsWith('.') && !name.includes(':')) {
+            for (const parentURL of parents) {
+              try { return next(name,{...context,parentURL}); }
+              catch (error) { if (error.code !== 'ERR_MODULE_NOT_FOUND') throw error; }
+            }
+          }
+          return next(name,context);
+        }});
+        const provider = await import(source);
+        const data = JSON.parse(readFileSync(0,'utf8'));
+        """
+        source = (root / provider / "src/index.ts").as_uri()
+        parents = [str(Path(path).resolve() / "package.json") for path in fixtures if path]
+        child = await asyncio.create_subprocess_exec(
+            node, "--input-type=module", "-e", script + program, source, *parents,
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env={"PATH": os.environ.get("PATH", os.defpath)},
+        )
+        try:
+            lines, _ = await asyncio.wait_for(child.communicate(json.dumps(payload).encode()), 35)
+        except TimeoutError:
+            if child.returncode is None:
+                child.kill()
+                await child.wait()
+            pytest.fail(f"The isolated Node {provider} test timed out", pytrace=False)
+        if child.returncode != 0 or not lines:
+            pytest.fail(f"The original Node {provider} contract probe failed", pytrace=False)
+        return json.loads(lines.splitlines()[-1])
+
+    return run
