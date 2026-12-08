@@ -5352,6 +5352,13 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47778741932/job/146492411543",
         "runtimeCommit": "b0af89af7c99963ea1ec3ca3580ada764dcef6d4",
         "url": "https://github.com/molecule-dev/mlcl/blob/f467aae242ae7d42d664af6f7b70aef8aa55ca74/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "All four standalone and React scaffold cases verified anonymous rejection, owner-only key listing and mutations, rotation, revocation and one-time plaintext delivery on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47971768245/job/147159481684",
+        "runtimeCommit": "a2e64d74cb1d63e7502b4a5451786c216f1b01fa",
+        "url": "https://github.com/molecule-dev/mlcl/blob/fcfb73c772373179ac445239e8c6680497b7edf2/scripts/verify-rust-backend.mjs"
       }
     ],
     "implementation": [
@@ -5826,6 +5833,14 @@
         "mode": "local-live",
         "path": "rust/crates/property/tests/property_contract.rs",
         "receipt": "rust/evidence/docker-postgres-property-live.json"
+      },
+      {
+        "case": "Standalone and React scaffold HTTP checks for draft visibility, owner-only property and unit writes, publication and deletion on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/47968854164/job/147149479652",
+        "runtimeCommit": "a2e64d74cb1d63e7502b4a5451786c216f1b01fa",
+        "url": "https://github.com/molecule-dev/mlcl/blob/0fe30ba285997b9309d4bc87c1527a587b2daf09/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-property-live.json"
       }
     ],
     "implementation": [
