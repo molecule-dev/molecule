@@ -10082,7 +10082,7 @@
       "evidence": [
         {
           "path": "python/tests/test_server.py",
-          "case": "signup, password login, current user, logout, and account mutation routes",
+          "case": "Signup, password login, current user and logout, shared PATCH and POST password changes, scoped account and client rate limits, budget headers, and revocation of other sessions",
           "mode": "contract"
         },
         {

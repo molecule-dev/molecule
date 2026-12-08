@@ -1,10 +1,13 @@
 """User and session routes for password-based Molecule projects."""
 
+import logging
 import re
+from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
+from fastapi.routing import APIRoute
 from pydantic import BaseModel, Field
 from starlette.background import BackgroundTask
 
@@ -31,6 +34,7 @@ from molecule_api.session import Session, Sessions, unauthorized
 from molecule_api.validation import is_email
 
 _USERNAME = re.compile(r"[A-Za-z0-9._-]+")
+_LOGGER = logging.getLogger(__name__)
 _PUBLIC_COLUMNS = (
     "id",
     "createdAt",
@@ -140,6 +144,24 @@ class PasswordUpdate(BaseModel):
     newPassword: str | None = None
 
 
+class _UserRoute(APIRoute):
+    def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
+        endpoint = super().get_route_handler()
+
+        async def handle(request: Request) -> Response:
+            try:
+                response = await endpoint(request)
+            except ApiError as error:
+                if headers := getattr(request.state, "auth_limit_headers", None):
+                    error.headers = {**headers, **(error.headers or {})}
+                raise
+            if headers := getattr(request.state, "auth_limit_headers", None):
+                response.headers.update(headers)
+            return response
+
+        return handle
+
+
 class UserRoutes:
     """Bind User resource handlers to a store and credential providers."""
 
@@ -177,22 +199,56 @@ class UserRoutes:
             else None
         )
 
-    async def _limit(self, request: Request) -> None:
+    async def _limit(
+        self,
+        request: Request,
+        *identities: str | None,
+        scope: str = "auth",
+        maximum: int = 10,
+    ) -> None:
         address = request.client.host if request.client else "unknown"
-        result = await self.rate_limit.consume(
-            f"auth:{address}", window_ms=900_000, maximum=60
+        accounts = dict.fromkeys(
+            identity.strip().lower()
+            for identity in identities
+            if identity and identity.strip()
         )
-        if not result.allowed:
+        buckets = [
+            (f"auth:{scope}:ip:{address}", 60),
+            *((f"auth:{scope}:acct:{identity}", maximum) for identity in accounts),
+        ]
+        try:
+            limits = [
+                await self.rate_limit.consume(key, window_ms=900_000, maximum=budget)
+                for key, budget in buckets
+            ]
+        except Exception as error:  # noqa: BLE001 - preserve the underlying credential checks on limiter failure
+            _LOGGER.warning(
+                "Auth rate-limit provider failed (%s).", type(error).__name__
+            )
+            return
+        tightest = min(limits, key=lambda result: result.remaining)
+        headers = {
+            "RateLimit-Limit": str(tightest.total),
+            "RateLimit-Remaining": str(tightest.remaining),
+            "RateLimit-Reset": str(tightest.reset_epoch_seconds),
+        }
+        request.state.auth_limit_headers = headers
+        blocked = [limit for limit in limits if not limit.allowed]
+        if blocked:
+            retry = max(
+                limit.retry_after if limit.retry_after is not None else 1
+                for limit in blocked
+            )
             raise ApiError(
                 429,
                 "user.error.tooManyRequests",
                 "Too many attempts. Please wait and try again.",
-                headers={"Retry-After": str(result.retry_after or 1)},
+                headers={**headers, "Retry-After": str(retry)},
             )
 
     def router(self) -> APIRouter:
         """Mount the current user, signup, login, logout, and account mutation routes."""
-        router = APIRouter()
+        router = APIRouter(route_class=_UserRoute)
         router.add_api_route("/users", self.signup, methods=["POST"], status_code=201)
         router.add_api_route("/users/log-in", self.login, methods=["POST"])
         if self.oauth is not None:
@@ -218,6 +274,12 @@ class UserRoutes:
         router.add_api_route("/users/{id}", self.delete, methods=["DELETE"])
         router.add_api_route(
             "/users/{id}/password", self.change_password, methods=["PATCH"]
+        )
+        router.add_api_route(
+            "/users/{id}/password",
+            self.change_password,
+            methods=["POST"],
+            include_in_schema=False,
         )
         if self.two_factor is not None:
             router.add_api_route(
@@ -246,7 +308,7 @@ class UserRoutes:
 
     async def signup(self, body: SignUp, request: Request) -> Response:
         """Create the user, password, and session in one transaction."""
-        await self._limit(request)
+        await self._limit(request, body.username, body.email)
         digest = await hash_account_password(
             self.passwords, validate_password(body.password)
         )
@@ -266,7 +328,7 @@ class UserRoutes:
 
     async def login(self, body: LogIn, request: Request) -> Response:
         """Validate the password before issuing a new device credential."""
-        await self._limit(request)
+        await self._limit(request, body.username, body.email)
         user = None
         if body.username:
             user = await self.store.find_one("users", username=body.username)
@@ -335,7 +397,7 @@ class UserRoutes:
 
     async def forgot_password(self, request: Request, body: ForgotPassword) -> Response:
         """Send the account's recovery credential through the active email bond."""
-        await self._limit(request)
+        await self._limit(request, body.email)
         if self.password_reset is None:
             raise _error(
                 501, "passwordResetUnavailable", "Password reset is not available."
@@ -358,7 +420,7 @@ class UserRoutes:
     ) -> Response:
         """Run the enrollment action for the authenticated account."""
         session = await self._self(request, id)
-        await self._limit(request)
+        await self._limit(request, session.user_id, scope="2fa", maximum=5)
         if self.two_factor is None:
             raise _error(
                 500,
@@ -421,7 +483,7 @@ class UserRoutes:
             **body.model_dump(include={"avatar", "bio"}, exclude_unset=True),
         }
         if "email" in fields:
-            await self._limit(request)
+            await self._limit(request, session.user_id, scope="credential-change")
             current = await self.store.find_one("users", id=session.user_id)
             if current is None:
                 raise unauthorized()
@@ -446,7 +508,7 @@ class UserRoutes:
     ) -> Response:
         """Change the password and revoke all other devices atomically."""
         session = await self._self(request, id)
-        await self._limit(request)
+        await self._limit(request, session.user_id, scope="credential-change")
         password = validate_password(body.newPassword, changing=True)
         private = await self._require_password(session.user_id, body.currentPassword)
         digest = await hash_account_password(self.passwords, password)
