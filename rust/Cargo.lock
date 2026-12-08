@@ -4207,6 +4207,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-logger-providers"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "molecule-api",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-media-streaming"
 version = "0.1.0"
 dependencies = [

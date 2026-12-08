@@ -1,0 +1,223 @@
+use std::{
+    fs, io,
+    sync::{Arc, Mutex},
+};
+
+use molecule_api::{
+    activity::{ActivityEvent, ActivitySink, ActivityStatus, ActivityType},
+    bond::Registry,
+    logger::{Entry, LOGGER, Level, Log, Logger},
+};
+use molecule_api_logger_providers::{
+    ConsoleActivity, Destination, Format, Options, Stream, StructuredLogger, Transport,
+    loglevel_number,
+};
+use serde_json::{Map, Value, json};
+use uuid::Uuid;
+
+#[test]
+fn console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields() {
+    let registry = Arc::new(Registry::default());
+    let captured = Arc::new(Capture::default());
+    let provider = Arc::new(StructuredLogger::loglevel(captured.clone()));
+    registry.bond(LOGGER, provider.clone());
+    let log = Log::new(registry, Level::Info);
+    let fields = object(json!({"requestId":"rust-safe-context","detail":{"active":true}}));
+    for (level, message) in [
+        (Level::Trace, "trace"),
+        (Level::Debug, "debug"),
+        (Level::Info, "info"),
+    ] {
+        log.emit(Entry {
+            level,
+            message,
+            fields: &fields,
+        });
+    }
+    log.set_level(Level::Debug);
+    log.emit(Entry {
+        level: Level::Debug,
+        message: "enabled core debug",
+        fields: &fields,
+    });
+    provider.set_level(Level::Warn);
+    log.emit(Entry {
+        level: Level::Info,
+        message: "provider override",
+        fields: &fields,
+    });
+    assert_eq!(provider.level(), Level::Warn);
+    let records = captured.records.lock().unwrap();
+    assert_eq!(records.len(), 2);
+    let entry: Value = serde_json::from_str(&records[1].1).unwrap();
+    assert_eq!(
+        entry,
+        json!({"level":"debug","message":"enabled core debug","fields":fields})
+    );
+    assert_eq!(loglevel_number(Level::Trace), 0);
+    assert_eq!(loglevel_number(Level::Silent), 5);
+}
+
+#[test]
+fn pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields() {
+    let pino_dest = Arc::new(Capture::default());
+    let pino = StructuredLogger::pino(Some("rust-api".into()), false, pino_dest.clone());
+    let child=pino.child(object(json!({"requestId":"rust-request","tenant":"parent","meta":{"Authorization":"synthetic-authorization"}})));
+    let fields = object(json!({
+        "tenant":"child","secret":"synthetic-secret","items":[{"private_key":"synthetic-key","value":3}],
+        "error":{"type":"fixture","message":"failed safely","stack":"trace line"},"level":999,
+    }));
+    child.emit(Entry {
+        level: Level::Error,
+        message: "Could not process",
+        fields: &fields,
+    });
+    let buffer = pino_dest.records.lock().unwrap();
+    let line: Value = serde_json::from_str(&buffer[0].1).unwrap();
+    assert_eq!(line["level"], 50);
+    assert_eq!(line["msg"], "Could not process");
+    assert_eq!(line["name"], "rust-api");
+    assert_eq!(line["requestId"], "rust-request");
+    assert_eq!(line["tenant"], "child");
+    assert_eq!(line["secret"], "[redacted]");
+    assert_eq!(line["meta"]["Authorization"], "[redacted]");
+    assert_eq!(line["items"][0]["private_key"], "[redacted]");
+    assert_eq!(line["items"][0]["value"], 3);
+    assert_eq!(line["error"]["stack"], "trace line");
+    assert!(line["time"].as_i64().is_some());
+    assert!(!buffer[0].1.contains("synthetic-"));
+
+    let first = Arc::new(Capture::default());
+    let second = Arc::new(Capture::default());
+    let winston = StructuredLogger::winston(
+        false,
+        vec![
+            Transport {
+                destination: first.clone(),
+                minimum: None,
+            },
+            Transport {
+                destination: second.clone(),
+                minimum: Some(Level::Warn),
+            },
+        ],
+    );
+    for level in [Level::Trace, Level::Warn] {
+        winston.emit(Entry {
+            level,
+            message: "rust event",
+            fields: &fields,
+        });
+    }
+    let first = first.records.lock().unwrap();
+    let second = second.records.lock().unwrap();
+    assert_eq!(first.len(), 2);
+    assert_eq!(second.len(), 1);
+    let trace: Value = serde_json::from_str(&first[0].1).unwrap();
+    assert_eq!(trace["level"], "silly");
+    assert_eq!(trace["message"], "rust event");
+    assert!(
+        trace["timestamp"]
+            .as_str()
+            .is_some_and(|stamp| stamp.ends_with('Z'))
+    );
+    assert_eq!(first[1], second[0]);
+    assert!(!second[0].1.contains("synthetic-"));
+}
+
+#[test]
+fn console_stream_writes_complete_private_file_records() {
+    let path = std::env::temp_dir().join(format!("rust-logger-{}.ndjson", Uuid::new_v4().simple()));
+    let destination = Arc::new(Stream::append(&path).unwrap());
+    let logger = StructuredLogger::new(Options {
+        format: Format::Console,
+        transports: vec![Transport {
+            destination,
+            minimum: None,
+        }],
+        ..Options::default()
+    });
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                logger.emit(Entry {
+                    level: Level::Info,
+                    message: "single\nrecord",
+                    fields: &Map::new(),
+                });
+            });
+        }
+    });
+    let text = fs::read_to_string(&path).unwrap();
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt as _;
+        assert_eq!(
+            fs::metadata(&path).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    fs::remove_file(&path).unwrap();
+    assert_eq!(text.lines().count(), 3);
+    for line in text.lines() {
+        assert_eq!(
+            serde_json::from_str::<Value>(line).unwrap()["message"],
+            "single\nrecord"
+        );
+    }
+}
+
+#[tokio::test]
+async fn console_activity_prints_outcomes_without_recipients_or_sensitive_payloads() {
+    let registry = Arc::new(Registry::default());
+    let captured = Arc::new(Capture::default());
+    let provider = Arc::new(StructuredLogger::new(Options {
+        transports: vec![Transport {
+            destination: captured.clone(),
+            minimum: None,
+        }],
+        ..Options::default()
+    }));
+    registry.bond(LOGGER, provider);
+    let sink = ConsoleActivity::new(Arc::new(Log::new(registry, Level::Info)));
+    sink.record(ActivityEvent {
+        id: "rust-webhook-record".into(),
+        category: ActivityType::Webhook,
+        status: ActivityStatus::Delivered,
+        recipient: Some("rust-customer@example.test".into()),
+        summary: Some("synthetic-description-with-private-information".into()),
+        payload: Some(json!({"code":"synthetic-code"})),
+        result: Some(json!({"value":"synthetic-provider-result"})),
+        timestamp: "2026-12-08T05:00:00Z".into(),
+    })
+    .await
+    .unwrap();
+    let records = captured.records.lock().unwrap();
+    assert_eq!(records.len(), 1);
+    let line = &records[0].1;
+    assert!(!line.contains("synthetic") && !line.contains("example.test"));
+    let value: Value = serde_json::from_str(line).unwrap();
+    assert_eq!(value["message"], "[activity] webhook delivered");
+    assert_eq!(value["fields"]["type"], "webhook");
+    assert_eq!(value["fields"]["status"], "delivered");
+    assert!(value["fields"]["timestamp"].is_string());
+}
+
+#[derive(Default)]
+struct Capture {
+    records: Mutex<Vec<(Level, String)>>,
+}
+
+impl Destination for Capture {
+    fn write_line(&self, level: Level, record: &str) -> io::Result<()> {
+        self.records
+            .lock()
+            .unwrap()
+            .push((level, record.to_owned()));
+        Ok(())
+    }
+}
+
+fn object(value: Value) -> Map<String, Value> {
+    serde_json::from_value(value).unwrap()
+}

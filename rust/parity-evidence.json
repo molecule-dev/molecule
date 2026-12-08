@@ -30,6 +30,20 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-activity-console": {
+    "checks": [
+      {
+        "case": "console_activity_prints_outcomes_without_recipients_or_sensitive_payloads",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/activity.rs",
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-activity-http": {
     "checks": [
       {
@@ -8155,6 +8169,58 @@
       "rust/crates/page-metadata/src/fetch.rs",
       "rust/crates/page-metadata/src/html.rs",
       "rust/crates/http/src/outbound.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-console": {
+    "checks": [
+      {
+        "case": "console_stream_writes_complete_private_file_records",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-loglevel": {
+    "checks": [
+      {
+        "case": "console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-pino": {
+    "checks": [
+      {
+        "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-logger-winston": {
+    "checks": [
+      {
+        "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/logger-providers/src/lib.rs"
     ],
     "status": "partial"
   }

@@ -61,7 +61,18 @@
         "@molecule/api-activity",
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "console_activity_prints_outcomes_without_recipients_or_sensitive_payloads",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/logger-providers/src/activity.rs",
+        "rust/crates/logger-providers/src/lib.rs"
+      ]
     },
     "@molecule/api-activity-http": {
       "group": "bonds",
@@ -6306,7 +6317,17 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "console_stream_writes_complete_private_file_records",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/logger-providers/src/lib.rs"
+      ]
     },
     "@molecule/api-logger-loglevel": {
       "group": "bonds",
@@ -6315,7 +6336,17 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/logger-providers/src/lib.rs"
+      ]
     },
     "@molecule/api-logger-pino": {
       "group": "bonds",
@@ -6324,7 +6355,17 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/logger-providers/src/lib.rs"
+      ]
     },
     "@molecule/api-logger-winston": {
       "group": "bonds",
@@ -6333,7 +6374,17 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/logger-providers/src/lib.rs"
+      ]
     },
     "@molecule/api-media-streaming": {
       "group": "core",

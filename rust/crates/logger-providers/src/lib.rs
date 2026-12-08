@@ -1,0 +1,384 @@
+//! Structured console, Pino-style, and Winston-style logging destinations.
+
+mod activity;
+
+use std::{
+    fs::{File, OpenOptions},
+    io::{self, Write},
+    path::Path,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicU8, Ordering},
+    },
+};
+
+use chrono::{SecondsFormat, Utc};
+use molecule_api::logger::{Entry, Level, Logger};
+use serde_json::{Map, Value, json};
+
+pub use activity::ConsoleActivity;
+
+/// Complete lines are delivered as one operation so concurrent writers cannot interleave records.
+pub trait Destination: Send + Sync {
+    fn write_line(&self, level: Level, record: &str) -> io::Result<()>;
+}
+
+pub struct Terminal;
+
+impl Destination for Terminal {
+    fn write_line(&self, level: Level, record: &str) -> io::Result<()> {
+        if level >= Level::Warn {
+            writeln!(io::stderr().lock(), "{record}")
+        } else {
+            writeln!(io::stdout().lock(), "{record}")
+        }
+    }
+}
+
+/// Writer-backed destination shared by a logger and its children.
+pub struct Stream<W>(Mutex<W>);
+
+impl<W: Write + Send> Stream<W> {
+    pub fn new(writer: W) -> Self {
+        Self(Mutex::new(writer))
+    }
+}
+
+impl<W: Write + Send> Destination for Stream<W> {
+    fn write_line(&self, _level: Level, record: &str) -> io::Result<()> {
+        let mut writer = self
+            .0
+            .lock()
+            .map_err(|_| io::Error::other("log destination unavailable"))?;
+        writeln!(writer, "{record}")?;
+        writer.flush()
+    }
+}
+
+impl Stream<File> {
+    /// Open an append-only file and default to private permissions for a newly created file.
+    pub fn append(path: impl AsRef<Path>) -> io::Result<Self> {
+        let mut options = OpenOptions::new();
+        options.create(true).append(true);
+        #[cfg(unix)]
+        {
+            use std::os::unix::fs::OpenOptionsExt as _;
+            options.mode(0o600);
+        }
+        options.open(path).map(Self::new)
+    }
+}
+
+#[derive(Clone)]
+pub struct Transport {
+    pub destination: Arc<dyn Destination>,
+    pub minimum: Option<Level>,
+}
+
+impl Default for Transport {
+    fn default() -> Self {
+        Self {
+            destination: Arc::new(Terminal),
+            minimum: None,
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum Format {
+    #[default]
+    Console,
+    Loglevel,
+    PinoJson,
+    PinoPretty,
+    WinstonJson,
+    WinstonConsole,
+}
+
+pub struct Options {
+    pub name: Option<String>,
+    pub minimum: Level,
+    pub format: Format,
+    pub transports: Vec<Transport>,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            name: None,
+            minimum: Level::Trace,
+            format: Format::Console,
+            transports: vec![Transport::default()],
+        }
+    }
+}
+
+#[derive(Clone)]
+pub struct StructuredLogger {
+    configuration: Arc<Configuration>,
+    context: Map<String, Value>,
+}
+
+struct Configuration {
+    name: Option<String>,
+    minimum: AtomicU8,
+    format: Format,
+    transports: Vec<Transport>,
+}
+
+impl StructuredLogger {
+    pub fn new(options: Options) -> Self {
+        Self {
+            configuration: Arc::new(Configuration {
+                name: options.name,
+                minimum: AtomicU8::new(options.minimum as u8),
+                format: options.format,
+                transports: options.transports,
+            }),
+            context: Map::new(),
+        }
+    }
+
+    pub fn pino(name: Option<String>, pretty: bool, destination: Arc<dyn Destination>) -> Self {
+        let format = if pretty {
+            Format::PinoPretty
+        } else {
+            Format::PinoJson
+        };
+        Self::new(Options {
+            name,
+            format,
+            transports: vec![Transport {
+                destination,
+                minimum: None,
+            }],
+            ..Options::default()
+        })
+    }
+
+    pub fn winston(pretty: bool, transports: Vec<Transport>) -> Self {
+        let format = if pretty {
+            Format::WinstonConsole
+        } else {
+            Format::WinstonJson
+        };
+        Self::new(Options {
+            format,
+            transports,
+            ..Options::default()
+        })
+    }
+
+    pub fn loglevel(destination: Arc<dyn Destination>) -> Self {
+        Self::new(Options {
+            name: Some("molecule".into()),
+            format: Format::Loglevel,
+            transports: vec![Transport {
+                destination,
+                minimum: None,
+            }],
+            ..Options::default()
+        })
+    }
+
+    pub fn child(&self, bindings: Map<String, Value>) -> Self {
+        let mut context = self.context.clone();
+        context.extend(bindings);
+        Self {
+            configuration: self.configuration.clone(),
+            context,
+        }
+    }
+
+    pub fn set_level(&self, minimum: Level) {
+        self.configuration
+            .minimum
+            .store(minimum as u8, Ordering::Relaxed);
+    }
+
+    pub fn level(&self) -> Level {
+        const LEVELS: [Level; 6] = [
+            Level::Trace,
+            Level::Debug,
+            Level::Info,
+            Level::Warn,
+            Level::Error,
+            Level::Silent,
+        ];
+        LEVELS[usize::from(self.configuration.minimum.load(Ordering::Relaxed))]
+    }
+}
+
+impl Logger for StructuredLogger {
+    fn emit(&self, entry: Entry<'_>) {
+        if entry.level == Level::Silent {
+            return;
+        }
+        let minimum = self.level();
+        if minimum == Level::Silent {
+            return;
+        }
+        let transports = self
+            .configuration
+            .transports
+            .iter()
+            .filter(|transport| entry.level >= transport.minimum.unwrap_or(minimum));
+        let mut destinations = transports.peekable();
+        if destinations.peek().is_none() {
+            return;
+        }
+        let mut fields = self.context.clone();
+        fields.extend(entry.fields.clone());
+        redact_fields(&mut fields);
+        let record = format_line(
+            self.configuration.format,
+            self.configuration.name.as_deref(),
+            entry,
+            fields,
+        );
+        for transport in destinations {
+            let _ = transport.destination.write_line(entry.level, &record);
+        }
+    }
+}
+
+fn format_line(
+    format: Format,
+    name: Option<&str>,
+    entry: Entry<'_>,
+    mut fields: Map<String, Value>,
+) -> String {
+    let now = Utc::now();
+    match format {
+        Format::PinoJson => {
+            fields.insert("level".into(), Value::from(pino_level(entry.level)));
+            fields.insert("time".into(), Value::from(now.timestamp_millis()));
+            fields.insert("pid".into(), Value::from(std::process::id()));
+            fields.insert("msg".into(), Value::from(entry.message));
+            if let Some(name) = name {
+                fields.insert("name".into(), Value::from(name));
+            }
+            Value::Object(fields).to_string()
+        }
+        Format::WinstonJson => {
+            fields.insert("level".into(), Value::from(winston_level(entry.level)));
+            fields.insert(
+                "timestamp".into(),
+                Value::from(now.to_rfc3339_opts(SecondsFormat::Millis, true)),
+            );
+            fields.insert("message".into(), Value::from(entry.message));
+            Value::Object(fields).to_string()
+        }
+        Format::PinoPretty | Format::WinstonConsole => {
+            let level = if format == Format::WinstonConsole {
+                winston_level(entry.level)
+            } else {
+                level_name(entry.level)
+            };
+            let mut line = format!(
+                "{} {level}: {}",
+                now.format("%H:%M:%S"),
+                one_line(entry.message)
+            );
+            if !fields.is_empty() {
+                line.push(' ');
+                line.push_str(&Value::Object(fields).to_string());
+            }
+            line
+        }
+        Format::Console | Format::Loglevel => {
+            json!({"level":entry.level,"message":entry.message,"fields":fields}).to_string()
+        }
+    }
+}
+
+fn one_line(input: &str) -> String {
+    let mut line = String::with_capacity(input.len());
+    for character in input.chars() {
+        if character.is_control() {
+            line.extend(character.escape_default());
+        } else {
+            line.push(character);
+        }
+    }
+    line
+}
+
+fn redact_fields(fields: &mut Map<String, Value>) {
+    for (key, value) in fields {
+        let canonical = key
+            .bytes()
+            .filter(|byte| byte.is_ascii_alphanumeric())
+            .map(|byte| byte.to_ascii_lowercase())
+            .collect::<Vec<_>>();
+        let key = std::str::from_utf8(&canonical).expect("normalization retained ASCII");
+        if matches!(
+            key,
+            "authorization"
+                | "cookie"
+                | "setcookie"
+                | "password"
+                | "passphrase"
+                | "secret"
+                | "apikey"
+                | "clientsecret"
+                | "privatekey"
+                | "token"
+                | "accesstoken"
+                | "refreshtoken"
+                | "idtoken"
+                | "otp"
+                | "totp"
+                | "logincode"
+        ) || ["apikey", "secret", "privatekey", "password", "token"]
+            .iter()
+            .any(|part| key.ends_with(part))
+        {
+            *value = Value::String("[redacted]".into());
+        } else {
+            redact_nested(value);
+        }
+    }
+}
+
+fn redact_nested(value: &mut Value) {
+    match value {
+        Value::Object(fields) => redact_fields(fields),
+        Value::Array(values) => values.iter_mut().for_each(redact_nested),
+        _ => {}
+    }
+}
+
+pub fn level_name(level: Level) -> &'static str {
+    match level {
+        Level::Trace => "trace",
+        Level::Debug => "debug",
+        Level::Info => "info",
+        Level::Warn => "warn",
+        Level::Error => "error",
+        Level::Silent => "silent",
+    }
+}
+
+pub fn pino_level(level: Level) -> u8 {
+    match level {
+        Level::Trace => 10,
+        Level::Debug => 20,
+        Level::Info => 30,
+        Level::Warn => 40,
+        Level::Error => 50,
+        Level::Silent => u8::MAX,
+    }
+}
+
+pub fn loglevel_number(level: Level) -> u8 {
+    level as u8
+}
+
+fn winston_level(level: Level) -> &'static str {
+    if level == Level::Trace {
+        "silly"
+    } else {
+        level_name(level)
+    }
+}
