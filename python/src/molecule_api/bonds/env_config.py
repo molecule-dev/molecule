@@ -1,9 +1,11 @@
 """Configuration provider for an application's environment mapping."""
 
+import json
 import os
-import re
 from collections.abc import MutableMapping, Sequence
 from typing import Any
+
+from quickjs import Context, JSException
 
 from molecule_api.config import (
     ConfigIssue,
@@ -13,80 +15,30 @@ from molecule_api.config import (
     parse_config_number,
 )
 from molecule_api.i18n import I18n, interpolate
-from molecule_api.js_values import JS_SPACE_CLASS, js_string
+from molecule_api.js_values import js_string
 from molecule_api.locales import translations
 
 
-_PATTERN_TOKEN = re.compile(
-    r"\(\?<([A-Za-z_$][A-Za-z0-9_$]*)>|\\k<([A-Za-z_$][A-Za-z0-9_$]*)>|"
-    r"(\[(?:\\[\s\S]|[^\]\\])*\])|(\\c[A-Za-z]|\\[\s\S])|[.$]"
-)
-_CLASS_ESCAPE = re.compile(r"\\c[A-Za-z]|\\[\s\S]")
-
-
-def _utf16_units(value: str) -> str:
-    encoded = value.encode("utf-16-be", "surrogatepass")
-    return "".join(
-        chr((high << 8) | low) for high, low in zip(encoded[::2], encoded[1::2])
+def _matches_pattern(pattern: str, value: str) -> bool:
+    """Match with ECMAScript RegExp semantics, including UTF-16 strings."""
+    javascript = Context()
+    javascript.set_memory_limit(16 * 1024 * 1024)
+    javascript.set_max_stack_size(512 * 1024)
+    javascript.set_time_limit(0.25)
+    matches = javascript.eval(
+        "(encoded) => {"
+        "const [pattern, value] = JSON.parse(encoded);"
+        "return new RegExp(pattern).test(value);"
+        "}"
     )
-
-
-def _pattern_escape(token: str) -> str:
-    if len(token) == 3 and token.startswith(r"\c"):
-        return rf"\x{ord(token[2].upper()) % 32:02x}"
-    letter = token[1]
-    if letter.isascii() and letter.isalpha() and letter not in "dDsSwWbBfnrtvxu":
-        return letter
-    return token
-
-
-def _character_class(token: str) -> str:
-    negate = token.startswith("[^")
-    contents = token[2:-1] if negate else token[1:-1]
-    nonspace = False
-
-    def replace(match: re.Match[str]) -> str:
-        nonlocal nonspace
-        if match[0] == r"\s":
-            return JS_SPACE_CLASS
-        if match[0] == r"\S":
-            nonspace = True
-            return ""
-        if match[0] == r"\B":
-            return "B"
-        return _pattern_escape(match[0])
-
-    body = _CLASS_ESCAPE.sub(replace, contents)
-    if nonspace and negate:
-        return f"(?=[{JS_SPACE_CLASS}])[^{body}]" if body else f"[{JS_SPACE_CLASS}]"
-    if nonspace:
-        non_whitespace = f"[^{JS_SPACE_CLASS}]"
-        return f"(?:{non_whitespace}|[{body}])" if body else non_whitespace
-    if not body:
-        return r"[\s\S]" if negate else "(?!)"
-    return f"[{'^' if negate else ''}{body}]"
-
-
-def _config_pattern(pattern: str) -> re.Pattern[str]:
-    """Apply JavaScript's unflagged regular-expression matching to env strings."""
-    groups: dict[str, str] = {}
-
-    def translate(match: re.Match[str]) -> str:
-        name, reference, character_class, escaped = match.groups()
-        if (key := name or reference) is not None:
-            symbol = groups.setdefault(key, f"_env_group_{len(groups)}")
-            return f"(?P<{symbol}>" if name is not None else f"(?P={symbol})"
-        if character_class is not None:
-            return _character_class(character_class)
-        if escaped == r"\s":
-            return f"[{JS_SPACE_CLASS}]"
-        if escaped == r"\S":
-            return f"[^{JS_SPACE_CLASS}]"
-        if escaped is not None:
-            return _pattern_escape(escaped)
-        return r"\Z" if match[0] == "$" else r"[^\n\r\u2028\u2029]"
-
-    return re.compile(_PATTERN_TOKEN.sub(translate, _utf16_units(pattern)), flags=re.ASCII)
+    try:
+        return matches(json.dumps((pattern, value), ensure_ascii=True))
+    except JSException as error:
+        if str(error).startswith("SyntaxError:"):
+            raise ValueError("Invalid configuration schema pattern.") from None
+        raise RuntimeError(
+            "The configuration schema pattern could not be evaluated."
+        ) from None
 
 
 class EnvConfig:
@@ -170,7 +122,7 @@ class EnvConfig:
                     parse_config_json(value)
                 except (ValueError, RecursionError):
                     errors.append(self._issue(rule, "mustBeJson"))
-            if rule.pattern and not _config_pattern(rule.pattern).search(_utf16_units(value)):
+            if rule.pattern and not _matches_pattern(rule.pattern, value):
                 errors.append(
                     self._issue(rule, "patternMismatch", pattern=rule.pattern)
                 )

@@ -119,6 +119,10 @@ def test_environment_binding_stringification_and_validation_match_typescript():
         "NAMED": "onetwoone",
         "CONTROL": "\x01",
         "IDENTITY": "q",
+        "LOOKBEHIND": "aaab",
+        "OPTIONAL_GROUP": "ac",
+        "UNICODE_GROUP": "oneone",
+        "LONE_SURROGATE": "\ud800",
     }
     schema = [
         {"key": "MISSING", "required": True},
@@ -139,6 +143,12 @@ def test_environment_binding_stringification_and_validation_match_typescript():
         {"key": "NAMED", "pattern": r"^(?<part>one)two\k<part>$"},
         {"key": "CONTROL", "pattern": r"^\cA$"},
         {"key": "IDENTITY", "pattern": r"^\q$"},
+        {"key": "LOOKBEHIND", "pattern": r"(?<=a+)b$"},
+        {"key": "LOOKBEHIND", "pattern": r"(?<!a+)b$"},
+        {"key": "OPTIONAL_GROUP", "pattern": r"^(a|(b))\2c$"},
+        {"key": "UNICODE_GROUP", "pattern": r"^(?<élève>one)\k<élève>$"},
+        {"key": "LONE_SURROGATE", "pattern": r"^[\uD800-\uDBFF]$"},
+        {"key": "OBJECT", "pattern": r"(?<=[a-z]{2,6}\s)[A-Z][a-z]+\]$"},
     ]
     oracle = subprocess.run(
         [
@@ -160,9 +170,12 @@ def test_environment_binding_stringification_and_validation_match_typescript():
         const { createProvider } = await import(process.argv[1]);
         const provider = createProvider({ EMPTY: '' });
         for (const [key, value] of Object.entries(supplied)) provider.set(key, value);
+        let invalidPattern = false;
+        try { provider.validate([{ key: 'EMPTY', pattern: '[' }]); }
+        catch (error) { invalidPattern = error instanceof SyntaxError; }
         console.log(JSON.stringify({ all: provider.getAll(), empty: provider.getRequired('EMPTY'),
           missing: provider.has('MISSING'), fallback: provider.get('MISSING', false),
-          validation: provider.validate(schema) }));
+          validation: provider.validate(schema), invalidPattern }));
         """,
             source.as_uri(),
         ],
@@ -188,6 +201,9 @@ def test_environment_binding_stringification_and_validation_match_typescript():
         for rule in schema
     ]
     expected = json.loads(oracle.stdout)
+    assert expected.pop("invalidPattern")
+    with pytest.raises(ValueError, match="Invalid configuration schema pattern"):
+        provider.validate([ConfigRule("EMPTY", pattern="[")])
     assert {
         "all": provider.get_all(),
         "empty": provider.get_required("EMPTY"),

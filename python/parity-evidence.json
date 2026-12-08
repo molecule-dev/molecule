@@ -640,15 +640,16 @@
     ]
   },
   "@molecule/api-config-env": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/env_config.py",
-      "python/src/molecule_api/js_values.py"
+      "python/src/molecule_api/js_values.py",
+      "python/pyproject.toml"
     ],
     "checks": [
       {
         "path": "python/tests/test_config.py",
-        "case": "Original TypeScript comparison for explicit environment strings and snapshots, coercion and defaults, Unicode regex classes, UTF-16 matching, line boundaries, named groups and control escapes, localized validation, and omission of private values",
+        "case": "Original TypeScript comparison for explicit environment strings and snapshots, coercion and defaults, ECMAScript character classes and lookbehind, Unicode group names and backreferences, UTF-16 surrogate matching, invalid patterns, localized validation, and omission of private values",
         "mode": "contract"
       }
     ]
