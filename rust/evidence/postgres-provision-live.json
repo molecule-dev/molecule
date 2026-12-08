@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b870a2617575b7d3231ea8fbebf802764e10bcfb",
+  "sourceTree": "7670b53cea4ab417b8dc9c546aa13f3704c387ec",
+  "environment": "Molecule Codex Cloud",
+  "runDate": "2026-12-08",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-j1",
+    "-p",
+    "molecule-api-sqlx",
+    "--test",
+    "postgres_provision_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "services": {
+    "PostgreSQL": {
+      "version": "16",
+      "fixtureDatabasePrefix": "rust-provision-",
+      "databaseCleanup": "passed",
+      "cases": [
+        {
+          "case": "postgres_migration_open_creates_one_scoped_database_for_concurrent_boots",
+          "path": "rust/crates/sqlx/tests/postgres_provision_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "Two independent native PostgreSQL startup attempts opened the same newly created disposable database. The actual database name was checked against the requested target, both pools closed, and the isolated database was removed.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
