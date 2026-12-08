@@ -7378,11 +7378,16 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_koyeb_model_hosting.py",
           "case": "Koyeb app and deployment REST fixture, GPU definition, private access policy, paging, scaling, and app deletion",
+          "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_koyeb_model_hosting.py",
+          "case": "Original TypeScript and Python use the same authenticated loopback Koyeb API and match definitions, complete request sequences, regional GPU deployments, service updates, pagination, scaling, error redaction, and idempotent deletion.",
           "mode": "stub-server"
         }
       ],

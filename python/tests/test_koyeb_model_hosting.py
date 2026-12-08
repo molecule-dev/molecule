@@ -1,10 +1,11 @@
 """Koyeb application lifecycle and deployment-definition fixtures."""
 
+import asyncio
 import json
+import os
 
 import httpx
 import pytest
-
 from molecule_api.bonds.koyeb_model_hosting import (
     KoyebApiError,
     KoyebModelHosting,
@@ -60,7 +61,7 @@ def test_koyeb_definition_packages_gpu_health_and_scaling():
     assert definition["health_checks"][0]["http"] == {"port": 8080, "path": "/ready"}
 
 
-async def test_koyeb_service_updates_paging_and_app_deletion():
+async def test_koyeb_service_updates_paging_and_app_deletion(run_original_provider):
     app = {
         "id": "fixture-app",
         "name": "test-model",
@@ -83,7 +84,7 @@ async def test_koyeb_service_updates_paging_and_app_deletion():
         assert request.headers["authorization"] == "Bearer fixture-token"
         path = request.url.path
         body = json.loads(request.content) if request.content else None
-        calls.append((request.method, path, body))
+        calls.append([request.method, path, dict(request.url.params), body])
         if path == "/v1/apps":
             if request.method == "POST":
                 assert body["name"] == app["name"]
@@ -124,10 +125,65 @@ async def test_koyeb_service_updates_paging_and_app_deletion():
             return httpx.Response(200, json={"deployment": {"definition": definition}})
         return httpx.Response(404)
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+    async def receive(reader, writer):
+        try:
+            request_line, *header_lines, _, _ = (
+                (await reader.readuntil(b"\r\n\r\n")).decode("ascii").split("\r\n")
+            )
+            method, path, _ = request_line.split(" ", 2)
+            headers = dict(line.split(": ", 1) for line in header_lines)
+            length = int(httpx.Headers(headers).get("content-length", 0))
+            request = httpx.Request(
+                method,
+                f"http://loopback.test{path}",
+                headers=headers,
+                content=await reader.readexactly(length),
+            )
+            response = await handler(request)
+            writer.write(
+                f"HTTP/1.1 {response.status_code} Fixture\r\n"
+                f"Content-Length: {len(response.content)}\r\n"
+                "Content-Type: application/json\r\nConnection: close\r\n\r\n".encode()
+                + response.content
+            )
+            await writer.drain()
+        except asyncio.IncompleteReadError:
+            return
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    server = await asyncio.start_server(receive, "127.0.0.1", 0)
+    origin = f"http://127.0.0.1:{server.sockets[0].getsockname()[1]}"
+    async with server, httpx.AsyncClient(trust_env=False) as client:
+        reference = None
+        if fixture:
+            reference = await run_original_provider(
+                "bonds/model-hosting/koyeb",
+                """
+                const engine = provider.createProvider({apiToken:'fixture-token',apiBaseUrl:data.origin,pollIntervalMs:0});
+                const definition = provider.toDefinition(data.spec,'fra','large');
+                const deployed = await engine.deploy(data.spec);
+                const updated = await engine.deploy({...data.spec,image:'fixture/model:2'});
+                const listed = await engine.list();
+                const scaled = await engine.scale(deployed.id,{...data.spec.scaling,minInstances:1});
+                const headers = await engine.authHeaders(deployed.id);
+                let denied;
+                try { await engine.get('denied'); }
+                catch (error) { denied = {status:error.status,code:error.code,message:String(error.message)}; }
+                await engine.remove(deployed.id);
+                await engine.remove(deployed.id);
+                const gone = await engine.get(deployed.id);
+                process.stdout.write(JSON.stringify({definition,deployed,updated,listed,scaled,headers,denied,gone}));
+                """,
+                {"origin": origin, "spec": SPEC},
+                fixtures=(fixture,),
+            )
+        reference_calls, calls = calls, []
         provider = KoyebModelHosting(
             api_token="fixture-token",
-            api_base_url="https://fixture.example.test",
+            api_base_url=origin,
             client=client,
             poll_interval_ms=0,
         )
@@ -140,15 +196,15 @@ async def test_koyeb_service_updates_paging_and_app_deletion():
             and deployed["url"] == "https://fixture.example.test"
         )
         assert deployed["region"] == "fra"
-        assert await provider.auth_headers(deployed["id"]) == {}
+        headers = await provider.auth_headers(deployed["id"])
+        assert headers == {}
         updated = await provider.deploy({**SPEC, "image": "fixture/model:2"})
         assert (
             updated["id"] == deployed["id"]
             and definition["docker"]["image"] == "fixture/model:2"
         )
-        assert [endpoint["id"] for endpoint in await provider.list()] == [
-            deployed["id"]
-        ]
+        listed = await provider.list()
+        assert [endpoint["id"] for endpoint in listed] == [deployed["id"]]
         scaled = await provider.scale(
             deployed["id"], {**SPEC["scaling"], "minInstances": 1}
         )
@@ -159,4 +215,21 @@ async def test_koyeb_service_updates_paging_and_app_deletion():
         assert "fixture-secret" not in str(denied.value)
         await provider.remove(deployed["id"])
         await provider.remove(deployed["id"])
-        assert await provider.get(deployed["id"]) is None
+        gone = await provider.get(deployed["id"])
+        assert gone is None
+        if reference is not None:
+            assert calls == reference_calls
+            assert reference == {
+                "definition": to_definition(SPEC, "fra", "large"),
+                "deployed": deployed,
+                "updated": updated,
+                "listed": listed,
+                "scaled": scaled,
+                "headers": headers,
+                "denied": {
+                    "status": denied.value.status,
+                    "code": denied.value.code,
+                    "message": str(denied.value),
+                },
+                "gone": gone,
+            }
