@@ -85,6 +85,8 @@ type Validator struct {
 	body                   map[string]*jsonschema.Schema
 	defaultBody            string
 	requireBody            bool
+	native                 NativeSchemas
+	nativeBodyMedia        string
 }
 
 type localSchemasOnly struct{}
@@ -106,7 +108,7 @@ func (d *Document) Compile(operation Operation) (*Validator, error) {
 		"query":   sectionSchema(source.Query, operation.Parameters, "query"),
 		"headers": sectionSchema(source.Headers, operation.Parameters, "header"),
 	}
-	compiled := &Validator{body: make(map[string]*jsonschema.Schema)}
+	compiled := &Validator{body: make(map[string]*jsonschema.Schema), native: source.native}
 	contentTypes := make(map[string]string)
 	if source.Body != nil {
 		body := RequestBody{Required: true}
@@ -116,6 +118,7 @@ func (d *Document) Compile(operation Operation) (*Validator, error) {
 		content := make(map[string]Media, len(body.Content)+1)
 		maps.Copy(content, body.Content)
 		mediaType := defaultString(source.BodyContentType, "application/json")
+		compiled.nativeBodyMedia, _, _ = mime.ParseMediaType(mediaType)
 		media := content[mediaType]
 		media.Schema = source.Body
 		content[mediaType] = media
@@ -325,8 +328,8 @@ func (v *Validator) Validate(payload Payload) ValidationResult {
 	if payload.Headers == nil {
 		payload.Headers = map[string]any{}
 	}
-	validateSection(&issues, "params", v.params, payload.Params)
-	validateSection(&issues, "query", v.query, payload.Query)
+	payload.Params = validateObject(&issues, "params", v.params, v.native.Params, payload.Params)
+	payload.Query = validateObject(&issues, "query", v.query, v.native.Query, payload.Query)
 	if v.headers != nil {
 		headers := make(map[string]any, len(payload.Headers))
 		for name, value := range payload.Headers {
@@ -336,16 +339,26 @@ func (v *Validator) Validate(payload Payload) ValidationResult {
 			}
 			headers[key] = value
 		}
-		validateSection(&issues, "headers", v.headers, headers)
-	}
-	if payload.Body == nil && v.requireBody {
-		issues = append(issues, Issue{In: "body", Code: "invalid_type", Message: "Request body is required"})
-	}
-	if payload.Body != nil && len(v.body) > 0 {
-		media := v.defaultBody
-		if payload.MediaType != "" {
-			media, _, _ = mime.ParseMediaType(payload.MediaType)
+		validated := validateObject(&issues, "headers", v.headers, v.native.Headers, headers)
+		if v.native.Headers != nil {
+			payload.Headers = validated
 		}
+	}
+	media := v.defaultBody
+	if payload.MediaType != "" {
+		media, _, _ = mime.ParseMediaType(payload.MediaType)
+	}
+	if v.native.Body != nil && media == v.nativeBodyMedia {
+		var input any
+		if payload.Body != nil {
+			input = *payload.Body
+		}
+		if result, ok := parseNative(&issues, "body", v.native.Body, input); ok {
+			payload.Body = &result
+		}
+	} else if payload.Body == nil && v.requireBody {
+		issues = append(issues, Issue{In: "body", Code: "invalid_type", Message: "Request body is required"})
+	} else if payload.Body != nil && len(v.body) > 0 {
 		if schema := v.body[media]; schema != nil {
 			validateSection(&issues, "body", schema, *payload.Body)
 		} else {
@@ -356,6 +369,22 @@ func (v *Validator) Validate(payload Payload) ValidationResult {
 		return ValidationResult{Errors: issues}
 	}
 	return ValidationResult{Success: true, Data: &payload}
+}
+
+func validateObject(issues *[]Issue, name string, schema *jsonschema.Schema, parser SchemaParser, input map[string]any) map[string]any {
+	if parser == nil {
+		validateSection(issues, name, schema, input)
+		return input
+	}
+	result, ok := parseNative(issues, name, parser, maps.Clone(input))
+	if !ok {
+		return nil
+	}
+	if values, ok := result.(map[string]any); ok && values != nil {
+		return values
+	}
+	*issues = append(*issues, Issue{In: name, Code: "invalid_type", Message: "Native request parser must return an object"})
+	return nil
 }
 
 func validateSection(issues *[]Issue, name string, schema *jsonschema.Schema, input any) {

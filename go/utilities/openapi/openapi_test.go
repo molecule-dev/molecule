@@ -6,8 +6,11 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"testing"
+
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestOpenAPIRouteSchemaAndRequestValidation(t *testing.T) {
@@ -224,5 +227,60 @@ func TestOpenAPINativeSchemaExport(t *testing.T) {
 	}
 	if _, err := ToJSONSchema([]string{"go-value"}); !errors.Is(err, ErrSchema) {
 		t.Fatal("an array was mistaken for a schema fragment")
+	}
+}
+
+type fixtureSchemaParser struct {
+	fixtureSchemaExporter
+	parse func(any) (any, []validation.Issue)
+}
+
+func (p fixtureSchemaParser) Parse(input any) (any, []validation.Issue) { return p.parse(input) }
+
+func TestOpenAPINativeRequestValidation(t *testing.T) {
+	query := fixtureSchemaParser{
+		fixtureSchemaExporter: fixtureSchemaExporter{Schema{"type": "object", "properties": Schema{"limit": Schema{"type": "integer"}}}},
+		parse: func(input any) (any, []validation.Issue) {
+			value := input.(map[string]any)
+			text, _ := value["limit"].(string)
+			limit, err := strconv.Atoi(text)
+			if err != nil || limit < 1 {
+				return nil, []validation.Issue{{Field: "limit", Code: "invalid_type", Message: "Expected a positive integer"}}
+			}
+			value["limit"] = limit
+			delete(value, "unknown")
+			return value, nil
+		},
+	}
+	body := fixtureSchemaParser{
+		fixtureSchemaExporter: fixtureSchemaExporter{Schema{"type": "string", "default": "go-default"}},
+		parse: func(input any) (any, []validation.Issue) {
+			if input == nil {
+				return "go-default", nil
+			}
+			return input, nil
+		},
+	}
+	request, err := (Request{}).WithNativeSchemas(NativeSchemas{Query: query, Body: body})
+	if err != nil {
+		t.Fatal(err)
+	}
+	doc, err := Define(Spec{Info: Info{Title: "Go native schema fixture", Version: "1"}})
+	if err != nil || doc.AddRoute(Route{Path: "/go-query", Method: "post", Request: &request}) != nil {
+		t.Fatal("native schema route could not be mounted")
+	}
+	operation := *doc.Paths["/go-query"].Post
+	if len(operation.Parameters) != 1 || operation.Parameters[0].Schema["type"] != "integer" || operation.RequestBody == nil {
+		t.Fatal("the native request did not publish its JSON schemas")
+	}
+	raw := map[string]any{"limit": "5", "unknown": true}
+	result, err := ValidateRequest(operation, Payload{Query: raw})
+	if err != nil || !result.Success || result.Data.Query["limit"] != 5 || len(result.Data.Query) != 1 ||
+		*result.Data.Body != "go-default" || raw["limit"] != "5" || raw["unknown"] != true {
+		t.Fatal("native request did not return coerced, filtered values and defaults without mutating the caller")
+	}
+	bad, err := ValidateRequest(operation, Payload{Query: map[string]any{"limit": "go-invalid"}})
+	if err != nil || bad.Success || len(bad.Errors) != 1 || bad.Errors[0] != (Issue{In: "query", Path: "limit", Code: "invalid_type", Message: "Expected a positive integer"}) {
+		t.Fatal("native request did not preserve validator diagnostics")
 	}
 }

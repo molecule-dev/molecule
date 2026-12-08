@@ -11947,7 +11947,7 @@
       "source": "packages/api/utilities/openapi",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -11973,6 +11973,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/openapi"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/openapi/openapi_test.go",
+          "case": "TestOpenAPINativeRequestValidation"
         }
       ],
       "implementation": [
@@ -11980,7 +11985,8 @@
         "go/utilities/openapi/handler.go",
         "go/utilities/openapi/validate.go",
         "go/utilities/openapi/utilities.go",
-        "go/utilities/openapi/browser_js.go"
+        "go/utilities/openapi/browser_js.go",
+        "go/utilities/openapi/native.go"
       ]
     },
     "@molecule/api-paracrine": {

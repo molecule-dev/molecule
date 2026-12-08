@@ -234,6 +234,7 @@ type Request struct {
 	Body            Schema
 	BodyContentType string
 	BodyDescription string
+	native          NativeSchemas
 }
 
 type ResponseInput struct {
