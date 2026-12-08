@@ -8901,12 +8901,17 @@
         "@molecule/api-i18n",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/middleware/validation/validation_test.go",
           "case": "TestValidationMiddleware"
+        },
+        {
+          "mode": "contract",
+          "path": "go/middleware/validation/validation_test.go",
+          "case": "TestTypeScriptValidationRequestContract"
         }
       ],
       "implementation": [

@@ -5,11 +5,88 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"reflect"
+	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
+
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/middleware/validation"
 	properties "github.com/molecule-dev/molecule/go/utilities/validation"
 )
+
+func TestTypeScriptValidationRequestContract(t *testing.T) {
+	const id = "00000000-0000-7000-a000-000000000000"
+	body := properties.Schema[string](func(value any) (string, []properties.Issue) {
+		if fields, ok := value.(map[string]any); ok {
+			if title, ok := fields["title"].(string); ok && title != "" {
+				return title, nil
+			}
+		}
+		return "", []properties.Issue{{Field: "title", Message: "Expected a title", Code: "invalid_type"}}
+	})
+	router := chi.NewRouter()
+	router.Use(httpmiddleware.BodyParser)
+	input := validation.Request(validation.Body(body), validation.Params(validation.ParseIDParams), validation.Query(validation.ParsePage))
+	router.Post("/go-records/{id}", validation.Handler(input, validation.Options{}, func(w http.ResponseWriter, _ *http.Request, values validation.RequestValues[string, string, validation.Page]) {
+		httpmiddleware.WriteJSON(w, 200, validation.Success(map[string]any{"title": values.Body, "id": values.Params,
+			"page": values.Query.Page, "perPage": values.Query.PerPage, "order": values.Query.Order}))
+	}))
+	for _, fixture := range []struct {
+		path, body string
+		status     int
+		response   string
+	}{
+		{"/go-records/" + id + "?page=1e2&perPage=0x20", `{"title":"go-title"}`, 200,
+			`{"data":{"title":"go-title","id":"` + id + `","page":100,"perPage":32,"order":"desc"}}`},
+		{"/go-records/bad?page=0", `{}`, 400,
+			`{"error":"Validation failed","errors":[{"field":"title","message":"Expected a title","code":"invalid_type"}]}`},
+		{"/go-records/bad?page=0", `{"title":"go-title"}`, 400,
+			`{"error":"Validation failed","errors":[{"field":"id","message":"Invalid UUID","code":"invalid_format"}]}`},
+		{"/go-records/" + id + "?page=0&perPage=120&order=sideways", `{"title":"go-title"}`, 400,
+			`{"error":"Validation failed","errors":[{"field":"page","message":"Too small: expected number to be >0","code":"too_small"},{"field":"perPage","message":"Too big: expected number to be <=100","code":"too_big"},{"field":"order","message":"Invalid option: expected one of \"asc\"|\"desc\"","code":"invalid_value"}]}`},
+	} {
+		request := httptest.NewRequest("POST", fixture.path, strings.NewReader(fixture.body))
+		request.Header.Set("Content-Type", "application/json")
+		response := httptest.NewRecorder()
+		router.ServeHTTP(response, request)
+		var got, want any
+		if response.Code != fixture.status || json.Unmarshal(response.Body.Bytes(), &got) != nil ||
+			json.Unmarshal([]byte(fixture.response), &want) != nil || !reflect.DeepEqual(got, want) {
+			t.Fatalf("unexpected validation status or response for %s: %d %s", fixture.path, response.Code, response.Body)
+		}
+	}
+	for _, code := range []struct{ value, expected string }{
+		{"two", "Invalid input: expected number, received NaN"}, {"2.5", "Invalid input: expected int, received number"},
+		{"Infinity", "Invalid input: expected number, received Infinity"},
+		{"9007199254740992", "Too big: expected int to be <=9007199254740991"},
+	} {
+		_, issues := validation.ParsePage(url.Values{"page": {code.value}})
+		if len(issues) != 1 || issues[0].Message != code.expected {
+			t.Fatalf("numeric issue changed for %q", code.value)
+		}
+	}
+	_, issues := validation.ParsePage(url.Values{"page": {"2", "3"}, "sort": {"a", "b"}, "q": {"x", "y"}})
+	if len(issues) != 3 || issues[0].Field != "page" || issues[1].Field != "sort" || issues[2].Field != "q" {
+		t.Fatal("repeated query values lost their scoped validation errors")
+	}
+	if page, issues := validation.ParsePagination(url.Values{"q": {"x", "y"}}); len(issues) != 0 || page.Search != "" {
+		t.Fatal("the pagination-only schema accepted or validated an unknown search parameter")
+	}
+	wire, err := json.Marshal(validation.Error("go-error", []validation.FieldError{}))
+	if err != nil || string(wire) != `{"error":"go-error","errors":[]}` {
+		t.Fatal("explicit empty error list was omitted")
+	}
+	statusOverride := validation.Handler(validation.Query(validation.ParsePage), validation.Options{Status: 422, Body: func(issues []properties.Issue) any {
+		return map[string]string{"go-reason": issues[0].Code}
+	}}, func(http.ResponseWriter, *http.Request, validation.Page) { t.Fatal("invalid input reached handler") })
+	response := httptest.NewRecorder()
+	statusOverride.ServeHTTP(response, httptest.NewRequest("GET", "/?page=0", nil))
+	if response.Code != 422 || response.Body.String() != `{"go-reason":"too_small"}` {
+		t.Fatal("validation override lost its supplied status or envelope")
+	}
+}
 
 func TestValidationMiddleware(t *testing.T) {
 	route := validation.Handler(func(r *http.Request) (validation.Page, []properties.Issue) {

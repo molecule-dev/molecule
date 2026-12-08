@@ -8,6 +8,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	requestvalidation "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/featureflag"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
@@ -143,9 +144,7 @@ func validFeatureFlagInput(w http.ResponseWriter, issues []validation.Issue) boo
 	if len(issues) == 0 {
 		return true
 	}
-	httpmiddleware.WriteJSON(w, 400, object{
-		"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"), "errors": issues,
-	})
+	requestvalidation.WriteFailure(w, requestvalidation.Options{}, issues)
 	return false
 }
 

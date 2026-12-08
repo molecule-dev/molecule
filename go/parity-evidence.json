@@ -5405,7 +5405,7 @@
     ]
   },
   "@molecule/api-middleware-validation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/middleware/validation/validation.go"
     ],
@@ -5414,6 +5414,11 @@
         "mode": "contract",
         "path": "go/middleware/validation/validation_test.go",
         "case": "TestValidationMiddleware"
+      },
+      {
+        "mode": "contract",
+        "path": "go/middleware/validation/validation_test.go",
+        "case": "TestTypeScriptValidationRequestContract"
       }
     ]
   },
