@@ -3,37 +3,34 @@
 from __future__ import annotations
 
 from math import isfinite, trunc
-from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 from pydantic import TypeAdapter, ValidationError
 
+from molecule_api.config import parse_config_number
 from molecule_api.http import ApiError, json_response
 from molecule_api.notification_center import (
     NotificationCenterProvider,
     NotificationQuery,
     PreferencePatch,
 )
-from molecule_api.session import Sessions
+from molecule_api.session import Session, Sessions, resource_id
 
 _PREFERENCES = TypeAdapter(PreferencePatch)
 
 
-def _page_value(value: str | None, minimum: int, maximum: int, default: int) -> int:
+def _page_value(value: str, minimum: int, maximum: int) -> int | None:
     if not value:
-        return default
-    try:
-        number = float(value)
-    except ValueError:
-        return default
-    return min(maximum, max(minimum, trunc(number))) if isfinite(number) else default
-
-
-def _notification_id(value: str) -> str | None:
-    try:
-        return str(UUID(value))
-    except ValueError:
         return None
+    number = parse_config_number(value)
+    if number is None or not isfinite(number):
+        return None
+    return min(maximum, max(minimum, trunc(number)))
+
+
+def get_session_user_id(session: Session | None) -> str | None:
+    """Get the user ID carried by the authenticated request session."""
+    return session.user_id if session is not None else None
 
 
 class NotificationRoutes:
@@ -43,7 +40,7 @@ class NotificationRoutes:
 
     async def _user(self, request: Request) -> str | None:
         try:
-            return (await self.sessions.authenticate(request)).user_id
+            return get_session_user_id(await self.sessions.authenticate(request))
         except ApiError as error:
             if error.status != 401:
                 raise
@@ -82,13 +79,16 @@ class NotificationRoutes:
         if not (user := await self._user(request)):
             return json_response({"error": "Unauthorized"}, 401)
         query = request.query_params
-        options: NotificationQuery = {
-            "limit": _page_value(query.get("limit"), 1, 500, 50),
-            "offset": _page_value(query.get("offset"), 0, 2**31 - 1, 0),
-        }
-        if "read" in query:
-            options["read"] = query["read"] == "true"
-        if value := query.get("type"):
+        options: NotificationQuery = {}
+        limit = _page_value(",".join(query.getlist("limit")), 1, 500)
+        offset = _page_value(",".join(query.getlist("offset")), 0, 2**63 - 1)
+        if limit is not None:
+            options["limit"] = limit
+        if offset is not None:
+            options["offset"] = offset
+        if read := query.getlist("read"):
+            options["read"] = read == ["true"]
+        if value := ",".join(query.getlist("type")):
             options["type"] = value
         return json_response(await self.center.get_all(user, options))
 
@@ -125,16 +125,16 @@ class NotificationRoutes:
     async def mark_read(self, request: Request, id: str) -> Response:
         if not (user := await self._user(request)):
             return json_response({"error": "Unauthorized"}, 401)
-        if (
-            identifier := _notification_id(id)
-        ) is None or not await self.center.mark_read(user, identifier):
+        if (identifier := resource_id(id)) is None or not await self.center.mark_read(
+            user, identifier
+        ):
             return json_response({"error": "Not Found"}, 404)
         return Response(status_code=204)
 
     async def delete(self, request: Request, id: str) -> Response:
         if not (user := await self._user(request)):
             return json_response({"error": "Unauthorized"}, 401)
-        if (identifier := _notification_id(id)) is None or not await self.center.delete(
+        if (identifier := resource_id(id)) is None or not await self.center.delete(
             user, identifier
         ):
             return json_response({"error": "Not Found"}, 404)

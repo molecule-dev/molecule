@@ -9705,12 +9705,17 @@
       "dependencies": [
         "@molecule/api-notification-center"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_notifications.py",
-          "case": "all seven HTTP routes including unauthorized and cross-user responses, pagination, unread count, mark-read, delete, and account preferences",
+          "case": "All seven notification routes on SQLite and PostgreSQL with owner-only list, unread count, mark-read and deletion, and atomically updated account preferences",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_notifications.py",
+          "case": "Original TypeScript route definitions, session identity, missing provider pagination defaults, numeric query coercion and repeated notification filters",
+          "mode": "contract"
         }
       ],
       "implementation": [

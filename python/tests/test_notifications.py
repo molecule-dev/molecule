@@ -5,15 +5,20 @@ import json
 import secrets
 import subprocess
 from pathlib import Path
+from shutil import which
 
+import pytest
 from fastapi.testclient import TestClient
+
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.database_notifications import DatabaseNotificationCenter
 from molecule_api.database import DataStore
 from molecule_api.notification_center import NotificationCenter
 from molecule_api.resources.notification_preferences import NotificationPreferences
+from molecule_api.resources.notifications import NotificationRoutes, get_session_user_id
 from molecule_api.server import NOTIFICATION, NOTIFICATION_PREFERENCES, USER, create_app
+from molecule_api.session import Session
 
 
 def _bonds(database):
@@ -143,6 +148,96 @@ def test_notification_routes_and_inbox_preferences(resource_database):
         assert client.get(path, headers=reader).json() == defaults
 
 
+def test_notification_pagination_and_mount_match_typescript(
+    resource_database, monkeypatch
+):
+    node = which("node")
+    source = (
+        Path(__file__).resolve().parents[2] / "packages/api/resources/notification/src"
+    )
+    if not node or not source.is_dir():
+        pytest.skip("Node and the original notification routes are required")
+    cases = [
+        [],
+        [("limit", "0x2"), ("offset", "2.9"), ("read", "true"), ("type", "release")],
+        [("limit", "Infinity"), ("offset", "bad"), ("read", "false")],
+        [("limit", "-4"), ("offset", "-3"), ("type", "")],
+        [("limit", "2000"), ("offset", "0b11")],
+        [
+            ("limit", "2"),
+            ("limit", "3"),
+            ("read", "true"),
+            ("read", "false"),
+            ("type", "release"),
+            ("type", "task"),
+        ],
+    ]
+    run = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        const base = process.argv[1];
+        registerHooks({ resolve(specifier, context, next) {
+          if (specifier === '../utilities.js' && context.parentURL?.startsWith(base)) {
+            return next('../utilities.ts', context);
+          }
+          if (specifier === '@molecule/api-notification-center') return next(
+            'data:text/javascript,export const getAll = async (_,options) => options;', context);
+          return next(specifier, context);
+        } });
+        const { list } = await import(base + '/handlers/list.ts');
+        const { getSessionUserId } = await import(base + '/utilities.ts');
+        const { routes } = await import(base + '/routes.ts');
+        const answers = [];
+        for (const pairs of JSON.parse(readFileSync(0, 'utf8'))) {
+          const query = {};
+          for (const [k,value] of pairs) query[k] = k in query ? [...[query[k]].flat(), value] : value;
+          await list({ query }, { locals: { session: { userId: 'fixture' } }, json: value => answers.push(value) });
+        }
+        console.log(JSON.stringify({ answers, routes: routes.map(r => [r.method.toUpperCase(), r.path]),
+          sessions: [undefined, {}, { userId: '' }, { userId: 'fixture' }].map(session => getSessionUserId({ locals: { session } })) }));
+        """,
+            source.as_uri(),
+        ],
+        input=json.dumps(cases),
+        text=True,
+        capture_output=True,
+        check=True,
+        timeout=15,
+        env={},
+    )
+    expected = json.loads(run.stdout)
+    bonds, center = _bonds(resource_database)
+    provider = center.get_provider()
+
+    async def echo_query(_user_id, options):
+        return options
+
+    monkeypatch.setattr(provider, "get_all", echo_query)
+    app = create_app(bonds, [USER, NOTIFICATION])
+    with TestClient(app) as client:
+        (_, owner), _ = _accounts(client)
+        assert [
+            client.get("/api/notifications", headers=owner, params=case).json()
+            for case in cases
+        ] == expected["answers"]
+    router = NotificationRoutes(provider, app.state.sessions).router()
+    assert sorted(
+        (method, route.path.replace("{id}", ":id"))
+        for route in router.routes
+        for method in route.methods
+    ) == sorted(map(tuple, expected["routes"]))
+    empty = Session("", "device", None)
+    viewer = Session("fixture", "device", None)
+    assert [
+        get_session_user_id(session) for session in (None, None, empty, viewer)
+    ] == expected["sessions"]
+
+
 def test_per_event_preferences_validate_patch_and_merge_concurrent_changes(
     resource_database,
 ):
@@ -200,6 +295,9 @@ def test_per_event_preferences_validate_patch_and_merge_concurrent_changes(
 def test_event_preferences_match_typescript_for_partially_populated_rows(
     resource_database, monkeypatch
 ):
+    node = which("node")
+    if not node:
+        pytest.skip("Node is required for the notification preference comparison")
     source = (
         Path(__file__).resolve().parents[2]
         / "packages/api/resources/notifications-preferences/src/service.ts"
@@ -208,7 +306,7 @@ def test_event_preferences_match_typescript_for_partially_populated_rows(
     patch = {"release.ready": {"email": False}, "launch.ready": {"inApp": False}}
     oracle = subprocess.run(
         [
-            "node",
+            node,
             "--input-type=module",
             "-e",
             """
@@ -241,6 +339,7 @@ def test_event_preferences_match_typescript_for_partially_populated_rows(
         capture_output=True,
         check=True,
         timeout=15,
+        env={},
     )
     expected = json.loads(oracle.stdout)
     bonds, _ = _bonds(resource_database)
