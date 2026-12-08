@@ -37,13 +37,10 @@ export const DEFAULT_SERVICES_URL = 'https://api.molecule.dev/api/v1/services'
  */
 function resolveServicesUrl(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '')
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch (_error) {
-    // Configuration URLs can carry private information.
+  if (!URL.canParse(trimmed)) {
     throw new Error('MOLECULE_SERVICES_URL must be an absolute HTTPS URL.')
   }
+  const parsed = new URL(trimmed)
   const host = parsed.hostname.toLowerCase()
   if (parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('An HTTP(S) base URL without credentials or a query is required')

@@ -6061,9 +6061,9 @@
     "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "Python and TypeScript match the authenticated OpenAI-compatible receiver for default and explicit routes, dimension and model options, ordered batches, token aggregation, transient Retry-After, duplicate indexes, and redacted failure handling.", "mode": "stub-server"}]
   },
   "@molecule/api-ai-embeddings-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/molecule_embeddings.py", "python/src/molecule_api/bonds/molecule_service.py"],
-    "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "project-authenticated hosted wire protocol, exact UTF-16 budgets and item limits, ordered batch results and private quota failures", "mode": "stub-server"}]
+    "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "Original TypeScript and Python requests to the same authenticated receiver, exact UTF-16 and item limits, ordered batches and usage, typed quota and invalid-vector diagnostics, bounded responses, redaction, and no redirect forwarding", "mode": "stub-server"}]
   },
   "@molecule/api-ai-embeddings-gemini": {
     "status": "partial",

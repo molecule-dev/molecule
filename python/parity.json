@@ -966,11 +966,11 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_embeddings.py",
-          "case": "project-authenticated hosted wire protocol, exact UTF-16 budgets and item limits, ordered batch results and private quota failures",
+          "case": "Original TypeScript and Python requests to the same authenticated receiver, exact UTF-16 and item limits, ordered batches and usage, typed quota and invalid-vector diagnostics, bounded responses, redaction, and no redirect forwarding",
           "mode": "stub-server"
         }
       ],

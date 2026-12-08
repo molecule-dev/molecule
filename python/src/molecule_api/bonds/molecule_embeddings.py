@@ -13,6 +13,7 @@ from molecule_api.bonds.embedding_wire import (
     token_count,
     validated_vectors,
 )
+from molecule_api.bonds.json_http import VendorError
 from molecule_api.bonds.molecule_service import (
     MOLECULE_API_KEY_DEFINITION,
     HostedMoleculeClient,
@@ -23,10 +24,10 @@ MAX_INPUTS = 256
 MAX_INPUT_CHARS = 32_000
 MAX_BATCH_CHARS = 400_000
 _HINTS = {
-    401: "Check that MOLECULE_API_KEY has the broker:embeddings scope.",
-    402: "The project's embeddings allowance has been used.",
-    429: "The hosted embeddings service has rate limited this project.",
-    503: "The hosted embeddings service is temporarily unavailable.",
+    401: 'Check MOLECULE_API_KEY: it must be a molecule project API key with the "broker" or "broker:embeddings" scope, and not revoked.',
+    402: "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another embeddings provider.",
+    429: "Too many requests for this project right now. Slow down and retry.",
+    503: "molecule.dev has paused this service briefly. Retry after the Retry-After delay.",
 }
 
 
@@ -38,7 +39,8 @@ def batch_embedding_inputs(inputs: Sequence[str]) -> list[list[str]]:
         length = len(text.encode("utf-16-le", errors="surrogatepass")) // 2
         if length > MAX_INPUT_CHARS:
             raise MoleculeServiceError(
-                "An embedding input exceeds the hosted character limit. Split the document before embedding it.",
+                f"One input is {length} characters; the hosted service accepts at most "
+                f"{MAX_INPUT_CHARS} per input. Split long documents into chunks before embedding.",
                 413,
                 "hostedServices.error.inputTooLarge",
             )
@@ -73,6 +75,7 @@ class MoleculeEmbeddings(TextEmbeddings):
             services_url=services_url,
             timeout_ms=timeout_ms,
             hints=_HINTS,
+            error_keys={"broker.error.capacityPaused", "hostedServices.error.invalidResponse"},
             max_bytes=64_000_000,
         )
 
@@ -93,12 +96,18 @@ class MoleculeEmbeddings(TextEmbeddings):
             response = await self._client.post("embed", payload)
             usage = object_fields(response.get("usage"))
             actual_model = response.get("model")
+            try:
+                vectors = validated_vectors(response.get("embeddings"), len(batch))
+            except VendorError:
+                raise MoleculeServiceError(
+                    "The hosted embeddings response contained invalid vectors.",
+                    502,
+                    "hostedServices.error.invalidResponse",
+                ) from None
             merge_result(
                 result,
                 {
-                    "embeddings": validated_vectors(
-                        response.get("embeddings"), len(batch)
-                    ),
+                    "embeddings": vectors,
                     "model": actual_model if isinstance(actual_model, str) else model,
                     "usage": {
                         "promptTokens": token_count(usage.get("promptTokens")),

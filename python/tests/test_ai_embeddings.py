@@ -50,6 +50,7 @@ def embedding_receiver():
             )
             requests.append((self.path, auth, data))
             status, payload = 200, {}
+            redirect = False
             if gemini:
                 batches = data["requests"]
                 if "invalid" in self.path:
@@ -103,6 +104,14 @@ def embedding_receiver():
                         429,
                         {"error": key, "errorKey": "broker.error.rateLimited"},
                     )
+                elif values == ["refused"]:
+                    status, payload = 503, {"error": key, "errorKey": key}
+                elif values == ["gateway"]:
+                    status, payload = 502, b"<html>not a service response</html>"
+                elif values == ["malformed vector"]:
+                    payload = {"embeddings": [[key]]}
+                elif values == ["redirect"]:
+                    status, redirect = 307, True
                 else:
                     payload = {
                         "embeddings": [[len(text), 0] for text in values],
@@ -112,11 +121,13 @@ def embedding_receiver():
             else:
                 status = 404
 
-            result = json.dumps(payload).encode()
+            result = payload if isinstance(payload, bytes) else json.dumps(payload).encode()
             self.send_response(status)
             self.send_header("Content-Type", "application/json")
             self.send_header("Content-Length", str(len(result)))
             self.send_header("Retry-After", "0")
+            if redirect:
+                self.send_header("Location", "/unexpected-redirect")
             self.end_headers()
             self.wfile.write(result)
 
@@ -283,6 +294,72 @@ async def test_molecule_hosted_limits_wire_and_quota(embedding_receiver, caplog)
     assert key not in str(quota.value) + caplog.text
     with pytest.raises(MoleculeServiceError, match="Set MOLECULE_API_KEY"):
         await MoleculeEmbeddings(api_key="", services_url=base).embed({"input": []})
+
+
+async def test_molecule_embeddings_match_typescript_on_the_same_http_receiver(
+    embedding_receiver,
+):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ai-embeddings/molecule/src/provider.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip("The original hosted embeddings provider is required")
+    base, key, requests = embedding_receiver
+    url = f"{base}/api/v1/services/"
+    provider = MoleculeEmbeddings(services_url=url, api_key=key, dimensions=400)
+    controls = {"input": ["🙂" * 16000] * 13, "model": "custom", "dimensions": 250}
+    probes = ["🙂" * 16001, "quota", "refused", "gateway", "malformed vector", "redirect"]
+    results = [
+        await provider.embed({"input": []}),
+        await provider.embed(controls),
+        await provider.embed_query("private query"),
+        await provider.embed_documents(["a", "longer"]),
+    ]
+    errors = []
+    for text in probes:
+        with pytest.raises(MoleculeServiceError) as error:
+            await provider.embed_query(text)
+        errors.append(
+            [str(error.value), error.value.status, error.value.error_key, error.value.retry_after_seconds]
+        )
+    expected_requests = list(requests)
+    requests.clear()
+
+    script = """
+        import { readFileSync } from 'node:fs';
+        const {createProvider} = await import(process.argv[1]);
+        const {url, controls, probes} = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({servicesUrl:url, dimensions:400});
+        const results = [
+          await provider.embed({input:[]}), await provider.embed(controls),
+          await provider.embedQuery('private query'), await provider.embedDocuments(['a', 'longer']),
+        ];
+        const errors = [];
+        for (const text of probes) {
+          try { await provider.embedQuery(text); }
+          catch (error) {
+            errors.push([error.message, error.status, error.errorKey ?? null, error.retryAfterSeconds ?? null]);
+          }
+        }
+        process.stdout.write(JSON.stringify({results, errors}) + '\\n');
+    """
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, source.as_uri(),
+        env={"PATH": os.environ.get("PATH", os.defpath), "MOLECULE_API_KEY": key},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    inputs = json.dumps({"url": url, "controls": controls, "probes": probes}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(inputs), 15)
+    assert process.returncode == 0, "The hosted TypeScript embeddings fixture failed"
+    leaked = key.encode() in output + diagnostics or any(key in error[0] for error in errors)
+    assert not leaked
+    assert json.loads(output.splitlines()[-1]) == {"results": results, "errors": errors}
+    assert requests == expected_requests
+    assert all(auth and path.endswith("/embeddings/embed") for path, auth, _ in requests)
 
 
 async def test_gemini_tasks_multimodal_wire_and_configuration(

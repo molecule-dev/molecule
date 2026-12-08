@@ -41,37 +41,28 @@ export const DEFAULT_SERVICES_URL = 'https://api.molecule.dev/api/v1/services'
  */
 function resolveServicesUrl(raw: string): string {
   const trimmed = raw.replace(/\/+$/, '')
-  let parsed: URL
-  try {
-    parsed = new URL(trimmed)
-  } catch (_error) {
-    // Not a URL at all (e.g. a bare hostname) — refuse it with the fix spelled out.
-    throw new Error(
-      `Invalid MOLECULE_SERVICES_URL "${raw}" — it must be an absolute https URL (default ${DEFAULT_SERVICES_URL}).`,
-      { cause: _error },
-    )
+  if (!URL.canParse(trimmed)) {
+    throw new Error('MOLECULE_SERVICES_URL must be an absolute HTTPS URL.')
   }
+  const parsed = new URL(trimmed)
   const host = parsed.hostname.toLowerCase()
+  if (parsed.username || parsed.password || parsed.search || parsed.hash) {
+    throw new Error('An HTTP(S) base URL without credentials or a query is required')
+  }
   if (parsed.protocol === 'https:' || (parsed.protocol === 'http:' && isPrivateHttpHost(host))) {
     return trimmed
   }
-  throw new Error(
-    `MOLECULE_SERVICES_URL "${raw}" must use https: the project API key is sent as a Bearer token on every request and must not cross the public internet in cleartext. ` +
-      `Point it at ${DEFAULT_SERVICES_URL} or a private https endpoint; only loopback and private-network (RFC 1918 / *.docker.internal) http is allowed, for a local services instance or an in-sandbox app reaching its own platform.`,
-  )
+  throw new Error('MOLECULE_SERVICES_URL requires HTTPS or a private HTTP endpoint.')
 }
 
 /**
- * Whether a plain-http URL to this host never leaves a trusted network: the
- * loopback addresses, the RFC 1918 private ranges (each octet range-checked —
- * a public address must not parse its way past this guard), and the docker
- * host-gateway names an in-sandbox app uses to reach its own platform.
+ * Whether a plain-http URL to this host never leaves a trusted network.
  *
  * @param host - Lowercased URL hostname.
  * @returns True when plain http to this host is a private-network hop.
  */
 function isPrivateHttpHost(host: string): boolean {
-  if (host === 'localhost' || host === '[::1]' || host === '::1' || host.startsWith('127.')) {
+  if (host === 'localhost' || host === '[::1]' || host === '::1') {
     return true
   }
   if (host === 'host.docker.internal' || host.endsWith('.docker.internal')) return true
@@ -79,7 +70,7 @@ function isPrivateHttpHost(host: string): boolean {
   if (!octets) return false
   const [a, b, c, d] = octets.slice(1).map(Number)
   if ([a, b, c, d].some((n) => n > 255)) return false
-  if (a === 10) return true
+  if (a === 10 || a === 127) return true
   if (a === 172) return b >= 16 && b <= 31
   if (a === 192) return b === 168
   return false
@@ -101,6 +92,7 @@ export class MoleculeServiceError extends Error {
   readonly status: number
   /** Stable error key from molecule.dev, e.g. `broker.error.budgetExceeded`. */
   readonly errorKey: string | undefined
+  readonly retryAfterSeconds: number | undefined
 
   /**
    * Create the error.
@@ -109,12 +101,20 @@ export class MoleculeServiceError extends Error {
    * @param status - HTTP status.
    * @param errorKey - Stable error key, when the service sent one.
    * @param cause - The underlying error, if any.
+   * @param retryAfterSeconds - Retry delay reported by the service.
    */
-  constructor(message: string, status: number, errorKey?: string, cause?: unknown) {
+  constructor(
+    message: string,
+    status: number,
+    errorKey?: string,
+    cause?: unknown,
+    retryAfterSeconds?: number,
+  ) {
     super(message, cause === undefined ? undefined : { cause })
     this.name = 'MoleculeServiceError'
     this.status = status
     this.errorKey = errorKey
+    this.retryAfterSeconds = retryAfterSeconds
   }
 }
 
@@ -124,6 +124,32 @@ const HINTS: Record<number, string> = {
   402: "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another embeddings provider.",
   429: 'Too many requests for this project right now. Slow down and retry.',
   503: 'molecule.dev has paused this service briefly. Retry after the Retry-After delay.',
+}
+
+const SERVICE_ERROR_KEYS = new Set([
+  'hostedServices.error.invalidInput',
+  'hostedServices.error.inputTooLarge',
+  'hostedServices.error.tokenInvalid',
+  'hostedServices.error.invalidResponse',
+  'broker.error.capacityPaused',
+  'broker.error.budgetExceeded',
+  'broker.error.rateLimited',
+  'broker.error.disabled',
+  'broker.error.scopeInsufficient',
+])
+
+/**
+ * Resolve the service's optional retry hint.
+ * @param value - Retry-After in seconds or as an HTTP date.
+ * @returns The nonnegative retry delay, if valid.
+ */
+function retryAfter(value: string | null): number | undefined {
+  if (!value?.trim()) return undefined
+  const number = Number(value)
+  const seconds = Number.isNaN(number)
+    ? Math.max(0, (Date.parse(value) - Date.now()) / 1000)
+    : number
+  return Number.isFinite(seconds) && seconds >= 0 ? Math.ceil(seconds) : undefined
 }
 
 /**
@@ -197,7 +223,7 @@ export class MoleculeEmbeddingsProvider implements AIEmbeddingsProvider {
   async embed(params: EmbedParams): Promise<EmbeddingResult> {
     if (!this.apiKey) {
       throw new MoleculeServiceError(
-        'MOLECULE_API_KEY is not set. Create a project API key on molecule.dev (or with `mlcl apikey create`) and put it in the API .env.',
+        'Set MOLECULE_API_KEY to use hosted embeddings.',
         401,
         'hostedServices.error.tokenInvalid',
       )
@@ -254,36 +280,100 @@ export class MoleculeEmbeddingsProvider implements AIEmbeddingsProvider {
   }
 
   /** One POST to the hosted service. */
-  private async request(body: EmbedParams): Promise<EmbeddingResult> {
-    const response = await fetch(`${this.servicesUrl}/embeddings/embed`, {
-      method: 'POST',
-      headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(this.timeoutMs),
-    })
-    const text = await response.text()
+  private async request(body: {
+    input: string[]
+    model: string
+    dimensions?: number
+  }): Promise<EmbeddingResult> {
+    let response: Response
+    try {
+      response = await fetch(`${this.servicesUrl}/embeddings/embed`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${this.apiKey}`, 'content-type': 'application/json' },
+        body: JSON.stringify(body),
+        redirect: 'manual',
+        signal: AbortSignal.timeout(this.timeoutMs),
+      })
+    } catch (_error) {
+      throw new MoleculeServiceError('The hosted embeddings service returned HTTP 502.', 502)
+    }
     let data: unknown
     try {
-      data = text ? JSON.parse(text) : {}
-    } catch (error) {
-      // A proxy/gateway error page, not the service: report the status only.
-      throw new MoleculeServiceError(
-        `molecule.dev returned ${response.status} with a non-JSON body.`,
-        response.status,
-        undefined,
-        error,
+      const limit = response.ok ? 64_000_000 : 8192
+      let bytes = 0
+      const bounded = response.body?.pipeThrough(
+        new TransformStream<Uint8Array, Uint8Array>({
+          transform(chunk, controller) {
+            bytes += chunk.byteLength
+            if (bytes > limit)
+              controller.error(new Error('Hosted response exceeded the size limit.'))
+            else controller.enqueue(chunk)
+          },
+        }),
       )
+      data = await new Response(bounded).json()
+    } catch (_error) {
+      if (response.ok) {
+        throw new MoleculeServiceError('The hosted embeddings service returned HTTP 502.', 502)
+      }
+      // The status and retry hint are sufficient for a non-JSON upstream failure.
     }
     if (!response.ok) {
-      const err = data as { error?: string; errorKey?: string }
-      const hint = HINTS[response.status]
+      const err = (typeof data === 'object' && data !== null ? data : {}) as {
+        errorKey?: unknown
+        code?: unknown
+      }
+      const key = [err.errorKey, err.code].find(
+        (value): value is string => typeof value === 'string' && SERVICE_ERROR_KEYS.has(value),
+      )
       throw new MoleculeServiceError(
-        `molecule.dev embeddings failed (${response.status}): ${err.error ?? 'error'}${hint ? ` ${hint}` : ''}`,
+        HINTS[response.status] ?? `The hosted embeddings service returned HTTP ${response.status}.`,
         response.status,
-        err.errorKey,
+        key,
+        undefined,
+        retryAfter(response.headers.get('retry-after')),
       )
     }
-    return data as EmbeddingResult
+    if (typeof data !== 'object' || data === null || Array.isArray(data)) {
+      throw new MoleculeServiceError(
+        'The hosted embeddings response must be an object.',
+        502,
+        'hostedServices.error.upstreamFailed',
+      )
+    }
+    const result = data as Partial<EmbeddingResult>
+    const vectors = result.embeddings
+    if (
+      !Array.isArray(vectors) ||
+      vectors.length !== body.input.length ||
+      vectors.some(
+        (vector) =>
+          !Array.isArray(vector) ||
+          vector.length === 0 ||
+          vector.some((value) => typeof value !== 'number' || !Number.isFinite(value)),
+      )
+    ) {
+      throw new MoleculeServiceError(
+        'The hosted embeddings response contained invalid vectors.',
+        502,
+        'hostedServices.error.invalidResponse',
+      )
+    }
+    const { promptTokens, totalTokens } = result.usage ?? {}
+    return {
+      embeddings: vectors,
+      model: typeof result.model === 'string' ? result.model : body.model,
+      usage: {
+        promptTokens:
+          typeof promptTokens === 'number' && Number.isInteger(promptTokens) && promptTokens >= 0
+            ? promptTokens
+            : 0,
+        totalTokens:
+          typeof totalTokens === 'number' && Number.isInteger(totalTokens) && totalTokens >= 0
+            ? totalTokens
+            : 0,
+      },
+    }
   }
 }
 
