@@ -14742,6 +14742,16 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "staging_compose_driver_manages_branch_lifecycle_and_preserves_failed_cleanup",
+          "mode": "contract",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        },
+        {
+          "case": "staging_compose_live_status_logs_and_teardown_of_an_isolated_project",
+          "mode": "local-live",
+          "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
+        },
+        {
           "case": "staging_compose_projects_have_distinct_ports_and_sanitized_runtime_env",
           "mode": "contract",
           "path": "rust/crates/staging-compose/tests/staging_compose_contract.rs"
@@ -14758,7 +14768,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/staging-compose/src/lib.rs"
+        "rust/crates/staging-compose/src/lib.rs",
+        "rust/crates/staging-compose/src/driver.rs"
       ]
     },
     "@molecule/api-staging-state": {

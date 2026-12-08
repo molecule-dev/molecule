@@ -7351,10 +7351,12 @@ dependencies = [
 name = "molecule-api-staging-docker-compose"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "molecule-api",
  "regex-lite",
  "serde",
  "serde_json",
+ "tokio",
  "uuid",
 ]
 

@@ -1,5 +1,7 @@
 //! Docker Compose configuration for standalone Rust APIs and React workspaces.
 
+mod driver;
+
 use std::num::NonZeroU16;
 use std::sync::LazyLock;
 
@@ -7,6 +9,8 @@ use molecule_api::staging::{Environment, StagingError};
 use regex_lite::Regex;
 use serde::Deserialize;
 use serde_json::{Value, json};
+
+pub use driver::{ComposeDriver, Layout};
 
 /// A checked Compose CLI version.
 #[derive(Clone, Copy, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -125,7 +129,8 @@ pub fn generate_compose(
             "ports": [format!("127.0.0.1:{}:4000", options.api_port)],
             "depends_on": {"db":{"condition":"service_healthy"}},
             "environment": {
-                "DATABASE_URL":format!("postgresql://molecule:{password}@db:5432/{}",options.database_name),
+                "DATABASE_URL":format!("postgresql://molecule@db:5432/{}?sslmode=disable",options.database_name),
+                "PGPASSWORD":password,
                 "MOLECULE_SESSION_KEY":"${MOLECULE_SESSION_KEY:?set MOLECULE_SESSION_KEY}",
                 "MOLECULE_LISTEN_ADDR":"0.0.0.0:4000", "NODE_ENV":"staging",
                 "STAGING_SLUG":slug, "STAGING_BRANCH":literal(&env.branch),

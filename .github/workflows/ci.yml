@@ -696,7 +696,7 @@ jobs:
           export MOLECULE_TEST_MYSQL_TOOL="$tools/mysql"
           export MOLECULE_TEST_MYSQLDUMP="$tools/mysqldump"
           cargo +stable test -p molecule-api-project-archive-external-state-mysql --locked --test mysql_archive_contract mysql_archive_live_preserves_binary_rows_keys_and_stored_programs -- --exact --ignored
-      - name: Validate standalone and React staging plans with Docker Compose
+      - name: Check staging plans and isolated lifecycle with Docker Compose
         working-directory: rust
         run: cargo +stable test -p molecule-api-staging-docker-compose --locked --test staging_compose_contract staging_compose_live -- --ignored
       - name: Run live cache contracts

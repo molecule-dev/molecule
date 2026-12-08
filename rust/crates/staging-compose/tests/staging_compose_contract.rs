@@ -2,11 +2,15 @@ use std::fs;
 use std::num::NonZeroU16;
 use std::process::Command;
 
-use molecule_api::staging::{Environment, Kind, Slug, StagingError};
-use molecule_api_staging_docker_compose::{
-    API_DOCKERFILE, APP_DOCKERFILE, ComposeOptions, REQUIRED_COMPOSE_VERSION, Version,
-    fallback_port, generate_compose, parse_compose_version, parse_service_status,
+use molecule_api::staging::{
+    Config, Driver, Environment, Kind, LogOptions, Service, Slug, StagingError,
 };
+use molecule_api_staging_docker_compose::{
+    API_DOCKERFILE, APP_DOCKERFILE, ComposeDriver, ComposeOptions, Layout,
+    REQUIRED_COMPOSE_VERSION, Version, fallback_port, generate_compose, parse_compose_version,
+    parse_service_status,
+};
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 fn port(value: u16) -> NonZeroU16 {
@@ -62,6 +66,14 @@ fn staging_compose_projects_have_distinct_ports_and_sanitized_runtime_env() {
         "rust-staging-fixture"
     );
     assert_eq!(
+        document["services"]["api"]["environment"]["DATABASE_URL"],
+        "postgresql://molecule@db:5432/rust-staging-fixture?sslmode=disable"
+    );
+    assert_eq!(
+        document["services"]["api"]["environment"]["PGPASSWORD"],
+        document["services"]["db"]["environment"]["POSTGRES_PASSWORD"]
+    );
+    assert_eq!(
         document["services"]["api"]["environment"]["STAGING_BRANCH"],
         "rust/staging-$${literal}"
     );
@@ -86,6 +98,234 @@ fn staging_compose_projects_have_distinct_ports_and_sanitized_runtime_env() {
         generate_compose(&env, &options),
         Err(StagingError::InvalidConfiguration)
     );
+}
+
+struct Fixture(Config);
+
+impl Fixture {
+    fn new() -> Self {
+        let project_path =
+            std::env::temp_dir().join(format!("rust-compose-{}", Uuid::new_v4().simple()));
+        fs::create_dir(&project_path).unwrap();
+        Self(Config {
+            name: "rust-compose".into(),
+            project_path,
+            port_range: None,
+            env_overrides: Default::default(),
+        })
+    }
+}
+
+impl Drop for Fixture {
+    fn drop(&mut self) {
+        let _cleanup = fs::remove_dir_all(&self.0.project_path);
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn staging_compose_driver_manages_branch_lifecycle_and_preserves_failed_cleanup() {
+    use std::os::unix::fs::PermissionsExt;
+
+    let mut fixture = Fixture::new();
+    let config = &mut fixture.0;
+    let docker = config.project_path.join("rust-docker-fixture");
+    fs::write(&docker, r#"#!/bin/sh
+set -eu
+case "$*" in
+    '--version') printf '%s\n' 'Docker version 28.0.0' ;;
+    'compose version') printf '%s\n' 'Docker Compose version v2.24.5' ;;
+    'compose --project-name staging-rust-'*' up -d --build --wait') : ;;
+    'compose --project-name staging-rust-'*' down --volumes') test "${RUST_FAIL_DOWN:-0}" = 0 ;;
+    'compose --project-name staging-rust-'*' ps --format json')
+        printf '%s\n' '{"Service":"api","State":"running","Health":"healthy"}' '{"Service":"app","State":"running"}' ;;
+    'compose --project-name staging-rust-'*' logs --tail 2 api')
+        printf '%s\n' 'rust-api startup' 'rust-api ready' ;;
+    *) exit 11 ;;
+esac
+"#).unwrap();
+    fs::set_permissions(&docker, fs::Permissions::from_mode(0o700)).unwrap();
+    config.port_range = Some(port(49001)..=port(49003));
+    config
+        .env_overrides
+        .insert("RUST_RUNTIME_VALUE".into(), "rust-ephemeral-value".into());
+    let driver = ComposeDriver::new(Layout::React, "rust-api")
+        .unwrap()
+        .with_docker_path(docker.clone());
+    assert!(driver.check_prerequisites().await.unwrap().met);
+    let mut first = environment();
+    first.driver_meta = Some(
+        json!({"apiPort":49100, "dbPort":49102, "discarded":"rust-unowned"})
+            .as_object()
+            .unwrap()
+            .clone(),
+    );
+    let mut second = environment();
+    second.slug = Slug::from_branch("rust-second").unwrap();
+    assert!(driver.list(config).await.unwrap().is_empty());
+    let urls = driver.up(&first, config).await.unwrap();
+    assert_eq!(urls.api.as_deref(), Some("http://localhost:49100"));
+    assert_eq!(urls.app.as_deref(), Some("http://localhost:49002"));
+    let standalone = ComposeDriver::new(Layout::Standalone, "rust-api")
+        .unwrap()
+        .with_docker_path(docker);
+    assert!(standalone.up(&second, config).await.unwrap().app.is_none());
+    assert!(standalone.health(&second, config).await.unwrap().healthy);
+    assert!(
+        standalone
+            .health(&second, config)
+            .await
+            .unwrap()
+            .app
+            .is_none()
+    );
+    assert!(driver.health(&first, config).await.unwrap().healthy);
+    let stage = config
+        .project_path
+        .join(".molecule/staging")
+        .join(first.slug.as_str());
+    let compose = fs::read(stage.join("compose.json")).unwrap();
+    let manifest: Value = serde_json::from_slice(&compose).unwrap();
+    assert_eq!(
+        manifest["services"]["api"]["environment"]["APP_ORIGIN"],
+        "http://localhost:49002"
+    );
+    assert_eq!(
+        manifest["services"]["api"]["environment"]
+            .as_object()
+            .unwrap()
+            .get("RUST_RUNTIME_VALUE"),
+        Some(&Value::Null)
+    );
+    assert!(
+        !std::str::from_utf8(&compose)
+            .unwrap()
+            .contains("rust-ephemeral-value")
+    );
+    assert!(
+        fs::read_to_string(stage.join("Dockerfile.api.dockerignore"))
+            .unwrap()
+            .starts_with("*\n!Cargo.toml")
+    );
+    assert!(
+        manifest["services"]["api"]["build"]["dockerfile"]
+            .as_str()
+            .unwrap()
+            .ends_with("Dockerfile.api")
+    );
+    assert!(
+        fs::read_to_string(stage.join("Dockerfile.app"))
+            .unwrap()
+            .contains("proxy_pass http://api:4000")
+    );
+    let stored: Value =
+        serde_json::from_slice(&fs::read(stage.join("environment.json")).unwrap()).unwrap();
+    assert!(stored["driverMeta"].get("discarded").is_none());
+    let tail = driver
+        .logs(
+            &first,
+            config,
+            LogOptions {
+                service: Service::Api,
+                tail: Some(2),
+                follow: false,
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(tail.lines, ["rust-api startup", "rust-api ready"]);
+    assert!(matches!(
+        driver
+            .logs(
+                &first,
+                config,
+                LogOptions {
+                    follow: true,
+                    ..LogOptions::default()
+                }
+            )
+            .await,
+        Err(StagingError::InvalidConfiguration)
+    ));
+
+    config
+        .env_overrides
+        .insert("RUST_FAIL_DOWN".into(), "1".into());
+    assert_eq!(
+        driver.down(&first, config).await,
+        Err(StagingError::OperationFailed)
+    );
+    assert_eq!(driver.list(config).await.unwrap().len(), 2);
+    config.env_overrides.clear();
+    fs::write(stage.join("rust-user-file"), b"retain").unwrap();
+    driver.down(&first, config).await.unwrap();
+    assert!(stage.join("rust-user-file").is_file());
+    assert_eq!(driver.list(config).await.unwrap()[0].slug, second.slug);
+    standalone.down(&second, config).await.unwrap();
+    driver.down(&first, config).await.unwrap();
+    assert!(driver.list(config).await.unwrap().is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires local Docker Compose and the redis:7-alpine fixture image"]
+async fn staging_compose_live_status_logs_and_teardown_of_an_isolated_project() {
+    let fixture = Fixture::new();
+    let config = &fixture.0;
+    let mut env = environment();
+    env.slug = Slug::from_branch(&format!("rust-{}", Uuid::new_v4().simple())).unwrap();
+    let project = format!("staging-{}", env.slug);
+    let directory = config
+        .project_path
+        .join(".molecule/staging")
+        .join(env.slug.as_str());
+    fs::create_dir_all(&directory).unwrap();
+    let manifest = directory.join("compose.json");
+    fs::write(&manifest, serde_json::to_vec(&json!({
+        "name": project, "services": { "api": { "image": "redis:7-alpine",
+            "pull_policy":"never", "command":["redis-server","--save","","--appendonly","no"],
+            "healthcheck":{"test":["CMD","redis-cli","ping"],"interval":"1s","timeout":"1s","retries":8}
+        }}
+    })).unwrap()).unwrap();
+    let driver = ComposeDriver::new(Layout::Standalone, "rust-api").unwrap();
+    let start = Command::new("docker")
+        .args(["compose", "--project-name", &project, "-f"])
+        .arg(&manifest)
+        .args(["up", "-d", "--wait"])
+        .output()
+        .unwrap();
+    let verification = async {
+        let prerequisites = driver.check_prerequisites().await?;
+        let environments = driver.list(config).await?;
+        let health = driver.health(&env, config).await?;
+        let logs = driver
+            .logs(
+                &env,
+                config,
+                LogOptions {
+                    service: Service::Api,
+                    tail: Some(20),
+                    follow: false,
+                },
+            )
+            .await?;
+        Ok::<_, StagingError>((prerequisites, environments, health, logs))
+    }
+    .await;
+    let teardown = driver.down(&env, config).await;
+    teardown.unwrap();
+    assert!(
+        start.status.success(),
+        "the isolated Compose fixture started"
+    );
+    let (prerequisites, environments, health, logs) = verification.unwrap();
+    assert!(prerequisites.met);
+    assert_eq!(environments[0].slug, env.slug);
+    assert!(health.healthy);
+    assert!(logs.lines.iter().any(|line| {
+        line.to_ascii_lowercase()
+            .contains("ready to accept connections")
+    }));
+    assert!(driver.list(config).await.unwrap().is_empty());
 }
 
 #[test]
