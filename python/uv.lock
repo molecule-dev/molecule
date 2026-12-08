@@ -262,6 +262,15 @@ wheels = [
 ]
 
 [[package]]
+name = "asgiref"
+version = "3.13.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/6b/90/f5fce14e95fccf53b58e8e2c47cd84d40d105d64073ae1ac75166db150e0/asgiref-3.13.0.tar.gz", hash = "sha256:034cc8cbf72d00553b4be256703ac545120b4e50af13b49dec99da899aeeecb4", size = 52941, upload-time = "2026-10-23T08:13:14.715Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/2e/b0/ec211e1f7966247cb6469158d856bac9aa4c2fe13621bd6a352e4f850453/asgiref-3.13.0-py3-none-any.whl", hash = "sha256:f9596a2434512686473d50f96ff6207fbba49ae1a785dfac614df4aeb085674d", size = 27593, upload-time = "2026-10-23T08:13:13.394Z" },
+]
+
+[[package]]
 name = "asyncpg"
 version = "0.32.0"
 source = { registry = "https://pypi.org/simple" }
@@ -909,6 +918,15 @@ wheels = [
 ]
 
 [[package]]
+name = "distro"
+version = "1.9.0"
+source = { registry = "https://pypi.org/simple" }
+sdist = { url = "https://files.pythonhosted.org/packages/fc/f8/98eea607f65de6527f8a2e8885fc8015d3e6f5775df186e443e0964a11c3/distro-1.9.0.tar.gz", hash = "sha256:2fa77c6fd8940f116ee1d6b94a2f90b13b5ea8d019b98bc8bafdcabcdd9bdbed", size = 60722, upload-time = "2023-12-24T09:54:32.31Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/12/b3/231ffd4ab1fc9d679809f356cebee130ac7daa00d6d6f3206dd4fd137e9e/distro-1.9.0-py3-none-any.whl", hash = "sha256:7bffd925d65168f85027d8da9af6bddab658135b840670a223589bc0c8ef02b2", size = 20277, upload-time = "2023-12-24T09:54:30.421Z" },
+]
+
+[[package]]
 name = "duckdb"
 version = "2.0.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1365,6 +1383,18 @@ wheels = [
 ]
 
 [[package]]
+name = "json-logic"
+version = "0.7.0a0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "six" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/7d/05/5b516986c0706b7ae5f4b2155b1c32979479b378b55c0dd9bcc48e70fc5d/json_logic-0.7.0a0.tar.gz", hash = "sha256:84580b974bcfec7b00d63745f19ca363939fc2b93c579f578d41d7d10c12fe0c", size = 6295, upload-time = "2017-03-31T11:22:51.672Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/47/cc/65de2481a8b7fae1582c564527d47ecae82f9c9e7ba60ad570b012f22634/json_logic-0.7.0a0-py2.py3-none-any.whl", hash = "sha256:a7af2e3673212279b4c7b63d0b0ead5f6b3d89cef8970bdbf60595d3bc9dd819", size = 7552, upload-time = "2017-03-31T11:22:49.634Z" },
+]
+
+[[package]]
 name = "lxml"
 version = "6.2.1"
 source = { registry = "https://pypi.org/simple" }
@@ -1525,6 +1555,21 @@ wheels = [
 ]
 
 [[package]]
+name = "mixpanel"
+version = "5.6.0"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "asgiref" },
+    { name = "httpx" },
+    { name = "json-logic" },
+    { name = "requests" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ec/74/568a541c4422201c868cd4b7821e22ce3e7e5ffab20af37459012f610f25/mixpanel-5.6.0.tar.gz", hash = "sha256:a6e4f429b6ef8f8c0a27139b871ba573105367ec9ef5b47c26184c150b912f07", size = 62512, upload-time = "2026-12-03T03:38:54.469Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/f9/2d/27fe575ae1f7988615bc256fb01e38f9a35ec6d91121131faee2efd7927c/mixpanel-5.6.0-py3-none-any.whl", hash = "sha256:a00c114881c3de734eed117438d53af45bd2e8e2cb130447770c258c67c31e91", size = 67815, upload-time = "2026-12-03T03:38:53.406Z" },
+]
+
+[[package]]
 name = "mjml-python"
 version = "1.5.0"
 source = { registry = "https://pypi.org/simple" }
@@ -1579,6 +1624,12 @@ dependencies = [
 ]
 
 [package.optional-dependencies]
+analytics-mixpanel = [
+    { name = "mixpanel" },
+]
+analytics-posthog = [
+    { name = "posthog" },
+]
 aws = [
     { name = "boto3" },
 ]
@@ -1767,6 +1818,7 @@ requires-dist = [
     { name = "huggingface-hub", marker = "extra == 'local-embeddings'", specifier = "==2.6.0" },
     { name = "imapclient", marker = "extra == 'imap'", specifier = "==4.3.0" },
     { name = "markdownify", marker = "extra == 'web-content'", specifier = "==1.2.4" },
+    { name = "mixpanel", marker = "extra == 'analytics-mixpanel'", specifier = "==5.6.0" },
     { name = "mjml-python", marker = "extra == 'templating-mjml'", specifier = "==1.5.0" },
     { name = "modal", marker = "extra == 'model-hosting-modal'", specifier = "==1.7.0" },
     { name = "numpy", marker = "extra == 'local-embeddings'", specifier = "==2.5.5" },
@@ -1778,6 +1830,7 @@ requires-dist = [
     { name = "pillow", marker = "extra == 'local-embeddings'", specifier = "==13.0.0" },
     { name = "playwright", marker = "extra == 'pdf-browser'", specifier = "==1.65.3" },
     { name = "playwright", marker = "extra == 'screenshots-browser'", specifier = "==1.65.3" },
+    { name = "posthog", marker = "extra == 'analytics-posthog'", specifier = "==8.15.1" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'database-remote'", specifier = "==3.3.2" },
     { name = "psycopg", extras = ["binary"], marker = "extra == 'pglite'", specifier = "==3.3.2" },
     { name = "psycopg-pool", marker = "extra == 'database-remote'", specifier = "==3.3.0" },
@@ -1816,7 +1869,7 @@ requires-dist = [
     { name = "websockets", marker = "extra == 'realtime-socketio'", specifier = "==16.0" },
     { name = "websockets", marker = "extra == 'realtime-ws'", specifier = "==16.0" },
 ]
-provides-extras = ["code-sandbox-e2b", "code-sandbox-flyio-sprites", "postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "model-hosting-modal", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml", "image-compositor", "canvas-render", "export-pptx", "pdf-local", "pdf-browser", "screenshots-browser"]
+provides-extras = ["analytics-mixpanel", "analytics-posthog", "code-sandbox-e2b", "code-sandbox-flyio-sprites", "postgresql", "redis", "redis-queue", "cron", "rabbitmq", "aws", "webhooks", "web-push", "two-factor", "i18n", "memcached", "kandinsky", "model-hosting-modal", "uploads", "markdown", "web-content", "local-embeddings", "casbin", "realtime-ws", "realtime-socketio", "realtime-yjs", "document-pdf", "speech-whistle", "imap", "qr-code", "duckdb", "mysql", "database-remote", "pglite", "image-sharp", "image-jimp", "templating-handlebars", "templating-mjml", "image-compositor", "canvas-render", "export-pptx", "pdf-local", "pdf-browser", "screenshots-browser"]
 
 [package.metadata.requires-dev]
 dev = [
@@ -2277,6 +2330,20 @@ source = { registry = "https://pypi.org/simple" }
 sdist = { url = "https://files.pythonhosted.org/packages/bf/db/7fc19e6f2dc92a966727031389fc2e08b558f0f25eb7403c1119ad4713cd/pluggy-1.7.0.tar.gz", hash = "sha256:d1eaa46ebb595891b860ab086b4d09c8588af65ebd4361b8e8f4bb8920b90ba8", size = 123304, upload-time = "2026-10-15T09:50:58.343Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/40/9e/2b38731e0fc536806f16490e1a12d7f0dc2a1235aa8cc07bcc75416a7daa/pluggy-1.7.0-py3-none-any.whl", hash = "sha256:7dd7b0d8832ba3cb632c306926ded123429211b83641b35dc5c41ad2d34f9bec", size = 27082, upload-time = "2026-10-15T09:50:56.808Z" },
+]
+
+[[package]]
+name = "posthog"
+version = "8.15.1"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "distro" },
+    { name = "requests" },
+    { name = "typing-extensions" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/dd/cd/b64a237d62977a608237b690e9c0f3dd2c1e5bd82a2a7fb43949cce3cb6f/posthog-8.15.1.tar.gz", hash = "sha256:dda73eac92a3c7c1bb05c71d6c0d1b940729f10fa6b5bbfaae2702577f2e11d3", size = 591875, upload-time = "2026-12-08T16:43:43.56Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/52/9c/9131c2f3fef42a83c9b3e5402fddabe8827f21664eff87010e10bee84c1a/posthog-8.15.1-py3-none-any.whl", hash = "sha256:de2f3059b71c467865a2cf221e0367054484eebc96eb9e4499254a55706cc58e", size = 673960, upload-time = "2026-12-08T16:43:41.222Z" },
 ]
 
 [[package]]
@@ -3061,6 +3128,21 @@ dependencies = [
 sdist = { url = "https://files.pythonhosted.org/packages/c0/03/60e7eff172e60f468638dc1c025e379dcca36c045ba2f12ad75b6a5fe410/reportlab-5.1.3.tar.gz", hash = "sha256:8e6a2d0fb4841072f214a147dcc4ea639e8e276f34e9742fbd1028495bd7aa6a", size = 3789869, upload-time = "2026-12-01T09:55:11.19Z" }
 wheels = [
     { url = "https://files.pythonhosted.org/packages/a7/83/2aad21e8b33e2a3e04e20cf2b3d59bbd5951fce9e35a7818618f0b0a65ae/reportlab-5.1.3-py3-none-any.whl", hash = "sha256:1e2f6879aa1c62c329620f2658204a2bf48dd4203d03d2b221b43aa466deb372", size = 2017595, upload-time = "2026-12-01T09:55:08.624Z" },
+]
+
+[[package]]
+name = "requests"
+version = "2.34.2"
+source = { registry = "https://pypi.org/simple" }
+dependencies = [
+    { name = "certifi" },
+    { name = "charset-normalizer" },
+    { name = "idna" },
+    { name = "urllib3" },
+]
+sdist = { url = "https://files.pythonhosted.org/packages/ac/c3/e2a2b89f2d3e2179abd6d00ebd70bff6273f37fb3e0cc209f48b39d00cbf/requests-2.34.2.tar.gz", hash = "sha256:f288924cae4e29463698d6d60bc6a4da69c89185ad1e0bcc4104f584e960b9ed", size = 142856, upload-time = "2026-05-14T19:25:27.735Z" }
+wheels = [
+    { url = "https://files.pythonhosted.org/packages/a0/f4/c67b0b3f1b9245e8d266f0f112c500d50e5b4e83cb6f3b71b6528104182a/requests-2.34.2-py3-none-any.whl", hash = "sha256:2a0d60c172f83ac6ab31e4554906c0f3b3588d37b5cb939b1c061f4907e278e0", size = 73075, upload-time = "2026-05-14T19:25:26.443Z" },
 ]
 
 [[package]]

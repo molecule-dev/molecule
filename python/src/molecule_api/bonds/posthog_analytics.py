@@ -6,6 +6,8 @@ import os
 from collections import deque
 from collections.abc import Mapping
 from datetime import datetime
+from threading import Lock
+from typing import TYPE_CHECKING
 from uuid import uuid4
 
 import httpx
@@ -19,6 +21,9 @@ from molecule_api.analytics import (
 from molecule_api.bonds.private_endpoint import PrivateEndpoint, encode_payload
 from molecule_api.bonds.structured_logging import safe_value
 from molecule_api.secrets import SecretDefinition
+
+if TYPE_CHECKING:
+    from posthog import Posthog
 
 _logger = logging.getLogger(__name__)
 
@@ -275,3 +280,34 @@ class PostHogAnalytics:
         finally:
             self._queue.clear()
             await self._http.close()
+
+
+_default_lock = Lock()
+_default_provider: PostHogAnalytics | None = None
+
+
+def get_default_provider() -> PostHogAnalytics:
+    """Return the lazy process-wide provider used by the compatibility API."""
+    global _default_provider
+    with _default_lock:
+        if _default_provider is None:
+            _default_provider = PostHogAnalytics()
+        return _default_provider
+
+
+async def shutdown() -> None:
+    """Drain the shared provider at process shutdown."""
+    global _default_provider
+    with _default_lock:
+        provider, _default_provider = _default_provider, None
+    if provider is not None:
+        await provider.close()
+
+
+def create_client(api_key: str | None = None, host: str | None = None) -> "Posthog":
+    """Open the raw PostHog SDK for advanced operations outside the provider."""
+    from posthog import Posthog
+
+    key = os.getenv("POSTHOG_API_KEY", "") if api_key is None else api_key
+    origin = host or os.getenv("POSTHOG_HOST") or "https://us.i.posthog.com"
+    return Posthog(key, host=origin, disabled=not key)

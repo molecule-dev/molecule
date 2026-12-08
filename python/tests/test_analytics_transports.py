@@ -17,9 +17,15 @@ import pytest
 
 from molecule_api.analytics import Analytics
 from molecule_api.bonds.http_analytics import HttpAnalytics
-from molecule_api.bonds.mixpanel_analytics import MixpanelAnalytics
-from molecule_api.bonds.posthog_analytics import PostHogAnalytics
+from molecule_api.bonds.mixpanel_analytics import MixpanelAnalytics, get_client as get_mixpanel_client
+from molecule_api.bonds.posthog_analytics import (
+    PostHogAnalytics,
+    create_client as create_posthog_client,
+    get_default_provider as get_default_posthog,
+    shutdown as shutdown_posthog,
+)
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.http import ApiError
 from molecule_api.project import from_environment
 
 
@@ -45,6 +51,7 @@ async def receiver(monkeypatch):
             method, uri, _ = head[0].split(" ", 2)
             url = urlsplit(uri)
             headers = dict(line.split(": ", 1) for line in head[1:] if line)
+            default_reply = b"1"
             if method == "GET":
                 query = parse_qs(url.query)
                 content = json.loads(base64.b64decode(query["data"][0]))
@@ -71,10 +78,17 @@ async def receiver(monkeypatch):
                 ):
                     body = gzip.decompress(body)
                 content = json.loads(body)
-                authenticated = content.pop("api_key", None) == token
+                if url.path == "/i/v1/analytics/events":
+                    authenticated = any(
+                        key.lower() == "authorization" and value == f"Bearer {token}"
+                        for key, value in headers.items()
+                    )
+                    default_reply = b'{"results":{}}'
+                else:
+                    authenticated = content.pop("api_key", None) == token
             events.put_nowait((method, url.path, authenticated, content))
             status, body = (
-                statuses.get_nowait() if not statuses.empty() else (200, b"1")
+                statuses.get_nowait() if not statuses.empty() else (200, default_reply)
             )
             writer.write(
                 f"HTTP/1.1 {status} Stub\r\nContent-Length: {len(body)}\r\nX-Private-Diagnostic: {token}\r\nConnection: close\r\n\r\n".encode()
@@ -89,6 +103,54 @@ async def receiver(monkeypatch):
     async with listener:
         port = listener.sockets[0].getsockname()[1]
         yield Receiver(f"http://127.0.0.1:{port}", port, token, events, statuses)
+
+
+def test_mixpanel_legacy_client_is_lazy_and_reports_missing_configuration(monkeypatch):
+    mixpanel = pytest.importorskip("mixpanel")
+    get_mixpanel_client.cache_clear()
+    try:
+        monkeypatch.delenv("MIXPANEL_TOKEN", raising=False)
+        with pytest.raises(ApiError) as missing:
+            get_mixpanel_client()
+        assert missing.value.key == "config.notConfigured" and missing.value.status == 503
+        monkeypatch.setenv("MIXPANEL_TOKEN", uuid4().hex)
+        client = get_mixpanel_client()
+        assert isinstance(client, mixpanel.Mixpanel)
+        assert get_mixpanel_client() is client
+    finally:
+        get_mixpanel_client.cache_clear()
+
+
+async def test_posthog_legacy_client_and_shared_shutdown(receiver, monkeypatch):
+    posthog = pytest.importorskip("posthog")
+    monkeypatch.setenv("POSTHOG_API_KEY", receiver.token)
+    monkeypatch.setenv("POSTHOG_HOST", receiver.origin)
+    assert receiver.events.empty()
+    await shutdown_posthog()
+    shared = get_default_posthog()
+    assert get_default_posthog() is shared
+    try:
+        await shared.track({"name": "shared pending", "userId": "fixture"})
+        assert receiver.events.empty()
+        await shutdown_posthog()
+        method, path, authorized, wire = await asyncio.wait_for(receiver.events.get(), 2)
+        assert (method, path, authorized) == ("POST", "/batch/", True)
+        assert wire["batch"][0]["event"] == "shared pending"
+
+        raw = create_posthog_client()
+        assert isinstance(raw, posthog.Posthog)
+        try:
+            raw.capture("original sdk", distinct_id="fixture")
+            await asyncio.wait_for(asyncio.to_thread(raw.flush), 5)
+            raw_method, raw_path, authenticated, payload = receiver.events.get_nowait()
+            assert (raw_method, raw_path, authenticated) == ("POST", "/i/v1/analytics/events", True)
+            assert payload["batch"][0]["event"] == "original sdk"
+        finally:
+            await asyncio.to_thread(raw.shutdown)
+        await shutdown_posthog()
+        assert receiver.events.empty()
+    finally:
+        await shutdown_posthog()
 
 
 async def test_http_analytics_wire_optional_configuration_and_failure_observer(

@@ -5,18 +5,36 @@ import logging
 import os
 from collections.abc import Mapping
 from datetime import UTC, datetime
+from functools import lru_cache
 from math import floor
-from typing import Literal, cast
+from typing import TYPE_CHECKING, Literal, cast
 from urllib.parse import urlencode
 
 import httpx
 
 from molecule_api.analytics import AnalyticsEvent, AnalyticsPage, AnalyticsUser
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.private_endpoint import PrivateEndpoint, encode_payload
 from molecule_api.bonds.structured_logging import safe_value
-from molecule_api.secrets import SecretDefinition
+from molecule_api.secrets import SecretDefinition, Secrets
+
+if TYPE_CHECKING:
+    from mixpanel import Mixpanel
 
 _logger = logging.getLogger(__name__)
+
+
+@lru_cache(maxsize=1)
+def get_client() -> "Mixpanel":
+    """Lazily open the raw Mixpanel SDK for advanced operations."""
+    token = os.getenv("MIXPANEL_TOKEN")
+    if not token:
+        secrets = Secrets(BondRegistry())
+        secrets.register_secrets(MixpanelAnalytics.secret_definitions)
+        raise secrets.config_not_configured_error("MIXPANEL_TOKEN", "analytics")
+    from mixpanel import Mixpanel
+
+    return Mixpanel(token)
 
 
 def _identity(event: AnalyticsEvent | AnalyticsPage) -> str | None:

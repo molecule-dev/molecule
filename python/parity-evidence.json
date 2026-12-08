@@ -5501,7 +5501,7 @@
     ]
   },
   "@molecule/api-analytics-mixpanel": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/mixpanel_analytics.py",
       "python/src/molecule_api/bonds/private_endpoint.py"
@@ -5516,11 +5516,16 @@
         "path": "python/tests/test_analytics_transports.py",
         "case": "Original TypeScript provider with the pinned Mixpanel SDK against the same authenticated receiver for anonymous identity fallback, second and millisecond timestamps, profile IP and time modifiers, page views, group traits and flush",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_analytics_transports.py",
+        "case": "The legacy SDK accessor initializes lazily, reuses the Python client, and returns the tagged configuration error when the token is absent.",
+        "mode": "contract"
       }
     ]
   },
   "@molecule/api-analytics-posthog": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/posthog_analytics.py",
       "python/src/molecule_api/bonds/private_endpoint.py"
@@ -5535,6 +5540,11 @@
         "path": "python/tests/test_analytics_transports.py",
         "case": "Original TypeScript with PostHog SDK 5.57.1 and Python agree on server attribution, identity and group fields, geography opt-out, stable delivery through a 503 retry, and smaller batches after a 413. Native checks also verify discarding a permanently rejected batch. The optional live probe needs a configured API key.",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_analytics_transports.py",
+        "case": "Shared-provider shutdown drains queued analytics. The legacy accessor returns the Python SDK and its versioned, bearer-authenticated events reach the same loopback receiver.",
+        "mode": "stub-server"
       }
     ]
   },
