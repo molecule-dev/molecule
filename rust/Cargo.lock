@@ -4384,6 +4384,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-payments-capture"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "molecule-api",
+ "serde_json",
+ "tokio",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-payments-google"
 version = "0.1.0"
 dependencies = [

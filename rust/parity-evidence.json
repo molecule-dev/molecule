@@ -4771,6 +4771,29 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-payments-capture": {
+    "checks": [
+      {
+        "case": "capture_registry_checkout_switches_paid_plans_without_invoking_a_vendor",
+        "mode": "contract",
+        "path": "rust/crates/payments-capture/tests/capture_contract.rs"
+      },
+      {
+        "case": "capture_failed_renewals_withhold_entitlements_and_refunds_cancel_atomically",
+        "mode": "contract",
+        "path": "rust/crates/payments-capture/tests/capture_contract.rs"
+      },
+      {
+        "case": "capture_reuses_only_open_checkout_and_preserves_owner_isolation",
+        "mode": "contract",
+        "path": "rust/crates/payments-capture/tests/capture_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/payments-capture/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-payments-google": {
     "checks": [
       {
