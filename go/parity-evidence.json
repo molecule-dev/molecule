@@ -2267,6 +2267,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
       }
     ]
   },
@@ -2396,6 +2402,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
       }
     ]
   },
@@ -4343,9 +4355,21 @@
       },
       {
         "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
+      },
+      {
+        "mode": "browser-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
       }
     ]
   },
@@ -5634,9 +5658,21 @@
       },
       {
         "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
+      },
+      {
+        "mode": "browser-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
       }
     ]
   },
@@ -7188,9 +7224,21 @@
       },
       {
         "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
+      },
+      {
+        "mode": "browser-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/faed245abb1bdf2744658070e0c45c608e64f4bf/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-faed245abb.json"
       }
     ]
   },
