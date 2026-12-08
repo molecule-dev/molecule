@@ -233,20 +233,22 @@ class WikiPages:
         while parent_id:
             if parent_id in seen:
                 raise ApiError(
-                    400, "resource.error.badRequest", "Invalid wiki page parent"
+                    400, "resource.error.invalidPageParent", "Invalid wiki page parent"
                 )
             seen.add(parent_id)
             parent = await self.store.find_one(_PAGES, id=parent_id, space_id=space_id)
             if not parent:
                 raise ApiError(
-                    400, "resource.error.badRequest", "Invalid wiki page parent"
+                    400, "resource.error.invalidPageParent", "Invalid wiki page parent"
                 )
             parent_id = parent["parent_id"]
 
     async def _validate_slug(self, space_id: str, slug: str, page_id: str) -> None:
         existing = await self.by_slug(space_id, slug)
         if existing and existing["id"] != page_id:
-            raise ApiError(409, "wiki.slugConflict", "A page already uses this slug")
+            raise ApiError(
+                409, "resource.error.pageSlugConflict", "A page already uses this slug"
+            )
 
     async def _index(self, page: Row) -> None:
         if not self.search.has_provider():

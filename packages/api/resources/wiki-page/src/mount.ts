@@ -46,15 +46,19 @@ import {
 function rejectMutation(error: unknown, res: MoleculeResponse): void {
   if (error instanceof WikiSlugConflictError) {
     res.status(409).json({
-      error: t('wiki.slugConflict', undefined, { defaultValue: 'A page already uses this slug' }),
+      error: t('resource.error.pageSlugConflict', undefined, {
+        defaultValue: 'A page already uses this slug',
+      }),
+      errorKey: 'resource.error.pageSlugConflict',
     })
     return
   }
   if (!(error instanceof InvalidWikiParentError)) throw error
   res.status(400).json({
-    error: t('resource.error.badRequest', undefined, {
+    error: t('resource.error.invalidPageParent', undefined, {
       defaultValue: 'Invalid wiki page parent',
     }),
+    errorKey: 'resource.error.invalidPageParent',
   })
 }
 

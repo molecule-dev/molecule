@@ -9,4 +9,5 @@ export type ResourceTranslationKey =
   | 'resource.error.unauthorized'
 
 /** Translation record mapping resource keys to translated strings. */
-export type ResourceTranslations = Record<ResourceTranslationKey, string>
+export type ResourceTranslations = Record<ResourceTranslationKey, string> &
+  Partial<Record<'resource.error.invalidPageParent' | 'resource.error.pageSlugConflict', string>>
