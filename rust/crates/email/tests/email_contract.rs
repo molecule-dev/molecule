@@ -1,3 +1,4 @@
+use std::num::NonZeroUsize;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -6,7 +7,10 @@ use molecule_api::activity::{
     ACTIVITY, ActivityEvent, ActivityFuture, ActivityStatus, ActivityUnavailable,
 };
 use molecule_api::bond::Registry;
-use molecule_api::email::{EmailError, EmailTransport, Message, SendFuture, SendResult};
+use molecule_api::email::{
+    Content, EmailError, EmailTransport, Message, SendError, SendFuture, SendResult, has_transport,
+    send_mail, set_transport, transport,
+};
 use molecule_api_email::{Capture, Security, Smtp, SmtpConfig};
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -64,6 +68,46 @@ impl EmailTransport for Delivery {
             })
         })
     }
+}
+
+#[tokio::test]
+async fn email_core_resolves_the_application_transport_and_bounds_streamed_attachments() {
+    let registry = Registry::default();
+    let other = Registry::default();
+    assert!(!has_transport(&registry));
+    assert!(matches!(
+        send_mail(&registry, message("rust-missing")).await,
+        Err(SendError::MissingTransport(_))
+    ));
+    let first = Arc::new(Delivery::default());
+    set_transport(&registry, first.clone());
+    assert!(has_transport(&registry));
+    assert!(transport(&other).is_err());
+    let limit = NonZeroUsize::new(3).unwrap();
+    let mut outgoing = message("rust-stream");
+    outgoing.attachments[0].content = Content::from_reader(&b"abc"[..], limit).await.unwrap();
+    assert!(matches!(&outgoing.attachments[0].content, Content::Bytes(bytes) if bytes == b"abc"));
+    let rejected = Content::from_reader(&b"abcd"[..], limit).await;
+    assert!(matches!(rejected, Err(EmailError::InvalidMessage)));
+    assert_eq!(
+        send_mail(&registry, outgoing)
+            .await
+            .unwrap()
+            .message_id
+            .as_deref(),
+        Some("rust-delivered")
+    );
+    let replacement = Arc::new(Delivery {
+        fail: true,
+        ..Delivery::default()
+    });
+    set_transport(&registry, replacement.clone());
+    assert!(matches!(
+        send_mail(&registry, message("rust-replaced")).await,
+        Err(SendError::Delivery(EmailError::SendFailed))
+    ));
+    assert_eq!(first.sends.load(Ordering::Relaxed), 1);
+    assert_eq!(replacement.sends.load(Ordering::Relaxed), 1);
 }
 
 #[tokio::test]

@@ -10,7 +10,7 @@ use std::{
 use indexmap::IndexMap;
 use molecule_api::{
     bond::{MissingBond, Registry},
-    email::{Address, EMAILS, EmailError, Message, Recipients, SendResult},
+    email::{Address, EmailError, Message, Recipients, SendResult, transport},
     i18n::{Interpolation, TranslateOptions, Values, translate},
 };
 use serde::{Deserialize, Serialize};
@@ -148,7 +148,7 @@ impl Templates {
             &options.variables,
             options.locale.as_deref(),
         );
-        let transport = registry.require(EMAILS).map_err(Error::MissingTransport)?;
+        let transport = transport(registry).map_err(Error::MissingTransport)?;
         transport
             .send_mail(Message {
                 from: options.from,

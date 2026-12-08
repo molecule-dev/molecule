@@ -3,10 +3,12 @@
 use std::fmt;
 use std::future::Future;
 use std::pin::Pin;
+use std::{num::NonZeroUsize, sync::Arc};
 
 use serde::{Deserialize, Serialize};
+use tokio::io::{AsyncRead, AsyncReadExt};
 
-use crate::bond::Category;
+use crate::bond::{Category, MissingBond, Registry};
 
 /// The transactional email transport category.
 pub const EMAILS: Category<dyn EmailTransport> = Category::new("emails");
@@ -54,6 +56,25 @@ impl Recipients {
 pub enum Content {
     Text(String),
     Bytes(Vec<u8>),
+}
+
+impl Content {
+    /// Read a streamed attachment with an explicit limit before handing it to the transport.
+    pub async fn from_reader(
+        reader: impl AsyncRead + Unpin,
+        limit: NonZeroUsize,
+    ) -> Result<Self, EmailError> {
+        let mut content = Vec::new();
+        reader
+            .take((limit.get() as u64).saturating_add(1))
+            .read_to_end(&mut content)
+            .await
+            .map_err(|_| EmailError::InvalidMessage)?;
+        if content.len() > limit.get() {
+            return Err(EmailError::InvalidMessage);
+        }
+        Ok(Self::Bytes(content))
+    }
 }
 
 /// A MIME attachment that can be delivered inline with a content ID.
@@ -154,4 +175,43 @@ pub trait EmailTransport: Send + Sync {
             Box::pin(async { Err(EmailError::InvalidMessage) })
         }
     }
+}
+
+/// The active transactional transport for an application.
+pub fn transport(registry: &Registry) -> Result<Arc<dyn EmailTransport>, MissingBond> {
+    registry.require(EMAILS)
+}
+
+pub fn set_transport(registry: &Registry, transport: Arc<dyn EmailTransport>) {
+    registry.bond(EMAILS, transport);
+}
+
+pub fn has_transport(registry: &Registry) -> bool {
+    registry.get(EMAILS).is_some()
+}
+
+#[derive(Debug)]
+pub enum SendError {
+    MissingTransport(MissingBond),
+    Delivery(EmailError),
+}
+
+impl fmt::Display for SendError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingTransport(_) => formatter.write_str("Email transport is not configured."),
+            Self::Delivery(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for SendError {}
+
+/// Send a message through the application's currently bonded transport.
+pub async fn send_mail(registry: &Registry, message: Message) -> Result<SendResult, SendError> {
+    transport(registry)
+        .map_err(SendError::MissingTransport)?
+        .send_mail(message)
+        .await
+        .map_err(SendError::Delivery)
 }

@@ -3421,12 +3421,17 @@
         "case": "capture_preserves_delivery_outcomes_when_the_sink_fails",
         "mode": "contract",
         "path": "rust/crates/email/tests/email_contract.rs"
+      },
+      {
+        "case": "email_core_resolves_the_application_transport_and_bounds_streamed_attachments",
+        "mode": "contract",
+        "path": "rust/crates/email/tests/email_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/email.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-emails-capture": {
     "checks": [
