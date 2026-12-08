@@ -4,10 +4,12 @@ import { registerHooks } from 'node:module'
 import { syncData } from './sync-data.mjs'
 
 const rankSource = new URL('../../packages/api/utilities/rank-score/src/', import.meta.url)
+const stackSource = new URL('../../packages/api/utilities/stack-fingerprint/src/', import.meta.url)
+const contractSources = [rankSource, stackSource]
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (
-      context.parentURL?.startsWith(rankSource.href) &&
+      contractSources.some((source) => context.parentURL?.startsWith(source.href)) &&
       specifier.startsWith('./') &&
       specifier.endsWith('.js')
     ) {
@@ -19,6 +21,10 @@ const hooks = registerHooks({
 
 const { rankScore } = await import(new URL('dispatch.ts', rankSource))
 const { toEpochMs, hoursBetween, sign } = await import(new URL('utilities.ts', rankSource))
+const { parseStackFrames } = await import(new URL('parseStackFrames.ts', stackSource))
+const { normalizeFrame } = await import(new URL('normalizeFrame.ts', stackSource))
+const { fingerprintError } = await import(new URL('fingerprintError.ts', stackSource))
+const { groupErrors } = await import(new URL('groupErrors.ts', stackSource))
 hooks.deregister()
 const { initialSm2State, reviewSm2 } =
   await import('../../packages/api/utilities/spaced-repetition/src/sm2.ts')
@@ -116,4 +122,114 @@ const slugs = [
 await syncData(
   new URL('../utilities/slug/testdata/contract.json', import.meta.url),
   JSON.stringify(slugs, null, 2) + '\n',
+)
+
+const stacks = [
+  {
+    type: 'TypeError',
+    message: 'go first',
+    stack:
+      'TypeError: go first\r\n at Module.load [as boot] (file:///tmp/go-project/src/start.abcdef.js:10:3)\r\n at fn (native)',
+  },
+  {
+    type: 'TypeError',
+    message: 'go second',
+    stack: 'load@C:\\build\\src\\start-112233.js:72:2\nfn@native',
+  },
+  {
+    type: 'RangeError',
+    stack:
+      'RangeError: go offset\n at eval (eval at goOuter (app.js:13:2), <anonymous>:4:7)\n run@loader.js line 3 > Function:18:11\n at <anonymous>\n at new Starter (node:internal/timers:8:2)',
+  },
+  {
+    stack:
+      'Error: go frames\n at Object. spaced (/private/var/folders/a/b/T/go-script.js:19)\n at Object.<anonymous> (/project/build/line.js:8:1)\n @https://go.example.test/assets/entry.abcdef.js?t=123:12:2\n unstructured go frame',
+  },
+  { stack: 'Error: go location\n at go.js:19 ()\n @node:process:42:2' },
+  { type: 'BoundsError', message: 'go bare' },
+  {},
+]
+const stackOptions = [
+  {},
+  { topFrames: 0 },
+  { topFrames: -1 },
+  { topFrames: 1, includeMessage: true, includeType: false },
+]
+const stackCases = stacks.map((input) => ({
+  input,
+  frames: parseStackFrames(input.stack).map((frame) => ({ ...frame })),
+  normalized: parseStackFrames(input.stack).map((frame) => normalizeFrame(frame)),
+  fingerprints: stackOptions.map((options) => fingerprintError(input, options)),
+}))
+await syncData(
+  new URL('../utilities/stackfingerprint/testdata/contract.json', import.meta.url),
+  JSON.stringify({ stackCases, stackOptions, groups: groupErrors(stacks) }, null, 2) + '\n',
+)
+
+const { expandOccurrences, nextOccurrence } =
+  await import('../../packages/api/utilities/recurring-schedule/src/engine.ts')
+const schedules = [
+  {
+    rule: { frequency: 'DAILY', startDate: '2009-01-01T10:00:00.125-05:00', interval: 3 },
+    window: { start: '2026-03-08T00:00:00Z', end: '2026-04-08T00:00:00Z' },
+    max: 2,
+  },
+  {
+    rule: {
+      frequency: 'WEEKLY',
+      startDate: '2026-10-29T09:00:00-04:00',
+      interval: 2,
+      byDay: ['SU', 'TH', 'MO'],
+      count: 5,
+    },
+    window: { start: '2026-10-19T00:00:00Z', end: '2027-01-01T00:00:00Z' },
+  },
+  {
+    rule: {
+      frequency: 'MONTHLY',
+      startDate: '2024-01-31T12:00:00Z',
+      byMonthDay: [31],
+      until: '2024-07-31T12:00:00Z',
+    },
+    window: { start: '2024-01-31T12:00:00Z', end: '2024-08-01T00:00:00Z' },
+  },
+  {
+    rule: {
+      frequency: 'MONTHLY',
+      startDate: '2024-12-01T04:30:00+02:00',
+      byMonthDay: [-1, 15],
+      byDay: ['MO', 'WE'],
+    },
+    window: { start: '2025-01-01T00:00:00Z', end: '2026-01-01T00:00:00Z' },
+  },
+  {
+    rule: { frequency: 'YEARLY', startDate: '2020-02-29T10:20:30.456Z' },
+    window: { start: '2020-01-01T00:00:00Z', end: '2032-02-29T10:20:30.456Z' },
+  },
+  {
+    rule: {
+      frequency: 'YEARLY',
+      startDate: '2023-01-01T12:00:00Z',
+      interval: 2,
+      byMonth: [10, 4],
+      byMonthDay: [15],
+      count: 5,
+    },
+    window: { start: '2025-04-15T12:00:00Z', end: '2030-01-01T00:00:00Z' },
+  },
+  {
+    rule: { frequency: 'DAILY', startDate: '2025-01-01T00:00:00Z', count: 1 },
+    window: { start: '2026-01-01T00:00:00Z', end: '2026-01-01T00:00:00Z' },
+  },
+].map(({ rule, window, max }) => ({
+  rule,
+  window,
+  max,
+  expected: expandOccurrences(rule, window, { maxOccurrences: max }),
+  next: nextOccurrence(rule, window.start, { maxOccurrences: max }),
+  disabledNext: nextOccurrence(rule, window.start, { maxOccurrences: 0 }),
+}))
+await syncData(
+  new URL('../utilities/recurringschedule/testdata/contract.json', import.meta.url),
+  JSON.stringify(schedules, null, 2) + '\n',
 )

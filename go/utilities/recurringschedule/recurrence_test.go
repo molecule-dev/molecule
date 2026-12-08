@@ -1,12 +1,67 @@
 package recurringschedule_test
 
 import (
+	_ "embed"
+	"encoding/json"
 	"slices"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/utilities/recurringschedule"
 )
+
+//go:embed testdata/contract.json
+var scheduleFixtures []byte
+
+func TestRecurrenceMatchesTypeScript(t *testing.T) {
+	var fixtures []struct {
+		Rule struct {
+			Frequency       recurringschedule.Frequency
+			StartDate       time.Time
+			Until           *time.Time
+			Interval, Count int
+			ByDay           []string
+			ByMonthDay      []int
+			ByMonth         []time.Month
+		}
+		Window       recurringschedule.Window
+		Max          *int
+		Expected     []time.Time
+		Next         *time.Time
+		DisabledNext *time.Time
+	}
+	if err := json.Unmarshal(scheduleFixtures, &fixtures); err != nil || len(fixtures) == 0 {
+		t.Fatal("could not load the TypeScript recurring schedule contract")
+	}
+	week := map[string]time.Weekday{"SU": time.Sunday, "MO": time.Monday, "TU": time.Tuesday,
+		"WE": time.Wednesday, "TH": time.Thursday, "FR": time.Friday, "SA": time.Saturday}
+	for index, fixture := range fixtures {
+		input := fixture.Rule
+		rule := recurringschedule.Rule{Frequency: input.Frequency, Start: input.StartDate, Until: input.Until,
+			Interval: input.Interval, Count: input.Count, MonthDays: input.ByMonthDay, Months: input.ByMonth}
+		for _, code := range input.ByDay {
+			day, ok := week[code]
+			if !ok {
+				t.Fatal("invalid weekday fixture")
+			}
+			rule.Days = append(rule.Days, day)
+		}
+		options := recurringschedule.Options{MaxOccurrences: fixture.Max}
+		value, err := recurringschedule.ExpandWithOptions(rule, fixture.Window, options)
+		if err != nil || !slices.EqualFunc(value, fixture.Expected, time.Time.Equal) {
+			t.Errorf("case %d expanded to %v, want %v (%v)", index, value, fixture.Expected, err)
+		}
+		next, found, err := recurringschedule.NextWithOptions(rule, fixture.Window.Start, options)
+		if err != nil || found != (fixture.Next != nil) || found && !next.Equal(*fixture.Next) {
+			t.Errorf("case %d returned another next occurrence: %v (%v)", index, next, err)
+		}
+		zero := 0
+		_, found, err = recurringschedule.NextWithOptions(rule, fixture.Window.Start, recurringschedule.Options{MaxOccurrences: &zero})
+		if err != nil || found || fixture.DisabledNext != nil {
+			t.Errorf("case %d did not honor the zero next-occurrence cap (%v)", index, err)
+		}
+	}
+}
 
 func TestRecurrenceContract(t *testing.T) {
 	date := func(raw string) time.Time {

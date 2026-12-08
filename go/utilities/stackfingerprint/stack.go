@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 )
 
 // Frame is one stack line, retaining locations for display and raw fallback.
@@ -94,6 +96,9 @@ func parseLine(raw string) Frame {
 				location = match[1]
 			}
 			fn = alias.ReplaceAllString(fn, "")
+			if location == "" && strings.Contains(fn, ":") {
+				location, fn = fn, "<anonymous>"
+			}
 			if fn == "" || strings.HasSuffix(fn, ".<anonymous>") {
 				fn = "<anonymous>"
 			}
@@ -153,8 +158,10 @@ func NormalizeFrame(frame Frame, options Options) NormalizedFrame {
 	} else {
 		fn = alias.ReplaceAllString(strings.TrimSpace(fn), "")
 		for _, prefix := range []string{"Object.", "Module."} {
-			if strings.HasPrefix(fn, prefix) && strings.TrimSpace(strings.TrimPrefix(fn, prefix)) != "" {
-				fn = strings.TrimPrefix(fn, prefix)
+			value, found := strings.CutPrefix(fn, prefix)
+			first, _ := utf8.DecodeRuneInString(value)
+			if found && value != "" && !unicode.IsSpace(first) && first != '\uFEFF' {
+				fn = value
 				break
 			}
 		}

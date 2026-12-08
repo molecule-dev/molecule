@@ -7157,6 +7157,11 @@
         "mode": "contract",
         "path": "go/utilities/recurringschedule/recurrence_test.go",
         "case": "TestRecurrenceContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/recurringschedule/recurrence_test.go",
+        "case": "TestRecurrenceMatchesTypeScript"
       }
     ]
   },
@@ -9544,7 +9549,7 @@
     ]
   },
   "@molecule/api-stack-fingerprint": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/stackfingerprint/stack.go"
     ],
@@ -9558,6 +9563,11 @@
         "mode": "contract",
         "path": "go/utilities/stackfingerprint/stack_test.go",
         "case": "TestFrameParsingAndNormalization"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/stackfingerprint/stack_test.go",
+        "case": "TestStackContractMatchesTypeScript"
       }
     ]
   },

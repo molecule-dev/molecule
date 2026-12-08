@@ -16,6 +16,8 @@ const (
 	Weekly  Frequency = "WEEKLY"
 	Monthly Frequency = "MONTHLY"
 	Yearly  Frequency = "YEARLY"
+
+	defaultMaxOccurrences = 1000
 )
 
 // Rule describes a recurring schedule. Count zero leaves it unbounded.
@@ -31,6 +33,9 @@ type Rule struct {
 
 // Window has an inclusive start and exclusive end.
 type Window struct{ Start, End time.Time }
+
+// Options caps returned occurrences. A nil limit selects the default.
+type Options struct{ MaxOccurrences *int }
 
 // Validate checks a rule before beginning iteration.
 func Validate(rule Rule) error {
@@ -64,8 +69,16 @@ func distinct[T comparable](values []T, valid func(T) bool) error {
 
 // Next finds the first occurrence at or after after, when one remains.
 func Next(rule Rule, after time.Time) (time.Time, bool, error) {
+	return NextWithOptions(rule, after, Options{})
+}
+
+// NextWithOptions allows callers to disable generation with a zero result cap.
+func NextWithOptions(rule Rule, after time.Time, options Options) (time.Time, bool, error) {
 	if err := Validate(rule); err != nil {
 		return time.Time{}, false, err
+	}
+	if options.MaxOccurrences != nil && *options.MaxOccurrences < 1 {
+		return time.Time{}, false, nil
 	}
 	if after.IsZero() {
 		after = rule.Start
@@ -80,17 +93,27 @@ func Next(rule Rule, after time.Time) (time.Time, bool, error) {
 
 // Expand lists occurrences in a half-open date range. A zero limit selects 1000.
 func Expand(rule Rule, window Window, limit int) ([]time.Time, error) {
+	if limit == 0 {
+		return ExpandWithOptions(rule, window, Options{})
+	}
+	return ExpandWithOptions(rule, window, Options{MaxOccurrences: &limit})
+}
+
+// ExpandWithOptions accepts an explicit result cap. A zero cap returns no
+// occurrences, and advancing from the seed does not consume positive caps.
+func ExpandWithOptions(rule Rule, window Window, options Options) ([]time.Time, error) {
 	if err := Validate(rule); err != nil {
 		return nil, err
+	}
+	limit := defaultMaxOccurrences
+	if options.MaxOccurrences != nil {
+		limit = *options.MaxOccurrences
 	}
 	if window.Start.IsZero() || window.End.IsZero() || limit < 0 {
 		return nil, errors.New("recurrence: invalid window or limit")
 	}
-	if limit == 0 {
-		limit = 1000
-	}
 	result := make([]time.Time, 0)
-	if !window.End.After(window.Start) {
+	if limit == 0 || !window.End.After(window.Start) {
 		return result, nil
 	}
 	for occurrence := range occurrences(rule) {

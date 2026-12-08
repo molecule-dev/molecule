@@ -11754,6 +11754,11 @@
           "mode": "contract",
           "path": "go/utilities/recurringschedule/recurrence_test.go",
           "case": "TestRecurrenceContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/recurringschedule/recurrence_test.go",
+          "case": "TestRecurrenceMatchesTypeScript"
         }
       ],
       "implementation": [
@@ -15110,7 +15115,7 @@
       "source": "packages/api/utilities/stack-fingerprint",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -15121,6 +15126,11 @@
           "mode": "contract",
           "path": "go/utilities/stackfingerprint/stack_test.go",
           "case": "TestFrameParsingAndNormalization"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/stackfingerprint/stack_test.go",
+          "case": "TestStackContractMatchesTypeScript"
         }
       ],
       "implementation": [
