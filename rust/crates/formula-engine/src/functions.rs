@@ -186,8 +186,10 @@ fn logic(name: &str, args: &[Argument]) -> Result<Value, Error> {
     match name {
         "IF" if (2..=3).contains(&args.len()) => Ok(if one.boolean()? {
             two.clone()
-        } else {
+        } else if args.len() == 3 {
             first(args, 2).clone()
+        } else {
+            Value::Boolean(false)
         }),
         "IFERROR" if args.len() == 2 => Ok(if matches!(one, Value::Error(_)) {
             two.clone()
@@ -197,16 +199,15 @@ fn logic(name: &str, args: &[Argument]) -> Result<Value, Error> {
         "ISERROR" => Ok(Value::Boolean(matches!(one, Value::Error(_)))),
         "ISNUMBER" => Ok(Value::Boolean(matches!(one, Value::Number(_)))),
         "ISBLANK" => Ok(Value::Boolean(matches!(one, Value::Empty))),
-        "NOT" => Ok(Value::Boolean(!one.boolean()?)),
-        "AND" | "OR" => {
-            let values = all(args)
-                .map(Value::boolean)
-                .collect::<Result<Vec<_>, _>>()?;
-            Ok(Value::Boolean(if name == "AND" {
-                values.into_iter().all(|value| value)
-            } else {
-                values.into_iter().any(|value| value)
-            }))
+        "NOT" if args.len() == 1 => Ok(Value::Boolean(!one.boolean()?)),
+        "AND" | "OR" if !args.is_empty() => {
+            let decisive = name == "OR";
+            for value in all(args) {
+                if value.boolean()? == decisive {
+                    return Ok(Value::Boolean(decisive));
+                }
+            }
+            Ok(Value::Boolean(!decisive))
         }
         "IFS" if args.len() >= 2 && args.len() % 2 == 0 => {
             for i in (0..args.len()).step_by(2) {

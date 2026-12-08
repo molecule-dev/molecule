@@ -3189,6 +3189,11 @@
         "case": "formula_evaluates_ranges_wildcards_text_and_deterministic_dates",
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      },
+      {
+        "case": "formula_logical_functions_preserve_defaults_arity_and_error_order",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs"
       }
     ],
     "implementation": [
