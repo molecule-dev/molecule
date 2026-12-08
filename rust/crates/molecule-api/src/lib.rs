@@ -63,6 +63,7 @@ pub mod password;
 pub mod payments;
 pub mod permissions;
 pub mod process_lifecycle;
+pub mod project_archive;
 pub mod push;
 pub mod queue;
 pub mod rate_limit;
