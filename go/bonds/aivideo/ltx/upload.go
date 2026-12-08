@@ -3,7 +3,6 @@ package ltx
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"net"
 	"net/http"
 	"net/url"
@@ -11,14 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/aivideo/internal/frameimage"
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/internal/publicnet"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
-const maxImageBytes = 32 << 20
-
-var dataPrefix = regexp.MustCompile(`(?i)^data:[^;,]+;base64,`)
 var uploadHeader = regexp.MustCompile(`^[A-Za-z0-9-]{1,128}$`)
 
 type uploadTicket struct {
@@ -43,36 +40,6 @@ func inputURI(raw string) (string, bool) {
 	}
 }
 
-func imageBytes(image aivideo.Media) ([]byte, string, error) {
-	data := image.Data
-	if image.Base64 != "" {
-		if len(data) != 0 {
-			return nil, "", badInput()
-		}
-		encoded := dataPrefix.ReplaceAllString(strings.TrimSpace(image.Base64), "")
-		if len(encoded) > base64.StdEncoding.EncodedLen(maxImageBytes) {
-			return nil, "", badInput()
-		}
-		var err error
-		if data, err = base64.StdEncoding.DecodeString(encoded); err != nil {
-			if data, err = base64.RawStdEncoding.DecodeString(encoded); err != nil {
-				return nil, "", badInput()
-			}
-		}
-	}
-	if len(data) == 0 || len(data) > maxImageBytes {
-		return nil, "", badInput()
-	}
-	mimeType := "image/png"
-	switch {
-	case bytes.HasPrefix(data, []byte{0xff, 0xd8, 0xff}):
-		mimeType = "image/jpeg"
-	case len(data) >= 12 && string(data[:4]) == "RIFF" && string(data[8:12]) == "WEBP":
-		mimeType = "image/webp"
-	}
-	return data, mimeType, nil
-}
-
 func imageURI(ctx context.Context, cfg Config, wire vendorwire.Transport, image aivideo.Media) (string, error) {
 	if image.URL != "" {
 		value, valid := inputURI(image.URL)
@@ -81,9 +48,9 @@ func imageURI(ctx context.Context, cfg Config, wire vendorwire.Transport, image 
 		}
 		return value, nil
 	}
-	data, mimeType, err := imageBytes(image)
+	data, mimeType, _, err := frameimage.Decode(image)
 	if err != nil {
-		return "", err
+		return "", badInput()
 	}
 	ticket, err := call[uploadTicket](ctx, wire, cfg.APIKey, http.MethodPost, "/v1/upload", nil)
 	if err != nil {

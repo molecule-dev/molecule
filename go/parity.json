@@ -2429,9 +2429,30 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/kandinsky/kandinsky_test.go",
+          "case": "TestKandinskyMultipartAndUnauthenticatedOutput"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/kandinsky/kandinsky_test.go",
+          "case": "TestKandinskyProtectedDownloadCacheAndCredentialScope"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aivideo/kandinsky/kandinsky_test.go",
+          "case": "TestKandinskyInputGuardsAndStateMapping"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aivideo/kandinsky/kandinsky.go",
+        "go/bonds/aivideo/kandinsky/form.go",
+        "go/bonds/aivideo/kandinsky/cache.go",
+        "go/bonds/aivideo/internal/frameimage/image.go"
+      ]
     },
     "@molecule/api-ai-video-generation-ltx": {
       "group": "bonds",
@@ -2462,7 +2483,8 @@
       "implementation": [
         "go/bonds/aivideo/ltx/ltx.go",
         "go/bonds/aivideo/ltx/request.go",
-        "go/bonds/aivideo/ltx/upload.go"
+        "go/bonds/aivideo/ltx/upload.go",
+        "go/bonds/aivideo/internal/frameimage/image.go"
       ]
     },
     "@molecule/api-ai-video-generation-minimax": {
