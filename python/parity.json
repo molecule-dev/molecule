@@ -8466,11 +8466,16 @@
       "dependencies": [
         "@molecule/api-pdf"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_pdf_providers.py",
           "case": "programmatic PDF layout, headers and lists, escaped template interpolation, page formats and dimensions, metadata, ordered merge and per-page text watermark",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_pdf_providers.py",
+          "case": "Original PDFKit and ReportLab output preserves literal angle brackets and entities from templates, page dimensions within 0.01 PDF points, ordered merge, visible watermark text, page count, and external document metadata.",
           "mode": "contract"
         }
       ],

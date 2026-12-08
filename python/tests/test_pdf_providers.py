@@ -66,6 +66,64 @@ async def test_pdf_dispatch_reportlab_layout_merge_watermark_and_metadata():
         await scope.to_images(stamped)
 
 
+async def test_pdfkit_matches_original_document_contract(run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_BROWSER_JS_DIR")
+    if not fixture:
+        pytest.skip("Pinned PDFKit and PDF-Lib fixtures are required")
+    pytest.importorskip("reportlab")
+    from molecule_api.bonds.pdfkit_pdf import PDFKitConfig, PDFKitPDF
+
+    html = "<h1>Fixture report</h1><p>Welcome [[person.name]]</p>"
+    variables = {"person": {"name": "<Ada &amp; Lee>"}}
+    options = {
+        "format": "A5",
+        "landscape": True,
+        "margin": {"top": "0.5in", "left": "2cm"},
+    }
+    input_metadata = {"/Title": "Source", "/Author": "Fixture", "/Subject": "Reports"}
+    writer = pypdf.PdfWriter()
+    writer.add_blank_page(216, 288)
+    writer.add_metadata(input_metadata)
+    document = BytesIO()
+    writer.write(document)
+    external_bytes = document.getvalue()
+    result = await run_original_provider(
+        "bonds/pdf/pdfkit",
+        """
+        const pdf = provider.createProvider({templateOpenDelimiter:'[[',templateCloseDelimiter:']]'});
+        const original = Buffer.from(data.external,'base64');
+        const report = await pdf.fromTemplate(data.html,data.variables,data.options);
+        const merged = await pdf.merge([report,original]);
+        const stamped = await pdf.addWatermark(merged,'Internal copy',{fontSize:18,rotation:0,opacity:0.2});
+        const {title,author,subject} = await pdf.getMetadata(original);
+        process.stdout.write(JSON.stringify({stamped:stamped.toString('base64'),
+          pages:await pdf.getPageCount(stamped),metadata:{title,author,subject}}));
+        """,
+        {
+            "html": html,
+            "variables": variables,
+            "options": options,
+            "external": base64.b64encode(external_bytes).decode(),
+        },
+        fixtures=(fixture,),
+    )
+    pdf = PDFKitPDF(
+        PDFKitConfig(template_open_delimiter="[[", template_close_delimiter="]]")
+    )
+    report = await pdf.from_template(html, variables, options)
+    merged = await pdf.merge([report, external_bytes])
+    stamped = await pdf.add_watermark(
+        merged, "Internal copy", {"fontSize": 18, "rotation": 0, "opacity": 0.2}
+    )
+    assert await pdf.get_page_count(stamped) == result["pages"] == 2
+    expected = reader(base64.b64decode(result["stamped"]))
+    for page, original in zip(reader(stamped).pages, expected.pages, strict=True):
+        assert tuple(page.mediabox) == pytest.approx(tuple(original.mediabox), abs=0.01)
+        assert page.extract_text().split() == original.extract_text().split()
+    metadata = await pdf.get_metadata(external_bytes)
+    assert {key: metadata[key] for key in result["metadata"]} == result["metadata"]
+
+
 @pytest.fixture
 def hosted_pdf():
     seen = []

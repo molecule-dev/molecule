@@ -406,9 +406,9 @@
     "checks": [{"path": "python/tests/test_pdf_providers.py", "case": "application-local registry and dispatch for HTML, templates, merge, watermark, page count and optional PDF metadata and raster capabilities", "mode": "contract"}]
   },
   "@molecule/api-pdf-pdfkit": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/pdfkit_pdf.py", "python/src/molecule_api/bonds/pdf_document.py"],
-    "checks": [{"path": "python/tests/test_pdf_providers.py", "case": "programmatic PDF layout, headers and lists, escaped template interpolation, page formats and dimensions, metadata, ordered merge and per-page text watermark", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_pdf_providers.py", "case": "programmatic PDF layout, headers and lists, escaped template interpolation, page formats and dimensions, metadata, ordered merge and per-page text watermark", "mode": "contract"}, {"path": "python/tests/test_pdf_providers.py", "case": "Original PDFKit and ReportLab output preserves literal angle brackets and entities from templates, page dimensions within 0.01 PDF points, ordered merge, visible watermark text, page count, and external document metadata.", "mode": "contract"}]
   },
   "@molecule/api-pdf-puppeteer": {
     "status": "partial",
