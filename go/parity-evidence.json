@@ -12000,5 +12000,19 @@
         "receipt": "go/evidence/local-live-onnx-embeddings-cdce568310.json"
       }
     ]
+  },
+  "@molecule/api-video-render": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/videorender/video.go",
+      "go/utilities/videorender/graph.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/videorender/video_test.go",
+        "case": "TestVideoOptionsAndScopedPaths"
+      }
+    ]
   }
 }

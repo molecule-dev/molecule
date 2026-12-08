@@ -15316,9 +15316,18 @@
       "dependencies": [
         "@molecule/api-queue"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/videorender/video_test.go",
+          "case": "TestVideoOptionsAndScopedPaths"
+        }
+      ],
+      "implementation": [
+        "go/utilities/videorender/video.go",
+        "go/utilities/videorender/graph.go"
+      ]
     },
     "@molecule/api-video-rooms": {
       "group": "core",

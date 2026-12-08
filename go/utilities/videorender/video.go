@@ -1,0 +1,336 @@
+// Package videorender composes bounded local timelines into MP4 and WebM.
+package videorender
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+type Format string
+
+const (
+	MP4  Format = "mp4"
+	WebM Format = "webm"
+)
+
+var (
+	ErrTimeline = errors.New("video render: invalid timeline or options")
+	ErrPath     = errors.New("video render: file is outside the approved media or output directory")
+	ErrRender   = errors.New("video render: could not complete the composition")
+)
+
+type Resolution struct {
+	Width  int `json:"width"`
+	Height int `json:"height"`
+}
+
+type Clip struct {
+	ID          string   `json:"id"`
+	Source      string   `json:"source"`
+	Start       float64  `json:"start"`
+	Duration    float64  `json:"duration"`
+	SourceStart float64  `json:"sourceStart,omitempty"`
+	Volume      *float64 `json:"volume,omitempty"`
+	Muted       bool     `json:"muted,omitempty"`
+}
+
+type Effect struct {
+	ID       string             `json:"id"`
+	Kind     string             `json:"kind"`
+	Start    float64            `json:"start"`
+	Duration float64            `json:"duration"`
+	Params   map[string]float64 `json:"params,omitempty"`
+}
+
+type Track struct {
+	ID      string   `json:"id"`
+	Kind    string   `json:"kind"`
+	Clips   []Clip   `json:"clips"`
+	Effects []Effect `json:"effects,omitempty"`
+	Volume  *float64 `json:"volume,omitempty"`
+	Muted   bool     `json:"muted,omitempty"`
+}
+
+type Timeline struct {
+	Duration   float64    `json:"duration"`
+	Resolution Resolution `json:"resolution"`
+	FPS        float64    `json:"fps"`
+	Tracks     []Track    `json:"tracks"`
+	Background string     `json:"background,omitempty"`
+}
+
+type Options struct {
+	Format     Format      `json:"format,omitempty"`
+	Resolution *Resolution `json:"resolution,omitempty"`
+	FPS        float64     `json:"fps,omitempty"`
+	Codec      string      `json:"codec,omitempty"`
+	CRF        *int        `json:"crf,omitempty"`
+	OutputPath string      `json:"-"`
+}
+
+type Config struct {
+	MediaRoot      string
+	OutputRoot     string
+	FFmpeg         string
+	FFprobe        string
+	Timeout        time.Duration
+	MaxInputBytes  int64
+	MaxOutputBytes int64
+}
+
+type Renderer struct{ config Config }
+
+func Open(config Config) (*Renderer, error) {
+	for _, location := range []*string{&config.MediaRoot, &config.OutputRoot} {
+		if *location == "" {
+			return nil, ErrPath
+		}
+		path, err := filepath.Abs(*location)
+		if err != nil {
+			return nil, ErrPath
+		}
+		root, err := os.OpenRoot(path)
+		if err != nil {
+			return nil, ErrPath
+		}
+		root.Close()
+		*location = path
+	}
+	if config.FFmpeg == "" {
+		config.FFmpeg = "ffmpeg"
+	}
+	if config.FFprobe == "" {
+		config.FFprobe = "ffprobe"
+	}
+	if config.Timeout < 0 || config.MaxInputBytes < 0 || config.MaxInputBytes > 4<<30 || config.MaxOutputBytes < 0 || config.MaxOutputBytes > 1<<30 {
+		return nil, ErrTimeline
+	}
+	if config.Timeout == 0 {
+		config.Timeout = 10 * time.Minute
+	}
+	if config.MaxInputBytes == 0 {
+		config.MaxInputBytes = 384 << 20
+	}
+	if config.MaxOutputBytes == 0 {
+		config.MaxOutputBytes = 128 << 20
+	}
+	return &Renderer{config: config}, nil
+}
+
+var safeName = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.+@-]{0,191}$`)
+var backgroundColor = regexp.MustCompile(`^#[a-fA-F0-9]{6}$`)
+var containers = map[string]string{".mp4": "mov", ".mov": "mov", ".m4v": "mov", ".m4a": "mov", ".webm": "matroska", ".mkv": "matroska", ".wav": "wav", ".mp3": "mp3", ".flac": "flac", ".ogg": "ogg", ".opus": "ogg"}
+
+type source struct {
+	name, container string
+	video, audio    bool
+}
+
+func (r *Renderer) snapshot(ctx context.Context, root *os.Root, temp, relative string, index int, budget *int64) (source, error) {
+	if filepath.IsAbs(relative) {
+		var err error
+		relative, err = filepath.Rel(r.config.MediaRoot, relative)
+		if err != nil {
+			return source{}, ErrPath
+		}
+	}
+	if len(relative) > 2048 || !filepath.IsLocal(relative) {
+		return source{}, ErrPath
+	}
+	for _, segment := range strings.Split(filepath.ToSlash(relative), "/") {
+		if !safeName.MatchString(segment) {
+			return source{}, ErrPath
+		}
+	}
+	ext := strings.ToLower(filepath.Ext(relative))
+	container := containers[ext]
+	if container == "" {
+		return source{}, ErrPath
+	}
+	input, err := root.Open(relative)
+	if err != nil {
+		return source{}, ErrPath
+	}
+	defer input.Close()
+	if info, err := input.Stat(); err != nil || !info.Mode().IsRegular() || info.Size() <= 0 || info.Size() > *budget {
+		return source{}, ErrPath
+	}
+	name := filepath.Join(temp, fmt.Sprintf("input-%03d%s", index, ext))
+	copy, err := os.OpenFile(name, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0600)
+	if err != nil {
+		return source{}, ErrRender
+	}
+	n, err := io.Copy(copy, io.LimitReader(contextReader{ctx, input}, *budget+1))
+	closeErr := copy.Close()
+	if err != nil || closeErr != nil || n == 0 || n > *budget {
+		if ctx.Err() != nil {
+			return source{}, ctx.Err()
+		}
+		return source{}, ErrPath
+	}
+	*budget -= n
+	return r.probe(ctx, name, container)
+}
+
+type contextReader struct {
+	ctx context.Context
+	io.Reader
+}
+
+func (r contextReader) Read(data []byte) (int, error) {
+	if err := r.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return r.Reader.Read(data)
+}
+
+func (r *Renderer) probe(ctx context.Context, name, container string) (source, error) {
+	args := []string{"-v", "error", "-protocol_whitelist", "file", "-f", container}
+	if container == "mov" {
+		args = append(args, "-enable_drefs", "0")
+	}
+	args = append(args, "-show_entries", "stream=codec_type", "-of", "json", name)
+	command := mediaCommand(ctx, r.config.FFprobe, args...)
+	stdout, err := command.StdoutPipe()
+	if err != nil || command.Start() != nil {
+		return source{}, ErrRender
+	}
+	data, err := io.ReadAll(io.LimitReader(stdout, 128<<10))
+	stdout.Close()
+	if waitErr := command.Wait(); err != nil || waitErr != nil {
+		if ctx.Err() != nil {
+			return source{}, ctx.Err()
+		}
+		return source{}, ErrRender
+	}
+	var report struct {
+		Streams []struct {
+			Type string `json:"codec_type"`
+		} `json:"streams"`
+	}
+	if json.Unmarshal(data, &report) != nil {
+		return source{}, ErrRender
+	}
+	result := source{name: name, container: container}
+	for _, stream := range report.Streams {
+		result.audio = result.audio || stream.Type == "audio"
+		result.video = result.video || stream.Type == "video"
+	}
+	return result, nil
+}
+
+func mediaCommand(ctx context.Context, executable string, args ...string) *exec.Cmd {
+	command := exec.CommandContext(ctx, executable, args...)
+	command.Env = []string{"LANG=C", "LC_ALL=C", "PATH=" + os.Getenv("PATH")}
+	command.Stderr = io.Discard
+	return command
+}
+
+func normalize(timeline Timeline, options Options) (Timeline, Options, error) {
+	if options.Format == "" {
+		options.Format = MP4
+	}
+	if options.Codec == "" {
+		options.Codec = "libx264"
+		if options.Format == WebM {
+			options.Codec = "libvpx-vp9"
+		}
+	}
+	limit := 51
+	if options.Codec == "libvpx" || options.Codec == "libvpx-vp9" || options.Codec == "libaom-av1" {
+		limit = 63
+	}
+	if !(options.Format == MP4 && (options.Codec == "libx264" || options.Codec == "libx265" || options.Codec == "libaom-av1") ||
+		options.Format == WebM && (options.Codec == "libvpx" || options.Codec == "libvpx-vp9" || options.Codec == "libaom-av1")) ||
+		options.CRF != nil && (*options.CRF < 0 || *options.CRF > limit) {
+		return Timeline{}, Options{}, ErrTimeline
+	}
+	if options.Resolution != nil {
+		timeline.Resolution = *options.Resolution
+	}
+	if options.FPS != 0 {
+		timeline.FPS = options.FPS
+	}
+	if timeline.FPS == 0 {
+		timeline.FPS = 30
+	}
+	if timeline.Background == "" {
+		timeline.Background = "#000000"
+	}
+	if !within(timeline.Duration, 0.01, 86400) || !within(timeline.FPS, 1, 240) || !validSize(timeline.Resolution) ||
+		len(timeline.Tracks) > 32 || !backgroundColor.MatchString(timeline.Background) {
+		return Timeline{}, Options{}, ErrTimeline
+	}
+	return timeline, options, nil
+}
+
+func within(value, low, high float64) bool { return value >= low && value <= high }
+func number(value float64) string          { return strconv.FormatFloat(value, 'f', -1, 64) }
+
+func validSize(size Resolution) bool {
+	return size.Width >= 2 && size.Height >= 2 && size.Width <= 8192 && size.Height <= 8192 && size.Width%2 == 0 && size.Height%2 == 0
+}
+
+func (r *Renderer) Render(ctx context.Context, timeline Timeline, options Options) (string, error) {
+	timeline, options, err := normalize(timeline, options)
+	if err != nil {
+		return "", err
+	}
+	name := options.OutputPath
+	if filepath.IsAbs(name) {
+		name, err = filepath.Rel(r.config.OutputRoot, name)
+		if err != nil {
+			return "", ErrPath
+		}
+	}
+	if !safeName.MatchString(name) || strings.ToLower(filepath.Ext(name)) != "."+string(options.Format) {
+		return "", ErrPath
+	}
+	ctx, cancel := context.WithTimeout(ctx, r.config.Timeout)
+	defer cancel()
+	root, err := os.OpenRoot(r.config.MediaRoot)
+	if err != nil {
+		return "", ErrPath
+	}
+	defer root.Close()
+	temp, err := os.MkdirTemp(r.config.OutputRoot, "go-video-")
+	if err != nil {
+		return "", ErrRender
+	}
+	defer os.RemoveAll(temp)
+	args, err := r.arguments(ctx, root, temp, timeline, options)
+	if err != nil {
+		return "", err
+	}
+	staged := filepath.Join(temp, "render."+string(options.Format))
+	args = append(args, "-fs", strconv.FormatInt(r.config.MaxOutputBytes, 10), "-f", string(options.Format), staged)
+	command := mediaCommand(ctx, r.config.FFmpeg, args...)
+	if err := command.Run(); err != nil {
+		if ctx.Err() != nil {
+			return "", ctx.Err()
+		}
+		return "", ErrRender
+	}
+	info, err := os.Stat(staged)
+	if err != nil || info.Size() <= 0 || info.Size() >= r.config.MaxOutputBytes {
+		return "", ErrRender
+	}
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	final := filepath.Join(r.config.OutputRoot, name)
+	if err := os.Link(staged, final); err != nil {
+		return "", ErrPath
+	}
+	return final, nil
+}
