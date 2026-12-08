@@ -28,6 +28,11 @@ pub async fn expect_error<T, E>(call: impl Future<Output = Result<T, E>>) -> E {
     }
 }
 
+/// Yield to the test runtime until the requested delay has elapsed.
+pub async fn wait(duration: Duration) {
+    tokio::time::sleep(duration).await;
+}
+
 #[derive(Clone, Copy, Debug)]
 pub struct WaitOptions {
     pub timeout: Duration,
@@ -117,6 +122,10 @@ impl<A: Clone, R: Clone, F: Fn(A) -> R> Spy<A, R, F> {
             .iter()
             .map(|call| lock(call).clone())
             .collect()
+    }
+
+    pub fn call_count(&self) -> usize {
+        lock(&self.calls).len()
     }
 
     pub fn reset(&self) {

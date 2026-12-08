@@ -11068,6 +11068,11 @@
         "case": "test_bonds_isolate_email_logs_queues_and_cache_between_registries",
         "mode": "contract",
         "path": "rust/crates/testing/tests/testing_contract.rs"
+      },
+      {
+        "case": "resetting_one_registry_retires_queue_handles_and_clears_only_that_fixture",
+        "mode": "contract",
+        "path": "rust/crates/testing/tests/testing_contract.rs"
       }
     ],
     "implementation": [

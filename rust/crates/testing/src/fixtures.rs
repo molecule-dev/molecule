@@ -78,6 +78,11 @@ pub fn random_email() -> String {
     format!("rust-{}@test.molecule.dev", random_string(8))
 }
 
+/// Generate a random version-4 identifier for a test fixture.
+pub fn random_uuid() -> Uuid {
+    Uuid::new_v4()
+}
+
 pub fn random_string(length: usize) -> String {
     const ALPHABET: &[u8] = b"abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
     let mut output = String::with_capacity(length);

@@ -10,11 +10,11 @@ use molecule_api::{
     database::{Cell, Database, ErrorKind, Parameter, QueryResult},
     email::{EMAILS, EmailError, Message as Email},
     logger::{Entry, LOGGER, Level},
-    queue::{Message, QUEUE, QueueName, ReceiveOptions},
+    queue::{Message, QUEUE, QueueError, QueueName, ReceiveOptions},
 };
 use molecule_api_testing::{
     DatabaseEvent, Device, MockDatabase, Session, Spy, TestBonds, User, WaitOptions, create_many,
-    deferred, expect_error, random_string, wait_for,
+    deferred, expect_error, random_string, random_uuid, wait, wait_for,
 };
 use serde_json::{Map, json};
 use tokio::time::{Instant, sleep};
@@ -35,6 +35,7 @@ fn fixtures_are_independent_and_support_typed_overrides_and_indexed_batches() {
         ..Session::default()
     };
     assert_ne!(User::default().id, user.id);
+    assert_eq!(random_uuid().get_version_num(), 4);
     assert!(user.username.starts_with("rust-user-"));
     assert!(
         user.email
@@ -56,6 +57,10 @@ fn fixtures_are_independent_and_support_typed_overrides_and_indexed_batches() {
 
 #[tokio::test(start_paused = true)]
 async fn awaitable_helpers_poll_the_deadline_and_keep_calls_that_panic() {
+    let before = Instant::now();
+    wait(Duration::from_millis(5)).await;
+    assert_eq!(Instant::now() - before, Duration::from_millis(5));
+
     let deadline = Instant::now() + Duration::from_millis(50);
     wait_for(
         || async { Instant::now() >= deadline },
@@ -97,6 +102,7 @@ async fn awaitable_helpers_poll_the_deadline_and_keep_calls_that_panic() {
     assert_eq!(spy.call(8), 9);
     let failed = catch_unwind(AssertUnwindSafe(|| spy.call(-1)));
     assert!(failed.is_err());
+    assert_eq!(spy.call_count(), 2);
     let calls = spy.calls();
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[0].arguments, 8);
@@ -105,6 +111,49 @@ async fn awaitable_helpers_poll_the_deadline_and_keep_calls_that_panic() {
     assert_eq!(calls[1].returned, None);
     spy.reset();
     assert!(spy.calls().is_empty());
+    assert_eq!(spy.call_count(), 0);
+}
+
+#[tokio::test]
+async fn resetting_one_registry_retires_queue_handles_and_clears_only_that_fixture() {
+    let first = TestBonds::default();
+    let second = TestBonds::default();
+    let name = QueueName::new("codex-test-rust-mock-reset").unwrap();
+    let first_queue = first.registry.require(QUEUE).unwrap();
+    let old = first_queue.queue(name.clone()).await.unwrap();
+    old.send(Message::new(json!("rust-first"))).await.unwrap();
+    let other = second
+        .registry
+        .require(QUEUE)
+        .unwrap()
+        .queue(name.clone())
+        .await
+        .unwrap();
+    other.send(Message::new(json!("rust-other"))).await.unwrap();
+    let first_cache = first.registry.require(CACHE).unwrap();
+    let other_cache = second.registry.require(CACHE).unwrap();
+    first_cache
+        .set("rust-reset", json!(1), Options::default())
+        .await
+        .unwrap();
+    other_cache
+        .set("rust-reset", json!(2), Options::default())
+        .await
+        .unwrap();
+    first.database.query("SELECT 1", &[]).await.unwrap();
+
+    first.reset();
+
+    assert!(first.database.queries().is_empty());
+    assert_eq!(old.size().await, Err(QueueError::Closed));
+    assert!(first_queue.list_queues().await.unwrap().is_empty());
+    assert_eq!(
+        first_queue.queue(name).await.unwrap().size().await.unwrap(),
+        0
+    );
+    assert_eq!(other.size().await.unwrap(), 1);
+    assert_eq!(first_cache.get("rust-reset").await.unwrap(), None);
+    assert_eq!(other_cache.get("rust-reset").await.unwrap(), Some(json!(2)));
 }
 
 #[tokio::test]

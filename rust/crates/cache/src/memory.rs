@@ -37,6 +37,14 @@ impl Memory {
         Self::with_cleanup(capacity, default_ttl, Duration::from_secs(60))
     }
 
+    /// Discard the entries held by this in-process instance.
+    pub fn reset(&self) {
+        self.values
+            .lock()
+            .expect("memory cache lock poisoned")
+            .clear();
+    }
+
     /// Configure the interval for removing expired entries. A zero interval uses lazy removal.
     pub fn with_cleanup(
         capacity: NonZeroUsize,
@@ -197,10 +205,7 @@ impl Cache for Memory {
 
     fn clear(&self) -> CacheFuture<'_, ()> {
         Box::pin(async {
-            self.values
-                .lock()
-                .expect("memory cache lock poisoned")
-                .clear();
+            self.reset();
             Ok(())
         })
     }

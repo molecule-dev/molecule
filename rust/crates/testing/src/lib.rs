@@ -7,9 +7,9 @@ pub mod mock_server;
 mod recording;
 
 pub use database::{DatabaseEvent, MockDatabase, RecordedQuery};
-pub use fixtures::{Device, Session, User, create_many, random_email, random_string};
+pub use fixtures::{Device, Session, User, create_many, random_email, random_string, random_uuid};
 pub use helpers::{
-    Pending, Spy, SpyCall, WaitOptions, WaitTimeout, deferred, expect_error, wait_for,
+    Pending, Spy, SpyCall, WaitOptions, WaitTimeout, deferred, expect_error, wait, wait_for,
 };
 pub use recording::{MockEmail, MockLogger, RecordedLog};
 
@@ -32,6 +32,17 @@ pub struct TestBonds {
     pub email: Arc<MockEmail>,
     pub logger: Arc<MockLogger>,
     pub queue: Arc<MockQueue>,
+}
+
+impl TestBonds {
+    /// Clear fixture state while keeping this instance's provider registrations.
+    pub fn reset(&self) {
+        self.cache.reset();
+        self.database.reset();
+        self.email.reset();
+        self.logger.reset();
+        self.queue.reset();
+    }
 }
 
 impl Default for TestBonds {

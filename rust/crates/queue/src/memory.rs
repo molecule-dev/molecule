@@ -22,6 +22,17 @@ struct Provider {
     closed: bool,
 }
 
+impl Memory {
+    /// Close existing handles and start with an empty, available in-process provider.
+    pub fn reset(&self) {
+        let previous =
+            std::mem::take(&mut *self.provider.lock().expect("queue provider lock poisoned"));
+        for queue in previous.queues.into_values() {
+            queue.close();
+        }
+    }
+}
+
 impl QueueProvider for Memory {
     fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
         Box::pin(async move {
