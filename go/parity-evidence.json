@@ -2233,6 +2233,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/f9503b252c71ba2facae87cd72f759bd22b42039/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-f9503b252c.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
       }
     ]
   },
@@ -2356,6 +2362,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/f9503b252c71ba2facae87cd72f759bd22b42039/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-f9503b252c.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
       }
     ]
   },
@@ -4175,6 +4187,18 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/f9503b252c71ba2facae87cd72f759bd22b42039/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-f9503b252c.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
       }
     ]
   },
@@ -5454,6 +5478,18 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/f9503b252c71ba2facae87cd72f759bd22b42039/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-f9503b252c.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
       }
     ]
   },
@@ -6996,6 +7032,18 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/f9503b252c71ba2facae87cd72f759bd22b42039/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-f9503b252c.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on SQLite",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
+      },
+      {
+        "mode": "browser-e2e",
+        "url": "https://github.com/molecule-dev/mlcl/blob/20585a1d1b15555757d874f42fc109eb271db2ce/scripts/verify-go-backend.mjs",
+        "case": "Generated React Chromium journey on PostgreSQL",
+        "receipt": "go/evidence/browser-e2e-20585a1d1b.json"
       }
     ]
   },
@@ -10060,14 +10108,16 @@
     ],
     "checks": [
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/utilities/realtimerooms/rooms_test.go",
-        "case": "TestRealtimeRoomsLiveSQLite"
+        "case": "TestRealtimeRoomsLiveSQLite",
+        "receipt": "go/evidence/local-live-realtime-rooms-c1ef673ed0.json"
       },
       {
-        "mode": "contract",
+        "mode": "local-live",
         "path": "go/utilities/realtimerooms/rooms_test.go",
-        "case": "TestRealtimeRoomsLivePostgreSQL"
+        "case": "TestRealtimeRoomsLivePostgreSQL",
+        "receipt": "go/evidence/local-live-realtime-rooms-c1ef673ed0.json"
       },
       {
         "mode": "contract",
