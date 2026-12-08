@@ -6345,6 +6345,27 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-review": {
+    "checks": [
+      {
+        "case": "sqlite_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+        "mode": "contract",
+        "path": "rust/crates/review/tests/review_contract.rs"
+      },
+      {
+        "case": "postgres_review_routes_preserve_rating_pagination_ownership_and_atomic_votes",
+        "mode": "local-live",
+        "path": "rust/crates/review/tests/review_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/review/src/lib.rs",
+      "rust/crates/review/src/model.rs",
+      "rust/crates/review/src/store.rs",
+      "rust/crates/review/schema/reviews.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-room-type": {
     "status": "partial",
     "implementation": [
