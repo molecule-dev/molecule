@@ -17,7 +17,7 @@ pub(crate) struct Marker {
 }
 
 impl Marker {
-    fn new(prefix: &'static str, suffix: &'static str, pattern: &str) -> Self {
+    pub(crate) fn new(prefix: &'static str, suffix: &'static str, pattern: &str) -> Self {
         Self {
             prefix,
             suffix,

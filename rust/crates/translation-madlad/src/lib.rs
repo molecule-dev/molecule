@@ -1,5 +1,6 @@
 //! Translation through a configured MADLAD-400 sidecar.
 
+pub mod bergamot;
 mod protect;
 
 use std::{

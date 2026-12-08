@@ -1967,7 +1967,23 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/translation-madlad/tests/bergamot_contract.rs",
+          "case": "bergamot_routes_via_english_and_recovers_protected_literals_from_markup"
+        },
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/translation-madlad/tests/bergamot_contract.rs",
+          "case": "bergamot_preserves_caller_markup_and_refuses_missing_models"
+        }
+      ],
+      "implementation": [
+        "rust/crates/translation-madlad/src/bergamot.rs",
+        "rust/crates/translation-madlad/src/protect.rs"
+      ]
     },
     "@molecule/api-ai-translation-deepl": {
       "group": "bonds",
