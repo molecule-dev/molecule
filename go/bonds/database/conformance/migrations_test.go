@@ -80,13 +80,16 @@ func TestSQLitePostgreSQLDDLTranslationLive(t *testing.T) {
 	if err := pool.RunMigrations(ctx, files, "migrations", database.MigrationOptions{}); err != nil {
 		t.Fatal("PostgreSQL DDL failed on the live SQLite database")
 	}
-	rows, err := pool.Query(ctx, `SELECT "id", "created", "updated", "payload", "note", "existing", "enabled" FROM "go-cross-runtime"`)
-	if err != nil || len(rows.Values) != 1 || len(rows.Values[0]) != 7 {
+	rows, err := pool.Query(ctx, `SELECT "id", "created", "updated", "payload", "note", "existing", "enabled",
+		CAST("payload" AS TEXT) FROM "go-cross-runtime"`)
+	if err != nil || len(rows.Values) != 1 || len(rows.Values[0]) != 8 {
 		t.Fatal("could not read the translated defaults")
 	}
 	row := rows.Values[0]
 	identity, _ := row[0].(string)
-	if len(identity) != 32 || row[3] != `{"go":1}` || row[4] != "now() ::jsonb USING btree" || row[5] != "go-existing" || row[6] != true {
+	payload, _ := row[3].(map[string]any)
+	if len(identity) != 32 || len(payload) != 1 || payload["go"] != float64(1) || row[4] != "now() ::jsonb USING btree" ||
+		row[5] != "go-existing" || row[6] != true || row[7] != `{"go":1}` {
 		t.Fatal("translated defaults changed the fixture data")
 	}
 	for _, value := range row[1:3] {

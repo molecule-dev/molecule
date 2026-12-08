@@ -255,14 +255,14 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 		return result, transactionError(err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
-	columns, err := rows.Columns()
+	columns, err := rows.ColumnTypes()
 	if err != nil {
 		return result, err
 	}
 	result.Fields = make([]database.Field, len(columns))
 	result.Values = make([][]any, 0)
-	for i, name := range columns {
-		result.Fields[i].Name = name
+	for i, column := range columns {
+		result.Fields[i].Name = column.Name()
 	}
 	for rows.Next() {
 		values := make([]any, len(columns))
@@ -272,6 +272,9 @@ func (e executor) Query(ctx context.Context, statement string, args ...any) (res
 		}
 		if err = rows.Scan(targets...); err != nil {
 			return database.Rows{}, err
+		}
+		for i, column := range columns {
+			values[i] = NormalizeValue(column.DatabaseTypeName(), values[i])
 		}
 		result.Values = append(result.Values, values)
 	}

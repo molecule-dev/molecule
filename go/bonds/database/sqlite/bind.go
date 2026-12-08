@@ -16,7 +16,21 @@ var numbered = regexp.MustCompile(`\$[0-9]+`)
 var ErrBind = errors.New("sqlite: invalid parameter binding")
 
 func bind(statement string, args []any) (string, []any, error) {
-	return BindParameters(statement, args, false)
+	statement, bound, err := BindParameters(statement, args, false)
+	if err != nil {
+		return "", nil, err
+	}
+	if len(bound) == 0 {
+		return statement, bound, nil
+	}
+	values := make([]any, len(bound))
+	for i, value := range bound {
+		values[i], err = CoerceParam(value)
+		if err != nil {
+			return "", nil, errors.Join(ErrBind, err)
+		}
+	}
+	return statement, values, nil
 }
 
 // BindParameters converts database pool placeholders to SQLite ordinal bindings.
