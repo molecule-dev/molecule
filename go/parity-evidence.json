@@ -11921,5 +11921,25 @@
         "receipt": "go/evidence/local-live-powerpoint-libreoffice-329a4019ac.json"
       }
     ]
+  },
+  "@molecule/api-model-hosting-cloud-run": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/modelhosting/cloudrun/cloudrun.go",
+      "go/bonds/modelhosting/cloudrun/service.go",
+      "go/bonds/modelhosting/cloudrun/token.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/modelhosting/cloudrun/cloudrun_test.go",
+        "case": "TestCloudRunAdminAndOAuthProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/modelhosting/cloudrun/cloudrun_test.go",
+        "case": "TestCloudRunRejectsInlineSecretsAndUnavailableGPUs"
+      }
+    ]
   }
 }

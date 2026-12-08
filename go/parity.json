@@ -8717,9 +8717,24 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/cloudrun/cloudrun_test.go",
+          "case": "TestCloudRunAdminAndOAuthProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/modelhosting/cloudrun/cloudrun_test.go",
+          "case": "TestCloudRunRejectsInlineSecretsAndUnavailableGPUs"
+        }
+      ],
+      "implementation": [
+        "go/bonds/modelhosting/cloudrun/cloudrun.go",
+        "go/bonds/modelhosting/cloudrun/service.go",
+        "go/bonds/modelhosting/cloudrun/token.go"
+      ]
     },
     "@molecule/api-model-hosting-docker": {
       "group": "bonds",
