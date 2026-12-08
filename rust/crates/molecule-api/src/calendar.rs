@@ -1,5 +1,9 @@
 //! Delegated calendar operations with per-user OAuth credentials.
 
+mod client;
+
+pub use client::{CalendarClient, CalendarClientError};
+
 use std::{fmt, sync::Arc};
 
 use async_trait::async_trait;
@@ -176,6 +180,7 @@ pub struct CalendarCredentials {
 #[derive(Debug)]
 pub struct CalendarResult<T> {
     pub data: T,
+    /// Persist these for the calling user when the provider rotates credentials.
     pub credentials: Option<CalendarCredentials>,
 }
 

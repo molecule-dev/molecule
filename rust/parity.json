@@ -3260,7 +3260,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "free_slots_clip_and_coalesce_busy_times_without_leaking_partial_slots",
@@ -3279,7 +3279,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/calendar.rs"
+        "rust/crates/molecule-api/src/calendar.rs",
+        "rust/crates/molecule-api/src/calendar/client.rs"
       ]
     },
     "@molecule/api-calendar-google": {

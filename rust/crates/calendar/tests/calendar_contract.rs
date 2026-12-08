@@ -8,11 +8,11 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use molecule_api::{
-    bond::Registry,
+    bond::{Configure, Registry},
     calendar::{
-        Attendee, BusyBlock, CALENDAR, CalendarCredentials, CalendarError, CalendarEvent,
-        CalendarProvider, EventUpdate, FindFreeSlotsOptions, ListEventsOptions, OrderBy,
-        compute_free_slots, provider,
+        Attendee, BusyBlock, CALENDAR, CalendarClient, CalendarClientError, CalendarCredentials,
+        CalendarError, CalendarEvent, CalendarProvider, EventUpdate, FindFreeSlotsOptions,
+        ListEventsOptions, OrderBy, compute_free_slots, provider,
     },
     http::HttpError,
     secrets::SecretValue,
@@ -244,16 +244,33 @@ async fn google_calendar_contract_isolates_users_and_retries_unauthorized_once()
     let fixture = Fixture::start(Router::new().fallback(google_fixture)).await;
     let google = Arc::new(GoogleCalendar::new(fixture.options("/calendar/v3")).unwrap());
     let registry = Registry::default();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    let other_application = Registry::default();
+    let calendar = CalendarClient::new(&registry);
+    let other_calendar = CalendarClient::new(&other_application);
+    let expired = creds("rust-expired", None);
     assert!(provider(&registry).is_err());
-    registry.bond(CALENDAR, google.clone());
+    assert!(!calendar.has_provider());
+    assert!(calendar.optional_provider().is_none());
+    let missing = calendar.list_calendars(&expired).await.unwrap_err();
+    assert!(matches!(missing, CalendarClientError::NotConfigured { .. }));
+    assert_eq!(
+        missing.to_string(),
+        "Calendar provider not configured. Call setProvider() first."
+    );
+    calendar.set_provider(google.clone()).unwrap();
+    assert!(calendar.set_provider(google.clone()).is_err());
     registry.bond_named(CALENDAR, "google", google);
-    let google = provider(&registry).unwrap();
+    assert!(calendar.has_provider());
+    assert!(!other_calendar.has_provider());
     assert!(Arc::ptr_eq(
-        &google,
+        &calendar.optional_provider().unwrap(),
         &registry.require_named(CALENDAR, "google").unwrap()
     ));
-    let expired = creds("rust-expired", None);
-    let calendars = google.list_calendars(&expired).await.unwrap();
+    let calendars = calendar.list_calendars(&expired).await.unwrap();
     assert_eq!(calendars.data[0].primary, Some(true));
     let active = calendars.credentials.unwrap();
     assert_eq!(active.access_token.expose(), "rust-google-access");
@@ -264,13 +281,13 @@ async fn google_calendar_contract_isolates_users_and_retries_unauthorized_once()
             .is_some_and(|value| value > chrono::Utc::now().timestamp_millis())
     );
     assert!(!format!("{active:?}").contains(active.access_token.expose()));
-    let separate = google
+    let separate = calendar
         .list_calendars(&creds("rust-separate-user", None))
         .await
         .unwrap();
     assert!(separate.credentials.is_none());
 
-    let result = google
+    let result = calendar
         .list_events(&active, CALENDAR_ID, &list_options())
         .await
         .unwrap();
@@ -283,7 +300,7 @@ async fn google_calendar_contract_isolates_users_and_retries_unauthorized_once()
     assert_eq!(result.data[0].all_day, Some(true));
     assert_eq!(result.data[0].attendees.as_ref().unwrap().len(), 1);
     assert_eq!(
-        google
+        calendar
             .create_event(&active, CALENDAR_ID, event())
             .await
             .unwrap()
@@ -296,15 +313,15 @@ async fn google_calendar_contract_isolates_users_and_retries_unauthorized_once()
         attendees: Some(Vec::new()),
         ..EventUpdate::default()
     };
-    google
+    calendar
         .update_event(&active, CALENDAR_ID, EVENT_ID, update)
         .await
         .unwrap();
-    google
+    calendar
         .delete_event(&active, CALENDAR_ID, EVENT_ID)
         .await
         .unwrap();
-    let busy = google
+    let busy = calendar
         .find_free_slots(&active, &[CALENDAR_ID.to_owned()], &availability_options())
         .await
         .unwrap();

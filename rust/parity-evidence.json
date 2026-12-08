@@ -2321,9 +2321,10 @@
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/calendar.rs"
+      "rust/crates/molecule-api/src/calendar.rs",
+      "rust/crates/molecule-api/src/calendar/client.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-calendar-google": {
     "checks": [
