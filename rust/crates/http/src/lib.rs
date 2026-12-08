@@ -2,6 +2,7 @@
 
 pub mod ai_transport;
 pub mod hosted_services;
+pub mod interceptors;
 pub mod outbound;
 pub mod sse;
 

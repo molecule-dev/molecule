@@ -5500,7 +5500,22 @@
       "dependencies": [
         "@molecule/api-http"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "intercepted_http_applies_defaults_ordered_hooks_and_explicit_removal",
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/interceptors_contract.rs"
+        },
+        {
+          "case": "intercepted_http_isolates_origins_and_classifies_timeouts_and_refusals",
+          "mode": "stub-server",
+          "path": "rust/crates/http/tests/interceptors_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/http/src/interceptors.rs"
+      ]
     },
     "@molecule/api-http-fetch": {
       "group": "bonds",
@@ -9397,7 +9412,22 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_push_sends_public_wire_shape_and_preserves_ordered_refusals",
+          "mode": "stub-server",
+          "path": "rust/crates/push-hosted/tests/hosted_push_contract.rs"
+        },
+        {
+          "case": "hosted_push_retries_then_caches_one_public_key_and_rejects_invalid_input_locally",
+          "mode": "stub-server",
+          "path": "rust/crates/push-hosted/tests/hosted_push_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/push-hosted/src/lib.rs"
+      ]
     },
     "@molecule/api-push-notifications-web-push": {
       "group": "bonds",
