@@ -5733,10 +5733,11 @@
     "checks": [{"path": "python/tests/test_uptime.py", "case": "application-scoped provider registration, localized missing-provider error, exact original TypeScript limits, normalization, verdicts and public address comparisons, and resolution fail-closed on mixed or missing answers", "mode": "contract"}]
   },
   "@molecule/api-uptime-fetch": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/fetch_uptime.py", "python/src/molecule_api/bonds/public_network.py"],
     "checks": [
-      {"path": "python/tests/test_uptime.py", "case": "loopback-only fixture with trusted TLS certificate details, HEAD and redirects, body size and whole-probe timeout, strict destination defaults, and response header allowlist", "mode": "stub-server"},
+      {"path": "python/tests/test_uptime.py", "case": "Exact original TypeScript request headers and HTTP verdicts on a live loopback receiver, redirect states, HEAD-to-GET conversion, short-body failures, and a strict body size cap", "mode": "stub-server"},
+      {"path": "python/tests/test_uptime.py", "case": "Verified TCP dialing, a trusted local TLS certificate and expiry details, whole-probe deadlines, a restricted response header set, and refusal of private destinations with the default guard or a custom resolver", "mode": "local-live"},
       {"path": "python/tests/test_webhook.py", "case": "shared transport verifies every DNS result before dialing and preserves the hostname as the origin", "mode": "contract"}
     ]
   },

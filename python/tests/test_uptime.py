@@ -317,6 +317,96 @@ async def test_fetch_probe_registry_redirects_body_cap_tls_and_timeout(loopback_
         await asyncio.gather(default.close(), local.close())
 
 
+async def test_fetch_probes_match_original_typescript_on_local_http():
+    node = shutil.which("node")
+    api = Path(__file__).resolve().parents[2] / "packages/api"
+    source = api / "bonds/uptime/fetch/src/provider.ts"
+    core = api / "core/uptime/src"
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original uptime-fetch provider are required")
+    requests = []
+
+    async def route(method, path, headers, _body):
+        requests.append((method, path, headers.get("host"), headers.get("user-agent")))
+        if path == "/redirect":
+            return 303, {"Location": "/status"}, b""
+        if path == "/loop":
+            return 302, {"Location": "/loop"}, b""
+        if path == "/scheme":
+            return 302, {"Location": "file:///example.txt"}, b""
+        if path == "/broken":
+            return 200, {"Content-Length": "32"}, b"short"
+        if path == "/missing":
+            return 404, {}, b"missing"
+        if path == "/large":
+            return 200, {}, b"x" * 1_000_000 + b"after limit"
+        return 200, {"Content-Type": "text/plain", "X-Fixture": "ignored"}, b"healthy"
+
+    script = """
+      import { registerHooks } from 'node:module';
+      import { readFileSync } from 'node:fs';
+      const bridge = `export * from ${JSON.stringify(process.argv[2])}; export * from ${JSON.stringify(process.argv[3])};`;
+      registerHooks({resolve(name, context, next) {
+        if (name === '@molecule/api-uptime') {
+          return {url: 'data:text/javascript,' + encodeURIComponent(bridge), shortCircuit: true};
+        }
+        return next(name, context);
+      }});
+      const {createProvider} = await import(process.argv[1]);
+      const {examples, agent} = JSON.parse(readFileSync(0, 'utf8'));
+      const provider = createProvider({allowPrivateTargets: true, userAgent: agent});
+      const results = [];
+      for (const example of examples) results.push(await provider.probe(example));
+      process.stdout.write(JSON.stringify(results));
+    """
+    agent = "Molecule parity fixture"
+    native = FetchUptime(allow_private_targets=True, user_agent=agent)
+    try:
+        async with _server(route) as endpoint:
+            examples = [
+                {"url": endpoint + "/status", "expectText": "healthy"},
+                {"url": endpoint + "/redirect", "method": "HEAD"},
+                {"url": endpoint + "/status", "method": "HEAD"},
+                {"url": endpoint + "/missing", "expectStatus": 404},
+                {"url": endpoint + "/loop"},
+                {"url": endpoint + "/scheme"},
+                {"url": endpoint + "/broken"},
+                {"url": endpoint + "/large", "expectText": "after limit"},
+            ]
+            child = await asyncio.create_subprocess_exec(
+                node, "--input-type=module", "-e", script, source.as_uri(),
+                (core / "validate.ts").as_uri(), (core / "public-ip.ts").as_uri(),
+                stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.PIPE, env={},
+            )
+            process_input = json.dumps({"examples": examples, "agent": agent}).encode()
+            data, _ = await asyncio.wait_for(child.communicate(process_input), 15)
+            assert child.returncode == 0
+            original_requests = requests.copy()
+            requests.clear()
+            expected = json.loads(data)
+            observed = [await native.probe(example) for example in examples]
+            assert requests == original_requests
+            for actual, reference in zip(observed, expected, strict=True):
+                assert datetime.fromisoformat(actual.pop("checkedAt")).tzinfo
+                reference.pop("checkedAt")
+                assert (actual.pop("latencyMs", None) is None) == (reference.pop("latencyMs", None) is None)
+                assert actual == reference
+    finally:
+        await native.close()
+
+
+async def test_verified_resolver_callback_cannot_authorize_private_dial():
+    resolve = AsyncMock(return_value={"address": "127.0.0.1", "family": 4})
+    provider = FetchUptime(resolve=resolve)
+    try:
+        result = await provider.probe({"url": "http://fixture.example.invalid/health"})
+        assert result["status"] == "down" and "public address" in result["message"]
+        resolve.assert_awaited_once_with("fixture.example.invalid")
+    finally:
+        await provider.close()
+
+
 async def test_hosted_uptime_authenticated_monitor_contract():
     token = uuid4().hex
     url = "https://uptime.example.test"

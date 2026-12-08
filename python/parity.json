@@ -11780,12 +11780,17 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_uptime.py",
-          "case": "loopback-only fixture with trusted TLS certificate details, HEAD and redirects, body size and whole-probe timeout, strict destination defaults, and response header allowlist",
+          "case": "Exact original TypeScript request headers and HTTP verdicts on a live loopback receiver, redirect states, HEAD-to-GET conversion, short-body failures, and a strict body size cap",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_uptime.py",
+          "case": "Verified TCP dialing, a trusted local TLS certificate and expiry details, whole-probe deadlines, a restricted response header set, and refusal of private destinations with the default guard or a custom resolver",
+          "mode": "local-live"
         },
         {
           "path": "python/tests/test_webhook.py",

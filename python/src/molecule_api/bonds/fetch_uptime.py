@@ -3,6 +3,7 @@
 import asyncio
 import ssl
 from datetime import UTC, datetime
+from errno import errorcode
 from math import floor
 from time import monotonic
 
@@ -11,7 +12,11 @@ import httpx
 from cryptography import x509
 from cryptography.x509.oid import NameOID
 
-from molecule_api.bonds.public_network import PublicAddressError, PublicNetwork
+from molecule_api.bonds.public_network import (
+    PublicAddressError,
+    PublicAddressResolver,
+    PublicNetwork,
+)
 from molecule_api.uptime import (
     MAX_BODY_BYTES,
     MAX_REDIRECTS,
@@ -55,6 +60,19 @@ def _tls(response: httpcore.Response) -> UptimeTlsInfo | None:
     return info
 
 
+def _failure_code(error: BaseException) -> str:
+    match error:
+        case OSError(errno=number) if number in errorcode:
+            return errorcode[number]
+        case httpcore.RemoteProtocolError():
+            return "ECONNRESET"
+        case BaseExceptionGroup(exceptions=errors):
+            return _failure_code(errors[0])
+    if error.__cause__ is not None:
+        return _failure_code(error.__cause__)
+    return type(error).__name__
+
+
 class FetchUptime:
     def __init__(
         self,
@@ -62,6 +80,7 @@ class FetchUptime:
         allow_private_targets: bool = False,
         user_agent: str = "molecule-uptime-probe/1.0 (@molecule/api-uptime-fetch)",
         ssl_context: ssl.SSLContext | None = None,
+        resolve: PublicAddressResolver | None = None,
     ) -> None:
         self._headers = {
             "User-Agent": user_agent,
@@ -69,7 +88,7 @@ class FetchUptime:
             "Connection": "close",
         }
         self._pool = httpcore.AsyncConnectionPool(
-            network_backend=None if allow_private_targets else PublicNetwork(),
+            network_backend=None if allow_private_targets else PublicNetwork(resolve),
             ssl_context=ssl_context,
             max_keepalive_connections=0,
         )
@@ -89,6 +108,7 @@ class FetchUptime:
         }
         redirects = 0
         timeout = options["timeoutMs"]
+        reading_body = False
         try:
             async with asyncio.timeout(timeout / 1000):
                 while True:
@@ -103,11 +123,15 @@ class FetchUptime:
                             and redirects < MAX_REDIRECTS
                         ):
                             try:
-                                destination = probe_url(str(current.join(location)))
+                                target = current.join(location)
+                                if target.scheme not in {"http", "https"}:
+                                    result["message"] = (
+                                        f"Redirect to a non-http(s) URL ({target.scheme}:) — refused."
+                                    )
+                                    break
+                                destination = probe_url(str(target))
                             except (httpx.InvalidURL, ValueError):
-                                result["message"] = (
-                                    "Redirect to an invalid or unsupported URL — refused."
-                                )
+                                result["message"] = "Redirect to an invalid URL — refused."
                                 break
                             current = destination
                             redirects += 1
@@ -120,13 +144,15 @@ class FetchUptime:
                             continue
 
                         tls = _tls(response) if current.scheme == "https" else None
-                        if tls is not None:
-                            result["tls"] = tls
                         body = bytearray()
+                        reading_body = True
                         async for chunk in response.aiter_stream():
                             body.extend(chunk[: MAX_BODY_BYTES - len(body)])
                             if len(body) == MAX_BODY_BYTES:
                                 break
+                        reading_body = False
+                        if tls is not None:
+                            result["tls"] = tls
                         latency = floor((monotonic() - started) * 1000)
                         observation: ProbeObservation = {
                             "httpStatus": response.status,
@@ -162,6 +188,9 @@ class FetchUptime:
                 f'"{current.host}" does not resolve to a public address — refused.'
             )
         except (httpcore.NetworkError, httpcore.ProtocolError, OSError) as error:
-            result["message"] = f"Request failed ({type(error).__name__})."
+            reason = _failure_code(error)
+            result["message"] = (
+                f"Response body failed to read: {reason}" if reading_body else reason
+            )
         result["checkedAt"] = _iso(datetime.now(UTC))
         return result
