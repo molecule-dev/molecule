@@ -99,6 +99,26 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-agent-runtime-pi": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/agent-runtime-pi/src/lib.rs",
+      "rust/crates/agent-runtime-pi/src/events.rs",
+      "rust/crates/agent-runtime-pi/src/catalog.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/agent-runtime-pi/tests/pi_contract.rs",
+        "case": "pi_parses_type_script_jsonl_without_splitting_unicode_content"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/agent-runtime-pi/tests/pi_contract.rs",
+        "case": "pi_uses_restricted_flags_for_an_opaque_child_process_and_redacts_echoes"
+      }
+    ]
+  },
   "@molecule/api-agent-transcript": {
     "checks": [
       {
