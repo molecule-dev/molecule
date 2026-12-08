@@ -14315,7 +14315,29 @@
       "source": "packages/api/utilities/wallet-pass",
       "version": "1.0.6",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/wallet-pass/tests/contract.rs",
+          "case": "apple_pass_contains_passkit_layout_hashes_and_a_verifiable_detached_chain"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/wallet-pass/tests/contract.rs",
+          "case": "google_wallet_jwt_uses_rs256_for_every_pass_type_and_keeps_vendor_fields"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/wallet-pass/tests/contract.rs",
+          "case": "wallet_axum_delivery_preserves_mime_attachment_error_and_redirect_contracts"
+        }
+      ],
+      "implementation": [
+        "rust/crates/wallet-pass/src/apple.rs",
+        "rust/crates/wallet-pass/src/google.rs",
+        "rust/crates/wallet-pass/src/handlers.rs"
+      ]
     },
     "@molecule/api-wearable": {
       "group": "core",
