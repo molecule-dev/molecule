@@ -5300,7 +5300,7 @@
     ]
   },
   "@molecule/api-project-archive-object-storage": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/projectarchive/objectstorage/provider.go",
       "go/bonds/projectarchive/objectstorage/artifact.go",
@@ -5322,6 +5322,18 @@
         "mode": "contract",
         "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
         "case": "TestArchiveManifestFieldSetAndTarBounds"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+        "case": "TestObjectStorageProjectArchiveMinIOLive",
+        "receipt": "go/evidence/local-live-project-archive-ee22a55da3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/objectstorage/node_test.go",
+        "case": "TestTypeScriptProjectArchiveInteroperabilityLive",
+        "receipt": "go/evidence/local-live-project-archive-ee22a55da3.json"
       }
     ]
   },

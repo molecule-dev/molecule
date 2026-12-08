@@ -9516,7 +9516,7 @@
         "@molecule/api-project-archive",
         "@molecule/api-uploads"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -9532,6 +9532,18 @@
           "mode": "contract",
           "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
           "case": "TestArchiveManifestFieldSetAndTarBounds"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+          "case": "TestObjectStorageProjectArchiveMinIOLive",
+          "receipt": "go/evidence/local-live-project-archive-ee22a55da3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/objectstorage/node_test.go",
+          "case": "TestTypeScriptProjectArchiveInteroperabilityLive",
+          "receipt": "go/evidence/local-live-project-archive-ee22a55da3.json"
         }
       ],
       "implementation": [
