@@ -2092,6 +2092,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-48788aae.json",
+        "case": "Exact local Chromium on backend 350052c3 and CLI 48788aae. SQLite and both PostgreSQL configurations passed nine browser and CLI checks, all six scaffold cases and exact lockfile checks through the database swaps.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-7e0b2287.json",
         "case": "Checksum-verified GitHub Actions Chromium on backend fd8d363b and mlcl merge 6820c040 from head 7e0b2287. Nine browser and CLI checks and all six scaffold cases passed across SQLite and both PostgreSQL configurations.",
         "mode": "browser-e2e"
