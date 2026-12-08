@@ -1700,7 +1700,7 @@
     ]
   },
   "@molecule/api-analytics-http": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/analytics/http/http.go"
     ],
@@ -1709,6 +1709,11 @@
         "mode": "stub-server",
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsHTTPProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAnalyticsHTTPEndpointDefaultsAndObserverIsolation"
       }
     ]
   },

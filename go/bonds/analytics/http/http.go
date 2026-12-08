@@ -4,6 +4,7 @@ package analyticshttp
 import (
 	"context"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -12,11 +13,12 @@ import (
 )
 
 type Config struct {
-	URL     string
-	Source  string
-	Timeout time.Duration
-	Client  httpclient.Client
-	OnError func(error)
+	URL      string
+	Disabled bool
+	Source   string
+	Timeout  time.Duration
+	Client   httpclient.Client
+	OnError  func(error)
 }
 
 type Provider struct {
@@ -33,6 +35,12 @@ func New(config Config) (*Provider, error) {
 	provider := &Provider{source: config.Source, onError: config.OnError}
 	if provider.source == "" {
 		provider.source = "unknown"
+	}
+	if config.Disabled {
+		return provider, nil
+	}
+	if config.URL == "" {
+		config.URL = os.Getenv("MOLECULE_ANALYTICS_URL")
 	}
 	if config.URL == "" {
 		return provider, nil
@@ -53,7 +61,15 @@ func (p *Provider) Identify(ctx context.Context, user analytics.User) error {
 }
 
 func (p *Provider) Track(ctx context.Context, event analytics.Event) error {
-	return p.emit(ctx, "track", event)
+	var timestamp *string
+	if !event.Timestamp.IsZero() {
+		formatted := event.Timestamp.UTC().Format("2006-01-02T15:04:05.000Z")
+		timestamp = &formatted
+	}
+	return p.emit(ctx, "track", struct {
+		analytics.Event
+		Timestamp *string `json:"timestamp,omitempty"`
+	}{event, timestamp})
 }
 
 func (p *Provider) Page(ctx context.Context, page analytics.PageView) error {
@@ -63,7 +79,7 @@ func (p *Provider) Page(ctx context.Context, page analytics.PageView) error {
 func (p *Provider) Group(ctx context.Context, groupID string, traits analytics.Properties) error {
 	return p.emit(ctx, "group", struct {
 		ID     string               `json:"groupId"`
-		Traits analytics.Properties `json:"traits,omitempty"`
+		Traits analytics.Properties `json:"traits,omitzero"`
 	}{groupID, traits})
 }
 
@@ -78,7 +94,12 @@ func (p *Provider) emit(ctx context.Context, kind string, event any) error {
 		Event  any    `json:"event"`
 	}{kind, p.source, time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), event}})
 	if err != nil && p.onError != nil {
-		p.onError(err)
+		notify(p.onError, err)
 	}
 	return nil
+}
+
+func notify(observer func(error), failure error) {
+	defer func() { _ = recover() }()
+	observer(failure)
 }

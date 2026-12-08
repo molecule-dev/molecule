@@ -2874,12 +2874,17 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/analytics/conformance/analytics_test.go",
           "case": "TestAnalyticsHTTPProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/analytics/conformance/analytics_test.go",
+          "case": "TestAnalyticsHTTPEndpointDefaultsAndObserverIsolation"
         }
       ],
       "implementation": [

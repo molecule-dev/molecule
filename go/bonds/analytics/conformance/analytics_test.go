@@ -24,6 +24,7 @@ import (
 )
 
 func TestAnalyticsHTTPProtocol(t *testing.T) {
+	t.Setenv("MOLECULE_ANALYTICS_URL", "")
 	payloads := make(chan map[string]any, 4)
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload map[string]any
@@ -69,6 +70,47 @@ func TestAnalyticsHTTPProtocol(t *testing.T) {
 	}
 	if _, err := analyticshttp.New(analyticshttp.Config{URL: "http://example.test/analytics"}); err == nil {
 		t.Fatal("plaintext remote telemetry was accepted")
+	}
+}
+
+func TestAnalyticsHTTPEndpointDefaultsAndObserverIsolation(t *testing.T) {
+	var calls atomic.Int32
+	requests := make(chan map[string]any, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		var body map[string]any
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Error("could not decode analytics event")
+		}
+		requests <- body
+		w.WriteHeader(http.StatusBadGateway)
+	}))
+	defer server.Close()
+	t.Setenv("MOLECULE_ANALYTICS_URL", server.URL)
+	provider, err := analyticshttp.New(analyticshttp.Config{OnError: func(error) { panic("go-observer-fixture") }})
+	if err != nil {
+		t.Fatal("environment endpoint could not configure analytics")
+	}
+	date := time.Date(2026, 12, 7, 10, 0, 0, 0, time.FixedZone("go-zone", 3600))
+	if err := provider.Track(t.Context(), analytics.Event{Name: "go-event", Timestamp: date}); err != nil || calls.Load() != 1 {
+		t.Fatal("observer failure escaped the best-effort analytics dispatch")
+	}
+	tracked := <-requests
+	event, _ := tracked["event"].(map[string]any)
+	if tracked["source"] != "unknown" || event["timestamp"] != "2026-12-07T09:00:00.000Z" || event["name"] != "go-event" {
+		t.Fatal("event timestamp or default source differed from the TypeScript wire format")
+	}
+	if err := provider.Group(t.Context(), "go-group", analytics.Properties{}); err != nil || calls.Load() != 2 {
+		t.Fatal("explicit group traits could not be sent")
+	}
+	group := <-requests
+	fields, _ := group["event"].(map[string]any)
+	if traits, ok := fields["traits"].(map[string]any); !ok || len(traits) != 0 {
+		t.Fatal("an explicit empty group traits object was dropped")
+	}
+	disabled, err := analyticshttp.New(analyticshttp.Config{Disabled: true})
+	if err != nil || disabled.Track(t.Context(), analytics.Event{Name: "go-disabled"}) != nil || calls.Load() != 2 {
+		t.Fatal("explicit disable did not override the environment endpoint")
 	}
 }
 
