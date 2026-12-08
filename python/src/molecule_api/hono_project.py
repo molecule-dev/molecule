@@ -22,7 +22,7 @@ from molecule_api.database import Database, DataStore
 from molecule_api.database_provider import Databases
 from molecule_api.emails import Emails, EmailTransport
 from molecule_api.error_tracking import ErrorTracking
-from molecule_api.http import ApiError, apply_security_headers, json_response
+from molecule_api.http import ApiError, apply_security_headers, json_response, private_error_response
 from molecule_api.i18n import I18n
 from molecule_api.jwt import Jwt
 from molecule_api.rate_limit import RateLimitProvider
@@ -108,7 +108,7 @@ async def create_hono_server(
         try:
             return await call_next(request)
         except ApiError as error:
-            return error.response(strip_credentials=True)
+            return private_error_response(error)
         except Exception:  # noqa: BLE001 - untagged route errors cannot expose request data.
             ErrorTracking(bonds).capture_exception(
                 RuntimeError("An API request failed."),

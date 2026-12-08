@@ -47,6 +47,7 @@ from molecule_api.http import (
     ResourceOperationFailure,
     SecurityHeadersMiddleware,
     json_response,
+    private_error_response,
 )
 from molecule_api.i18n import I18n, I18nProvider
 from molecule_api.import_export import ImportExportStoreAware
@@ -662,7 +663,7 @@ def create_app(
 
     @app.exception_handler(ApiError)
     async def resource_error(_request: Request, error: ApiError) -> Response:
-        return error.response(strip_credentials=portable_errors)
+        return private_error_response(error) if portable_errors else error.response()
 
     @app.exception_handler(EntitlementError)
     async def entitlement_error(_request: Request, error: EntitlementError) -> Response:

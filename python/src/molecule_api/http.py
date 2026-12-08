@@ -9,7 +9,7 @@ from typing import TypedDict
 
 from fastapi import Request
 from fastapi.encoders import jsonable_encoder
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, ValidationError
 from starlette.datastructures import MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -28,7 +28,8 @@ _SECURITY_HEADERS = {
 
 def apply_security_headers(headers: MutableHeaders, *, production: bool) -> None:
     """Apply the common Molecule server security headers."""
-    headers.update(_SECURITY_HEADERS)
+    for name, value in _SECURITY_HEADERS.items():
+        headers.setdefault(name, value)
     if production:
         headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains; preload"
 
@@ -77,20 +78,24 @@ class ApiError(Exception):
         self.key = key
         self.headers = headers
 
-    def response(self, *, strip_credentials: bool = False) -> JSONResponse:
+    def response(self) -> JSONResponse:
         """Serialize the resource error envelope."""
-        headers = self.headers
-        if strip_credentials and headers is not None:
-            headers = {
-                name: value
-                for name, value in headers.items()
-                if name.lower() not in {"authorization", "set-cookie", "content-length"}
-            }
         return JSONResponse(
             {"error": str(self), "errorKey": self.key},
             status_code=self.status,
-            headers=headers,
+            headers=self.headers,
         )
+
+
+def private_error_response(error: ApiError) -> Response:
+    """Sanitize credential headers while retaining the resource's own error body."""
+    response = error.response()
+    for name in ("Authorization", "Set-Cookie"):
+        if name in response.headers:
+            del response.headers[name]
+    if "Content-Length" in response.headers and hasattr(response, "body"):
+        response.headers["Content-Length"] = str(len(response.body))
+    return response
 
 
 class ResourceOperationFailure(RuntimeError):
