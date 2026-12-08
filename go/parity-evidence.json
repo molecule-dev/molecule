@@ -5465,7 +5465,7 @@
     ]
   },
   "@molecule/api-monitoring": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/monitoring/monitoring.go",
       "go/core/monitoring/checks.go"
@@ -5481,11 +5481,27 @@
         "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
         "case": "TestMonitoringPostgreSQLAndRedisLive",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringDefaultRegistrationAndEmptySnapshots"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringHTTPCheckContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringPostgreSQLAndRedisLive",
+        "receipt": "go/evidence/local-live-monitoring-contract-4731c57933.json"
       }
     ]
   },
   "@molecule/api-monitoring-default": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/monitoring/inprocess/inprocess.go"
     ],
@@ -5500,6 +5516,22 @@
         "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
         "case": "TestMonitoringPostgreSQLAndRedisLive",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringDefaultRegistrationAndEmptySnapshots"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringHTTPCheckContract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+        "case": "TestMonitoringPostgreSQLAndRedisLive",
+        "receipt": "go/evidence/local-live-monitoring-contract-4731c57933.json"
       }
     ]
   },

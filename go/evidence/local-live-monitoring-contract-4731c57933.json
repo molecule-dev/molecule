@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4731c5793300cad13acf4d85b82bf7c8299fa7ce",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T11:25:23Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/monitoring/inprocess/inprocess_test.go",
+      "case": "TestMonitoringPostgreSQLAndRedisLive",
+      "status": "passed"
+    }
+  ]
+}
