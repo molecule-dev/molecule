@@ -3344,9 +3344,9 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       }
     ]
   },
@@ -3641,9 +3641,9 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       }
     ]
   },
@@ -3879,7 +3879,7 @@
         "mode": "local-live",
         "path": "go/core/emailtemplates/service_test.go",
         "case": "TestTemplateMailpitLive",
-        "receipt": "go/evidence/local-live-email-templates-ab12509d78.json"
+        "receipt": "go/evidence/local-live-smtp-beee1dc00f.json"
       },
       {
         "mode": "contract",
@@ -3903,7 +3903,7 @@
         "mode": "local-live",
         "path": "go/utilities/smtp/smtp_test.go",
         "case": "TestMailpitLive",
-        "receipt": "go/evidence/local-live-369b0b9d75.json"
+        "receipt": "go/evidence/local-live-smtp-beee1dc00f.json"
       },
       {
         "mode": "contract",
@@ -3919,13 +3919,13 @@
         "mode": "local-live",
         "path": "go/utilities/smtp/smtp_test.go",
         "case": "TestMailpitLive",
-        "receipt": "go/evidence/local-live-email-bond-5667b7af32.json"
+        "receipt": "go/evidence/local-live-smtp-beee1dc00f.json"
       },
       {
         "mode": "local-live",
         "path": "go/core/emailtemplates/service_test.go",
         "case": "TestTemplateMailpitLive",
-        "receipt": "go/evidence/local-live-email-bond-5667b7af32.json"
+        "receipt": "go/evidence/local-live-smtp-beee1dc00f.json"
       }
     ]
   },
@@ -6212,15 +6212,15 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       }
     ]
   },
@@ -8298,15 +8298,15 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       }
     ]
   },
@@ -10604,15 +10604,15 @@
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       },
       {
         "mode": "browser-e2e",
-        "url": "https://github.com/molecule-dev/mlcl/blob/8d3c69a169fc90fc441d6b58c4bd8b92d2634cb8/scripts/verify-go-backend.mjs",
+        "url": "https://github.com/molecule-dev/mlcl/blob/92c63be673bf652c6d49e81e0ad45c890875bc86/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
-        "receipt": "go/evidence/browser-e2e-8d3c69a169.json"
+        "receipt": "go/evidence/browser-e2e-92c63be673.json"
       }
     ]
   },
@@ -11227,22 +11227,38 @@
     ]
   },
   "@molecule/api-smtp": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/smtp/smtp.go",
-      "go/internal/emailwire/mime.go"
+      "go/internal/emailwire/mime.go",
+      "go/internal/emailwire/message.go"
     ],
     "checks": [
       {
         "mode": "local-live",
         "path": "go/utilities/smtp/smtp_test.go",
         "case": "TestMailpitLive",
-        "receipt": "go/evidence/local-live-369b0b9d75.json"
+        "receipt": "go/evidence/local-live-smtp-beee1dc00f.json"
       },
       {
         "mode": "contract",
         "path": "go/utilities/smtp/smtp_test.go",
         "case": "TestSMTPRejectsInvalidMessage"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/smtp/protocol_test.go",
+        "case": "TestSMTPProtocolImplicitTLSAndSTARTTLS"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/smtp/protocol_test.go",
+        "case": "TestSMTPDisconnectAndGreetingTimeout"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/smtp/protocol_test.go",
+        "case": "TestSMTPRefusesPlaintextCredentials"
       }
     ]
   },

@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "beee1dc00f7259ed877a10e438f68ad3b3fa8017",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T16:24:05Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/core/emailtemplates/service_test.go",
+      "case": "TestTemplateMailpitLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/smtp/smtp_test.go",
+      "case": "TestMailpitLive",
+      "status": "passed"
+    }
+  ]
+}
