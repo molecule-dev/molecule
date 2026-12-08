@@ -7,12 +7,11 @@ from xml.sax.saxutils import escape
 from molecule_api.js_values import js_string
 
 _NUMERIC_STRING = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+_XML_ESCAPES = {'"': "&quot;"}
 _EXCEL_HEADER = (
     '<?xml version="1.0"?>',
     '<?mso-application progid="Excel.Sheet"?>',
     '<Workbook xmlns="urn:schemas-microsoft-com:office:spreadsheet" xmlns:ss="urn:schemas-microsoft-com:office:spreadsheet">',
-    '<Worksheet ss:Name="Sheet1">',
-    "<Table>",
 )
 
 
@@ -145,22 +144,27 @@ def format_csv(
 
 def _cell(value: object) -> str:
     kind = "Number" if type(value) in (int, float) else "String"
-    text = escape(_text(value), {'"': "&quot;"})
+    text = escape(_text(value), _XML_ESCAPES)
     return f'<Cell><Data ss:Type="{kind}">{text}</Data></Cell>'
 
 
 def format_excel(
-    rows: Sequence[Mapping[str, object]], columns: Sequence[str] | None = None
+    rows: Sequence[Mapping[str, object]],
+    columns: Sequence[str] | None = None,
+    *,
+    worksheet: str = "Sheet1",
 ) -> str:
+    sheet = f'<Worksheet ss:Name="{escape(worksheet, _XML_ESCAPES)}">'
+    header = (*_EXCEL_HEADER, sheet, "<Table>")
     if not rows:
         return "\n".join(
             (
-                *_EXCEL_HEADER[:2],
-                "".join((*_EXCEL_HEADER[2:], "</Table></Worksheet></Workbook>")),
+                *header[:2],
+                "".join((*header[2:], "</Table></Worksheet></Workbook>")),
             )
         )
     headers = _headers(rows[0], columns)
-    lines = [*_EXCEL_HEADER, "<Row>" + "".join(map(_cell, headers)) + "</Row>"]
+    lines = [*header, "<Row>" + "".join(map(_cell, headers)) + "</Row>"]
     lines.extend(
         "<Row>" + "".join(_cell(row.get(name)) for name in headers) + "</Row>"
         for row in rows

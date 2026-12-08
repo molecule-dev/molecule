@@ -1,18 +1,141 @@
 """Explicit workflow transitions, callback ordering, and transactional history."""
 
 import asyncio
+import os
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
+from molecule_api.bonds.simple_i18n import SimpleI18n
 from molecule_api.bonds.workflow_database import (
     DatabaseWorkflow,
     WorkflowGuardRejectedError,
 )
 from molecule_api.database import DataStore
+from molecule_api.i18n import I18n
 from molecule_api.server import create_app
 from molecule_api.workflow import Workflows
+
+
+async def test_workflow_errors_match_original_and_translate(
+    resource_database,
+    run_original_provider,
+):
+    fixture = os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR")
+    if not fixture:
+        pytest.skip(
+            "The pinned original database and translation contracts are required"
+        )
+    data = {
+        "workflowId": str(uuid4()),
+        "instanceId": str(uuid4()),
+        "missingId": str(uuid4()),
+        "messages": {
+            "workflow.error.invalidAction": "Action indisponible: {{action}} ({{state}})",
+            "workflow.error.guardRejected": "Accès refusé: {{guard}}",
+        },
+        "states": {
+            "draft": {
+                "transitions": {
+                    "guarded": {"target": "done", "guard": "approval"},
+                    "missingAction": {"target": "done", "action": "record"},
+                    "missingHook": {"target": "hooked"},
+                },
+            },
+            "done": {"transitions": {}},
+            "hooked": {"transitions": {}, "onEnter": "begin"},
+        },
+    }
+    original = await run_original_provider(
+        "bonds/workflow/database",
+        """
+        const {setStore} = await import('@molecule/api-database');
+        const {getProvider} = await import('@molecule/api-i18n');
+        const api = provider.provider;
+        const now = new Date(0).toISOString();
+        setStore({findById(table,id) {
+          if (table==='workflows' && id===data.workflowId)
+            return {id,initialState:'draft',name:'Fixture',states:data.states,createdAt:now,updatedAt:now};
+          if (table==='workflow_instances' && id===data.instanceId)
+            return {id,workflowId:data.workflowId,state:'draft',data:{},createdAt:now,updatedAt:now};
+          return null;
+        }});
+        const describe = async run => {
+          try {await run(); return null;} catch (error) {return error.message;}
+        };
+        const transition = action => () => api.transition(data.instanceId,action);
+        const errors = [];
+        errors.push(await describe(() => api.getState(data.missingId)));
+        errors.push(await describe(() => api.startInstance(data.missingId)));
+        for (const key of ['absent','guarded','missingAction','missingHook']) {
+          errors.push(await describe(transition(key)));
+        }
+        provider.registerGuard('approval', () => false);
+        errors.push(await describe(transition('guarded')));
+        const translator = getProvider();
+        for (const [key,value] of Object.entries(data.messages)) {
+          translator.addTranslations('fr', {[key]:value});
+        }
+        translator.setLocale('fr');
+        errors.push(await describe(transition('absent')), await describe(transition('guarded')));
+        console.log(JSON.stringify({errors, actions:await api.getAvailableActions(data.instanceId)}));
+        """,
+        data,
+        fixtures=(fixture,),
+    )
+    bonds = BondRegistry()
+    bonds.bond("database", resource_database)
+    workflows = Workflows(bonds)
+    provider = DatabaseWorkflow(resource_database)
+    workflows.set_provider(provider)
+    translator = SimpleI18n()
+    I18n(bonds).set_provider(translator)
+    app = create_app(bonds)
+    store = DataStore(resource_database)
+    errors = []
+    async with app.router.lifespan_context(app):
+        await store.create(
+            "workflows",
+            {
+                "id": data["workflowId"],
+                "initialState": "draft",
+                "name": "Fixture",
+                "states": data["states"],
+            },
+        )
+        await store.create(
+            "workflow_instances",
+            {
+                "id": data["instanceId"],
+                "workflowId": data["workflowId"],
+                "state": "draft",
+            },
+        )
+        for action in (workflows.get_state, workflows.start_instance):
+            with pytest.raises(LookupError) as failure:
+                await action(data["missingId"])
+            errors.append(str(failure.value))
+        for action in ("absent", "guarded", "missingAction", "missingHook"):
+            with pytest.raises((LookupError, ValueError)) as failure:
+                await workflows.transition(data["instanceId"], action)
+            errors.append(str(failure.value))
+        provider.handlers.register_guard("approval", lambda _: False)
+        with pytest.raises(WorkflowGuardRejectedError) as denied:
+            await workflows.transition(data["instanceId"], "guarded")
+        errors.append(str(denied.value))
+        translator.add_translations("fr", data["messages"])
+        translator.set_locale("fr")
+        for action, error_type in (
+            ("absent", ValueError),
+            ("guarded", WorkflowGuardRejectedError),
+        ):
+            with pytest.raises(error_type) as failure:
+                await workflows.transition(data["instanceId"], action)
+            errors.append(str(failure.value))
+        assert {
+            "errors": errors,
+            "actions": sorted(await workflows.get_available_actions(data["instanceId"])),
+        } == {**original, "actions": sorted(original["actions"])}
 
 
 def _fixture(database):
@@ -160,7 +283,7 @@ async def test_workflow_rolls_back_and_serializes_transitions(resource_database)
             }
         )
         key = (await workflows.start_instance(workflow["id"]))["id"]
-        with pytest.raises(LookupError, match="onEnter handler"):
+        with pytest.raises(LookupError, match="onEnter hook"):
             await workflows.transition(key, "missing")
         assert calls == []
         with pytest.raises(RuntimeError, match="fixture failed"):

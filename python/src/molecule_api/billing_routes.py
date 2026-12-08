@@ -12,18 +12,22 @@ from fastapi import APIRouter, Request, Response
 from molecule_api.bond import BondRegistry
 from molecule_api.database import DataStore
 from molecule_api.http import ApiError, json_response
+from molecule_api.js_values import js_string
 from molecule_api.payments import (
+    STRIPE_SECRET_KEY_DEFINITION,
     PaymentProvider,
     Payments,
     Plan,
     resolve_app_origin,
     resolve_billing_portal_return_url,
 )
+from molecule_api.secrets import Secrets
 from molecule_api.session import Sessions
 
 type Period = Literal["month", "year"]
 type ResolveUser = Callable[[Request], str | None | Awaitable[str | None]]
 _logger = logging.getLogger(__name__)
+BILLING_ROUTES_SECRET_DEFINITIONS = (STRIPE_SECRET_KEY_DEFINITION,)
 
 
 class PricingPrice(TypedDict):
@@ -204,6 +208,14 @@ class BillingRoutes:
         self.store = store
         self.payments = Payments(bonds)
         self._register_plans()
+        if options.get_pricing_tiers is None:
+            paid = [
+                tier for tier in options.tiers.get_pricing_tiers() if not tier.is_free()
+            ]
+            if paid and all(not tier.stripe_price_id for tier in paid):
+                _logger.warning(
+                    "No paid billing tier has a stripePriceId, so the catalogue cannot start a checkout."
+                )
 
     def _provider(self) -> tuple[str, PaymentProvider] | None:
         name = self.options.provider_name
@@ -238,7 +250,10 @@ class BillingRoutes:
         plans: dict[str, Plan] = {}
         for tier in self.options.tiers.get_pricing_tiers():
             if price_id := tier.stripe_price_id:
-                period, price = tier.price()
+                price = tier.price()[1]
+                period = (
+                    "year" if tier.price_yearly and not tier.price_monthly else "month"
+                )
                 plans[tier.id] = {
                     "planKey": tier.id,
                     "platformKey": selected[0] if selected else "stripe",
@@ -246,7 +261,7 @@ class BillingRoutes:
                     "platformPriceIds": [price_id],
                     "alias": tier.id,
                     "period": period,
-                    "price": _format_price(price, period).split("/")[0],
+                    "price": "$" + js_string(price / 100),
                     "autoRenews": price > 0,
                     "title": tier.name,
                     "description": ", ".join(tier.features),
@@ -430,8 +445,9 @@ class BillingRoutes:
                     return _billing_response(resolved)
             return _billing_response(await self._stored_status(user_id))
         except Exception as error:  # noqa: BLE001 - map datastore and resolver failures to the route contract
-            return _provider_error(
-                error,
+            _logger.warning("Billing status failed (%s).", type(error).__name__)
+            return _request_error(
+                502,
                 "billing.statusFailed",
                 "Could not load billing status. Try again later.",
             )
@@ -442,6 +458,10 @@ def create_billing_routes(
     bonds: BondRegistry,
     store: DataStore | None = None,
 ) -> APIRouter:
+    secrets = Secrets(bonds)
+    for definition in BILLING_ROUTES_SECRET_DEFINITIONS:
+        if secrets.get_secret_definition(definition.key) is None:
+            secrets.register_secret(definition)
     routes = BillingRoutes(options, bonds, store)
     router = APIRouter()
     router.add_api_route("/tiers", routes.tiers, methods=["GET"])

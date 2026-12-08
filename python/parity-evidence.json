@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-ecf1f49f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-ecf1f49f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-57eb978f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 57eb978f.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -308,9 +308,12 @@
     "checks": [{"path": "python/tests/test_formula_engine.py", "case": "published TypeScript tokenizer, parsed expressions, and the complete spreadsheet formula set, plus dependency rewiring, clock changes, and cycle recovery", "mode": "contract"}]
   },
   "@molecule/api-reporting-database": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/database_reporting.py", "python/src/molecule_api/bonds/reporting_queries.py"],
-    "checks": [{"path": "python/tests/test_reporting.py", "case": "live SQLite and PostgreSQL grouping, filtering, time buckets, CSV/JSON/SpreadsheetML output, UTC schedules, failed delivery retries, and concurrent delivery exclusion", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/tests/test_reporting.py", "case": "live SQLite and PostgreSQL grouping, filtering, time buckets, CSV/JSON/SpreadsheetML output, UTC schedules, failed delivery retries, and concurrent delivery exclusion", "mode": "local-live"},
+      {"path": "python/tests/test_reporting.py", "case": "Exact TypeScript comparison for aggregate results, CSV, JSON and SpreadsheetML exports, numeric time-series values, UTC cron steps, calendar day rules and the same-minute delivery guard.", "mode": "contract"}
+    ]
   },
   "@molecule/api-testing": {
     "status": "verified",
@@ -2183,6 +2186,16 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-9bc350b6.json",
+        "case": "Checksum-verified hosted Chromium at backend 57eb978f and mlcl draft head 9bc350b6. All nine journey and CLI checks and six scaffold tests passed across three live configurations.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-local-9bc350b6.json",
+        "case": "Pinned local Chromium at exact backend 57eb978f and CLI 9bc350b6 with the same three live configurations and zero uncaught page errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
         "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
@@ -3609,13 +3622,16 @@
     "checks": [{"path": "python/tests/test_workflow_database.py", "case": "provider registry, persisted definitions and instances, explicit transitions, history, available actions, and missing-resource errors", "mode": "contract"}]
   },
   "@molecule/api-workflow-database": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/workflow_database.py",
       "python/src/molecule_api/schemas/workflow.sql",
       "python/src/molecule_api/server.py"
     ],
-    "checks": [{"path": "python/tests/test_workflow_database.py", "case": "SQLite and PostgreSQL migration, guard and hook order, failed callback rollback, recorded history snapshots, and serialized competing transitions", "mode": "local-live"}]
+    "checks": [
+      {"path": "python/tests/test_workflow_database.py", "case": "SQLite and PostgreSQL migration, guard and hook order, failed callback rollback, recorded history snapshots, and serialized competing transitions", "mode": "local-live"},
+      {"path": "python/tests/test_workflow_database.py", "case": "TypeScript comparison of lookup failures, missing actions and callbacks, structured guard rejections and bonded translations on both SQL engines.", "mode": "contract"}
+    ]
   },
   "@molecule/api-video-rooms": {
     "status": "verified",
@@ -5976,11 +5992,12 @@
     ]
   },
   "@molecule/api-billing-routes": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/billing_routes.py", "python/src/molecule_api/server.py"],
     "checks": [
       {"path": "python/tests/test_billing_routes.py", "case": "public price table, authenticated checkout, capture verification through registered payment plans, stored and expired user status, plan changes, cancellation, and same-origin portal redirects on SQLite and PostgreSQL", "mode": "local-live"},
-      {"path": "python/tests/test_billing_routes.py", "case": "ordered tier access, status and price formatting overrides, receipt-only pricing, preferred provider resolution, and credential-safe missing configuration", "mode": "contract"}
+      {"path": "python/tests/test_billing_routes.py", "case": "ordered tier access, status and price formatting overrides, receipt-only pricing, preferred provider resolution, and credential-safe missing configuration", "mode": "contract"},
+      {"path": "python/tests/test_billing_routes.py", "case": "Local Express and Python comparison of authenticated checkout, plan updates, cancellation, portal returns, legacy tier status, receipt-only pricing, registration metadata and the shared Stripe secret declaration.", "mode": "contract"}
     ]
   },
   "@molecule/api-stack-fingerprint": {

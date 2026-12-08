@@ -2373,7 +2373,7 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_billing_routes.py",
@@ -2383,6 +2383,11 @@
         {
           "path": "python/tests/test_billing_routes.py",
           "case": "ordered tier access, status and price formatting overrides, receipt-only pricing, preferred provider resolution, and credential-safe missing configuration",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_billing_routes.py",
+          "case": "Local Express and Python comparison of authenticated checkout, plan updates, cancellation, portal returns, legacy tier status, receipt-only pricing, registration metadata and the shared Stripe secret declaration.",
           "mode": "contract"
         }
       ],
@@ -9134,12 +9139,17 @@
         "@molecule/api-database",
         "@molecule/api-reporting"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_reporting.py",
           "case": "live SQLite and PostgreSQL grouping, filtering, time buckets, CSV/JSON/SpreadsheetML output, UTC schedules, failed delivery retries, and concurrent delivery exclusion",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_reporting.py",
+          "case": "Exact TypeScript comparison for aggregate results, CSV, JSON and SpreadsheetML exports, numeric time-series values, UTC cron steps, calendar day rules and the same-minute delivery guard.",
+          "mode": "contract"
         }
       ],
       "implementation": [
@@ -11214,6 +11224,16 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-9bc350b6.json",
+          "case": "Checksum-verified hosted Chromium at backend 57eb978f and mlcl draft head 9bc350b6. All nine journey and CLI checks and six scaffold tests passed across three live configurations.",
+          "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/browser-e2e-local-9bc350b6.json",
+          "case": "Pinned local Chromium at exact backend 57eb978f and CLI 9bc350b6 with the same three live configurations and zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-df623b0a.json",
           "case": "Checksum-verified hosted Chromium at backend b00778eb and mlcl draft head df623b0a. Nine browser and CLI checks and all six generated scaffold cases passed across three live configurations without uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11744,6 +11764,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-ecf1f49f.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head ecf1f49f.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-57eb978f.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 57eb978f.",
           "mode": "local-live"
         }
       ],
@@ -12839,12 +12864,17 @@
         "@molecule/api-i18n",
         "@molecule/api-workflow"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_workflow_database.py",
           "case": "SQLite and PostgreSQL migration, guard and hook order, failed callback rollback, recorded history snapshots, and serialized competing transitions",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_workflow_database.py",
+          "case": "TypeScript comparison of lookup failures, missing actions and callbacks, structured guard rejections and bonded translations on both SQL engines.",
+          "mode": "contract"
         }
       ],
       "implementation": [

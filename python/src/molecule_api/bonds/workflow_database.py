@@ -8,6 +8,7 @@ from typing import TypedDict, cast
 from uuid import uuid4
 
 from molecule_api.database import Database, DataStore, Row
+from molecule_api.i18n import I18n, interpolate
 from molecule_api.session import resource_id
 from molecule_api.workflow import (
     StateDefinition,
@@ -20,6 +21,32 @@ from molecule_api.workflow import (
 _WORKFLOWS = "workflows"
 _INSTANCES = "workflow_instances"
 _EVENTS = "workflow_events"
+_ERROR_MESSAGES = {
+    "instanceNotFound": "Workflow instance '{{instanceId}}' not found",
+    "workflowNotFound": "Workflow '{{workflowId}}' not found",
+    "invalidState": "State '{{state}}' not found in workflow definition",
+    "invalidAction": "Action '{{action}}' is not available from state '{{state}}'",
+    "guardRejected": "Transition '{{action}}' on instance '{{instanceId}}' was blocked by guard '{{guard}}'",
+    "guardNotRegistered": (
+        "Guard '{{guard}}' is referenced by this transition but no handler is registered. "
+        "Register it with registerGuard('{{guard}}', fn)."
+    ),
+    "actionNotRegistered": (
+        "Action handler '{{key}}' is referenced by this transition but no handler is registered. "
+        "Register it with registerAction('{{key}}', fn)."
+    ),
+    "hookNotRegistered": (
+        "{{kind}} hook '{{key}}' is referenced by this state but no handler is registered. "
+        "Register it with registerHook('{{key}}', fn)."
+    ),
+}
+
+
+def _error_message(locale: I18n | None, code: str, **values: str) -> str:
+    default = _ERROR_MESSAGES[code]
+    if locale is not None:
+        return locale.translate(f"workflow.error.{code}", values, default=default)
+    return interpolate(default, values)
 
 
 class WorkflowContext(TypedDict):
@@ -37,12 +64,20 @@ type Action = Callable[[WorkflowContext], None | Awaitable[None]]
 
 
 class WorkflowGuardRejectedError(Exception):
-    def __init__(self, instance_id: str, action: str, guard: str) -> None:
+    def __init__(
+        self, instance_id: str, action: str, guard: str, *, locale: I18n | None = None
+    ) -> None:
         self.instance_id = instance_id
         self.action = action
         self.guard = guard
         super().__init__(
-            f"Transition '{action}' on instance '{instance_id}' was blocked by guard '{guard}'"
+            _error_message(
+                locale,
+                "guardRejected",
+                action=action,
+                guard=guard,
+                instanceId=instance_id,
+            )
         )
 
 
@@ -148,10 +183,19 @@ class DatabaseWorkflow:
     migration = "workflow.sql"
 
     def __init__(
-        self, database: Database, handlers: WorkflowHandlers | None = None
+        self,
+        database: Database,
+        handlers: WorkflowHandlers | None = None,
+        *,
+        locale: I18n | None = None,
     ) -> None:
         self._store = DataStore(database)
         self.handlers = handlers if handlers is not None else WorkflowHandlers()
+        self._locale = locale
+
+    def set_default_workflow_locale(self, locale: I18n) -> None:
+        if self._locale is None:
+            self._locale = locale
 
     async def create_workflow(self, definition: WorkflowDefinition) -> Workflow:
         row = await self._store.create(_WORKFLOWS, {"id": str(uuid4()), **definition})
@@ -172,7 +216,9 @@ class DatabaseWorkflow:
 
     async def _require_workflow(self, workflow_id: str) -> Workflow:
         if (workflow := await self.get_workflow(workflow_id)) is None:
-            raise LookupError(f"Workflow '{workflow_id}' not found")
+            raise LookupError(
+                _error_message(self._locale, "workflowNotFound", workflowId=workflow_id)
+            )
         return workflow
 
     async def start_instance(
@@ -199,8 +245,13 @@ class DatabaseWorkflow:
 
     async def _require_instance(self, instance_id: str) -> WorkflowInstance:
         if (instance := await self.get_instance(instance_id)) is None:
-            raise LookupError(f"Workflow instance '{instance_id}' not found")
+            raise self._missing_instance(instance_id)
         return instance
+
+    def _missing_instance(self, instance_id: str) -> LookupError:
+        return LookupError(
+            _error_message(self._locale, "instanceNotFound", instanceId=instance_id)
+        )
 
     def _handler(self, kind: str, key: str | None) -> Action | None:
         if not key:
@@ -211,7 +262,8 @@ class DatabaseWorkflow:
             else self.handlers.get_hook(key)
         )
         if handler is None:
-            raise LookupError(f"Workflow {kind} handler '{key}' is not registered")
+            error = "actionNotRegistered" if kind == "action" else "hookNotRegistered"
+            raise LookupError(_error_message(self._locale, error, key=key, kind=kind))
         return handler
 
     async def transition(
@@ -225,18 +277,25 @@ class DatabaseWorkflow:
                 else None
             )
             if row is None:
-                raise LookupError(f"Workflow instance '{instance_id}' not found")
+                raise self._missing_instance(instance_id)
             instance = _instance(row)
             workflow = await self._require_workflow(instance["workflowId"])
             source = workflow["states"].get(instance["state"])
             if source is None:
                 raise ValueError(
-                    f"State '{instance['state']}' not found in workflow definition"
+                    _error_message(
+                        self._locale, "invalidState", state=instance["state"]
+                    )
                 )
             transition = source["transitions"].get(action)
             if transition is None:
                 raise ValueError(
-                    f"Action '{action}' is not available from state '{instance['state']}'"
+                    _error_message(
+                        self._locale,
+                        "invalidAction",
+                        action=action,
+                        state=instance["state"],
+                    )
                 )
             target = workflow["states"].get(transition["target"])
             context: WorkflowContext = {
@@ -251,12 +310,16 @@ class DatabaseWorkflow:
             if key := transition.get("guard"):
                 guard = self.handlers.get_guard(key)
                 if guard is None:
-                    raise LookupError(f"Workflow guard '{key}' is not registered")
+                    raise LookupError(
+                        _error_message(self._locale, "guardNotRegistered", guard=key)
+                    )
                 allowed = guard(context)
                 if isawaitable(allowed):
                     allowed = await allowed
                 if not allowed:
-                    raise WorkflowGuardRejectedError(instance["id"], action, key)
+                    raise WorkflowGuardRejectedError(
+                        instance["id"], action, key, locale=self._locale
+                    )
 
             # Resolve all names before any application handler runs.
             callbacks = (
@@ -282,7 +345,7 @@ class DatabaseWorkflow:
                 id=instance["id"],
             )
             if updated is None:
-                raise LookupError(f"Workflow instance '{instance_id}' not found")
+                raise self._missing_instance(instance_id)
             await self._store.create(
                 _EVENTS,
                 {

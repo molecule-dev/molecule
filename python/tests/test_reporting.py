@@ -4,11 +4,11 @@ import asyncio
 import json
 import os
 from datetime import UTC, datetime
+from math import isnan
 from pathlib import Path
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.database_reporting import (
     DatabaseReporting,
@@ -17,11 +17,103 @@ from molecule_api.bonds.database_reporting import (
 )
 from molecule_api.bonds.reporting_queries import build_filter_clause
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.database import QueryResult
 from molecule_api.reporting import (
     AggregateQuery,
     Reporting,
     TimeSeriesQuery,
 )
+
+
+async def test_reporting_export_formats_and_cron_match_original(run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_NOTIFICATION_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned database bond fixture is required")
+    now = datetime(2026, 12, 6, 9, 15, tzinfo=UTC)
+    fields = ["*", "0-30/5", "1,5,7", "5/10", "1-12/3"]
+    expressions = ["15 9 15 12 7", "0 9 * 12 7", "5/10 9 * * *", "15 9 * 11 7"]
+    rows = [
+        {
+            "label": "=literal",
+            "amount": 30,
+            "note": 'õ and "<&>"',
+            "context": {"id": 1},
+        },
+        {"label": 'a\rb,"c"', "amount": -7, "note": None, "context": [True, None, "é"]},
+    ]
+    series_rows = [
+        {"date": "2026-12-06T09:00:00.000Z", "orders": "4", "invalid": "no number"}
+    ]
+    aggregate = {
+        "table": "report_items",
+        "measures": [{"field": "amount", "function": "sum"}],
+    }
+    series = {
+        "table": "report_items",
+        "dateField": "date",
+        "interval": "hour",
+        "measures": [{"field": "*", "function": "count"}],
+    }
+    original = await run_original_provider(
+        "bonds/reporting/database",
+        """
+        const {setPool} = await import('@molecule/api-database');
+        setPool({query(sql) {
+          if (sql.includes('date_trunc')) return {rows:data.seriesRows};
+          if (/AS "?total"?/i.test(sql)) return {rows:[{total:'2'}]};
+          return {rows:data.rows};
+        }});
+        const report = provider.createProvider();
+        const now = new Date(data.now);
+        const exports = {};
+        for (const format of ['csv','xlsx','json'])
+          exports[format] = (await report.export(data.aggregate,format)).toString();
+        console.log(JSON.stringify({
+          exports, aggregate: await report.aggregate(data.aggregate),
+          seriesExport:(await report.export(data.series,'json')).toString(),
+          fields:data.fields.map(f => [...provider.parseCronField(f,0,59)].sort((a,b)=>a-b)),
+          matches:data.expressions.map(r => provider.cronMatches(r,now)),
+          due:provider.isScheduleDue({schedule:'15 9 * * *',lastRunAt:data.now},now),
+        }));
+        """,
+        {
+            "now": now.isoformat(),
+            "fields": fields,
+            "expressions": expressions,
+            "rows": rows,
+            "seriesRows": series_rows,
+            "aggregate": aggregate,
+            "series": series,
+        },
+        fixtures=(fixture,),
+    )
+    from molecule_api.bonds.database_reporting import is_schedule_due, parse_cron_field
+
+    class Pool:
+        async def query(self, sql, _):
+            if "date_trunc" in sql:
+                return QueryResult(series_rows, len(series_rows))
+            if "AS total" in sql or 'AS "total"' in sql:
+                return QueryResult([{"total": "2"}], 1)
+            return QueryResult(rows, len(rows))
+
+    report = DatabaseReporting(Pool())
+    assert {
+        "exports": {
+            format_: (await report.export(aggregate, format_)).decode()
+            for format_ in ("csv", "xlsx", "json")
+        },
+        "aggregate": await report.aggregate(aggregate),
+        "seriesExport": (await report.export(series, "json")).decode(),
+        "fields": [sorted(parse_cron_field(field, 0, 59)) for field in fields],
+        "matches": [cron_matches(expression, now) for expression in expressions],
+        "due": is_schedule_due(
+            {"schedule": "15 9 * * *", "lastRunAt": now.isoformat()}, now
+        ),
+    } == original
+    assert isnan((await report.time_series(series))["points"][0]["values"]["invalid"])
+    with pytest.raises(ValueError, match="Invalid cron field"):
+        cron_matches("0 invalid * * *", now)
 
 
 def test_reporting_cron_and_parameter_order():

@@ -22,6 +22,7 @@ from molecule_api.bonds.stripe_webhooks import (
 )
 from molecule_api.http import ApiError
 from molecule_api.payments import (
+    STRIPE_SECRET_KEY_DEFINITION,
     CreateSetupIntentParams,
     PaymentRecordService,
     ProviderPaymentMethod,
@@ -79,11 +80,7 @@ class StripePayments:
     verify_flow = "subscription"
     notification_flow = "webhook"
     secret_definitions = (
-        SecretDefinition(
-            "STRIPE_SECRET_KEY",
-            "Stripe secret API key.",
-            help_url="https://dashboard.stripe.com/apikeys",
-        ),
+        STRIPE_SECRET_KEY_DEFINITION,
         SecretDefinition(
             "STRIPE_WEBHOOK_SECRET",
             "Stripe endpoint signing secret.",

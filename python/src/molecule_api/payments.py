@@ -10,8 +10,16 @@ from urllib.parse import quote, unquote, urlsplit
 from molecule_api.bond import BondRegistry
 from molecule_api.config import parse_config_number
 from molecule_api.http import ApiError
+from molecule_api.secrets import SecretDefinition
 
 BOND_TYPE = "payments"
+STRIPE_SECRET_KEY_DEFINITION = SecretDefinition(
+    "STRIPE_SECRET_KEY",
+    "Stripe secret key — Stripe Dashboard → Developers → API keys; "
+    "use the sk_test_ key in test mode, sk_live_ in production.",
+    help_url="https://dashboard.stripe.com/apikeys",
+    example="sk_test_...",
+)
 DEFAULT_PLAN_UPDATED_PATH = "/plan-updated"
 _CHECKOUT_TOKEN = re.compile(r"[A-Za-z0-9._{}-]+")
 type PaymentProviderName = str

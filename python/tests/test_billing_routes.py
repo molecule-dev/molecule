@@ -1,5 +1,6 @@
 """Verify the public billing router through authenticated ASGI requests."""
 
+import os
 from datetime import UTC, datetime, timedelta
 from secrets import token_urlsafe
 from urllib.parse import parse_qs, urlsplit
@@ -7,8 +8,8 @@ from urllib.parse import parse_qs, urlsplit
 import httpx
 import pytest
 from fastapi import FastAPI
-
 from molecule_api.billing_routes import (
+    BILLING_ROUTES_SECRET_DEFINITIONS,
     BillingRoutesOptions,
     TierDef,
     create_billing_routes,
@@ -18,6 +19,7 @@ from molecule_api.bond import BondRegistry
 from molecule_api.bonds.capture_payments import PaymentsCapture
 from molecule_api.bonds.stripe_payments import StripePayments
 from molecule_api.project import from_environment
+from molecule_api.secrets import Secrets
 from molecule_api.server import PAYMENT, USER
 
 _TIERS = define_tiers(
@@ -39,6 +41,196 @@ _TIERS = define_tiers(
         ),
     )
 )
+
+
+async def test_original_billing_route_wire_contract(run_original_provider, monkeypatch):
+    fixture = os.getenv("MOLECULE_TEST_EXPRESS_SERVER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Express dependency fixture is required")
+    origin = "https://app.example.test"
+    cases = [
+        ("GET", "/billing/tiers", False, None),
+        ("GET", "/billing/status", False, None),
+        ("GET", "/billing/status", True, None),
+        ("POST", "/billing/checkout", True, {}),
+        ("POST", "/billing/checkout", True, {"priceId": "price_team"}),
+        ("POST", "/billing/checkout", True, {"priceId": "price_team_year"}),
+        ("POST", "/billing/portal", True, {"returnPath": "/settings?from=billing"}),
+        ("POST", "/billing/portal", True, {"returnUrl": "https://other.example.test/"}),
+        ("POST", "/billing/cancel", True, None),
+        ("GET", "/receipt/tiers", False, None),
+        ("POST", "/receipt/checkout", True, {"priceId": "price_team"}),
+        ("POST", "/receipt/portal", True, None),
+    ]
+    original = await run_original_provider(
+        "middleware/billing-routes",
+        """
+        const {once} = await import('node:events');
+        const {default:express} = await import('express');
+        const {bond} = await import('@molecule/api-bond');
+        process.env.APP_ORIGIN = data.origin;
+        const calls = [];
+        let catalog;
+        bond('plans', { registerPlans(plans) { catalog ??= plans; },
+          findPlan: () => ({title: 'Legacy', capabilities:{premium:true}}) });
+        bond('datastore', {findById: () => ({planKey:'legacy'})});
+        bond('payments', 'receipt', {});
+        bond('payments', 'stripe', {
+          updateSubscription(args) {
+            calls.push(['checkout', args.userId, args.newProductId]);
+            if (args.newProductId === 'price_team_year')
+              return {updated:true, subscription:{productId:'price_team_year'}};
+            return {checkoutUrl:'https://pay.example.test/checkout'};
+          },
+          cancelSubscription({userId}) { calls.push(['cancel', userId]); return false; },
+          createPortalSession({userId,returnUrl}) {
+            calls.push(['portal', userId, returnUrl]);
+            return {id:'fixture',url:returnUrl};
+          },
+        });
+        const tiers = provider.defineTiers(data.tiers);
+        const app = express();
+        app.use(express.json());
+        app.use((req,res,next) => {
+          if (req.get('X-Billing-Fixture')) res.locals.session = {userId:'owner'};
+          next();
+        });
+        app.use('/billing', provider.createBillingRoutes({tiers}));
+        app.use('/receipt', provider.createBillingRoutes({tiers,providerName:'receipt'}));
+        const server = app.listen(0,'127.0.0.1');
+        await once(server,'listening');
+        const results = [];
+        try {
+          for (const [method,path,auth,body] of data.cases) {
+            const request = await fetch(`http://127.0.0.1:${server.address().port}${path}`, {
+              method, headers:{'Content-Type':'application/json', ...(auth ? {'X-Billing-Fixture':'yes'} : {})},
+              body:body === null ? undefined : JSON.stringify(body),
+            });
+            results.push([request.status, await request.json()]);
+          }
+        } finally { await new Promise(resolve => server.close(resolve)); }
+        const secret = provider.billingRoutesSecretDefinitions[0];
+        console.log(JSON.stringify({results, calls, catalog, secret}));
+        """,
+        {
+            "origin": origin,
+            "cases": cases,
+            "tiers": [
+                {
+                    "id": tier.id,
+                    "name": tier.name,
+                    "features": tier.features,
+                    "limits": tier.limits,
+                    **(
+                        {"priceMonthly": tier.price_monthly}
+                        if tier.price_monthly is not None
+                        else {}
+                    ),
+                    **(
+                        {"priceYearly": tier.price_yearly}
+                        if tier.price_yearly is not None
+                        else {}
+                    ),
+                    **(
+                        {"stripePriceId": tier.stripe_price_id}
+                        if tier.stripe_price_id is not None
+                        else {}
+                    ),
+                }
+                for tier in _TIERS.get_pricing_tiers()
+            ],
+        },
+        fixtures=(fixture,),
+    )
+    monkeypatch.setenv("APP_ORIGIN", origin)
+    bonds = BondRegistry()
+    calls = []
+
+    class Plans:
+        catalog = None
+
+        def register_plans(self, plans):
+            if self.catalog is None:
+                self.catalog = plans
+
+        def find_plan(self, _):
+            return {"title": "Legacy", "capabilities": {"premium": True}}
+
+    class Users:
+        async def find_one(self, table, *, id):
+            assert (table, id) == ("users", "owner")
+            return {"planKey": "legacy"}
+
+    class Payment:
+        provider_name = "stripe"
+
+        async def update_subscription(self, user, product):
+            calls.append(["checkout", user, product])
+            if product == "price_team_year":
+                return {"updated": True, "subscription": {"productId": product}}
+            return {"checkoutUrl": "https://pay.example.test/checkout"}
+
+        async def cancel_subscription(self, user):
+            calls.append(["cancel", user])
+            return False
+
+        async def create_portal_session(self, user, *, return_url):
+            calls.append(["portal", user, return_url])
+            return {"id": "fixture", "url": return_url}
+
+    plans = Plans()
+    bonds.bond("plans", plans)
+    bonds.bond(
+        "payments", "receipt", type("Receipt", (), {"provider_name": "receipt"})()
+    )
+    bonds.bond("payments", "stripe", Payment())
+
+    def resolve(request):
+        return "owner" if request.headers.get("X-Billing-Fixture") else None
+
+    app = FastAPI()
+    app.include_router(
+        create_billing_routes(
+            BillingRoutesOptions(_TIERS, resolve_user_id=resolve), bonds, Users()
+        ),
+        prefix="/billing",
+    )
+    app.include_router(
+        create_billing_routes(
+            BillingRoutesOptions(
+                _TIERS, provider_name="receipt", resolve_user_id=resolve
+            ),
+            bonds,
+        ),
+        prefix="/receipt",
+    )
+    results = []
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url=origin,
+    ) as client:
+        for method, path, auth, data in cases:
+            reply = await client.request(
+                method,
+                path,
+                headers={"X-Billing-Fixture": "yes"} if auth else {},
+                json=data,
+            )
+            results.append([reply.status_code, reply.json()])
+    secret = Secrets(bonds).get_secret_definition("STRIPE_SECRET_KEY")
+    assert secret is BILLING_ROUTES_SECRET_DEFINITIONS[0]
+    assert {
+        "results": results,
+        "calls": calls,
+        "catalog": plans.catalog,
+        "secret": {
+            "key": secret.key,
+            "required": secret.required,
+            "description": secret.description,
+            "helpUrl": secret.help_url,
+            "example": secret.example,
+        },
+    } == original
 
 
 async def test_billing_router_captures_owner_checkout_and_reports_stored_tier(

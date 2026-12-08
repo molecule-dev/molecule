@@ -547,6 +547,7 @@ def create_app(
         schemas.append(audit_provider.migration)
     workflow_provider = bonds.get("workflow")
     if isinstance(workflow_provider, DatabaseWorkflow):
+        workflow_provider.set_default_workflow_locale(I18n(bonds))
         schemas.append(workflow_provider.migration)
     moderation = bonds.get("ai-moderation-pipeline")
     if isinstance(moderation, ModerationPipeline):

@@ -3,13 +3,14 @@
 import asyncio
 import json
 import re
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from datetime import UTC, datetime
 from decimal import Decimal
-from html import escape
+from math import isfinite
 from typing import TypedDict, cast
 from uuid import uuid4
 
+from molecule_api.bonds.csv_format import format_csv, format_excel
 from molecule_api.bonds.reporting_queries import (
     BuiltQuery,
     build_aggregate_count_sql,
@@ -18,6 +19,7 @@ from molecule_api.bonds.reporting_queries import (
     sanitize_identifier,
 )
 from molecule_api.database import Database, DataStore, Row
+from molecule_api.js_values import js_number
 from molecule_api.reporting import (
     AggregateQuery,
     AggregateResult,
@@ -29,13 +31,7 @@ from molecule_api.reporting import (
     TimeSeriesResult,
 )
 
-_SPREADSHEET_NS = "urn:schemas-microsoft-com:office:spreadsheet"
-_SPREADSHEET_HEADER = (
-    '<?xml version="1.0"?>\n<?mso-application progid="Excel.Sheet"?>\n'
-)
-_WORKBOOK = f'<Workbook xmlns="{_SPREADSHEET_NS}" xmlns:ss="{_SPREADSHEET_NS}">'
 _INTEGER = re.compile(r"[+-]?[0-9]+")
-_NUMBER_TEXT = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
 
 
 class StoredSchedule(TypedDict):
@@ -103,6 +99,9 @@ def cron_matches(expression: str, when: datetime) -> bool:
         )
     minute, hour, day, month, weekday = fields
     utc = _utc(when)
+    minute_match = utc.minute in parse_cron_field(minute, 0, 59)
+    hour_match = utc.hour in parse_cron_field(hour, 0, 23)
+    month_match = utc.month in parse_cron_field(month, 1, 12)
     day_match = utc.day in parse_cron_field(day, 1, 31)
     weekday_values = parse_cron_field(weekday, 0, 7)
     weekday_number = (utc.weekday() + 1) % 7
@@ -114,12 +113,7 @@ def cron_matches(expression: str, when: datetime) -> bool:
         if day != "*" and weekday != "*"
         else day_match and weekday_match
     )
-    return (
-        utc.minute in parse_cron_field(minute, 0, 59)
-        and utc.hour in parse_cron_field(hour, 0, 23)
-        and utc.month in parse_cron_field(month, 1, 12)
-        and calendar_match
-    )
+    return minute_match and hour_match and month_match and calendar_match
 
 
 def is_schedule_due(schedule: StoredSchedule, now: datetime) -> bool:
@@ -150,68 +144,39 @@ def _json_value(value: object) -> str:
     raise TypeError(f"Unsupported reporting value type {type(value).__name__}")
 
 
-def _text(value: object) -> str:
-    if value is None:
-        return ""
-    if isinstance(value, bool):
-        return str(value).lower()
-    return _date_text(value)
-
-
-def _csv_cell(value: object) -> str:
-    text = _text(value)
-    if text[:1] in {"=", "+", "-", "@", "\t", "\r"} and not (
-        isinstance(value, (int, float, Decimal)) or _NUMBER_TEXT.fullmatch(text)
-    ):
-        text = "'" + text
-    return (
-        '"' + text.replace('"', '""') + '"'
-        if any(character in text for character in ',"\n\r')
-        else text
-    )
-
-
-def _spreadsheet_row(values: list[object]) -> str:
-    cells = []
-    for value in values:
-        cell_type = "Number" if type(value) in {int, float} else "String"
-        cells.append(
-            f'<Cell><Data ss:Type="{cell_type}">{escape(_text(value), quote=False).replace(chr(34), "&quot;")}</Data></Cell>'
-        )
-    return "<Row>" + "".join(cells) + "</Row>"
+def _json_export_value(value: object) -> object:
+    if isinstance(value, Mapping):
+        return {key: _json_export_value(item) for key, item in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_json_export_value(item) for item in value]
+    if isinstance(value, float):
+        if not isfinite(value):
+            return None
+        if abs(value) < 1e21 and value.is_integer():
+            return int(value)
+    return value
 
 
 def _format_export(rows: list[Row], format: ExportFormat) -> bytes:
     if format == "json":
         return json.dumps(
-            rows, default=_json_value, indent=2, ensure_ascii=False
+            _json_export_value(rows),
+            default=_json_value,
+            indent=2,
+            ensure_ascii=False,
+            allow_nan=False,
         ).encode()
-    columns = list(rows[0]) if rows else []
+    cells = [
+        {
+            key: _date_text(value) if isinstance(value, (datetime, Decimal)) else value
+            for key, value in row.items()
+        }
+        for row in rows
+    ]
     if format == "csv":
-        if not columns:
-            return b""
-        lines = [",".join(map(_csv_cell, columns))]
-        lines.extend(
-            ",".join(_csv_cell(row.get(column)) for column in columns) for row in rows
-        )
-        return "\n".join(lines).encode()
+        return format_csv(cells).encode()
     if format == "xlsx":
-        sheet = '<Worksheet ss:Name="Report">'
-        if not columns:
-            return f"{_SPREADSHEET_HEADER}{_WORKBOOK}{sheet}<Table></Table></Worksheet></Workbook>".encode()
-        spreadsheet = [
-            _SPREADSHEET_HEADER.rstrip("\n"),
-            _WORKBOOK,
-            sheet,
-            "<Table>",
-            _spreadsheet_row(list(columns)),
-        ]
-        spreadsheet.extend(
-            _spreadsheet_row([row.get(column) for column in columns]) for row in rows
-        )
-        return "\n".join(
-            [*spreadsheet, "</Table>", "</Worksheet>", "</Workbook>"]
-        ).encode()
+        return format_excel(cells, worksheet="Report").encode()
     raise ValueError(f"Unsupported report format {format!r}")
 
 
@@ -270,7 +235,13 @@ class DatabaseReporting:
             {
                 "date": _date_text(row["date"]),
                 "values": {
-                    key: (value if type(value) in {int, float} else float(value or 0))
+                    key: (
+                        value
+                        if type(value) in {int, float}
+                        else float(value)
+                        if isinstance(value, Decimal)
+                        else js_number(value)
+                    )
                     for key, value in row.items()
                     if key != "date"
                 },
