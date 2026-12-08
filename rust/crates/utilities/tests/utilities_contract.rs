@@ -167,7 +167,16 @@ fn validation_predicates_match_typescript() {
     )
     .unwrap_err();
     assert_eq!(rejected.resource, "Article");
-    assert_eq!(rejected.field, "tags.[0]");
+    assert_eq!(rejected.field, "tags.0");
+
+    type Grid = std::collections::BTreeMap<String, Vec<Vec<u8>>>;
+    let grid = serde_json::json!({"[2]": [[1], [2, false]]});
+    let nested = validation::get_valid_props::<Grid>("Grid", grid).unwrap_err();
+    assert_eq!(nested.field, "[2].1.1");
+
+    let flags = serde_json::json!([true, 0]);
+    let at_root = validation::get_valid_props::<Vec<bool>>("Flags", flags).unwrap_err();
+    assert_eq!(at_root.field, "1");
 }
 
 #[test]
