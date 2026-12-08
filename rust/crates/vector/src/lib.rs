@@ -1,8 +1,9 @@
-//! Embedding stores for local memory, ChromaDB, and PostgreSQL pgvector.
+//! Embedding stores for local memory, ChromaDB, PostgreSQL pgvector, and Pinecone.
 
 mod chroma;
 mod memory;
 mod pgvector;
+pub mod pinecone;
 
 pub use chroma::{Chroma, ChromaOptions};
 pub use memory::Memory;

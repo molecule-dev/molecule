@@ -1,0 +1,214 @@
+use std::{
+    collections::VecDeque,
+    sync::{Arc, Mutex},
+};
+
+use futures_util::stream;
+use molecule_api::{
+    ai::{AI, AiProvider, Chat, ChatStream, Content, Event, Usage},
+    bond::Registry,
+};
+use molecule_api_ai_text::{
+    TextError,
+    composer::{ComposeOptions, Length, Reply, Tone, compose_email},
+    extraction::{ExtractOptions, Field, FieldType, extract_fields, missing_required_fields},
+};
+use serde_json::json;
+
+#[tokio::test]
+async fn composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_text() {
+    let registry = Registry::default();
+    let options = ComposeOptions {
+        brief: "Share the public Rust project demo schedule".into(),
+        audience: Some("the team".into()),
+        sender_name: Some("Rust Project".into()),
+        tone: Tone::Friendly,
+        length: Length::Short,
+        in_reply_to: Some(Reply {
+            from: Some("team@example.test".into()),
+            subject: Some("Demo times".into()),
+            body: "The demo is next week.".into(),
+        }),
+        model: Some("rust-fixture-model".into()),
+        provider: Some("rust-draft-fixture".into()),
+        ..ComposeOptions::default()
+    };
+    assert_eq!(
+        compose_email(&registry, options.clone()).await,
+        Err(TextError::MissingChatProvider)
+    );
+    let provider = Arc::new(Mock::new([
+        vec![
+            Event::Thinking {
+                content: "internal provider note".into(),
+            },
+            text("Before the result:\n```json\n{\"subject\":\"Demo schedule\","),
+            text(
+                "\"body\":\"Hello team,\\nThe demo is next week.\\nRust Project\",\"reasoning\":\"Short and friendly\"}\n```",
+            ),
+            done(),
+        ],
+        vec![text("A plain draft without JSON."), done()],
+    ]));
+    registry.bond_named(AI, "rust-draft-fixture", provider.clone());
+    let draft = compose_email(&registry, options.clone()).await.unwrap();
+    assert_eq!(draft.subject, "Demo schedule");
+    assert_eq!(
+        draft.body,
+        "Hello team,\nThe demo is next week.\nRust Project"
+    );
+    assert_eq!(draft.reasoning.as_deref(), Some("Short and friendly"));
+    let fallback = compose_email(&registry, options.clone()).await.unwrap();
+    assert_eq!(fallback.subject, "(draft failed)");
+    assert_eq!(fallback.body, "A plain draft without JSON.");
+    assert_eq!(fallback.reasoning.as_deref(), Some("malformed JSON"));
+    options.cancellation.cancel();
+    assert_eq!(
+        compose_email(&registry, options).await,
+        Err(TextError::Cancelled)
+    );
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls.len(), 2);
+    assert_eq!(calls[0].model.as_deref(), Some("rust-fixture-model"));
+    assert_eq!(calls[0].temperature, Some(0.4));
+    assert!(!calls[0].stream);
+    let Content::Text(prompt) = &calls[0].messages[0].content else {
+        panic!("expected one text prompt");
+    };
+    for expected in [
+        "Rust Project",
+        "friendly",
+        "3–5 sentences",
+        "the team",
+        "Demo times",
+        "The demo is next week.",
+    ] {
+        assert!(prompt.contains(expected));
+    }
+}
+
+#[tokio::test]
+async fn extraction_validates_field_types_confidence_and_required_fields() {
+    let registry = Registry::default();
+    let provider = Arc::new(Mock::new([
+        vec![
+            text("Here is the result: {\"data\":{\"supplier\":\"Rust fixtures\","),
+            text("\"total\":12.5,\"date\":\"2026-02-30\",\"optional\":true,\"invented\":2},"),
+            text(
+                "\"confidence\":{\"supplier\":0.9,\"total\":2,\"optional\":\"high\",\"invented\":1},\"reasoning\":\"Fixture\"} trailing.",
+            ),
+            done(),
+        ],
+        vec![text("malformed output"), done()],
+        vec![Event::Error {
+            message: "synthetic provider failure".into(),
+            error_key: None,
+        }],
+    ]));
+    registry.bond(AI, provider.clone());
+    let options = ExtractOptions {
+        text: "Table: Rust fixtures, total 12.50.".into(),
+        context: Some("Invoice demonstration".into()),
+        fields: vec![
+            field("supplier", FieldType::String, true),
+            field("total", FieldType::Number, true),
+            field("date", FieldType::Date, true),
+            field("optional", FieldType::Boolean, false),
+        ],
+        ..ExtractOptions::default()
+    };
+    let extraction = extract_fields(&registry, options.clone()).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(&extraction).unwrap(),
+        json!({
+            "data":{"supplier":"Rust fixtures","total":12.5,"date":null,"optional":true},
+            "confidence":{"supplier":0.9},"reasoning":"Fixture",
+        })
+    );
+    assert_eq!(
+        missing_required_fields(&extraction, &options.fields),
+        ["date"]
+    );
+    let malformed = extract_fields(&registry, options.clone()).await.unwrap();
+    assert!(malformed.data.is_empty());
+    assert_eq!(
+        missing_required_fields(&malformed, &options.fields),
+        ["supplier", "total", "date"]
+    );
+    assert_eq!(
+        malformed.reasoning.as_deref(),
+        Some("AI returned malformed JSON")
+    );
+    let mut invalid = options.clone();
+    invalid.fields.push(field("total", FieldType::String, true));
+    assert_eq!(
+        extract_fields(&registry, invalid).await,
+        Err(TextError::InvalidExtraction)
+    );
+    assert_eq!(
+        extract_fields(&registry, options).await,
+        Err(TextError::ProviderFailed)
+    );
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls.len(), 3);
+    assert_eq!(calls[0].temperature, Some(0.0));
+    let Content::Text(prompt) = &calls[0].messages[0].content else {
+        panic!("expected a text prompt");
+    };
+    assert!(prompt.contains("\"total\" (number) (REQUIRED)"));
+    assert!(prompt.contains("Invoice demonstration"));
+    assert!(prompt.contains("12.50"));
+}
+
+fn field(name: &str, field_type: FieldType, required: bool) -> Field {
+    Field {
+        name: name.to_owned(),
+        description: format!("Fixture {name}"),
+        field_type,
+        required,
+    }
+}
+
+fn text(content: &str) -> Event {
+    Event::Text {
+        content: content.into(),
+    }
+}
+
+fn done() -> Event {
+    Event::Done {
+        usage: Usage::default(),
+        provider: None,
+    }
+}
+
+struct Mock {
+    replies: Mutex<VecDeque<Vec<Event>>>,
+    calls: Mutex<Vec<Chat>>,
+}
+
+impl Mock {
+    fn new(replies: impl IntoIterator<Item = Vec<Event>>) -> Self {
+        Self {
+            replies: Mutex::new(replies.into_iter().collect()),
+            calls: Mutex::new(Vec::new()),
+        }
+    }
+}
+
+impl AiProvider for Mock {
+    fn name(&self) -> &str {
+        "draft-extraction-fixture"
+    }
+
+    fn chat(&self, params: Chat) -> ChatStream<'_> {
+        self.calls.lock().unwrap().push(params);
+        let events = self
+            .replies
+            .lock()
+            .unwrap()
+            .pop_front()
+            .expect("one reply per test request");
+        Box::pin(stream::iter(events.into_iter().map(Ok)))
+    }
+}

@@ -1,6 +1,8 @@
 //! Classification and summarization using the application's registered chat providers.
 
 pub mod classification;
+pub mod composer;
+pub mod extraction;
 pub mod summarization;
 
 use std::{
@@ -21,6 +23,7 @@ pub enum TextError {
     MissingChatProvider,
     MissingLabels,
     InvalidScores,
+    InvalidExtraction,
     Cancelled,
     ProviderFailed,
     OutputTooLarge,
@@ -40,6 +43,7 @@ impl fmt::Display for TextError {
             Self::MissingChatProvider => "AI chat provider is not bonded",
             Self::MissingLabels => "Classification requires a non-empty labels array",
             Self::InvalidScores => "Could not parse a JSON scores object from the model output",
+            Self::InvalidExtraction => "Document extraction requires distinct, nonempty field names and a finite temperature",
             Self::Cancelled => "AI text request cancelled",
             Self::ProviderFailed => "AI chat provider could not complete the request",
             Self::OutputTooLarge => "AI chat response exceeded the text output limit",
@@ -136,4 +140,25 @@ async fn complete(
             Some(Ok(_)) => {}
         }
     }
+}
+
+fn parse_object<T: serde::de::DeserializeOwned>(text: &str) -> Option<T> {
+    if let Ok(value) = serde_json::from_str(text) {
+        return Some(value);
+    }
+    let fenced = text
+        .split_once("```")
+        .and_then(|(_, remaining)| remaining.split_once("```"))
+        .map(|(body, _)| body);
+    for region in fenced.into_iter().chain(std::iter::once(text)) {
+        for (offset, _) in region.match_indices('{').take(32) {
+            if let Some(Ok(value)) = serde_json::Deserializer::from_str(&region[offset..])
+                .into_iter::<T>()
+                .next()
+            {
+                return Some(value);
+            }
+        }
+    }
+    None
 }

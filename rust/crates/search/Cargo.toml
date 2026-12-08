@@ -14,8 +14,10 @@ serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true
 
-[dev-dependencies]
 uuid.workspace = true
+
+[dev-dependencies]
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 
 [lints]
 workspace = true

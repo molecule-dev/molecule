@@ -1,0 +1,476 @@
+//! Full-text indexes over native PostgreSQL tsvector and SQLite FTS5.
+
+mod queries;
+
+use std::{
+    collections::{BTreeMap, BTreeSet},
+    fmt::Write,
+    sync::Arc,
+};
+
+use async_trait::async_trait;
+use molecule_api::{
+    database::{
+        Cell, Database, DatabaseError, ErrorKind, Parameter, Row, Transaction, with_transaction,
+    },
+    search::{
+        BulkIndexResult, Document, FieldType, IndexDocument, IndexSchema, SearchError,
+        SearchProvider, SearchQuery, SearchResult, SuggestOptions, Suggestion,
+    },
+};
+use serde_json::{Map, Value};
+
+#[derive(Clone)]
+pub struct PostgresSearchOptions {
+    pub language: String,
+    pub table_prefix: String,
+    pub gin_index: bool,
+}
+
+impl Default for PostgresSearchOptions {
+    fn default() -> Self {
+        Self {
+            language: "english".into(),
+            table_prefix: "search_".into(),
+            gin_index: true,
+        }
+    }
+}
+
+#[derive(Clone)]
+enum Backend {
+    Sqlite,
+    Postgres(PostgresSearchOptions),
+}
+
+#[derive(Clone)]
+pub struct DatabaseSearch {
+    database: Arc<dyn Database>,
+    backend: Backend,
+}
+
+impl DatabaseSearch {
+    pub fn sqlite(database: Arc<dyn Database>) -> Self {
+        Self {
+            database,
+            backend: Backend::Sqlite,
+        }
+    }
+
+    pub fn postgres(
+        database: Arc<dyn Database>,
+        options: PostgresSearchOptions,
+    ) -> Result<Self, SearchError> {
+        if options.language.is_empty()
+            || options.table_prefix.is_empty()
+            || options.table_prefix.len() > 35
+            || options.language.len() > 63
+            || !options
+                .language
+                .bytes()
+                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+        {
+            return Err(SearchError::InvalidConfiguration);
+        }
+        Ok(Self {
+            database,
+            backend: Backend::Postgres(options),
+        })
+    }
+
+    fn tables(&self, name: &str) -> Result<Tables, SearchError> {
+        if name.is_empty() || name.len() > 128 {
+            return Err(SearchError::InvalidInput);
+        }
+        match &self.backend {
+            Backend::Sqlite => {
+                let mut encoded = String::new();
+                for unit in name.encode_utf16() {
+                    let [first, second] = unit.to_le_bytes();
+                    write!(encoded, "{first:02x}{second:02x}").expect("infallible string write");
+                }
+                Ok(Tables {
+                    docs: format!("molecule_search_docs_{encoded}"),
+                    fts: format!("molecule_search_fts_{encoded}"),
+                    meta: None,
+                })
+            }
+            Backend::Postgres(options) => {
+                let docs = sanitize(&format!("{}{name}", options.table_prefix));
+                if docs.len() > 51
+                    || docs == sanitize(&format!("{}schema_meta", options.table_prefix))
+                {
+                    return Err(SearchError::InvalidInput);
+                }
+                let meta = Some(sanitize(&format!("{}schema_meta", options.table_prefix)));
+                Ok(Tables {
+                    docs,
+                    fts: String::new(),
+                    meta,
+                })
+            }
+        }
+    }
+
+    async fn ensure_sqlite(
+        transaction: &mut dyn Transaction,
+        tables: Tables,
+        searchable: Option<Vec<String>>,
+    ) -> Result<(), SearchFailure> {
+        let Tables { docs, fts, .. } = tables;
+        let filter = if let Some(fields) = searchable {
+            let fields = serde_json::to_vec(&fields).map_err(|_| SearchError::InvalidInput)?;
+            let mut hex = String::with_capacity(fields.len() * 2);
+            for byte in fields {
+                write!(hex, "{byte:02x}").expect("infallible string write");
+            }
+            format!("AND field.key IN (SELECT value FROM json_each(CAST(X'{hex}' AS TEXT)))")
+        } else {
+            String::new()
+        };
+        let content = format!(
+            r#"(SELECT coalesce(group_concat(part.value,' '),'')
+            FROM json_each(new.document) AS field,
+            json_each(CASE WHEN field.type='array' THEN field.value ELSE json_array(field.atom) END) AS part
+            WHERE field.type IN ('text','array') AND part.type='text' {filter})"#
+        );
+        for statement in [
+            format!("CREATE TABLE IF NOT EXISTS {docs} (rowid INTEGER PRIMARY KEY,id TEXT NOT NULL UNIQUE,
+                document TEXT NOT NULL CHECK(json_type(document)='object'))"),
+            format!("CREATE VIRTUAL TABLE IF NOT EXISTS {fts} USING fts5(content)"),
+            format!("CREATE TRIGGER IF NOT EXISTS {docs}_insert AFTER INSERT ON {docs} BEGIN
+                INSERT INTO {fts}(rowid,content) VALUES (new.rowid,{content}); END"),
+            format!("CREATE TRIGGER IF NOT EXISTS {docs}_update AFTER UPDATE OF document ON {docs} BEGIN
+                UPDATE {fts} SET content={content} WHERE rowid=new.rowid; END"),
+            format!("CREATE TRIGGER IF NOT EXISTS {docs}_delete AFTER DELETE ON {docs} BEGIN
+                DELETE FROM {fts} WHERE rowid=old.rowid; END"),
+        ] {
+            transaction.query(&statement,&[]).await?;
+        }
+        Ok(())
+    }
+
+    async fn ensure_postgres(
+        transaction: &mut dyn Transaction,
+        tables: Tables,
+        indexed: bool,
+        schema: Option<Value>,
+    ) -> Result<(), SearchFailure> {
+        let docs = tables.docs;
+        let meta = tables.meta.expect("PostgreSQL search metadata table");
+        for statement in [
+            format!(
+                "CREATE TABLE IF NOT EXISTS \"{docs}\" (id TEXT PRIMARY KEY, document JSONB NOT NULL, search_vector TSVECTOR, content TEXT NOT NULL DEFAULT '')"
+            ),
+            format!(
+                "ALTER TABLE \"{docs}\" ADD COLUMN IF NOT EXISTS content TEXT NOT NULL DEFAULT ''"
+            ),
+            format!(
+                "CREATE INDEX IF NOT EXISTS \"idx_{docs}_doc\" ON \"{docs}\" USING GIN(document)"
+            ),
+            format!(
+                "CREATE TABLE IF NOT EXISTS \"{meta}\" (table_name TEXT PRIMARY KEY, fields JSONB NOT NULL)"
+            ),
+        ] {
+            transaction.query(&statement, &[]).await?;
+        }
+        if indexed {
+            transaction.query(&format!("CREATE INDEX IF NOT EXISTS \"idx_{docs}_fts\" ON \"{docs}\" USING GIN(search_vector)"),&[]).await?;
+        }
+        if let Some(schema) = schema {
+            transaction.query(
+                &format!("INSERT INTO \"{meta}\" (table_name,fields) VALUES ($1,$2) ON CONFLICT (table_name) DO UPDATE SET fields=excluded.fields"),
+                &[Parameter::Text(&docs),Parameter::Json(&schema)],
+            ).await?;
+        }
+        Ok(())
+    }
+
+    async fn field_types(
+        &self,
+        tables: &Tables,
+    ) -> Result<BTreeMap<String, FieldType>, SearchFailure> {
+        let Some(meta) = &tables.meta else {
+            return Ok(BTreeMap::new());
+        };
+        let sql = format!("SELECT fields FROM \"{meta}\" WHERE table_name=$1");
+        match self
+            .database
+            .query(&sql, &[Parameter::Text(&tables.docs)])
+            .await
+        {
+            Ok(result) => result
+                .rows
+                .into_iter()
+                .next()
+                .and_then(|mut row| row.remove("fields"))
+                .map(|cell| {
+                    json_cell(cell).and_then(|value| {
+                        serde_json::from_value(value)
+                            .map_err(|_| SearchError::InvalidResponse.into())
+                    })
+                })
+                .unwrap_or_else(|| Ok(BTreeMap::new())),
+            Err(error) if error.code() == Some("42P01") => Ok(BTreeMap::new()),
+            Err(error) => Err(error.into()),
+        }
+    }
+}
+
+#[derive(Clone)]
+struct Tables {
+    docs: String,
+    fts: String,
+    meta: Option<String>,
+}
+
+#[async_trait]
+impl SearchProvider for DatabaseSearch {
+    async fn create_index(
+        &self,
+        name: &str,
+        schema: Option<&IndexSchema>,
+    ) -> Result<(), SearchError> {
+        let tables = self.tables(name)?;
+        match &self.backend {
+            Backend::Sqlite => {
+                let fields = schema.map(|schema| schema.searchable_fields.clone());
+                with_transaction(self.database.as_ref(), |transaction| {
+                    Box::pin(Self::ensure_sqlite(transaction, tables, fields))
+                })
+                .await
+            }
+            Backend::Postgres(options) => {
+                let schema = schema
+                    .map(|schema| serde_json::to_value(&schema.fields))
+                    .transpose()
+                    .map_err(|_| SearchError::InvalidInput)?;
+                let indexed = options.gin_index;
+                with_transaction(self.database.as_ref(), |transaction| {
+                    Box::pin(Self::ensure_postgres(transaction, tables, indexed, schema))
+                })
+                .await
+            }
+        }
+        .map_err(SearchFailure::error)
+    }
+
+    async fn delete_index(&self, name: &str) -> Result<(), SearchError> {
+        let tables = self.tables(name)?;
+        with_transaction(self.database.as_ref(), |transaction| {
+            Box::pin(async move {
+                transaction
+                    .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.docs), &[])
+                    .await?;
+                if let Some(meta) = tables.meta {
+                    let exists = transaction
+                        .query(
+                            "SELECT to_regclass($1)::text AS relation",
+                            &[Parameter::Text(&meta)],
+                        )
+                        .await?;
+                    if exists
+                        .rows
+                        .first()
+                        .is_some_and(|row| matches!(row.get("relation"), Some(Cell::Text(_))))
+                    {
+                        transaction
+                            .query(
+                                &format!("DELETE FROM \"{meta}\" WHERE table_name=$1"),
+                                &[Parameter::Text(&tables.docs)],
+                            )
+                            .await?;
+                    }
+                } else {
+                    transaction
+                        .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.fts), &[])
+                        .await?;
+                }
+                Ok::<_, SearchFailure>(())
+            })
+        })
+        .await
+        .map_err(SearchFailure::error)
+    }
+
+    async fn index(&self, name: &str, id: &str, document: &Document) -> Result<(), SearchError> {
+        let tables = self.tables(name)?;
+        if id.is_empty() || id.len() > 4096 {
+            return Err(SearchError::InvalidInput);
+        }
+        let serialized = Value::Object(document.clone());
+        let (sql, parameters) = match &self.backend {
+            Backend::Sqlite => (
+                format!(
+                    r#"INSERT INTO "{}" (id,document) VALUES ($1,$2)
+                ON CONFLICT(id) DO UPDATE SET document=excluded.document"#,
+                    tables.docs
+                ),
+                vec![Parameter::Text(id), Parameter::Json(&serialized)],
+            ),
+            Backend::Postgres(options) => {
+                let text = full_text(document);
+                self.database.query(&format!(r#"INSERT INTO "{}" (id,document,search_vector,content)
+                    VALUES ($1,$2,to_tsvector($3::regconfig,$4),$4) ON CONFLICT(id) DO UPDATE SET
+                    document=excluded.document,search_vector=excluded.search_vector,content=excluded.content"#,tables.docs),
+                    &[Parameter::Text(id),Parameter::Json(&serialized),Parameter::Text(&options.language),Parameter::Text(&text)],
+                ).await.map_err(|error|SearchFailure::from(error).error())?;
+                return Ok(());
+            }
+        };
+        self.database
+            .query(&sql, &parameters)
+            .await
+            .map_err(|error| SearchFailure::from(error).error())?;
+        Ok(())
+    }
+
+    async fn bulk_index(
+        &self,
+        name: &str,
+        documents: &[IndexDocument],
+    ) -> Result<BulkIndexResult, SearchError> {
+        self.tables(name)?;
+        let mut result = BulkIndexResult::default();
+        for document in documents {
+            match self.index(name, &document.id, &document.document).await {
+                Ok(()) => result.indexed += 1,
+                Err(error) => {
+                    result.failed += 1;
+                    result.errors.insert(document.id.clone(), error.to_string());
+                }
+            }
+        }
+        Ok(result)
+    }
+
+    async fn search(&self, name: &str, query: &SearchQuery) -> Result<SearchResult, SearchError> {
+        let tables = self.tables(name)?;
+        self.search_page(tables, query)
+            .await
+            .map_err(SearchFailure::error)
+    }
+
+    async fn delete(&self, name: &str, id: &str) -> Result<(), SearchError> {
+        let tables = self.tables(name)?;
+        self.database
+            .query(
+                &format!("DELETE FROM \"{}\" WHERE id=$1", tables.docs),
+                &[Parameter::Text(id)],
+            )
+            .await
+            .map_err(|error| SearchFailure::from(error).error())?;
+        Ok(())
+    }
+
+    async fn suggest(
+        &self,
+        name: &str,
+        text: &str,
+        options: &SuggestOptions,
+    ) -> Result<Vec<Suggestion>, SearchError> {
+        let tables = self.tables(name)?;
+        self.suggestions(tables, text, options)
+            .await
+            .map_err(SearchFailure::error)
+    }
+
+    async fn get_document(&self, name: &str, id: &str) -> Result<Option<Document>, SearchError> {
+        let tables = self.tables(name)?;
+        let result = self
+            .database
+            .query(
+                &format!("SELECT document FROM \"{}\" WHERE id=$1", tables.docs),
+                &[Parameter::Text(id)],
+            )
+            .await
+            .map_err(|error| SearchFailure::from(error).error())?;
+        result
+            .rows
+            .into_iter()
+            .next()
+            .map(parse_document)
+            .transpose()
+            .map_err(SearchFailure::error)
+    }
+}
+
+fn sanitize(value: &str) -> String {
+    value
+        .chars()
+        .map(|value| {
+            if value.is_ascii_alphanumeric() || value == '_' {
+                value.to_ascii_lowercase()
+            } else {
+                '_'
+            }
+        })
+        .collect()
+}
+
+fn full_text(document: &Document) -> String {
+    document
+        .values()
+        .flat_map(|value| match value {
+            Value::String(value) => vec![value.as_str()],
+            Value::Array(values) => values.iter().filter_map(Value::as_str).collect(),
+            _ => Vec::new(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn words(text: &str) -> BTreeSet<&str> {
+    text.split(|character: char| !character.is_alphanumeric())
+        .filter(|word| !word.is_empty())
+        .collect()
+}
+
+fn parse_document(mut row: Row) -> Result<Map<String, Value>, SearchFailure> {
+    match json_cell(row.remove("document").ok_or(SearchError::InvalidResponse)?)? {
+        Value::Object(document) => Ok(document),
+        _ => Err(SearchError::InvalidResponse.into()),
+    }
+}
+
+fn json_cell(cell: Cell) -> Result<Value, SearchFailure> {
+    match cell {
+        Cell::Json(value) => Ok(value),
+        Cell::Text(text) => {
+            serde_json::from_str(&text).map_err(|_| SearchError::InvalidResponse.into())
+        }
+        _ => Err(SearchError::InvalidResponse.into()),
+    }
+}
+
+enum SearchFailure {
+    Database(DatabaseError),
+    Search(SearchError),
+}
+
+impl SearchFailure {
+    fn error(self) -> SearchError {
+        match self {
+            Self::Search(error) => error,
+            Self::Database(error) if error.kind() == ErrorKind::Connection => {
+                SearchError::Unavailable
+            }
+            Self::Database(error) if error.kind() == ErrorKind::InvalidParameters => {
+                SearchError::InvalidInput
+            }
+            Self::Database(_) => SearchError::FailedTask,
+        }
+    }
+}
+
+impl From<DatabaseError> for SearchFailure {
+    fn from(error: DatabaseError) -> Self {
+        Self::Database(error)
+    }
+}
+
+impl From<SearchError> for SearchFailure {
+    fn from(error: SearchError) -> Self {
+        Self::Search(error)
+    }
+}

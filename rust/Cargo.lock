@@ -3302,6 +3302,7 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "axum",
+ "chrono",
  "fs2",
  "futures-util",
  "http",
@@ -3656,6 +3657,18 @@ dependencies = [
  "tokio",
  "tower",
  "url",
+ "uuid",
+]
+
+[[package]]
+name = "molecule-api-compliance-gdpr"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "chrono",
+ "molecule-api",
+ "serde_json",
+ "tokio",
  "uuid",
 ]
 
@@ -4983,6 +4996,7 @@ dependencies = [
  "async-trait",
  "molecule-api",
  "molecule-api-http",
+ "molecule-api-sqlx",
  "reqwest",
  "serde",
  "serde_json",
@@ -5418,6 +5432,7 @@ name = "molecule-api-vector"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "axum",
  "molecule-api",
  "molecule-api-http",
  "molecule-api-sqlx",

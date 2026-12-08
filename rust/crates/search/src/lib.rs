@@ -1,5 +1,7 @@
 //! Search providers for Meilisearch and Typesense.
 
+pub mod database;
+
 use std::time::Instant;
 
 use molecule_api::search::{Document, SearchError, SearchQuery, SearchResult};

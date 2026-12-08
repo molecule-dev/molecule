@@ -17,6 +17,7 @@ pub mod cache;
 pub mod calendar;
 pub mod channel;
 pub mod code_sandbox;
+pub mod compliance;
 pub mod config;
 pub mod content;
 pub mod cron;

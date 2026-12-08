@@ -740,7 +740,17 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "extraction_validates_field_types_confidence_and_required_fields",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/extraction.rs"
+      ]
     },
     "@molecule/api-ai-email-composer": {
       "group": "ai",
@@ -752,7 +762,17 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_text",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/composer.rs"
+      ]
     },
     "@molecule/api-ai-embeddings": {
       "group": "core",
@@ -1757,7 +1777,17 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "pinecone_enforces_index_scope_and_normalizes_batch_filter_and_score_contracts",
+          "mode": "stub-server",
+          "path": "rust/crates/vector/tests/pinecone_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/vector/src/pinecone.rs"
+      ]
     },
     "@molecule/api-ai-video-generation": {
       "group": "core",
@@ -2878,7 +2908,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
+          "mode": "contract",
+          "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+        },
+        {
+          "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
+          "mode": "contract",
+          "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/compliance.rs"
+      ]
     },
     "@molecule/api-compliance-gdpr": {
       "group": "bonds",
@@ -2887,7 +2932,22 @@
       "dependencies": [
         "@molecule/api-compliance"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
+          "mode": "contract",
+          "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+        },
+        {
+          "case": "provider_reports_unerasable_sources_and_allows_retry_after_failure",
+          "mode": "contract",
+          "path": "rust/crates/compliance-gdpr/tests/gdpr_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/compliance-gdpr/src/lib.rs"
+      ]
     },
     "@molecule/api-config": {
       "group": "core",
@@ -10926,7 +10986,18 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "postgres_search_contract",
+          "mode": "local-live",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/search/src/database.rs",
+        "rust/crates/search/src/database/queries.rs"
+      ]
     },
     "@molecule/api-search-sqlite": {
       "group": "bonds",
@@ -10937,7 +11008,18 @@
         "@molecule/api-database",
         "@molecule/api-search"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_search_contract",
+          "mode": "contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/search/src/database.rs",
+        "rust/crates/search/src/database/queries.rs"
+      ]
     },
     "@molecule/api-search-typesense": {
       "group": "bonds",
