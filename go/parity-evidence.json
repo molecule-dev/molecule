@@ -9201,6 +9201,12 @@
         "mode": "local-live",
         "path": "go/bonds/uploads/mirror/mirror_test.go",
         "case": "TestMirrorMinIOAndFilesystemLive"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-mirror-minio-bf4566ab7f.json"
       }
     ]
   }
