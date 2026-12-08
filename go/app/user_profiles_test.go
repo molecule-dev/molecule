@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"errors"
+	"net/http"
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
@@ -33,6 +34,63 @@ func TestPostgreSQLUserProfilesHTTP(t *testing.T) {
 		t.Fatal("could not open isolated PostgreSQL")
 	}
 	userProfilesHTTP(t, pool)
+}
+
+func TestSQLiteUserAuthorizationScheme(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-user-auth-scheme.sqlite"))
+	if err != nil {
+		t.Fatal("could not open isolated SQLite")
+	}
+	t.Setenv("AUTH_SCHEME", "Token")
+	allowCookies := true
+	fixture := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser}, AuthScheme: " Molecule-Go ", AllowCookieSession: &allowCookies})
+	response := fixture.call(201, "POST", "/api/users", "", `{"username":"go-auth-scheme","password":"go-fixture-passphrase"}`)
+	value, exists := strings.CutPrefix(response.Header().Get("Authorization"), "Molecule-Go ")
+	if !exists || value == "" {
+		t.Fatal("the configured scheme was not advertised during sign-up")
+	}
+	var verified userresource.AuthenticatedUser
+	protected := fixture.runtime.RequireAccount(func(w http.ResponseWriter, _ *http.Request, viewer userresource.AuthenticatedUser) {
+		verified = viewer
+		w.WriteHeader(http.StatusNoContent)
+	})
+	for _, scheme := range []string{"Molecule-Go", "bearer", "TOKEN"} {
+		request := httptest.NewRequest(http.MethodGet, "/go-private", nil)
+		request.Header.Set("Authorization", scheme+" "+value)
+		writer := httptest.NewRecorder()
+		protected.ServeHTTP(writer, request)
+		if writer.Code != http.StatusNoContent || !isID(verified.UserID) || !isID(verified.DeviceID) || verified.Source != "header" {
+			t.Fatal("a supported Authorization scheme was not accepted")
+		}
+	}
+	request := httptest.NewRequest(http.MethodGet, "/go-private", nil)
+	request.Header.Set("Authorization", "go-unknown "+value)
+	writer := httptest.NewRecorder()
+	protected.ServeHTTP(writer, request)
+	if writer.Code != http.StatusUnauthorized {
+		t.Fatal("an unsupported Authorization scheme was accepted")
+	}
+	request = httptest.NewRequest(http.MethodGet, "/go-private", nil)
+	for _, cookie := range response.Result().Cookies() {
+		request.AddCookie(cookie)
+	}
+	writer = httptest.NewRecorder()
+	protected.ServeHTTP(writer, request)
+	if writer.Code != http.StatusNoContent || verified.Source != "cookie" {
+		t.Fatal("the authorized cookie lost its session source")
+	}
+	if scheme, valid := userresource.NormalizeAuthScheme("Token\r\nInjected"); valid || scheme != userresource.DefaultAuthScheme {
+		t.Fatal("an unsafe Authorization scheme did not fall back to Bearer")
+	}
+	tokenOnlyPool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-user-token-only.sqlite"))
+	if err != nil {
+		t.Fatal("could not open isolated token-only SQLite")
+	}
+	tokenOnly := newResourceFixture(t, Config{Database: tokenOnlyPool, Resources: []Resource{ResourceUser}})
+	response = tokenOnly.call(201, "POST", "/api/users", "", `{"username":"go-token-only","password":"go-fixture-passphrase"}`)
+	if !strings.HasPrefix(response.Header().Get("Authorization"), "Token ") || len(response.Result().Cookies()) != 0 {
+		t.Fatal("custom environment scheme did not default to a token-only session")
+	}
 }
 
 func userProfilesHTTP(t *testing.T, pool database.Pool) {

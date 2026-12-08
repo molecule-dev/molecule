@@ -9,6 +9,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
 
 const sessionLifetime = 7 * 24 * time.Hour
@@ -23,6 +24,8 @@ type sessions struct {
 	tokens              jwt.Provider
 	clock               func() time.Time
 	origins             httpmiddleware.OriginPolicy
+	scheme              string
+	useCookies          *bool
 	secure, partitioned bool
 }
 
@@ -68,7 +71,7 @@ func (s sessions) authenticate(r *http.Request) (identity, bool) {
 			return identity{}, false
 		}
 		parts := strings.Fields(values[0])
-		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+		if len(parts) != 2 || !userresource.AcceptsAuthScheme(s.scheme, parts[0]) {
 			return identity{}, false
 		}
 		token, headerToken = parts[1], parts[1]
@@ -90,6 +93,9 @@ func (s sessions) authenticate(r *http.Request) (identity, bool) {
 }
 
 func (s sessions) allowCookie(r *http.Request) bool {
+	if !s.cookiesEnabled() {
+		return false
+	}
 	if r.Method == http.MethodGet || r.Method == http.MethodHead || r.Method == http.MethodOptions {
 		return true
 	}
@@ -98,6 +104,13 @@ func (s sessions) allowCookie(r *http.Request) bool {
 	}
 	site := r.Header.Get("Sec-Fetch-Site")
 	return site == "" || site == "same-origin" || site == "none"
+}
+
+func (s sessions) cookiesEnabled() bool {
+	if s.useCookies != nil {
+		return *s.useCookies
+	}
+	return s.scheme == "" || strings.EqualFold(s.scheme, userresource.DefaultAuthScheme)
 }
 
 func (s sessions) issue(w http.ResponseWriter, userID, deviceID string) (string, error) {
@@ -120,8 +133,15 @@ func (s sessions) write(w http.ResponseWriter, token, deviceID string) {
 	if w == nil {
 		return
 	}
-	w.Header().Set("Authorization", "Bearer "+token)
+	scheme := s.scheme
+	if scheme == "" {
+		scheme = userresource.DefaultAuthScheme
+	}
+	w.Header().Set("Authorization", scheme+" "+token)
 	w.Header().Set("Cache-Control", "no-store")
+	if !s.cookiesEnabled() {
+		return
+	}
 	s.cookie(w, s.cookieName("token"), token, true, int(sessionLifetime.Seconds()))
 	s.cookie(w, s.cookieName("sessionId"), deviceID, true, int(sessionLifetime.Seconds()))
 	s.cookie(w, "mol_auth", "1", false, int(sessionLifetime.Seconds()))
@@ -146,6 +166,10 @@ func (s sessions) cookie(w http.ResponseWriter, name, value string, httpOnly boo
 }
 
 func (s sessions) clear(w http.ResponseWriter) {
+	w.Header().Del("Authorization")
+	if !s.cookiesEnabled() {
+		return
+	}
 	for _, name := range []string{"token", "sessionId"} {
 		s.cookie(w, s.cookieName(name), "", true, -1)
 		if s.secure {
@@ -153,7 +177,6 @@ func (s sessions) clear(w http.ResponseWriter) {
 		}
 	}
 	s.cookie(w, "mol_auth", "", false, -1)
-	w.Header().Del("Authorization")
 }
 
 func unauthorized(w http.ResponseWriter) {

@@ -5,15 +5,12 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
-	"regexp"
 	"strings"
 
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	userresource "github.com/molecule-dev/molecule/go/resources/user"
 )
-
-var usernamePattern = regexp.MustCompile(`^[A-Za-z0-9._-]{1,255}$`)
 
 func userError(w http.ResponseWriter, status int, suffix, message string) {
 	httpmiddleware.WriteError(w, status, "user.error."+suffix, message)

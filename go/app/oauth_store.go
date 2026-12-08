@@ -74,7 +74,7 @@ func oauthUsername(user oauth.User, id string) string {
 		}, value)
 		candidate = strings.TrimLeft(candidate, "-_ .")
 		candidate = candidate[:min(255, len(candidate))]
-		if usernamePattern.MatchString(candidate) {
+		if userresource.ValidUsername(candidate) {
 			return candidate
 		}
 	}

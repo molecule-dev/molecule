@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/mail"
 	"net/url"
+	"os"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -276,6 +277,11 @@ type Config struct {
 	// Resources defaults to the complete built-in selection when nil.
 	Resources     []Resource
 	SecureCookies bool
+	// AuthScheme advertises an HTTP Authorization label. It defaults to
+	// AUTH_SCHEME or Bearer and continues accepting Token and Bearer.
+	AuthScheme string
+	// AllowCookieSession overrides the cookie policy for a customized scheme.
+	AllowCookieSession *bool
 	// PartitionedCookies requires secure cookies and explicit trusted origins.
 	PartitionedCookies bool
 	// Clock optionally supplies the application clock for deterministic tests.
@@ -291,6 +297,7 @@ type Application struct {
 	realtime *realtime.Service
 	metrics  *requestanalytics.Middleware
 	accounts userresource.AccountService
+	sessions *sessions
 }
 
 // New assembles the app and applies its schema. On success the application owns
@@ -737,15 +744,37 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	authScheme := cfg.AuthScheme
+	if authScheme == "" {
+		authScheme = os.Getenv("AUTH_SCHEME")
+	}
+	if value, valid := userresource.NormalizeAuthScheme(authScheme); valid {
+		authScheme = value
+	} else {
+		logger.NewBondProxy(registry, nil).Log(ctx, logger.Warn, "Invalid Authorization scheme, using Bearer")
+		authScheme = userresource.DefaultAuthScheme
+	}
+	var cookieSessions *bool
+	if cfg.AllowCookieSession != nil {
+		allowed := *cfg.AllowCookieSession
+		cookieSessions = &allowed
+	}
 	h := handlers{
 		store: s, registry: registry, clock: clock, reset: reset, billing: billing, planCache: planCache, bookmarks: bookmark.New(dataStore, clock),
 		addresses: address.New(transactionalStore, clock), follows: follow.New(dataStore, clock),
 		passwords: passwords, limiter: accountLimiter{provider: limiter, log: cfg.Logger},
-		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy,
+		auth: sessions{store: s, tokens: tokens, clock: clock, origins: policy, scheme: authScheme, useCookies: cookieSessions,
 			secure: cfg.SecureCookies, partitioned: cfg.PartitionedCookies},
 	}
 	if resources[ResourceUser] {
-		h.accounts = &accountManager{store: s, auth: h.auth, registry: registry, passwords: passwords, clock: clock}
+		accounts := &accountManager{store: s, auth: h.auth, registry: registry, passwords: passwords, clock: clock}
+		if dataStore != nil {
+			accounts.provision, err = userresource.NewProvisioner(dataStore, passwords, userresource.ProvisionConfig{Clock: clock})
+			if err != nil {
+				return nil, err
+			}
+		}
+		h.accounts = accounts
 	}
 	if resources[ResourceFeatureFlag] {
 		h.featureFlags = featureflag.New(dataStore, clock)
@@ -1050,7 +1079,11 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			r.Mount("/billing", http.StripPrefix("/api/billing", billingHTTP))
 		}
 	})
-	return &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, realtime: realtimeService, metrics: metrics, accounts: h.accounts}, nil
+	application := &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, realtime: realtimeService, metrics: metrics, accounts: h.accounts}
+	if resources[ResourceUser] {
+		application.sessions = &h.auth
+	}
+	return application, nil
 }
 
 // Registry returns the app's provider registry.
@@ -1065,6 +1098,21 @@ func (a *Application) Realtime() *realtime.Service { return a.realtime }
 // Accounts exposes custom sign-up, sign-in, password and session calls when
 // the user resource is mounted.
 func (a *Application) Accounts() userresource.AccountService { return a.accounts }
+
+// RequireAccount protects custom routes with the same session middleware as
+// the built-in user resource.
+func (a *Application) RequireAccount(next func(http.ResponseWriter, *http.Request, userresource.AuthenticatedUser)) http.HandlerFunc {
+	if a.sessions == nil {
+		return func(w http.ResponseWriter, _ *http.Request) { unauthorized(w) }
+	}
+	return a.sessions.require(func(w http.ResponseWriter, r *http.Request, session identity) {
+		source := userresource.SessionCookie
+		if session.headerToken != "" {
+			source = userresource.SessionHeader
+		}
+		next(w, r, userresource.AuthenticatedUser{UserID: session.UserID, DeviceID: session.DeviceID, Source: source})
+	})
+}
 
 // Close drains request analytics and releases the pool. Callers manage the
 // lifecycle of any analytics provider shared with the app.

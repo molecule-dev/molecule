@@ -23,6 +23,7 @@ type accountManager struct {
 	registry  *bond.Registry
 	passwords password.Provider
 	clock     func() time.Time
+	provision *userresource.Provisioner
 }
 
 var _ userresource.AccountService = (*accountManager)(nil)
@@ -50,7 +51,7 @@ func unavailableSession() *userresource.AccountError {
 func normalizeAccount(input *accountInput) *userresource.AccountError {
 	if input.Username != nil {
 		name := strings.TrimSpace(*input.Username)
-		if !usernamePattern.MatchString(name) {
+		if !userresource.ValidUsername(name) {
 			return accountFailure(http.StatusBadRequest, "usernameInvalid", "Invalid username.", "username-invalid", "username")
 		}
 		input.Username = &name
@@ -239,6 +240,10 @@ func (a *accountManager) IssueSession(ctx context.Context, writer http.ResponseW
 		return userresource.AccountSession{}, unavailableSession()
 	}
 	return a.session(writer, row, token, deviceID), nil
+}
+
+func (a *accountManager) ProvisionUser(ctx context.Context, input userresource.ProvisionInput) userresource.ProvisionResult {
+	return a.provision.ProvisionUser(ctx, input)
 }
 
 func (a *accountManager) session(writer http.ResponseWriter, row object, token, deviceID string) userresource.AccountSession {

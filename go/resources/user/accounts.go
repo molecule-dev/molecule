@@ -46,6 +46,9 @@ type CreateAccountInput struct {
 	Device   string  `json:"deviceName"`
 }
 
+func (CreateAccountInput) String() string     { return "Create account input" }
+func (i CreateAccountInput) GoString() string { return i.String() }
+
 type SignInInput struct {
 	Username   string `json:"username"`
 	Email      string `json:"email"`
@@ -54,6 +57,9 @@ type SignInInput struct {
 	Device     string `json:"deviceName"`
 	TOTP       string `json:"twoFactorToken"`
 }
+
+func (SignInInput) String() string     { return "Sign-in input" }
+func (i SignInInput) GoString() string { return i.String() }
 
 type AccountSession struct {
 	User     Account `json:"user"`
@@ -83,4 +89,5 @@ type AccountService interface {
 	SignIn(context.Context, http.ResponseWriter, SignInInput) (AccountSession, error)
 	CheckPassword(context.Context, string, string) (bool, error)
 	IssueSession(context.Context, http.ResponseWriter, string, string) (AccountSession, error)
+	ProvisionUser(context.Context, ProvisionInput) ProvisionResult
 }
