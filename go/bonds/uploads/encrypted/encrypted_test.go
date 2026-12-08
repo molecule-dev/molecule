@@ -118,7 +118,10 @@ func TestEncryptedMinIOLive(t *testing.T) {
 		t.Fatal(err)
 	}
 	file, parsed, _ := exerciseEncrypted(t, provider, inner, uploads.Input{Field: "go-synthetic-catalog", Filename: "go-inventory.txt", MIMEType: "text/plain"}, strings.Repeat("go-verified-inventory ", 500))
-	object, err := fixture.Client.HeadObject(ctx, &native.HeadObjectInput{Bucket: aws.String(fixture.Bucket), Key: aws.String(fixture.Prefix + parsed.InnerID)})
+	if !strings.HasPrefix(parsed.InnerID, fixture.Prefix) {
+		t.Fatal("encrypted object escaped the isolated MinIO namespace")
+	}
+	object, err := fixture.Client.HeadObject(ctx, &native.HeadObjectInput{Bucket: aws.String(fixture.Bucket), Key: aws.String(parsed.InnerID)})
 	if err != nil || aws.ToString(object.ContentType) != "application/octet-stream" {
 		t.Fatal("MinIO stored ciphertext with incorrect publication metadata")
 	}

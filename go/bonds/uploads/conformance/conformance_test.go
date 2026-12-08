@@ -15,9 +15,12 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	native "github.com/aws/aws-sdk-go-v2/service/s3"
 
+	lifecycle "github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/uploads/filesystem"
 	"github.com/molecule-dev/molecule/go/bonds/uploads/s3"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 	"github.com/molecule-dev/molecule/go/core/uploads"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 func TestFilesystemUploads(t *testing.T) {
@@ -29,8 +32,99 @@ func TestFilesystemUploads(t *testing.T) {
 	defer p.Close()
 	exercise(t, p)
 	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 0 {
+	if err != nil || len(entries) != 1 || entries[0].Name() != ".gitignore" {
 		t.Fatal("canceled or deleted filesystem upload left staging files")
+	}
+}
+
+func TestFilesystemUploadPathAndRegularFiles(t *testing.T) {
+	directory := filepath.Join(t.TempDir(), "go-root", "go-uploads")
+	t.Setenv("FILE_UPLOAD_PATH", directory)
+	provider, err := filesystem.OpenFromEnvironment(t.Context(), 1024)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	marker, err := os.ReadFile(filepath.Join(directory, ".gitignore"))
+	if err != nil || string(marker) != "*\n" {
+		t.Fatal("new upload directory does not ignore user bytes")
+	}
+	existing := t.TempDir()
+	t.Setenv("FILE_UPLOAD_PATH", existing)
+	file, err := provider.Upload(t.Context(), uploads.Input{
+		Body: strings.NewReader("go-private-upload"), Filename: "../go-traversal.txt", MIMEType: "text/plain",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := os.Stat(filepath.Join(directory, file.ID)); err != nil {
+		t.Fatal("open provider changed its root after an environment change")
+	}
+	other, err := filesystem.OpenFromEnvironment(t.Context(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer other.Close()
+	if _, err := os.Stat(filepath.Join(existing, ".gitignore")); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("opening an existing directory changed its Git configuration")
+	}
+	if _, err := other.Get(t.Context(), file.ID); !errors.Is(err, uploads.ErrMissing) {
+		t.Fatal("another provider can read an unrelated upload")
+	}
+	linkID, directoryID := uuid.New(), uuid.New()
+	if err = os.Symlink(file.ID, filepath.Join(directory, linkID)); err != nil {
+		t.Fatal(err)
+	}
+	if err = os.Mkdir(filepath.Join(directory, directoryID), 0700); err != nil {
+		t.Fatal(err)
+	}
+	for _, id := range []string{linkID, directoryID} {
+		if _, err := provider.Get(t.Context(), id); !errors.Is(err, uploads.ErrMissing) {
+			t.Fatal("non-regular entry was returned as an upload")
+		}
+		if exists, err := provider.Exists(t.Context(), id); err != nil || exists {
+			t.Fatal("non-regular entry counted as an upload")
+		}
+		if err := provider.Delete(t.Context(), id); err != nil {
+			t.Fatal(err)
+		}
+		if _, err := os.Lstat(filepath.Join(directory, id)); err != nil {
+			t.Fatal("delete touched a non-regular entry")
+		}
+	}
+}
+
+func TestUploadLifecycleReportsOptionalStorage(t *testing.T) {
+	store, err := filesystem.Open(t.Context(), t.TempDir(), 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = store.Close() })
+	bindings := processlifecycle.NewBindings(nil)
+	remove, err := uploads.RegisterLifecycle(bindings, store)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer remove()
+	manager, err := lifecycle.New(lifecycle.Config{ConsecutiveProbes: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := bindings.SetProvider(manager); err != nil {
+		t.Fatal(err)
+	}
+	manager.MarkReady()
+	if _, err = manager.RunWarmup(t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	if report := manager.IsReady(t.Context()); !report.Ready || len(report.Checks) != 1 || !report.Checks[0].OK || report.Checks[0].Critical {
+		t.Fatal("live storage did not register a passing optional check")
+	}
+	if report, err := manager.RunShutdownHooks(t.Context(), "go-upload-test"); err != nil || len(report.Hooks) != 1 || !report.Hooks[0].OK {
+		t.Fatal("upload storage did not close in lifecycle shutdown")
+	}
+	if err := store.Ping(t.Context()); err == nil {
+		t.Fatal("storage survived its registered close hook")
 	}
 }
 
@@ -92,8 +186,76 @@ func TestMinIOUploadsLive(t *testing.T) {
 		t.Fatalf("could not write fixture (%T)", err)
 	}
 	list, err := client.ListObjectsV2(ctx, &native.ListObjectsV2Input{Bucket: aws.String(bucket), Prefix: aws.String(prefix)})
-	if err != nil || len(list.Contents) != 1 || aws.ToString(list.Contents[0].Key) != prefix+obj.ID {
+	if err != nil || len(list.Contents) != 1 || !strings.HasPrefix(obj.ID, prefix) || aws.ToString(list.Contents[0].Key) != obj.ID {
 		t.Fatal("upload did not land under the isolated go- prefix")
+	}
+	if legacyHead, err := p.HeadFile(ctx, strings.TrimPrefix(obj.ID, prefix)); err != nil || legacyHead.Bytes != obj.Size || legacyHead.ETag == "" || legacyHead.LastModified.IsZero() {
+		t.Fatal("object metadata or compatibility with existing UUID-only keys was lost")
+	}
+	if _, err := p.HeadFile(ctx, "go-other/"+strings.TrimPrefix(obj.ID, prefix)); !errors.Is(err, uploads.ErrMissing) {
+		t.Fatal("a key in an unrelated namespace was accepted")
+	}
+	protection, err := p.DescribeBucketProtection(ctx)
+	if err != nil || protection.Versioning != "off" || protection.ObjectLock.Enabled {
+		t.Fatalf("the ordinary test bucket reported incorrect protection (%T)", err)
+	}
+	settings.MaxBytes, settings.PartBytes = 6<<20, 5<<20
+	multipart, err := s3.Open(ctx, settings)
+	if err != nil {
+		t.Fatalf("could not open multipart client (%T)", err)
+	}
+	defer multipart.Close()
+	const start = "go-multipart-"
+	expected := start + strings.Repeat("x", 5<<20)
+	large, err := multipart.Upload(ctx, uploads.Input{Body: strings.NewReader(expected), MIMEType: "text/plain"})
+	if err != nil || !strings.HasPrefix(large.ID, prefix) {
+		t.Fatalf("multipart storage failed (%T)", err)
+	}
+	stream, err := multipart.Get(ctx, large.ID)
+	if err != nil {
+		t.Fatalf("multipart download failed (%T)", err)
+	}
+	data, err := io.ReadAll(stream)
+	if err = errors.Join(err, stream.Close()); err != nil || string(data) != expected {
+		t.Fatal("multipart storage changed object content")
+	}
+}
+
+func TestS3UploadsAWSLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_AWS_S3_UPLOADS") != "1" || os.Getenv("AWS_S3_BUCKET") == "" || os.Getenv("AWS_ACCESS_KEY_ID") == "" || os.Getenv("AWS_SECRET_ACCESS_KEY") == "" {
+		t.Skip("requires explicitly enabled AWS S3 upload bindings")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	settings := s3.ConfigFromEnvironment()
+	settings.Prefix, settings.MaxBytes = "go-uploads-"+strings.ToLower(rand.Text())+"/", 1024
+	provider, err := s3.Open(ctx, settings)
+	if err != nil {
+		t.Fatalf("live S3 bucket readiness failed (%T)", err)
+	}
+	defer provider.Close()
+	const expected = "go-test-s3-provider"
+	file, err := provider.Upload(ctx, uploads.Input{Body: strings.NewReader(expected), MIMEType: "text/plain"})
+	if err != nil || !strings.HasPrefix(file.ID, settings.Prefix) {
+		t.Fatalf("live S3 upload failed or escaped its namespace (%T)", err)
+	}
+	t.Cleanup(func() {
+		cleanup, stop := context.WithTimeout(context.Background(), 10*time.Second)
+		defer stop()
+		if err := provider.Delete(cleanup, file.ID); err != nil {
+			t.Errorf("isolated S3 test fixture cleanup failed (%T)", err)
+		}
+	})
+	if head, err := provider.HeadFile(ctx, file.ID); err != nil || head.Bytes != int64(len(expected)) || head.ETag == "" {
+		t.Fatal("live S3 object metadata was unavailable")
+	}
+	stream, err := provider.Get(ctx, file.ID)
+	if err != nil {
+		t.Fatalf("live S3 download failed (%T)", err)
+	}
+	data, err := io.ReadAll(stream)
+	if err = errors.Join(err, stream.Close()); err != nil || string(data) != expected {
+		t.Fatal("live S3 download changed uploaded bytes")
 	}
 }
 
