@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "twitter_live_accepts_configured_application_and_rejects_synthetic_code",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-08T01:20:10Z",
+  "runtimeCommit": "9107bad53cf1d3d7b2e2f21e32d570c11c47fdf9",
+  "sourceTree": "2623654be9b1d62d8bf72bc099bddcfe1d3f1865",
+  "environment": "Codex Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--offline",
+    "--locked",
+    "-p",
+    "molecule-api-oauth-external",
+    "--test",
+    "twitter_contract",
+    "twitter_live_accepts_configured_application_and_rejects_synthetic_code",
+    "--",
+    "--exact",
+    "--ignored"
+  ],
+  "scope": {
+    "operation": "Authenticate the configured X OAuth application and submit one synthetic invalid authorization code with a redirect URI and PKCE verifier. X returned its documented HTTP 400 invalid_request for an invalid authorization code."
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

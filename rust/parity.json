@@ -7073,6 +7073,12 @@
           "case": "twitter_oauth_contract_uses_pkce_basic_exchange_and_unverified_profile_email",
           "mode": "stub-server",
           "path": "rust/crates/oauth-external/tests/twitter_contract.rs"
+        },
+        {
+          "case": "twitter_live_accepts_configured_application_and_rejects_synthetic_code",
+          "mode": "vendor-live",
+          "path": "rust/crates/oauth-external/tests/twitter_contract.rs",
+          "receipt": "rust/evidence/twitter-oauth-invalid-grant-live.json"
         }
       ],
       "implementation": [
