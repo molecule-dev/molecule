@@ -283,6 +283,51 @@ async fn browser_session_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::OK);
     let other_access = other["accessToken"].as_str().unwrap();
+    database
+        .query(
+            r#"UPDATE devices SET "createdAt" = CASE WHEN id = $2 THEN '2026-01-02T00:00:00.000Z' ELSE '2026-01-01T00:00:00.000Z' END,
+            "updatedAt" = CASE WHEN id = $2 THEN '2026-01-02T00:00:00.000Z' ELSE '2026-01-01T00:00:00.000Z' END WHERE "userId" = $1"#,
+            &[Parameter::Text(user), Parameter::Text(device)],
+        )
+        .await
+        .unwrap();
+    let (status, _, page) = call(
+        &app,
+        "GET",
+        "/devices?orderBy=createdAt&orderDirection=asc&limit=1",
+        Some(access),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(page.as_array().unwrap().len(), 1);
+    assert_eq!(page[0]["name"], "rust-other-device");
+    assert!(page[0].get("isCurrent").is_none());
+
+    let (status, _, page) = call(
+        &app,
+        "GET",
+        "/devices?orderBy=createdAt&orderDirection=asc&limit=2",
+        Some(access),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(page[0]["id"], device);
+    assert_eq!(page[0]["isCurrent"], true);
+    assert_eq!(page[1]["name"], "rust-other-device");
+
+    let (status, _, page) = call(
+        &app,
+        "GET",
+        "/devices?after%5BcreatedAt%5D=2026-01-01T00%3A00%3A00.000Z&before%5BupdatedAt%5D=2026-01-03T00%3A00%3A00.000Z",
+        Some(access),
+        Value::Null,
+    ).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(page.as_array().unwrap().len(), 1);
+    assert_eq!(page[0]["id"], device);
+
     database.query(
         r#"UPDATE "usersSecrets" SET "passwordResetToken" = 'rust-reset-fixture', "passwordResetTokenAt" = '2026-01-01T00:00:00Z' WHERE id = $1"#,
         &[Parameter::Text(user)],

@@ -13,7 +13,7 @@ use std::net::{IpAddr, Ipv4Addr, SocketAddr};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use axum::extract::{ConnectInfo, Path, Request, State};
+use axum::extract::{ConnectInfo, Path, RawQuery, Request, State};
 use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
@@ -33,6 +33,7 @@ use uuid::Uuid;
 
 use crate::api_key::ApiKeys;
 use crate::credentials::Passwords;
+use crate::device_query::DeviceQuery;
 use crate::session::{Credential, Sessions};
 use crate::store::{DeviceInput, PrivateUser, ProfileInput, Store, User};
 
@@ -824,11 +825,20 @@ async fn remove_user(
     Ok(response)
 }
 
-async fn devices(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultResponse {
+async fn devices(
+    State(state): State<Arc<Inner>>,
+    headers: HeaderMap,
+    RawQuery(query): RawQuery,
+) -> ResultResponse {
     let credential = authenticate(&state, &headers, &Method::GET).await?;
+    let query = DeviceQuery::parse(query.as_deref().unwrap_or_default());
     let devices = state
         .store
-        .devices(credential.claims.user_id, credential.claims.device_id)
+        .devices(
+            credential.claims.user_id,
+            credential.claims.device_id,
+            &query,
+        )
         .await?;
     Ok(response(StatusCode::OK, json!(devices)))
 }

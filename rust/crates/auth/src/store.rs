@@ -9,8 +9,11 @@ use chrono::{SecondsFormat, Utc};
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
 };
+use molecule_api::middleware::validation::Order;
 use serde::Serialize;
 use uuid::Uuid;
+
+use crate::device_query::DeviceQuery;
 
 pub(crate) use oauth::OAuthLogin;
 pub(crate) use password_reset::ResetCredential;
@@ -293,15 +296,40 @@ impl Store {
         &self,
         user: Uuid,
         current: Uuid,
+        query: &DeviceQuery,
     ) -> Result<Vec<Device>, DatabaseError> {
         let user = user.to_string();
-        let current_id = current.to_string();
-        let result = self.0.query(r#"SELECT * FROM devices WHERE "userId" = $1 ORDER BY CASE WHEN id = $2 THEN 0 ELSE 1 END, "updatedAt" DESC LIMIT 100"#, &[Parameter::Text(&user), Parameter::Text(&current_id)]).await?;
-        result
+        let mut sql = r#"SELECT * FROM devices WHERE "userId" = $1"#.to_owned();
+        let mut bindings = vec![Parameter::Text(&user)];
+        for cursor in &query.cursors {
+            let (field, operator, value) = cursor.parts();
+            bindings.push(Parameter::Text(value));
+            sql.push_str(&format!(
+                r#" AND "{}" {operator} ${}"#,
+                field.name(),
+                bindings.len()
+            ));
+        }
+        let direction = match query.order {
+            Order::Asc => "ASC",
+            Order::Desc => "DESC",
+        };
+        bindings.push(Parameter::Integer(query.limit));
+        sql.push_str(&format!(
+            r#" ORDER BY "{}" {direction} LIMIT ${}"#,
+            query.field.name(),
+            bindings.len()
+        ));
+        let result = self.0.query(&sql, &bindings).await?;
+        let mut devices: Vec<Device> = result
             .rows
             .iter()
             .map(|row| Device::parse(row, current))
-            .collect()
+            .collect::<Result<_, _>>()?;
+        if let Some(index) = devices.iter().position(|device| device.is_current) {
+            devices[..=index].rotate_right(1);
+        }
+        Ok(devices)
     }
 
     pub(crate) async fn device(

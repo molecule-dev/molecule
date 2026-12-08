@@ -8824,7 +8824,8 @@
       "rust/crates/auth/src/routes.rs",
       "rust/crates/auth/src/store.rs",
       "rust/crates/auth/src/session.rs",
-      "rust/crates/auth/src/device_push_route.rs"
+      "rust/crates/auth/src/device_push_route.rs",
+      "rust/crates/auth/src/device_query.rs"
     ],
     "status": "partial"
   },
