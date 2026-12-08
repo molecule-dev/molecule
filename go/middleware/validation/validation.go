@@ -5,11 +5,9 @@ import (
 	"math"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
-	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	properties "github.com/molecule-dev/molecule/go/utilities/validation"
 )
@@ -157,12 +155,8 @@ func ParseIDParams(values map[string]string) (string, []properties.Issue) {
 	if !exists {
 		return "", []properties.Issue{{Field: "id", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"}}
 	}
-	if uuid.Valid(id) {
-		lower := strings.ToLower(id)
-		if lower == "00000000-0000-0000-0000-000000000000" || lower == "ffffffff-ffff-ffff-ffff-ffffffffffff" ||
-			lower[14] >= '1' && lower[14] <= '8' && strings.ContainsRune("89ab", rune(lower[19])) {
-			return id, nil
-		}
+	if properties.IsRFC9562UUID(id) {
+		return id, nil
 	}
 	return "", []properties.Issue{{Field: "id", Code: "invalid_format", Message: "Invalid UUID"}}
 }

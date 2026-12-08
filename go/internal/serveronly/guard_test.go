@@ -57,6 +57,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"feature-flags-database", "bonds/featureflags/database"},
 		{"resource-task", "resources/task"},
 		{"resource-activity-feed", "resources/activityfeed"},
+		{"resource-wiki-page", "resources/wikipage"},
 		{"resource-follow", "resources/follow"},
 		{"resource-review", "resources/review"},
 		{"resource-subscriber", "resources/subscriber"},

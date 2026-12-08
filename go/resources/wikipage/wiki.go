@@ -7,15 +7,15 @@ import (
 	"errors"
 	"math"
 	"regexp"
+	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/search"
 	"github.com/molecule-dev/molecule/go/internal/attribute"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
-	"github.com/molecule-dev/molecule/go/utilities/slug"
 )
 
 const (
@@ -111,7 +111,7 @@ func New(store database.TransactionalDataStore, indexer Indexer, clock func() ti
 // CreateSpace seeds a space for an app-owned space management workflow.
 // Page routes use this ownership record for every access decision.
 func (s *Service) CreateSpace(ctx context.Context, owner, name, key string, public bool) (string, error) {
-	if !uuid.Valid(owner) || !validTitle(name) || !fitsSlug(key) {
+	if !uuid.Valid(owner) || !validTitle(name) || !ValidSlug(key) {
 		return "", ErrInput
 	}
 	id := uuid.New()
@@ -222,11 +222,11 @@ func (s *Service) Create(ctx context.Context, viewer string, input Create) (Page
 	if !validTitle(input.Title) || !validBody(input.Body) || !validPosition(input.Position) || !uuid.Valid(input.SpaceID) || !parentValid(input.ParentID) {
 		return Page{}, ErrInput
 	}
-	key := slug.Slugify(input.Title, slug.Options{MaxLength: 120})
+	key := Slugify(input.Title)
 	if input.Slug != nil {
 		key = *input.Slug
 	}
-	if !fitsSlug(key) {
+	if !ValidSlug(key) {
 		return Page{}, ErrInput
 	}
 	var page Page
@@ -458,7 +458,7 @@ func updatePatch(input Update) (database.Record, error) {
 		patch["parent_id"] = parentValue(input.Parent.ID)
 	}
 	if input.Slug != nil {
-		if !fitsSlug(*input.Slug) {
+		if !ValidSlug(*input.Slug) {
 			return nil, ErrInput
 		}
 		patch["slug"] = *input.Slug
@@ -506,23 +506,12 @@ func parentValue(parent *string) any {
 
 func validTitle(title string) bool { return title != "" && withinText(title, 255) }
 func validBody(body string) bool   { return withinText(body, 500_000) }
-func fitsSlug(key string) bool     { return len(key) <= 120 && validSlug.MatchString(key) }
 func validPosition(position int) bool {
 	return position >= math.MinInt32 && position <= math.MaxInt32
 }
 
 func withinText(value string, limit int) bool {
-	units := 0
-	for _, r := range value {
-		if r == 0 {
-			return false
-		}
-		units += utf16.RuneLen(r)
-		if units > limit {
-			return false
-		}
-	}
-	return true
+	return !strings.ContainsRune(value, 0) && utf8.RuneCountInString(value) <= limit
 }
 
 func equal(field string, value any) database.Condition {

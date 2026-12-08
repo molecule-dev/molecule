@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"sync"
 	"testing"
@@ -17,6 +19,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/wikipage"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteWikiPagesHTTP(t *testing.T) {
@@ -60,6 +63,32 @@ func wikiPagesHTTP(t *testing.T, pool database.Pool) {
 	const path = "/api/pages"
 	f.call(401, "GET", path+"?space_id="+spaceID, "", "")
 	f.call(400, "GET", path, ownerToken, "")
+	for _, test := range []struct {
+		method, route, body string
+		issues              []validation.Issue
+	}{
+		{"POST", path, `{"space_id":"bad","parent_id":null,"slug":"BAD","title":null,"position":1.5,"is_published":null}`, []validation.Issue{
+			{Field: "space_id", Message: "Invalid UUID", Code: "invalid_format"},
+			{Field: "slug", Message: "Invalid string: must match pattern /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/", Code: "invalid_format"},
+			{Field: "title", Message: "Invalid input: expected string, received null", Code: "invalid_type"},
+			{Field: "position", Message: "Invalid input: expected int, received number", Code: "invalid_type"},
+			{Field: "is_published", Message: "Invalid input: expected boolean, received null", Code: "invalid_type"},
+		}},
+		{"GET", path + "?space_id=bad&parent_id=one&parent_id=two&q=", "", []validation.Issue{
+			{Field: "space_id", Message: "Invalid UUID", Code: "invalid_format"},
+			{Field: "parent_id", Message: "Invalid input: expected string, received array", Code: "invalid_type"},
+			{Field: "q", Message: "Too small: expected string to have >=1 characters", Code: "too_small"},
+		}},
+	} {
+		response := f.call(400, test.method, test.route, ownerToken, test.body)
+		var body struct {
+			Error  string
+			Errors []validation.Issue
+		}
+		if json.Unmarshal(response.Body.Bytes(), &body) != nil || body.Error != "Validation failed" || !reflect.DeepEqual(body.Errors, test.issues) {
+			t.Fatalf("wiki validation returned a different shape or order: %s", response.Body.String())
+		}
+	}
 	read := func(status int, method, uri, token, body string) wikipage.Page {
 		t.Helper()
 		var page wikipage.Page
@@ -162,6 +191,15 @@ func wikiPagesHTTP(t *testing.T, pool database.Pool) {
 	}
 	if successes != 1 || rejected != 1 {
 		t.Fatal("two individually valid concurrent edits created a wiki cycle")
+	}
+	title := strings.Repeat("🧪", 255)
+	unicodePage := read(201, "POST", path, ownerToken, fmt.Sprintf(`{"space_id":%q,"title":%q,"slug":"go-unicode","position":1.0}`, spaceID, title))
+	if unicodePage.Title != title || unicodePage.Position != 1 {
+		t.Fatal("wiki create did not preserve the reference length and integer semantics")
+	}
+	nullUpdate := f.call(400, "PUT", path+"/"+unicodePage.ID, ownerToken, `{"body":null}`)
+	if !strings.Contains(nullUpdate.Body.String(), `"field":"body"`) || !strings.Contains(nullUpdate.Body.String(), `"code":"invalid_type"`) {
+		t.Fatal("wiki update did not distinguish a null body field from omission")
 	}
 }
 

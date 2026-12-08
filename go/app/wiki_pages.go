@@ -1,14 +1,16 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
-	"unicode/utf16"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	routevalidation "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/wikipage"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var wikiPageSchema = []string{
@@ -47,31 +49,13 @@ func (h handlers) mountWikiPages(r chi.Router) {
 }
 
 func (h handlers) listWikiPages(w http.ResponseWriter, r *http.Request, viewer identity) {
-	values := r.URL.Query()
-	spaceID := values.Get("space_id")
-	if spaceID == "" {
-		wikiError(w, 400, "wiki.spaceIdRequired", "space_id is required")
+	spaceID, query, issues := wikipage.DecodeQuery(r.URL.Query())
+	if len(issues) != 0 {
+		routevalidation.WriteFailure(w, routevalidation.Options{}, issues)
 		return
 	}
-	var query wikipage.Query
-	if raw, exists := values["parent_id"]; exists {
-		if len(raw) != 1 {
-			wikiResponse(w, 400, nil, wikipage.ErrInput)
-			return
-		}
-		query.Parent = wikipage.Parent{Set: true, ID: &raw[0]}
-	}
-	if raw, exists := values["is_published"]; exists {
-		if len(raw) != 1 {
-			wikiResponse(w, 400, nil, wikipage.ErrInput)
-			return
-		}
-		// The TypeScript query schema uses JavaScript Boolean coercion.
-		value := raw[0] != ""
-		query.IsPublished = &value
-	}
-	if raw, exists := values["q"]; exists && (len(raw) != 1 || raw[0] == "" || len(utf16.Encode([]rune(raw[0]))) > 200) {
-		wikiResponse(w, 400, nil, wikipage.ErrInput)
+	if spaceID == "" {
+		wikiError(w, 400, "wiki.spaceIdRequired", "space_id is required")
 		return
 	}
 	pages, err := h.wikiPages.List(r.Context(), viewer.UserID, spaceID, query)
@@ -94,8 +78,8 @@ func (h handlers) wikiPage(w http.ResponseWriter, r *http.Request, viewer identi
 }
 
 func (h handlers) createWikiPage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input wikipage.Create
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	input, ok := wikiInput(w, r, wikipage.DecodeCreate)
+	if !ok {
 		return
 	}
 	page, err := h.wikiPages.Create(r.Context(), viewer.UserID, input)
@@ -103,12 +87,26 @@ func (h handlers) createWikiPage(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) updateWikiPage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input wikipage.Update
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	input, ok := wikiInput(w, r, wikipage.DecodeUpdate)
+	if !ok {
 		return
 	}
 	page, err := h.wikiPages.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	wikiResponse(w, 200, page, err)
+}
+
+func wikiInput[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		var zero T
+		return zero, false
+	}
+	value, issues := decode(raw)
+	if len(issues) != 0 {
+		routevalidation.WriteFailure(w, routevalidation.Options{}, issues)
+		return value, false
+	}
+	return value, true
 }
 
 func (h handlers) deleteWikiPage(w http.ResponseWriter, r *http.Request, viewer identity) {

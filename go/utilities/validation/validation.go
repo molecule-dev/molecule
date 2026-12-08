@@ -102,6 +102,7 @@ func Resource[T any](name string, schema Schema[T], input any) (T, error) {
 }
 
 var uuid = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+var strictUUID = regexp.MustCompile(`(?i)^(?:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$`)
 
 const wireWhitespace = `\x09-\x0d \x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
 
@@ -113,6 +114,9 @@ var strictEmail = regexp.MustCompile(`^(?:(?:` + unquotedLocal + `)(?:\.` + unqu
 
 // IsUUID checks the UUID representation accepted by the resource utilities.
 func IsUUID(value string) bool { return uuid.MatchString(value) }
+
+// IsRFC9562UUID accepts supported UUID versions and the nil and maximum values.
+func IsRFC9562UUID(value string) bool { return strictUUID.MatchString(value) }
 
 // IsEmail checks the standard or strict email syntax.
 func IsEmail(value string, strict bool) bool {
