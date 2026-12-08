@@ -9,6 +9,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"strings"
 	"time"
@@ -53,6 +54,8 @@ type Config struct {
 
 type Request struct {
 	Accept         []string
+	AcceptHeader   string
+	AcceptLanguage string
 	AllowMissing   bool
 	AllowTruncate  bool
 	AllowHTTPError bool
@@ -123,6 +126,23 @@ func Validate(raw string, allowPrivate bool) (*url.URL, error) {
 	return value, nil
 }
 
+// PrivateHost reports whether a hostname is explicitly local or a nonpublic IP literal.
+func PrivateHost(host string) bool {
+	return !publicnet.AcceptableHost(strings.TrimSuffix(strings.TrimPrefix(host, "["), "]"))
+}
+
+// PrivateAddress reports whether an address cannot be used for a public HTTP request.
+func PrivateAddress(address netip.Addr) bool { return !publicnet.PublicIP(address) }
+
+// CheckPublicHost validates all DNS answers without connecting to the host.
+func CheckPublicHost(ctx context.Context, host string, resolver publicnet.Resolver) error {
+	host = strings.TrimSuffix(strings.TrimPrefix(host, "["), "]")
+	if _, err := publicnet.Resolve(ctx, resolver, host); err != nil {
+		return classify(ctx, err)
+	}
+	return nil
+}
+
 func (c *Client) Validate(target string) error {
 	_, err := Validate(target, c.config.AllowPrivate)
 	return err
@@ -140,7 +160,16 @@ func (c *Client) Get(ctx context.Context, target string, request Request) (Respo
 		if err != nil {
 			return Response{}, &Failure{Code: InvalidURL}
 		}
-		req.Header.Set("Accept", strings.Join(request.Accept, ", "))
+		accept := request.AcceptHeader
+		if accept == "" {
+			accept = strings.Join(request.Accept, ", ")
+		}
+		if accept != "" {
+			req.Header.Set("Accept", accept)
+		}
+		if request.AcceptLanguage != "" {
+			req.Header.Set("Accept-Language", request.AcceptLanguage)
+		}
 		if c.config.UserAgent != "" {
 			req.Header.Set("User-Agent", c.config.UserAgent)
 		}

@@ -5805,11 +5805,13 @@
     ]
   },
   "@molecule/api-link-preview": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/linkpreview/preview.go",
       "go/internal/webfetch/fetch.go",
-      "go/internal/webfetch/head.go"
+      "go/internal/webfetch/head.go",
+      "go/utilities/linkpreview/browser_js.go",
+      "go/internal/webfetch/fetch.go"
     ],
     "checks": [
       {
@@ -5821,6 +5823,16 @@
         "mode": "stub-server",
         "path": "go/utilities/linkpreview/preview_test.go",
         "case": "TestLinkPreviewBoundsRedirectsAndContentTypes"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/linkpreview/preview_test.go",
+        "case": "TestLinkPreviewPinsCustomDNSAndResolvesLinks"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/link-preview"
       }
     ]
   },
@@ -7755,12 +7767,14 @@
     ]
   },
   "@molecule/api-oembed": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/oembed/oembed.go",
       "go/utilities/oembed/sanitize.go",
       "go/internal/webfetch/fetch.go",
-      "go/internal/webfetch/head.go"
+      "go/internal/webfetch/head.go",
+      "go/utilities/oembed/browser_js.go",
+      "go/internal/webfetch/fetch.go"
     ],
     "checks": [
       {
@@ -7772,6 +7786,16 @@
         "mode": "stub-server",
         "path": "go/utilities/oembed/oembed_test.go",
         "case": "TestOEmbedDiscoversEndpointAndRejectsUnsupportedReplies"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/oembed/oembed_test.go",
+        "case": "TestOEmbedPublicDiscoveryAndProviderCatalog"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/oembed"
       }
     ]
   },

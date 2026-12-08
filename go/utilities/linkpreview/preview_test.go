@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/netip"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -34,6 +35,10 @@ func TestLinkPreviewParsesMetadataAfterRedirectAndHonorsCache(t *testing.T) {
 		if r.Header.Get("User-Agent") != "go-fixture-reader" {
 			t.Error("custom user agent was not sent")
 		}
+		if !strings.HasPrefix(r.Header.Get("Accept"), "text/html,application/xhtml+xml") ||
+			!strings.HasPrefix(r.Header.Get("Accept-Language"), "en") {
+			t.Error("the default preview accept headers were missing")
+		}
 		if r.URL.Path == "/" {
 			http.Redirect(w, r, "/go-article/index.html", http.StatusFound)
 			return
@@ -58,6 +63,41 @@ func TestLinkPreviewParsesMetadataAfterRedirectAndHonorsCache(t *testing.T) {
 	cached, err := client.Preview(t.Context(), server.URL)
 	if err != nil || cached != out || requests.Load() != 2 || cache.ttl != 2*time.Minute {
 		t.Fatal("the input key was not cached for the configured interval")
+	}
+	raw, err := client.FetchHTML(t.Context(), server.URL+"/go-article/index.html")
+	if err != nil || !raw.Truncated || len(raw.Body) != 1200 || raw.Status != 200 || requests.Load() != 3 {
+		t.Fatal("the raw HTML helper did not expose bounded content and response metadata")
+	}
+}
+
+type privateResolver struct{ calls atomic.Int32 }
+
+func (r *privateResolver) LookupNetIP(context.Context, string, string) ([]netip.Addr, error) {
+	r.calls.Add(1)
+	return []netip.Addr{netip.MustParseAddr("127.0.0.1")}, nil
+}
+
+func TestLinkPreviewPinsCustomDNSAndResolvesLinks(t *testing.T) {
+	resolver := &privateResolver{}
+	client, err := New(Config{Resolver: resolver})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const address = "https://go-preview.example.test/article/index.html"
+	_, err = client.FetchHTML(t.Context(), address)
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Code != webfetch.Private || resolver.calls.Load() != 1 {
+		t.Fatal("resolver injection allowed a restricted address or bypassed the network policy")
+	}
+	if !PrivateHost("localhost.") || !PrivateHost("[::1]") || !PrivateAddress(netip.MustParseAddr("::1")) ||
+		PrivateHost("go-preview.example.test") || CheckPublicHost(t.Context(), "go-preview.example.test", resolver) == nil ||
+		resolver.calls.Load() != 2 {
+		t.Fatal("host classification did not enforce the same policy as the fetcher")
+	}
+	if url, err := ValidateURL(address, false); err != nil || url.Hostname() != "go-preview.example.test" ||
+		ResolveURL("../go-photo.png", address) != "https://go-preview.example.test/go-photo.png" ||
+		ResolveURL("file:///go-fixture", address) != "" {
+		t.Fatal("public URL helpers did not preserve the syntax or relative-link contract")
 	}
 }
 

@@ -15,8 +15,8 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | resources | 51 | 14 | 37 | 0 |
 | staging | 1 | 0 | 1 | 0 |
 | testing | 2 | 1 | 1 | 0 |
-| utilities | 34 | 19 | 15 | 0 |
-| **All packages** | 524 | 277 | 247 | 0 |
+| utilities | 34 | 21 | 13 | 0 |
+| **All packages** | 524 | 279 | 245 | 0 |
 
 Evidence modes count packages and may overlap.
 
@@ -25,7 +25,7 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | browser-e2e | 5 |
 | client-e2e | 29 |
-| contract | 381 |
+| contract | 383 |
 | local-live | 195 |
 | stub-server | 196 |
 | vendor-live | 108 |

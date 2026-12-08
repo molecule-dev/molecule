@@ -43,9 +43,15 @@ func TestOEmbedDiscoversEndpointAndRejectsUnsupportedReplies(t *testing.T) {
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/go-doc":
+			if !strings.HasPrefix(r.Header.Get("Accept"), "text/html") {
+				t.Error("discovery did not advertise its HTML contract")
+			}
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(`<head><link rel="alternate" href="./go-json" type="application/json+oembed"></head>`))
 		case "/go-json":
+			if !strings.HasPrefix(r.Header.Get("Accept"), "application/json") {
+				t.Error("oEmbed extraction did not advertise its JSON contract")
+			}
 			if r.URL.Query().Get("maxheight") != "500" {
 				t.Error("dimension was not forwarded to the discovered endpoint")
 			}
@@ -81,5 +87,37 @@ func TestOEmbedDiscoversEndpointAndRejectsUnsupportedReplies(t *testing.T) {
 		strings.Contains(pared, "onmouseover") || strings.Contains(pared, "data:image") ||
 		strings.Contains(pared, "srcdoc") || strings.Contains(pared, "<form") {
 		t.Fatal("untrusted markup survived the display allowlist")
+	}
+}
+
+func TestOEmbedPublicDiscoveryAndProviderCatalog(t *testing.T) {
+	const page = "https://go-embed.example.test/content/article"
+	if out := Discover(`<head><link href="../go-json?a=1&amp;b=2" type="application/json+oembed"></head>`, page); out !=
+		"https://go-embed.example.test/go-json?a=1&b=2" {
+		t.Fatal("discover did not normalize the relative endpoint")
+	}
+	if out := Discover(`<body><link href="https://example.test/go-invalid" type="application/json+oembed"></body>`, page); out != "" {
+		t.Fatal("discover accepted a discovery link outside the head")
+	}
+	providers := BuiltinProviders()
+	if len(providers) != 7 {
+		t.Fatal("standard oEmbed catalog is incomplete")
+	}
+	providers[0].Endpoint = "https://example.test/go-replaced"
+	youtube, present := FindProvider("https://www.youtube.com/watch?v=go-fixture", nil)
+	if !present || youtube.Name != "YouTube" || youtube.Endpoint == providers[0].Endpoint {
+		t.Fatal("caller changes affected shared built-in provider configuration")
+	}
+	for _, fixture := range []struct{ raw, name string }{
+		{"https://youtu.be/go-fixture", "YouTube"}, {"https://vimeo.com/123", "Vimeo"},
+		{"https://x.com/go-fixture/status/123", "Twitter"}, {"https://soundcloud.com/go-fixture", "SoundCloud"},
+		{"https://open.spotify.com/album/go-fixture", "Spotify"}, {"https://codepen.io/go-user/pen/go-fixture", "CodePen"},
+	} {
+		if match, ok := FindProvider(fixture.raw, nil); !ok || match.Name != fixture.name {
+			t.Fatal("default provider pattern did not match its documented URL")
+		}
+	}
+	if _, present := FindProvider(page, []Provider{{Name: "go-absent-matcher"}}); present {
+		t.Fatal("missing provider matcher claimed an unrelated origin")
 	}
 }

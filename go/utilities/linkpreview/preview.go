@@ -3,15 +3,19 @@ package linkpreview
 
 import (
 	"context"
+	"net/netip"
 	"net/url"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/internal/publicnet"
 	"github.com/molecule-dev/molecule/go/internal/webfetch"
 )
 
 const DefaultUserAgent = "Mozilla/5.0 (compatible; LinkPreviewBot/1.0)"
 
 type Failure = webfetch.Failure
+type Resolver = publicnet.Resolver
+type FetchedHTML = webfetch.Response
 
 type Preview struct {
 	Title       string `json:"title,omitempty"`
@@ -35,6 +39,7 @@ type Config struct {
 	UserAgent            string
 	AllowPrivateNetworks bool
 	AcceptedContentTypes []string
+	Resolver             Resolver
 	Cache                Cache
 }
 
@@ -59,7 +64,7 @@ func New(cfg Config) (*Client, error) {
 		cfg.AcceptedContentTypes = []string{"text/html", "application/xhtml+xml"}
 	}
 	wire, err := webfetch.New(webfetch.Config{Timeout: cfg.Timeout, MaxBodyBytes: cfg.MaxBodyBytes, MaxRedirects: cfg.MaxRedirects,
-		UserAgent: cfg.UserAgent, AllowPrivate: cfg.AllowPrivateNetworks})
+		UserAgent: cfg.UserAgent, AllowPrivate: cfg.AllowPrivateNetworks, Resolver: cfg.Resolver})
 	if err != nil {
 		return nil, err
 	}
@@ -79,7 +84,7 @@ func (c *Client) Preview(ctx context.Context, raw string) (Preview, error) {
 			return view, nil
 		}
 	}
-	res, err := c.wire.Get(ctx, raw, webfetch.Request{Accept: c.accept, AllowTruncate: true})
+	res, err := c.FetchHTML(ctx, raw)
 	if err != nil {
 		return Preview{}, err
 	}
@@ -90,6 +95,28 @@ func (c *Client) Preview(ctx context.Context, raw string) (Preview, error) {
 		}
 	}
 	return view, nil
+}
+
+// FetchHTML downloads a bounded page through the same validated redirect and DNS policy as Preview.
+func (c *Client) FetchHTML(ctx context.Context, raw string) (FetchedHTML, error) {
+	return c.wire.Get(ctx, raw, webfetch.Request{Accept: c.accept, AllowTruncate: true,
+		AcceptHeader: "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1", AcceptLanguage: "en;q=0.9, *;q=0.5"})
+}
+
+// ValidateURL checks a preview target's URL syntax, scheme and literal host policy.
+func ValidateURL(raw string, allowPrivate bool) (*url.URL, error) {
+	return webfetch.Validate(raw, allowPrivate)
+}
+
+// ResolveURL resolves an ordinary HTTP or HTTPS link without issuing a network request.
+func ResolveURL(relative, base string) string { return webfetch.ResolveLink(relative, base) }
+
+func PrivateHost(host string) bool { return webfetch.PrivateHost(host) }
+
+func PrivateAddress(address netip.Addr) bool { return webfetch.PrivateAddress(address) }
+
+func CheckPublicHost(ctx context.Context, host string, resolver Resolver) error {
+	return webfetch.CheckPublicHost(ctx, host, resolver)
 }
 
 func Parse(document, finalURL string) Preview {
@@ -111,7 +138,7 @@ func Parse(document, finalURL string) Preview {
 	return Preview{
 		Title:       first(og["og:title"], name["twitter:title"], meta.Title),
 		Description: first(og["og:description"], name["twitter:description"], name["description"]),
-		Image:       webfetch.ResolveLink(img, finalURL), SiteName: first(og["og:site_name"], host), URL: finalURL,
-		Type: first(og["og:type"], "website"), OEmbedURL: webfetch.ResolveLink(meta.OEmbedURL, finalURL),
+		Image:       ResolveURL(img, finalURL), SiteName: first(og["og:site_name"], host), URL: finalURL,
+		Type: first(og["og:type"], "website"), OEmbedURL: ResolveURL(meta.OEmbedURL, finalURL),
 	}
 }
