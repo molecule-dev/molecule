@@ -6770,11 +6770,16 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_analytics_middleware.py",
           "case": "App-scoped factory and lazy provider, exact exclusions, nonblocking dispatch at final ASGI body or trailers, graceful shutdown before the analytics provider closes, and sanitized route templates and failure reporting",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_telemetry_middleware_parity.py",
+          "case": "Original TypeScript on a live Node HTTP listener and the FastAPI middleware emit identical final-response analytics events with exact exclusions and a provider registered after middleware construction.",
           "mode": "contract"
         }
       ],
@@ -6995,11 +7000,16 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_request_logging.py",
           "case": "App-scoped response completion, level gating, handled and unhandled status reporting, configurable fields with credential redaction, and privacy-safe route templates",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_telemetry_middleware_parity.py",
+          "case": "Original TypeScript on a live Node HTTP listener and the FastAPI middleware produce identical final-response log records, severity routing, exact exclusions, lazy provider wiring, and base and resolver fields.",
           "mode": "contract"
         }
       ],
