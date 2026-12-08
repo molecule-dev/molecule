@@ -9311,12 +9311,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/gdpr_test.go",
-        "case": "TestGDPRSQLiteLive"
+        "case": "TestGDPRSQLiteLive",
+        "receipt": "go/evidence/local-live-gdpr-d8518928b3.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/gdpr_test.go",
-        "case": "TestGDPRPostgreSQLLive"
+        "case": "TestGDPRPostgreSQLLive",
+        "receipt": "go/evidence/local-live-gdpr-d8518928b3.json"
       }
     ]
   },
@@ -9334,12 +9336,14 @@
       {
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/gdpr_test.go",
-        "case": "TestGDPRSQLiteLive"
+        "case": "TestGDPRSQLiteLive",
+        "receipt": "go/evidence/local-live-gdpr-d8518928b3.json"
       },
       {
         "mode": "local-live",
         "path": "go/bonds/compliance/gdpr/gdpr_test.go",
-        "case": "TestGDPRPostgreSQLLive"
+        "case": "TestGDPRPostgreSQLLive",
+        "receipt": "go/evidence/local-live-gdpr-d8518928b3.json"
       }
     ]
   }
