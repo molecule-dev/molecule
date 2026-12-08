@@ -8606,7 +8606,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/pdf/pdfkit/pdfkit_test.go",
-          "case": "TestNativePDFPopplerLive"
+          "case": "TestNativePDFPopplerLive",
+          "receipt": "go/evidence/local-live-native-pdf-85c8101377.json"
         }
       ],
       "implementation": [
