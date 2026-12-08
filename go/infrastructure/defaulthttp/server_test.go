@@ -112,3 +112,63 @@ func TestPortableServerRequiresBondsBeforeMount(t *testing.T) {
 		t.Fatalf("setup error = %v", err)
 	}
 }
+
+func TestPortableServerMountedNativeRouterLive(t *testing.T) {
+	api := chi.NewRouter()
+	methods := []string{http.MethodGet, http.MethodPost, http.MethodPut, http.MethodPatch, http.MethodDelete, http.MethodHead, http.MethodTrace}
+	for _, method := range methods {
+		api.MethodFunc(method, "/go-molecule", func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-Molecule-Method", r.Method)
+			w.WriteHeader(http.StatusNoContent)
+		})
+	}
+	api.Get("/go-address", func(w http.ResponseWriter, r *http.Request) {
+		if !defaulthttp.ClientAddress(r).IsLoopback() {
+			t.Error("portable server did not preserve the direct connection address")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	})
+	handler, err := defaulthttp.New(t.Context(), defaulthttp.Options{
+		APIRouter: api,
+		Setup: func(_ context.Context, registry *bond.Registry) error {
+			cors, err := httpmiddleware.NewHonoCORS(httpmiddleware.HonoCORSDefaults(nil))
+			if err != nil {
+				return err
+			}
+			return errors.Join(
+				bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.HonoBodyParser),
+				bond.Register(registry, httpmiddleware.CookieParserCategory, httpmiddleware.HonoCookieParser),
+				bond.Register(registry, httpmiddleware.CORSCategory, cors),
+			)
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(handler)
+	defer server.Close()
+	request := func(method, path string, expectedStatus int, expectedMethod string) {
+		t.Helper()
+		req, err := http.NewRequestWithContext(t.Context(), method, server.URL+path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, err := server.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer result.Body.Close()
+		if result.StatusCode != expectedStatus || result.Header.Get("X-Molecule-Method") != expectedMethod ||
+			result.Header.Get("Strict-Transport-Security") != "" ||
+			result.Header.Get("X-Content-Type-Options") != "nosniff" {
+			t.Fatalf("native router received unexpected headers or status for %s %s", method, path)
+		}
+	}
+	for _, method := range methods {
+		request(method, "/api/go-molecule", http.StatusNoContent, method)
+	}
+	request(http.MethodOptions, "/api/go-molecule", http.StatusNoContent, "")
+	request(http.MethodGet, "/api/go-address", http.StatusNoContent, "")
+	request(http.MethodGet, "/go-molecule", http.StatusNotFound, "")
+	request(http.MethodGet, "/health", http.StatusOK, "")
+}

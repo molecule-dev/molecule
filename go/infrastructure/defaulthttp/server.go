@@ -22,6 +22,7 @@ type Options struct {
 	Registry         *bond.Registry
 	Setup            func(context.Context, *bond.Registry) error
 	Mount            func(context.Context, chi.Router) error
+	APIRouter        chi.Router // Optional preconfigured router mounted under /api.
 	BeforeBodyParser func(context.Context, chi.Router) error
 	ClientAddress    func(*http.Request) netip.Addr
 	Production       bool
@@ -29,7 +30,7 @@ type Options struct {
 }
 
 func New(ctx context.Context, options Options) (http.Handler, error) {
-	if options.Mount == nil {
+	if options.Mount == nil && options.APIRouter == nil {
 		return nil, errors.New("server: an API route mount is required")
 	}
 	registry := options.Registry
@@ -50,7 +51,11 @@ func New(ctx context.Context, options Options) (http.Handler, error) {
 	if !hasBody || !hasCookies || !hasCORS {
 		return nil, errors.New("server: configure the body parser, cookie parser and CORS bonds before startup")
 	}
-	root, api := chiserver.NewRouter(), chiserver.NewRouter()
+	root := chiserver.NewRouter()
+	api := options.APIRouter
+	if api == nil {
+		api = chiserver.NewRouter()
+	}
 	root.Use(recoverRequest, secureResponseHeaders(options.Production), addressContext(options.ClientAddress))
 	routes := chi.Router(root)
 	if options.BeforeBodyParser != nil {
@@ -62,8 +67,10 @@ func New(ctx context.Context, options Options) (http.Handler, error) {
 	} else {
 		root.Use(bodyParser, cookies, cors)
 	}
-	if err := options.Mount(ctx, api); err != nil {
-		return nil, err
+	if options.Mount != nil {
+		if err := options.Mount(ctx, api); err != nil {
+			return nil, err
+		}
 	}
 	routes.Mount("/api", api)
 	clock := options.Clock
