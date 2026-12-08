@@ -4253,6 +4253,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-oauth-apple"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "http",
+ "jsonwebtoken",
+ "molecule-api",
+ "molecule-api-http",
+ "openssl",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-oauth-external"
 version = "0.1.0"
 dependencies = [

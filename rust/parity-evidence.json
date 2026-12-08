@@ -4213,6 +4213,26 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-oauth-apple": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/oauth-apple/src/lib.rs",
+      "rust/crates/oauth-apple/src/tokens.rs",
+      "rust/crates/oauth-apple/src/identity.rs"
+    ],
+    "checks": [
+      {
+        "case": "apple_signs_short_lived_es256_client_assertions_and_form_post_redirects",
+        "mode": "contract",
+        "path": "rust/crates/oauth-apple/tests/apple_oauth_contract.rs"
+      },
+      {
+        "case": "apple_exchanges_tokens_rotates_keys_and_persists_only_verified_identity",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-apple/tests/apple_oauth_contract.rs"
+      }
+    ]
+  },
   "@molecule/api-oauth-client": {
     "checks": [
       {
