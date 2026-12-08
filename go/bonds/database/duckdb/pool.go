@@ -59,8 +59,9 @@ type instance struct {
 
 var instanceCache = struct {
 	sync.Mutex
-	byPath map[string]*instance
-}{byPath: make(map[string]*instance)}
+	byPath           map[string]*instance
+	remoteIdentities map[string]string
+}{byPath: make(map[string]*instance), remoteIdentities: make(map[string]string)}
 
 type Pool struct {
 	path    string
@@ -105,7 +106,7 @@ func OpenConfig(ctx context.Context, cfg Config) (*Pool, error) {
 				return nil, ErrConfig
 			}
 		}
-		backend, err = openFile(path, settings)
+		backend, err = openFile(path, settings, settings, false)
 	}
 	if err != nil {
 		return nil, err
@@ -172,11 +173,14 @@ func databaseConfig(cfg Config) (string, string, error) {
 	return path, settings.Encode(), nil
 }
 
-func openFile(path, settings string) (*instance, error) {
+func openFile(path, settings, identity string, remote bool) (*instance, error) {
 	instanceCache.Lock()
 	defer instanceCache.Unlock()
+	if previous := instanceCache.remoteIdentities[path]; remote && previous != "" && previous != identity {
+		return nil, ErrConflict
+	}
 	if existing := instanceCache.byPath[path]; existing != nil {
-		if existing.key != settings {
+		if existing.key != identity {
 			return nil, ErrConflict
 		}
 		existing.refs++
@@ -186,7 +190,11 @@ func openFile(path, settings string) (*instance, error) {
 	if err != nil {
 		return nil, err
 	}
+	opened.key = identity
 	instanceCache.byPath[path] = opened
+	if remote {
+		instanceCache.remoteIdentities[path] = identity
+	}
 	return opened, nil
 }
 

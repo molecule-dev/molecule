@@ -4044,9 +4044,23 @@
         "@molecule/api-database-duckdb",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/motherduck/motherduck_test.go",
+          "case": "TestMotherDuckSettingsAndMissingToken"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/duckdb/motherduck_test.go",
+          "case": "TestMotherDuckNativeCredentialScope"
+        }
+      ],
+      "implementation": [
+        "go/bonds/database/motherduck/motherduck.go",
+        "go/bonds/database/duckdb/motherduck.go"
+      ]
     },
     "@molecule/api-database-mysql": {
       "group": "bonds",

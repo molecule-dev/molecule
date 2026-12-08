@@ -2330,6 +2330,25 @@
       }
     ]
   },
+  "@molecule/api-database-motherduck": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/database/motherduck/motherduck.go",
+      "go/bonds/database/duckdb/motherduck.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckSettingsAndMissingToken"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/duckdb/motherduck_test.go",
+        "case": "TestMotherDuckNativeCredentialScope"
+      }
+    ]
+  },
   "@molecule/api-database-mysql": {
     "status": "partial",
     "implementation": [
