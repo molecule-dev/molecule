@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/core/uptime"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -159,17 +160,25 @@ func (p *Page) WithAdminClaims(resolver AdminClaimsResolver) *Page {
 type Editor struct{ page *Page }
 
 func (p *Page) Editor(ctx context.Context, actor string) (*Editor, error) {
-	if actor == "" {
+	return p.SessionEditor(ctx, jwt.Claims{UserID: actor})
+}
+
+// SessionEditor accepts verified application claims and the page's configured authorization sources.
+func (p *Page) SessionEditor(ctx context.Context, session jwt.Claims) (*Editor, error) {
+	if session.UserID == "" {
 		return nil, ErrForbidden
 	}
+	if session.Authorization.AllowsAdministration(AdminPermission) {
+		return &Editor{page: p}, nil
+	}
 	if p.claims != nil {
-		claims, err := p.claims(ctx, actor)
-		if err == nil && (claims.IsAdmin || claims.Role == "admin" || slices.Contains(claims.Roles, "admin") ||
-			slices.Contains(claims.Permissions, "admin") || slices.Contains(claims.Permissions, AdminPermission)) {
+		claims, err := p.claims(ctx, session.UserID)
+		authorization := jwt.AuthorizationClaims(claims)
+		if err == nil && authorization.AllowsAdministration(AdminPermission) {
 			return &Editor{page: p}, nil
 		}
 	}
-	if permissions.UserAllowed(ctx, p.access, actor, PermissionAction, PermissionResource) {
+	if permissions.UserAllowed(ctx, p.access, session.UserID, PermissionAction, PermissionResource) {
 		return &Editor{page: p}, nil
 	}
 	return nil, ErrForbidden

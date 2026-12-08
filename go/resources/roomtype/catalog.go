@@ -179,7 +179,9 @@ func (e *Editor) Update(ctx context.Context, id string, input Input) (RoomType, 
 	if !uuid.Valid(id) {
 		return RoomType{}, ErrNotFound
 	}
-	values["updatedAt"] = e.catalog.clock().UTC()
+	if len(values) == 0 {
+		return e.catalog.Read(ctx, id)
+	}
 	row, err := e.catalog.store.UpdateByID(ctx, table, id, values)
 	if err == nil && row.Data == nil {
 		err = ErrNotFound

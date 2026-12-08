@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/core/uptime"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
@@ -191,5 +192,27 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 		claimActors[actor] = claims
 		created := service(f.call(201, "POST", catalog, token, fmt.Sprintf(`{"name":%q,"url":%q}`, slug, "https://example.com/"+slug)).Body.Bytes())
 		f.call(200, "DELETE", catalog+"/"+created.ID, token, "")
+	}
+	tokens, err := jwt.GetProvider(f.runtime.Registry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := tokens.Verify(outsider, time.Now())
+	if err != nil {
+		t.Fatal("the status fixture session could not be verified")
+	}
+	for _, item := range []struct {
+		permission string
+		status     int
+	}{{"roomType:manage", 403}, {statuspage.AdminPermission, 201}} {
+		session.Authorization = &jwt.AuthorizationClaims{Permissions: []string{item.permission}}
+		bound, err := tokens.Sign(session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result := f.call(item.status, "POST", catalog, bound, `{"name":"go-signed claim","url":"https://example.com/go-signed-claim"}`)
+		if item.status == 201 {
+			f.call(200, "DELETE", catalog+"/"+service(result.Body.Bytes()).ID, bound, "")
+		}
 	}
 }

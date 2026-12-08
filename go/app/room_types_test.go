@@ -157,8 +157,11 @@ func roomTypeHTTP(t *testing.T, pool database.Pool) {
 	updated := read(f.call(200, "PATCH", path, admin,
 		`{"propertyId":"go-forged","description":null,"baseRateCents":0,"totalUnits":0,"amenities":["go-wifi"],"metadata":null}`))
 	if updated.PropertyID != visible.PropertyID || updated.Description != "" || updated.Metadata != nil || updated.BaseRateCents != 0 ||
-		updated.TotalUnits != 0 || len(updated.Photos) != 1 || len(updated.Amenities) != 1 {
+		updated.TotalUnits != 0 || len(updated.Photos) != 1 || len(updated.Amenities) != 1 || updated.UpdatedAt != visible.UpdatedAt {
 		t.Fatal("room patch lost immutable parent or explicit zero/null fields")
+	}
+	if noOp := read(f.call(200, "PATCH", path, admin, `{"propertyId":"go-no-op"}`)); noOp.UpdatedAt != updated.UpdatedAt || noOp.PropertyID != updated.PropertyID {
+		t.Fatal("an empty room-type patch changed a stored field or timestamp")
 	}
 	if err := access.Revoke(t.Context(), "user:"+adminID, role.Name, ""); err != nil {
 		t.Fatal("could not revoke room management policy")

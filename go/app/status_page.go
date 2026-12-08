@@ -54,7 +54,7 @@ type statusPageEditor func(http.ResponseWriter, *http.Request, *statuspage.Edito
 
 func (h handlers) statusEditor(next statusPageEditor) http.HandlerFunc {
 	return h.auth.require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-		editor, err := h.statusPage.Editor(r.Context(), viewer.UserID)
+		editor, err := h.statusPage.SessionEditor(r.Context(), viewer.Claims)
 		if err != nil {
 			statusResponse(w, 403, nil, err, "", "")
 			return
