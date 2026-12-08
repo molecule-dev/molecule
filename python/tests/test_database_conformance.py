@@ -8,6 +8,7 @@ from uuid import uuid4
 
 import pytest
 from molecule_api.bonds.sqlite import SQLitePool, convert_placeholders
+from molecule_api.database import DataStore
 from molecule_api.migrations import create_migrator
 
 
@@ -249,6 +250,88 @@ async def test_native_binding_and_returning(database):
             assert result.fields[0].name == "label"
     finally:
         await pool.query(f"DROP TABLE {table}")
+
+
+async def test_datastore_public_conditions_and_mutations(database):
+    pool, _ = database
+    store = DataStore(pool)
+    table = f"condition_fixture_{uuid4().hex}"
+    await pool.query(
+        f'CREATE TABLE "{table}" (id INTEGER PRIMARY KEY, name TEXT NOT NULL, owner TEXT, points INT)'
+    )
+    try:
+        for id, name, owner, points in (
+            (1, r"One 50%_ready\go", "a", 10),
+            (2, "One 50XYREADYzgO", "a", 20),
+            (3, "Two", "b", 30),
+            (4, "Three", None, 40),
+        ):
+            assert (
+                await store.create(
+                    table, {"id": id, "name": name, "owner": owner, "points": points}
+                )
+            )["id"] == id
+        owner = {"field": "owner", "operator": "=", "value": "a"}
+        like = {"field": "name", "operator": "like", "value": "one%"}
+        ilike = {"field": "name", "operator": "ilike", "value": r"50%_READY\gO"}
+        assert await store.count(table, [owner, like]) == 2
+        item = await store.find_one(table, [owner, ilike])
+        assert item and item["id"] == 1
+        assert (await store.find_by_id(table, 2))["points"] == 20
+        assert await store.find_many(
+            table,
+            {
+                "where": [{"field": "points", "operator": ">=", "value": 10}],
+                "order_by": [{"field": "points", "direction": "desc"}],
+                "select": ["id", "points"],
+                "limit": 1,
+                "offset": 1,
+            },
+            owner="a",
+        ) == [{"id": 1, "points": 10}]
+        assert (
+            await store.count(table, [{"field": "owner", "operator": "is_null"}]) == 1
+        )
+        assert (
+            await store.count(table, [{"field": "owner", "operator": "is_not_null"}])
+            == 3
+        )
+        assert (
+            await store.count(table, [{"field": "id", "operator": "in", "value": []}])
+            == 0
+        )
+        assert (
+            await store.count(
+                table, [{"field": "id", "operator": "not_in", "value": []}]
+            )
+            == 4
+        )
+        assert (
+            await store.count(
+                table, [{"field": "id", "operator": "not_in", "value": [1, 4]}]
+            )
+            == 2
+        )
+        changed = await store.update_many(table, [owner], {"points": 11})
+        assert (changed.data, changed.affected) == (None, 2)
+        assert (await store.update_by_id(table, 3, {"points": 44})).data["points"] == 44
+        assert (await store.update_by_id(table, 3, {})).affected == 1
+        assert (await store.update_by_id(table, 33, {})).affected == 0
+        with pytest.raises(TypeError, match="options mapping"):
+            await store.find_many(table, [owner])
+        with pytest.raises(TypeError, match="sequence"):
+            await store.count(table, {"where": [owner]})
+        with pytest.raises(TypeError, match="sequence of values"):
+            await store.count(table, [{"field": "id", "operator": "in", "value": "3"}])
+        with pytest.raises(ValueError, match="WHERE"):
+            await store.delete_many(table, [])
+        with pytest.raises(ValueError, match="WHERE"):
+            await store.update_many(table, [], {"points": 0})
+        assert (await store.delete_many(table, [owner])).affected == 2
+        assert (await store.delete_by_id(table, 3)).affected == 1
+        assert await store.count(table) == 1
+    finally:
+        await pool.query(f'DROP TABLE "{table}"')
 
 
 async def test_transaction_scope_and_connection_release(database):
