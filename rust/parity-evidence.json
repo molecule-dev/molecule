@@ -8626,5 +8626,25 @@
       "rust/crates/geolocation-open/src/molecule.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-resource-inventory": {
+    "checks": [
+      {
+        "case": "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
+        "mode": "contract",
+        "path": "rust/crates/inventory/tests/inventory_contract.rs"
+      },
+      {
+        "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+        "mode": "local-live",
+        "path": "rust/crates/inventory/tests/inventory_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/inventory/src/model.rs",
+      "rust/crates/inventory/src/routes.rs",
+      "rust/crates/inventory/src/store.rs"
+    ],
+    "status": "partial"
   }
 }
