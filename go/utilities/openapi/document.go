@@ -99,7 +99,7 @@ type Operation struct {
 	Security    *[]SecurityRequirement `json:"security,omitempty"`
 	Deprecated  bool                   `json:"deprecated,omitempty"`
 
-	source *Request
+	source *OperationSource
 }
 
 type PathItem struct {
@@ -245,7 +245,7 @@ func (doc *Document) AddRoute(route Route) error {
 func RouteToOperation(route Route) Operation {
 	operation := Operation{ID: route.OperationID, Tags: slices.Clone(route.Tags), Summary: route.Summary,
 		Description: route.Description, Security: route.Security, Deprecated: route.Deprecated,
-		Responses: make(map[string]Response, len(route.Responses)), source: route.Request}
+		Responses: make(map[string]Response, len(route.Responses))}
 	for code, spec := range route.Responses {
 		response := Response{Description: defaultString(spec.Description, "OK"), Headers: cloneMap(spec.Headers)}
 		if spec.Body != nil {
@@ -258,6 +258,7 @@ func RouteToOperation(route Route) Operation {
 	}
 	if route.Request != nil {
 		source := route.Request
+		operation = AttachOperationSource(operation, OperationSource{Request: *source})
 		operation.Parameters = append(operation.Parameters, schemaParameters(source.Params, "path")...)
 		operation.Parameters = append(operation.Parameters, schemaParameters(source.Query, "query")...)
 		operation.Parameters = append(operation.Parameters, schemaParameters(source.Headers, "header")...)

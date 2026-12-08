@@ -39,6 +39,47 @@ type ValidationResult struct {
 	Errors  []Issue  `json:"errors,omitempty"`
 }
 
+// OperationSource retains the original request sections and their local reference document.
+type OperationSource struct {
+	Request
+	Document *Document
+}
+
+// AttachOperationSource returns an operation with its native validation sources.
+func AttachOperationSource(operation Operation, source OperationSource) Operation {
+	operation.source = &source
+	return operation
+}
+
+func GetOperationSource(operation Operation) (OperationSource, bool) {
+	if operation.source == nil {
+		return OperationSource{}, false
+	}
+	return *operation.source, true
+}
+
+func AnnotateOperation(route Route, operation Operation, document *Document) Operation {
+	source := OperationSource{Document: document}
+	if route.Request != nil {
+		source.Request = *route.Request
+	}
+	return AttachOperationSource(operation, source)
+}
+
+// ValidateRequest compiles and validates one request. Compile once for a handler serving many requests.
+func ValidateRequest(operation Operation, payload Payload) (ValidationResult, error) {
+	source, _ := GetOperationSource(operation)
+	document := source.Document
+	if document == nil {
+		document = &Document{}
+	}
+	validator, err := document.Compile(operation)
+	if err != nil {
+		return ValidationResult{}, err
+	}
+	return validator.Validate(payload), nil
+}
+
 type Validator struct {
 	params, query, headers *jsonschema.Schema
 	body                   map[string]*jsonschema.Schema
@@ -58,7 +99,7 @@ func (d *Document) Compile(operation Operation) (*Validator, error) {
 	}
 	source := Request{}
 	if operation.source != nil {
-		source = *operation.source
+		source = operation.source.Request
 	}
 	requests := map[string]Schema{
 		"params":  sectionSchema(source.Params, operation.Parameters, "path"),
@@ -67,6 +108,20 @@ func (d *Document) Compile(operation Operation) (*Validator, error) {
 	}
 	compiled := &Validator{body: make(map[string]*jsonschema.Schema)}
 	contentTypes := make(map[string]string)
+	if source.Body != nil {
+		body := RequestBody{Required: true}
+		if operation.RequestBody != nil {
+			body = *operation.RequestBody
+		}
+		content := make(map[string]Media, len(body.Content)+1)
+		maps.Copy(content, body.Content)
+		mediaType := defaultString(source.BodyContentType, "application/json")
+		media := content[mediaType]
+		media.Schema = source.Body
+		content[mediaType] = media
+		body.Content = content
+		operation.RequestBody = &body
+	}
 	if operation.RequestBody != nil {
 		compiled.requireBody = operation.RequestBody.Required
 		if len(operation.RequestBody.Content) == 0 {
@@ -101,7 +156,20 @@ func (d *Document) Compile(operation Operation) (*Validator, error) {
 	compiler.DefaultDraft(jsonschema.Draft2020)
 	compiler.AssertFormat()
 	compiler.UseLoader(localSchemasOnly{})
-	root := map[string]any{"components": map[string]any{"schemas": components}, "$defs": defs}
+	document, err := jsonValue(d)
+	if err != nil {
+		return nil, ErrSchema
+	}
+	root, ok := document.(map[string]any)
+	if !ok {
+		return nil, ErrSchema
+	}
+	sectionsByName, ok := root["components"].(map[string]any)
+	if !ok {
+		return nil, ErrSchema
+	}
+	sectionsByName["schemas"] = components
+	root["$defs"] = defs
 	if err := compiler.AddResource(validatorResource, root); err != nil {
 		return nil, ErrSchema
 	}

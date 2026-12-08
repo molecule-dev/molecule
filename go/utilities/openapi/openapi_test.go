@@ -133,3 +133,47 @@ func TestOpenAPIDocumentHTTPMethods(t *testing.T) {
 		}
 	}
 }
+func TestOpenAPILocalReferencesAndOperationSources(t *testing.T) {
+	document, err := Define(Spec{Info: Info{Title: "Go fixture", Version: "1"}, Components: Components{
+		RequestBodies: map[string]RequestBody{
+			"go-ref/one~": {Content: map[string]Media{
+				"application/json": {Schema: Schema{"type": "string", "enum": []string{"go-pending", "go-active"}}},
+			}},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const ref = "#/components/requestBodies/go-ref~1one~0/content/application~1json/schema"
+	found, ok := ResolveRef(document, ref)
+	if !ok || !IsJSONSchema(found) || IsJSONSchema([]any{found}) || IsJSONSchema(Schema{}) || !IsJSONSchema(Schema{"const": nil}) {
+		t.Fatal("schema recognition or local reference resolution failed")
+	}
+	if _, ok := ResolveRef(document, "https://go-unrelated.example/spec#/components"); ok {
+		t.Fatal("the local reference helper accepted an external document")
+	}
+	if value, ok := ResolveRef(document, ref+"/enum/1"); !ok || value != "go-active" {
+		t.Fatal("JSON pointer did not resolve the schema's enum entry")
+	}
+	route := Route{Path: "/go-states", Method: "post", Request: &Request{
+		Body: Schema{"$ref": ref}, Query: Schema{"type": "object", "properties": Schema{"go-live": Schema{"type": "boolean"}}},
+	}}
+	plain := Operation{Responses: map[string]Response{"201": {Description: "Created"}}}
+	annotated := AnnotateOperation(route, plain, document)
+	if source, ok := GetOperationSource(annotated); !ok || source.Document != document || !IsJSONSchema(source.Body) {
+		t.Fatal("the annotated operation lost its native validation source")
+	}
+	if _, ok := GetOperationSource(plain); ok {
+		t.Fatal("annotating an operation unexpectedly changed the original value")
+	}
+	var valid any = "go-active"
+	result, err := ValidateRequest(annotated, Payload{Body: &valid, Query: map[string]any{"go-live": true}})
+	if err != nil || !result.Success || result.Data == nil || *result.Data.Body != "go-active" {
+		t.Fatalf("local reference validation failed for a valid request: %v", err)
+	}
+	var invalid any = "go-other"
+	result, err = ValidateRequest(annotated, Payload{Body: &invalid, Query: map[string]any{"go-live": "yes"}})
+	if err != nil || result.Success || len(result.Errors) != 2 || result.Errors[0].In != "query" || result.Errors[1].In != "body" {
+		t.Fatalf("the annotated schemas did not validate their independent request sections: %v", err)
+	}
+}
