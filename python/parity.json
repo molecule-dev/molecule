@@ -4179,11 +4179,11 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_entitlements.py",
-          "case": "tier validation and upgrades, invalidation and expiry, anonymous and effective plan resolution, bounded entries, and structured usage errors",
+          "case": "original TypeScript tier configuration diagnostics, structured upgrade errors, cache reads and evictions, plan expiry, invalidation, and scoped effective plan resolution; native registry substitution",
           "mode": "contract"
         },
         {

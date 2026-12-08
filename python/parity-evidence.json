@@ -5143,10 +5143,10 @@
     "checks": [{"path": "python/tests/test_oauth_id_tokens.py", "case": "form-post authorization, ES256 client credentials, authorization and refresh grants, RS256 identity verification, audience and issuer checks, expiration, and JWKS rotation", "mode": "stub-server"}]
   },
   "@molecule/api-entitlements": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/entitlements.py", "python/src/molecule_api/server.py"],
     "checks": [
-      {"path": "python/tests/test_entitlements.py", "case": "tier validation and upgrades, invalidation and expiry, anonymous and effective plan resolution, bounded entries, and structured usage errors", "mode": "contract"},
+      {"path": "python/tests/test_entitlements.py", "case": "original TypeScript tier configuration diagnostics, structured upgrade errors, cache reads and evictions, plan expiry, invalidation, and scoped effective plan resolution; native registry substitution", "mode": "contract"},
       {"path": "python/tests/test_entitlements.py", "case": "authenticated category and usage gates against the User resource on SQLite and live PostgreSQL", "mode": "local-live"}
     ]
   },

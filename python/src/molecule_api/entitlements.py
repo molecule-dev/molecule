@@ -5,13 +5,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from inspect import isawaitable
 from time import time
-from typing import TypeGuard
+from typing import Protocol, TypeGuard, runtime_checkable
 
 from fastapi import Request
 
 from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore
-from molecule_api.i18n import I18nProvider, interpolate
+from molecule_api.i18n import I18n
 from molecule_api.session import Sessions
 
 BOND_TYPE = "entitlements"
@@ -36,6 +36,19 @@ class Tier[Limits]:
     limits: Limits
 
 
+@runtime_checkable
+class TierRegistryProvider[Limits](Protocol):
+    def find_tier(self, plan_key: str | None) -> Tier[Limits]: ...
+
+    def get_default_tier(self) -> Tier[Limits]: ...
+
+    def get_all_tiers(self) -> Sequence[Tier[Limits]]: ...
+
+    def get_category_rank(self, category: str) -> int | None: ...
+
+    def get_next_category(self, category: str) -> str | None: ...
+
+
 class TierRegistry[Limits]:
     """Resolve plan keys and category upgrades from an application's tier configuration."""
 
@@ -44,10 +57,17 @@ class TierRegistry[Limits]:
         tiers: Mapping[str, Tier[Limits]],
         default_plan_key: str,
         categories: Sequence[str],
+        *,
+        bonds: BondRegistry | None = None,
     ) -> None:
+        locale = I18n(bonds if bonds is not None else BondRegistry())
         if default_plan_key not in tiers:
             raise ValueError(
-                f"Default plan key {default_plan_key!r} is missing from the tier registry."
+                locale.translate(
+                    "entitlements.error.missingDefaultTier",
+                    {"planKey": default_plan_key},
+                    default='defineTiers: defaultPlanKey "{{planKey}}" not found in tiers record.',
+                )
             )
         self._tiers = dict(tiers)
         self._default = tiers[default_plan_key]
@@ -56,7 +76,11 @@ class TierRegistry[Limits]:
         for key, tier in tiers.items():
             if tier.category not in self._ranks:
                 raise ValueError(
-                    f"Tier {key!r} has an undeclared category {tier.category!r}."
+                    locale.translate(
+                        "entitlements.error.missingCategory",
+                        {"planKey": key, "category": tier.category},
+                        default='defineTiers: tier "{{planKey}}" has category "{{category}}" which is not in categoryOrder.',
+                    )
                 )
 
     def find_tier(self, plan_key: str | None) -> Tier[Limits]:
@@ -89,8 +113,9 @@ def define_tiers[Limits](
     *,
     default_plan_key: str,
     category_order: Sequence[str],
+    bonds: BondRegistry | None = None,
 ) -> TierRegistry[Limits]:
-    return TierRegistry(tiers, default_plan_key, category_order)
+    return TierRegistry(tiers, default_plan_key, category_order, bonds=bonds)
 
 
 @dataclass(frozen=True)
@@ -117,9 +142,14 @@ def _expiry(value: object) -> tuple[str | None, float | None]:
         return None, None
     if at.tzinfo is None:
         at = at.replace(tzinfo=UTC)
-    return at.astimezone(UTC).isoformat(timespec="milliseconds").replace(
-        "+00:00", "Z"
-    ), at.timestamp()
+    stored = (
+        value
+        if isinstance(value, str)
+        else at.astimezone(UTC)
+        .isoformat(timespec="milliseconds")
+        .replace("+00:00", "Z")
+    )
+    return stored, at.timestamp()
 
 
 class PlanCache:
@@ -227,12 +257,20 @@ class Entitlements[Limits]:
 
     def __init__(self, bonds: BondRegistry) -> None:
         self.bonds = bonds
+        self.bonds.expect_bond(BOND_TYPE)
 
-    def set_provider(self, registry: TierRegistry[Limits]) -> None:
+    def set_provider(self, registry: TierRegistryProvider[Limits]) -> None:
         self.bonds.bond(BOND_TYPE, registry)
 
-    def get_provider(self) -> TierRegistry[Limits]:
-        return self.bonds.require(BOND_TYPE, as_type=TierRegistry)
+    def get_provider(self) -> TierRegistryProvider[Limits]:
+        try:
+            return self.bonds.require(BOND_TYPE, as_type=TierRegistryProvider)
+        except LookupError as error:
+            message = self._translate(
+                "entitlements.error.noProvider",
+                "Entitlements provider not configured. Call setProvider(tierRegistry) at startup.",
+            )
+            raise LookupError(message) from error
 
     def has_provider(self) -> bool:
         return self.bonds.is_bonded(BOND_TYPE)
@@ -327,10 +365,7 @@ class Entitlements[Limits]:
     def _translate(
         self, key: str, fallback: str, values: Mapping[str, object] | None = None
     ) -> str:
-        i18n = self.bonds.get("i18n")
-        if isinstance(i18n, I18nProvider):
-            return i18n.translate(key, values, default=fallback)
-        return interpolate(fallback, values or {})
+        return I18n(self.bonds).translate(key, values, default=fallback)
 
     async def _require_user(self, request: Request, resolve: UserResolver) -> str:
         user_id = await resolve(request)
