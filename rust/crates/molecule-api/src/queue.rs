@@ -3,6 +3,7 @@
 use std::collections::BTreeMap;
 use std::fmt;
 use std::future::Future;
+use std::num::NonZeroU32;
 use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
@@ -10,13 +11,122 @@ use std::time::{Duration, SystemTime};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
+use crate::i18n::{TranslateOptions, translate};
 
 /// The core queue category.
 pub const QUEUE: Category<dyn QueueProvider> = Category::new("queue");
 
+/// Send, receive, and subscribe through the queue provider in one application.
+pub struct QueueClient<'a>(&'a Registry);
+
+impl<'a> QueueClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(QUEUE);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn QueueProvider>) -> Result<(), AlreadyBonded> {
+        self.0.register(QUEUE, provider).map(|_| ())
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.is_bonded(QUEUE)
+    }
+
+    pub fn provider(&self) -> Result<Arc<dyn QueueProvider>, QueueClientError> {
+        self.0
+            .require(QUEUE)
+            .map_err(|source| QueueClientError::MissingProvider {
+                message: translate(
+                    self.0,
+                    "queue.error.noProvider",
+                    None,
+                    TranslateOptions {
+                        default_value: Some(
+                            "Queue provider not configured. Call setProvider() first.",
+                        ),
+                        ..TranslateOptions::default()
+                    },
+                ),
+                source,
+            })
+    }
+
+    pub async fn queue(&self, name: QueueName) -> Result<Arc<dyn Queue>, QueueClientError> {
+        Ok(self.provider()?.queue(name).await?)
+    }
+
+    pub async fn create_queue(
+        &self,
+        name: QueueName,
+        options: CreateOptions,
+    ) -> Result<Arc<dyn Queue>, QueueClientError> {
+        Ok(self.provider()?.create_queue(name, options).await?)
+    }
+
+    pub async fn send(
+        &self,
+        name: QueueName,
+        message: Message,
+    ) -> Result<String, QueueClientError> {
+        Ok(self.queue(name).await?.send(message).await?)
+    }
+
+    pub async fn receive(
+        &self,
+        name: QueueName,
+        options: ReceiveOptions,
+    ) -> Result<Vec<Delivery>, QueueClientError> {
+        Ok(self.queue(name).await?.receive(options).await?)
+    }
+
+    pub async fn subscribe(
+        &self,
+        name: QueueName,
+        options: ReceiveOptions,
+        handler: impl for<'b> Fn(&'b Delivery) -> QueueFuture<'b, ()> + Send + Sync + 'static,
+    ) -> Result<Subscription, QueueClientError> {
+        Ok(subscribe(self.queue(name).await?, options, handler))
+    }
+}
+
+#[derive(Debug)]
+pub enum QueueClientError {
+    MissingProvider {
+        message: String,
+        source: MissingBond,
+    },
+    Queue(QueueError),
+}
+
+impl From<QueueError> for QueueClientError {
+    fn from(error: QueueError) -> Self {
+        Self::Queue(error)
+    }
+}
+
+impl fmt::Display for QueueClientError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingProvider { message, .. } => formatter.write_str(message),
+            Self::Queue(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for QueueClientError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::MissingProvider { source, .. } => Some(source),
+            Self::Queue(error) => Some(error),
+        }
+    }
+}
+
 /// A queue name validated before handing it to a broker.
-#[derive(Clone, Debug, Eq, Hash, Ord, PartialEq, PartialOrd)]
+#[derive(Clone, Debug, Deserialize, Eq, Hash, Ord, PartialEq, PartialOrd, Serialize)]
+#[serde(try_from = "String")]
 pub struct QueueName(String);
 
 impl QueueName {
@@ -30,6 +140,14 @@ impl QueueName {
 
     pub fn as_str(&self) -> &str {
         &self.0
+    }
+}
+
+impl TryFrom<String> for QueueName {
+    type Error = QueueError;
+
+    fn try_from(name: String) -> Result<Self, Self::Error> {
+        Self::new(name)
     }
 }
 
@@ -82,6 +200,30 @@ impl Default for ReceiveOptions {
             wait: Duration::ZERO,
         }
     }
+}
+
+/// Optional queue provisioning settings. Providers reject options they cannot apply.
+#[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CreateOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub fifo: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub visibility_timeout: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub message_retention_seconds: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub max_message_size: Option<NonZeroU32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub dead_letter_queue: Option<DeadLetterQueue>,
+}
+
+/// Queue receiving the broker's exhausted deliveries.
+#[derive(Clone, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DeadLetterQueue {
+    pub name: QueueName,
+    pub max_receive_count: NonZeroU32,
 }
 
 /// Safe delivery errors that exclude queue payloads and broker credentials.
@@ -191,6 +333,17 @@ pub trait Queue: Send + Sync {
 /// A provider that can lease queue handles and report a broker round trip.
 pub trait QueueProvider: Send + Sync {
     fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>>;
+    fn create_queue(
+        &self,
+        name: QueueName,
+        options: CreateOptions,
+    ) -> QueueFuture<'_, Arc<dyn Queue>> {
+        if options == CreateOptions::default() {
+            self.queue(name)
+        } else {
+            Box::pin(async { Err(QueueError::UnsupportedOption) })
+        }
+    }
     fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>>;
     fn delete_queue(&self, name: QueueName) -> QueueFuture<'_, ()>;
     fn ping(&self) -> QueueFuture<'_, ()>;

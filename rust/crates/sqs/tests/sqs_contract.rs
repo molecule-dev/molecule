@@ -1,3 +1,4 @@
+use std::num::NonZeroU32;
 use std::panic::{AssertUnwindSafe, resume_unwind};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -9,8 +10,10 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode};
 use axum::{Json, Router};
 use futures_util::FutureExt;
+use molecule_api::bond::Registry;
 use molecule_api::queue::{
-    Attribute, Delivery, Message, Queue, QueueError, QueueName, QueueProvider, ReceiveOptions,
+    Attribute, CreateOptions, DeadLetterQueue, Delivery, Message, Queue, QueueClient, QueueError,
+    QueueName, QueueProvider, ReceiveOptions,
 };
 use molecule_api::secrets::Definitions;
 use molecule_api_sqs::{Sqs, SqsOptions, register_secrets};
@@ -108,6 +111,7 @@ struct BrokerState {
     purged: bool,
     batch_count: usize,
     requests: usize,
+    created_attributes: Option<Value>,
 }
 
 struct FakeBroker {
@@ -131,6 +135,9 @@ async fn handle(
     let body: Value = serde_json::from_slice(&bytes).unwrap();
     let expected = broker.queue.as_str();
     let response = match target {
+        "AmazonSQS.GetQueueUrl" if body["QueueName"] == format!("{expected}-dlq") => {
+            json!({"QueueUrl": format!("{}-dlq", broker.queue_url)})
+        }
         "AmazonSQS.GetQueueUrl" => {
             assert_eq!(body["QueueName"], expected);
             if !state.present {
@@ -146,6 +153,7 @@ async fn handle(
         "AmazonSQS.CreateQueue" => {
             assert_eq!(body["QueueName"], expected);
             state.present = true;
+            state.created_attributes = body.get("Attributes").cloned();
             json!({ "QueueUrl": broker.queue_url })
         }
         "AmazonSQS.ListQueues" => {
@@ -171,6 +179,10 @@ async fn handle(
                 json!({"Id":entry["Id"],"MessageId":format!("rust-fixture-batch-{index}"),"MD5OfMessageBody":"rust-fixture"})
             }).collect();
             json!({"Successful":successful,"Failed":[]})
+        }
+        "AmazonSQS.GetQueueAttributes" if body["AttributeNames"] == json!(["QueueArn"]) => {
+            assert_eq!(body["QueueUrl"], format!("{}-dlq", broker.queue_url));
+            json!({"Attributes":{"QueueArn":format!("arn:aws:sqs:us-east-1:000000000000:{expected}-dlq")}})
         }
         "AmazonSQS.GetQueueAttributes" => {
             assert_eq!(body["QueueUrl"], broker.queue_url);
@@ -264,6 +276,34 @@ async fn sqs_protocol_stub_scopes_queue_lifecycle_and_receipts() {
         Err(QueueError::InvalidName)
     ));
     assert_eq!(broker.state.lock().unwrap().requests, 0);
+    assert!(matches!(
+        QueueProvider::create_queue(
+            &provider,
+            name.clone(),
+            CreateOptions {
+                fifo: Some(true),
+                ..CreateOptions::default()
+            }
+        )
+        .await,
+        Err(QueueError::UnsupportedOption)
+    ));
+    assert!(matches!(
+        QueueProvider::create_queue(
+            &provider,
+            name.clone(),
+            CreateOptions {
+                dead_letter_queue: Some(DeadLetterQueue {
+                    name: QueueName::new("rust-outside-prefix").unwrap(),
+                    max_receive_count: NonZeroU32::new(3).unwrap(),
+                }),
+                ..CreateOptions::default()
+            }
+        )
+        .await,
+        Err(QueueError::InvalidName)
+    ));
+    assert_eq!(broker.state.lock().unwrap().requests, 0);
     provider.ping().await.unwrap();
     delivery_contract(&provider, name.clone()).await;
     let queue = provider.queue(name.clone()).await.unwrap();
@@ -290,6 +330,39 @@ async fn sqs_protocol_stub_scopes_queue_lifecycle_and_receipts() {
         lookup_only.create_queue(name.clone()).await.unwrap().name(),
         &name
     );
+    let dlq = QueueName::new(format!("{}-dlq", name.as_str())).unwrap();
+    QueueProvider::create_queue(
+        &lookup_only,
+        name.clone(),
+        CreateOptions {
+            fifo: Some(false),
+            visibility_timeout: Some(20),
+            message_retention_seconds: Some(3600),
+            max_message_size: NonZeroU32::new(4096),
+            dead_letter_queue: Some(DeadLetterQueue {
+                name: dlq.clone(),
+                max_receive_count: NonZeroU32::new(4).unwrap(),
+            }),
+        },
+    )
+    .await
+    .unwrap();
+    {
+        let state = broker.state.lock().unwrap();
+        let attributes = state.created_attributes.as_ref().unwrap();
+        assert_eq!(attributes["VisibilityTimeout"], "20");
+        assert_eq!(attributes["MessageRetentionPeriod"], "3600");
+        assert_eq!(attributes["MaximumMessageSize"], "4096");
+        let redrive: Value =
+            serde_json::from_str(attributes["RedrivePolicy"].as_str().unwrap()).unwrap();
+        assert_eq!(
+            redrive,
+            json!({
+                "deadLetterTargetArn":format!("arn:aws:sqs:us-east-1:000000000000:{}", dlq.as_str()),
+                "maxReceiveCount":4
+            })
+        );
+    }
     lookup_only.delete_queue(name).await.unwrap();
     provider.close().await.unwrap();
     assert_eq!(provider.ping().await, Err(QueueError::Closed));
@@ -300,6 +373,82 @@ async fn sqs_protocol_stub_scopes_queue_lifecycle_and_receipts() {
     assert!(observed.purged);
     assert_eq!(observed.batch_count, 2);
     server.abort();
+}
+
+#[tokio::test]
+#[ignore = "requires configured AWS SQS credentials for a dedicated codex-test-rust-* queue"]
+async fn sqs_live_configured_queue_limits_through_application_bond() {
+    let name = name();
+    let provider = Arc::new(
+        Sqs::from_environment(SqsOptions {
+            auto_create: false,
+            ..policy(&name)
+        })
+        .unwrap(),
+    );
+    let registry = Registry::default();
+    let client = QueueClient::new(&registry);
+    client.set_provider(provider.clone()).unwrap();
+    let run = async {
+        let options = CreateOptions {
+            visibility_timeout: Some(20),
+            message_retention_seconds: Some(3600),
+            max_message_size: NonZeroU32::new(4096),
+            ..CreateOptions::default()
+        };
+        let queue = client
+            .create_queue(name.clone(), options.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            client
+                .create_queue(name.clone(), options)
+                .await
+                .unwrap()
+                .name(),
+            &name
+        );
+        assert!(
+            client
+                .send(
+                    name.clone(),
+                    Message::new(json!("rust-oversize".repeat(400)))
+                )
+                .await
+                .is_err()
+        );
+        let fixture = json!({"message":"rust-configured-queue"});
+        let sent = client
+            .send(name.clone(), Message::new(fixture.clone()))
+            .await
+            .unwrap();
+        let delivery = receive(queue.as_ref()).await;
+        assert_eq!(delivery.id, sent);
+        assert_eq!(delivery.body, fixture);
+        assert!(
+            client
+                .receive(
+                    name.clone(),
+                    ReceiveOptions {
+                        wait: Duration::from_secs(1),
+                        ..ReceiveOptions::default()
+                    }
+                )
+                .await
+                .unwrap()
+                .is_empty()
+        );
+        delivery.ack().await.unwrap();
+    };
+    let outcome = AssertUnwindSafe(run).catch_unwind().await;
+    assert!(
+        provider.delete_queue(name).await.is_ok(),
+        "dedicated SQS queue cleanup failed"
+    );
+    if let Err(failure) = outcome {
+        resume_unwind(failure);
+    }
+    provider.close().await.unwrap();
 }
 
 #[tokio::test]

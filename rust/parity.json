@@ -11016,12 +11016,29 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "queue_core_resolves_the_application_bond_and_delegates_delivery_and_subscription",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
         {
           "case": "memory_queue_contract_and_expired_receipts",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
+        {
+          "case": "rabbitmq_live_queue_contract",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "redis_live_queue_contract_and_independent_client_leases",
+          "mode": "local-live",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
         }
       ],
       "implementation": [

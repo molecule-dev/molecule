@@ -1,12 +1,112 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
+use molecule_api::bond::{Configure, Registry};
+use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::queue::{
-    Attribute, Message, QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
+    Attribute, CreateOptions, Message, QUEUE, QueueClient, QueueClientError, QueueError, QueueName,
+    QueueProvider, ReceiveOptions, subscribe,
 };
 use molecule_api_queue::{Memory, RabbitMq, RedisQueue};
 use serde_json::json;
 use tokio::sync::mpsc;
 use uuid::Uuid;
+
+struct Translations;
+
+impl Translator for Translations {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
+
+#[tokio::test]
+async fn queue_core_resolves_the_application_bond_and_delegates_delivery_and_subscription() {
+    let registry = Registry::default();
+    let client = QueueClient::new(&registry);
+    assert!(!client.has_provider());
+    assert!(registry.validate_bonds().is_err());
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "Queue provider not configured. Call setProvider() first."
+    );
+    registry.bond(I18N, Arc::new(Translations));
+    assert_eq!(
+        client.provider().err().unwrap().to_string(),
+        "rust-queue.error.noProvider"
+    );
+
+    let provider: Arc<dyn QueueProvider> = Arc::new(Memory::default());
+    client.set_provider(provider.clone()).unwrap();
+    assert!(Arc::ptr_eq(&client.provider().unwrap(), &provider));
+    assert!(registry.validate_bonds().is_ok());
+    assert!(client.has_provider());
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_provider(Arc::new(Memory::default())).is_err());
+    let isolated = Registry::default();
+    let separate = QueueClient::new(&isolated);
+    assert!(!separate.has_provider());
+    isolated.bond(QUEUE, provider.clone());
+    assert!(Arc::ptr_eq(&separate.provider().unwrap(), &provider));
+
+    let name = QueueName::new("rust-queue-core").unwrap();
+    let fixture_options = json!({
+        "fifo":true,"visibilityTimeout":40,"messageRetentionSeconds":7200,
+        "maxMessageSize":4096,"deadLetterQueue":{"name":"rust-dead-letters","maxReceiveCount":3}
+    });
+    let options: CreateOptions = serde_json::from_value(fixture_options.clone()).unwrap();
+    assert_eq!(serde_json::to_value(&options).unwrap(), fixture_options);
+    assert!(serde_json::from_value::<QueueName>(json!("")).is_err());
+    assert!(matches!(
+        client.create_queue(name.clone(), options).await,
+        Err(QueueClientError::Queue(QueueError::UnsupportedOption))
+    ));
+    let queue = client
+        .create_queue(name.clone(), CreateOptions::default())
+        .await
+        .unwrap();
+    assert_eq!(queue.name(), &name);
+    let sent = client
+        .send(name.clone(), Message::new(json!({"scope":"rust-test"})))
+        .await
+        .unwrap();
+    let delivery = client
+        .receive(name.clone(), ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(delivery.id, sent);
+    assert_eq!(delivery.body, json!({"scope":"rust-test"}));
+    delivery.ack().await.unwrap();
+
+    let (observed, mut received) = mpsc::unbounded_channel();
+    let subscription = client
+        .subscribe(name.clone(), ReceiveOptions::default(), move |delivery| {
+            let observed = observed.clone();
+            Box::pin(async move {
+                observed
+                    .send(delivery.body.clone())
+                    .map_err(|_| QueueError::Closed)
+            })
+        })
+        .await
+        .unwrap();
+    client
+        .send(name.clone(), Message::new(json!("rust-subscription")))
+        .await
+        .unwrap();
+    assert_eq!(
+        tokio::time::timeout(Duration::from_secs(3), received.recv())
+            .await
+            .unwrap(),
+        Some(json!("rust-subscription"))
+    );
+    subscription.unsubscribe().await;
+    provider.delete_queue(name).await.unwrap();
+}
 
 async fn queue_lifecycle(provider: &dyn QueueProvider) {
     let name = QueueName::new(format!("rust-{}", Uuid::new_v4())).unwrap();

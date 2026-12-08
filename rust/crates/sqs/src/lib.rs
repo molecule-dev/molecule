@@ -1,5 +1,6 @@
 //! Amazon SQS queues with provider-owned receipts and optional name scoping.
 
+use std::collections::HashMap;
 use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
@@ -10,8 +11,11 @@ use aws_sdk_sqs::types::QueueAttributeName;
 use aws_smithy_http_client::pool::{Client as HttpClient, ConnectionPool};
 use aws_smithy_http_client::proxy::ProxyConfig;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
-use molecule_api::queue::{Queue, QueueError, QueueFuture, QueueName, QueueProvider};
+use molecule_api::queue::{
+    CreateOptions, Queue, QueueError, QueueFuture, QueueName, QueueProvider,
+};
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
+use serde_json::json;
 use url::Url;
 
 mod queue;
@@ -126,12 +130,71 @@ impl Sqs {
             .lookup(&name, allow_create)
             .await?
             .ok_or(QueueError::Unavailable)?;
-        Ok(Arc::new(SqsQueue {
+        Ok(self.queue_handle(name, url))
+    }
+
+    fn queue_handle(&self, name: QueueName, url: String) -> Arc<dyn Queue> {
+        Arc::new(SqsQueue {
             client: self.client.clone(),
             closed: self.closed.clone(),
             name,
             url: url.into(),
-        }))
+        })
+    }
+
+    async fn provision(&self, name: QueueName, options: CreateOptions) -> Result<Arc<dyn Queue>> {
+        check_open(&self.closed)?;
+        if !self.permitted(name.as_str()) {
+            return Err(QueueError::InvalidName);
+        }
+        let mut attributes = queue_attributes(&name, &options)?;
+        if let Some(dead_letter) = options.dead_letter_queue {
+            if !self.permitted(dead_letter.name.as_str())
+                || dead_letter.name == name
+                || dead_letter.name.as_str().ends_with(".fifo") != name.as_str().ends_with(".fifo")
+            {
+                return Err(QueueError::InvalidName);
+            }
+            let target = self
+                .lookup(&dead_letter.name, false)
+                .await?
+                .ok_or(QueueError::Unavailable)?;
+            let response = self
+                .client
+                .get_queue_attributes()
+                .queue_url(target)
+                .attribute_names(QueueAttributeName::QueueArn)
+                .send()
+                .await
+                .map_err(|_| QueueError::Unavailable)?;
+            let arn = response
+                .attributes()
+                .and_then(|attributes| attributes.get(&QueueAttributeName::QueueArn))
+                .ok_or(QueueError::Unavailable)?;
+            if arn.rsplit(':').next() != Some(dead_letter.name.as_str()) {
+                return Err(QueueError::Unavailable);
+            }
+            attributes.insert(
+                QueueAttributeName::RedrivePolicy,
+                json!({
+                    "deadLetterTargetArn":arn,
+                    "maxReceiveCount":dead_letter.max_receive_count.get()
+                })
+                .to_string(),
+            );
+        }
+        let created = self
+            .client
+            .create_queue()
+            .queue_name(name.as_str())
+            .set_attributes(Some(attributes))
+            .send()
+            .await
+            .map_err(|_| QueueError::Unavailable)?;
+        let url = queue_url(created.queue_url(), &name)?;
+        // Newly created queues may reject operations until they have propagated.
+        tokio::time::sleep(Duration::from_secs(1)).await;
+        Ok(self.queue_handle(name, url))
     }
 
     fn permitted(&self, name: &str) -> bool {
@@ -180,6 +243,48 @@ impl Sqs {
     }
 }
 
+fn queue_attributes(
+    name: &QueueName,
+    options: &CreateOptions,
+) -> Result<HashMap<QueueAttributeName, String>> {
+    let fifo = name.as_str().ends_with(".fifo");
+    if options.fifo.is_some_and(|configured| configured != fifo) {
+        return Err(QueueError::UnsupportedOption);
+    }
+    let mut attributes = HashMap::new();
+    if fifo {
+        attributes.insert(QueueAttributeName::FifoQueue, "true".to_owned());
+    }
+    for (attribute, value, min, max) in [
+        (
+            QueueAttributeName::VisibilityTimeout,
+            options.visibility_timeout,
+            0,
+            43_200,
+        ),
+        (
+            QueueAttributeName::MessageRetentionPeriod,
+            options.message_retention_seconds,
+            60,
+            1_209_600,
+        ),
+        (
+            QueueAttributeName::MaximumMessageSize,
+            options.max_message_size.map(std::num::NonZeroU32::get),
+            1_024,
+            1_048_576,
+        ),
+    ] {
+        if let Some(value) = value {
+            if !(min..=max).contains(&value) {
+                return Err(QueueError::UnsupportedOption);
+            }
+            attributes.insert(attribute, value.to_string());
+        }
+    }
+    Ok(attributes)
+}
+
 fn configure(
     region: String,
     credentials: Credentials,
@@ -215,6 +320,18 @@ fn configure(
 impl QueueProvider for Sqs {
     fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
         Box::pin(self.open_queue(name, self.options.auto_create))
+    }
+
+    fn create_queue(
+        &self,
+        name: QueueName,
+        options: CreateOptions,
+    ) -> QueueFuture<'_, Arc<dyn Queue>> {
+        if options == CreateOptions::default() {
+            Box::pin(Sqs::create_queue(self, name))
+        } else {
+            Box::pin(self.provision(name, options))
+        }
     }
 
     fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
