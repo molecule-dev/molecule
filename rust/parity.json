@@ -12359,7 +12359,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_workflow_contract",
+          "mode": "contract",
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/workflow.rs"
+      ]
     },
     "@molecule/api-workflow-database": {
       "group": "bonds",
@@ -12370,7 +12380,29 @@
         "@molecule/api-i18n",
         "@molecule/api-workflow"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_workflow_contract",
+          "mode": "contract",
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
+        },
+        {
+          "case": "sqlite_event_failure_rolls_back_state_and_history",
+          "mode": "contract",
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
+        },
+        {
+          "case": "postgres_workflow_contract",
+          "mode": "local-live",
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/workflow-database/src/lib.rs",
+        "rust/crates/workflow-database/src/handlers.rs",
+        "rust/crates/workflow-database/src/rows.rs"
+      ]
     }
   }
 }
