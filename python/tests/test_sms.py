@@ -4,13 +4,15 @@ import asyncio
 import base64
 import hmac
 import json
+import os
+import shutil
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import parse_qs
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.activity import Activity
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.capture_sms import SMSCapture
@@ -36,13 +38,16 @@ async def sms_server():
         try:
             fields = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
             method, path, _ = fields[0].split(" ", 2)
-            headers = dict(line.split(": ", 1) for line in fields[1:] if line)
-            payload = await reader.readexactly(int(headers.get("Content-Length", 0)))
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in fields[1:] if line)
+            }
+            payload = await reader.readexactly(int(headers.get("content-length", 0)))
             requests.append(
                 Request(
                     method,
                     path,
-                    headers.get("Authorization", ""),
+                    headers.get("authorization", ""),
                     parse_qs(payload.decode()),
                 )
             )
@@ -119,10 +124,12 @@ async def test_sms_registry_and_capture_intercept_and_forwarding():
 
 
 @pytest.mark.asyncio
-async def test_twilio_form_scheduling_bulk_and_status(sms_server):
+async def test_twilio_form_scheduling_bulk_and_status(sms_server, caplog):
     endpoint, requests, responses = sms_server
     fixture_account = "AC" + uuid4().hex
     fixture_token = uuid4().hex
+    caplog.set_level("DEBUG", logger="httpcore")
+    caplog.set_level("INFO", logger="httpx")
     provider = TwilioSMS(
         fixture_account, fixture_token, "+15550100000", endpoint=endpoint
     )
@@ -148,7 +155,7 @@ async def test_twilio_form_scheduling_bulk_and_status(sms_server):
             "To": [recipient],
             "From": ["+15550100000"],
             "Body": ["a booked message"],
-            "SendAt": ["2099-03-05T06:30:00.000Z"],
+            "SendAt": ["2099-03-05T06:30:00Z"],
             "ScheduleType": ["fixed"],
             "StatusCallback": [callback],
         }
@@ -184,8 +191,157 @@ async def test_twilio_form_scheduling_bulk_and_status(sms_server):
             [{"to": recipient, "message": "one"}, {"to": recipient, "message": "two"}]
         )
         assert batch["failed"] == 1 and batch["successful"] == 1
+        leaked = fixture_account in caplog.text or fixture_token in caplog.text
+        assert not leaked
     finally:
         await provider.close()
+
+
+async def test_twilio_sdk_wire_contract_matches_original_typescript(sms_server):
+    node = shutil.which("node")
+    js_directory = os.getenv("MOLECULE_TEST_TWILIO_JS_DIR")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/sms/twilio/src/provider.ts"
+    )
+    if not node or not js_directory or not source.is_file():
+        pytest.skip("Node and the pinned Twilio SDK are required")
+    sdk = Path(js_directory).resolve()
+    package = sdk / "node_modules/twilio/package.json"
+    if not package.is_file() or json.loads(package.read_text())["version"] != "6.2.0":
+        pytest.skip("Expected Twilio SDK version 6.2.0")
+
+    endpoint, requests, responses = sms_server
+    account, token = "AC" + uuid4().hex, uuid4().hex
+    sender, recipient = "+15550100000", "+15550100001"
+    callback = "https://example.test/status"
+    sample_responses = (
+        (201, {"sid": "scheduled", "status": "scheduled", "to": recipient}),
+        (
+            200,
+            {
+                "sid": "scheduled",
+                "status": "read",
+                "date_updated": "Sat, 05 Mar 2099 06:35:00 +0000",
+            },
+        ),
+        (400, {"message": "Fixture rejected", "code": 21610}),
+        (201, {"sid": "sent", "status": "sent", "to": recipient}),
+    )
+    for response in sample_responses:
+        responses.put_nowait(response)
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        import { createRequire, registerHooks } from 'node:module';
+        const [source, sdk] = process.argv.slice(1);
+        const { account, token, endpoint, sender, recipient, callback } =
+          JSON.parse(readFileSync(0, 'utf8'));
+        const twilio = createRequire(new URL('package.json', sdk))('twilio');
+        const requestClient = new twilio.RequestClient();
+        globalThis.makeTwilio = (sid, authToken) => twilio(sid, authToken, {
+          httpClient: {
+            request(options) {
+              const url = new URL(options.uri);
+              return requestClient.request({ ...options, uri: endpoint + url.pathname + url.search });
+            }
+          },
+        });
+        const stubs = {
+          'twilio': 'export default (...args) => globalThis.makeTwilio(...args);',
+          './secrets.js': 'export {};',
+          '@molecule/api-logger': 'export const logger = { warn() {} };',
+        };
+        registerHooks({
+          resolve(specifier, context, next) {
+            return stubs[specifier] ? {
+              shortCircuit: true,
+              url: 'data:text/javascript,' + encodeURIComponent(stubs[specifier]),
+            } : next(specifier, context);
+          },
+        });
+        const { createProvider } = await import(source);
+        const provider = createProvider({ accountSid: account, authToken: token, defaultFrom: sender });
+        const result = await provider.send(recipient, 'scheduled fixture', {
+          scheduledAt: new Date('2099-03-05T06:30:00.000Z'), callbackUrl: callback,
+        });
+        const status = await provider.getStatus('scheduled');
+        const batch = await provider.sendBulk([
+          { to: recipient, message: 'first' }, { to: recipient, message: 'second' },
+        ]);
+        console.log(JSON.stringify({ result, status, batch }));
+        """,
+        source.as_uri(),
+        sdk.as_uri() + "/",
+        env={"NO_PROXY": "127.0.0.1"},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.DEVNULL,
+    )
+    output, _ = await asyncio.wait_for(
+        process.communicate(
+            json.dumps(
+                {
+                    "account": account,
+                    "token": token,
+                    "endpoint": endpoint,
+                    "sender": sender,
+                    "recipient": recipient,
+                    "callback": callback,
+                }
+            ).encode()
+        ),
+        15,
+    )
+    assert process.returncode == 0
+    typescript_requests = list(requests)
+    requests.clear()
+    for response in sample_responses:
+        responses.put_nowait(response)
+    provider = TwilioSMS(account, token, sender, endpoint=endpoint)
+    try:
+        result = await provider.send(
+            recipient,
+            "scheduled fixture",
+            {
+                "scheduledAt": datetime(2099, 3, 5, 6, 30, tzinfo=UTC),
+                "callbackUrl": callback,
+            },
+        )
+        status = await provider.get_status("scheduled")
+        assert isinstance(status["deliveredAt"], datetime)
+        normalized = {
+            **status,
+            "deliveredAt": status["deliveredAt"]
+            .isoformat(timespec="milliseconds")
+            .replace("+00:00", "Z"),
+        }
+        batch = await provider.send_bulk(
+            [
+                {"to": recipient, "message": "first"},
+                {"to": recipient, "message": "second"},
+            ]
+        )
+    finally:
+        await provider.close()
+    assert all(
+        uses_basic_auth(request, account, token)
+        for request in requests + typescript_requests
+    )
+
+    def wire(items):
+        return [
+            (item.method, item.path.replace(account, "[account]"), item.form)
+            for item in items
+        ]
+
+    assert wire(requests) == wire(typescript_requests)
+    assert {"result": result, "status": normalized, "batch": batch} == json.loads(
+        output
+    )
 
 
 @pytest.mark.asyncio
@@ -238,8 +394,8 @@ async def test_vonage_authenticated_form_receipts_and_rejections(sms_server):
 @pytest.mark.asyncio
 async def test_missing_sms_credentials_fail_on_first_use_without_an_http_call():
     for provider, setting in [
-        (TwilioSMS(), "TWILIO_ACCOUNT_SID"),
-        (VonageSMS(), "VONAGE_API_KEY"),
+        (TwilioSMS(account_sid=""), "TWILIO_ACCOUNT_SID"),
+        (VonageSMS(api_key=""), "VONAGE_API_KEY"),
     ]:
         try:
             with pytest.raises(RuntimeError, match=setting):

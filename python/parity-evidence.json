@@ -660,7 +660,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/local-python-suite-26cd9491.json",
+        "path": "python/evidence/local-python-suite-3ccdd4b7.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
@@ -706,7 +706,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/local-python-suite-26cd9491.json",
+        "path": "python/evidence/local-python-suite-3ccdd4b7.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
@@ -4661,12 +4661,12 @@
     ]
   },
   "@molecule/api-sms-twilio": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/twilio_sms.py", "python/src/molecule_api/bonds/sms_delivery.py"],
     "checks": [
       {
         "path": "python/tests/test_sms.py",
-        "case": "Basic authentication, REST path, scheduled send and callback form fields, status normalization and delivery timestamps, and continued bulk sending after rejection",
+        "case": "wire comparison with the original TypeScript provider and Twilio SDK 6.2.0 for authenticated request paths, scheduled sends, callback form fields, delivery timestamps and bulk continuation after rejection, with separate credential-safe diagnostics checks",
         "mode": "stub-server"
       }
     ]

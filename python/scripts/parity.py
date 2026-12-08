@@ -302,8 +302,10 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             or counts["failed"] != 0
             or not isinstance(services, list)
             or any(not isinstance(service, str) for service in services)
-            or len(services) != len(LOCAL_SUITE_SERVICES)
-            or set(services) != LOCAL_SUITE_SERVICES
+            or len(services) != len(set(services))
+            or not LOCAL_SUITE_SERVICES
+            <= set(services)
+            <= LOCAL_SUITE_SERVICES | {"garage-s3"}
         ):
             raise ValueError(f"Invalid local suite verification data: {relative}")
         return

@@ -35,18 +35,18 @@ class VonageSMS(BatchSMS):
         endpoint: str = "https://rest.nexmo.com",
         client: httpx.AsyncClient | None = None,
     ) -> None:
-        self._key = api_key
-        self._secret = api_secret
-        self._sender = default_from
+        self._key = os.getenv("VONAGE_API_KEY") if api_key is None else api_key
+        self._secret = (
+            os.getenv("VONAGE_API_SECRET") if api_secret is None else api_secret
+        )
+        self._sender = (
+            os.getenv("VONAGE_FROM_NUMBER") if default_from is None else default_from
+        )
         self._http = SMSHttp("Vonage", endpoint, client)
 
     @classmethod
     def from_environment(cls) -> "VonageSMS":
-        return cls(
-            os.environ.get("VONAGE_API_KEY"),
-            os.environ.get("VONAGE_API_SECRET"),
-            os.environ.get("VONAGE_FROM_NUMBER"),
-        )
+        return cls()
 
     async def send(
         self, to: str, message: str, options: SMSOptions | None = None
@@ -59,14 +59,12 @@ class VonageSMS(BatchSMS):
         sender = options.get("from", self._sender)
         if not sender:
             raise RuntimeError("Set VONAGE_FROM_NUMBER or pass a sender number.")
-        if "scheduledAt" in options:
+        if options.get("scheduledAt") is not None:
             raise ValueError("Vonage SMS requires a job scheduler for future delivery.")
 
         fields = {"to": to, "from": sender, "text": message}
-        if "callbackUrl" in options:
-            fields.update(
-                {"callback": options["callbackUrl"], "status-report-req": "true"}
-            )
+        if callback := options.get("callbackUrl"):
+            fields.update({"callback": callback, "status-report-req": "true"})
         result = await self._http.request(
             "POST", "/sms/json", (self._key, self._secret), data=fields
         )

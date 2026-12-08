@@ -1,10 +1,13 @@
 """Shared batch handling and credential-safe SMS transport errors."""
 
 from abc import ABC, abstractmethod
+from base64 import b64encode
 from collections.abc import Sequence
+from urllib.parse import urlencode
 
 import httpx
 
+from molecule_api.bonds.private_endpoint import PrivateEndpoint
 from molecule_api.sms import BulkSMSMessage, BulkSMSResult, SMSOptions, SMSResult
 
 
@@ -39,12 +42,8 @@ class SMSHttp:
     ) -> None:
         self.vendor = vendor
         self.base_url = base_url.rstrip("/")
-        self.client = (
-            client
-            if client is not None
-            else httpx.AsyncClient(timeout=15, follow_redirects=False)
-        )
-        self._owns_client = client is None
+        self._client = client
+        self._private = PrivateEndpoint(15) if client is None else None
 
     async def request(
         self,
@@ -55,15 +54,31 @@ class SMSHttp:
         data: dict[str, str] | None = None,
     ) -> dict:
         try:
-            response = await self.client.request(
-                method,
-                self.base_url + path,
-                auth=auth,
-                data=data,
-                headers={"Accept": "application/json"},
-                follow_redirects=False,
-            )
-        except httpx.RequestError as error:
+            if self._private is not None:
+                authorization = b64encode(":".join(auth).encode()).decode()
+                headers = {
+                    "Accept": "application/json",
+                    "Authorization": f"Basic {authorization}",
+                }
+                if data is not None:
+                    headers["Content-Type"] = "application/x-www-form-urlencoded"
+                response = await self._private.request(
+                    method,
+                    self.base_url + path,
+                    urlencode(data).encode() if data is not None else None,
+                    headers,
+                )
+            else:
+                assert self._client is not None
+                response = await self._client.request(
+                    method,
+                    self.base_url + path,
+                    auth=auth,
+                    data=data,
+                    headers={"Accept": "application/json"},
+                    follow_redirects=False,
+                )
+        except (httpx.RequestError, httpx.InvalidURL, TimeoutError) as error:
             raise RuntimeError(
                 f"{self.vendor} SMS request failed ({type(error).__name__})."
             ) from None
@@ -80,5 +95,5 @@ class SMSHttp:
         return body
 
     async def close(self) -> None:
-        if self._owns_client:
-            await self.client.aclose()
+        if self._private is not None:
+            await self._private.close()

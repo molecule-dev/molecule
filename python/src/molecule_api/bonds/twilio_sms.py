@@ -46,18 +46,20 @@ class TwilioSMS(BatchSMS):
         endpoint: str = "https://api.twilio.com",
         client: httpx.AsyncClient | None = None,
     ) -> None:
-        self._account = account_sid
-        self._token = auth_token
-        self._sender = default_from
+        self._account = (
+            os.getenv("TWILIO_ACCOUNT_SID") if account_sid is None else account_sid
+        )
+        self._token = (
+            os.getenv("TWILIO_AUTH_TOKEN") if auth_token is None else auth_token
+        )
+        self._sender = (
+            os.getenv("TWILIO_FROM_NUMBER") if default_from is None else default_from
+        )
         self._http = SMSHttp("Twilio", endpoint, client)
 
     @classmethod
     def from_environment(cls) -> "TwilioSMS":
-        return cls(
-            os.environ.get("TWILIO_ACCOUNT_SID"),
-            os.environ.get("TWILIO_AUTH_TOKEN"),
-            os.environ.get("TWILIO_FROM_NUMBER"),
-        )
+        return cls()
 
     def _credentials(self) -> tuple[str, str]:
         if not self._account:
@@ -80,12 +82,12 @@ class TwilioSMS(BatchSMS):
                 scheduled = scheduled.replace(tzinfo=UTC)
             data.update(
                 SendAt=scheduled.astimezone(UTC)
-                .isoformat(timespec="milliseconds")
+                .isoformat(timespec="seconds")
                 .replace("+00:00", "Z"),
                 ScheduleType="fixed",
             )
-        if "callbackUrl" in options:
-            data["StatusCallback"] = options["callbackUrl"]
+        if callback := options.get("callbackUrl"):
+            data["StatusCallback"] = callback
         result = await self._http.request(
             "POST",
             f"/2010-04-01/Accounts/{quote(auth[0], safe='')}/Messages.json",
@@ -111,8 +113,10 @@ class TwilioSMS(BatchSMS):
         }
         if state["status"] == "delivered" and (updated := result.get("date_updated")):
             state["deliveredAt"] = parsedate_to_datetime(updated).astimezone(UTC)
-        if error := result.get("error_message"):
-            state["error"] = error
+        if isinstance(error := result.get("error_message"), str) and error:
+            state["error"] = error.replace(auth[1], "[redacted]").replace(
+                auth[0], "[redacted]"
+            )
         return state
 
     async def close(self) -> None:
