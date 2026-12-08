@@ -3327,6 +3327,14 @@
         "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
         "url": "https://github.com/molecule-dev/mlcl/blob/a523cc1c5b12318b48f349845e8834bb887679bd/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-registry-sync-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed the SQLite and PostgreSQL journeys on the refreshed Rust runtime and lock",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48184775740/job/147896795676",
+        "runtimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1dc9cc3757b94bf53171a6fc9a71cfd933d09a6f/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-serde-refresh-live.json"
       }
     ],
     "implementation": [
@@ -3498,6 +3506,14 @@
         "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
         "url": "https://github.com/molecule-dev/mlcl/blob/a523cc1c5b12318b48f349845e8834bb887679bd/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-registry-sync-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed the SQLite and PostgreSQL journeys on the refreshed Rust runtime and lock",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48184775740/job/147896795676",
+        "runtimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1dc9cc3757b94bf53171a6fc9a71cfd933d09a6f/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-serde-refresh-live.json"
       }
     ],
     "implementation": [
@@ -8501,6 +8517,14 @@
         "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
         "url": "https://github.com/molecule-dev/mlcl/blob/a523cc1c5b12318b48f349845e8834bb887679bd/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-registry-sync-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed the SQLite and PostgreSQL journeys on the refreshed Rust runtime and lock",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48184775740/job/147896795676",
+        "runtimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1dc9cc3757b94bf53171a6fc9a71cfd933d09a6f/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-serde-refresh-live.json"
       }
     ],
     "implementation": [
@@ -10414,6 +10438,14 @@
         "runtimeCommit": "dc8bf54c696b457adc3633fe883c53e0a57c4053",
         "url": "https://github.com/molecule-dev/mlcl/blob/a523cc1c5b12318b48f349845e8834bb887679bd/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-registry-sync-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium passed the SQLite and PostgreSQL journeys on the refreshed Rust runtime and lock",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48184775740/job/147896795676",
+        "runtimeCommit": "b7fcd6ffb7d7aa3c3b48fe38fcd19ad71f8ad71d",
+        "url": "https://github.com/molecule-dev/mlcl/blob/1dc9cc3757b94bf53171a6fc9a71cfd933d09a6f/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-serde-refresh-live.json"
       }
     ],
     "implementation": [
