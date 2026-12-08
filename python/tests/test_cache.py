@@ -5,6 +5,7 @@ import json
 import os
 import subprocess
 from pathlib import Path
+from shutil import which
 from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
@@ -262,6 +263,143 @@ async def test_memcached_explicit_connection_takes_precedence_and_registers_defa
     finally:
         await requested.close()
         await explicit.close()
+
+
+async def test_memcached_interoperates_with_the_node_provider_on_two_servers():
+    primary = os.getenv("MOLECULE_TEST_MEMCACHED_SERVERS")
+    secondary = os.getenv("MOLECULE_TEST_MEMCACHED_SECONDARY")
+    oracle = os.getenv("MOLECULE_TEST_MEMCACHED_JS_DIR")
+    if not primary or not secondary or not oracle:
+        pytest.skip(
+            "Two Memcached servers and the pinned Node cache oracle are required"
+        )
+    from aiomcache import Client
+    from molecule_api.bonds.memcached_cache import MemcachedCache
+
+    package = Path(oracle) / "node_modules/@molecule/api-cache-memcached"
+    assert json.loads((package / "package.json").read_text())["version"] == "1.1.3"
+    node_path = which("node")
+    assert node_path is not None
+    servers = [primary, secondary]
+    prefix = f"shared:{uuid4().hex}:"
+    cache = MemcachedCache(servers, prefix=prefix)
+    keys = [f"python:{index}" for index in range(24)]
+    values = {
+        key: {"integer": index, "unicode": "雪"} for index, key in enumerate(keys)
+    }
+    script = """
+const {createProvider} = await import(process.argv[1]);
+const servers = JSON.parse(process.argv[2]);
+const provider = createProvider({
+  servers,
+  keyPrefix: process.argv[3],
+  options: {timeout: 1000, retries: 0}
+});
+try {
+  if (process.argv[4] === 'clear') {
+    await provider.clear();
+  } else {
+    const keys = JSON.parse(process.argv[4]);
+    const values = await provider.getMany(keys);
+    await provider.invalidateTag('python-group');
+    await provider.setMany([['node', {source: 'node'}], ['none', null]],
+                           {tags: ['node-group'], ttl: 3_000_000});
+    process.stdout.write(JSON.stringify(Object.fromEntries(values)));
+  }
+} finally {
+  await provider.close();
+}
+"""
+
+    async def run_oracle(action: str) -> str:
+        result = await asyncio.to_thread(
+            subprocess.run,
+            [
+                node_path,
+                "--input-type=module",
+                "-e",
+                script,
+                (package / "dist/provider.js").as_uri(),
+                json.dumps(servers),
+                prefix,
+                action,
+            ],
+            env={},
+            capture_output=True,
+            text=True,
+            timeout=15,
+            check=False,
+        )
+        assert result.returncode == 0
+        return result.stdout
+
+    try:
+        await asyncio.gather(
+            *(
+                cache.set(key, value, CacheOptions(tags=("python-group",)))
+                for key, value in values.items()
+            )
+        )
+        physical = [f"{prefix}v1:{key}".encode() for key in keys]
+        counts = []
+        for server in servers:
+            address = urlsplit(f"//{server}")
+            direct = Client(address.hostname, address.port or 11211)
+            try:
+                counts.append(
+                    sum(
+                        value is not None for value in await direct.multi_get(*physical)
+                    )
+                )
+            finally:
+                await direct.close()
+        assert all(counts) and sum(counts) == len(keys)
+        assert json.loads(await run_oracle(json.dumps(keys))) == values
+        assert await cache.get_many(keys) == {}
+        assert await cache.get_many(["node", "none"]) == {
+            "node": {"source": "node"},
+            "none": None,
+        }
+        await cache.invalidate_tag("node-group")
+        assert await cache.get_many(["node", "none"]) == {}
+        await cache.set("before-clear", True)
+        await run_oracle("clear")
+        assert not await cache.has("before-clear")
+    finally:
+        await cache.clear()
+        await cache.close()
+
+
+async def test_memcached_reads_and_retires_entries_from_old_python_namespaces():
+    server = os.getenv("MOLECULE_TEST_MEMCACHED_SERVERS")
+    if not server:
+        pytest.skip("MOLECULE_TEST_MEMCACHED_SERVERS is required for old namespaces")
+    from hashlib import sha256
+
+    from aiomcache import Client
+    from molecule_api.bonds.memcached_cache import MemcachedCache
+
+    prefix = f"legacy:{uuid4().hex}:"
+    root = sha256(prefix.encode()).hexdigest().encode()
+    generation = b"original-generation"
+    digest = sha256(b"legacy").hexdigest().encode()
+    legacy = b":".join((root, generation, b"value", digest))
+    address = urlsplit(f"//{server}")
+    wire = Client(address.hostname, address.port or 11211)
+    cache = MemcachedCache(server, prefix=prefix)
+    try:
+        await wire.set(root, generation)
+        await wire.set(legacy, b'["old",null,{}]')
+        assert await cache.get("legacy") == "old"
+        await cache.set("legacy", "new")
+        assert await wire.get(legacy) is None
+        assert await cache.get("legacy") == "new"
+        assert await cache.delete("legacy")
+        assert not await cache.has("legacy")
+    finally:
+        await cache.clear()
+        await cache.close()
+        await wire.close()
 
 
 async def test_redis_clear_is_prefix_scoped_and_ping_is_strict():

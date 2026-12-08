@@ -2593,6 +2593,11 @@
           "path": "python/tests/test_cache.py",
           "case": "live Memcached explicit host, port and server list precedence, optional environment configuration report, get, set, bulk operations, TTL, tagged writes, scoped clears, outages and cache-aside",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_cache.py",
+          "case": "Two live servers with the pinned Node provider, shared ketama distribution, parallel writes, bidirectional tagged payload and invalidation, a cross-runtime clear, and read-through migration of previous Python entries",
+          "mode": "local-live"
         }
       ],
       "implementation": [

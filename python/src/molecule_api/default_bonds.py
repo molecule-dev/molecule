@@ -169,6 +169,9 @@ _PROVIDERS = {
         "cache", "bonds.redis_cache", "RedisCache.from_environment"
     ),
     "cache-memory": _Provider("cache", "bonds.memory_cache", "MemoryCache"),
+    "cache-memcached": _Provider(
+        "cache", "bonds.memcached_cache", "MemcachedCache.from_environment"
+    ),
     "queue-memory": _Provider("queue", "bonds.memory_queue", "MemoryQueues"),
     "queue-redis": _Provider(
         "queue", "bonds.redis_queue", "RedisQueues.from_environment"
