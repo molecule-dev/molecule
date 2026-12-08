@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import os
 import shutil
 import struct
 import subprocess
@@ -11,7 +12,6 @@ from pathlib import Path
 import httpx
 import pytest
 from fastapi import FastAPI
-
 from molecule_api.audio_render import (
     AudioRenderer,
     AudioSession,
@@ -106,6 +106,105 @@ console.log(JSON.stringify(buildFfmpegArgs(session, options, '/output/fixture.mp
     }
     with pytest.raises(ValueError, match="invalid path"):
         build_ffmpeg_args(modified, args, "/output/fixture.mp3")
+
+
+@pytest.mark.skipif(
+    shutil.which("ffmpeg") is None, reason="Native ffmpeg is unavailable"
+)
+async def test_original_and_python_render_identical_audio_through_the_queue(
+    tmp_path, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_AUDIO_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original queue dependencies are required")
+    media = tmp_path / "input.wav"
+    with wave.open(str(media), "wb") as source:
+        source.setparams((1, 2, 8000, 0, "NONE", "not compressed"))
+        source.writeframes(struct.pack("<hhh", 500, 3000, -2000) * 2400)
+    session = {
+        "duration": 1,
+        "channels": [
+            {
+                "id": "lead",
+                "volume": 0.8,
+                "clips": [{"audioUrl": str(media), "startTime": 0.25, "duration": 0.5}],
+            }
+        ],
+    }
+    options = {"format": "wav", "sampleRate": 8000, "channels": 1}
+    original_file, original_cancelled = (
+        tmp_path / "native.wav",
+        tmp_path / "native-cancel.wav",
+    )
+    reference = await run_original_provider(
+        "utilities/audio-render",
+        """
+        const queue=await import('@molecule/api-queue');
+        const memory=await import('@molecule/api-queue-memory');
+        queue.setProvider(memory.provider);
+        const started=await provider.renderAudio(data.session,{...data.options,outputPath:data.output});
+        const dropped=await provider.renderAudio(data.session,{...data.options,outputPath:data.cancelled});
+        const initial = [started.status,dropped.status];
+        const didCancel=provider.cancelRender(dropped.id);
+        const events=[];
+        let unsubscribe;
+        try {
+          await new Promise(resolve=> {
+            unsubscribe=provider.startAudioRenderWorker({
+              onJobComplete(result) {
+                events.push([result.status,result.exitCode??null]);
+                if (events.length===2) resolve();
+              },
+            });
+          });
+        } finally { unsubscribe?.(); }
+        process.stdout.write(JSON.stringify({initial,didCancel,events,
+          states:[provider.getRenderStatus(started.id).status,provider.getRenderStatus(dropped.id).status]}));
+        """,
+        {
+            "session": session,
+            "options": options,
+            "output": str(original_file),
+            "cancelled": str(original_cancelled),
+        },
+        fixtures=(fixture,),
+    )
+    python_file, python_cancelled = (
+        tmp_path / "python.wav",
+        tmp_path / "python-cancel.wav",
+    )
+    bonds = BondRegistry()
+    queues = MemoryQueues()
+    bonds.bond("queue", queues)
+    renderer = AudioRenderer(bonds)
+    started = await renderer.render_audio(
+        session, {**options, "outputPath": str(python_file)}
+    )
+    dropped = await renderer.render_audio(
+        session, {**options, "outputPath": str(python_cancelled)}
+    )
+    initial = [started["status"], dropped["status"]]
+    did_cancel = renderer.cancel_render(dropped["id"])
+    completed = asyncio.Queue()
+    unsubscribe = renderer.start_audio_render_worker(
+        on_job_complete=completed.put_nowait
+    )
+    try:
+        events = [await asyncio.wait_for(completed.get(), 15) for _ in range(2)]
+    finally:
+        unsubscribe()
+    assert reference == {
+        "initial": initial,
+        "didCancel": did_cancel,
+        "events": [[event["status"], event.get("exitCode")] for event in events],
+        "states": [
+            renderer.get_render_status(job["id"])["status"]
+            for job in (started, dropped)
+        ],
+    }
+    assert original_file.read_bytes() == python_file.read_bytes()
+    assert not original_cancelled.exists() and not python_cancelled.exists()
+    await queues.close()
 
 
 @pytest.mark.skipif(

@@ -35,6 +35,8 @@ export interface AudioJobStore {
   reset(): void
   /** Snapshot of all registered job ids — for diagnostics and tests. */
   ids(): string[]
+  /** Remove a job when its initial queue dispatch fails. */
+  remove?(jobId: string): void
 }
 
 /**
@@ -63,6 +65,9 @@ export const createInMemoryAudioJobStore = (): AudioJobStore => {
     },
     ids() {
       return Array.from(jobs.keys())
+    },
+    remove(jobId) {
+      jobs.delete(jobId)
     },
   }
 }

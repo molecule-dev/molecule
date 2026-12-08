@@ -427,7 +427,7 @@ class AudioRenderer:
             result["status"] = current["status"]
             return result
         if job_id in self._working:
-            raise RuntimeError("This render job is already being processed")
+            return result
         self._working.add(job_id)
         try:
             if current is not None:
