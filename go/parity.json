@@ -3103,7 +3103,7 @@
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3119,13 +3119,25 @@
           "mode": "stub-server",
           "path": "go/bonds/aivideo/ltx/ltx_test.go",
           "case": "TestLTXTypedFailuresAndConfiguration"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aivideo/ltx/ltx_test.go",
+          "case": "TestLTXConfigRedactsPrivateSettings"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-video-generation-ltx"
         }
       ],
       "implementation": [
         "go/bonds/aivideo/ltx/ltx.go",
         "go/bonds/aivideo/ltx/request.go",
         "go/bonds/aivideo/ltx/upload.go",
-        "go/bonds/aivideo/internal/frameimage/image.go"
+        "go/bonds/aivideo/internal/frameimage/image.go",
+        "go/bonds/aivideo/ltx/secrets.go",
+        "go/bonds/aivideo/ltx/browser_js.go"
       ]
     },
     "@molecule/api-ai-video-generation-minimax": {
