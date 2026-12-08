@@ -3,16 +3,16 @@
 import asyncio
 import os
 from collections.abc import Sequence
-from math import cos, radians
+from math import cos, pi
 from time import monotonic
 from urllib.parse import urlsplit
 
 from molecule_api.bonds.geo_data import (
     components,
     coordinates,
+    first_string,
     haversine_distance,
     join_address,
-    text,
 )
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.geolocation import (
@@ -21,6 +21,7 @@ from molecule_api.geolocation import (
     LatLng,
     PlaceSuggestion,
 )
+from molecule_api.js_values import js_string
 
 _BASE_URL = "https://nominatim.openstreetmap.org"
 _DEFAULT_AGENT = "Molecule Python (https://github.com/molecule-dev/molecule)"
@@ -33,39 +34,38 @@ def _result(row: dict) -> GeoResult | None:
     address = row.get("address")
     if not isinstance(address, dict):
         address = {}
-    region_code = text(address.get("ISO3166-2-lvl4"))
-    country = text(address.get("country_code"))
+    region_code = first_string(address.get("ISO3166-2-lvl4"))
+    country = first_string(address.get("country_code"))
     parsed = components(
         {
-            "streetNumber": text(address.get("house_number")),
-            "street": text(address.get("road")),
-            "city": next(
-                (
-                    found
-                    for name in ("city", "town", "village", "municipality")
-                    if (found := text(address.get(name)))
-                ),
-                None,
+            "streetNumber": first_string(address.get("house_number")),
+            "street": first_string(address.get("road")),
+            "city": first_string(
+                address.get("city"),
+                address.get("town"),
+                address.get("village"),
+                address.get("municipality"),
             ),
-            "state": text(address.get("state")),
-            "stateCode": region_code.split("-", 1)[1]
+            "state": first_string(address.get("state")),
+            "stateCode": region_code.split("-")[1]
             if region_code and "-" in region_code
             else None,
-            "country": text(address.get("country")),
-            "countryCode": country.upper() if country else None,
-            "postalCode": text(address.get("postcode")),
-            "county": text(address.get("county")),
-            "neighborhood": text(address.get("neighbourhood"))
-            or text(address.get("suburb")),
+            "country": first_string(address.get("country")),
+            "countryCode": country.upper() if country is not None else None,
+            "postalCode": first_string(address.get("postcode")),
+            "county": first_string(address.get("county")),
+            "neighborhood": first_string(
+                address.get("neighbourhood"), address.get("suburb")
+            ),
         }
     )
     result: GeoResult = {
         **position,
-        "formattedAddress": text(row.get("display_name")) or "",
+        "formattedAddress": first_string(row.get("display_name")) or "",
         "components": parsed,
     }
     if isinstance(place_id := row.get("place_id"), (str, int)):
-        result["placeId"] = str(place_id)
+        result["placeId"] = js_string(place_id)
     if isinstance(box := row.get("boundingbox"), list) and len(box) == 4:
         southwest = coordinates(box[0], box[2])
         northeast = coordinates(box[1], box[3])
@@ -77,15 +77,10 @@ def _result(row: dict) -> GeoResult | None:
 def _viewbox(center: LatLng, radius_meters: float) -> str:
     lat, lng = center["lat"], center["lng"]
     lat_delta = radius_meters / 111320
-    lng_delta = radius_meters / (111320 * max(cos(radians(lat)), 1e-12))
+    lng_delta = radius_meters / (111320 * cos(lat * pi / 180))
     return ",".join(
-        str(value)
-        for value in (
-            max(-180, lng - lng_delta),
-            max(-90, lat - lat_delta),
-            min(180, lng + lng_delta),
-            min(90, lat + lat_delta),
-        )
+        js_string(value)
+        for value in (lng - lng_delta, lat - lat_delta, lng + lng_delta, lat + lat_delta)
     )
 
 
@@ -121,8 +116,8 @@ class Nominatim:
     @classmethod
     def from_environment(cls) -> "Nominatim":
         return cls(
-            base_url=os.getenv("NOMINATIM_BASE_URL", _BASE_URL),
-            user_agent=os.getenv("NOMINATIM_USER_AGENT", _DEFAULT_AGENT),
+            base_url=os.getenv("NOMINATIM_BASE_URL") or _BASE_URL,
+            user_agent=os.getenv("NOMINATIM_USER_AGENT") or _DEFAULT_AGENT,
             email=os.getenv("NOMINATIM_EMAIL"),
         )
 
@@ -154,12 +149,12 @@ class Nominatim:
 
     async def geocode(self, address: str) -> list[GeoResult]:
         results = await self._search(
-            {"q": address, "limit": str(self._limit)}, self._countries
+            {"q": address, "limit": js_string(self._limit)}, self._countries
         )
         return [result for row in results if (result := _result(row)) is not None]
 
     async def reverse_geocode(self, lat: float, lng: float) -> list[GeoResult]:
-        payload = await self._fetch("reverse", {"lat": str(lat), "lon": str(lng)})
+        payload = await self._fetch("reverse", {"lat": js_string(lat), "lon": js_string(lng)})
         if not isinstance(payload, dict) or "error" in payload:
             return []
         result = _result(payload)
@@ -173,12 +168,18 @@ class Nominatim:
                 "Nominatim autocomplete requires a self-hosted instance."
             )
         options = options or {}
-        params = {"q": query, "limit": str(options.get("limit", min(self._limit, 10)))}
+        limit = options.get("limit")
+        params = {
+            "q": query,
+            "limit": js_string(min(self._limit, 10) if limit is None else limit),
+        }
         if language := options.get("language"):
             params["accept-language"] = language
         if center := options.get("location"):
+            radius = options.get("radius")
             params.update(
-                viewbox=_viewbox(center, options.get("radius", 50000)), bounded="0"
+                viewbox=_viewbox(center, 50_000 if radius is None else radius),
+                bounded="0",
             )
         rows = await self._search(params, options.get("countries") or self._countries)
         matches = []
@@ -187,15 +188,16 @@ class Nominatim:
             if result is None or "placeId" not in result:
                 continue
             address = result["components"]
+            main_text = first_string(row.get("name"), address.get("street"))
+            if main_text is None:
+                main_text = result["formattedAddress"].split(",", 1)[0]
             matches.append(
                 {
                     "placeId": result["placeId"],
-                    "mainText": text(row.get("name"))
-                    or address.get("street")
-                    or result["formattedAddress"].split(",")[0],
+                    "mainText": main_text,
                     "secondaryText": join_address(
                         address.get("city"),
-                        address.get("state") or address.get("stateCode"),
+                        first_string(address.get("state"), address.get("stateCode")),
                         address.get("country"),
                     ),
                     "description": result["formattedAddress"],

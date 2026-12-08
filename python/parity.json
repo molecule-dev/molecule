@@ -4885,11 +4885,11 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_geolocation.py",
-          "case": "OpenStreetMap address components, bounding boxes, locality fallback, and self-hosted autocomplete parameters",
+          "case": "Exact TypeScript address data, country and locale selection, distance, and biased self-hosted autocomplete, including an antimeridian viewbox, point bounds, and full forward and reverse request parameters",
           "mode": "stub-server"
         },
         {
@@ -4910,11 +4910,11 @@
       "dependencies": [
         "@molecule/api-geolocation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_geolocation.py",
-          "case": "GeoJSON normalization, country or language selection, malformed coordinate filtering and location-biased suggestions",
+          "case": "Exact TypeScript GeoJSON normalization and query parameters, including fallback place IDs, country overrides, finite coordinates, biased suggestions, and distances",
           "mode": "stub-server"
         },
         {

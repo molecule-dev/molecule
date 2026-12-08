@@ -331,6 +331,55 @@ async def test_openstreetmap_geocoding_and_autocomplete(geo_stub):
         await Nominatim().autocomplete("Town")
 
 
+@pytest.mark.parametrize("package", ["nominatim", "photon"])
+async def test_openstreetmap_bonds_match_original_typescript_on_loopback(geo_stub, package):
+    osm = package == "nominatim"
+    prefix = "osm" if osm else "photon"
+    url = f"{geo_stub.endpoint}/{prefix}"
+    config = {"baseUrl": url, "language": "en", "countryCodes": ["EE"], "limit": 20}
+    if osm:
+        config.update(userAgent="Molecule parity test", email="test@example.invalid")
+    options = {
+        "language": "et",
+        "countries": [],
+        "limit": 0,
+        "location": {"lat": 0.0, "lng": 179.9},
+        "radius": 50000,
+    }
+    expected = await _original_geolocation(package, """
+      import { readFileSync } from 'node:fs';
+      const { createProvider } = await import(process.argv[1]);
+      const { config, options } = JSON.parse(readFileSync(0, 'utf8'));
+      const provider = createProvider(config);
+      const forward = await provider.geocode('Town Hall');
+      const reverse = await provider.reverseGeocode(-0, 180);
+      const suggestions = await provider.autocomplete('Town', options);
+      const defaults = await provider.autocomplete('Town');
+      const distance = provider.distance({lat: 0, lng: 0}, {lat: 59.437, lng: 24.7536}, 'mi');
+      process.stdout.write(JSON.stringify({forward, reverse, suggestions, defaults, distance}));
+    """, {"config": config, "options": options})
+    if expected is None:
+        pytest.skip("Node and the original TypeScript geolocation provider are required")
+    requests = list(geo_stub.state["requests"])
+    geo_stub.state["requests"].clear()
+    native = (
+        Nominatim(base_url=url, language="en", country_codes=["EE"], limit=20,
+            user_agent="Molecule parity test", email="test@example.invalid")
+        if osm else Photon(base_url=url, language="en", country_codes=["EE"], limit=20)
+    )
+    observed = {
+        "forward": await native.geocode("Town Hall"),
+        "reverse": await native.reverse_geocode(-0.0, 180.0),
+        "suggestions": await native.autocomplete("Town", options),
+        "defaults": await native.autocomplete("Town"),
+    }
+    assert native.distance({"lat": 0, "lng": 0}, _POINT, "mi") == pytest.approx(
+        expected.pop("distance")
+    )
+    assert observed == expected
+    assert geo_stub.state["requests"] == requests
+
+
 async def test_google_and_mapbox_vendor_contracts(geo_stub):
     endpoint, credential, state = geo_stub.endpoint, geo_stub.credential, geo_stub.state
     for client in (
