@@ -54,7 +54,7 @@ func frame(key [32]byte, header []byte, associatedData string) (framing, error) 
 
 func (f *framing) prepare(counter uint64, final bool) error {
 	if counter > math.MaxUint32 {
-		return &encryption.StreamError{Code: "overflow"}
+		return &encryption.StreamError{Code: encryption.StreamOverflow}
 	}
 	value := uint32(counter)
 	binary.BigEndian.PutUint32(f.nonce[8:], value)
@@ -73,14 +73,14 @@ func (p *Provider) EncryptStream(ctx context.Context, dst io.Writer, src io.Read
 	}
 	version, key, err := p.active()
 	if err != nil {
-		return &encryption.StreamError{Code: "internal", Cause: err}
+		return &encryption.StreamError{Code: encryption.StreamInternal, Cause: err}
 	}
 	size := options.ChunkBytes
 	if size == 0 {
 		size = p.chunkBytes
 	}
 	if !validChunk(size) {
-		return &encryption.StreamError{Code: "internal"}
+		return &encryption.StreamError{Code: encryption.StreamInternal}
 	}
 	header := [headerBytes]byte{}
 	copy(header[:], streamMagic)
@@ -129,19 +129,19 @@ func (p *Provider) DecryptStream(ctx context.Context, dst io.Writer, src io.Read
 	}
 	header := [headerBytes]byte{}
 	if _, err := io.ReadFull(src, header[:]); err != nil {
-		return &encryption.StreamError{Code: "bad-header", Cause: err}
+		return &encryption.StreamError{Code: encryption.StreamBadHeader, Cause: err}
 	}
 	size := int(binary.BigEndian.Uint32(header[10:14]))
 	if string(header[:8]) != streamMagic || !validChunk(size) {
-		return &encryption.StreamError{Code: "bad-header"}
+		return &encryption.StreamError{Code: encryption.StreamBadHeader}
 	}
 	version := binary.BigEndian.Uint16(header[8:10])
 	key, exists := p.lookup(version)
 	if !exists {
-		return &encryption.StreamError{Code: "unknown-key-version"}
+		return &encryption.StreamError{Code: encryption.StreamUnknownKeyVersion}
 	}
 	if !hmac.Equal(keyID(key), header[keyIDStart:]) {
-		return &encryption.StreamError{Code: "unknown-key"}
+		return &encryption.StreamError{Code: encryption.StreamUnknownKey}
 	}
 	framing, err := frame(key, header[:], options.AssociatedData)
 	if err != nil {
@@ -158,7 +158,7 @@ func (p *Provider) DecryptStream(ctx context.Context, dst io.Writer, src io.Read
 			return readErr
 		}
 		if n < tagSize {
-			return &encryption.StreamError{Code: "truncated", Cause: readErr}
+			return &encryption.StreamError{Code: encryption.StreamTruncated, Cause: readErr}
 		}
 		if err = ctx.Err(); err != nil {
 			return err
@@ -168,7 +168,7 @@ func (p *Provider) DecryptStream(ctx context.Context, dst io.Writer, src io.Read
 		}
 		plaintext, err := framing.cipher.Open(data[:0], framing.nonce[:], data[:n], framing.aad)
 		if err != nil {
-			return &encryption.StreamError{Code: "auth"}
+			return &encryption.StreamError{Code: encryption.StreamAuthentication}
 		}
 		if err = write(dst, plaintext); err != nil {
 			return err
