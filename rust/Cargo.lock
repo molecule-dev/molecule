@@ -3692,6 +3692,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-agent-runtime-claude-code"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-agent-transcripts"
 version = "0.1.0"
 dependencies = [
