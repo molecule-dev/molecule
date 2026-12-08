@@ -7262,9 +7262,17 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoBodyParserFormJSONAndPassThrough"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/body_hono.go"
+      ]
     },
     "@molecule/api-middleware-cookie-parser": {
       "group": "middleware",
@@ -7525,9 +7533,17 @@
       "dependencies": [
         "@molecule/api-middleware-cookie-parser"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoCookiesMatchNodeWire"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/cookies_hono.go"
+      ]
     },
     "@molecule/api-middleware-cors": {
       "group": "middleware",
@@ -7609,9 +7625,17 @@
       "dependencies": [
         "@molecule/api-middleware-cors"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/middleware/httpmiddleware/hono_test.go",
+          "case": "TestHonoCORSHeadersAndDefaultAllowlist"
+        }
+      ],
+      "implementation": [
+        "go/middleware/httpmiddleware/cors_hono.go"
+      ]
     },
     "@molecule/api-middleware-request-logging": {
       "group": "middleware",

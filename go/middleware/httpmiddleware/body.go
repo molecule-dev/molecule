@@ -55,6 +55,21 @@ func acceptsMedia(types []string, declared string) bool {
 	return false
 }
 
+func decodeJSONBody(raw []byte, strict bool) (any, error) {
+	value := any(map[string]any{})
+	if len(raw) == 0 {
+		return value, nil
+	}
+	body := bytes.Trim(raw, " \t\r\n")
+	if strict && (len(body) == 0 || body[0] != '{' && body[0] != '[') {
+		return nil, errors.New("body parser: expected an object or array")
+	}
+	if err := json.Unmarshal(raw, &value); err != nil {
+		return nil, err
+	}
+	return value, nil
+}
+
 type replayBody struct {
 	io.Reader
 	io.Closer
@@ -114,17 +129,10 @@ func NewJSONBodyParser(options JSONBodyOptions) (func(http.Handler) http.Handler
 				bodyError(w, r, err)
 				return
 			}
-			value := any(map[string]any{})
-			if len(raw) > 0 {
-				body := bytes.TrimSpace(raw)
-				if strict && (len(body) == 0 || body[0] != '{' && body[0] != '[') {
-					bodyError(w, r, errors.New("body parser: expected an object or array"))
-					return
-				}
-				if err := json.Unmarshal(raw, &value); err != nil {
-					bodyError(w, r, err)
-					return
-				}
+			value, err := decodeJSONBody(raw, strict)
+			if err != nil {
+				bodyError(w, r, err)
+				return
 			}
 			next.ServeHTTP(w, withBody(r, Body{Value: value, Raw: raw}))
 		})

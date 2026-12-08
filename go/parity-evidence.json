@@ -9829,5 +9829,44 @@
         "case": "TestCompositeRejectsMalformedMasksAndResourceLimits"
       }
     ]
+  },
+  "@molecule/api-middleware-body-parser-hono": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/body_hono.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoBodyParserFormJSONAndPassThrough"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cookie-parser-hono": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/cookies_hono.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoCookiesMatchNodeWire"
+      }
+    ]
+  },
+  "@molecule/api-middleware-cors-hono": {
+    "status": "partial",
+    "implementation": [
+      "go/middleware/httpmiddleware/cors_hono.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/middleware/httpmiddleware/hono_test.go",
+        "case": "TestHonoCORSHeadersAndDefaultAllowlist"
+      }
+    ]
   }
 }
