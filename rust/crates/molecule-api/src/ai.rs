@@ -1,17 +1,28 @@
 //! Provider-neutral streaming chat messages, usage, and tool interactions.
 
-use std::{fmt, pin::Pin};
+use std::{fmt, pin::Pin, sync::Arc};
 
 use futures_util::Stream;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 use tokio_util::sync::CancellationToken;
 
-use crate::bond::Category;
+use crate::bond::{Category, DefaultProvider, Registry};
 use crate::http::HttpError;
 
 /// Application category for named AI providers.
 pub const AI: Category<dyn AiProvider> = Category::new("ai");
+
+/// Resolve one named provider or the application's unambiguous default.
+pub fn provider(registry: &Registry, name: Option<&str>) -> Option<Arc<dyn AiProvider>> {
+    if let Some(name) = name {
+        return registry.get_named(AI, name);
+    }
+    match registry.default_or_only_named(AI) {
+        DefaultProvider::Selected(provider) => Some(provider),
+        DefaultProvider::Missing | DefaultProvider::Ambiguous => None,
+    }
+}
 
 /// Chat message role.
 #[derive(Clone, Copy, Deserialize, Serialize)]

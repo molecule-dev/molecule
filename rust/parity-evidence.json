@@ -424,6 +424,20 @@
       }
     ]
   },
+  "@molecule/api-ai-agents-llm": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/ai-agents-llm/src/lib.rs",
+      "rust/crates/molecule-api/src/ai.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/ai-agents-llm/tests/llm_contract.rs",
+        "case": "llm_agent_streams_text_and_preserves_usage_from_a_failed_provider_turn"
+      }
+    ]
+  },
   "@molecule/api-ai-alibaba": {
     "checks": [
       {
@@ -2426,6 +2440,30 @@
       "rust/crates/molecule-api/src/code_sandbox.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-code-sandbox-docker": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/model-hosting-docker/src/sandbox_inventory.rs",
+      "rust/crates/model-hosting-docker/src/engine.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/model-hosting-docker/src/sandbox_inventory.rs",
+        "case": "docker_sandbox_inventory_normalizes_ports_owned_labels_and_never_started"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/model-hosting-docker/tests/sandbox_inventory_contract.rs",
+        "case": "docker_sandbox_inventory_rejects_noncanonical_container_identifiers"
+      },
+      {
+        "mode": "local-live",
+        "path": "rust/crates/model-hosting-docker/tests/sandbox_inventory_contract.rs",
+        "case": "docker_sandbox_inventory_reads_real_managed_container_without_mutation"
+      }
+    ]
   },
   "@molecule/api-code-sandbox-e2b": {
     "checks": [

@@ -703,6 +703,11 @@ jobs:
           --test docker_hosting_contract
           docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container
           -- --exact --ignored
+      - name: Inspect a managed sandbox on the live Docker daemon
+        working-directory: rust
+        run: |
+          export MOLECULE_TEST_DOCKER="$(command -v docker)"
+          cargo +stable test -p molecule-api-model-hosting-docker --locked --test sandbox_inventory_contract docker_sandbox_inventory_reads_real_managed_container_without_mutation -- --exact --ignored
       - name: Run live RabbitMQ contract
         working-directory: rust
         env:
