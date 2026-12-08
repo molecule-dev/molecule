@@ -5,7 +5,9 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"os"
+	"slices"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -97,8 +99,43 @@ func TestMonitoringSnapshotTransitionsAndTimeouts(t *testing.T) {
 	for _, level := range logs.level {
 		levels[level]++
 	}
-	if levels[logger.Warn] != 3 || levels[logger.Debug] != 3 || levels[logger.Info] != 2 {
+	if levels[logger.Warn] != 3 || levels[logger.Debug] != 6 || levels[logger.Info] != 2 {
 		t.Fatal("health transitions were not recorded at the correct severity")
+	}
+}
+
+func TestMonitoringDefaultRegistrationAndEmptySnapshots(t *testing.T) {
+	provider, err := New(Config{})
+	if err != nil || provider.limits.CheckTimeout != 10*time.Second {
+		t.Fatal("monitoring provider did not give checks the expected default deadline")
+	}
+	if names := provider.Registered(); names == nil || len(names) != 0 {
+		t.Fatal("unconfigured registry did not return an empty names list")
+	}
+	empty, err := provider.RunAll(t.Context())
+	if err != nil || empty.Status != monitoring.Operational || empty.Checks == nil || len(empty.Checks) != 0 {
+		t.Fatal("empty monitor did not produce an operational empty snapshot")
+	}
+	if _, err := time.Parse(time.RFC3339, empty.Timestamp); err != nil {
+		t.Fatal("snapshot timestamp did not use ISO 8601")
+	}
+	check := func(name string, status monitoring.Status) monitoring.Check {
+		return monitoring.Custom(name, "", func(context.Context) (monitoring.Result, error) {
+			return monitoring.Result{Status: status}, nil
+		})
+	}
+	for _, input := range []monitoring.Check{check("go-a", monitoring.Down), check("go-b", monitoring.Operational), check("go-a", monitoring.Degraded)} {
+		if err := provider.Register(input); err != nil {
+			t.Fatal("valid monitor check did not register")
+		}
+	}
+	if names := provider.Registered(); !slices.Equal(names, []string{"go-a", "go-b"}) {
+		t.Fatal("replacing a check changed the insertion order or duplicated its name")
+	}
+	result, err := provider.RunAll(t.Context())
+	if err != nil || result.Status != monitoring.Degraded || result.Checks["go-a"].Status != monitoring.Degraded ||
+		result.Checks["go-b"].Category != "custom" {
+		t.Fatal("monitor lost the replacement status, aggregated verdict or custom category")
 	}
 }
 
@@ -162,19 +199,67 @@ func TestMonitoringPostgreSQLAndRedisLive(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	if _, err := monitoring.RunAll(t.Context(), registry); !errors.Is(err, monitoring.ErrUnbonded) {
+		t.Fatal("a monitoring request accepted an unconfigured application")
+	}
+	if err := monitoring.SetProvider(registry, p); err != nil || !monitoring.HasProvider(registry) || monitoring.HasProvider(new(bond.Registry)) {
+		t.Fatal("monitoring provider was unavailable or shared by independent applications")
+	}
+	if _, exists, err := monitoring.GetLatest(registry); err != nil || exists {
+		t.Fatal("an unrun monitor reported a snapshot")
+	}
 	for _, check := range []monitoring.Check{monitoring.Database(registry, "", ""), monitoring.Cache(registry, "", ""),
 		monitoring.Bond(registry, cache.Category, "", ""), check} {
 		if err := p.Register(check); err != nil {
 			t.Fatal(err)
 		}
 	}
-	result, err := p.RunAll(t.Context())
+	result, err := monitoring.RunAll(t.Context(), registry)
 	if err != nil || result.Status != monitoring.Operational || len(result.Checks) != 4 {
 		t.Fatal("one or more local service health checks did not pass")
 	}
+	if latest, exists, err := monitoring.GetLatest(registry); err != nil || !exists || latest.Timestamp != result.Timestamp || len(latest.Checks) != 4 {
+		t.Fatal("the scoped monitor did not publish its completed snapshot")
+	}
 	registry.Remove(database.Category)
-	result, err = p.RunAll(t.Context())
+	result, err = monitoring.RunAll(t.Context(), registry)
 	if err != nil || result.Status != monitoring.Down || result.Checks["database"].Status != monitoring.Down {
 		t.Fatal("missing database bond was reported healthy")
+	}
+}
+
+func TestMonitoringHTTPCheckContract(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodGet {
+			t.Error("dependency check did not use GET")
+		}
+		w.WriteHeader(http.StatusNotModified)
+	}))
+	defer server.Close()
+	provider := fetch.New(fetch.Config{AllowPrivateTargets: true})
+	target, err := url.Parse(server.URL)
+	if err != nil {
+		t.Fatal("invalid dependency fixture URL")
+	}
+	check, err := monitoring.HTTP(provider, "", "", uptime.Spec{URL: server.URL})
+	if err != nil || check.Name != target.Hostname() || check.Category != "external" {
+		t.Fatal("health check did not use the endpoint host and external category")
+	}
+	result, err := check.Run(t.Context())
+	if err != nil || result.Status != monitoring.Down || result.Message != "HTTP 304 response." || result.LatencyMS == nil {
+		t.Fatal("non-2xx response received a successful default dependency check")
+	}
+	status := http.StatusNotModified
+	check, err = monitoring.HTTP(provider, "go-custom-http", "go-checks", uptime.Spec{URL: server.URL, ExpectStatus: &status})
+	if err != nil || check.Name != "go-custom-http" || check.Category != "go-checks" {
+		t.Fatal("health check customization was lost")
+	}
+	result, err = check.Run(t.Context())
+	if err != nil || result.Status != monitoring.Operational || result.Message != "" {
+		t.Fatal("explicit expected HTTP status did not take precedence")
+	}
+	missing, err := monitoring.Bond(new(bond.Registry), "go-unavailable", "", "").Run(t.Context())
+	if err != nil || missing.Status != monitoring.Down || missing.Message != "Bond 'go-unavailable' is not registered." {
+		t.Fatal("missing bond did not receive the canonical health result")
 	}
 }

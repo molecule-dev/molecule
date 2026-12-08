@@ -80,7 +80,7 @@ func (p *Provider) Deregister(name string) bool {
 func (p *Provider) Registered() []string {
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return slices.Clone(p.order)
+	return append([]string{}, p.order...)
 }
 
 func (p *Provider) Latest() (monitoring.Health, bool) {
@@ -206,6 +206,8 @@ func (p *Provider) publish(ctx context.Context, run uint64, health monitoring.He
 		p.limits.Logger.Log(ctx, level, "health check status", logger.Field{Key: "name", Value: entry.Name},
 			logger.Field{Key: "status", Value: entry.Status})
 	}
+	p.limits.Logger.Log(ctx, logger.Debug, "health checks completed", logger.Field{Key: "status", Value: health.Status},
+		logger.Field{Key: "checks", Value: len(checks)})
 }
 
 func iso(instant time.Time) string { return instant.UTC().Format("2006-01-02T15:04:05.000Z") }

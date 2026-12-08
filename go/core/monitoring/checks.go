@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"strings"
 	"time"
 
@@ -16,34 +17,52 @@ import (
 
 func Database(registry *bond.Registry, name, category string) Check {
 	return Custom(defaultText(name, "database"), defaultText(category, "infrastructure"), func(ctx context.Context) (Result, error) {
-		provider, ok := bond.Get[database.Pool](registry, database.Category)
-		if !ok {
+		if registry == nil {
 			return Result{Status: Down, Message: "Database bond not configured."}, nil
 		}
-		if _, err := provider.Query(ctx, "SELECT 1"); err != nil {
-			return Result{Status: Down, Message: "Database probe failed."}, nil
+		provider, ok := bond.Get[database.Pool](registry, database.Category)
+		if !ok {
+			if _, registered := bond.Get[any](registry, database.Category); registered {
+				return Result{Status: Down, Message: "Database pool unavailable."}, nil
+			}
+			return Result{Status: Down, Message: "Database bond not configured."}, nil
 		}
-		return Result{Status: Operational}, nil
+		start := time.Now()
+		_, err := provider.Query(ctx, "SELECT 1")
+		latency := time.Since(start).Milliseconds()
+		if err != nil {
+			return Result{Status: Down, LatencyMS: &latency, Message: "Database probe failed."}, nil
+		}
+		return Result{Status: Operational, LatencyMS: &latency}, nil
 	})
 }
 
 func Cache(registry *bond.Registry, name, category string) Check {
 	return Custom(defaultText(name, "cache"), defaultText(category, "infrastructure"), func(ctx context.Context) (Result, error) {
+		if registry == nil {
+			return Result{Status: Down, Message: "Cache bond not configured."}, nil
+		}
 		provider, ok := bond.Get[cache.Provider](registry, cache.Category)
 		if !ok {
+			if _, registered := bond.Get[any](registry, cache.Category); registered {
+				return Result{Status: Down, Message: "Cache provider unavailable."}, nil
+			}
 			return Result{Status: Down, Message: "Cache bond not configured."}, nil
 		}
 		key := "molecule-health-" + uuid.New()
 		sentinel := []byte("1")
+		start := time.Now()
 		if err := provider.Set(ctx, key, sentinel, cache.Options{TTL: 5 * time.Second}); err != nil {
-			return Result{Status: Down, Message: "Cache probe could not write."}, nil
+			latency := time.Since(start).Milliseconds()
+			return Result{Status: Down, LatencyMS: &latency, Message: "Cache probe could not write."}, nil
 		}
 		value, found, readErr := provider.Get(ctx, key)
 		deleted, deleteErr := provider.Delete(ctx, key)
+		latency := time.Since(start).Milliseconds()
 		if readErr != nil || deleteErr != nil || !found || !deleted || !bytes.Equal(value, sentinel) {
-			return Result{Status: Down, Message: "Cache probe round trip failed."}, nil
+			return Result{Status: Down, LatencyMS: &latency, Message: "Cache probe round trip failed."}, nil
 		}
-		return Result{Status: Operational}, nil
+		return Result{Status: Operational, LatencyMS: &latency}, nil
 	})
 }
 
@@ -55,8 +74,9 @@ func HTTP(provider uptime.Provider, name, category string, spec uptime.Spec) (Ch
 		value := 5000
 		spec.TimeoutMS = &value
 	}
-	if spec.DegradedLatencyMS == nil {
-		value := 30_000
+	configuredThreshold := spec.DegradedLatencyMS != nil && *spec.DegradedLatencyMS > 0
+	if spec.DegradedLatencyMS == nil || *spec.DegradedLatencyMS == 0 {
+		value := uptime.MaxDegradedLatencyMS
 		spec.DegradedLatencyMS = &value
 	}
 	normalized, err := uptime.Normalize(spec)
@@ -76,21 +96,35 @@ func HTTP(provider uptime.Provider, name, category string, spec uptime.Spec) (Ch
 			latency := int64(*probe.LatencyMS)
 			result.LatencyMS = &latency
 		}
+		if probe.HTTPStatus != nil {
+			code := *probe.HTTPStatus
+			acceptable := code >= 200 && code < 300
+			if spec.ExpectStatus != nil {
+				acceptable = code == *spec.ExpectStatus
+			}
+			if !acceptable {
+				result.Status, result.Message = Down, fmt.Sprintf("HTTP %d response.", code)
+			} else if configuredThreshold && result.Status == Degraded && probe.LatencyMS != nil {
+				result.Message = fmt.Sprintf("Response time %dms exceeded threshold %dms.", *probe.LatencyMS, *spec.DegradedLatencyMS)
+			}
+		}
 		return result, nil
 	}), nil
 }
 
 func Bond(registry *bond.Registry, category, name, group string) Check {
 	return Custom(defaultText(name, "bond:"+category), defaultText(group, "bonds"), func(context.Context) (Result, error) {
-		if _, exists := bond.Get[any](registry, category); !exists {
-			return Result{Status: Down, Message: "Bond is not registered."}, nil
+		if registry != nil {
+			if _, exists := bond.Get[any](registry, category); exists {
+				return Result{Status: Operational}, nil
+			}
 		}
-		return Result{Status: Operational}, nil
+		return Result{Status: Down, Message: fmt.Sprintf("Bond '%s' is not registered.", category)}, nil
 	})
 }
 
 func Custom(name, category string, run func(context.Context) (Result, error)) Check {
-	return Check{Name: name, Category: category, Run: run}
+	return Check{Name: name, Category: defaultText(category, "custom"), Run: run}
 }
 
 func defaultText(value, fallback string) string {
