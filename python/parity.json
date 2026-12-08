@@ -10172,16 +10172,16 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_version_history.py",
-          "case": "scalar and structured snapshot diffs checked against the original TypeScript implementation",
+          "case": "Original TypeScript snapshot diffs, scoped ownership resolver dispatch and lifecycle, and signed administrator claim and permission constants",
           "mode": "contract"
         },
         {
           "path": "python/tests/test_version_history.py",
-          "case": "append-only snapshots, concurrent version numbers, authorized list, count, diff and restore, and opt-in administration on SQLite and PostgreSQL",
+          "case": "Concurrent append-only snapshots, scalar JSON, all seven routes, ownership and opt-in administration, Unicode reason validation, pagination, and operation-specific errors on SQLite and PostgreSQL",
           "mode": "local-live"
         }
       ],

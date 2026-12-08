@@ -2,7 +2,7 @@
 
 import json
 import re
-from typing import NotRequired, TypedDict
+from typing import Annotated, NotRequired, TypedDict
 from uuid import uuid4
 
 from fastapi import APIRouter, Depends, Request, Response
@@ -13,10 +13,38 @@ from molecule_api.http import (
     ApiError,
     json_response,
     parse_resource_input,
-    resource_pagination,
+    resource_operation,
+    validation_input_type,
 )
-from molecule_api.resources.access import OwnershipResolvers, ResourceOwnership
+from molecule_api.js_values import JS_SPACE_CLASS
+from molecule_api.resources.access import (
+    OwnershipResolver,
+    OwnershipResolvers,
+    ResourceOwnership,
+)
 from molecule_api.session import Session, Sessions, resource_id
+
+VERSION_HISTORY_PERMISSION_ACTION = "manage"
+VERSION_HISTORY_PERMISSION_RESOURCE = "versionHistory"
+VERSION_HISTORY_ADMIN_PERMISSION = (
+    f"{VERSION_HISTORY_PERMISSION_RESOURCE}:{VERSION_HISTORY_PERMISSION_ACTION}"
+)
+
+VersionOwnership = ResourceOwnership
+VersionOwnershipResolver = OwnershipResolver
+VersionOwnershipResolvers = OwnershipResolvers
+
+Reason = Annotated[str, Field(max_length=2000)]
+_DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
+
+
+def is_version_history_admin(session: Session | None) -> bool:
+    """Check the signed admin claim used by opt-in version history routes."""
+    return bool(
+        session is not None
+        and session.user_id
+        and session.has_admin_claim(VERSION_HISTORY_ADMIN_PERMISSION)
+    )
 
 
 class FieldChange(TypedDict):
@@ -168,7 +196,7 @@ class Versions:
             order_by="version",
             descending=True,
             limit=limit,
-            offset=offset,
+            offset=min(2**63 - 1, max(0, offset)),
         )
         return {
             "data": [self._row(row) for row in data],
@@ -215,11 +243,36 @@ class Versions:
 
 class RestoreInput(BaseModel):
     model_config = ConfigDict(strict=True, allow_inf_nan=False)
-    reason: str | None = Field(default=None, max_length=2000)
+    reason: Reason | None = None
 
 
 class VersionInput(RestoreInput):
     snapshot: JsonValue
+
+
+def _validation_messages(payload: object, *, snapshot_required: bool) -> list[str]:
+    if not isinstance(payload, dict):
+        return [
+            f": Invalid input: expected object, received {validation_input_type(payload)}"
+        ]
+    issues = []
+    if snapshot_required and "snapshot" not in payload:
+        issues.append("snapshot: Invalid input")
+    reason = payload.get("reason")
+    if isinstance(reason, str) and len(reason) > 2000:
+        issues.append("reason: Too big: expected string to have <=2000 characters")
+    elif reason is not None and not isinstance(reason, str):
+        issues.append(
+            f"reason: Invalid input: expected string, received {validation_input_type(reason)}"
+        )
+    return issues
+
+
+def _decimal_prefix(value: str) -> int:
+    match = _DECIMAL_PREFIX.match(value)
+    if match is None:
+        return 0
+    return int(match[1][:300])
 
 
 def _not_found() -> ApiError:
@@ -256,7 +309,7 @@ class VersionRoutes:
 
     async def _grant_admin(self, request: Request) -> None:
         session = await self.sessions.authenticate(request)
-        if session.has_admin_claim("versionHistory:manage"):
+        if is_version_history_admin(session):
             request.state.version_history_admin = self._admin_grant
 
     async def _allows(
@@ -302,60 +355,82 @@ class VersionRoutes:
             VersionInput,
             validation_key="versionHistory.error.validationFailed",
             message="Invalid snapshot",
-        )
-        return json_response(
-            await self.versions.create(
-                resourceType,
-                resourceId,
-                payload.snapshot,
-                user_id=session.user_id,
-                reason=payload.reason,
+            report_fields=lambda payload: _validation_messages(
+                payload, snapshot_required=True
             ),
-            201,
         )
+        with resource_operation(
+            "versionHistory.error.createFailed", "Failed to create version"
+        ):
+            return json_response(
+                await self.versions.create(
+                    resourceType,
+                    resourceId,
+                    payload.snapshot,
+                    user_id=session.user_id,
+                    reason=payload.reason,
+                ),
+                201,
+            )
 
     async def list(
         self, resourceType: str, resourceId: str, request: Request
     ) -> Response:
         await self._parent(request, resourceType, resourceId)
-        return json_response(
-            await self.versions.page(
-                resourceType, resourceId, **resource_pagination(request)
+        with resource_operation(
+            "versionHistory.error.listFailed", "Failed to list versions"
+        ):
+            limit = _decimal_prefix(request.query_params.get("limit", "")) or 20
+            offset = _decimal_prefix(request.query_params.get("offset", ""))
+            return json_response(
+                await self.versions.page(
+                    resourceType,
+                    resourceId,
+                    limit=min(500, max(1, limit)),
+                    offset=offset,
+                )
             )
-        )
 
     async def count(
         self, resourceType: str, resourceId: str, request: Request
     ) -> Response:
         await self._parent(request, resourceType, resourceId)
-        return json_response(
-            {"count": await self.versions.count(resourceType, resourceId)}
-        )
+        with resource_operation(
+            "versionHistory.error.countFailed", "Failed to count versions"
+        ):
+            return json_response(
+                {"count": await self.versions.count(resourceType, resourceId)}
+            )
 
     async def read_number(
         self, resourceType: str, resourceId: str, version: str, request: Request
     ) -> Response:
         await self._parent(request, resourceType, resourceId)
-        match = re.match(r"[+-]?[0-9]+", version.lstrip())
-        number = int(match[0][:20]) if match is not None else 0
+        number = _decimal_prefix(version)
         if number < 1:
             raise ApiError(
                 400,
                 "versionHistory.error.invalidVersion",
                 "Version number must be a positive integer",
             )
-        row = (
-            await self.versions.get(resourceType, resourceId, number)
-            if number <= 2**31 - 1
-            else None
-        )
-        if not row:
-            raise _not_found()
-        return json_response(row)
+        with resource_operation(
+            "versionHistory.error.readFailed", "Failed to read version"
+        ):
+            row = (
+                await self.versions.get(resourceType, resourceId, number)
+                if number <= 2**31 - 1
+                else None
+            )
+            if not row:
+                raise _not_found()
+            return json_response(row)
 
     async def read(self, versionId: str, request: Request) -> Response:
-        _, row = await self._authorized(request, versionId)
-        return json_response(row)
+        with resource_operation(
+            "versionHistory.error.readFailed", "Failed to read version"
+        ):
+            _, row = await self._authorized(request, versionId)
+            return json_response(row)
 
     async def restore(self, versionId: str, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
@@ -366,34 +441,48 @@ class VersionRoutes:
                 RestoreInput,
                 validation_key="versionHistory.error.validationFailed",
                 message="Invalid restore reason",
+                report_fields=lambda payload: _validation_messages(
+                    payload, snapshot_required=False
+                ),
             )
             if body and body != b"null"
             else RestoreInput()
         )
-        row = await self._row(versionId)
-        if not row or not await self._allows(
-            request, session, row["resourceType"], row["resourceId"]
+        with resource_operation(
+            "versionHistory.error.restoreFailed", "Failed to restore version"
         ):
-            raise _not_found()
-        return json_response(
-            await self.versions.restore_snapshot(row, session.user_id, data.reason), 201
-        )
+            row = await self._row(versionId)
+            if not row or not await self._allows(
+                request, session, row["resourceType"], row["resourceId"]
+            ):
+                raise _not_found()
+            restored = await self.versions.restore(
+                row["id"], session.user_id, data.reason
+            )
+            if restored is None:
+                raise _not_found()
+            return json_response(restored, 201)
 
     async def diff(
         self, fromVersionId: str, toVersionId: str, request: Request
     ) -> Response:
         session = await self.sessions.authenticate(request)
-        a, b = await self._row(fromVersionId), await self._row(toVersionId)
-        if (
-            a
-            and b
-            and await self._allows(request, session, a["resourceType"], a["resourceId"])
+        with resource_operation(
+            "versionHistory.error.diffFailed", "Failed to diff versions"
         ):
-            result = _compare(a, b)
-            if result:
-                return json_response(result)
-        raise ApiError(
-            404,
-            "versionHistory.error.diffNotFound",
-            "Versions not found or belong to different resources",
-        )
+            a, b = await self._row(fromVersionId), await self._row(toVersionId)
+            if (
+                a
+                and b
+                and await self._allows(
+                    request, session, a["resourceType"], a["resourceId"]
+                )
+            ):
+                result = _compare(a, b)
+                if result:
+                    return json_response(result)
+            raise ApiError(
+                404,
+                "versionHistory.error.diffNotFound",
+                "One or both versions not found, or they belong to different resources",
+            )

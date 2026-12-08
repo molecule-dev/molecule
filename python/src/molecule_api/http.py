@@ -2,7 +2,7 @@
 
 import json
 import re
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from datetime import datetime
 from typing import TypedDict
@@ -169,7 +169,7 @@ async def parse_resource_input[T: BaseModel](
     *,
     validation_key: str,
     message: str,
-    report_fields: bool = False,
+    report_fields: bool | Callable[[object], list[str]] = False,
     empty_as_object: bool = False,
 ) -> T:
     """Validate input after authentication and return its resource error envelope."""
@@ -181,7 +181,12 @@ async def parse_resource_input[T: BaseModel](
     except ValidationError as error:
         if report_fields:
             try:
-                details = _resource_validation_messages(model, json.loads(body))
+                payload = json.loads(body)
+                details = (
+                    report_fields(payload)
+                    if callable(report_fields)
+                    else _resource_validation_messages(model, payload)
+                )
             except (ValueError, RecursionError):
                 details = []
             if not details:
