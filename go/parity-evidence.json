@@ -2499,6 +2499,18 @@
         "path": "go/bonds/database/conformance/store_test.go",
         "case": "TestPostgreSQLDataStore",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestSQLiteDataStore",
+        "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
       }
     ]
   },
@@ -2772,6 +2784,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/878dfe1b4f222e1bb303475341a8fae491f48ba0/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-878dfe1b4f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
       }
     ]
   },
@@ -2989,6 +3007,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/878dfe1b4f222e1bb303475341a8fae491f48ba0/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-878dfe1b4f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestSQLiteDataStore",
+        "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
       }
     ]
   },
@@ -7201,11 +7225,12 @@
     ]
   },
   "@molecule/api-resource-address": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/app/addresses.go",
       "go/resources/address/address.go",
-      "go/resources/address/input.go"
+      "go/resources/address/input.go",
+      "go/internal/resourcewire/validation.go"
     ],
     "checks": [
       {
@@ -7223,6 +7248,18 @@
         "mode": "client-e2e",
         "url": "https://github.com/molecule-dev/mlcl/blob/e96cb1f695bc4ad19e5613e1d130e9a95f407c33/scripts/verify-go-backend.mjs",
         "case": "Opt-in Address injection and authenticated CRUD, default reassignment, and cross-account isolation on four scaffolds"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/addresses_test.go",
+        "case": "TestSQLiteAddressHTTP",
+        "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/addresses_test.go",
+        "case": "TestPostgreSQLAddressHTTP",
+        "receipt": "go/evidence/local-live-address-datastore-47e0da3ff0.json"
       }
     ]
   },
@@ -7409,7 +7446,8 @@
     "implementation": [
       "go/resources/bookmark/bookmark.go",
       "go/app/bookmarks.go",
-      "go/resources/bookmark/input.go"
+      "go/resources/bookmark/input.go",
+      "go/internal/resourcewire/validation.go"
     ],
     "checks": [
       {
