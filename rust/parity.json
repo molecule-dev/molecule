@@ -12766,7 +12766,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "zoom_uses_cached_account_credentials_for_full_meeting_lifecycle",
+          "mode": "stub-server",
+          "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+        },
+        {
+          "case": "zoom_resolves_user_tokens_and_never_leaks_provider_error_payloads",
+          "mode": "stub-server",
+          "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/video_meetings.rs"
+      ]
     },
     "@molecule/api-video-meetings-zoom": {
       "group": "bonds",
@@ -12776,7 +12791,23 @@
         "@molecule/api-secrets",
         "@molecule/api-video-meetings"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "zoom_uses_cached_account_credentials_for_full_meeting_lifecycle",
+          "mode": "stub-server",
+          "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+        },
+        {
+          "case": "zoom_resolves_user_tokens_and_never_leaks_provider_error_payloads",
+          "mode": "stub-server",
+          "path": "rust/crates/video-meetings-zoom/tests/zoom_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/video-meetings-zoom/src/lib.rs",
+        "rust/crates/video-meetings-zoom/src/wire.rs"
+      ]
     },
     "@molecule/api-video-render": {
       "group": "utilities",

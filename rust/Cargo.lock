@@ -5869,6 +5869,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-video-meetings-zoom"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+ "zeroize",
+]
+
+[[package]]
 name = "molecule-api-video-rooms"
 version = "0.1.0"
 dependencies = [

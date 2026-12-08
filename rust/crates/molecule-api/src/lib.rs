@@ -83,6 +83,7 @@ pub mod uploads;
 pub mod upstream_balancer;
 pub mod uptime;
 pub mod vector;
+pub mod video_meetings;
 pub mod video_rooms;
 pub mod wearable;
 pub mod weather;
