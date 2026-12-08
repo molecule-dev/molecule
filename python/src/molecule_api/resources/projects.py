@@ -1,18 +1,26 @@
 """Owner-scoped projects with unique slugs and atomic partial JSON updates."""
 
 import json
+import logging
 from datetime import UTC, datetime
 from typing import Annotated, Literal
-from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, JsonValue, StringConstraints, ValidationError
+from starlette.background import BackgroundTask
 
+from molecule_api.analytics import Analytics, AnalyticsEvent
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
-from molecule_api.session import Sessions
+from molecule_api.http import (
+    ApiError,
+    json_response,
+    parse_resource_input,
+    resource_operation,
+)
+from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import unique_slug_in_table
 
+_LOGGER = logging.getLogger(__name__)
 _TABLE = "projects"
 _JSON = ("packages", "settings", "envVars", "brandingSpec")
 ProjectType = Literal[
@@ -28,6 +36,7 @@ class ProjectCreate(BaseModel):
     framework: str | None = None
     packages: list[str] | None = None
     template: str | None = None
+    productionRegion: str | None = None
 
 
 class ProjectUpdate(BaseModel):
@@ -58,7 +67,10 @@ def _bag(value: object) -> dict:
 
 
 def _wire(row: Row) -> Row:
-    return {**row, **{name: _decoded(row[name]) for name in _JSON}}
+    visible = {**row, **{name: _decoded(row[name]) for name in _JSON}}
+    if visible.get("productionRegion") is None:
+        visible.pop("productionRegion", None)
+    return visible
 
 
 class Projects:
@@ -89,6 +101,7 @@ class Projects:
                     "packages": body.packages or [],
                     "envVars": {},
                     "settings": {},
+                    **body.model_dump(include={"productionRegion"}, exclude_unset=True),
                 },
             )
         return _wire(row)
@@ -140,9 +153,12 @@ class Projects:
 class ProjectRoutes:
     """Expose the upstream project's private create, list, and object routes."""
 
-    def __init__(self, projects: Projects, sessions: Sessions) -> None:
+    def __init__(
+        self, projects: Projects, sessions: Sessions, analytics: Analytics | None = None
+    ) -> None:
         self.projects = projects
         self.sessions = sessions
+        self.analytics = analytics
 
     def router(self) -> APIRouter:
         router = APIRouter(prefix="/projects")
@@ -172,6 +188,26 @@ class ProjectRoutes:
     def _forbidden() -> ApiError:
         return ApiError(403, "project.error.forbidden", "Access denied")
 
+    async def _project(self, request: Request, project_id: str) -> tuple[str, str, Row]:
+        owner = await self._owner(request)
+        normalized = resource_id(project_id)
+        if normalized is not None:
+            try:
+                project = await self.projects.get(owner, normalized)
+                if project is not None:
+                    return owner, normalized, project
+            except Exception:  # noqa: BLE001 - authorization fails closed on storage errors
+                _LOGGER.warning("Project access lookup failed")
+        raise self._forbidden()
+
+    async def _track(self, event: AnalyticsEvent) -> None:
+        if self.analytics is None or not self.analytics.has_provider():
+            return
+        try:
+            await self.analytics.track(event)
+        except Exception:  # noqa: BLE001 - telemetry must not affect project writes
+            _LOGGER.debug("Project analytics delivery failed")
+
     async def create(self, request: Request) -> Response:
         owner = await self._owner(request)
         try:
@@ -199,35 +235,68 @@ class ProjectRoutes:
             raise ApiError(
                 400, "project.error.invalidInput", "Invalid project"
             ) from None
-        return json_response(await self.projects.create(owner, body), 201)
+        with resource_operation(
+            "project.error.createFailed", "Failed to create project"
+        ):
+            project = await self.projects.create(owner, body)
+        response = json_response(project, 201)
+        response.background = BackgroundTask(
+            self._track,
+            {
+                "name": "project.created",
+                "userId": owner,
+                "properties": {
+                    "projectType": body.projectType,
+                    "framework": body.framework,
+                    "template": body.template,
+                    "packages": ",".join((body.packages or [])[:10]),
+                },
+            },
+        )
+        return response
 
     async def list(self, request: Request) -> Response:
-        return json_response(
-            await self.projects.list_projects(await self._owner(request))
-        )
+        owner = await self._owner(request)
+        with resource_operation("project.error.listFailed", "Failed to list projects"):
+            projects = await self.projects.list_projects(owner)
+        return json_response(projects)
 
-    async def read(self, request: Request, project_id: UUID) -> Response:
-        project = await self.projects.get(await self._owner(request), str(project_id))
-        if project is None:
-            raise self._forbidden()
+    async def read(self, request: Request, project_id: str) -> Response:
+        _, _, project = await self._project(request, project_id)
         return json_response(project)
 
-    async def update(self, request: Request, project_id: UUID) -> Response:
-        owner = await self._owner(request)
-        if await self.projects.get(owner, str(project_id)) is None:
-            raise self._forbidden()
+    async def update(self, request: Request, project_id: str) -> Response:
+        owner, normalized, _ = await self._project(request, project_id)
         body = await parse_resource_input(
             request,
             ProjectUpdate,
             validation_key="project.error.invalidInput",
             message="Invalid project update",
         )
-        project = await self.projects.update(owner, str(project_id), body)
+        with resource_operation(
+            "project.error.updateFailed", "Failed to update project"
+        ):
+            project = await self.projects.update(owner, normalized, body)
         if project is None:
             raise self._forbidden()
         return json_response(project)
 
-    async def delete(self, request: Request, project_id: UUID) -> Response:
-        if not await self.projects.delete(await self._owner(request), str(project_id)):
+    async def delete(self, request: Request, project_id: str) -> Response:
+        owner, normalized, _ = await self._project(request, project_id)
+        with resource_operation(
+            "project.error.deleteFailed", "Failed to delete project"
+        ):
+            deleted = await self.projects.delete(owner, normalized)
+        if not deleted:
             raise self._forbidden()
-        return Response(status_code=204)
+        return Response(
+            status_code=204,
+            background=BackgroundTask(
+                self._track,
+                {
+                    "name": "project.deleted",
+                    "userId": owner,
+                    "properties": {"projectId": normalized},
+                },
+            ),
+        )

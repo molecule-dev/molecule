@@ -428,6 +428,8 @@ def create_app(
         bonds.bond("leaderboard", Leaderboard(store))
     if selected & {PROJECT, AI_CONVERSATION}:
         schemas.append("projects.sql")
+    if PROJECT in selected:
+        schemas.append("project_production_region.sql")
     if AI_CONVERSATION in selected:
         schemas.append("conversations.sql")
     if EVENT_TYPE in selected:
@@ -1038,7 +1040,7 @@ def create_app(
             projects = Projects(store)
             bonds.bond("project", projects)
             app.include_router(
-                ProjectRoutes(projects, sessions).router(), prefix="/api"
+                ProjectRoutes(projects, sessions, Analytics(bonds)).router(), prefix="/api"
             )
         if EVENT_TYPE in selected:
             events = EventTypes(store)
