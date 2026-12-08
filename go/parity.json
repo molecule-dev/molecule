@@ -12382,7 +12382,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -12422,11 +12422,53 @@
           "mode": "contract",
           "path": "go/internal/realtimehub/hub_test.go",
           "case": "TestGuardDisconnectDuringJoin"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/realtime/provider_test.go",
+          "case": "TestRealtimeProviderSetupAndRetry"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/realtime_config_test.go",
+          "case": "TestAppRealtimeStartupGuards",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_test.go",
+          "case": "TestPostgreSQLDirectMessagesHTTP",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_test.go",
+          "case": "TestSQLiteDirectMessagesHTTP",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestWebSocketProtocol",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
         }
       ],
       "implementation": [
         "go/core/realtime/realtime.go",
-        "go/core/realtime/rooms.go"
+        "go/core/realtime/rooms.go",
+        "go/core/realtime/provider.go"
       ]
     },
     "@molecule/api-realtime-rooms": {
@@ -12491,6 +12533,12 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestSocketIOImmediateCommand",
           "receipt": "go/evidence/local-live-socketio-fe1487493a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
         }
       ],
       "implementation": [
@@ -12515,6 +12563,12 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestSSEProtocol",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
         }
       ],
       "implementation": [
@@ -12538,6 +12592,12 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestWebSocketProtocol",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestWebSocketProtocol",
+          "receipt": "go/evidence/local-live-realtime-00c677e214.json"
         }
       ],
       "implementation": [
