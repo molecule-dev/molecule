@@ -10007,7 +10007,26 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_workspaces_enforce_membership_and_consume_invites_once",
+          "mode": "contract",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs"
+        },
+        {
+          "case": "postgres_workspaces_enforce_membership_and_consume_invites_once",
+          "mode": "local-live",
+          "path": "rust/crates/workspace/tests/workspace_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/workspace/src/lib.rs",
+        "rust/crates/workspace/src/model.rs",
+        "rust/crates/workspace/src/store.rs",
+        "rust/crates/workspace/schema/postgresql.sql",
+        "rust/crates/workspace/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-scheduler": {
       "group": "core",

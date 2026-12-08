@@ -5122,6 +5122,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-workspace"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "getrandom 0.4.4",
+ "hex",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-encryption-aes"
 version = "0.1.0"
 dependencies = [

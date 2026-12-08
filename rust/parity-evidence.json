@@ -6205,6 +6205,28 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-workspace": {
+    "checks": [
+      {
+        "case": "sqlite_workspaces_enforce_membership_and_consume_invites_once",
+        "mode": "contract",
+        "path": "rust/crates/workspace/tests/workspace_contract.rs"
+      },
+      {
+        "case": "postgres_workspaces_enforce_membership_and_consume_invites_once",
+        "mode": "local-live",
+        "path": "rust/crates/workspace/tests/workspace_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/workspace/src/lib.rs",
+      "rust/crates/workspace/src/model.rs",
+      "rust/crates/workspace/src/store.rs",
+      "rust/crates/workspace/schema/postgresql.sql",
+      "rust/crates/workspace/schema/sqlite.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-scheduler": {
     "checks": [
       {

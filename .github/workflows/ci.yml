@@ -526,6 +526,7 @@ jobs:
           cargo +stable test -p molecule-api-task --locked --test task_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test leaderboard_contract postgres -- --ignored
           cargo +stable test -p molecule-api-utilities --locked --test utilities_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-workspace --locked --test workspace_contract postgres -- --ignored
       - name: Probe PostgreSQL and Redis through the monitoring bond
         working-directory: rust
         env:
