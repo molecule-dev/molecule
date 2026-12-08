@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "87c68b2a419cb8688c1e3d42c8a64b3a6ef75142",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48092152487/job/147568587411",
+  "services": {
+    "Socket.IO JavaScript Client": {
+      "cases": [
+        {
+          "case": "socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout",
+          "path": "rust/crates/realtime-socketio/tests/socketio_contract.rs",
+          "result": "passed"
+        }
+      ],
+      "version": "4.8.4"
+    },
+    "DuckDB": {
+      "cases": [
+        {
+          "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
+          "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
+          "result": "passed"
+        }
+      ],
+      "version": "2.0.0-r.1"
+    },
+    "FFmpeg": {
+      "cases": [
+        {
+          "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output",
+          "path": "rust/crates/video-render/tests/video_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

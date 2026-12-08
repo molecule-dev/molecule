@@ -7279,7 +7279,8 @@
       {
         "mode": "local-live",
         "path": "rust/crates/project-archive-duckdb/tests/duckdb_state_contract.rs",
-        "case": "duckdb_archive_reopens_with_the_real_pinned_engine"
+        "case": "duckdb_archive_reopens_with_the_real_pinned_engine",
+        "receipt": "rust/evidence/hosted-socketio-duckdb-video-live.json"
       }
     ]
   },
@@ -7706,7 +7707,8 @@
       {
         "mode": "local-live",
         "path": "rust/crates/realtime-socketio/tests/socketio_contract.rs",
-        "case": "socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout"
+        "case": "socketio_live_javascript_client_connects_to_axum_and_receives_guarded_fanout",
+        "receipt": "rust/evidence/hosted-socketio-duckdb-video-live.json"
       }
     ]
   },
@@ -10753,7 +10755,8 @@
       {
         "mode": "local-live",
         "path": "rust/crates/video-render/tests/video_contract.rs",
-        "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output"
+        "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output",
+        "receipt": "rust/evidence/hosted-socketio-duckdb-video-live.json"
       },
       {
         "mode": "contract",
