@@ -4490,6 +4490,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-code-sandbox-flyio-sprites"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-comment"
 version = "0.1.0"
 dependencies = [
@@ -5176,6 +5191,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-git-workspace"
+version = "0.1.0"
+dependencies = [
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-grade"
 version = "0.1.0"
 dependencies = [
@@ -5566,6 +5589,18 @@ dependencies = [
  "serde_json",
  "tokio",
  "url",
+]
+
+[[package]]
+name = "molecule-api-model-hosting-modal"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "http",
+ "molecule-api",
+ "serde",
+ "serde_json",
+ "tokio",
 ]
 
 [[package]]

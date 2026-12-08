@@ -3597,7 +3597,22 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-flyio-sprites/tests/sprites_inventory_contract.rs",
+          "case": "sprites_inventory_paginates_the_pinned_api_and_scopes_names"
+        },
+        {
+          "mode": "stub-server",
+          "path": "rust/crates/code-sandbox-flyio-sprites/tests/sprites_inventory_contract.rs",
+          "case": "sprites_inventory_rejects_repeated_pages_and_matches_naming_rules"
+        }
+      ],
+      "implementation": [
+        "rust/crates/code-sandbox-flyio-sprites/src/lib.rs"
+      ]
     },
     "@molecule/api-compliance": {
       "group": "core",
@@ -5905,7 +5920,22 @@
       "source": "packages/api/utilities/git-workspace",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "case": "git_workspace_parses_porcelain_paths_and_rename_pairs"
+        },
+        {
+          "mode": "local-live",
+          "path": "rust/crates/git-workspace/tests/git_workspace_contract.rs",
+          "case": "git_workspace_discovers_bare_repositories_and_verifies_local_bundle_refs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/git-workspace/src/lib.rs"
+      ]
     },
     "@molecule/api-hotels": {
       "group": "core",
@@ -8252,7 +8282,27 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/model-hosting-modal/tests/modal_contract.rs",
+          "case": "modal_lists_deployed_apps_and_only_stops_within_the_configured_prefix"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/model-hosting-modal/tests/modal_contract.rs",
+          "case": "modal_prices_the_documented_gpu_cpu_memory_and_region_contract"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/model-hosting-modal/tests/modal_contract.rs",
+          "case": "modal_cli_runs_the_documented_application_listing_arguments_without_a_shell"
+        }
+      ],
+      "implementation": [
+        "rust/crates/model-hosting-modal/src/lib.rs"
+      ]
     },
     "@molecule/api-model-hosting-runpod": {
       "group": "bonds",

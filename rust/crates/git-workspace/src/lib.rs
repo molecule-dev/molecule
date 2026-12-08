@@ -1,0 +1,437 @@
+//! Discover Git repositories and archive their committed refs in verified bundles.
+
+use std::{
+    collections::HashSet,
+    fs::{self, File},
+    io::{self, Read},
+    path::{Path, PathBuf},
+    process::Stdio,
+    time::Duration,
+};
+
+use tokio::{io::AsyncReadExt, process::Command, time::timeout};
+
+const DEFAULT_SKIP: &[&str] = &[
+    ".git",
+    "node_modules",
+    ".pnpm-store",
+    ".yarn",
+    "bower_components",
+    "__pycache__",
+];
+const MAX_METADATA: u64 = 1024 * 1024;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Error {
+    InvalidWorkspace,
+    InvalidRepository,
+    UnsafeMetadata,
+    Unavailable,
+    TimedOut,
+    MissingRefs,
+    ExistingBundle,
+    InvalidBundle,
+}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(match self {
+            Self::InvalidWorkspace => "workspace is not a readable directory",
+            Self::InvalidRepository => "invalid Git repository",
+            Self::UnsafeMetadata => "Git repository metadata leaves the configured workspace",
+            Self::Unavailable => "Git workspace operation failed",
+            Self::TimedOut => "Git workspace operation timed out",
+            Self::MissingRefs => "Git repository does not have commits to archive",
+            Self::ExistingBundle => "a Git bundle already exists at the destination",
+            Self::InvalidBundle => "Git rejected the staged bundle",
+        })
+    }
+}
+
+impl std::error::Error for Error {}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Unreadable {
+    Symlink,
+    Skipped,
+    DepthLimit,
+    Permission,
+    Metadata,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub struct Repository {
+    pub path: PathBuf,
+    pub bare: bool,
+    directory: PathBuf,
+    git_directory: PathBuf,
+}
+
+#[derive(Default, Debug, Eq, PartialEq)]
+pub struct Discovery {
+    pub repositories: Vec<Repository>,
+    pub unreadable: Vec<(PathBuf, Unreadable)>,
+}
+
+pub struct Options {
+    pub skip_dirs: HashSet<String>,
+    pub max_depth: usize,
+}
+
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            skip_dirs: DEFAULT_SKIP.iter().map(|name| (*name).to_owned()).collect(),
+            max_depth: 6,
+        }
+    }
+}
+
+pub async fn discover(root: &Path, options: Options) -> Result<Discovery, Error> {
+    let root = root.to_path_buf();
+    tokio::task::spawn_blocking(move || discover_blocking(&root, options))
+        .await
+        .map_err(|_| Error::Unavailable)?
+}
+
+fn discover_blocking(root: &Path, options: Options) -> Result<Discovery, Error> {
+    let canonical = fs::canonicalize(root).map_err(|_| Error::InvalidWorkspace)?;
+    fs::read_dir(&canonical).map_err(|_| Error::InvalidWorkspace)?;
+    let mut discovered = Discovery::default();
+    let mut stack = vec![(canonical.clone(), 0)];
+    while let Some((directory, depth)) = stack.pop() {
+        let relative = relative_to(&canonical, &directory)?;
+        match git_layout(&canonical, &directory) {
+            Ok(Some((git_directory, bare))) => {
+                discovered.repositories.push(Repository {
+                    path: relative.clone(),
+                    bare,
+                    directory: directory.clone(),
+                    git_directory,
+                });
+                if bare {
+                    continue;
+                }
+            }
+            Ok(None) => {}
+            Err(_) => discovered
+                .unreadable
+                .push((relative.clone(), Unreadable::Metadata)),
+        }
+        let entries = match fs::read_dir(&directory) {
+            Ok(entries) => entries,
+            Err(_) => {
+                discovered
+                    .unreadable
+                    .push((relative, Unreadable::Permission));
+                continue;
+            }
+        };
+        for entry in entries {
+            let Ok(entry) = entry else {
+                discovered
+                    .unreadable
+                    .push((relative.clone(), Unreadable::Permission));
+                continue;
+            };
+            let child = entry.path();
+            let kind = entry.file_type().map_err(|_| Error::Unavailable)?;
+            if entry.file_name() == ".git" {
+                continue;
+            }
+            if kind.is_symlink() {
+                if child.is_dir() {
+                    discovered
+                        .unreadable
+                        .push((relative_to(&canonical, &child)?, Unreadable::Symlink));
+                }
+                continue;
+            }
+            if !kind.is_dir() {
+                continue;
+            }
+            let name = entry.file_name();
+            if name
+                .to_str()
+                .is_some_and(|name| options.skip_dirs.contains(name))
+            {
+                if child.join(".git").symlink_metadata().is_ok() || bare_shaped(&child) {
+                    discovered
+                        .unreadable
+                        .push((relative_to(&canonical, &child)?, Unreadable::Skipped));
+                }
+            } else if depth >= options.max_depth {
+                discovered
+                    .unreadable
+                    .push((relative_to(&canonical, &child)?, Unreadable::DepthLimit));
+            } else {
+                stack.push((child, depth + 1));
+            }
+        }
+    }
+    discovered.repositories.sort_by(|a, b| a.path.cmp(&b.path));
+    discovered.unreadable.sort_by(|a, b| a.0.cmp(&b.0));
+    Ok(discovered)
+}
+
+fn relative_to(root: &Path, path: &Path) -> Result<PathBuf, Error> {
+    let relative = path.strip_prefix(root).map_err(|_| Error::UnsafeMetadata)?;
+    Ok(if relative.as_os_str().is_empty() {
+        ".".into()
+    } else {
+        relative.to_path_buf()
+    })
+}
+
+fn bare_shaped(path: &Path) -> bool {
+    path.join("HEAD")
+        .symlink_metadata()
+        .is_ok_and(|meta| meta.is_file())
+        && path
+            .join("objects")
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.is_dir())
+        && path
+            .join("refs")
+            .symlink_metadata()
+            .is_ok_and(|meta| meta.is_dir())
+}
+
+fn git_layout(root: &Path, directory: &Path) -> Result<Option<(PathBuf, bool)>, Error> {
+    let git = directory.join(".git");
+    let metadata = match git.symlink_metadata() {
+        Ok(metadata) => metadata,
+        Err(error) if error.kind() == io::ErrorKind::NotFound => {
+            return Ok(bare_shaped(directory).then(|| (directory.to_path_buf(), true)));
+        }
+        Err(_) => return Err(Error::InvalidRepository),
+    };
+    if metadata.is_dir() {
+        return Ok(Some((git, false)));
+    }
+    if !metadata.is_file() {
+        return Err(Error::UnsafeMetadata);
+    }
+    let mut pointer = String::new();
+    File::open(&git)
+        .map_err(|_| Error::InvalidRepository)?
+        .take(MAX_METADATA + 1)
+        .read_to_string(&mut pointer)
+        .map_err(|_| Error::InvalidRepository)?;
+    let value = pointer
+        .strip_prefix("gitdir: ")
+        .map(str::trim)
+        .filter(|value| !value.is_empty() && !value.contains(['\n', '\r', '\0']))
+        .ok_or(Error::InvalidRepository)?;
+    let git = fs::canonicalize(directory.join(value)).map_err(|_| Error::InvalidRepository)?;
+    if !git.starts_with(root) || !git.is_dir() {
+        return Err(Error::UnsafeMetadata);
+    }
+    Ok(Some((git, false)))
+}
+
+/// Parse NUL-delimited porcelain status, including the two records of a rename or copy.
+pub fn parse_porcelain_z(output: &str) -> Vec<String> {
+    let mut records = output.split_terminator('\0');
+    let mut parsed = Vec::new();
+    while let Some(record) = records.next() {
+        if record.is_empty() {
+            continue;
+        }
+        if let Some(origin) = record
+            .starts_with(['R', 'C'])
+            .then(|| records.next())
+            .flatten()
+        {
+            parsed.push(format!("{record} <- {origin}"));
+        } else {
+            parsed.push(record.to_owned());
+        }
+    }
+    parsed
+}
+
+pub struct Git {
+    executable: PathBuf,
+    deadline: Duration,
+}
+
+impl Git {
+    pub fn new(executable: PathBuf, deadline: Duration) -> Result<Self, Error> {
+        if !executable.is_absolute() || deadline.is_zero() {
+            return Err(Error::Unavailable);
+        }
+        Ok(Self {
+            executable,
+            deadline,
+        })
+    }
+
+    /// Create a bundle of every reachable ref, verifying it before publication.
+    pub async fn bundle_repo(
+        &self,
+        repository: &Repository,
+        destination: &Path,
+    ) -> Result<(), Error> {
+        if !destination.is_absolute() {
+            return Err(Error::UnsafeMetadata);
+        }
+        if destination.symlink_metadata().is_ok() {
+            return Err(Error::ExistingBundle);
+        }
+        validate_bundle_source(repository)?;
+        let parent = destination.parent().ok_or(Error::UnsafeMetadata)?;
+        let staging = tempfile::Builder::new()
+            .prefix("rust-git-bundle-")
+            .tempdir_in(parent)
+            .map_err(|_| Error::Unavailable)?;
+        let staged = staging.path().join("checkpoint.bundle");
+        let head = self
+            .run(repository, &["rev-parse", "--verify", "HEAD"], None)
+            .await?;
+        if !head.success {
+            let refs = self
+                .run(
+                    repository,
+                    &["for-each-ref", "--count=1", "--format=%(refname)", "refs/"],
+                    None,
+                )
+                .await?;
+            if !refs.success {
+                return Err(Error::InvalidRepository);
+            }
+            if refs.output.is_empty() {
+                return Err(Error::MissingRefs);
+            }
+        }
+        let output = self
+            .run(
+                repository,
+                &["bundle", "create", "--"],
+                Some((&staged, "--all")),
+            )
+            .await?;
+        if !output.success || !staged.is_file() {
+            return Err(Error::Unavailable);
+        }
+        let verify = self
+            .run(
+                repository,
+                &["bundle", "verify", "--quiet", "--"],
+                Some((&staged, "")),
+            )
+            .await?;
+        if !verify.success {
+            return Err(Error::InvalidBundle);
+        }
+        fs::hard_link(&staged, destination).map_err(|error| {
+            if error.kind() == io::ErrorKind::AlreadyExists {
+                Error::ExistingBundle
+            } else {
+                Error::Unavailable
+            }
+        })?;
+        Ok(())
+    }
+
+    async fn run(
+        &self,
+        repo: &Repository,
+        args: &[&str],
+        trailing: Option<(&Path, &str)>,
+    ) -> Result<ProcessOutput, Error> {
+        let mut command = Command::new(&self.executable);
+        command
+            .env_clear()
+            .env("PATH", "/usr/bin:/bin")
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_CONFIG_GLOBAL", "/dev/null")
+            .env("GIT_TERMINAL_PROMPT", "0")
+            .env("GIT_ALLOW_PROTOCOL", "")
+            .env("GIT_NO_LAZY_FETCH", "1")
+            .env("GIT_NO_REPLACE_OBJECTS", "1")
+            .current_dir(&repo.directory)
+            .arg("--git-dir")
+            .arg(&repo.git_directory)
+            .args([
+                "-c",
+                "core.hooksPath=/dev/null",
+                "-c",
+                "core.fsmonitor=false",
+                "-c",
+                "gc.auto=0",
+            ]);
+        if !repo.bare {
+            command.arg("--work-tree").arg(&repo.directory);
+        }
+        command.args(args);
+        if let Some((path, flag)) = trailing {
+            command.arg(path);
+            if !flag.is_empty() {
+                command.arg(flag);
+            }
+        }
+        command
+            .kill_on_drop(true)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
+        timeout(self.deadline, async {
+            let mut child = command.spawn().map_err(|_| Error::Unavailable)?;
+            let mut output = Vec::new();
+            child
+                .stdout
+                .take()
+                .ok_or(Error::Unavailable)?
+                .take(MAX_METADATA + 1)
+                .read_to_end(&mut output)
+                .await
+                .map_err(|_| Error::Unavailable)?;
+            if output.len() as u64 > MAX_METADATA {
+                return Err(Error::Unavailable);
+            }
+            let success = child
+                .wait()
+                .await
+                .map_err(|_| Error::Unavailable)?
+                .success();
+            Ok(ProcessOutput { success, output })
+        })
+        .await
+        .map_err(|_| Error::TimedOut)?
+    }
+}
+
+struct ProcessOutput {
+    success: bool,
+    output: Vec<u8>,
+}
+
+fn validate_bundle_source(repo: &Repository) -> Result<(), Error> {
+    let state = &repo.git_directory;
+    if !bare_shaped(state)
+        || state
+            .join("objects/info/alternates")
+            .symlink_metadata()
+            .is_ok()
+        || state.join("commondir").symlink_metadata().is_ok()
+    {
+        return Err(Error::UnsafeMetadata);
+    }
+    let path = state.join("config");
+    if !path
+        .symlink_metadata()
+        .is_ok_and(|meta| meta.is_file() && meta.len() <= MAX_METADATA)
+    {
+        return Err(Error::UnsafeMetadata);
+    }
+    let config = fs::read_to_string(path).map_err(|_| Error::InvalidRepository)?;
+    if config.lines().any(|line| {
+        line.trim_start()
+            .to_ascii_lowercase()
+            .starts_with("[include")
+    }) {
+        return Err(Error::UnsafeMetadata);
+    }
+    Ok(())
+}
