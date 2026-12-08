@@ -1,0 +1,257 @@
+package sharp
+
+import (
+	"bytes"
+	"context"
+	"encoding/binary"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
+	"strings"
+	"time"
+
+	bondimage "github.com/molecule-dev/molecule/go/core/image"
+	"github.com/molecule-dev/molecule/go/internal/imagewire"
+)
+
+const maxInput = 32 << 20
+const maxOutput = 64 << 20
+const maxDimension = 8192
+
+type Config struct {
+	ImageMagickPath string
+	FFmpegPath      string
+	Timeout         time.Duration
+	DefaultQuality  int
+}
+
+type Provider struct {
+	magick  string
+	ffmpeg  string
+	timeout time.Duration
+	quality int
+}
+
+var (
+	_ bondimage.Provider = (*Provider)(nil)
+	_ bondimage.Rotator  = (*Provider)(nil)
+	_ bondimage.Flipper  = (*Provider)(nil)
+	_ bondimage.Flopper  = (*Provider)(nil)
+)
+
+var ErrCodec = errors.New("image processor: local codec failed")
+
+func New(config Config) (*Provider, error) {
+	if config.ImageMagickPath == "" {
+		config.ImageMagickPath = "magick"
+	}
+	magick, err := exec.LookPath(config.ImageMagickPath)
+	if err != nil {
+		return nil, errors.New("image processor: ImageMagick 7 is unavailable")
+	}
+	if config.Timeout == 0 {
+		config.Timeout = 30 * time.Second
+	}
+	if config.DefaultQuality == 0 {
+		config.DefaultQuality = 80
+	}
+	if config.Timeout < 0 || config.DefaultQuality < 1 || config.DefaultQuality > 100 {
+		return nil, bondimage.ErrInput
+	}
+	ffmpeg := ""
+	if config.FFmpegPath != "" {
+		ffmpeg, err = exec.LookPath(config.FFmpegPath)
+		if err != nil {
+			return nil, errors.New("image processor: configured FFmpeg is unavailable")
+		}
+	} else {
+		ffmpeg, _ = exec.LookPath("ffmpeg")
+	}
+	return &Provider{magick, ffmpeg, config.Timeout, config.DefaultQuality}, nil
+}
+
+func (*Provider) Name() string { return "sharp" }
+
+func (p *Provider) GetMetadata(ctx context.Context, input []byte) (bondimage.Metadata, error) {
+	format := imagewire.Detect(input)
+	if len(input) == 0 || len(input) > maxInput {
+		return bondimage.Metadata{}, bondimage.ErrInput
+	}
+	if format == "" {
+		return bondimage.Metadata{}, bondimage.ErrUnsupported
+	}
+	args := append(limits("identify"), "-ping", "-format", "%w|%h|%[channels]|%x|%U|%[orientation]", source(format))
+	output, err := p.run(ctx, p.magick, args, input, 8<<10)
+	if err != nil {
+		return bondimage.Metadata{}, err
+	}
+	fields := strings.Split(string(output), "|")
+	if len(fields) != 6 {
+		return bondimage.Metadata{}, ErrCodec
+	}
+	width, _ := strconv.Atoi(fields[0])
+	height, _ := strconv.Atoi(fields[1])
+	if !dimension(width, height) {
+		return bondimage.Metadata{}, bondimage.ErrInput
+	}
+	value := bondimage.Metadata{Width: width, Height: height, Format: string(format), Size: len(input)}
+	parts := strings.Fields(fields[2])
+	if len(parts) > 0 {
+		value.HasAlpha = strings.HasSuffix(strings.ToLower(parts[0]), "a")
+	}
+	if len(parts) > 1 {
+		if channels, err := strconv.ParseFloat(parts[len(parts)-1], 64); err == nil && channels >= 1 && channels <= 8 {
+			count := int(channels)
+			value.Channels = &count
+		}
+	}
+	if density, err := strconv.ParseFloat(fields[3], 64); err == nil && density > 0 && density <= 100_000 {
+		switch fields[4] {
+		case "PixelsPerInch":
+			value.Density = &density
+		case "PixelsPerCentimeter":
+			density *= 2.54
+			value.Density = &density
+		}
+	}
+	if orientation := exifOrientation[fields[5]]; orientation != 0 {
+		value.Orientation = &orientation
+	}
+	return value, nil
+}
+
+var exifOrientation = map[string]int{"TopLeft": 1, "TopRight": 2, "BottomRight": 3, "BottomLeft": 4,
+	"LeftTop": 5, "RightTop": 6, "RightBottom": 7, "LeftBottom": 8}
+
+func dimension(width, height int) bool {
+	return width > 0 && height > 0 && width <= maxDimension && height <= maxDimension && height <= (16<<20)/width
+}
+
+func limits(prefix ...string) []string {
+	return append(prefix, "-limit", "memory", "128MiB", "-limit", "map", "128MiB", "-limit", "disk", "128MiB",
+		"-limit", "thread", "2", "-limit", "width", "8192", "-limit", "height", "8192")
+}
+
+func source(format bondimage.Format) string { return string(format) + ":-[0]" }
+
+func (p *Provider) transform(ctx context.Context, input []byte, metadata bondimage.Metadata, format bondimage.Format, quality int, operations ...string) ([]byte, error) {
+	if imagewire.MIME(format) == "" {
+		return nil, bondimage.ErrUnsupported
+	}
+	if quality == 0 {
+		quality = p.quality
+	}
+	if quality < 1 || quality > 100 {
+		return nil, bondimage.ErrInput
+	}
+	args := append(limits(), source(bondimage.Format(metadata.Format)))
+	args = append(args, operations...)
+	args = append(args, "-quality", strconv.Itoa(quality))
+	if format == bondimage.AVIF {
+		if p.ffmpeg == "" {
+			return nil, bondimage.ErrUnsupported
+		}
+		still, err := p.run(ctx, p.magick, append(args, "png:-"), input, maxOutput)
+		if err != nil {
+			return nil, err
+		}
+		return p.avif(ctx, still, quality)
+	}
+	output, err := p.run(ctx, p.magick, append(args, string(format)+":-"), input, maxOutput)
+	if err != nil {
+		return nil, err
+	}
+	if imagewire.Detect(output) != format {
+		return nil, ErrCodec
+	}
+	return output, nil
+}
+
+func (p *Provider) avif(ctx context.Context, still []byte, quality int) ([]byte, error) {
+	dir, err := os.MkdirTemp("", "go-molecule-avif-*")
+	if err != nil {
+		return nil, ErrCodec
+	}
+	defer os.RemoveAll(dir)
+	output := filepath.Join(dir, "output.avif")
+	crf := (100 - quality) * 63 / 100
+	args := []string{"-hide_banner", "-loglevel", "error", "-nostdin", "-protocol_whitelist", "file,pipe", "-f", "png_pipe", "-i", "pipe:0"}
+	if pngHasAlpha(still) {
+		args = append(args, "-filter_complex", "[0:v]format=rgba,split[color][mask];[color]format=yuv444p[primary];[mask]alphaextract,format=gray[alpha]",
+			"-map", "[primary]", "-map", "[alpha]")
+	}
+	args = append(args, "-an", "-frames:v", "1", "-c:v", "libaom-av1", "-still-picture", "1", "-threads", "2", "-cpu-used", "6", "-crf", strconv.Itoa(crf), "-f", "avif", output)
+	if _, err := p.run(ctx, p.ffmpeg, args, still, 0); err != nil {
+		return nil, err
+	}
+	info, err := os.Stat(output)
+	if err != nil || info.Size() <= 0 || info.Size() > maxOutput {
+		return nil, ErrCodec
+	}
+	data, err := os.ReadFile(output)
+	if err != nil || imagewire.Detect(data) != bondimage.AVIF {
+		return nil, ErrCodec
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return data, nil
+}
+
+func pngHasAlpha(data []byte) bool {
+	if len(data) < 33 || imagewire.Detect(data) != bondimage.PNG {
+		return false
+	}
+	if data[25] == 4 || data[25] == 6 {
+		return true
+	}
+	for position := 8; position+12 <= len(data); {
+		size := int(binary.BigEndian.Uint32(data[position : position+4]))
+		if size < 0 || size > len(data)-position-12 {
+			return false
+		}
+		switch string(data[position+4 : position+8]) {
+		case "tRNS":
+			return true
+		case "IDAT":
+			return false
+		}
+		position += size + 12
+	}
+	return false
+}
+
+func (p *Provider) run(ctx context.Context, executable string, args []string, input []byte, limit int) ([]byte, error) {
+	ctx, cancel := context.WithTimeout(ctx, p.timeout)
+	defer cancel()
+	command := exec.CommandContext(ctx, executable, args...)
+	command.Stdin = bytes.NewReader(input)
+	command.Env = []string{"PATH=" + os.Getenv("PATH"), "SystemRoot=" + os.Getenv("SystemRoot"), "LC_ALL=C"}
+	command.WaitDelay = time.Second
+	var output boundedBuffer
+	output.limit = limit
+	command.Stdout = &output
+	err := command.Run()
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	if err != nil {
+		return nil, ErrCodec
+	}
+	return output.buffer.Bytes(), nil
+}
+
+type boundedBuffer struct {
+	buffer bytes.Buffer
+	limit  int
+}
+
+func (buffer *boundedBuffer) Write(data []byte) (int, error) {
+	if len(data) > buffer.limit-buffer.buffer.Len() {
+		return 0, fmt.Errorf("%w: output exceeds the size limit", ErrCodec)
+	}
+	return buffer.buffer.Write(data)
+}

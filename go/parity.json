@@ -5757,9 +5757,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/image/image_test.go",
+          "case": "TestRegistryAndImageDispatch"
+        }
+      ],
+      "implementation": [
+        "go/core/image/image.go"
+      ]
     },
     "@molecule/api-image-compositor": {
       "group": "utilities",
@@ -5782,9 +5790,18 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/image/jimp/jimp_test.go",
+          "case": "TestNativeImageTransformContract"
+        }
+      ],
+      "implementation": [
+        "go/bonds/image/jimp/jimp.go",
+        "go/bonds/image/jimp/geometry.go"
+      ]
     },
     "@molecule/api-image-molecule": {
       "group": "bonds",
@@ -5794,9 +5811,18 @@
         "@molecule/api-image",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/image/molecule/molecule_test.go",
+          "case": "TestHostedImageWireAndRefusals"
+        }
+      ],
+      "implementation": [
+        "go/bonds/image/molecule/molecule.go",
+        "go/internal/imagewire/format.go"
+      ]
     },
     "@molecule/api-image-sharp": {
       "group": "bonds",
@@ -5805,9 +5831,18 @@
       "dependencies": [
         "@molecule/api-image"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/image/sharp/sharp_test.go",
+          "case": "TestNativeImageMagickAndAVIFLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/image/sharp/sharp.go",
+        "go/bonds/image/sharp/codec.go"
+      ]
     },
     "@molecule/api-imap": {
       "group": "utilities",
