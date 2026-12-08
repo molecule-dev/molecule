@@ -8375,6 +8375,14 @@
           "case": "postgres_bookings_atomically_reserve_and_transition",
           "mode": "local-live",
           "path": "rust/crates/booking/tests/booking_contract.rs"
+        },
+        {
+          "case": "Live booking scaffold preflight covers ownership, resource-wide overlap, lifecycle, availability and listing on both scaffold shapes and both databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47953786478/job/147098399150",
+          "runtimeCommit": "99c7ce243fc7abd70ca93ee75a7c88a94ec2b07e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/bb352fbf30b84bed055c1f65a05a6abfb3f6ae7e/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-booking-meeting-live.json"
         }
       ],
       "implementation": [
@@ -8852,6 +8860,14 @@
           "case": "postgres_meetings_scope_records_and_action_items",
           "mode": "local-live",
           "path": "rust/crates/meeting/tests/meeting_contract.rs"
+        },
+        {
+          "case": "Live meeting scaffold preflight covers owner-scoped CRUD, nested action items and duration totals on both scaffold shapes and both databases",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47953786478/job/147098399150",
+          "runtimeCommit": "99c7ce243fc7abd70ca93ee75a7c88a94ec2b07e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/bb352fbf30b84bed055c1f65a05a6abfb3f6ae7e/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-booking-meeting-live.json"
         }
       ],
       "implementation": [
