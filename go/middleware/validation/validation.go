@@ -2,13 +2,9 @@
 package validation
 
 import (
-	"errors"
-	"fmt"
 	"math"
 	"net/http"
 	"net/url"
-	"regexp"
-	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -126,12 +122,16 @@ func ParsePagination(values url.Values) (Page, []properties.Issue) {
 		Max    int
 	}{{"page", &result.Page, 0}, {"perPage", &result.PerPage, 100}} {
 		if supplied, ok := values[field.Name]; ok {
-			number, code, message := pageNumber(supplied, field.Max)
-			if code != "" {
-				issues = append(issues, properties.Issue{Field: field.Name, Message: message, Code: code})
+			number := math.NaN()
+			if len(supplied) == 1 {
+				number = properties.QueryNumber(supplied[0])
+			}
+			coerced, problems := properties.BoundedInteger(field.Name, number, properties.IntegerBounds{Max: field.Max, ExclusiveMin: true})
+			if len(problems) != 0 {
+				issues = append(issues, problems...)
 				continue
 			}
-			*field.Target = number
+			*field.Target = coerced
 		}
 	}
 	result.Sort, issues = queryString(values, "sort", issues)
@@ -149,83 +149,6 @@ func queryString(values url.Values, key string, issues []properties.Issue) (stri
 		return "", append(issues, properties.Issue{Field: key, Message: "Invalid input: expected string, received array", Code: "invalid_type"})
 	}
 	return values.Get(key), issues
-}
-
-func pageNumber(values []string, maximum int) (int, string, string) {
-	number := math.NaN()
-	if len(values) == 1 {
-		number = queryNumber(strings.TrimFunc(values[0], numericWhitespace))
-	}
-	switch {
-	case math.IsNaN(number):
-		return 0, "invalid_type", "Invalid input: expected number, received NaN"
-	case math.IsInf(number, 0):
-		sign := ""
-		if number < 0 {
-			sign = "-"
-		}
-		return 0, "invalid_type", "Invalid input: expected number, received " + sign + "Infinity"
-	case math.Trunc(number) != number:
-		return 0, "invalid_type", "Invalid input: expected int, received number"
-	case number < -9007199254740991:
-		return 0, "too_small", "Too small: expected int to be >=-9007199254740991"
-	case number > 9007199254740991:
-		return 0, "too_big", "Too big: expected int to be <=9007199254740991"
-	case number <= 0:
-		return 0, "too_small", "Too small: expected number to be >0"
-	case maximum > 0 && number > float64(maximum):
-		return 0, "too_big", fmt.Sprintf("Too big: expected number to be <=%d", maximum)
-	case number > float64(int(^uint(0)>>1)):
-		return 0, "too_big", "Page number exceeds this platform's integer range"
-	}
-	return int(number), "", ""
-}
-
-func numericWhitespace(value rune) bool {
-	return value >= '\t' && value <= '\r' || value >= '\u2000' && value <= '\u200a' ||
-		strings.ContainsRune(" \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff", value)
-}
-
-var decimalQueryNumber = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
-
-func queryNumber(raw string) float64 {
-	switch raw {
-	case "":
-		return 0
-	case "Infinity", "+Infinity":
-		return math.Inf(1)
-	case "-Infinity":
-		return math.Inf(-1)
-	}
-	if strings.ContainsRune(raw, '_') {
-		return math.NaN()
-	}
-	if len(raw) > 2 && raw[0] == '0' {
-		base := 0
-		switch raw[1] {
-		case 'x', 'X':
-			base = 16
-		case 'o', 'O':
-			base = 8
-		case 'b', 'B':
-			base = 2
-		}
-		if base != 0 {
-			value, err := strconv.ParseUint(raw[2:], base, 64)
-			if err == nil || errors.Is(err, strconv.ErrRange) {
-				return float64(value)
-			}
-			return math.NaN()
-		}
-	}
-	if !decimalQueryNumber.MatchString(raw) {
-		return math.NaN()
-	}
-	value, err := strconv.ParseFloat(raw, 64)
-	if err != nil && !math.IsInf(value, 0) {
-		return math.NaN()
-	}
-	return value
 }
 
 // ParseIDParams validates the UUID under the standard "id" route parameter.

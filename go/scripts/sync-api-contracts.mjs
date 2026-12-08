@@ -151,6 +151,35 @@ await syncData(
   JSON.stringify({ probe: uptimeFixtures, ipv4: uptimeIPv4, ipv6: uptimeIPv6 }, null, 2) + '\n',
 )
 
+const { isUuid } = await import('../../packages/api/utilities/validation/src/isUuid.ts')
+const { isEmail } = await import('../../packages/api/utilities/validation/src/isEmail.ts')
+const uuidChecks = [
+  '0f8fad5b-d9cb-469f-a165-70867728950e',
+  '0F8FAD5B-D9CB-469F-A165-70867728950E',
+  '00000000-0000-0000-0000-000000000000',
+  '00000000-0000-7000-a000-000000000000',
+  '00000000-0000-4000-7000-000000000000',
+  'ffffffff-ffff-ffff-ffff-ffffffffffff',
+  'go-invalid',
+].map((value) => ({ value, matches: isUuid(value) }))
+const emailChecks = [
+  'go-person@example.test',
+  'go+alias@example.test',
+  'person@example.x',
+  'go..person@example.test',
+  '"go person"@example.test',
+  '"go\rperson"@example.test',
+  'go\u202fperson@example.test',
+  'go-person@example.test\n',
+  'person@[192.0.2.1]',
+  'person@192.0.2.1',
+  'person@dömain.test',
+].map((value) => ({ value, loose: isEmail(value), strict: isEmail(value, true) }))
+await syncData(
+  new URL('../utilities/validation/testdata/contract.json', import.meta.url),
+  JSON.stringify({ uuid: uuidChecks, email: emailChecks }, null, 2) + '\n',
+)
+
 const algorithms = ['hn', 'reddit-hot', 'reddit-best', 'reddit-controversial', 'recency', 'score']
 const voteFixtures = [
   { ups: 0, downs: 0, createdAt: '2026-04-30T12:00:00Z' },

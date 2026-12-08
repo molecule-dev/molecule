@@ -10009,15 +10009,26 @@
     ]
   },
   "@molecule/api-utilities-validation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/utilities/validation/validation.go"
+      "go/utilities/validation/validation.go",
+      "go/utilities/validation/numeric.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/middleware/validation/validation_test.go",
         "case": "TestResourceValidation"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/validation/validation_test.go",
+        "case": "TestTypeScriptValidationUtilities"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/validation/validation_test.go",
+        "case": "TestValidateReturnsStructuredFieldDiagnostics"
       }
     ]
   },

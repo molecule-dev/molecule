@@ -16035,16 +16035,27 @@
       "source": "packages/api/utilities/validation",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/middleware/validation/validation_test.go",
           "case": "TestResourceValidation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/validation/validation_test.go",
+          "case": "TestTypeScriptValidationUtilities"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/validation/validation_test.go",
+          "case": "TestValidateReturnsStructuredFieldDiagnostics"
         }
       ],
       "implementation": [
-        "go/utilities/validation/validation.go"
+        "go/utilities/validation/validation.go",
+        "go/utilities/validation/numeric.go"
       ]
     },
     "@molecule/api-video-meetings": {

@@ -1,0 +1,89 @@
+{
+  "uuid": [
+    {
+      "value": "0f8fad5b-d9cb-469f-a165-70867728950e",
+      "matches": true
+    },
+    {
+      "value": "0F8FAD5B-D9CB-469F-A165-70867728950E",
+      "matches": true
+    },
+    {
+      "value": "00000000-0000-0000-0000-000000000000",
+      "matches": true
+    },
+    {
+      "value": "00000000-0000-7000-a000-000000000000",
+      "matches": false
+    },
+    {
+      "value": "00000000-0000-4000-7000-000000000000",
+      "matches": false
+    },
+    {
+      "value": "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      "matches": false
+    },
+    {
+      "value": "go-invalid",
+      "matches": false
+    }
+  ],
+  "email": [
+    {
+      "value": "go-person@example.test",
+      "loose": true,
+      "strict": true
+    },
+    {
+      "value": "go+alias@example.test",
+      "loose": true,
+      "strict": true
+    },
+    {
+      "value": "person@example.x",
+      "loose": true,
+      "strict": false
+    },
+    {
+      "value": "go..person@example.test",
+      "loose": true,
+      "strict": false
+    },
+    {
+      "value": "\"go person\"@example.test",
+      "loose": false,
+      "strict": true
+    },
+    {
+      "value": "\"go\rperson\"@example.test",
+      "loose": false,
+      "strict": false
+    },
+    {
+      "value": "go person@example.test",
+      "loose": false,
+      "strict": false
+    },
+    {
+      "value": "go-person@example.test\n",
+      "loose": false,
+      "strict": false
+    },
+    {
+      "value": "person@[192.0.2.1]",
+      "loose": true,
+      "strict": true
+    },
+    {
+      "value": "person@192.0.2.1",
+      "loose": true,
+      "strict": true
+    },
+    {
+      "value": "person@dömain.test",
+      "loose": true,
+      "strict": false
+    }
+  ]
+}

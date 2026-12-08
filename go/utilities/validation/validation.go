@@ -20,6 +20,33 @@ type Schema[T any] func(any) (T, []Issue)
 // SafeParse validates input and returns the detailed failure when invalid.
 func SafeParse[T any](schema Schema[T], input any) (T, []Issue) { return schema(input) }
 
+// IssuesError carries structured diagnostics from a failed validation.
+type IssuesError struct {
+	Issues []Issue
+}
+
+func (e *IssuesError) Error() string {
+	messages := make([]string, len(e.Issues))
+	for i, issue := range e.Issues {
+		if issue.Field == "" {
+			messages[i] = issue.Message
+		} else {
+			messages[i] = issue.Field + ": " + issue.Message
+		}
+	}
+	return strings.Join(messages, ", ")
+}
+
+// Validate returns typed data or an error carrying every field diagnostic.
+func Validate[T any](schema Schema[T], input any) (T, error) {
+	result, issues := SafeParse(schema, input)
+	if len(issues) != 0 {
+		var zero T
+		return zero, &IssuesError{Issues: issues}
+	}
+	return result, nil
+}
+
 // Resource validates a resource input and prefixes field errors with its name.
 func Resource[T any](name string, schema Schema[T], input any) (T, error) {
 	result, issues := schema(input)
@@ -35,8 +62,14 @@ func Resource[T any](name string, schema Schema[T], input any) (T, error) {
 }
 
 var uuid = regexp.MustCompile(`(?i)^[0-9a-f]{8}-[0-9a-f]{4}-[0-5][0-9a-f]{3}-[089ab][0-9a-f]{3}-[0-9a-f]{12}$`)
-var email = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
-var strictEmail = regexp.MustCompile(`^(([^<>()\[\]\\.,;:\s@"]+(\.[^<>()\[\]\\.,;:\s@"]+)*)|(".+"))@(((\[|)[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(\]|))|(([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}))$`)
+
+const wireWhitespace = `\x09-\x0d \x{00a0}\x{1680}\x{2000}-\x{200a}\x{2028}\x{2029}\x{202f}\x{205f}\x{3000}\x{feff}`
+
+var email = regexp.MustCompile(`^[^` + wireWhitespace + `@]+@[^` + wireWhitespace + `@]+\.[^` + wireWhitespace + `@]+$`)
+
+const unquotedLocal = `[^<>()\[\]\\.,;:` + wireWhitespace + `@"]+`
+
+var strictEmail = regexp.MustCompile(`^(?:(?:` + unquotedLocal + `)(?:\.` + unquotedLocal + `)*|"[^\r\n\x{2028}\x{2029}]+")@(?:(?:\[|)[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}(?:\]|)|(?:(?:[a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}))$`)
 
 // IsUUID checks the UUID representation accepted by the resource utilities.
 func IsUUID(value string) bool { return uuid.MatchString(value) }
