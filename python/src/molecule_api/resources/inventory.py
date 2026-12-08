@@ -124,7 +124,7 @@ class Inventory:
         if body.quantity < 0:
             raise _error(400, "negativeQuantity", "Quantity must be non-negative")
         variant_id, kind, count = body.variantId, body.type, body.quantity
-        key = json.dumps([product_id, variant_id], separators=(",", ":"))
+        key = json.dumps([product_id, variant_id], ensure_ascii=False, separators=(",", ":"))
         async with self.store.transaction():
             await self.store.lock_key(f"inventory:stock:{key}")
             row = await self.store.find_one_for_update(

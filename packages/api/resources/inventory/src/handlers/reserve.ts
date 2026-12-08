@@ -4,13 +4,14 @@
  * @module
  */
 
-import { create, findOne, updateById } from '@molecule/api-database'
+import { create, updateById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { getInventorySession } from '../authorizers/index.js'
-import type { ReservationRow, ReserveStockInput, StockMovementRow, StockRow } from '../types.js'
+import { writeInventory } from '../transactions.js'
+import type { ReservationRow, ReserveStockInput, StockMovementRow } from '../types.js'
 import { toReservation } from '../utilities.js'
 
 /**
@@ -32,10 +33,10 @@ export async function reserve(req: MoleculeRequest, res: MoleculeResponse): Prom
   }
 
   const { productId } = req.params
-  const input = req.body as ReserveStockInput
+  const input = (req.body ?? {}) as ReserveStockInput
   const variantId = (req.query.variantId as string | undefined) ?? null
 
-  if (!input.quantity || input.quantity < 1) {
+  if (!Number.isInteger(input.quantity) || input.quantity < 1 || input.quantity > 2_147_483_647) {
     res.status(400).json({
       error: t('inventory.error.invalidQuantity', undefined, {
         defaultValue: 'Quantity must be at least 1',
@@ -45,7 +46,7 @@ export async function reserve(req: MoleculeRequest, res: MoleculeResponse): Prom
     return
   }
 
-  if (!input.orderId) {
+  if (typeof input.orderId !== 'string' || !input.orderId) {
     res.status(400).json({
       error: t('inventory.error.orderIdRequired', undefined, {
         defaultValue: 'Order ID is required',
@@ -56,57 +57,49 @@ export async function reserve(req: MoleculeRequest, res: MoleculeResponse): Prom
   }
 
   try {
-    const where: { field: string; operator: '='; value: unknown }[] = [
-      { field: 'productId', operator: '=' as const, value: productId },
-      { field: 'variantId', operator: '=' as const, value: variantId },
-    ]
-
-    const row = await findOne<StockRow>('inventory_stock', where)
-
-    if (!row) {
-      res.status(404).json({
-        error: t('inventory.error.stockNotFound', undefined, {
-          defaultValue: 'Stock record not found',
-        }),
-        errorKey: 'inventory.error.stockNotFound',
+    const result = await writeInventory(async (locked) => {
+      const row = await locked.stock(productId, variantId)
+      if (!row) {
+        return {
+          status: 404,
+          key: 'inventory.error.stockNotFound',
+          message: 'Stock record not found',
+        } as const
+      }
+      if (input.quantity > row.total - row.reserved) {
+        return {
+          status: 409,
+          key: 'inventory.error.insufficientAvailable',
+          message: 'Insufficient stock available',
+        } as const
+      }
+      const reservation = await create<ReservationRow>('inventory_reservations', {
+        productId,
+        variantId,
+        quantity: input.quantity,
+        orderId: input.orderId,
+        userId,
+      })
+      await updateById('inventory_stock', row.id, {
+        reserved: row.reserved + input.quantity,
+      })
+      await create<StockMovementRow>('inventory_movements', {
+        productId,
+        variantId,
+        type: 'reservation',
+        quantity: -input.quantity,
+        reason: null,
+        referenceId: input.orderId,
+      })
+      return { status: 201, data: reservation.data! } as const
+    })
+    if (result.status !== 201) {
+      res.status(result.status).json({
+        error: t(result.key, undefined, { defaultValue: result.message }),
+        errorKey: result.key,
       })
       return
     }
-
-    const available = row.total - row.reserved
-    if (input.quantity > available) {
-      res.status(409).json({
-        error: t('inventory.error.insufficientAvailable', undefined, {
-          defaultValue: 'Insufficient stock available',
-        }),
-        errorKey: 'inventory.error.insufficientAvailable',
-      })
-      return
-    }
-
-    // Create reservation record
-    const reservationResult = await create<ReservationRow>('inventory_reservations', {
-      productId,
-      variantId,
-      quantity: input.quantity,
-      orderId: input.orderId,
-      userId,
-    })
-
-    // Increase reserved count
-    await updateById('inventory_stock', row.id, {
-      reserved: row.reserved + input.quantity,
-    })
-
-    // Record movement
-    await create<StockMovementRow>('inventory_movements', {
-      productId,
-      variantId,
-      type: 'reservation',
-      quantity: -input.quantity,
-      reason: null,
-      referenceId: input.orderId,
-    })
 
     logger.debug('Stock reserved', {
       productId,
@@ -115,7 +108,7 @@ export async function reserve(req: MoleculeRequest, res: MoleculeResponse): Prom
       orderId: input.orderId,
     })
 
-    res.status(201).json(toReservation(reservationResult.data!))
+    res.status(201).json(toReservation(result.data))
   } catch (error) {
     logger.error('Failed to reserve stock', { productId, error })
     res.status(500).json({

@@ -3201,7 +3201,7 @@
     ]
   },
   "@molecule/api-resource-inventory": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/server.py",
       "python/src/molecule_api/resources/inventory.py",
@@ -3215,8 +3215,13 @@
       },
       {
         "path": "python/tests/test_inventory.py",
-        "case": "parallel reservations enforce available stock and competing confirmations produce one settlement and one missing-reservation result",
-        "mode": "contract"
+        "case": "Original Express and FastAPI match direct stock and variant reads, low-stock alert routing, partial bulk results, reservation ownership, conflicts, confirmations, releases, and movement pagination on live SQLite and PostgreSQL.",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_inventory.py",
+        "case": "Both runtimes enforce available stock during concurrent reservations, settle each reservation once, and migrate ownerless legacy reservations without granting access to ordinary users.",
+        "mode": "local-live"
       }
     ]
   },
