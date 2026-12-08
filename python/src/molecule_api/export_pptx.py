@@ -5,9 +5,10 @@ import base64
 import binascii
 import io
 import re
+from collections import Counter
 from collections.abc import Awaitable, Callable, Mapping
 from inspect import isawaitable
-from math import isfinite
+from math import floor, isfinite
 from typing import Any, Literal, NotRequired, TypedDict, cast
 from urllib.parse import quote
 from xml.etree import ElementTree
@@ -178,6 +179,41 @@ def _pptx_picture(data: bytes, fmt: str) -> bytes:
     return data
 
 
+def _add_picture(slide, box, image: tuple[bytes, str], alt_text: str | None) -> None:
+    from lxml import etree
+    from pptx.opc.constants import RELATIONSHIP_TYPE
+    from pptx.opc.package import Part
+    from pptx.oxml.ns import qn
+
+    data, fmt = image
+    picture = slide.shapes.add_picture(io.BytesIO(_pptx_picture(data, fmt)), *box)
+    if alt_text:
+        picture.element.nvPicPr.cNvPr.set("descr", alt_text)
+    if fmt not in {"image/svg+xml", "image/webp"}:
+        return
+
+    slide_part = slide.part
+    package = slide_part.package
+    media_extension = "svg" if fmt == "image/svg+xml" else "webp"
+    part = Part(package.next_image_partname(media_extension), fmt, package, data)
+    relationship = slide_part.relate_to(part, RELATIONSHIP_TYPE.IMAGE)
+    blip = picture.element.blipFill.blip
+    if media_extension == "webp":
+        old_relationship = blip.get(qn("r:embed"))
+        slide_part.drop_rel(old_relationship)
+        blip.set(qn("r:embed"), relationship)
+    else:
+        # Keep the raster fallback and attach the editable Office SVG extension.
+        extensions = etree.SubElement(blip, qn("a:extLst"))
+        svg_extension = etree.SubElement(extensions, qn("a:ext"))
+        svg_extension.set("uri", "{96DAC541-7B7A-43D3-8B79-37D633B846F1}")
+        vector = etree.SubElement(
+            svg_extension,
+            "{http://schemas.microsoft.com/office/drawing/2016/SVG/main}svgBlip",
+        )
+        vector.set(qn("r:embed"), relationship)
+
+
 def sanitize_filename(name: str) -> str:
     clean = " ".join(_FILENAME_CHARS.sub(" ", name).split()) or "deck"
     return clean if clean.lower().endswith(".pptx") else clean + ".pptx"
@@ -253,8 +289,12 @@ def _shape(slide, box, element: SlideElement) -> None:
         )
     else:
         shape = slide.shapes.add_shape(shapes[element["shape"]], *box)
-        if element["shape"] == "roundedRect" and "rectRadius" in element:
-            shape.adjustments[0] = element["rectRadius"]
+        if element["shape"] == "roundedRect" and (radius := element.get("rectRadius")):
+            shortest_side = min(box[2].inches, box[3].inches)
+            if shortest_side > 0:
+                shape.adjustments[0] = (
+                    floor(radius / shortest_side * 100_000 + 0.5) / 100_000
+                )
         if fill := element.get("fill"):
             shape.fill.solid()
             shape.fill.fore_color.rgb = RGBColor.from_string(
@@ -275,20 +315,28 @@ def _chart(slide, box, element: SlideElement) -> None:
     from pptx.enum.chart import XL_CHART_TYPE
 
     types = {
-        "bar": XL_CHART_TYPE.BAR_CLUSTERED,
+        "bar": XL_CHART_TYPE.COLUMN_CLUSTERED,
         "line": XL_CHART_TYPE.LINE,
         "pie": XL_CHART_TYPE.PIE,
     }
     kind = element["chart"]
     series = element["series"][:1] if kind == "pie" else element["series"]
-    labels = list(
-        dict.fromkeys(point["label"] for item in series for point in item["data"])
+    series_points = []
+    for item in series:
+        counts: Counter[str] = Counter()
+        points = {}
+        for point in item["data"]:
+            label = point["label"]
+            counts[label] += 1
+            points[label, counts[label]] = point["value"]
+        series_points.append(points)
+    categories = list(
+        dict.fromkeys(category for points in series_points for category in points)
     )
     data = CategoryChartData()
-    data.categories = labels
-    for item in series:
-        points = {point["label"]: point["value"] for point in item["data"]}
-        data.add_series(item["name"], [points.get(label) for label in labels])
+    data.categories = [label for label, _ in categories]
+    for item, points in zip(series, series_points, strict=True):
+        data.add_series(item["name"], [points.get(category) for category in categories])
     chart = slide.shapes.add_chart(types[kind], *box, data).chart
     chart.has_legend = element.get("showLegend", len(element["series"]) > 1)
     if title := element.get("title"):
@@ -309,7 +357,7 @@ def _build(deck: Deck, images: Mapping[tuple[int, int], tuple[bytes, str]]) -> b
         (slide["layout"] for slide in deck["slides"] if slide.get("layout")),
         "widescreen",
     )
-    presentation.slide_width = Inches(10 if layout == "standard" else 13.3333333333)
+    presentation.slide_width = Inches(10 if layout == "standard" else 40 / 3)
     presentation.slide_height = Inches(7.5)
     for attribute in ("title", "author", "subject"):
         if value := deck.get(attribute):
@@ -341,10 +389,7 @@ def _build(deck: Deck, images: Mapping[tuple[int, int], tuple[bytes, str]]) -> b
                 case "chart":
                     _chart(slide, box, element)
                 case "image":
-                    stream = io.BytesIO(_pptx_picture(*images[i, j]))
-                    picture = slide.shapes.add_picture(stream, *box)
-                    if alt := element.get("altText"):
-                        picture.element.nvPicPr.cNvPr.set("descr", alt)
+                    _add_picture(slide, box, images[i, j], element.get("altText"))
                 case _:
                     raise ValueError("Unknown PowerPoint slide element kind")
     output = io.BytesIO()

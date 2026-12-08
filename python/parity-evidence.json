@@ -60,9 +60,9 @@
     "checks": [{"path": "python/tests/test_video_render.py", "case": "exact TypeScript argv for the shared fixture, native queued MP4 render and confined ASGI output, progress reporting, and cancellation that retains the prior output", "mode": "local-live"}, {"path": "python/tests/test_video_render.py", "case": "Original TypeScript and Python filter and encode the same queued video with the pinned FFmpeg binary and produce identical decoded frames. Duplicate dispatch, unknown and terminal status, and preservation of prior output during cancellation are covered.", "mode": "local-live"}]
   },
   "@molecule/api-export-pptx": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/export_pptx.py"],
-    "checks": [{"path": "python/tests/test_export_pptx.py", "case": "editable native OOXML presentation with slide sizes, notes, formatted text, shapes, images, chart workbook and metadata, plus real ASGI attachments and explicit image resolution checks", "mode": "contract"}]
+    "checks": [{"path": "python/tests/test_export_pptx.py", "case": "editable native OOXML presentation with slide sizes, notes, formatted text, shapes, images, chart workbook and metadata, plus real ASGI attachments and explicit image resolution checks", "mode": "contract"}, {"path": "python/tests/test_export_pptx.py", "case": "Original PptxGenJS and Python generate matching editable geometry, typography, metadata, rounded corners, column and pie charts, repeated category labels, and image relationships with byte-preserved raster, SVG, and WebP media.", "mode": "contract"}]
   },
   "@molecule/api-animation-renderer": {
     "status": "partial",
