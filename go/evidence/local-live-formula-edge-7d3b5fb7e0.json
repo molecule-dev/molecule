@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "7d3b5fb7e0cfe81eba4ef1ac783d871859787d32",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T22:43:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/formulaengine/node_test.go",
+      "case": "TestTypeScriptFormulaInteroperabilityLive",
+      "status": "passed"
+    }
+  ]
+}

@@ -7601,7 +7601,7 @@
       "source": "packages/api/utilities/formula-engine",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -7628,6 +7628,22 @@
           "path": "go/utilities/formulaengine/node_test.go",
           "case": "TestTypeScriptFormulaInteroperabilityLive",
           "receipt": "go/evidence/local-live-formula-typescript-1638c247a0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/formulaengine/node_test.go",
+          "case": "TestTypeScriptFormulaInteroperabilityLive",
+          "receipt": "go/evidence/local-live-formula-edge-7d3b5fb7e0.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/formulaengine/formula_test.go",
+          "case": "TestFormulaPublicErrorAndClockHelpers"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/formula-engine"
         }
       ],
       "implementation": [
@@ -7637,7 +7653,8 @@
         "go/utilities/formulaengine/math.go",
         "go/utilities/formulaengine/sheet.go",
         "go/utilities/formulaengine/references.go",
-        "go/utilities/formulaengine/value.go"
+        "go/utilities/formulaengine/value.go",
+        "go/utilities/formulaengine/browser_js.go"
       ]
     },
     "@molecule/api-fx-rates": {
