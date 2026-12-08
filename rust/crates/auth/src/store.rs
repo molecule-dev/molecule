@@ -5,15 +5,16 @@ mod oauth;
 #[path = "password_reset_store.rs"]
 mod password_reset;
 
-use std::sync::Arc;
+use std::sync::{Arc, Weak};
 
 use chrono::{SecondsFormat, Utc};
+use molecule_api::bond::Registry;
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
 };
 use molecule_api::middleware::validation::Order;
 use serde::Serialize;
-use tokio::sync::broadcast;
+use tokio::sync::{Semaphore, broadcast};
 use uuid::Uuid;
 
 use crate::device_query::DeviceQuery;
@@ -117,6 +118,8 @@ pub(crate) struct Device {
 pub(crate) struct Store {
     database: Arc<dyn Database>,
     revocations: broadcast::Sender<DeviceRevocation>,
+    analytics_permits: Arc<Semaphore>,
+    analytics_bonds: Option<Weak<Registry>>,
 }
 
 impl Store {
@@ -132,7 +135,16 @@ impl Store {
         Ok(Self {
             database,
             revocations: broadcast::channel(64).0,
+            analytics_permits: Arc::new(Semaphore::new(32)),
+            analytics_bonds: None,
         })
+    }
+
+    pub(crate) fn with_device_analytics(&self, bonds: &Arc<Registry>) -> Self {
+        Self {
+            analytics_bonds: Some(Arc::downgrade(bonds)),
+            ..self.clone()
+        }
     }
 
     fn notify_revoked(&self, event: DeviceRevocation) {

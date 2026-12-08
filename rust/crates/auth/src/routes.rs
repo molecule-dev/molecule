@@ -18,8 +18,10 @@ use axum::http::{HeaderMap, HeaderValue, Method, StatusCode, header};
 use axum::middleware::{self, Next};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, patch, post};
-use axum::{Json, Router};
+use axum::{Extension, Json, Router};
 use chrono::DateTime;
+use molecule_api::analytics::Event;
+use molecule_api::bond::Registry;
 use molecule_api::database::{Database, DatabaseError, ErrorKind};
 use molecule_api::middleware::body::JsonBody;
 use molecule_api::password::PasswordProvider;
@@ -28,16 +30,16 @@ use molecule_api::two_factor::{Enrollment, TwoFactorProvider, Verification, Veri
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_two_factor::Totp;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use crate::DeviceService;
 use crate::api_key::ApiKeys;
 use crate::credentials::Passwords;
 use crate::device_query::DeviceQuery;
 use crate::device_update::DeviceUpdate;
 use crate::session::{Credential, Sessions};
 use crate::store::{PrivateUser, ProfileInput, Store, User};
+use crate::{DEVICE, DeviceService};
 
 /// Auth settings. Production cookies require HTTPS and have host-only names.
 pub struct AuthConfig {
@@ -199,6 +201,11 @@ impl Auth {
     /// Share this application's device storage and revocation notifications with another resource.
     pub fn device_service(&self) -> Arc<dyn DeviceService> {
         Arc::new(self.0.store.clone())
+    }
+
+    /// Install this application's default device capability alongside its analytics provider.
+    pub fn bond_device_service(&self, bonds: &Arc<Registry>) -> Arc<dyn DeviceService> {
+        bonds.get_or_bond(DEVICE, Arc::new(self.0.store.with_device_analytics(bonds)))
     }
 
     /// Authenticate a request from another resource using the same cookie and bearer policy.
@@ -868,6 +875,7 @@ async fn read_device(
 
 async fn update_device(
     State(state): State<Arc<Inner>>,
+    bonds: Option<Extension<Arc<Registry>>>,
     headers: HeaderMap,
     Path(id): Path<String>,
     JsonBody { value, .. }: JsonBody<Value>,
@@ -884,6 +892,21 @@ async fn update_device(
         .await
         .map_err(|_| device_bad_request())?
         .ok_or_else(unauthorized)?;
+    if device.fields.push_subscription.is_some() || device.fields.has_push_subscription.is_some() {
+        let mut properties =
+            Map::from_iter([("deviceId".to_owned(), Value::String(id.to_string()))]);
+        if let Some(enabled) = device.fields.has_push_subscription {
+            properties.insert("hasPushSubscription".to_owned(), Value::Bool(enabled));
+        }
+        state.store.track_device_event(
+            bonds.as_ref().map(|Extension(bonds)| bonds),
+            Event {
+                name: "device.push_subscribed".to_owned(),
+                properties: Some(properties),
+                ..Event::default()
+            },
+        );
+    }
     Ok(response(StatusCode::OK, json!({ "props": device })))
 }
 
@@ -897,6 +920,7 @@ fn device_bad_request() -> ApiFailure {
 
 async fn remove_device(
     State(state): State<Arc<Inner>>,
+    bonds: Option<Extension<Arc<Registry>>>,
     headers: HeaderMap,
     Path(id): Path<String>,
 ) -> ResultResponse {
@@ -910,6 +934,17 @@ async fn remove_device(
         return Err(unauthorized());
     }
     state.store.revoke(credential.claims.user_id, id).await?;
+    state.store.track_device_event(
+        bonds.as_ref().map(|Extension(bonds)| bonds),
+        Event {
+            name: "device.deleted".to_owned(),
+            properties: Some(Map::from_iter([(
+                "deviceId".to_owned(),
+                Value::String(id.to_string()),
+            )])),
+            ..Event::default()
+        },
+    );
     Ok(response(StatusCode::OK, json!({ "props": { "id": id } })))
 }
 

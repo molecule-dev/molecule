@@ -1,10 +1,14 @@
-use std::sync::{Arc, Mutex};
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::body::{Body, to_bytes};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::{Extension, Router, extract::Request};
 use chrono::Utc;
 use molecule_api::{
+    analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User as AnalyticsUser},
     bond::Registry,
     database::{Cell, Database, Parameter},
     logger::{Entry, LOGGER, Level, Logger},
@@ -136,6 +140,107 @@ async fn device_push_public_key_is_public_and_resolves_the_bonded_provider_at_re
             json!({"error":"push service rejected notification (502)"})
         )]
     );
+}
+
+#[tokio::test]
+async fn device_analytics_reports_lifecycle_without_forwarding_subscription_content() {
+    struct Capture(tokio::sync::mpsc::UnboundedSender<Event>);
+
+    #[async_trait::async_trait]
+    impl Analytics for Capture {
+        async fn identify(&self, _: AnalyticsUser) -> Result<(), AnalyticsError> {
+            Ok(())
+        }
+        async fn page(&self, _: PageView) -> Result<(), AnalyticsError> {
+            Ok(())
+        }
+        async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
+            self.0.send(event).unwrap();
+            Ok(())
+        }
+    }
+
+    async fn event(receiver: &mut tokio::sync::mpsc::UnboundedReceiver<Event>) -> Event {
+        tokio::time::timeout(Duration::from_secs(2), receiver.recv())
+            .await
+            .unwrap()
+            .unwrap()
+    }
+
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let mut signing_key = [0; 32];
+    getrandom::fill(&mut signing_key).unwrap();
+    let auth = Auth::new(Arc::new(db), &signing_key, AuthConfig::default())
+        .await
+        .unwrap();
+    let bonds = Arc::new(Registry::default());
+    let (events, mut observed) = tokio::sync::mpsc::unbounded_channel();
+    bonds.bond(ANALYTICS, Arc::new(Capture(events)));
+    let service = auth.bond_device_service(&bonds);
+    let app = auth.router().layer(Extension(bonds));
+    let name = format!("rust-device-{}", Uuid::new_v4().simple());
+    let (status, _, signed_up) = call(
+        &app,
+        "POST",
+        "/users",
+        None,
+        json!({
+            "username":name,
+            "email":format!("{name}@example.test"),
+            "password":Uuid::new_v4().to_string(),
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    let user = Uuid::parse_str(signed_up["user"]["id"].as_str().unwrap()).unwrap();
+    let bearer = signed_up["accessToken"].as_str().unwrap();
+    let device = service
+        .create_or_update(user, "rust-analytics-device")
+        .await
+        .unwrap();
+    let registered = event(&mut observed).await;
+    assert_eq!(registered.name, "device.registered");
+    assert_eq!(
+        registered.user_id.as_deref(),
+        Some(user.to_string().as_str())
+    );
+    assert_eq!(json!(registered.properties), json!({"deviceId":device}));
+    assert_eq!(
+        service
+            .create_or_update(user, "rust-analytics-device")
+            .await
+            .unwrap(),
+        device
+    );
+
+    let path = format!("/devices/{device}");
+    let (status, _, _) = call(
+        &app,
+        "PATCH",
+        &path,
+        Some(bearer),
+        json!({
+            "pushSubscription":{"registrationId":"rust-synthetic-push-value"},
+            "hasPushSubscription":true,
+        }),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    let subscribed = event(&mut observed).await;
+    assert_eq!(subscribed.name, "device.push_subscribed");
+    assert_eq!(
+        json!(subscribed.properties),
+        json!({"deviceId":device,"hasPushSubscription":true})
+    );
+
+    let (status, _, _) = call(&app, "DELETE", &path, Some(bearer), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    let deleted = event(&mut observed).await;
+    assert_eq!(deleted.name, "device.deleted");
+    assert_eq!(json!(deleted.properties), json!({"deviceId":device}));
+    assert!(!service.exists(device).await.unwrap());
 }
 
 async fn api_key_prefix_contract(keys: &ApiKeys, owner: Uuid) {

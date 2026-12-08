@@ -1,9 +1,13 @@
+use std::{sync::Arc, time::Duration};
+
 use async_trait::async_trait;
 use molecule_api::{
-    bond::Category,
+    analytics::{ANALYTICS, Event},
+    bond::{Category, Registry},
     database::{DatabaseError, Parameter},
+    logger::{Entry, Level, Logger},
 };
-use serde_json::Value;
+use serde_json::{Map, Value};
 use tokio::sync::broadcast;
 use uuid::Uuid;
 
@@ -43,18 +47,63 @@ pub trait DeviceService: Send + Sync {
     }
 }
 
+impl Store {
+    pub(crate) fn track_device_event(&self, bonds: Option<&Arc<Registry>>, event: Event) {
+        let Some(bonds) = bonds
+            .cloned()
+            .or_else(|| self.analytics_bonds.as_ref()?.upgrade())
+        else {
+            return;
+        };
+        let Some(provider) = bonds.get(ANALYTICS) else {
+            return;
+        };
+        let Ok(permit) = self.analytics_permits.clone().try_acquire_owned() else {
+            return;
+        };
+        let logger = bonds.logger();
+        tokio::spawn(async move {
+            let _permit = permit;
+            let tracked = tokio::time::timeout(Duration::from_secs(3), provider.track(event)).await;
+            if !matches!(tracked, Ok(Ok(()))) {
+                logger.emit(Entry {
+                    level: Level::Debug,
+                    message: "Device analytics delivery failed",
+                    fields: &Map::new(),
+                });
+            }
+        });
+    }
+}
+
 #[async_trait]
 impl DeviceService for Store {
     async fn create_or_update(&self, user_id: Uuid, name: &str) -> Result<Uuid, DatabaseError> {
         let user = user_id.to_string();
-        let device = Uuid::new_v4().to_string();
+        let candidate = Uuid::new_v4();
+        let device = candidate.to_string();
         let now = timestamp();
         let result = self.database.query(
             r#"INSERT INTO devices (id, "userId", name, "createdAt", "updatedAt") VALUES ($1, $2, $3, $4, $4)
                ON CONFLICT ("userId", name) DO UPDATE SET "updatedAt" = excluded."updatedAt" RETURNING id"#,
             &[Parameter::Text(&device), Parameter::Text(&user), Parameter::Text(name), Parameter::Text(&now)],
         ).await?;
-        identifier(result.rows.first().ok_or_else(decode_error)?, "id")
+        let id = identifier(result.rows.first().ok_or_else(decode_error)?, "id")?;
+        if id == candidate {
+            self.track_device_event(
+                None,
+                Event {
+                    name: "device.registered".to_owned(),
+                    user_id: Some(user),
+                    properties: Some(Map::from_iter([(
+                        "deviceId".to_owned(),
+                        Value::String(device),
+                    )])),
+                    ..Event::default()
+                },
+            );
+        }
+        Ok(id)
     }
 
     async fn update_last_seen(&self, device_id: Uuid) -> Result<(), DatabaseError> {

@@ -32,7 +32,7 @@ use molecule_api::{
     server::{self, Readiness},
     two_factor::TWO_FACTOR,
 };
-use molecule_api_auth::{Auth, AuthConfig, DEVICE, PasswordResetEmail, StartupError};
+use molecule_api_auth::{Auth, AuthConfig, PasswordResetEmail, StartupError};
 use molecule_api_email::Capture;
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
 use molecule_api_password_bcrypt::Bcrypt;
@@ -244,7 +244,7 @@ impl App {
                     .map_err(Error::Auth)?;
             auth.with_password_reset_email(delivery)
         };
-        self.bonds.get_or_bond(DEVICE, auth.device_service());
+        auth.bond_device_service(&self.bonds);
         Ok(auth)
     }
 

@@ -8865,6 +8865,11 @@
         "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
         "mode": "local-live",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "device_analytics_reports_lifecycle_without_forwarding_subscription_content",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
       }
     ],
     "implementation": [
