@@ -9462,6 +9462,12 @@
           "mode": "contract",
           "path": "go/bonds/projectarchive/duckdb/duckdb_test.go",
           "case": "TestDuckDBRejectsMissingOrUnattachedFiles"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/duckdb/duckdb_test.go",
+          "case": "TestDuckDBWalReplayLive",
+          "receipt": "go/evidence/local-live-duckdb-and-sqlite-1f78075fd4.json"
         }
       ],
       "implementation": [
@@ -9555,6 +9561,12 @@
           "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
           "case": "TestSQLitePortableSnapshotLive",
           "receipt": "go/evidence/local-live-database-snapshot-c56addb76f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+          "case": "TestSQLitePortableSnapshotLive",
+          "receipt": "go/evidence/local-live-duckdb-and-sqlite-1f78075fd4.json"
         }
       ],
       "implementation": [
