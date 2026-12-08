@@ -34,6 +34,7 @@ pub mod encryption;
 pub mod entitlements;
 pub mod equity_prices;
 pub mod error_tracking;
+pub mod esign;
 pub mod external_auth;
 pub mod feature_flags;
 pub mod flights;

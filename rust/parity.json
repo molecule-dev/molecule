@@ -4414,7 +4414,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "hellosign_sends_all_document_forms_and_reads_normalized_states",
+          "mode": "stub-server",
+          "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+        },
+        {
+          "case": "hellosign_checks_callback_signatures_and_authoritative_signer_identity",
+          "mode": "stub-server",
+          "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/esign.rs"
+      ]
     },
     "@molecule/api-esign-hellosign": {
       "group": "bonds",
@@ -4425,7 +4440,23 @@
         "@molecule/api-esign",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hellosign_sends_all_document_forms_and_reads_normalized_states",
+          "mode": "stub-server",
+          "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+        },
+        {
+          "case": "hellosign_checks_callback_signatures_and_authoritative_signer_identity",
+          "mode": "stub-server",
+          "path": "rust/crates/esign-hellosign/tests/hellosign_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/esign-hellosign/src/lib.rs",
+        "rust/crates/esign-hellosign/src/wire.rs"
+      ]
     },
     "@molecule/api-export-pptx": {
       "group": "utilities",
