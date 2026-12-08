@@ -1,21 +1,25 @@
 """Verify the egress relay wire contract with a local authenticated stub."""
 
+import asyncio
 import base64
 import json
 import secrets
+import shutil
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from threading import Thread
 from urllib.parse import urlsplit
 
 import pytest
 
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.relay_http import (
     RELAY_CREDENTIAL_ENV,
     RELAY_URL_ENV,
     RelayError,
     RelayHttp,
 )
-from molecule_api.http_client import HttpError
+from molecule_api.http_client import Http, HttpError
 
 
 @pytest.fixture
@@ -60,6 +64,14 @@ def relay():
                 }
             )
             match destination.path:
+                case "/query":
+                    self.respond(200, [("X-Relay-Status", "206")], json.dumps({
+                        "query": destination.query, "value": "fixture",
+                    }).encode())
+                case "/nonstandard":
+                    self.respond(200, [("X-Relay-Status", "299")], b'{"result":"nonstandard"}')
+                case "/nonjson":
+                    self.respond(200, [("X-Relay-Status", "200")], b'{"value":NaN}')
                 case "/start":
                     self.respond(
                         200,
@@ -187,3 +199,98 @@ async def test_relay_errors_remain_distinct_from_upstream_http_errors(
         await http.get("https://upstream.example.test/start", {"redirect": "manual"})
     with pytest.raises(RelayError, match="answered with a redirect"):
         await http.get("https://upstream.example.test/start", {"redirect": "error"})
+
+
+async def test_original_relay_and_native_transport_share_live_wire(relay):
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/http/relay/src/provider.ts"
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original TypeScript relay provider are required")
+    endpoint, credential, requests = relay
+    upstream = "https://upstream.example.test"
+    script = """
+      import {registerHooks} from 'node:module';
+      import {readFileSync} from 'node:fs';
+      registerHooks({resolve(name, context, next) {
+        return next(name.startsWith('./') && name.endsWith('.js') ? name.slice(0, -3) + '.ts' : name, context);
+      }});
+      const {createRelayClient} = await import(process.argv[1]);
+      const {endpoint, credential, upstream} = JSON.parse(readFileSync(0, 'utf8'));
+      const client = createRelayClient({relayUrl: endpoint, credential, maxRedirects: 1});
+      const results = [];
+      for (const [path, options] of [
+        ['/query', {method: 'GET', params: {search: 'café ?', limit: 2, nil: null}}],
+        ['/start', {method: 'POST', body: {note: 'synthetic'}, headers: {'X-Fixture': 'local'}}],
+        ['/preserve', {method: 'POST', body: new Uint8Array([1, 3, 5]), responseType: 'arraybuffer'}],
+        ['/nonstandard', {}], ['/nonjson', {}], ['/empty', {}],
+        ['/repeat', {}], ['/invalid', {}], ['/refused', {}], ['/unavailable', {}],
+      ]) {
+        try {
+          const result = await client.request(upstream + path, options);
+          results.push({status: result.status, statusText: result.statusText,
+            data: result.data instanceof ArrayBuffer ? [...new Uint8Array(result.data)] : result.data,
+            relayHeader: Object.hasOwn(result.headers, 'x-relay-status')});
+        } catch(error) {
+          results.push({kind: error.kind, status: error.status ?? null});
+        }
+      }
+      process.stdout.write(JSON.stringify(results));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, source.as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, env={},
+    )
+    private_input = json.dumps({"endpoint": endpoint, "credential": credential, "upstream": upstream}).encode()
+    output, _ = await asyncio.wait_for(child.communicate(private_input), 15)
+    assert child.returncode == 0
+    original_requests = requests.copy()
+    requests.clear()
+    native = RelayHttp(endpoint, credential, max_redirects=1)
+    results = []
+    for path, options in (
+        ("/query", {"method": "GET", "params": {"search": "café ?", "limit": 2, "nil": None}}),
+        ("/start", {"method": "POST", "body": {"note": "synthetic"}, "headers": {"X-Fixture": "local"}}),
+        ("/preserve", {"method": "POST", "body": bytes([1, 3, 5]), "responseType": "arraybuffer"}),
+        ("/nonstandard", {}), ("/nonjson", {}), ("/empty", {}),
+        ("/repeat", {}), ("/invalid", {}), ("/refused", {}), ("/unavailable", {}),
+    ):
+        try:
+            result = await native.request(upstream + path, options)
+        except RelayError as error:
+            assert credential not in str(error)
+            results.append({"kind": error.kind, "status": error.status})
+        else:
+            body = result["data"]
+            results.append({
+                "status": result["status"], "statusText": result["statusText"],
+                "data": list(body) if isinstance(body, bytes) else body,
+                "relayHeader": "x-relay-status" in result["headers"],
+            })
+    assert requests == original_requests
+    assert results == json.loads(output)
+
+
+async def test_relay_installation_validates_and_restores_app_http_client(relay, monkeypatch):
+    endpoint, credential, _requests = relay
+    app, independent = Http(BondRegistry()), Http(BondRegistry())
+    original = app.get_client()
+    monkeypatch.delenv(RELAY_URL_ENV, raising=False)
+    with pytest.raises(RelayError, match="No egress relay URL"):
+        RelayHttp().install(app.bonds)
+    assert app.get_client() is original and not app.has_client()
+    installed = RelayHttp(endpoint, credential)
+    undo = installed.install(app.bonds)
+    assert app.get_client() is installed and independent.get_client() is original
+    assert (await app.get("https://upstream.example.test/empty"))["status"] == 204
+    replacement = RelayHttp(endpoint, credential)
+    restore = replacement.install(app.bonds)
+    restore()
+    assert app.get_client() is installed
+    undo()
+    undo()
+    assert app.get_client() is original and not app.has_client()
+    changed = installed.install(app.bonds)
+    app.set_client(replacement)
+    changed()
+    assert app.get_client() is replacement

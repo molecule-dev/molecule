@@ -5,24 +5,37 @@ import json
 import os
 import re
 from collections.abc import Callable
+from http import HTTPStatus
 from typing import Literal
 from urllib.parse import parse_qsl
 
 import httpx
 
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.native_http import (
     _REDACTED,
     _SENSITIVE_HEADERS,
     FetchHttp,
+    _query_string,
     sanitize_request,
 )
-from molecule_api.http_client import HttpError, HttpRequest
+from molecule_api.config import parse_config_json
+from molecule_api.http_client import BOND_TYPE, HttpError, HttpRequest
+from molecule_api.security import web_utf8
 from molecule_api.secrets import SecretDefinition
 
 RELAY_URL_ENV = "MOLECULE_EGRESS_RELAY_URL"
 RELAY_CREDENTIAL_ENV = "MOLECULE_EGRESS_CREDENTIAL"
 _REDIRECTS = {301, 302, 303, 307, 308}
 _EMPTY = {204, 205, 304}
+_STATUS_PHRASES = {
+    status: HTTPStatus(status).phrase
+    for status in (
+        200, 201, 202, 204, 206, 301, 302, 303, 304, 307, 308, 400, 401, 402,
+        403, 404, 405, 409, 410, 413, 415, 422, 429, 500, 501, 502, 503, 504,
+    )
+}
+_STATUS_PHRASES.update({413: "Content Too Large", 422: "Unprocessable Content"})
 _BODY_HEADERS = {
     "content-type",
     "content-length",
@@ -64,7 +77,7 @@ def _origin(url: httpx.URL) -> tuple[str, str, int | None]:
 def _authorization(credential: str) -> str:
     value = re.sub(r"^Basic\s+", "", credential.strip(), flags=re.IGNORECASE)
     if ":" in value:
-        value = base64.b64encode(value.encode()).decode("ascii")
+        value = base64.b64encode(web_utf8(value)).decode("ascii")
     return f"Basic {value}"
 
 
@@ -139,6 +152,27 @@ class RelayHttp(FetchHttp):
         self._max_redirects = max_redirects
         self._bypass = bypass
 
+    def install(self, bonds: BondRegistry) -> Callable[[], None]:
+        """Install the relay in an app and restore its previous client on removal."""
+        self._config({"url": ""})
+        previous = bonds.get(BOND_TYPE)
+        bonds.bond(BOND_TYPE, self)
+        installed = True
+
+        def uninstall() -> None:
+            nonlocal installed
+            if not installed:
+                return
+            installed = False
+            if bonds.get(BOND_TYPE) is not self:
+                return
+            if previous is None:
+                bonds.unbond(BOND_TYPE)
+            else:
+                bonds.bond(BOND_TYPE, previous)
+
+        return uninstall
+
     def _config(self, request: HttpRequest) -> tuple[httpx.URL, str]:
         relay_url = (
             self._relay_url
@@ -152,12 +186,14 @@ class RelayHttp(FetchHttp):
         )
         if not relay_url:
             raise RelayError(
-                "config", f"Set {RELAY_URL_ENV} to configure the egress relay.", request
+                "config",
+                f"No egress relay URL is configured. Set {RELAY_URL_ENV} or pass relayUrl.",
+                request,
             )
         if not credential.strip():
             raise RelayError(
                 "config",
-                f"Set {RELAY_CREDENTIAL_ENV} to authenticate to the egress relay.",
+                f"No egress credential is configured. Set {RELAY_CREDENTIAL_ENV} or pass credential.",
                 request,
             )
         try:
@@ -172,6 +208,16 @@ class RelayHttp(FetchHttp):
             )
         return url, credential
 
+    def _url(self, request: HttpRequest) -> str:
+        params = {
+            name: "null" if value is None else value
+            for name, value in request.get("params", {}).items()
+        }
+        return self._append_query(
+            request.get("baseURL", "") + request["url"],
+            _query_string(params, form_encoded=True),
+        )
+
     def _payload(self, request: HttpRequest, headers: httpx.Headers) -> bytes | None:
         body = request.get("body")
         if body is None:
@@ -180,11 +226,11 @@ class RelayHttp(FetchHttp):
             return bytes(body)
         if isinstance(body, (str, dict, list, int, float, bool)):
             headers.setdefault("Content-Type", "application/json")
-            return (
-                body
-                if isinstance(body, str)
-                else json.dumps(body, separators=(",", ":"), ensure_ascii=False)
-            ).encode()
+            if isinstance(body, str):
+                return web_utf8(body)
+            return json.dumps(body, separators=(",", ":"), ensure_ascii=False).encode(
+                "utf-8", errors="backslashreplace"
+            )
         raise RelayError(
             "unsupported",
             "The egress relay requires a buffered request body.",
@@ -194,8 +240,9 @@ class RelayHttp(FetchHttp):
     def _data(self, response: httpx.Response, request: HttpRequest) -> object:
         if request.get("responseType", "json") == "json":
             try:
-                return response.json()
-            except ValueError:
+                text = response.content.decode("utf-8-sig", errors="replace")
+                return parse_config_json(text) if text else None
+            except (ValueError, RecursionError):
                 return None
         return super()._data(response, request)
 
@@ -275,7 +322,7 @@ class RelayHttp(FetchHttp):
             if response.status_code != 200:
                 raise RelayError(
                     "unavailable",
-                    f"The egress relay answered HTTP {response.status_code}.",
+                    f"The egress relay answered HTTP {response.status_code} without a relay error; it may be down or the URL may be wrong.",
                     request,
                     response.status_code,
                 )
@@ -293,11 +340,12 @@ class RelayHttp(FetchHttp):
                     if method == "HEAD" or status in _EMPTY
                     else response.content,
                     request=httpx.Request(method, destination),
+                    extensions={"reason_phrase": _STATUS_PHRASES.get(status, "").encode()},
                 )
             if mode == "error":
                 raise RelayError(
                     "redirect",
-                    f"The upstream answered with a redirect (HTTP {status}).",
+                    f'The server answered with a redirect (HTTP {status}) and redirect is set to "error".',
                     request,
                 )
             if followed == self._max_redirects:

@@ -2027,6 +2027,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-hosted-047ea1eb.json",
+        "case": "Checksum-verified hosted Chromium for the exact 85e207c5 runtime and 047ea1eb CLI with the real SQLite and PostgreSQL service matrix and six scaffold tests",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/cli-contracts-local-ba8bab87.json",
         "case": "Exact public 524-package catalog, standalone and full-stack generation, provider inject and swap, CLI check, and unchanged-client contracts with live local services",
         "mode": "client-e2e"
@@ -4404,12 +4409,12 @@
     ]
   },
   "@molecule/api-http-relay": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/relay_http.py"],
     "checks": [
       {
         "path": "python/tests/test_http_relay.py",
-        "case": "authenticated relay envelopes, binary payloads, redirect policy, cross-origin header stripping, refused requests, and upstream status handling",
+        "case": "Exact authenticated relay request envelopes and response metadata against the original TypeScript client on local HTTP, binary and empty bodies, redirect policies, refusal and protocol errors, and reversible app-scoped installation that preserves a replacement client",
         "mode": "stub-server"
       }
     ]
