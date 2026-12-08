@@ -23,8 +23,12 @@ from molecule_api.bonds.speech_pcm import (
     target_blocks,
     wav_to_target_pcm,
 )
+from molecule_api.js_values import js_number
 from molecule_api.secrets import SecretDefinition
 
+DEFAULT_AUDIO8_REALTIME_URL = "ws://127.0.0.1:18191/v1/realtime"
+DEFAULT_TARGET_DELAY_MS = 480
+DEFAULT_AUDIO8_MODEL = "audio8-asr-infinite"
 CONFUCIUS4_EOS = "YOUDAO_ONETIME_ASR_STREAM_EOS"
 _DEFAULT_FINAL_TIMEOUT_MS = 30_000
 
@@ -36,11 +40,34 @@ class SpeechSocketError(RuntimeError):
 
 
 class Audio8SpeechError(SpeechSocketError):
-    pass
+    def __init__(self, message: str, status: int = 0, code: str | None = None) -> None:
+        super().__init__(message, status)
+        self.code = code
 
 
 class Confucius4SpeechError(SpeechSocketError):
     pass
+
+
+def to_audio8_language(language: str | None, fallback: str = "en") -> str:
+    if not language:
+        return fallback
+    primary = language.lower().replace("_", "-").split("-", 1)[0]
+    if primary not in {"zh", "en"}:
+        raise ValueError("Audio8 supports Chinese (zh) and English (en) only")
+    return primary
+
+
+def assert_target_delay(delay_ms: float) -> int:
+    if (
+        type(delay_ms) not in (int, float)
+        or not 240 <= delay_ms <= 560
+        or not any(delay_ms % clock == 0 for clock in (80, 120, 160))
+    ):
+        raise ValueError(
+            "Audio8 delay must be 240–560 ms and a multiple of 80, 120, or 160"
+        )
+    return int(delay_ms)
 
 
 def _json_frame(frame: str | bytes) -> dict[str, Any] | None:
@@ -150,7 +177,7 @@ class Audio8Speech:
         *,
         realtime_url: str | None = None,
         target_delay_ms: int | None = None,
-        model: str = "audio8-asr-infinite",
+        model: str = DEFAULT_AUDIO8_MODEL,
         default_language: str = "en",
         chunk_ms: float = 100,
         final_timeout_ms: float = _DEFAULT_FINAL_TIMEOUT_MS,
@@ -162,25 +189,15 @@ class Audio8Speech:
         self._chunk_ms = chunk_ms
         self._final_timeout_ms = final_timeout_ms
 
-    def _resolve_language(self, language: str | None) -> str:
-        primary = (language or self._language).lower().replace("_", "-").split("-")[0]
-        if primary not in {"zh", "en"}:
-            raise ValueError("Audio8 supports Chinese (zh) and English (en) only")
-        return primary
-
     async def _frames(
         self, audio: AsyncIterable[bytes], params: TranscribeStreamParams
     ) -> AsyncGenerator[dict[str, Any]]:
-        language = self._resolve_language(params.get("language"))
-        delay = self._target_delay
+        language = to_audio8_language(params.get("language"), self._language)
+        delay: float | None = self._target_delay
         if delay is None:
-            delay = int(os.getenv("AUDIO8_TARGET_DELAY_MS") or "480")
-        if not 240 <= delay <= 560 or not any(
-            delay % clock == 0 for clock in (80, 120, 160)
-        ):
-            raise ValueError(
-                "Audio8 delay must be 240–560 ms and a multiple of 80, 120, or 160"
-            )
+            raw = os.getenv("AUDIO8_TARGET_DELAY_MS")
+            delay = js_number(raw) if raw else DEFAULT_TARGET_DELAY_MS
+        delay = assert_target_delay(delay)
         block_bytes = max(2, int(TARGET_SAMPLE_RATE * self._chunk_ms / 1000) * 2)
 
         async def outgoing() -> AsyncGenerator[str | bytes]:
@@ -205,9 +222,7 @@ class Audio8Speech:
             yield json.dumps({"type": "input_audio_buffer.commit", "final": True})
 
         url = (
-            self._url
-            or os.getenv("AUDIO8_REALTIME_URL")
-            or "ws://127.0.0.1:18191/v1/realtime"
+            self._url or os.getenv("AUDIO8_REALTIME_URL") or DEFAULT_AUDIO8_REALTIME_URL
         )
         async with aclosing(
             speech_socket_frames(
@@ -254,7 +269,7 @@ class Audio8Speech:
             yield {"type": "error", "message": str(error)}
 
     async def transcribe(self, params: TranscribeParams) -> TranscribeResult:
-        language = self._resolve_language(params.get("language"))
+        language = to_audio8_language(params.get("language"), self._language)
         stream: TranscribeStreamParams = {"language": language}
         if "model" in params:
             stream["model"] = params["model"]

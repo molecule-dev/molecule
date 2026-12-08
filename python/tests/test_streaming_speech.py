@@ -17,7 +17,6 @@ from struct import pack
 from uuid import UUID
 
 import pytest
-
 from molecule_api.bonds.nemo_speech import NemoSpeech, NemoSpeechError
 from molecule_api.bonds.speech_pcm import (
     decode_wav,
@@ -31,6 +30,8 @@ from molecule_api.bonds.streaming_speech import (
     Audio8Speech,
     Confucius4Speech,
     Confucius4SpeechError,
+    assert_target_delay,
+    to_audio8_language,
 )
 
 serve = pytest.importorskip("websockets.asyncio.server").serve
@@ -43,6 +44,50 @@ def _address(server, path="/speech"):
 async def _split(pcm):
     for begin in range(0, len(pcm), 1199):
         yield pcm[begin : begin + 1199]
+
+
+async def _original_socket_transcription(
+    service,
+    config,
+    chunk_options,
+    batch_options,
+    pcm,
+    run_original_provider,
+):
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixture:
+        return None
+    return await run_original_provider(
+        f"bonds/ai-speech/{service}",
+        """
+        const subject = provider.createProvider(data.config);
+        const pcm = Buffer.from(data.pcm, 'base64');
+        async function* chunks() {
+          for (let start = 0; start < pcm.length; start += 1199)
+            yield pcm.subarray(start, start + 1199);
+        }
+        const streamed = [];
+        for await (const event of subject.transcribeStream(chunks(), data.chunkOptions))
+          streamed.push(event);
+        const buffered = await subject.transcribe({
+          ...data.batchOptions, audio: Buffer.from(data.wav, 'base64'),
+        });
+        const settings = provider.toAudio8Language ? {
+          language: provider.toAudio8Language('EN-US', 'zh'),
+          defaultLanguage: provider.toAudio8Language('', 'zh'),
+          delay: provider.assertTargetDelay(480),
+        } : null;
+        process.stdout.write(JSON.stringify({streamed, buffered, settings}));
+        """,
+        {
+            "config": config,
+            "chunkOptions": chunk_options,
+            "batchOptions": batch_options,
+            "pcm": b64encode(pcm).decode(),
+            "wav": b64encode(encode_wav(pcm)).decode(),
+        },
+        fixtures=(fixture,),
+    )
 
 
 @pytest.mark.asyncio
@@ -102,7 +147,10 @@ console.log(JSON.stringify({blocks, wav: encode(wavToTargetPcm(Buffer.from(proce
 
 
 @pytest.mark.asyncio
-async def test_audio8_header_incremental_results_and_buffered_transcription():
+async def test_audio8_header_incremental_results_and_buffered_transcription(
+    run_original_provider,
+    monkeypatch,
+):
     pcm = pack("<h", 137) * 3500
     requests = []
 
@@ -131,16 +179,23 @@ async def test_audio8_header_incremental_results_and_buffered_transcription():
                 )
 
     async with serve(receive, "127.0.0.1", 0) as server:
-        provider = Audio8Speech(realtime_url=_address(server, "/v1/realtime"))
-        assert [
+        url = _address(server, "/v1/realtime")
+        monkeypatch.setenv("AUDIO8_TARGET_DELAY_MS", "480.0")
+        provider = Audio8Speech(realtime_url=url)
+        streamed = [
             event
             async for event in provider.transcribe_stream(
                 _split(pcm), {"language": "zh_CN"}
             )
-        ] == [{"type": "partial", "text": "com"}, {"type": "final", "text": "complete"}]
-        assert await provider.transcribe(
+        ]
+        assert streamed == [
+            {"type": "partial", "text": "com"},
+            {"type": "final", "text": "complete"},
+        ]
+        buffered = await provider.transcribe(
             {"audio": encode_wav(pcm), "language": "en-US", "model": "fixture"}
-        ) == {
+        )
+        assert buffered == {
             "language": "en",
             "text": "complete",
         }
@@ -150,6 +205,26 @@ async def test_audio8_header_incremental_results_and_buffered_transcription():
             await Audio8Speech(target_delay_ms=481).transcribe(
                 {"audio": encode_wav(pcm)}
             )
+        reference = await _original_socket_transcription(
+            "audio8",
+            {"realtimeUrl": url, "targetDelayMs": 480},
+            {"language": "zh_CN"},
+            {"language": "en-US", "model": "fixture"},
+            pcm,
+            run_original_provider,
+        )
+        if reference is not None:
+            assert reference == {
+                "streamed": streamed,
+                "buffered": buffered,
+                "settings": {
+                    "language": to_audio8_language("EN-US", "zh"),
+                    "defaultLanguage": to_audio8_language("", "zh"),
+                    "delay": assert_target_delay(480),
+                },
+            }
+            assert requests[:2] == requests[2:]
+            del requests[2:]
     assert [header for header, _ in requests] == [
         {
             "type": "session.update",
@@ -170,7 +245,9 @@ async def test_audio8_header_incremental_results_and_buffered_transcription():
 
 
 @pytest.mark.asyncio
-async def test_confucius4_binary_audio_reset_and_normal_close(monkeypatch):
+async def test_confucius4_binary_audio_reset_and_normal_close(
+    monkeypatch, run_original_provider
+):
     pcm = pack("<h", 103) * 3200
     requests = []
     monkeypatch.setenv("CONFUCIUS4_SECRET_KEY", "fixture-confucius-key")
@@ -191,8 +268,10 @@ async def test_confucius4_binary_audio_reset_and_normal_close(monkeypatch):
         await socket.close(1000)
 
     async with serve(recognize, "127.0.0.1", 0) as server:
-        provider = Confucius4Speech(ws_url=_address(server), smooth=True, use_vad=True)
-        assert [event async for event in provider.transcribe_stream(_split(pcm))] == [
+        url = _address(server)
+        provider = Confucius4Speech(ws_url=url, smooth=True, use_vad=True)
+        streamed = [event async for event in provider.transcribe_stream(_split(pcm))]
+        assert streamed == [
             {"type": "delta", "text": "a"},
             {"type": "delta", "text": "b"},
             {"type": "final", "text": "ab"},
@@ -201,11 +280,36 @@ async def test_confucius4_binary_audio_reset_and_normal_close(monkeypatch):
             {"type": "delta", "text": "c"},
             {"type": "final", "text": "c"},
         ]
-        assert await provider.transcribe(
+        buffered = await provider.transcribe(
             {"audio": encode_wav(pcm), "language": "en", "prompt": "Fixture"}
-        ) == {"text": "abc"}
+        )
+        assert buffered == {"text": "abc"}
         with pytest.raises(ValueError, match="UTF-16"):
             await provider.transcribe({"audio": encode_wav(pcm), "prompt": "🐱" * 2001})
+        reference = await _original_socket_transcription(
+            "confucius4",
+            {
+                "wsUrl": url,
+                "secretKey": "fixture-confucius-key",
+                "smooth": True,
+                "useVad": True,
+            },
+            {},
+            {"language": "en", "prompt": "Fixture"},
+            pcm,
+            run_original_provider,
+        )
+        if reference is not None:
+            assert reference == {
+                "streamed": streamed,
+                "buffered": buffered,
+                "settings": None,
+            }
+            if requests[:2] != requests[2:]:
+                raise AssertionError(
+                    "The original provider sent different fixture headers or PCM bytes"
+                )
+            del requests[2:]
     assert requests == [
         (
             {
@@ -404,7 +508,11 @@ def nemo_http_server():
 
 
 @pytest.mark.asyncio
-async def test_nemo_batch_transcription_and_diarization(nemo_http_server, monkeypatch):
+async def test_nemo_batch_transcription_and_diarization(
+    nemo_http_server,
+    monkeypatch,
+    run_original_provider,
+):
     url, requests = nemo_http_server
     monkeypatch.setenv("NEMO_SPEECH_URL", url + "/v1/")
     monkeypatch.setenv("NEMO_SPEECH_API_KEY", "fixture-nemo-key")
@@ -443,16 +551,16 @@ async def test_nemo_batch_transcription_and_diarization(nemo_http_server, monkey
             "diarization": "true",
         },
     )
-    assert await provider.diarize({"audio": wav}) == {
+    speakers = await provider.diarize({"audio": wav})
+    assert speakers == {
         "segments": [
             {"start": 0.0, "end": 1.0, "speaker": "speaker_0"},
             {"start": 1.2, "end": 1.4, "speaker": "speaker_unknown"},
         ]
     }
     assert requests[1][0] == "/v1/audio/diarizations"
-    assert (await provider.transcribe({"audio": wav, "responseFormat": "srt"}))[
-        "text"
-    ].startswith("1\n00:00")
+    subtitles = await provider.transcribe({"audio": wav, "responseFormat": "srt"})
+    assert subtitles["text"].startswith("1\n00:00")
     with pytest.raises(ValueError, match="verbose_json"):
         await provider.transcribe(
             {"audio": wav, "diarize": True, "responseFormat": "json"}
@@ -464,10 +572,40 @@ async def test_nemo_batch_transcription_and_diarization(nemo_http_server, monkey
     assert (
         response.value.status == 422 and response.value.code == "invalid_request_error"
     )
+    if fixture := os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"):
+        reference = await run_original_provider(
+            "bonds/ai-speech/nemo-speech",
+            """
+            const subject = provider.createProvider({
+              baseUrl: data.url, apiKey: 'fixture-nemo-key', defaultModel: 'fixture-model',
+            });
+            const audio = Buffer.from(data.wav, 'base64');
+            const result = {
+              transcript: await subject.transcribe({audio, diarize: true, language: 'en', maxSpeakers: 2}),
+              speakers: await subject.diarize({audio}),
+              subtitles: await subject.transcribe({audio, responseFormat: 'srt'}),
+            };
+            try { await subject.transcribe({audio, model: 'broken'}); }
+            catch (error) { result.failure = [error.status, error.code]; }
+            process.stdout.write(JSON.stringify(result));
+            """,
+            {"url": url + "/v1/", "wav": b64encode(wav).decode()},
+            fixtures=(fixture,),
+        )
+        assert reference == {
+            "transcript": transcript,
+            "speakers": speakers,
+            "subtitles": subtitles,
+            "failure": [response.value.status, response.value.code],
+        }
+        if requests[:4] != requests[4:]:
+            raise AssertionError(
+                "The original NeMo provider sent different fixture audio or fields"
+            )
 
 
 @pytest.mark.asyncio
-async def test_nemo_realtime_readiness_headers_and_final_words():
+async def test_nemo_realtime_readiness_headers_and_final_words(run_original_provider):
     block = pack("<h", 20) * 1500
     prefix = "conversation.item.input_audio_transcription"
 
@@ -500,6 +638,26 @@ async def test_nemo_realtime_readiness_headers_and_final_words():
             "fixture-nemo-key", base_url=url, session_update={"vad": False}
         )
         events = [event async for event in provider.transcribe_stream(_split(block))]
+        if fixture := os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"):
+            original = await run_original_provider(
+                "bonds/ai-speech/nemo-speech",
+                """
+                const subject = provider.createProvider({
+                  baseUrl: data.url, apiKey: 'fixture-nemo-key', sessionUpdate: {vad: false},
+                });
+                const block = Buffer.from(data.block, 'base64');
+                async function* chunks() {
+                  for (let start = 0; start < block.length; start += 1199)
+                    yield block.subarray(start, start + 1199);
+                }
+                const captured = [];
+                for await (const event of subject.transcribeStream(chunks())) captured.push(event);
+                process.stdout.write(JSON.stringify(captured));
+                """,
+                {"url": url, "block": b64encode(block).decode()},
+                fixtures=(fixture,),
+            )
+            assert original == events
     assert events[0] == {"type": "partial", "text": "hello"}
     assert (
         events[1]["text"] == "hello again bye"

@@ -2931,7 +2931,7 @@
     ]
   },
   "@molecule/api-ai-speech-audio8": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/speech_pcm.py",
       "python/src/molecule_api/bonds/streaming_speech.py"
@@ -2945,6 +2945,11 @@
       {
         "path": "python/tests/test_streaming_speech.py",
         "case": "realtime session header, commit sequence and audio blocks, incremental and complete text, final timeout, and abort against a WebSocket server",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_streaming_speech.py",
+        "case": "Original TypeScript comparison of language and clock helpers, exact realtime headers and PCM blocks, incremental and final events, and buffered WAV transcription at a live WebSocket fixture",
         "mode": "stub-server"
       }
     ]
@@ -2960,11 +2965,16 @@
         "path": "python/tests/test_streaming_speech.py",
         "case": "configured key and UUID header, speaker reset boundaries, binary WAV transmission and EOS, orderly close, and redacted 4401 authentication errors against a WebSocket server",
         "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_streaming_speech.py",
+        "case": "The original TypeScript and Python match the configured-key WebSocket protocol, reset events and buffered text. Python requires a deployment key when the original uses a bundled default.",
+        "mode": "stub-server"
       }
     ]
   },
   "@molecule/api-ai-speech-nemo-speech": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/nemo_speech.py",
       "python/src/molecule_api/bonds/speech_pcm.py",
@@ -2974,6 +2984,11 @@
       {
         "path": "python/tests/test_streaming_speech.py",
         "case": "authenticated multipart transcription and diarization, 16 kHz WAV conversion, subtitle output, normalized speaker spans, realtime session readiness and completed words against HTTP and WebSocket servers",
+        "mode": "stub-server"
+      },
+      {
+        "path": "python/tests/test_streaming_speech.py",
+        "case": "Original TypeScript comparison of authenticated multipart audio bytes and fields, diarization ordering, subtitle output, public 422 error code and exact realtime events at protocol fixtures",
         "mode": "stub-server"
       }
     ]
