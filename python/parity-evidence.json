@@ -2062,6 +2062,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-9f0e01c4.json",
+        "case": "Exact local Chromium on 9634104c and 9f0e01c4 across three live configurations, with nine browser and CLI checks and six scaffold Playwright cases",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-local-22dee6c8.json",
         "case": "Exact local Chromium on c1161753 and 22dee6c8 across the three live configurations, with six scaffold Playwright cases and the verified runtime pin before and after swap",
         "mode": "browser-e2e"
