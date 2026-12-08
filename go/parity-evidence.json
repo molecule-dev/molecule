@@ -10825,10 +10825,12 @@
     ]
   },
   "@molecule/api-resource-review": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/review/review.go",
-      "go/app/reviews.go"
+      "go/app/reviews.go",
+      "go/resources/review/validation.go",
+      "go/resources/review/browser_js.go"
     ],
     "checks": [
       {
@@ -10856,6 +10858,28 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-review"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/reviews_test.go",
+        "case": "TestPostgreSQLReviewsHTTP",
+        "receipt": "go/evidence/local-live-review-validation-b9c0b8dcfc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/reviews_test.go",
+        "case": "TestSQLiteReviewsHTTP",
+        "receipt": "go/evidence/local-live-review-validation-b9c0b8dcfc.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/review/validation_test.go",
+        "case": "TestReviewValidationMatchesTypeScript"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-review"
       }
     ]
   },
