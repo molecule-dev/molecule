@@ -7079,6 +7079,12 @@
         "case": "google_play_catalog_check_uses_one_scoped_read",
         "mode": "stub-server",
         "path": "rust/crates/payments-google/tests/google_play_contract.rs"
+      },
+      {
+        "case": "google_play_live_reads_the_configured_subscription_catalog",
+        "mode": "vendor-live",
+        "path": "rust/crates/payments-google/tests/google_play_contract.rs",
+        "receipt": "rust/evidence/google-play-subscription-catalog-live.json"
       }
     ],
     "implementation": [
