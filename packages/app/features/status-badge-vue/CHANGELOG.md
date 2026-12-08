@@ -1,5 +1,11 @@
 # @molecule/app-status-badge-vue
 
+## 1.1.3
+
+### Patch Changes
+
+- The class map gains `statusDotNeutral`, the fill of a neutral status dot, so the notification badge and the status badge take every colour they draw from the class map and render as before.
+
 ## 1.1.2
 
 ### Patch Changes

@@ -48,7 +48,7 @@
     "@molecule/app-client-search-minisearch": "1.0.4",
     "@molecule/app-client-search-react": "1.2.1",
     "@molecule/app-react": "5.0.3",
-    "@molecule/app-ui": "1.18.1",
+    "@molecule/app-ui": "1.19.0",
     "@molecule/app-ui-react": "4.15.4",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",

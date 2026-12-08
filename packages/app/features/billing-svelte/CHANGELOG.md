@@ -1,5 +1,11 @@
 # @molecule/app-billing-svelte
 
+## 1.1.3
+
+### Patch Changes
+
+- Handle non-array tier responses in `PricingPage` without throwing.
+
 ## 1.1.2
 
 ### Patch Changes

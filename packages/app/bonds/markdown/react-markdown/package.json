@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-markdown-react-markdown",
-  "version": "2.1.1",
+  "version": "2.1.2",
   "description": "Markdown provider for @molecule/app-markdown backed by react-markdown and remark-gfm",
   "homepage": "https://www.molecule.dev/packages/app-markdown-react-markdown",
   "type": "module",

@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-ui-nativewind",
-  "version": "1.7.0",
+  "version": "1.7.1",
   "description": "NativeWind UIClassMap bond for React Native",
   "homepage": "https://www.molecule.dev/packages/app-ui-nativewind",
   "type": "module",
@@ -44,9 +44,9 @@
     "directory": "packages/app/bonds/ui/nativewind"
   },
   "devDependencies": {
-    "@molecule/app-styling": "1.0.8",
-    "@molecule/app-ui": "1.18.1",
-    "@molecule/app-ui-tailwind": "1.6.0",
+    "@molecule/app-styling": "1.1.0",
+    "@molecule/app-ui": "1.19.0",
+    "@molecule/app-ui-tailwind": "1.7.0",
     "@types/node": "26.6.5",
     "@types/react": "19.3.0",
     "nativewind": "4.2.7",
