@@ -6143,13 +6143,23 @@
         "case": "response_helpers_match_the_documented_envelopes",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/validation_contract.rs"
+      },
+      {
+        "case": "query_coercion_and_field_issues_match_zod_public_schemas",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/validation_contract.rs"
+      },
+      {
+        "case": "combined_validation_checks_body_path_and_query_in_contract_order",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/validation_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/middleware/body.rs",
       "rust/crates/molecule-api/src/middleware/validation.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-mock-server": {
     "checks": [

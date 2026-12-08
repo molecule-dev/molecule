@@ -8302,7 +8302,7 @@
         "@molecule/api-i18n",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "parsing_preserves_json_bytes_cookies_and_response_shapes",
@@ -8321,6 +8321,16 @@
         },
         {
           "case": "response_helpers_match_the_documented_envelopes",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/validation_contract.rs"
+        },
+        {
+          "case": "query_coercion_and_field_issues_match_zod_public_schemas",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/validation_contract.rs"
+        },
+        {
+          "case": "combined_validation_checks_body_path_and_query_in_contract_order",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/validation_contract.rs"
         }

@@ -121,6 +121,40 @@ pub struct ValidatedBody<T: Schema>(pub T::Output);
 pub struct ValidatedParams<T: Schema>(pub T::Output);
 pub struct ValidatedQuery<T: Schema>(pub T::Output);
 
+/// Validate all request parts in Molecule's body, path, then query order.
+pub struct ValidatedRequest<B: Schema, P: Schema, Q: Schema> {
+    pub body: B::Output,
+    pub params: P::Output,
+    pub query: Q::Output,
+}
+
+impl<S, B, P, Q> FromRequest<S> for ValidatedRequest<B, P, Q>
+where
+    S: Send + Sync,
+    B: Schema,
+    B::Output: Send,
+    P: Schema,
+    P::Output: Send,
+    Q: Schema,
+{
+    type Rejection = Response;
+
+    async fn from_request(request: Request, state: &S) -> Result<Self, Self::Rejection> {
+        let (mut parts, body) = request.into_parts();
+        let request = Request::from_parts(parts.clone(), body);
+        let ValidatedBody(body) = ValidatedBody::<B>::from_request(request, state).await?;
+        let ValidatedParams(params) =
+            ValidatedParams::<P>::from_request_parts(&mut parts, state).await?;
+        let ValidatedQuery(query) =
+            ValidatedQuery::<Q>::from_request_parts(&mut parts, state).await?;
+        Ok(Self {
+            body,
+            params,
+            query,
+        })
+    }
+}
+
 impl<S: Send + Sync, T: Schema> FromRequest<S> for ValidatedBody<T> {
     type Rejection = Response;
 
@@ -219,8 +253,9 @@ impl Schema for PaginationSchema {
     type Output = PaginationQuery;
 
     fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
+        let input = expect_object(&input)?;
         let mut issues = Vec::new();
-        let pagination = parse_pagination(&input, &mut issues);
+        let pagination = parse_pagination(input, &mut issues);
         if issues.is_empty() {
             Ok(pagination)
         } else {
@@ -233,9 +268,10 @@ impl Schema for SearchSchema {
     type Output = SearchQuery;
 
     fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
+        let input = expect_object(&input)?;
         let mut issues = Vec::new();
-        let pagination = parse_pagination(&input, &mut issues);
-        let q = optional_text(&input, "q", &mut issues);
+        let pagination = parse_pagination(input, &mut issues);
+        let q = optional_text(input, "q", &mut issues);
         if issues.is_empty() {
             Ok(SearchQuery { pagination, q })
         } else {
@@ -248,13 +284,10 @@ impl Schema for IdParamSchema {
     type Output = Uuid;
 
     fn parse(input: Value) -> Result<Self::Output, Vec<ValidationIssue>> {
-        let id = input.get("id").and_then(Value::as_str).ok_or_else(|| {
-            vec![ValidationIssue::new(
-                "id",
-                "Expected a UUID string",
-                "invalid_type",
-            )]
-        })?;
+        let value = expect_object(&input)?.get("id");
+        let id = value
+            .and_then(Value::as_str)
+            .ok_or_else(|| vec![expected("id", "string", value)])?;
         if id.len() == 36 {
             if let Ok(uuid) = Uuid::parse_str(id) {
                 if uuid.is_nil()
@@ -274,9 +307,12 @@ impl Schema for IdParamSchema {
     }
 }
 
-fn parse_pagination(input: &Value, issues: &mut Vec<ValidationIssue>) -> PaginationQuery {
-    let page = positive_integer(input, "page", 1, 9_007_199_254_740_991, issues);
-    let per_page = positive_integer(input, "perPage", 20, 100, issues);
+fn parse_pagination(
+    input: &Map<String, Value>,
+    issues: &mut Vec<ValidationIssue>,
+) -> PaginationQuery {
+    let page = positive_integer(input, "page", 1, None, issues);
+    let per_page = positive_integer(input, "perPage", 20, Some(100), issues);
     let sort = optional_text(input, "sort", issues);
     let order = match input.get("order") {
         Some(value) if value == "asc" => Order::Asc,
@@ -299,57 +335,161 @@ fn parse_pagination(input: &Value, issues: &mut Vec<ValidationIssue>) -> Paginat
     }
 }
 
-fn optional_text(input: &Value, key: &str, issues: &mut Vec<ValidationIssue>) -> Option<String> {
+fn optional_text(
+    input: &Map<String, Value>,
+    key: &str,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<String> {
     match input.get(key) {
         Some(Value::String(value)) => Some(value.clone()),
         None => None,
-        Some(_) => {
-            issues.push(ValidationIssue::new(
-                key,
-                "Expected a string",
-                "invalid_type",
-            ));
+        Some(value) => {
+            issues.push(expected(key, "string", Some(value)));
             None
         }
     }
 }
 
 fn positive_integer(
-    input: &Value,
+    input: &Map<String, Value>,
     key: &str,
     default: u64,
-    max: u64,
+    max: Option<u64>,
     issues: &mut Vec<ValidationIssue>,
 ) -> u64 {
     let Some(value) = input.get(key) else {
         return default;
     };
-    let number = match value {
-        Value::Number(raw) => raw.as_f64(),
-        Value::String(raw) if raw.trim().is_empty() => Some(0.0),
-        Value::String(raw) => raw.trim().parse::<f64>().ok(),
+    let number = coerce_number(value);
+    let first_issue = issues.len();
+    let invalid = match number {
+        n if n.is_nan() => Some("Invalid input: expected number, received NaN"),
+        f64::INFINITY => Some("Invalid input: expected number, received Infinity"),
+        f64::NEG_INFINITY => Some("Invalid input: expected number, received -Infinity"),
+        n if n.fract() != 0.0 => Some("Invalid input: expected int, received number"),
         _ => None,
     };
-    let (message, code) = match number {
-        Some(number)
-            if number.is_finite()
-                && number.fract() == 0.0
-                && number > 0.0
-                && number <= max as f64 =>
-        {
-            return number as u64;
-        }
-        Some(number) if number.is_finite() && number.fract() == 0.0 && number <= 0.0 => (
-            "Too small: expected number to be >0".to_owned(),
+    if let Some(message) = invalid {
+        issues.push(ValidationIssue::new(key, message, "invalid_type"));
+        return default;
+    }
+    const MAX_SAFE: f64 = 9_007_199_254_740_991.0;
+    if number > MAX_SAFE {
+        issues.push(ValidationIssue::new(
+            key,
+            "Too big: expected int to be <=9007199254740991",
+            "too_big",
+        ));
+    } else if number < -MAX_SAFE {
+        issues.push(ValidationIssue::new(
+            key,
+            "Too small: expected int to be >=-9007199254740991",
             "too_small",
-        ),
-        Some(number) if number.is_finite() && number.fract() == 0.0 => {
-            (format!("Too big: expected number to be <={max}"), "too_big")
-        }
-        _ => ("Expected an integer".to_owned(), "invalid_type"),
+        ));
+    }
+    if number <= 0.0 {
+        issues.push(ValidationIssue::new(
+            key,
+            "Too small: expected number to be >0",
+            "too_small",
+        ));
+    }
+    if let Some(max) = max.filter(|max| number > *max as f64) {
+        issues.push(ValidationIssue::new(
+            key,
+            format!("Too big: expected number to be <={max}"),
+            "too_big",
+        ));
+    }
+    if issues.len() == first_issue {
+        number as u64
+    } else {
+        default
+    }
+}
+
+fn expect_object(input: &Value) -> Result<&Map<String, Value>, Vec<ValidationIssue>> {
+    input
+        .as_object()
+        .ok_or_else(|| vec![expected("", "object", Some(input))])
+}
+
+fn expected(field: &str, kind: &str, value: Option<&Value>) -> ValidationIssue {
+    let actual = match value {
+        None => "undefined",
+        Some(Value::Null) => "null",
+        Some(Value::Bool(_)) => "boolean",
+        Some(Value::Number(_)) => "number",
+        Some(Value::String(_)) => "string",
+        Some(Value::Array(_)) => "array",
+        Some(Value::Object(_)) => "object",
     };
-    issues.push(ValidationIssue::new(key, message, code));
-    default
+    ValidationIssue::new(
+        field,
+        format!("Invalid input: expected {kind}, received {actual}"),
+        "invalid_type",
+    )
+}
+
+fn coerce_number(mut value: &Value) -> f64 {
+    if let Value::Bool(value) = value {
+        return f64::from(u8::from(*value));
+    }
+    while let Value::Array(items) = value {
+        match items.as_slice() {
+            [] => return 0.0,
+            [first] => value = first,
+            _ => return f64::NAN,
+        }
+    }
+    match value {
+        Value::Null => 0.0,
+        Value::Number(raw) => raw.as_f64().unwrap_or(f64::NAN),
+        Value::String(raw) => number_from_string(raw),
+        _ => f64::NAN,
+    }
+}
+
+fn number_from_string(raw: &str) -> f64 {
+    let raw = raw.trim_matches(|ch| {
+        matches!(ch,
+            '\u{0009}'..='\u{000d}' | ' ' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
+            | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
+        )
+    });
+    let radix = match raw.as_bytes() {
+        [b'0', b'x' | b'X', ..] => Some(16),
+        [b'0', b'o' | b'O', ..] => Some(8),
+        [b'0', b'b' | b'B', ..] => Some(2),
+        _ => None,
+    };
+    if let Some(radix) = radix {
+        let digits = &raw[2..];
+        if digits.is_empty() {
+            return f64::NAN;
+        }
+        return digits
+            .chars()
+            .try_fold(0.0, |value, digit| {
+                digit
+                    .to_digit(radix)
+                    .map(|digit| value * f64::from(radix) + f64::from(digit))
+            })
+            .unwrap_or(f64::NAN);
+    }
+    match raw {
+        "" => 0.0,
+        "Infinity" | "+Infinity" => f64::INFINITY,
+        "-Infinity" => f64::NEG_INFINITY,
+        number
+            if number
+                .bytes()
+                .all(|byte| byte.is_ascii_digit() || b"eE+-.".contains(&byte)) =>
+        {
+            number.parse().unwrap_or(f64::NAN)
+        }
+        _ => f64::NAN,
+    }
 }
 
 #[derive(Debug, Serialize)]

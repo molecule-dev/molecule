@@ -8,7 +8,8 @@ use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
 use molecule_api::middleware::validation::{
     FieldError, IdParamSchema, PaginationSchema, Schema, SearchSchema, SerdeSchema, ValidatedBody,
-    ValidatedParams, ValidatedQuery, ValidationIssue, ValidationOptions, error, paginated, success,
+    ValidatedParams, ValidatedQuery, ValidatedRequest, ValidationIssue, ValidationOptions, error,
+    paginated, success,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -200,5 +201,113 @@ fn response_helpers_match_the_documented_envelopes() {
         ))
         .unwrap(),
         json!({"error":"bad","errors":[{"field":"name","message":"missing"}]})
+    );
+}
+
+#[test]
+fn query_coercion_and_field_issues_match_zod_public_schemas() {
+    let query = SearchSchema::parse(
+        json!({"page":"\u{feff}0x10", "perPage":["0b11"],"q":"rust test","other":3}),
+    )
+    .unwrap();
+    assert_eq!(
+        serde_json::to_value(query).unwrap(),
+        json!({"page":16,"perPage":3,"order":"desc","q":"rust test"})
+    );
+    let issues = PaginationSchema::parse(
+        json!({"page":"9007199254740992","perPage":"50000000000000000","sort":null}),
+    )
+    .unwrap_err();
+    assert_eq!(
+        serde_json::to_value(issues).unwrap(),
+        json!([
+            {"field":"page","message":"Too big: expected int to be <=9007199254740991","code":"too_big"},
+            {"field":"perPage","message":"Too big: expected int to be <=9007199254740991","code":"too_big"},
+            {"field":"perPage","message":"Too big: expected number to be <=100","code":"too_big"},
+            {"field":"sort","message":"Invalid input: expected string, received null","code":"invalid_type"},
+        ])
+    );
+    let issues =
+        PaginationSchema::parse(json!({"page":"bad","perPage":"1.25","order":false})).unwrap_err();
+    assert_eq!(
+        serde_json::to_value(issues).unwrap(),
+        json!([
+            {"field":"page","message":"Invalid input: expected number, received NaN","code":"invalid_type"},
+            {"field":"perPage","message":"Invalid input: expected int, received number","code":"invalid_type"},
+            {"field":"order","message":"Invalid option: expected one of \"asc\"|\"desc\"","code":"invalid_value"},
+        ])
+    );
+    let issues = PaginationSchema::parse(json!({"page":null,"perPage":false})).unwrap_err();
+    assert!(
+        issues.iter().all(|issue| issue.code == "too_small"
+            && issue.message == "Too small: expected number to be >0")
+    );
+    assert_eq!(
+        IdParamSchema::parse(json!({})).unwrap_err(),
+        [ValidationIssue::new(
+            "id",
+            "Invalid input: expected string, received undefined",
+            "invalid_type"
+        )]
+    );
+    assert_eq!(
+        SearchSchema::parse(json!([])).unwrap_err(),
+        [ValidationIssue::new(
+            "",
+            "Invalid input: expected object, received array",
+            "invalid_type"
+        )]
+    );
+}
+
+#[tokio::test]
+async fn combined_validation_checks_body_path_and_query_in_contract_order() {
+    let app = Router::new().route(
+        "/items/{id}",
+        post(
+            |request: ValidatedRequest<NonEmptyEdit, IdParamSchema, PaginationSchema>| async move {
+                Json(
+                    json!({"body": request.body, "params": request.params, "query": request.query}),
+                )
+            },
+        ),
+    );
+    let id = "3c7304d5-936e-4d87-8d85-a58fefead049";
+    for (path, body, field) in [
+        ("/items/broken?page=0".to_owned(), r#"{"name":""}"#, "name"),
+        (
+            "/items/broken?page=0".to_owned(),
+            r#"{"name":"rust-ok"}"#,
+            "id",
+        ),
+        (
+            format!("/items/{id}?page=0"),
+            r#"{"name":"rust-ok"}"#,
+            "page",
+        ),
+    ] {
+        let response = app
+            .clone()
+            .oneshot(
+                Request::post(path)
+                    .header(header::CONTENT_TYPE, "application/json")
+                    .body(Body::from(body))
+                    .unwrap(),
+            )
+            .await
+            .unwrap();
+        let (status, envelope) = decoded(response).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(envelope["errors"][0]["field"], field);
+    }
+    let request = Request::post(format!("/items/{id}?perPage=7"))
+        .header(header::CONTENT_TYPE, "application/json")
+        .body(Body::from(r#"{"name":"rust-ok","private":"discarded"}"#))
+        .unwrap();
+    let (status, envelope) = decoded(app.oneshot(request).await.unwrap()).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        envelope,
+        json!({"body":{"name":"rust-ok","active":false},"params":id,"query":{"page":1,"perPage":7,"order":"desc"}})
     );
 }
