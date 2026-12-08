@@ -2469,7 +2469,7 @@
     ]
   },
   "@molecule/api-link-preview": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/link_preview.py",
       "python/src/molecule_api/site_metadata.py",
@@ -2478,7 +2478,7 @@
     "checks": [
       {
         "path": "python/tests/test_site_metadata.py",
-        "case": "normalized Open Graph and Twitter metadata and discovery URL differential against the published package",
+        "case": "published TypeScript comparison for Open Graph, Twitter and oEmbed discovery, plus exact literal classification and fail-closed DNS outcomes for the exported address guards",
         "mode": "contract"
       },
       {
@@ -2494,7 +2494,7 @@
     ]
   },
   "@molecule/api-oembed": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/oembed.py",
       "python/src/molecule_api/site_metadata.py"
@@ -2502,7 +2502,7 @@
     "checks": [
       {
         "path": "python/tests/test_site_metadata.py",
-        "case": "published TypeScript URLSearchParams encoding and dimensions, sanitizer comparison, discovered relative URL, override priority, normalization, and strict rejection of invalid JSON numbers against a local receiver",
+        "case": "published TypeScript URL construction and sanitizer, normalized oEmbed discovery and responses, direct address-guard comparison, strict JSON and configurable raw text fetching on a local receiver",
         "mode": "stub-server"
       },
       {

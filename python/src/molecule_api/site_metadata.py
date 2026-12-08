@@ -2,11 +2,12 @@
 
 import asyncio
 import zlib
-from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from html.parser import HTMLParser
 from inspect import isawaitable
+from ipaddress import ip_address
 from typing import Protocol, TypedDict
 
 import httpcore
@@ -14,6 +15,7 @@ import httpx
 
 from molecule_api.bonds.public_network import PublicAddressError, PublicNetwork
 from molecule_api.public_ip import (
+    PublicAddress,
     is_public_ipv4,
     is_public_ipv6,
     resolve_public_addresses,
@@ -22,6 +24,7 @@ from molecule_api.public_ip import (
 HTML_ACCEPT = "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1"
 HTML_TYPES = ("text/html", "application/xhtml+xml")
 type Fetch = Callable[[str, dict[str, str]], Awaitable[httpx.Response]]
+type HostLookup = Callable[[str], Awaitable[Sequence[PublicAddress]]]
 
 
 class MetadataOptions(TypedDict, total=False):
@@ -67,6 +70,68 @@ class FetchedText(TypedDict):
     contentType: str
 
 
+def _hostname(value: str) -> str:
+    host = value.lower().rstrip(".")
+    return host[1:-1] if host.startswith("[") and host.endswith("]") else host
+
+
+def is_private_ipv4(address: str) -> bool:
+    return not is_public_ipv4(address)
+
+
+def is_private_ipv6(address: str) -> bool:
+    return not is_public_ipv6(address)
+
+
+def is_private_address(address: str) -> bool:
+    return is_private_ipv6(address) if ":" in address else is_private_ipv4(address)
+
+
+def is_ip_literal(hostname: str) -> bool:
+    try:
+        ip_address(_hostname(hostname))
+    except ValueError:
+        return False
+    return True
+
+
+def is_private_host(hostname: str) -> bool:
+    """Block local names and non-public address literals without DNS."""
+    host = _hostname(hostname)
+    if not host or host in {"localhost", "broadcasthost"}:
+        return True
+    if host.endswith((".localhost", ".local", ".internal", ".intranet")):
+        return True
+    return (
+        is_private_address(host)
+        if ":" in host or host.replace(".", "").isdigit()
+        else False
+    )
+
+
+async def host_resolves_to_private(
+    hostname: str, dns_lookup: HostLookup = resolve_public_addresses
+) -> bool:
+    """Refuse a hostname unless every resolved address is public."""
+    try:
+        records = await dns_lookup(hostname)
+        return not records or any(
+            is_private_address(record["address"]) for record in records
+        )
+    except Exception:  # noqa: BLE001 - custom resolvers can fail in any provider-specific way.
+        return True
+
+
+async def is_host_blocked(
+    hostname: str, dns_lookup: HostLookup = resolve_public_addresses
+) -> bool:
+    """Apply literal and DNS checks while avoiding DNS for public IP literals."""
+    return is_private_host(hostname) or (
+        not is_ip_literal(hostname)
+        and await host_resolves_to_private(hostname, dns_lookup)
+    )
+
+
 def validate_url(
     raw: str, allow_private: bool, error: type[MetadataError]
 ) -> httpx.URL:
@@ -80,13 +145,8 @@ def validate_url(
         raise error("unsupported-protocol", "URL must use HTTP or HTTPS", raw)
     if not url.host or url.userinfo:
         raise error("invalid-url", "URL must have a host and no user information", raw)
-    if not allow_private:
-        host = url.host.lower().rstrip(".")
-        local = host == "localhost" or host.endswith((".localhost", ".local"))
-        local_ipv6 = ":" in host and not is_public_ipv6(host)
-        local_ipv4 = host.replace(".", "").isdigit() and not is_public_ipv4(host)
-        if local or local_ipv6 or local_ipv4:
-            raise error("private-network-blocked", "The URL host is not public", raw)
+    if not allow_private and is_private_host(url.host):
+        raise error("private-network-blocked", "The URL host is not public", raw)
     return url.copy_with(raw_path=url.raw_path)
 
 
@@ -163,7 +223,7 @@ async def fetch_text(
     user_agent: str,
     maximum: int,
     accept: str,
-    accepted: tuple[str, ...],
+    accepted: tuple[str, ...] | None,
 ) -> FetchedText:
     allow_private = options.get("allowPrivateNetworks", False)
     current = validate_url(url, allow_private, error)
@@ -190,7 +250,7 @@ async def fetch_text(
                 if (
                     fetch is not None
                     and not allow_private
-                    and not await resolve_public_addresses(current.host)
+                    and await is_host_blocked(current.host)
                 ):
                     raise error(
                         "private-network-blocked",
@@ -230,7 +290,7 @@ async def fetch_text(
                         .strip()
                         .lower()
                     )
-                    if not content_type or not content_type.startswith(accepted):
+                    if accepted is not None and not content_type.startswith(accepted):
                         raise error(
                             "unsupported-content-type",
                             "The page returned an unsupported content type",

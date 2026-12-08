@@ -9,6 +9,7 @@ import shutil
 import subprocess
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 
 import httpx
@@ -17,6 +18,10 @@ from molecule_api.link_preview import (
     LinkPreviewError,
     fetch_html,
     get_link_preview,
+    host_resolves_to_private,
+    is_host_blocked,
+    is_ip_literal,
+    is_private_host,
     parse_html,
 )
 from molecule_api.oembed import (
@@ -24,6 +29,7 @@ from molecule_api.oembed import (
     OEmbedProvider,
     build_provider_endpoint,
     discover_oembed_url,
+    fetch_text,
     find_provider,
     oembed,
     sanitize_html,
@@ -145,6 +151,119 @@ async def test_link_preview_redirect_headers_cache_and_streamed_compression(
         origin + "/page", {"allowPrivateNetworks": True, "maxBodyBytes": 62}
     )
     assert response["body"] == _PAGE[:62]
+
+
+async def test_oembed_raw_fetch_allows_an_explicit_accept_and_optional_type_filter():
+    requests = []
+
+    async def fetch(url, headers):
+        requests.append((url, headers["accept"]))
+        return httpx.Response(200, content=b"fixture text")
+
+    url = "http://127.0.0.1/metadata"
+    options = {"allowPrivateNetworks": True, "fetch": fetch, "accept": "text/plain"}
+    response = await fetch_text(url, {**options, "maxBodyBytes": 8})
+    assert response == {"body": "fixture ", "finalUrl": url, "contentType": ""}
+    with pytest.raises(OEmbedError) as rejected:
+        await fetch_text(url, {**options, "acceptedContentTypes": ["text/plain"]})
+    assert rejected.value.code == "unsupported-content-type"
+    assert requests == [(url, "text/plain"), (url, "text/plain")]
+
+
+async def test_public_metadata_host_guards_match_original_typescript():
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/utilities"
+    preview_source = source / "link-preview/src/ssrf.ts"
+    oembed_source = source / "oembed/src/ssrf.ts"
+    if node is None or not preview_source.is_file() or not oembed_source.is_file():
+        pytest.skip("Node and the original public metadata address guards are required")
+
+    hosts = [
+        "",
+        "localhost",
+        "assets.local",
+        "preview.internal",
+        "preview.intranet",
+        "broadcasthost",
+        "preview.example.test",
+        "10.0.0.1",
+        "172.31.255.255",
+        "100.100.100.100",
+        "127.0.0.1",
+        "8.8.8.8",
+        "[::1]",
+        "[::ffff:7f00:1]",
+        "[fd00::1]",
+        "[2606:4700:4700::1111]",
+    ]
+    addresses = [
+        [],
+        [{"address": "8.8.8.8", "family": 4}],
+        [
+            {"address": "2606:4700:4700::1111", "family": 6},
+            {"address": "::1", "family": 6},
+        ],
+    ]
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        """
+        import { readFileSync } from 'node:fs';
+        const { hosts, addresses } = JSON.parse(readFileSync(0, 'utf8'));
+        const checks = await Promise.all(process.argv.slice(1).map(async source => {
+          const helpers = await import(source);
+          const verdicts = await Promise.all(addresses.map(records =>
+            helpers.hostResolvesToPrivate('preview.example.test', async () => records)));
+          const hostChecks = await Promise.all(hosts.map(host =>
+            helpers.isHostBlocked(host, async () => addresses[1])));
+          return {
+            literal: hosts.map(host => helpers.isIpLiteral(host)),
+            private: hosts.map(host => helpers.isPrivateHost(host)),
+            verdicts, hostChecks,
+          };
+        }));
+        console.log(JSON.stringify(checks));
+        """,
+        preview_source.as_uri(),
+        oembed_source.as_uri(),
+        env={},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    output, diagnostic = await asyncio.wait_for(
+        process.communicate(
+            json.dumps({"hosts": hosts, "addresses": addresses}).encode()
+        ),
+        10,
+    )
+    assert process.returncode == 0, diagnostic.decode()
+
+    async def public_records(_hostname):
+        return addresses[1]
+
+    verdicts = []
+    for records in addresses:
+
+        async def lookup(_hostname, result=records):
+            return result
+
+        verdicts.append(await host_resolves_to_private("preview.example.test", lookup))
+    outcome = {
+        "literal": [is_ip_literal(host) for host in hosts],
+        "private": [is_private_host(host) for host in hosts],
+        "verdicts": verdicts,
+        "hostChecks": [await is_host_blocked(host, public_records) for host in hosts],
+    }
+    assert [outcome, outcome] == json.loads(output)
+    assert is_private_host("api.internal.")
+    assert is_private_host("LOCALHOST.")
+    assert await is_host_blocked("preview.example.test", _failed_lookup)
+
+
+async def _failed_lookup(_hostname):
+    raise OSError("fixture DNS lookup failed")
 
 
 @pytest.mark.asyncio

@@ -15,9 +15,35 @@ from molecule_api.site_metadata import (
     cache_read,
     cache_write,
     fetch_text,
+    host_resolves_to_private,
+    is_host_blocked,
+    is_ip_literal,
+    is_private_address,
+    is_private_host,
+    is_private_ipv4,
+    is_private_ipv6,
     resolve_url,
 )
 from molecule_api.site_metadata import validate_url as _validate_url
+
+__all__ = [
+    "DEFAULT_USER_AGENT",
+    "GetLinkPreviewOptions",
+    "LinkPreview",
+    "LinkPreviewError",
+    "fetch_html",
+    "get_link_preview",
+    "host_resolves_to_private",
+    "is_host_blocked",
+    "is_ip_literal",
+    "is_private_address",
+    "is_private_host",
+    "is_private_ipv4",
+    "is_private_ipv6",
+    "parse_html",
+    "resolve_url",
+    "validate_url",
+]
 
 DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; LinkPreviewBot/1.0)"
 

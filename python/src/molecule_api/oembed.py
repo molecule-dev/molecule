@@ -14,16 +14,49 @@ from molecule_api.js_values import js_string
 from molecule_api.site_metadata import (
     HTML_ACCEPT,
     HTML_TYPES,
+    FetchedText,
     HtmlHead,
     MetadataCache,
     MetadataError,
     MetadataOptions,
     cache_read,
     cache_write,
-    fetch_text,
+    host_resolves_to_private,
+    is_host_blocked,
+    is_ip_literal,
+    is_private_address,
+    is_private_host,
+    is_private_ipv4,
+    is_private_ipv6,
     resolve_url,
 )
+from molecule_api.site_metadata import fetch_text as _fetch_text
 from molecule_api.site_metadata import validate_url as _validate_url
+
+__all__ = [
+    "DEFAULT_USER_AGENT",
+    "FetchTextOptions",
+    "FetchedText",
+    "OEmbedError",
+    "OEmbedOptions",
+    "OEmbedProvider",
+    "OEmbedResponse",
+    "build_provider_endpoint",
+    "builtin_providers",
+    "discover_oembed_url",
+    "fetch_text",
+    "find_provider",
+    "host_resolves_to_private",
+    "is_host_blocked",
+    "is_ip_literal",
+    "is_private_address",
+    "is_private_host",
+    "is_private_ipv4",
+    "is_private_ipv6",
+    "oembed",
+    "sanitize_html",
+    "validate_url",
+]
 
 DEFAULT_USER_AGENT = "Mozilla/5.0 (compatible; oEmbedBot/1.0)"
 _TYPES = {"photo", "video", "link", "rich"}
@@ -75,6 +108,28 @@ class OEmbedOptions(MetadataOptions, total=False):
     providers: Sequence[OEmbedProvider]
     maxWidth: int | float
     maxHeight: int | float
+
+
+class FetchTextOptions(MetadataOptions, total=False):
+    accept: str
+    acceptedContentTypes: Sequence[str]
+
+
+async def fetch_text(url: str, options: FetchTextOptions | None = None) -> FetchedText:
+    """Fetch bounded metadata text with guarded redirects and optional media filtering."""
+    options = options or {}
+    accepted = options.get("acceptedContentTypes")
+    return await _fetch_text(
+        url,
+        options,
+        error=OEmbedError,
+        user_agent=DEFAULT_USER_AGENT,
+        maximum=262_144,
+        accept=options.get("accept", "*/*"),
+        accepted=tuple(value.lower() for value in accepted)
+        if accepted is not None
+        else None,
+    )
 
 
 builtin_providers = tuple(
@@ -232,7 +287,7 @@ async def oembed(url: str, options: OEmbedOptions | None = None) -> OEmbedRespon
     if provider := find_provider(url, options.get("providers", ())):
         endpoint = build_provider_endpoint(provider, url, width, height)
     else:
-        page = await fetch_text(
+        page = await _fetch_text(
             url,
             options,
             error=OEmbedError,
@@ -247,7 +302,7 @@ async def oembed(url: str, options: OEmbedOptions | None = None) -> OEmbedRespon
                 "no-oembed-endpoint", "No oEmbed discovery link found on page", url
             )
         endpoint = _set_dimensions(discovered, _dimensions(width, height))
-    result = await fetch_text(
+    result = await _fetch_text(
         endpoint,
         options,
         error=OEmbedError,
