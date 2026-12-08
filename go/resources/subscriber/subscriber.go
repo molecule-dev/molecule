@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/core/uptime"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -21,6 +22,12 @@ import (
 )
 
 const table = "subscribers"
+
+const (
+	PermissionAction   = "manage"
+	PermissionResource = "subscriber"
+	AdminPermission    = PermissionResource + ":" + PermissionAction
+)
 
 type Channel string
 type Status string
@@ -107,10 +114,19 @@ func New(store database.TransactionalDataStore, access permissions.Provider, clo
 type Manager struct{ service *Service }
 
 func (s *Service) Manager(ctx context.Context, actor string) (*Manager, error) {
-	if !uuid.Valid(actor) || !permissions.UserAllowed(ctx, s.access, actor, "manage", "subscriber") {
+	return s.SessionManager(ctx, jwt.Claims{UserID: actor})
+}
+
+// SessionManager accepts an authenticated actor's verified session claims.
+func (s *Service) SessionManager(ctx context.Context, session jwt.Claims) (*Manager, error) {
+	if !uuid.Valid(session.UserID) {
 		return nil, ErrForbidden
 	}
-	return &Manager{service: s}, nil
+	if session.Authorization.AllowsAdministration(AdminPermission) ||
+		permissions.UserAllowed(ctx, s.access, session.UserID, PermissionAction, PermissionResource) {
+		return &Manager{service: s}, nil
+	}
+	return nil, ErrForbidden
 }
 
 func (m *Manager) Create(ctx context.Context, input Input) (Created, error) {
@@ -320,8 +336,8 @@ func ToPublicSubscriber(row database.Record) (Subscriber, error) {
 	if result.ID == "" || !IsChannel(result.Channel) || !IsStatus(result.Status) {
 		return Subscriber{}, errors.New("subscriber: malformed stored row")
 	}
-	if raw := resourcewire.OptionalString(row["metadata"]); raw != nil {
-		result.Metadata = ParseMetadata(json.RawMessage(*raw))
+	if raw, err := resourcewire.DecodeJSON[json.RawMessage](row["metadata"]); err == nil {
+		result.Metadata = ParseMetadata(raw)
 	}
 	return result, nil
 }

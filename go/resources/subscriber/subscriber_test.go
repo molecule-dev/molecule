@@ -47,4 +47,9 @@ func TestSubscriberUtilityContract(t *testing.T) {
 	if err != nil || marshalErr != nil || strings.Contains(string(encoded), credential) || string(view.Metadata) != `{"source":"go-existing"}` {
 		t.Fatal("public subscriber projection lost metadata or exposed a capability")
 	}
+	structured, err := ToPublicSubscriber(database.Record{"id": view.ID, "channel": "email", "status": "pending",
+		"address": "go-fixture@example.com", "metadata": map[string]any{"source": []string{"go-jsonb"}}})
+	if err != nil || string(structured.Metadata) != `{"source":["go-jsonb"]}` {
+		t.Fatal("public subscriber projection lost native structured metadata")
+	}
 }

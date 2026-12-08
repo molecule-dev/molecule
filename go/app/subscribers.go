@@ -30,7 +30,7 @@ type subscriberAdminHandler func(http.ResponseWriter, *http.Request, identity, *
 
 func (h handlers) subscriberAdmin(next subscriberAdminHandler) http.HandlerFunc {
 	return h.auth.require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-		manager, err := h.subscribers.Manager(r.Context(), viewer.UserID)
+		manager, err := h.subscribers.SessionManager(r.Context(), viewer.Claims)
 		if err != nil {
 			subscriberResponse(w, 403, nil, err, "", "")
 			return
@@ -74,9 +74,20 @@ func (h handlers) createSubscriber(w http.ResponseWriter, r *http.Request, viewe
 
 func (h handlers) listSubscribers(w http.ResponseWriter, r *http.Request, _ identity, manager *subscriber.Manager) {
 	params := r.URL.Query()
-	page, _ := queryNumber(params.Get("page"))
-	limit, _ := queryNumber(params.Get("limit"))
-	if limit == 0 {
+	if values, exists := params["channel"]; exists && (len(values) != 1 || !subscriber.IsChannel(subscriber.Channel(values[0]))) {
+		subscriberResponse(w, 400, nil, subscriber.ErrInvalidChannel, "", "")
+		return
+	}
+	if values, exists := params["status"]; exists && (len(values) != 1 || !subscriber.IsStatus(subscriber.Status(values[0]))) {
+		subscriberResponse(w, 400, nil, subscriber.ErrInvalidStatus, "", "")
+		return
+	}
+	page, validPage := queryNumber(params.Get("page"))
+	if !validPage {
+		page = 1
+	}
+	limit, validLimit := queryNumber(params.Get("limit"))
+	if !validLimit || limit == 0 {
 		limit = 20
 	}
 	query := subscriber.Query{Channel: subscriber.Channel(params.Get("channel")), Status: subscriber.Status(params.Get("status")),

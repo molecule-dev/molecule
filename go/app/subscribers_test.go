@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -57,15 +58,50 @@ func subscribersHTTP(t *testing.T, pool database.Pool) {
 	if allowed, err := access.Can(t.Context(), "user:"+foreignID, "manage", "subscriber", permissions.Evaluation{}); err != nil || allowed {
 		t.Fatal("unprivileged fixture unexpectedly held the policy")
 	}
+	tokens, err := jwt.GetProvider(f.runtime.Registry())
+	if err != nil {
+		t.Fatal("subscriber fixture has no session signer")
+	}
+	session, err := tokens.Verify(outsider, time.Now())
+	if err != nil {
+		t.Fatal("subscriber fixture session could not be verified")
+	}
+	for _, fixture := range []struct {
+		claims *jwt.AuthorizationClaims
+		status int
+	}{
+		{&jwt.AuthorizationClaims{IsAdmin: true}, 200},
+		{&jwt.AuthorizationClaims{Role: "admin"}, 200},
+		{&jwt.AuthorizationClaims{Roles: []string{"support", "admin"}}, 200},
+		{&jwt.AuthorizationClaims{Permissions: []string{"admin"}}, 200},
+		{&jwt.AuthorizationClaims{Permissions: []string{subscriber.AdminPermission}}, 200},
+		{&jwt.AuthorizationClaims{Permissions: []string{"status:manage"}}, 403},
+	} {
+		session.Authorization = fixture.claims
+		token, err := tokens.Sign(session)
+		if err != nil {
+			t.Fatal("could not sign subscriber fixture authorization")
+		}
+		f.call(fixture.status, "GET", entries, token, "")
+	}
 	request := `{"channel":"email","address":"go-recipient@example.com","topic":"go-incidents","metadata":{"origin":"go-test"}}`
 	f.call(401, "GET", entries, "", "")
 	f.call(401, "POST", entries, "", request)
 	f.call(403, "POST", entries, outsider, request)
+	f.call(403, "POST", entries, outsider, `{"channel":"email","address":"go-recipient@example.com","isAdmin":true,"roles":["admin"]}`)
 	f.call(403, "GET", entries, outsider, "")
 	f.call(400, "POST", entries, admin, `{"channel":"invalid","address":"go-invalid"}`)
 	f.call(400, "POST", entries, admin, `{"channel":"webhook","address":"file:///tmp/go-invalid"}`)
 	f.call(400, "POST", entries, admin, `{"channel":"email","address":"go-recipient\u00a0@example.com"}`)
 	f.call(400, "GET", entries+"?status=invalid", admin, "")
+	f.call(400, "GET", entries+"?status=", admin, "")
+	f.call(400, "GET", entries+"?channel=email&channel=sms", admin, "")
+	f.call(400, "GET", entries+"?channel=", admin, "")
+	var defaults subscriber.Page
+	if err := json.Unmarshal(f.call(200, "GET", entries+"?page=NaN&limit=unknown", admin, "").Body.Bytes(), &defaults); err != nil ||
+		defaults.Page != 1 || defaults.Limit != 20 {
+		t.Fatal("invalid pagination did not use the public defaults")
+	}
 	var created subscriber.Created
 	response := f.call(201, "POST", entries, admin, request)
 	if err := json.Unmarshal(response.Body.Bytes(), &created); err != nil || created.Subscriber.Status != subscriber.Pending ||
