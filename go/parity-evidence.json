@@ -3697,11 +3697,17 @@
         "path": "go/bonds/encryption/webcrypto/webcrypto_test.go",
         "case": "TestWebCryptoAESNodeInterop",
         "receipt": "go/evidence/local-live-core-encryption-e55398ca9d.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/encryption/aes/provider_test.go",
+        "case": "TestAESGoStreamOpensInNode",
+        "receipt": "go/evidence/local-live-aes-node-4181097364.json"
       }
     ]
   },
   "@molecule/api-encryption-aes": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/encryption/aes/provider.go",
       "go/bonds/encryption/aes/stream.go"
@@ -3726,6 +3732,17 @@
         "mode": "contract",
         "path": "go/bonds/encryption/aes/provider_test.go",
         "case": "TestMissingKeyFailsClosed"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/encryption/aes/provider_test.go",
+        "case": "TestAESEnvironmentConfiguration"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/encryption/aes/provider_test.go",
+        "case": "TestAESGoStreamOpensInNode",
+        "receipt": "go/evidence/local-live-aes-node-4181097364.json"
       }
     ]
   },
