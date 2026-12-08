@@ -177,6 +177,7 @@ class Analytics:
         operation: str,
         error: BaseException | None = None,
         *,
+        error_name: str | None = None,
         detail: str = "",
         public_message: str = "",
     ) -> None:
@@ -192,7 +193,8 @@ class Analytics:
             properties = {
                 "bond": bond,
                 "operation": operation,
-                "errorName": type(error).__name__ if error is not None else "unknown",
+                "errorName": error_name
+                or (type(error).__name__ if error is not None else "unknown"),
             }
             if detail:
                 properties["detail"] = detail[:500]

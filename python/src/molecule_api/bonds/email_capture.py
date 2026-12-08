@@ -6,6 +6,7 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from molecule_api.activity import Activity, ActivityEvent, ActivityStatus
+from molecule_api.analytics import Analytics
 from molecule_api.emails import (
     Address,
     EmailMessage,
@@ -24,10 +25,16 @@ class EmailCapture:
         *,
         capacity: int = 100,
         activity: Activity | None = None,
+        analytics: Analytics | None = None,
     ) -> None:
         self._messages: deque[EmailMessage] = deque(maxlen=capacity)
         self._forward = forward
         self._activity = activity
+        self._analytics = analytics
+
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        if self._analytics is None:
+            self._analytics = analytics
 
     def set_default_activity(self, activity: Activity) -> None:
         if self._activity is None:
@@ -57,6 +64,10 @@ class EmailCapture:
                 result = await self._forward.send_mail(message)
                 status = "sent"
             except Exception:
+                if self._analytics is not None:
+                    self._analytics.track_bond_failure(
+                        "emails-capture", "send", error_name="EmailDeliveryError"
+                    )
                 await self._record(
                     event_id,
                     "failed",
@@ -114,4 +125,7 @@ class EmailCapture:
         }
         if accepted:
             event["recipient"] = accepted[0]
-        await self._activity.record(event)
+        if not await self._activity.try_record(event) and self._analytics is not None:
+            self._analytics.track_bond_failure(
+                "emails-capture", "record", error_name="ActivitySinkError"
+            )

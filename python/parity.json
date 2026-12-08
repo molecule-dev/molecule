@@ -3888,7 +3888,7 @@
         "@molecule/api-analytics",
         "@molecule/api-emails"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_password_reset.py",
@@ -3897,12 +3897,15 @@
         },
         {
           "path": "python/tests/test_activity.py",
-          "case": "synthetic receipt and best-effort capture of successful or failed forwarding in generated application wiring",
+          "case": "original TypeScript intercept and forwarding receipts and event payloads, recipient normalization, attachments, preserved delivery errors, and credential-free activity and analytics failure events in generated application wiring",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/email_capture.py"
+        "python/src/molecule_api/bonds/email_capture.py",
+        "python/src/molecule_api/activity.py",
+        "python/src/molecule_api/analytics.py",
+        "python/src/molecule_api/server.py"
       ]
     },
     "@molecule/api-emails-inbound": {

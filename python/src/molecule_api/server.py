@@ -11,6 +11,7 @@ from inspect import isawaitable
 from fastapi import FastAPI, Request, Response
 from fastapi.exceptions import RequestValidationError
 
+from molecule_api.activity import Activity, ActivityAware
 from molecule_api.ai import AI
 from molecule_api.ai_rag import RagBondsAware
 from molecule_api.ai_text_tasks import TextTaskBondsAware
@@ -257,10 +258,13 @@ def create_app(
     database = databases.get_pool()
     app_logs = Logs(bonds)
     app_errors = ErrorTracking(bonds)
-    for role in ("password", "rate-limit"):
+    for role in ("password", "rate-limit", "email"):
         provider = bonds.get(role)
         if isinstance(provider, AnalyticsAware):
             provider.set_default_analytics(Analytics(bonds))
+    email_transport = bonds.get("email")
+    if isinstance(email_transport, ActivityAware):
+        email_transport.set_default_activity(Activity(bonds))
     process = ProcessLifecycle(bonds)
     lifecycle = process.get_provider() if process.has_provider() else None
     if not databases.has_store():

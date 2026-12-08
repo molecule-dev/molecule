@@ -51,9 +51,15 @@ class Activity:
 
     async def record(self, event: ActivityEvent) -> None:
         """Treat sink failures as best-effort and keep event contents private in logs."""
+        await self.try_record(event)
+
+    async def try_record(self, event: ActivityEvent) -> bool:
+        """Report a sink failure without exposing its event or diagnostics."""
         try:
             sink = self.get_sink()
             if sink is not None:
                 await sink.record(event)
+            return True
         except Exception as error:  # noqa: BLE001 - optional activity sinks are best-effort
             logger.warning("Activity sink failed (%s).", type(error).__name__)
+            return False

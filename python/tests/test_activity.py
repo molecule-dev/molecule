@@ -1,9 +1,13 @@
 """Verify activity capture, sanitized logging, and authenticated HTTP delivery."""
 
+import asyncio
 import json
 import logging
+import shutil
+import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import StringIO
+from pathlib import Path
 from threading import Thread
 from uuid import uuid4
 
@@ -15,7 +19,7 @@ from molecule_api.bonds.console_logger import ConsoleLogger
 from molecule_api.bonds.email_capture import EmailCapture
 from molecule_api.bonds.http_activity import HttpActivity
 from molecule_api.bonds.sqlite import SQLitePool
-from molecule_api.default_bonds import DefaultBonds
+from molecule_api.default_bonds import DefaultBonds, NoopAnalytics
 from molecule_api.emails import Address, Attachment, EmailMessage, EmailSendResult
 from molecule_api.logger import Logs
 from molecule_api.project import from_environment
@@ -192,3 +196,144 @@ async def test_email_capture_tees_at_the_project_bond_boundary(caplog):
     assert observed[-1]["result"] == {"error": "Email delivery failed"}
     if str(transport_failure) in caplog.text:
         pytest.fail("A failed delivery exposed its error contents")
+
+
+async def test_email_capture_tracks_only_safe_delivery_and_sink_failures(caplog):
+    capture_error = RuntimeError(uuid4().hex)
+    original_error = ValueError(uuid4().hex)
+    calls = []
+    observed = []
+    received = asyncio.Event()
+
+    class BrokenSink:
+        async def record(self, event):
+            calls.append(event["status"])
+            raise capture_error
+
+    class FixedTransport:
+        async def send_mail(self, message):
+            if message.subject == "reject":
+                raise original_error
+            return EmailSendResult(("reader@example.test",), message_id="delivered")
+
+    class TestAnalytics(NoopAnalytics):
+        async def track(self, event):
+            observed.append(event)
+            if len(observed) >= 2:
+                received.set()
+
+    capture = EmailCapture(FixedTransport())
+    app = from_environment(
+        SQLitePool(":memory:"),
+        [],
+        providers={
+            "activity-sink": BrokenSink(),
+            "email": capture,
+            "analytics": TestAnalytics(),
+        },
+    )
+    assert app.state.bonds.require("email") is capture
+    delivered = await capture.send_mail(
+        EmailMessage("sender@example.test", "reader@example.test", "delivered")
+    )
+    assert delivered.message_id == "delivered"
+    with pytest.raises(ValueError) as failed:
+        await capture.send_mail(
+            EmailMessage("sender@example.test", "reader@example.test", "reject")
+        )
+    assert failed.value is original_error
+    await asyncio.wait_for(received.wait(), 2)
+    assert calls == ["sent", "failed"]
+    assert {event["properties"]["operation"]: event for event in observed} == {
+        operation: {
+            "name": "bond.failure",
+            "properties": {
+                "bond": "emails-capture",
+                "operation": operation,
+                "errorName": error_name,
+            },
+        }
+        for operation, error_name in (
+            ("record", "ActivitySinkError"),
+            ("send", "EmailDeliveryError"),
+        )
+    }
+    assert str(capture_error) not in caplog.text
+    assert str(original_error) not in caplog.text
+
+
+async def test_email_capture_intercept_and_tee_match_typescript_contract():
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/emails/capture/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the TypeScript email capture provider are required")
+    reference = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { registerHooks } from 'node:module';
+        globalThis.captured = [];
+        const mocks = new Map([
+          ['@molecule/api-activity', 'export const getSink = () => ({ record: async event => globalThis.captured.push(event) })'],
+          ['@molecule/api-analytics', 'export const trackBondFailure = () => {}'],
+        ]);
+        registerHooks({ resolve(specifier, context, next) {
+          return mocks.has(specifier)
+            ? next('data:text/javascript,' + encodeURIComponent(mocks.get(specifier)), context)
+            : next(specifier, context);
+        }});
+        const { createEmailCaptureProvider } = await import(process.argv[1]);
+        const message = { from: 'sender@example.test', to: [{ address: 'reader@example.test', name: 'Reader' }, 'other@example.test'],
+          subject: 'Fixture', text: 'Preview', cc: [], bcc: [], attachments: [], headers: {} };
+        const intercepted = await createEmailCaptureProvider().sendMail(message);
+        const tee = createEmailCaptureProvider({ sendMail: async () => ({
+          accepted: ['reader@example.test'], rejected: ['other@example.test'], messageId: 'delivery',
+        }) });
+        await tee.sendMail(message);
+        const redactIdentifiers = ({ id, timestamp, result, ...event }) => ({ ...event,
+          result: { ...result, messageId: result.messageId === `captured-${id}` ? 'synthetic' : result.messageId } });
+        console.log(JSON.stringify({ accepted: intercepted.accepted, events: globalThis.captured.map(redactIdentifiers) }));
+        """,
+            source.as_uri(),
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    events = []
+
+    class Sink:
+        async def record(self, event):
+            events.append(event)
+
+    class Forwarder:
+        async def send_mail(self, _message):
+            return EmailSendResult(
+                ("reader@example.test",), ("other@example.test",), "delivery"
+            )
+
+    activity = Activity(BondRegistry())
+    activity.set_sink(Sink())
+    message = EmailMessage(
+        "sender@example.test",
+        [Address("reader@example.test", "Reader"), "other@example.test"],
+        "Fixture",
+        text="Preview",
+    )
+    receipt = await EmailCapture(activity=activity).send_mail(message)
+    await EmailCapture(Forwarder(), activity=activity).send_mail(message)
+    for event in events:
+        event.pop("timestamp")
+        identifier = event.pop("id")
+        if event["result"]["messageId"] == f"captured-{identifier}":
+            event["result"]["messageId"] = "synthetic"
+    assert json.loads(
+        json.dumps({"accepted": receipt.accepted, "events": events})
+    ) == json.loads(reference.stdout)
