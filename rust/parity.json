@@ -10747,10 +10747,15 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "axum_throttle_headers_and_refunds_follow_response_completion",
+          "mode": "contract",
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+        },
+        {
+          "case": "core_rate_limiter_dispatches_through_the_current_bond_and_scopes_route_limits",
           "mode": "contract",
           "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
         }

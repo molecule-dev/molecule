@@ -8,8 +8,10 @@ use axum::http::{Request, StatusCode};
 use axum::middleware::from_fn_with_state;
 use axum::routing::get;
 use molecule_api::bond::Registry;
+use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::rate_limit::{
-    Limit, Limiter, Options, Override, RATE_LIMIT, RateLimitError, Throttle, throttle,
+    BondedRateLimiter, Limit, Limiter, Options, Override, RATE_LIMIT, RateLimitAccessError,
+    RateLimitError, Throttle, throttle,
 };
 use molecule_api_rate_limit::{FailMode, Memory, Redis};
 use redis::AsyncCommands;
@@ -36,6 +38,77 @@ async fn consume(
         .consume(key, NonZeroU32::new(cost).unwrap(), Override::default())
         .await
         .unwrap()
+}
+
+struct LimiterTranslator;
+
+impl Translator for LimiterTranslator {
+    fn translate(&self, key: &str, _: Option<&Values>, options: TranslateOptions<'_>) -> String {
+        match key {
+            "rateLimit.error.noProvider" => "Fournisseur de limite absent".into(),
+            "rateLimit.error.tooManyRequests" => "Réessayez dans un instant".into(),
+            _ => options.default_value.unwrap_or(key).into(),
+        }
+    }
+}
+
+#[tokio::test]
+async fn core_rate_limiter_dispatches_through_the_current_bond_and_scopes_route_limits() {
+    let registry = Arc::new(Registry::default());
+    registry.bond(I18N, Arc::new(LimiterTranslator));
+    let access = BondedRateLimiter::new(&registry);
+    let bucket = "rust-access";
+    assert!(!access.has_provider());
+    let missing = access.check(bucket).await.unwrap_err();
+    assert!(matches!(
+        &missing,
+        RateLimitAccessError::MissingProvider { .. }
+    ));
+    assert_eq!(missing.to_string(), "Fournisseur de limite absent");
+    registry.bond(RATE_LIMIT, Arc::new(Memory::new(limits(60_000, 5))));
+    assert!(access.has_provider());
+    let override_limit = Override {
+        max: Some(2),
+        ..Override::default()
+    };
+    let used = access.consume(bucket, None, override_limit).await.unwrap();
+    assert_eq!(used.remaining, 1);
+    assert_eq!(access.remaining(bucket).await.unwrap(), 4);
+    access.refund(bucket, None).await.unwrap();
+    assert_eq!(access.remaining(bucket).await.unwrap(), 5);
+    access
+        .consume(bucket, NonZeroU32::new(3), Override::default())
+        .await
+        .unwrap();
+    access.reset(bucket).await.unwrap();
+    assert_eq!(access.check(bucket).await.unwrap().remaining, 5);
+    access.configure(limits(60_000, 1)).unwrap();
+
+    let app = Router::new()
+        .route("/first", get(|| async { "first" }))
+        .layer(from_fn_with_state(
+            Throttle::by_client_ip(registry.clone()).with_prefix("rust-first"),
+            throttle,
+        ))
+        .merge(
+            Router::new()
+                .route("/second", get(|| async { "second" }))
+                .layer(from_fn_with_state(
+                    Throttle::by_client_ip(registry.clone()).with_prefix("rust-second"),
+                    throttle,
+                )),
+        );
+    assert_eq!(request(&app, "/first").await.status(), StatusCode::OK);
+    let denied = request(&app, "/first").await;
+    assert_eq!(denied.status(), StatusCode::TOO_MANY_REQUESTS);
+    let body = to_bytes(denied.into_body(), 1024).await.unwrap();
+    assert_eq!(
+        serde_json::from_slice::<Value>(&body).unwrap(),
+        json!({"error":"Réessayez dans un instant"})
+    );
+    assert_eq!(request(&app, "/second").await.status(), StatusCode::OK);
+    registry.bond(RATE_LIMIT, Arc::new(Memory::new(limits(60_000, 7))));
+    assert_eq!(access.remaining(bucket).await.unwrap(), 7);
 }
 
 #[tokio::test]

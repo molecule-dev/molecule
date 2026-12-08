@@ -12,9 +12,11 @@ use axum::http::{HeaderMap, HeaderValue, StatusCode, header};
 use axum::middleware::Next;
 use axum::response::{IntoResponse, Response};
 use chrono::{DateTime, Utc};
-use serde_json::json;
+use serde_json::{Map, json};
 
-use crate::bond::{Category, Registry};
+use crate::bond::{Category, MissingBond, Registry};
+use crate::i18n::{TranslateOptions, translate};
+use crate::logger::{Entry, Level, Logger};
 use crate::middleware::response_completion::on_completion;
 use crate::resource::Error;
 
@@ -122,6 +124,96 @@ pub trait Limiter: Send + Sync {
     fn configure(&self, options: Options);
 }
 
+#[derive(Debug)]
+pub enum RateLimitAccessError {
+    MissingProvider {
+        source: MissingBond,
+        message: String,
+    },
+    Operation(RateLimitError),
+}
+
+impl fmt::Display for RateLimitAccessError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingProvider { message, .. } => formatter.write_str(message),
+            Self::Operation(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for RateLimitAccessError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::MissingProvider { source, .. } => Some(source),
+            Self::Operation(error) => Some(error),
+        }
+    }
+}
+
+impl From<RateLimitError> for RateLimitAccessError {
+    fn from(value: RateLimitError) -> Self {
+        Self::Operation(value)
+    }
+}
+
+/// Programmatic access to the application's current rate-limit bond.
+pub struct BondedRateLimiter<'a>(&'a Registry);
+
+impl<'a> BondedRateLimiter<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(RATE_LIMIT);
+        Self(registry)
+    }
+
+    pub fn provider(&self) -> Result<Arc<dyn Limiter>, RateLimitAccessError> {
+        self.0.require(RATE_LIMIT).map_err(|source| RateLimitAccessError::MissingProvider {
+            source,
+            message: translate(self.0, "rateLimit.error.noProvider", None, TranslateOptions {
+                default_value: Some("Rate-limit provider not configured. Bond one first using bond('rate-limit', provider)."),
+                ..TranslateOptions::default()
+            }),
+        })
+    }
+
+    pub fn has_provider(&self) -> bool {
+        self.0.get(RATE_LIMIT).is_some()
+    }
+
+    pub async fn check(&self, key: &str) -> Result<Decision, RateLimitAccessError> {
+        Ok(self.provider()?.check(key).await?)
+    }
+
+    pub async fn consume(
+        &self,
+        key: &str,
+        cost: Option<NonZeroU32>,
+        overrides: Override,
+    ) -> Result<Decision, RateLimitAccessError> {
+        Ok(self
+            .provider()?
+            .consume(key, cost.unwrap_or(NonZeroU32::MIN), overrides)
+            .await?)
+    }
+
+    pub async fn reset(&self, key: &str) -> Result<(), RateLimitAccessError> {
+        Ok(self.provider()?.reset(key).await?)
+    }
+
+    pub async fn remaining(&self, key: &str) -> Result<u32, RateLimitAccessError> {
+        Ok(self.provider()?.remaining(key).await?)
+    }
+
+    pub async fn refund(&self, key: &str, cost: Option<u32>) -> Result<(), RateLimitAccessError> {
+        Ok(self.provider()?.refund(key, cost.unwrap_or(1)).await?)
+    }
+
+    pub fn configure(&self, options: Options) -> Result<(), RateLimitAccessError> {
+        self.provider()?.configure(options);
+        Ok(())
+    }
+}
+
 type Key = Arc<dyn Fn(&Request) -> String + Send + Sync>;
 
 /// Axum admission policy with optional response-based token refunds.
@@ -129,6 +221,7 @@ type Key = Arc<dyn Fn(&Request) -> String + Send + Sync>;
 pub struct Throttle {
     registry: Arc<Registry>,
     key: Key,
+    prefix: String,
     overrides: Override,
     skip_failed: bool,
     skip_successful: bool,
@@ -140,6 +233,7 @@ impl Throttle {
     pub fn by_client_ip(registry: Arc<Registry>) -> Self {
         Self {
             registry,
+            prefix: String::new(),
             key: Arc::new(|request| {
                 request
                     .extensions()
@@ -173,6 +267,12 @@ impl Throttle {
         self
     }
 
+    /// Give a route a separate bucket under the same provider configuration.
+    pub fn with_prefix(mut self, prefix: impl Into<String>) -> Self {
+        self.prefix = prefix.into();
+        self
+    }
+
     pub fn with_refunds(mut self, skip_failed: bool, skip_successful: bool) -> Self {
         self.skip_failed = skip_failed;
         self.skip_successful = skip_successful;
@@ -189,6 +289,11 @@ pub async fn throttle(State(policy): State<Throttle>, request: Request, next: Ne
         return unavailable();
     };
     let key = (policy.key)(&request);
+    let key = if policy.prefix.is_empty() {
+        key
+    } else {
+        format!("{}:{key}", policy.prefix)
+    };
     let decision = match provider
         .consume(&key, NonZeroU32::MIN, policy.overrides)
         .await
@@ -201,29 +306,43 @@ pub async fn throttle(State(policy): State<Throttle>, request: Request, next: Ne
         let response = next.run(request).await;
         let failed = response.status().as_u16() >= 400;
         if failed && policy.skip_failed || !failed && policy.skip_successful {
+            let log = policy.registry.logger();
             on_completion(response, move || {
                 if Utc::now() < decision.reset_at {
                     tokio::spawn(async move {
-                        let _refund = provider.refund(&key, 1).await;
+                        if provider.refund(&key, 1).await.is_err() {
+                            log.emit(Entry {
+                                level: Level::Warn,
+                                message: "Rate-limit refund failed. The request remains counted.",
+                                fields: &Map::new(),
+                            });
+                        }
                     });
                 }
             })
         } else {
             response
         }
-    } else if policy.resource_route {
-        Error::new(
-            StatusCode::TOO_MANY_REQUESTS,
-            "rateLimit.error.tooManyRequests",
-            "Too many requests. Please try again later.",
-        )
-        .into_response()
     } else {
-        (
-            StatusCode::TOO_MANY_REQUESTS,
-            Json(json!({"error":"Too many requests. Please try again later."})),
-        )
-            .into_response()
+        let error_key = "rateLimit.error.tooManyRequests";
+        let message = translate(
+            &policy.registry,
+            error_key,
+            None,
+            TranslateOptions {
+                default_value: Some("Too many requests. Please try again later."),
+                ..TranslateOptions::default()
+            },
+        );
+        if policy.resource_route {
+            Error::new(StatusCode::TOO_MANY_REQUESTS, error_key, message).into_response()
+        } else {
+            (
+                StatusCode::TOO_MANY_REQUESTS,
+                Json(json!({"error":message})),
+            )
+                .into_response()
+        }
     };
     attach_headers(response.headers_mut(), decision);
     response

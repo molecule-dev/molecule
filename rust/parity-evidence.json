@@ -8003,12 +8003,17 @@
         "case": "axum_throttle_headers_and_refunds_follow_response_completion",
         "mode": "contract",
         "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
+      },
+      {
+        "case": "core_rate_limiter_dispatches_through_the_current_bond_and_scopes_route_limits",
+        "mode": "contract",
+        "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/rate_limit.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-rate-limit-memory": {
     "checks": [
