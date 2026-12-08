@@ -66,7 +66,7 @@ export const createClient = (options?: AxiosClientOptions): HttpClient => {
           responseType: requestOptions.responseType as
             'json' | 'text' | 'blob' | 'arraybuffer' | undefined,
           withCredentials: requestOptions.credentials === 'include',
-          ...(redirect && redirect !== 'follow'
+          ...(redirect === 'manual' || redirect === 'error'
             ? { maxRedirects: 0, fetchOptions: { redirect } }
             : {}),
         })
