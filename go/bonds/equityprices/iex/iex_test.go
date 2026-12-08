@@ -2,16 +2,21 @@ package iex_test
 
 import (
 	"context"
+	"crypto/rand"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/equityprices/iex"
 	"github.com/molecule-dev/molecule/go/core/equityprices"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 func TestIEXRetiredProtocol(t *testing.T) {
@@ -89,4 +94,61 @@ func TestIEXRetiredProtocol(t *testing.T) {
 	if _, err = noKey.Quote(context.Background(), "GO"); !errors.Is(err, equityprices.ErrMissingKey) {
 		t.Fatal("missing credential was not detected before issuing a request")
 	}
+}
+
+func TestIEXRetiredDefaultsAndValueFreeConfiguration(t *testing.T) {
+	fixture := rand.Text()
+	t.Setenv("IEX_API_KEY", fixture)
+	t.Setenv("IEX_BASE_URL", "")
+	transport := new(countingClient)
+	for _, endpoint := range []string{"", "https://sandbox.iexapis.com/stable"} {
+		config := iex.Config{BaseURL: endpoint, APIKey: fixture, Client: transport}
+		provider, err := iex.New(config)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := provider.Quote(t.Context(), "GO"); !errors.Is(err, iex.ErrRetiredEndpoint) || transport.calls.Load() != 0 {
+			t.Fatal("retired IEX endpoint contacted the transport")
+		}
+		if display := fmt.Sprintf("%v %+v %#v %v %+v %#v", config, config, config, provider, provider, provider); strings.Contains(display, fixture) {
+			t.Fatal("retired IEX configuration included its credential in diagnostic output")
+		}
+	}
+	redacted := iex.SanitizeURL("https://go-test.example/quote?TOKEN=" + fixture + "&filter=go-us&%74oken=" + fixture)
+	if strings.Contains(redacted, fixture) || strings.Count(redacted, "REDACTED") != 2 || !strings.Contains(redacted, "filter=go-us") {
+		t.Fatal("the URL helper did not redact all token values while preserving ordinary parameters")
+	}
+	service := secrets.New(nil)
+	if err := service.Register(iex.SecretDefinitions()...); err != nil {
+		t.Fatal(err)
+	}
+	if report, err := service.Report(t.Context(), []string{"IEX_API_KEY"}); err != nil || !report.OK || len(report.Entries) != 1 || !report.Entries[0].Required {
+		t.Fatal("the compatible endpoint's credential was not reported as required")
+	}
+	t.Setenv("IEX_BASE_URL", "https://go-legacy.example/stable")
+	p, err := iex.New(iex.Config{Client: transport, Timeout: 3 * time.Second})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := p.Quote(t.Context(), "GO"); err != nil || transport.calls.Load() != 1 || transport.last.Timeout != 3*time.Second || transport.last.Query.Get("token") != fixture {
+		t.Fatal("the selected compatible endpoint did not carry its configured token and timeout")
+	}
+	unspecified, err := iex.New(iex.Config{BaseURL: "https://go-unrelated.example/stable", Client: transport})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := unspecified.Quote(t.Context(), "GO"); !errors.Is(err, equityprices.ErrMissingKey) || transport.calls.Load() != 1 {
+		t.Fatal("a separately selected endpoint inherited the configured endpoint's credentials")
+	}
+}
+
+type countingClient struct {
+	calls atomic.Int32
+	last  httpclient.Request
+}
+
+func (c *countingClient) Do(_ context.Context, request httpclient.Request) (httpclient.Response, error) {
+	c.last = request
+	c.calls.Add(1)
+	return httpclient.Response{Status: http.StatusOK, Body: []byte(`{"symbol":"GO","latestPrice":9}`)}, nil
 }

@@ -5,6 +5,7 @@ package iex
 import (
 	"context"
 	"errors"
+	"net"
 	"net/url"
 	"os"
 	"slices"
@@ -24,44 +25,70 @@ type Config struct {
 	APIKey  string
 	Client  httpclient.Client
 	Clock   func() time.Time
+	Timeout time.Duration
 }
+
+func (Config) String() string     { return "IEX-compatible provider configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider implements IEX-compatible quote, chart, fundamentals, and search queries.
 type Provider struct {
 	base, key string
 	client    httpclient.Client
 	clock     func() time.Time
+	timeout   time.Duration
 }
+
+func (Provider) String() string     { return "IEX-compatible equity prices provider" }
+func (p Provider) GoString() string { return p.String() }
 
 var _ equityprices.Provider = (*Provider)(nil)
 
-// New assembles the provider. When absent, key and endpoint use the IEX bindings.
+var ErrRetiredEndpoint = errors.New("iex: configure an IEX-compatible endpoint for the retired service")
+
+// New assembles an explicitly configured IEX-compatible provider.
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" {
+	environmentEndpoint := os.Getenv("IEX_BASE_URL")
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = environmentEndpoint
+	}
+	if cfg.APIKey == "" && cfg.BaseURL == environmentEndpoint {
 		cfg.APIKey = os.Getenv("IEX_API_KEY")
 	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("IEX_BASE_URL")
+	if cfg.Timeout < 0 {
+		return nil, errors.New("iex: invalid timeout")
 	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://cloud.iexapis.com/stable"
-	}
-	endpoint, err := url.Parse(cfg.BaseURL)
-	if err != nil || endpoint.User != nil || endpoint.Hostname() == "" || endpoint.RawQuery != "" || endpoint.Fragment != "" ||
-		(endpoint.Scheme != "http" && endpoint.Scheme != "https") {
-		return nil, errors.New("iex: invalid base URL")
+	if cfg.Timeout == 0 {
+		cfg.Timeout = 10 * time.Second
 	}
 	if cfg.Clock == nil {
 		cfg.Clock = time.Now
 	}
+	provider := &Provider{key: cfg.APIKey, clock: cfg.Clock, timeout: cfg.Timeout}
+	if cfg.BaseURL == "" {
+		return provider, nil
+	}
+	endpoint, err := url.Parse(cfg.BaseURL)
+	if err != nil || endpoint.User != nil || endpoint.Hostname() == "" || endpoint.RawQuery != "" || endpoint.ForceQuery || endpoint.Fragment != "" {
+		return nil, errors.New("iex: invalid base URL")
+	}
+	host := strings.ToLower(endpoint.Hostname())
+	ip := net.ParseIP(host)
+	if endpoint.Scheme != "https" && (endpoint.Scheme != "http" || host != "localhost" && (ip == nil || !ip.IsLoopback())) {
+		return nil, errors.New("iex: HTTPS is required outside loopback")
+	}
+	if host == "iexapis.com" || strings.HasSuffix(host, ".iexapis.com") {
+		return provider, nil
+	}
 	if cfg.Client == nil {
-		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL})
+		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.BaseURL, Timeout: cfg.Timeout})
 		if err != nil {
 			return nil, err
 		}
 		cfg.Client = client
 	}
-	return &Provider{base: strings.TrimRight(cfg.BaseURL, "/"), key: cfg.APIKey, client: cfg.Client, clock: cfg.Clock}, nil
+	provider.base, provider.client = strings.TrimRight(cfg.BaseURL, "/"), cfg.Client
+	return provider, nil
 }
 
 func read[T any](ctx context.Context, p *Provider, path string) (T, error) {
@@ -69,8 +96,11 @@ func read[T any](ctx context.Context, p *Provider, path string) (T, error) {
 	if p.key == "" {
 		return zero, equityprices.ErrMissingKey
 	}
+	if p.client == nil || p.base == "" {
+		return zero, ErrRetiredEndpoint
+	}
 	body, response, err := httpclient.JSON[T](ctx, p.client, httpclient.Request{
-		URL: p.base + path, Query: url.Values{"token": {p.key}},
+		URL: p.base + path, Query: url.Values{"token": {p.key}}, Timeout: p.timeout,
 	})
 	switch {
 	case err == nil:
