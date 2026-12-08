@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-a01870a0.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-1b9b71b4.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 1b9b71b4.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-15f9d51f.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 15f9d51f.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-b00778eb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-0a1ee610.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -5483,23 +5483,23 @@
     ]
   },
   "@molecule/api-logger-pino": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/pino_logger.py", "python/src/molecule_api/bonds/structured_logging.py"],
     "checks": [
       {
         "path": "python/tests/test_logger.py",
-        "case": "numeric levels, JSON record shape, destination precedence, child bindings, and private field and exception serialization",
+        "case": "Pinned Pino and pino-pretty comparisons for variadic records, numeric levels, child bindings, destination precedence and exact pretty lines. Native transports exercise per-destination levels, with credentials and raw exception data redacted.",
         "mode": "contract"
       }
     ]
   },
   "@molecule/api-logger-winston": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/winston_logger.py", "python/src/molecule_api/bonds/structured_logging.py"],
     "checks": [
       {
         "path": "python/tests/test_logger.py",
-        "case": "structured output and inherited or per-transport levels across file, in-memory stream, and HTTP delivery with teardown",
+        "case": "Pinned Winston comparison for console colors, JSON and variadic records, per-transport levels, authenticated HTTP batches and shutdown delivery, and tailable and incrementing gzip file rotation with retention. Credential fields and raw exception data stay private.",
         "mode": "stub-server"
       }
     ]

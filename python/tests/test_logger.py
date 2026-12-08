@@ -1,6 +1,7 @@
 """Verify environment filtering, structured logs, and compatible transports."""
 
 import asyncio
+import gzip
 import json
 import os
 import subprocess
@@ -21,7 +22,7 @@ from molecule_api.bonds.loglevel_logger import (
     loglevel,
     set_level,
 )
-from molecule_api.bonds.pino_logger import PinoLogger
+from molecule_api.bonds.pino_logger import PinoLogger, PinoTransport
 from molecule_api.bonds.sqlite import SQLitePool
 from molecule_api.bonds.winston_logger import WinstonLogger, WinstonTransport
 from molecule_api.logger import Logger, Logs
@@ -40,7 +41,9 @@ def test_log_registry_environment_gate_console_and_provider_swap(monkeypatch, ca
     logs.set_logger(ConsoleLogger(stream=first))
     assert logs.has_logger()
     logs.trace("discarded")
-    logs.debug("port", 4000, "available")  # noqa: PLE1205 - Molecule's logger accepts variadic arguments
+    logs.debug(
+        "port", 4000, "available"
+    )  # noqa: PLE1205 - Molecule's logger accepts variadic arguments
     assert first.getvalue() == "port 4000 available\n"
     alternate = LoglevelLogger("alternate", stream=second)
     logs.set_logger(alternate)
@@ -183,6 +186,111 @@ def test_pino_records_child_bindings_and_private_fields():
     assert record["error"] == {"type": "RuntimeError"} and key not in output.getvalue()
 
 
+async def test_pino_variadic_records_match_original_provider(run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_LOGGER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Pino provider fixture is required")
+    original = await run_original_provider(
+        "bonds/logger/pino",
+        """
+        process.env.NODE_ENV = 'production';
+        const lines = [];
+        const logger = provider.createLogger({level:'info', name:'api', pretty:true,
+          destination:{write(line){ lines.push(JSON.parse(line)); }}});
+        logger.debug('filtered');
+        logger.info('Server started on port', 3000);
+        logger.warn('tries=%d ready=%s', 2, true);
+        logger.error('Connection rejected', {stage:'boot', context:{retriable:true}});
+        logger.info({component:'worker'}, 'cycle %d', 4);
+        logger.info(12);
+        logger.info(true);
+        logger.info();
+        console.log(JSON.stringify(lines));
+        """,
+        {},
+        fixtures=(fixture,),
+    )
+    child = await run_original_provider(
+        "bonds/logger/pino",
+        """
+        process.env.NODE_ENV = 'production';
+        provider.createChildLogger({component:'api'}).info('Ready',{phase:'listen'});
+        """,
+        {},
+        fixtures=(fixture,),
+    )
+    original.append(child)
+    output = StringIO()
+    logger = PinoLogger(level="info", name="api", pretty=True, destination=output)
+    logger.debug("filtered")
+    logger.info("Server started on port", 3000)
+    logger.warn("tries=%d ready=%s", 2, True)
+    logger.error(
+        "Connection rejected", {"stage": "boot", "context": {"retriable": True}}
+    )
+    logger.info({"component": "worker"}, "cycle %d", 4)
+    logger.info(12)
+    logger.info(True)
+    logger.info()
+    PinoLogger(destination=output).child({"component": "api"}).info(
+        "Ready", {"phase": "listen"}
+    )
+    native = [json.loads(line) for line in output.getvalue().splitlines()]
+    for record in [*original, *native]:
+        assert record.pop("time") > 0
+        assert record.pop("pid") > 0
+        assert record.pop("hostname")
+    assert native == original
+
+
+async def test_pino_pretty_records_match_original_formatter(
+    run_original_provider, monkeypatch, capsys
+):
+    fixture = os.getenv("MOLECULE_TEST_LOGGER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Pino pretty fixture is required")
+    instant = 1700000000000
+    original = await run_original_provider(
+        "bonds/logger/pino",
+        """
+        const {default:pretty} = await import('pino-pretty');
+        const format = pretty.prettyFactory({colorize:true,translateTime:'HH:MM:ss',ignore:'pid,hostname'});
+        const logger = provider.createLogger({name:'api', destination: {write(line) {
+          const row = JSON.parse(line);
+          row.time = data.instant;
+          message += format(JSON.stringify(row));
+        }}});
+        let message = '';
+        logger.info('Ready');
+        logger.warn('Retrying', {context:{ok:true},flag:true});
+        logger.trace(false);
+        console.log(JSON.stringify(message));
+        """,
+        {"instant": instant},
+        fixtures=(fixture,),
+    )
+    monkeypatch.setattr(
+        "molecule_api.bonds.pino_logger.time_ns", lambda: instant * 1_000_000
+    )
+    logger = PinoLogger(name="api", pretty=True)
+    logger.info("Ready")
+    logger.warn("Retrying", {"context": {"ok": True}, "flag": True})
+    logger.trace(False)
+    assert capsys.readouterr().out == original
+
+    ordinary, warnings = StringIO(), StringIO()
+    logger = PinoLogger(
+        transports=[PinoTransport(ordinary), PinoTransport(warnings, "warn")]
+    )
+    logger.info("One")
+    logger.warn("Two")
+    assert [json.loads(line)["msg"] for line in ordinary.getvalue().splitlines()] == [
+        "One",
+        "Two",
+    ]
+    assert json.loads(warnings.getvalue())["msg"] == "Two"
+
+
 @pytest.mark.asyncio
 async def test_winston_file_stream_and_http_filters(tmp_path, monkeypatch):
     events = []
@@ -232,6 +340,202 @@ async def test_winston_file_stream_and_http_filters(tmp_path, monkeypatch):
     assert events == [records[-1]] and events[0]["password"] == "[redacted]"
     provider.error("closed")
     assert len(events) == 1
+
+
+async def test_winston_variadic_records_match_original_provider(run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_LOGGER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Winston provider fixture is required")
+    original = await run_original_provider(
+        "bonds/logger/winston",
+        """
+        const {Writable} = await import('node:stream');
+        const records = [];
+        const stream = new Writable({write(chunk, _encoding, callback) {
+          records.push(JSON.parse(chunk.toString())); callback();
+        }});
+        const logger = provider.createLogger({level:'info', format:'json',
+          transports:[{type:'stream',level:'debug',options:{stream}}]});
+        const consoleLines = [];
+        const consoleStream = new Writable({write(chunk, _encoding, callback) {
+          consoleLines.push(chunk.toString().slice(9)); callback();
+        }});
+        const colored = provider.createLogger({format:'console',
+          transports:[{type:'stream',options:{stream:consoleStream}}]});
+        logger.trace('filtered');
+        logger.debug('debug', {component:'database'});
+        logger.info('attempt=%d ok=%s', 4, true);
+        logger.warn('Elapsed', 17, 'ms');
+        logger.info(12);
+        logger.info();
+        colored.trace('tracing');
+        colored.info('Ready',{task:'sample'});
+        await new Promise(resolve=>setImmediate(resolve));
+        console.log(JSON.stringify({records,consoleLines}));
+        """,
+        {},
+        fixtures=(fixture,),
+    )
+    sink = StringIO()
+    logger = WinstonLogger(
+        level="info", transports=[WinstonTransport("stream", "debug", {"stream": sink})]
+    )
+    logger.trace("filtered")
+    logger.debug("debug", {"component": "database"})
+    logger.info("attempt=%d ok=%s", 4, True)
+    logger.warn("Elapsed", 17, "ms")
+    logger.info(12)
+    logger.info()
+    await logger.close()
+    native = [json.loads(line) for line in sink.getvalue().splitlines()]
+    for record in [*original["records"], *native]:
+        assert record.pop("timestamp").endswith("Z")
+    assert native == original["records"]
+    console = StringIO()
+    colored = WinstonLogger(format="console", transports=[WinstonTransport("stream", options={"stream": console})])
+    colored.trace("tracing")
+    colored.info("Ready", {"task": "sample"})
+    await colored.close()
+    assert [line[9:] for line in console.getvalue().splitlines(keepends=True)] == original["consoleLines"]
+
+
+async def test_winston_http_batches_match_original_provider(
+    run_original_provider, monkeypatch
+):
+    fixture = os.getenv("MOLECULE_TEST_LOGGER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Winston HTTP transport fixture is required")
+    secret = uuid4().hex
+    reports = []
+    monkeypatch.setenv("NO_PROXY", "127.0.0.1")
+
+    async def receive(reader, writer):
+        try:
+            head = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
+            headers = {
+                name.lower(): value.strip()
+                for name, value in (line.split(":", 1) for line in head[1:] if line)
+            }
+            report = json.loads(
+                await reader.readexactly(int(headers["content-length"]))
+            )
+            for row in report:
+                assert row.pop("timestamp").endswith("Z")
+            reports.append(
+                (head[0], headers.get("authorization") == f"Bearer {secret}", report)
+            )
+            writer.write(
+                b"HTTP/1.1 200 OK\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"
+            )
+            await writer.drain()
+        finally:
+            writer.close()
+            await writer.wait_closed()
+
+    server = await asyncio.start_server(receive, "127.0.0.1", 0)
+    port = server.sockets[0].getsockname()[1]
+    async with server:
+        await run_original_provider(
+            "bonds/logger/winston",
+            """
+            const logger = provider.createLogger({format:'json',transports:[{type:'http', options:{
+              host:'127.0.0.1',port:data.port,path:'/logs',auth:{bearer:data.credential},
+              batch:true,batchCount:2,batchInterval:30,
+            }}]});
+            logger.info('first'); logger.warn('second', {area:'queue'}); logger.error('third');
+            await new Promise(resolve => setTimeout(resolve, 180));
+            console.log(JSON.stringify({done:true}));
+            """,
+            {"port": port, "credential": secret},
+            fixtures=(fixture,),
+        )
+        expected = reports.copy()
+        assert len(expected) == 2
+        reports.clear()
+        logger = WinstonLogger(
+            transports=[
+                WinstonTransport(
+                    "http",
+                    options={
+                        "host": "127.0.0.1",
+                        "port": port,
+                        "path": "/logs",
+                        "auth": {"bearer": secret},
+                        "batch": True,
+                        "batchCount": 2,
+                        "batchInterval": 30,
+                    },
+                )
+            ]
+        )
+        logger.info("first")
+        logger.warn("second", {"area": "queue"})
+        logger.error("third")
+        await logger.close()
+    assert reports == expected
+    assert all(verified for _, verified, _ in reports)
+
+
+@pytest.mark.parametrize("tailable", [True, False])
+async def test_winston_file_rotation_preserves_the_original_records(
+    tmp_path, tailable, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_LOGGER_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Winston file transport fixture is required")
+    messages = [f"{index}: " + "x" * 90 for index in range(7)]
+    node_files, native_files = tmp_path / "reference", tmp_path / "native"
+    common = {
+        "maxsize": 200,
+        "maxFiles": 3,
+        "tailable": tailable,
+        "zippedArchive": True,
+    }
+    await run_original_provider(
+        "bonds/logger/winston",
+        """
+        const logger = provider.createLogger({format:'json',transports:[{type:'file',
+          options:{...data.options,dirname:data.directory,filename:'app.log'}}]});
+        await new Promise(resolve => setTimeout(resolve, 30));
+        for (const message of data.messages) {
+          logger.info(message);
+          await new Promise(resolve => setTimeout(resolve, 30));
+        }
+        console.log(JSON.stringify({done:true}));
+        """,
+        {"options": common, "directory": str(node_files), "messages": messages},
+        fixtures=(fixture,),
+    )
+    logger = WinstonLogger(
+        transports=[
+            WinstonTransport(
+                "file",
+                options={
+                    **common,
+                    "dirname": native_files,
+                    "filename": "app.log",
+                },
+            )
+        ]
+    )
+    for message in messages:
+        logger.info(message)
+    await logger.close()
+
+    def records(directory):
+        result = {}
+        for path in sorted(directory.iterdir()):
+            payload = path.read_bytes()
+            if path.suffix == ".gz":
+                payload = gzip.decompress(payload)
+            if payload:
+                result[path.name] = [
+                    json.loads(row)["message"] for row in payload.splitlines()
+                ]
+        return result
+
+    assert records(native_files) == records(node_files)
+    assert any(path.suffix == ".gz" for path in native_files.iterdir())
 
 
 @pytest.mark.asyncio

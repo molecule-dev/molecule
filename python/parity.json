@@ -6758,11 +6758,11 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_logger.py",
-          "case": "numeric levels, JSON record shape, destination precedence, child bindings, and private field and exception serialization",
+          "case": "Pinned Pino and pino-pretty comparisons for variadic records, numeric levels, child bindings, destination precedence and exact pretty lines. Native transports exercise per-destination levels, with credentials and raw exception data redacted.",
           "mode": "contract"
         }
       ],
@@ -6778,11 +6778,11 @@
       "dependencies": [
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_logger.py",
-          "case": "structured output and inherited or per-transport levels across file, in-memory stream, and HTTP delivery with teardown",
+          "case": "Pinned Winston comparison for console colors, JSON and variadic records, per-transport levels, authenticated HTTP batches and shutdown delivery, and tailable and incrementing gzip file rotation with retention. Credential fields and raw exception data stay private.",
           "mode": "stub-server"
         }
       ],
@@ -11718,6 +11718,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-b00778eb.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head b00778eb.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-0a1ee610.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 0a1ee610.",
           "mode": "local-live"
         }
       ],
