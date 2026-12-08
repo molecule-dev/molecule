@@ -7,6 +7,7 @@ import sqlite3
 import ssl
 import subprocess
 from pathlib import Path
+from unittest.mock import AsyncMock
 from urllib.parse import parse_qsl, unquote, urlencode, urlsplit, urlunsplit
 from uuid import uuid4
 
@@ -154,6 +155,33 @@ async def test_postgresql_factory_connects_with_explicit_secure_configuration():
         assert pool.stats()["total"] == 1
     finally:
         await pool.close()
+
+
+async def test_database_facade_checks_query_shapes_before_calling_custom_store():
+    databases = Databases(BondRegistry())
+    store = AsyncMock(spec=DataStore)
+    databases.set_store(store)
+    where = [{"field": "owner", "operator": "=", "value": "fixture"}]
+    with pytest.raises(TypeError, match="options mapping"):
+        await databases.find_many("records", where)
+    for read in (databases.find_one, databases.count):
+        with pytest.raises(TypeError, match="requires a sequence"):
+            await read("records", {"where": where})
+    with pytest.raises(TypeError, match="operator"):
+        await databases.find_many("records", {"where": [{"field": "fixture"}]})
+    with pytest.raises(TypeError, match="column names"):
+        await databases.find_many("records", {"select": "owner"})
+    with pytest.raises(ValueError, match="at least one WHERE"):
+        await databases.update_many("records", [], {"owner": "fixture"})
+    with pytest.raises(ValueError, match="at least one WHERE"):
+        await databases.delete_many("records", [])
+    assert store.mock_calls == []
+
+    order = [{"field": "owner", "direction": "asc"}]
+    await databases.find_many("records", {"where": where, "orderBy": order})
+    store.find_many.assert_awaited_once_with(
+        "records", {"where": where, "order_by": order}
+    )
 
 
 def test_sqlite_placeholder_lexing():

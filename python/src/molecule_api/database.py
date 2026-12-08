@@ -7,7 +7,15 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
 from dataclasses import field as dataclass_field
 from ssl import SSLContext
-from typing import Any, Literal, NotRequired, Protocol, TypedDict, runtime_checkable
+from typing import (
+    Any,
+    Literal,
+    NotRequired,
+    Protocol,
+    TypedDict,
+    cast,
+    runtime_checkable,
+)
 
 Row = dict[str, Any]
 Values = Sequence[Any]
@@ -88,9 +96,66 @@ class OrderBy(TypedDict):
 class FindManyOptions(TypedDict, total=False):
     where: Sequence[WhereCondition]
     order_by: Sequence[OrderBy]
+    orderBy: Sequence[OrderBy]
     limit: int
     offset: int
     select: Sequence[str]
+
+
+def validate_where_conditions(where: object, *, required: bool = False) -> None:
+    if not isinstance(where, (list, tuple)):
+        raise TypeError(
+            "where requires a sequence of field, operator and value mappings"
+        )
+    if required and not where:
+        raise ValueError("A bulk mutation requires at least one WHERE condition")
+    for condition in where:
+        if not isinstance(condition, Mapping):
+            raise TypeError(
+                "A WHERE condition requires a field, operator and value mapping"
+            )
+        name, operator = condition.get("field"), condition.get("operator")
+        if not isinstance(name, str) or not name:
+            raise TypeError("A WHERE condition requires a column name")
+        if not isinstance(operator, str) or not operator:
+            raise TypeError("A WHERE condition requires an operator")
+
+
+def normalize_find_many_options(options: FindManyOptions) -> FindManyOptions:
+    if (
+        not isinstance(options, Mapping)
+        or options.keys() - FindManyOptions.__annotations__.keys()
+    ):
+        raise TypeError(
+            "find_many accepts an options mapping with where, order_by, limit, offset, or select"
+        )
+    if "orderBy" in options:
+        if "order_by" in options:
+            raise TypeError("Specify order_by or orderBy once.")
+        options = cast(FindManyOptions, dict(options))
+        options["order_by"] = options.pop("orderBy")
+    validate_where_conditions(options.get("where", ()))
+    if "order_by" in options:
+        order = options["order_by"]
+        if not isinstance(order, (list, tuple)):
+            raise TypeError("order_by requires a sequence of field and direction pairs")
+        for entry in order:
+            if (
+                not isinstance(entry, Mapping)
+                or not isinstance(name := entry.get("field"), str)
+                or not name
+                or entry.get("direction") not in ("asc", "desc")
+            ):
+                raise TypeError(
+                    "order_by requires a field and an asc or desc direction"
+                )
+    if "select" in options:
+        columns = options["select"]
+        if not isinstance(columns, (list, tuple)) or any(
+            not isinstance(column, str) or not column for column in columns
+        ):
+            raise TypeError("select requires a sequence of column names")
+    return options
 
 
 @dataclass(frozen=True)
@@ -221,20 +286,16 @@ class DataStore:
         **filters: object,
     ) -> list[Row]:
         """List resources with parameterized filters and optional pagination."""
-        shape = self._argument(query, {})
-        if (
-            not isinstance(shape, Mapping)
-            or shape.keys() - FindManyOptions.__annotations__.keys()
-        ):
-            raise TypeError(
-                "find_many accepts an options mapping with where, order_by, limit, offset, or select"
-            )
+        shape = normalize_find_many_options(self._argument(query, {}))
         if query:
             limit = self._nonnegative_integer(shape.get("limit", 10_000), "limit")
             limit = min(limit, 10_000)
             offset = self._nonnegative_integer(shape.get("offset", offset), "offset")
         if "order_by" in shape:
-            order_by = self._selection_order(shape["order_by"])
+            order_by = [
+                (entry["field"], entry["direction"] == "desc")
+                for entry in shape["order_by"]
+            ]
         result = await self._find(
             table,
             filters,
@@ -450,23 +511,6 @@ class DataStore:
             raise ValueError(f"{name} must be a non-negative integer")
         return value
 
-    @staticmethod
-    def _selection_order(order: Sequence[OrderBy]) -> Ordering:
-        if not isinstance(order, (list, tuple)):
-            raise TypeError("order_by requires a sequence of field and direction pairs")
-        terms = []
-        for entry in order:
-            if (
-                not isinstance(entry, Mapping)
-                or not isinstance(entry.get("field"), str)
-                or entry.get("direction") not in ("asc", "desc")
-            ):
-                raise TypeError(
-                    "order_by requires a field and an asc or desc direction"
-                )
-            terms.append((entry["field"], entry["direction"] == "desc"))
-        return terms
-
     def _append_conditions(
         self,
         clause: str,
@@ -482,12 +526,7 @@ class DataStore:
     def _conditions(
         where: Sequence[WhereCondition], *, start: int = 0, required: bool = False
     ) -> tuple[str, tuple[object, ...]]:
-        if not isinstance(where, (list, tuple)):
-            raise TypeError(
-                "where requires a sequence of field, operator and value mappings"
-            )
-        if required and not where:
-            raise ValueError("A bulk mutation requires at least one WHERE condition")
+        validate_where_conditions(where, required=required)
 
         terms = []
         values: list[object] = []
@@ -497,10 +536,6 @@ class DataStore:
             return f"${start + len(values)}"
 
         for condition in where:
-            if not isinstance(condition, Mapping) or not isinstance(
-                condition.get("field"), str
-            ):
-                raise TypeError("A WHERE condition requires a column name")
             column = identifier(condition["field"], allow_hyphen=True)
             operator = condition.get("operator")
             value = condition.get("value")

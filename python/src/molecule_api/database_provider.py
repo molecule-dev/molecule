@@ -17,6 +17,8 @@ from molecule_api.database import (
     Row,
     Values,
     WhereCondition,
+    normalize_find_many_options,
+    validate_where_conditions,
 )
 from molecule_api.i18n import I18n
 
@@ -85,16 +87,17 @@ class Databases:
         return await self.get_store().find_by_id(table, id)
 
     async def find_one(self, table: str, where: Sequence[WhereCondition]) -> Row | None:
+        validate_where_conditions(where)
         return await self.get_store().find_one(table, where)
 
     async def find_many(
         self, table: str, options: FindManyOptions | None = None
     ) -> list[Row]:
-        return await self.get_store().find_many(
-            table, options if options is not None else {}
-        )
+        query = normalize_find_many_options(options if options is not None else {})
+        return await self.get_store().find_many(table, query)
 
     async def count(self, table: str, where: Sequence[WhereCondition] = ()) -> int:
+        validate_where_conditions(where)
         return await self.get_store().count(table, where)
 
     async def create(self, table: str, data: Mapping[str, object]) -> MutationResult:
@@ -108,6 +111,7 @@ class Databases:
     async def update_many(
         self, table: str, where: Sequence[WhereCondition], data: Mapping[str, object]
     ) -> MutationResult:
+        validate_where_conditions(where, required=True)
         return await self.get_store().update_many(table, where, data)
 
     async def delete_by_id(self, table: str, id: str | int) -> MutationResult:
@@ -116,6 +120,7 @@ class Databases:
     async def delete_many(
         self, table: str, where: Sequence[WhereCondition]
     ) -> MutationResult:
+        validate_where_conditions(where, required=True)
         return await self.get_store().delete_many(table, where)
 
     def set_migrator(self, factory: MigrationFactory) -> None:

@@ -3319,6 +3319,11 @@
       "evidence": [
         {
           "path": "python/tests/test_database_conformance.py",
+          "case": "Direct and bonded store query option normalization with malformed filters and empty bulk mutations refused before forwarding to a custom store",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_database_conformance.py",
           "case": "Published SQL capability declarations with live SQLite and PostgreSQL referential actions, partial indexes, and predicate-scoped uniqueness",
           "mode": "local-live"
         },
@@ -3501,7 +3506,7 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-eed4e7e4.json",
+          "path": "python/evidence/local-python-suite-322a5b81.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -3582,7 +3587,7 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-eed4e7e4.json",
+          "path": "python/evidence/local-python-suite-322a5b81.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
