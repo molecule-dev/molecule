@@ -1,15 +1,15 @@
 import { registerHooks } from 'node:module'
 
-const unusedSerializer = 'data:text/javascript,export function stringifySetCookie() {throw new Error("The fixture only exercises the signing contract")}'
+const unusedSerializer =
+  'data:text/javascript,export function stringifySetCookie() {throw new Error("The fixture only exercises the signing contract")}'
 const hooks = registerHooks({
   resolve(specifier, context, next) {
     if (specifier === 'cookie') return { url: unusedSerializer, shortCircuit: true }
     return next(specifier, context)
   },
 })
-const { importCookieKey, verifyCookie } = await import(
-  '../../../../packages/api/bonds/middleware/cookie-parser-hono/src/serialize.ts'
-)
+const { importCookieKey, verifyCookie } =
+  await import('../../../../packages/api/bonds/middleware/cookie-parser-hono/src/serialize.ts')
 hooks.deregister()
 
 const { value, rust, current, previous } = JSON.parse(

@@ -9,9 +9,11 @@ const { raw, signature, secret, now } = JSON.parse(
 )
 const parsed = JSON.parse(raw)
 const alternate = JSON.stringify({ ...parsed, id: 'rust-capture-node-fixture' }, null, 2)
-process.stdout.write(JSON.stringify({
-  verifies: verifyCaptureWebhookSignature(raw, signature, secret, { now }),
-  result: parseCaptureWebhookEvent(parsed),
-  alternate,
-  alternateSignature: signCaptureWebhookPayload(alternate, secret, Math.floor(now / 1000)),
-}))
+process.stdout.write(
+  JSON.stringify({
+    verifies: verifyCaptureWebhookSignature(raw, signature, secret, { now }),
+    result: parseCaptureWebhookEvent(parsed),
+    alternate,
+    alternateSignature: signCaptureWebhookPayload(alternate, secret, Math.floor(now / 1000)),
+  }),
+)
