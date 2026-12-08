@@ -5257,14 +5257,15 @@
     ]
   },
   "@molecule/api-git-workspace": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/utilities/gitworkspace/git.go",
       "go/utilities/gitworkspace/discovery.go",
       "go/utilities/gitworkspace/checkpoint.go",
       "go/utilities/gitworkspace/bundle.go",
       "go/utilities/gitworkspace/remote.go",
-      "go/utilities/gitworkspace/reconstruction.go"
+      "go/utilities/gitworkspace/reconstruction.go",
+      "go/utilities/gitworkspace/browser_js.go"
     ],
     "checks": [
       {
@@ -5277,6 +5278,22 @@
         "path": "go/utilities/gitworkspace/workspace_test.go",
         "case": "TestLivePolyrepoReconstruction",
         "receipt": "go/evidence/local-live-git-workspace-5a0637e23f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/gitworkspace/workspace_test.go",
+        "case": "TestLivePolyrepoReconstruction",
+        "receipt": "go/evidence/local-live-git-reconstruction-1c79599d61.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/gitworkspace/workspace_test.go",
+        "case": "TestGitWorkspacePublicReportRedactsRemotes"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/git-workspace"
       }
     ]
   },
@@ -15838,7 +15855,7 @@
     ]
   },
   "@molecule/api-server-default-hono": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/infrastructure/defaulthttp/server.go"
     ],
@@ -15847,6 +15864,17 @@
         "mode": "contract",
         "path": "go/infrastructure/defaulthttp/server_test.go",
         "case": "TestPortableServerMountMiddlewareAndHealth"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/server_test.go",
+        "case": "TestPortableServerMountedNativeRouterLive",
+        "receipt": "go/evidence/local-live-portable-router-15bf2ae319.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaulthttp/server_test.go",
+        "case": "TestPortableServerRequiresBondsBeforeMount"
       }
     ]
   },
