@@ -29,6 +29,12 @@ type PeakPricing struct {
 	Multiplier    float64      `json:"multiplier"`
 	Windows       []PeakWindow `json:"windows"`
 	ExcludedDates []string     `json:"excludedDatesUtc,omitempty"`
+	Rule          *PricingRule `json:"rule,omitempty"`
+}
+
+type PricingRule struct {
+	URL  string `json:"url"`
+	Text string `json:"text"`
 }
 
 type LongContextPricing struct {
@@ -41,19 +47,45 @@ type ScheduledPricing struct {
 	TokenRates
 	Peak        *PeakPricing        `json:"peakPricing,omitempty"`
 	LongContext *LongContextPricing `json:"longContextPricing,omitempty"`
+	Source      string              `json:"source,omitempty"`
 }
 
 type Model struct {
-	ID           string                 `json:"id"`
-	Provider     string                 `json:"provider"`
-	Disabled     bool                   `json:"disabled,omitempty"`
-	SupersededBy string                 `json:"supersededBy,omitempty"`
-	Regions      []string               `json:"regions,omitempty"`
-	RegionPrices map[string]RegionRates `json:"regionPricing,omitempty"`
+	ID                       string                 `json:"id"`
+	Provider                 string                 `json:"provider"`
+	Label                    string                 `json:"label"`
+	Description              string                 `json:"description"`
+	ContextWindow            int                    `json:"contextWindow"`
+	MaxOutputTokens          int                    `json:"maxOutputTokens"`
+	SupportsThinking         bool                   `json:"supportsThinking"`
+	ThinkingBudgetTokens     int                    `json:"thinkingBudgetTokens"`
+	ThinkingConfigurable     bool                   `json:"thinkingConfigurable"`
+	SupportedEffortLevels    []string               `json:"supportedEffortLevels,omitempty"`
+	DefaultEffortLevel       string                 `json:"defaultEffortLevel,omitempty"`
+	EffortBudgetTokens       map[string]int         `json:"effortBudgetTokens,omitempty"`
+	SupportsVision           bool                   `json:"supportsVision"`
+	SupportsPromptCaching    bool                   `json:"supportsPromptCaching"`
+	SupportsTools            bool                   `json:"supportsTools"`
+	ToolsRequireReasoningOff *bool                  `json:"toolsRequireReasoningOff,omitempty"`
+	RejectsForcedToolChoice  *bool                  `json:"rejectsForcedToolChoice,omitempty"`
+	RejectsTemperature       *bool                  `json:"rejectsTemperature,omitempty"`
+	WebSearchToolType        string                 `json:"webSearchToolType,omitempty"`
+	WebSearchPricePer1K      *float64               `json:"webSearchPricePer1k,omitempty"`
+	CodeExecutionToolType    string                 `json:"codeExecutionToolType,omitempty"`
+	WebFetchToolType         string                 `json:"webFetchToolType,omitempty"`
+	FreeTier                 *bool                  `json:"freeTier,omitempty"`
+	FreeTierRegions          []string               `json:"freeTierRegions,omitempty"`
+	Regions                  []string               `json:"regions,omitempty"`
+	RegionPrices             map[string]RegionRates `json:"regionPricing,omitempty"`
 	TokenRates
-	Peak        *PeakPricing        `json:"peakPricing,omitempty"`
-	LongContext *LongContextPricing `json:"longContextPricing,omitempty"`
-	Scheduled   *ScheduledPricing   `json:"scheduledPricing,omitempty"`
+	Peak            *PeakPricing        `json:"peakPricing,omitempty"`
+	LongContext     *LongContextPricing `json:"longContextPricing,omitempty"`
+	Scheduled       *ScheduledPricing   `json:"scheduledPricing,omitempty"`
+	FastPricing     *TokenRates         `json:"fastPricing,omitempty"`
+	KnowledgeCutoff string              `json:"knowledgeCutoff"`
+	DeprecatedAt    string              `json:"deprecatedAt,omitempty"`
+	Disabled        bool                `json:"disabled,omitempty"`
+	SupersededBy    string              `json:"supersededBy,omitempty"`
 }
 
 type ModeModelDefaults struct {

@@ -5,7 +5,8 @@ import { syncData } from './sync-data.mjs'
 
 const rankSource = new URL('../../packages/api/utilities/rank-score/src/', import.meta.url)
 const stackSource = new URL('../../packages/api/utilities/stack-fingerprint/src/', import.meta.url)
-const contractSources = [rankSource, stackSource]
+const modelSource = new URL('../../packages/api/resources/ai-models/src/', import.meta.url)
+const contractSources = [rankSource, stackSource, modelSource]
 const hooks = registerHooks({
   resolve(specifier, context, nextResolve) {
     if (
@@ -25,6 +26,8 @@ const { parseStackFrames } = await import(new URL('parseStackFrames.ts', stackSo
 const { normalizeFrame } = await import(new URL('normalizeFrame.ts', stackSource))
 const { fingerprintError } = await import(new URL('fingerprintError.ts', stackSource))
 const { groupErrors } = await import(new URL('groupErrors.ts', stackSource))
+const modelLookup = await import(new URL('lookup.ts', modelSource))
+const { MODELS: catalog } = await import(new URL('models.ts', modelSource))
 hooks.deregister()
 const { initialSm2State, reviewSm2 } =
   await import('../../packages/api/utilities/spaced-repetition/src/sm2.ts')
@@ -178,6 +181,86 @@ const emailChecks = [
 await syncData(
   new URL('../utilities/validation/testdata/contract.json', import.meta.url),
   JSON.stringify({ uuid: uuidChecks, email: emailChecks }, null, 2) + '\n',
+)
+
+const modelSets = [[], ['openai'], ['alibaba', 'anthropic', 'deepseek'], ['go-unavailable']].map(
+  (providers) => ({
+    providers,
+    ids: modelLookup.getAvailableModels(providers).map((model) => model.id),
+  }),
+)
+const selections = ['grok-code-fast-1', 'qwen3.7-max', 'qwen4-max', 'go-unknown-model'].map(
+  (id) => ({
+    id,
+    resolved: modelLookup.resolveSelectableModelId(id) ?? null,
+  }),
+)
+const bandedModel = {
+  id: 'go-fixture-model',
+  provider: 'go-fixture-provider',
+  inputPricePerMTok: 2,
+  outputPricePerMTok: 6,
+  cacheReadPricePerMTok: 0.2,
+  cacheWritePricePerMTok: 2,
+  regions: ['native', 'us'],
+  regionPricing: { us: { inputPricePerMTok: 7, outputPricePerMTok: 8, cacheWritePricePerMTok: 0 } },
+  peakPricing: {
+    multiplier: 2,
+    windows: [{ startMinuteUtc: 1380, endMinuteUtc: 120, daysOfWeekUtc: [5] }],
+    excludedDatesUtc: ['2026-12-11'],
+  },
+  longContextPricing: {
+    aboveInputTokens: 100,
+    inputPricePerMTok: 4,
+    outputPricePerMTok: 8,
+    cacheReadPricePerMTok: 0.4,
+    cacheWritePricePerMTok: 5,
+  },
+  scheduledPricing: {
+    effectiveFrom: '2026-12-05T00:00:00Z',
+    inputPricePerMTok: 3,
+    outputPricePerMTok: 7,
+    cacheReadPricePerMTok: 0.3,
+    cacheWritePricePerMTok: 4,
+    longContextPricing: {
+      aboveInputTokens: 100,
+      inputPricePerMTok: 5,
+      outputPricePerMTok: 9,
+      cacheReadPricePerMTok: 0.5,
+      cacheWritePricePerMTok: 6,
+    },
+  },
+  extraMetadata: { preserved: true },
+}
+const requestedCards = [
+  ['2026-12-04T23:59:59.999Z', 'native', 100],
+  ['2026-12-05T00:00:00Z', undefined, 101],
+  ['2026-12-05T02:00:00Z', 'unsupported', 101],
+  ['2026-12-05T00:30:00Z', 'us', 1000],
+  ['2026-12-12T00:30:00Z', 'native', 1000],
+]
+const pricedModels = [
+  ...catalog.filter((model) => model.peakPricing || model.regionPricing),
+  bandedModel,
+]
+const modelRates = pricedModels.map((model) => ({
+  id: model.id,
+  cases: requestedCards.map(([date, region, prompt]) => {
+    const at = new Date(date)
+    return {
+      date,
+      region,
+      prompt,
+      effectiveRegion: modelLookup.effectiveModelRegion(model, region),
+      rates: modelLookup.modelRegionRates(model, region, at, prompt),
+      multiplier: modelLookup.priceMultiplierAt(model, at, region),
+      projected: model === bandedModel ? modelLookup.withEffectivePricing(model, at) : undefined,
+    }
+  }),
+}))
+await syncData(
+  new URL('../resources/aimodels/testdata/contract.json', import.meta.url),
+  JSON.stringify({ modelSets, selections, modelRates, bandedModel }, null, 2) + '\n',
 )
 
 const algorithms = ['hn', 'reddit-hot', 'reddit-best', 'reddit-controversial', 'recency', 'score']

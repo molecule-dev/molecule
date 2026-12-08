@@ -113,13 +113,31 @@ func (index *Index) ModelsByProvider(provider string) []json.RawMessage {
 	return models
 }
 
+func (index *Index) selectableDefinitions(providers []string) []definition {
+	models := make([]definition, 0)
+	for _, entry := range index.definitions {
+		if entry.model.Selectable() && slices.Contains(providers, entry.model.Provider) {
+			models = append(models, entry)
+		}
+	}
+	return models
+}
+
+// SelectableModels returns the published definitions for active provider models.
+func (index *Index) SelectableModels(providers []string) []json.RawMessage {
+	entries := index.selectableDefinitions(providers)
+	models := make([]json.RawMessage, 0, len(entries))
+	for _, entry := range entries {
+		models = append(models, bytes.Clone(entry.raw))
+	}
+	return models
+}
+
 // Available projects the current rates and only exposes active provider models.
 func (index *Index) Available(providers []string, at time.Time) ([]json.RawMessage, error) {
-	models := make([]json.RawMessage, 0)
-	for _, entry := range index.definitions {
-		if !entry.model.Selectable() || !slices.Contains(providers, entry.model.Provider) {
-			continue
-		}
+	entries := index.selectableDefinitions(providers)
+	models := make([]json.RawMessage, 0, len(entries))
+	for _, entry := range entries {
 		raw, err := withEffectivePricing(entry, at)
 		if err != nil {
 			return nil, err

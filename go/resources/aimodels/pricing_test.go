@@ -2,6 +2,8 @@ package aimodels_test
 
 import (
 	"encoding/json"
+	"os"
+	"reflect"
 	"slices"
 	"strings"
 	"testing"
@@ -9,6 +11,109 @@ import (
 
 	"github.com/molecule-dev/molecule/go/resources/aimodels"
 )
+
+func TestTypeScriptModelCatalogContract(t *testing.T) {
+	data, err := os.ReadFile("testdata/contract.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		ModelSets []struct {
+			Providers, IDs []string
+		}
+		Selections []struct {
+			ID       string
+			Resolved *string
+		}
+		ModelRates []struct {
+			ID    string
+			Cases []struct {
+				Date                    time.Time
+				Region, EffectiveRegion string
+				Prompt                  int
+				Rates                   aimodels.TokenRates
+				Multiplier              float64
+				Projected               json.RawMessage
+			}
+		}
+		BandedModel json.RawMessage
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil || len(fixture.ModelRates) == 0 {
+		t.Fatal("invalid TypeScript model fixtures")
+	}
+	index, err := aimodels.DefaultIndex()
+	if err != nil {
+		t.Fatal(err)
+	}
+	matchWire := func(raw, expected json.RawMessage) {
+		t.Helper()
+		var actual, reference any
+		if json.Unmarshal(raw, &actual) != nil || json.Unmarshal(expected, &reference) != nil || !reflect.DeepEqual(actual, reference) {
+			t.Fatal("typed catalog definition or pricing projection differed from TypeScript")
+		}
+	}
+	models, err := aimodels.Catalog()
+	if err != nil || len(models) == 0 {
+		t.Fatal("expected the synchronized TypeScript catalog")
+	}
+	for _, raw := range models {
+		var model aimodels.Model
+		if err := json.Unmarshal(raw, &model); err != nil {
+			t.Fatal(err)
+		}
+		wire, err := json.Marshal(model)
+		if err != nil {
+			t.Fatal(err)
+		}
+		matchWire(wire, raw)
+	}
+	for _, expected := range fixture.ModelSets {
+		var ids []string
+		for _, raw := range index.SelectableModels(expected.Providers) {
+			var model aimodels.Model
+			if err := json.Unmarshal(raw, &model); err != nil {
+				t.Fatal(err)
+			}
+			ids = append(ids, model.ID)
+		}
+		if !slices.Equal(ids, expected.IDs) {
+			t.Fatalf("active model list differed for %v", expected.Providers)
+		}
+	}
+	for _, expected := range fixture.Selections {
+		id, found := index.ResolveSelectableID(expected.ID)
+		if found != (expected.Resolved != nil) || (found && id != *expected.Resolved) {
+			t.Fatalf("model successor differed for %q", expected.ID)
+		}
+	}
+	var banded aimodels.Model
+	if err := json.Unmarshal(fixture.BandedModel, &banded); err != nil || banded.ID == "" {
+		t.Fatal("invalid TypeScript scheduled catalog definition")
+	}
+	for _, entry := range fixture.ModelRates {
+		model, found := index.GetModel(entry.ID)
+		if entry.ID == banded.ID {
+			model, found = banded, true
+		}
+		if !found {
+			t.Fatalf("pricing fixture could not look up %s", entry.ID)
+		}
+		for _, expected := range entry.Cases {
+			if model.EffectiveRegion(expected.Region) != expected.EffectiveRegion ||
+				model.RegionRates(expected.Region, expected.Date, expected.Prompt) != expected.Rates ||
+				model.PriceMultiplierAt(expected.Date, expected.Region) != expected.Multiplier {
+				t.Fatalf("effective metering differed for %s at %s", model.ID, expected.Date)
+			}
+			if len(expected.Projected) != 0 {
+				output, err := aimodels.WithEffectivePricing(fixture.BandedModel, expected.Date)
+				if err != nil {
+					t.Fatal(err)
+				}
+				matchWire(output, expected.Projected)
+			}
+		}
+	}
+}
 
 func TestModelCatalogRetainsHistoricalDefinitionsAndResolvesSelection(t *testing.T) {
 	catalog, err := aimodels.DefaultIndex()
