@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "21aad6e8933569ab46c6a99261bc92aa324b24a4",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T16:55:43Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/ai/conformance/native_test.go",
+      "case": "TestNativeVendorsLive/anthropic",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/conformance/native_test.go",
+      "case": "TestNativeVendorsLive/google",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/deepseek",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/ai/opencompat/client_test.go",
+      "case": "TestCompatibleVendorsLive/openai",
+      "status": "passed"
+    }
+  ]
+}

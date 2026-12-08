@@ -233,12 +233,14 @@
     ]
   },
   "@molecule/api-ai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/ai/chat.go",
       "go/core/ai/providers.go",
       "go/core/ai/options.go",
-      "go/core/ai/message.go"
+      "go/core/ai/message.go",
+      "go/core/ai/browser_js.go",
+      "go/internal/serveronly/guard_js.go"
     ],
     "checks": [
       {
@@ -255,7 +257,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       },
       {
         "mode": "stub-server",
@@ -266,7 +268,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       },
       {
         "mode": "stub-server",
@@ -337,7 +339,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       },
       {
         "mode": "stub-server",
@@ -348,7 +350,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/google",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       },
       {
         "mode": "contract",
@@ -403,6 +405,36 @@
         "path": "go/app/conversations_test.go",
         "case": "TestSQLiteConversationHTTP",
         "receipt": "go/evidence/local-live-ai-native-05ac94b496.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/ai/providers_test.go",
+        "case": "TestChatDefaultsAndToolDeclaration"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/retry_test.go",
+        "case": "TestCompatibleRateLimitRetry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/retry_test.go",
+        "case": "TestCompatibleRetryRespectsLongWaitAndCancellation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/watchdog_test.go",
+        "case": "TestCompatibleStreamStallPhases"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestDeepSeekServerSearchAndUsage"
       }
     ]
   },
@@ -447,7 +479,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       }
     ]
   },
@@ -790,12 +822,32 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       },
       {
         "mode": "contract",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestDeepSeekImageEstimateUsesResolvedVendorEndpoint"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/retry_test.go",
+        "case": "TestCompatibleRateLimitRetry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/retry_test.go",
+        "case": "TestCompatibleRetryRespectsLongWaitAndCancellation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/watchdog_test.go",
+        "case": "TestCompatibleStreamStallPhases"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/client_test.go",
+        "case": "TestDeepSeekServerSearchAndUsage"
       }
     ]
   },
@@ -952,7 +1004,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/google",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       }
     ]
   },
@@ -1215,7 +1267,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
-        "receipt": "go/evidence/vendor-live-ai-native-05ac94b496.json"
+        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
       },
       {
         "mode": "stub-server",
@@ -7072,7 +7124,8 @@
       "go/core/payments/redirect.go",
       "go/core/payments/records.go",
       "go/core/payments/config.go",
-      "go/core/payments/browser_js.go"
+      "go/core/payments/browser_js.go",
+      "go/internal/serveronly/guard_js.go"
     ],
     "checks": [
       {
@@ -7105,11 +7158,6 @@
         "mode": "contract",
         "path": "go/core/payments/config_test.go",
         "case": "TestConfigurationErrors"
-      },
-      {
-        "mode": "contract",
-        "path": "go/core/payments/browser_test.go",
-        "case": "TestBrowserImportGuard"
       },
       {
         "mode": "local-live",
@@ -7158,6 +7206,11 @@
         "path": "go/bonds/payments/stripe/stripe_test.go",
         "case": "TestStripeSavedCardSandbox",
         "receipt": "go/evidence/vendor-live-payments-08bd7111f7.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/payments"
       }
     ]
   },
