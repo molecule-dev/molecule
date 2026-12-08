@@ -9222,5 +9222,54 @@
       "rust/crates/molecule-api/src/server.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-ocr-tesseract": {
+    "checks": [
+      {
+        "case": "tesseract_tsv_preserves_lines_paragraphs_and_word_confidence",
+        "mode": "contract",
+        "path": "rust/crates/ocr-tesseract/src/lib.rs"
+      },
+      {
+        "case": "tesseract_rejects_language_paths_and_invalid_images_before_starting",
+        "mode": "contract",
+        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
+      },
+      {
+        "case": "tesseract_recognizes_a_real_local_png",
+        "mode": "local-live",
+        "path": "rust/crates/ocr-tesseract/tests/tesseract_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ocr-tesseract/src/lib.rs"
+    ],
+    "status": "partial"
+  },
+  "@molecule/api-ocr-molecule": {
+    "checks": [
+      {
+        "case": "hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals",
+        "mode": "stub-server",
+        "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/hosted-ai/src/ocr.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-ocr-llm": {
+    "checks": [
+      {
+        "case": "llm_ocr_sends_image_language_and_model_without_tools_or_inferred_confidence",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/ocr_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/ai-text/src/ocr.rs"
+    ],
+    "status": "partial"
   }
 }

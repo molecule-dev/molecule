@@ -483,6 +483,14 @@ jobs:
             sudo apt-get install -y --no-install-recommends ffmpeg
           fi
           cargo +stable test -p molecule-api-media-streaming --locked --test streaming_contract hls_live_ffmpeg_segments_and_transcodes_local_media -- --exact --ignored
+      - name: Run native Tesseract OCR contract
+        working-directory: rust
+        run: |
+          if ! command -v tesseract >/dev/null || ! tesseract --list-langs 2>/dev/null | grep -qx eng; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng
+          fi
+          cargo +stable test -p molecule-api-ocr-tesseract --locked --test tesseract_contract tesseract_recognizes_a_real_local_png -- --exact --ignored
       - name: Run PostgreSQL database bond contract
         working-directory: rust
         env:

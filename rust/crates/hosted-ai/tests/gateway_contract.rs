@@ -18,9 +18,11 @@ use molecule_api::{
     },
     ai_translation::{Formality, LanguageType, Text, TranslateParams, Translator},
     http::HttpError,
+    ocr::{Input, OcrProvider, Options},
 };
 use molecule_api_hosted_ai::{
-    GatewayConfig, MAX_SYNTHESIS_CHARS, MAX_TRANSCRIPTION_BYTES, Speech, SpeechConfig, Translation,
+    GatewayConfig, MAX_OCR_BYTES, MAX_SYNTHESIS_CHARS, MAX_TRANSCRIPTION_BYTES, Ocr, Speech,
+    SpeechConfig, Translation,
 };
 use serde_json::{Value, json};
 
@@ -248,6 +250,91 @@ async fn hosted_speech_encodes_audio_options_and_preserves_broker_errors() {
     );
 }
 
+#[tokio::test]
+async fn hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals() {
+    let fixture = GatewayFixture::new().await;
+    let ocr = Ocr::new(Some(TOKEN), fixture.gateway()).unwrap();
+    let image = b"rust-ocr-image";
+    let options = Options {
+        language: Some("et".into()),
+    };
+    assert_eq!(ocr.name(), "molecule");
+    let result = ocr
+        .recognize(
+            Input {
+                data: image,
+                mime_type: "image/png",
+            },
+            &options,
+        )
+        .await
+        .unwrap();
+    assert_eq!(result.text, "Rust OCR text");
+    assert_eq!(result.pages[0].page_number, 1);
+    assert_eq!(result.pages[0].confidence, Some(0.94));
+    assert_eq!(
+        fixture.requests.lock().unwrap()[0].1,
+        json!({
+            "image":"cnVzdC1vY3ItaW1hZ2U=", "mimeType":"image/png", "language":"et",
+        })
+    );
+    let missing = Ocr::new(None, fixture.gateway()).unwrap();
+    let refused = missing
+        .recognize_image(
+            Input {
+                data: image,
+                mime_type: "image/png",
+            },
+            &options,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, HttpError::Rejected(401));
+    assert_eq!(
+        refused.error_key.as_deref(),
+        Some("hostedServices.error.tokenInvalid")
+    );
+    let oversized = vec![0_u8; MAX_OCR_BYTES + 1];
+    let refused = ocr
+        .recognize_image(
+            Input {
+                data: &oversized,
+                mime_type: "image/png",
+            },
+            &options,
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(refused.kind, HttpError::Rejected(413));
+    assert_eq!(
+        refused.error_key.as_deref(),
+        Some("hostedServices.error.inputTooLarge")
+    );
+    assert_eq!(fixture.requests.lock().unwrap().len(), 1);
+    let unavailable = ocr
+        .recognize_image(
+            Input {
+                data: image,
+                mime_type: "image/png",
+            },
+            &Options {
+                language: Some("rust-unavailable".into()),
+            },
+        )
+        .await
+        .unwrap_err();
+    assert_eq!(unavailable.kind, HttpError::Rejected(503));
+    assert_eq!(
+        unavailable.error_key.as_deref(),
+        Some("hostedServices.error.serviceUnavailable")
+    );
+    assert!(
+        !unavailable
+            .to_string()
+            .contains("rust-private-upstream-ocr")
+    );
+}
+
 struct GatewayFixture {
     base: String,
     requests: Observed,
@@ -261,6 +348,7 @@ impl GatewayFixture {
         let base = format!("http://{}/api/v1/services/", listener.local_addr().unwrap());
         let router = Router::new()
             .route("/api/v1/services/translation/translate", post(translate))
+            .route("/api/v1/services/ocr/recognize", post(recognize))
             .route("/api/v1/services/speech/synthesize", post(synthesize))
             .route("/api/v1/services/speech/transcribe", post(transcribe))
             .route("/wrong", post(wrong))
@@ -357,6 +445,26 @@ async fn transcribe(
     Json(json!({
         "text":"Rust audible text","language":"et","duration":1.25,
         "segments":[{"id":0,"start":0.0,"end":1.25,"text":"Rust audible text"}],
+    }))
+    .into_response()
+}
+
+async fn recognize(
+    State(state): State<Observed>,
+    headers: HeaderMap,
+    Json(body): Json<Value>,
+) -> Response {
+    record(&state, "recognize", &headers, body.clone());
+    if body["language"] == "rust-unavailable" {
+        return (
+            StatusCode::SERVICE_UNAVAILABLE,
+            Json(json!({
+                "errorKey":"hostedServices.error.serviceUnavailable","error":"rust-private-upstream-ocr",
+            })),
+        ).into_response();
+    }
+    Json(json!({
+        "text":"Rust OCR text","pages":[{"pageNumber":1,"text":"Rust OCR text","confidence":0.94}],
     }))
     .into_response()
 }

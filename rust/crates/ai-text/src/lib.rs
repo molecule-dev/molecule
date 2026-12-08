@@ -3,6 +3,7 @@
 pub mod classification;
 pub mod composer;
 pub mod extraction;
+pub mod ocr;
 pub mod summarization;
 pub mod translation;
 
