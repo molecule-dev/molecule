@@ -38,6 +38,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-quiz-generation", "ai/quizgeneration"},
 		{"ai-rag-qa", "ai/ragqa"},
 		{"ai-moderation-pipeline", "ai/moderationpipeline"},
+		{"ai-workflow-engine", "ai/workflowengine"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"feed", "utilities/feed"},
 		{"ci-github-actions", "ci/githubactions"},

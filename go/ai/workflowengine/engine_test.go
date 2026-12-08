@@ -7,11 +7,13 @@ import (
 	"errors"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/ai/opencompat"
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
@@ -152,6 +154,78 @@ func TestWorkflowFailsClosedAndStopsAtFirstError(t *testing.T) {
 type httpFixture struct {
 	calls  *atomic.Int32
 	secret string
+}
+
+func TestWorkflowTemplateBudgetStopsBeforeActionsAndIO(t *testing.T) {
+	var calls atomic.Int32
+	transport := &httpFixture{calls: &calls}
+	engine, err := New(Options{HTTP: transport, HTTPOrigins: []string{"https://go-approved.example"},
+		Triggers: map[string]Trigger{"go-start": func(context.Context, map[string]any) (map[string]any, error) {
+			return map[string]any{"description": strings.Repeat("Go fixture. ", 6000)}, nil
+		}},
+		Actions: map[string]Handler{"go-record": func(_ context.Context, params map[string]any) (any, error) {
+			calls.Add(1)
+			return params["message"], nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const template = "${$.description}"
+	xl := strings.Repeat(template, 20)
+	for _, step := range []Step{
+		Action{Name: "go-record", Params: map[string]any{"nested": []any{xl}}},
+		HTTP{URL: "https://go-approved.example/", Body: map[string]any{"text": xl}},
+		AIPrompt{Prompt: xl, Output: "answer"},
+	} {
+		result := engine.Execute(t.Context(), Definition{Trigger: "go-start", Steps: []Step{step}})
+		if result.OK || len(result.Trace) != 1 || result.Trace[0].Error != ErrDefinition.Error() || calls.Load() != 0 {
+			t.Fatal("oversized templates should fail before invoking an action or provider")
+		}
+	}
+	result := engine.Execute(t.Context(), Definition{Trigger: "go-start", Steps: []Step{
+		Action{Name: "go-record", Params: map[string]any{"message": "Review " + template}, Output: "summary"},
+	}})
+	summary, _ := result.Context["summary"].(string)
+	if !result.OK || calls.Load() != 1 || !strings.HasPrefix(summary, "Review Go fixture. ") {
+		t.Fatal("the workflow did not render an ordinary template within its budget")
+	}
+}
+
+func TestWorkflowOpenAILive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_AI_COMPOSITION") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
+		t.Skip("live workflow verification requires an opted-in OpenAI credential")
+	}
+	provider, err := opencompat.New(opencompat.Config{Name: "openai", Endpoint: "https://api.openai.com/v1/chat/completions",
+		DefaultModel: "gpt-4.1-mini", APIKey: os.Getenv("OPENAI_API_KEY")})
+	if err != nil {
+		t.Fatal("could not initialize the OpenAI workflow bond")
+	}
+	registry := new(bond.Registry)
+	if err := bond.Register[ai.Provider](registry, ai.Category, provider); err != nil {
+		t.Fatal(err)
+	}
+	engine, err := New(Options{Registry: registry,
+		Triggers: map[string]Trigger{"go-start": func(context.Context, map[string]any) (map[string]any, error) {
+			return map[string]any{"reviewCode": "GO-CEDAR"}, nil
+		}},
+		Actions: map[string]Handler{"go-capture": func(_ context.Context, params map[string]any) (any, error) {
+			value, _ := params["code"].(string)
+			return strings.TrimSpace(value) == "GO-CEDAR", nil
+		}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := engine.Execute(t.Context(), Definition{Trigger: "go-start", Steps: []Step{
+		Condition{Expression: "$.reviewCode === 'GO-CEDAR'"},
+		AIPrompt{Prompt: "Return exactly this fixture code, with no punctuation or formatting: ${$.reviewCode}", Output: "review.result"},
+		Action{Name: "go-capture", Params: map[string]any{"code": "${$.review.result}"}, Output: "recorded"},
+	}})
+	if !run.OK || len(run.Trace) != 3 || run.Trace[0].Outcome != Executed || run.Trace[1].Outcome != Executed ||
+		run.Trace[2].Outcome != Executed || run.Context["recorded"] != true {
+		t.Fatal("live workflow did not retain the resolved answer and deterministic action result")
+	}
 }
 
 func (stub *httpFixture) Do(context.Context, httpclient.Request) (httpclient.Response, error) {

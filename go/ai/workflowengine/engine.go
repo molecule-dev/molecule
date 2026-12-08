@@ -326,7 +326,12 @@ func (step Action) execute(ctx context.Context, engine *Engine, values map[strin
 	}
 	params := make(map[string]any)
 	if input != nil {
-		params = resolve(input, values).(map[string]any)
+		budget := templateBudget{remaining: maxPayload}
+		resolved, err := budget.resolve(input, values)
+		if err != nil {
+			return false, err
+		}
+		params = resolved.(map[string]any)
 	}
 	output, err := handler(ctx, params)
 	if err != nil {
@@ -339,8 +344,9 @@ func (step AIPrompt) execute(ctx context.Context, engine *Engine, values map[str
 	if !validPath(step.Output) {
 		return false, ErrDefinition
 	}
-	prompt := resolveString(step.Prompt, values)
-	if strings.TrimSpace(prompt) == "" || len(prompt) > maxPayload {
+	budget := templateBudget{remaining: maxPayload}
+	prompt, err := budget.resolveString(step.Prompt, values)
+	if err != nil || strings.TrimSpace(prompt) == "" {
 		return false, ErrDefinition
 	}
 	provider, err := engine.chat.Resolve("")
@@ -360,9 +366,13 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 	if step.Output != "" && !validPath(step.Output) {
 		return false, ErrDefinition
 	}
-	address := resolveString(step.URL, values)
+	addressBudget := templateBudget{remaining: 8192}
+	address, err := addressBudget.resolveString(step.URL, values)
+	if err != nil {
+		return false, err
+	}
 	target, err := url.Parse(address)
-	if err != nil || len(address) > 8192 || strings.ContainsAny(address, "\\\r\n\x00") {
+	if err != nil || strings.ContainsAny(address, "\\\r\n\x00") {
 		return false, ErrDefinition
 	}
 	if _, approved := engine.origins[origin(target)]; !approved {
@@ -383,10 +393,11 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 	default:
 		return false, ErrDefinition
 	}
+	budget := templateBudget{remaining: maxPayload}
 	header := make(http.Header, len(step.Headers))
 	for key, source := range step.Headers {
-		resolved := resolveString(source, values)
-		if !headerName.MatchString(key) || len(resolved) > 8192 || strings.ContainsAny(resolved, "\x00\r\n") {
+		resolved, err := budget.resolveString(source, values)
+		if err != nil || !budget.claim(len(key)) || !headerName.MatchString(key) || len(resolved) > 8192 || strings.ContainsAny(resolved, "\x00\r\n") {
 			return false, ErrDefinition
 		}
 		switch strings.ToLower(key) {
@@ -397,7 +408,10 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 	}
 	query := make(url.Values, len(step.Params))
 	for name, source := range step.Params {
-		value := resolve(source, values)
+		value, err := budget.resolve(source, values)
+		if err != nil || !budget.claim(len(name)) {
+			return false, ErrDefinition
+		}
 		switch value.(type) {
 		case nil:
 			continue
@@ -413,8 +427,12 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 	if err != nil {
 		return false, ErrDefinition
 	}
+	body, err = budget.resolve(body, values)
+	if err != nil {
+		return false, err
+	}
 	response, err := client.Do(ctx, httpclient.Request{Method: method, URL: address, Query: query, Header: header,
-		Body: resolve(body, values), Timeout: 20 * time.Second})
+		Body: body, Timeout: 20 * time.Second})
 	if ctx.Err() != nil {
 		return false, ctx.Err()
 	}
@@ -448,39 +466,87 @@ func (step HTTP) execute(ctx context.Context, engine *Engine, values map[string]
 
 var placeholder = regexp.MustCompile(`\$\{\$\.([^}]+)\}`)
 
-func resolveString(text string, values map[string]any) string {
-	return placeholder.ReplaceAllStringFunc(text, func(match string) string {
-		var current any = values
-		for _, key := range strings.Split(match[4:len(match)-1], ".") {
-			current = member(current, key)
-		}
-		if current == nil || current == undefined {
-			return ""
-		}
-		return asString(current)
-	})
+type templateBudget struct{ remaining int }
+
+func (budget *templateBudget) claim(size int) bool {
+	if size > budget.remaining {
+		return false
+	}
+	budget.remaining -= size
+	return true
 }
 
-func resolve(data any, values map[string]any) any {
+func (budget *templateBudget) resolveString(text string, values map[string]any) (string, error) {
+	if len(text) > maxPayload {
+		return "", ErrDefinition
+	}
+	var result strings.Builder
+	for {
+		match := placeholder.FindStringSubmatchIndex(text)
+		if match == nil {
+			if !budget.claim(len(text)) {
+				return "", ErrDefinition
+			}
+			result.WriteString(text)
+			return result.String(), nil
+		}
+		if !budget.claim(match[0]) {
+			return "", ErrDefinition
+		}
+		result.WriteString(text[:match[0]])
+		var current any = values
+		for key := range strings.SplitSeq(text[match[2]:match[3]], ".") {
+			current = member(current, key)
+		}
+		if current != nil && current != undefined {
+			value := asString(current)
+			if !budget.claim(len(value)) {
+				return "", ErrDefinition
+			}
+			result.WriteString(value)
+		}
+		text = text[match[1]:]
+	}
+}
+
+func (budget *templateBudget) resolve(data any, values map[string]any) (any, error) {
 	switch source := data.(type) {
 	case string:
-		return resolveString(source, values)
+		return budget.resolveString(source, values)
 	case []any:
+		if !budget.claim(len(source)) {
+			return nil, ErrDefinition
+		}
 		out := make([]any, len(source))
 		for index, item := range source {
-			out[index] = resolve(item, values)
+			resolved, err := budget.resolve(item, values)
+			if err != nil {
+				return nil, err
+			}
+			out[index] = resolved
 		}
-		return out
+		return out, nil
 	case map[string]any:
 		out := make(map[string]any, len(source))
 		for key, value := range source {
-			if allowedKey(key) {
-				out[key] = resolve(value, values)
+			if !allowedKey(key) {
+				continue
 			}
+			if !budget.claim(len(key) + 1) {
+				return nil, ErrDefinition
+			}
+			resolved, err := budget.resolve(value, values)
+			if err != nil {
+				return nil, err
+			}
+			out[key] = resolved
 		}
-		return out
+		return out, nil
 	default:
-		return data
+		if !budget.claim(len(asString(data))) {
+			return nil, ErrDefinition
+		}
+		return data, nil
 	}
 }
 
