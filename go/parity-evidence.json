@@ -977,6 +977,29 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-llm": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/aispeech/llm/llm.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/llm/llm_test.go",
+        "case": "TestLLMSpeechDiarizationAndAudioContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aispeech/llm/llm_test.go",
+        "case": "TestLLMSpeechSilentInputIncompleteAndTimedOutput"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aispeech/llm/llm_test.go",
+        "case": "TestLiveGeminiSpeechThroughChat"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-openai": {
     "status": "partial",
     "implementation": [

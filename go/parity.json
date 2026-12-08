@@ -1801,9 +1801,27 @@
         "@molecule/api-ai",
         "@molecule/api-ai-speech"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/aispeech/llm/llm_test.go",
+          "case": "TestLLMSpeechDiarizationAndAudioContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aispeech/llm/llm_test.go",
+          "case": "TestLLMSpeechSilentInputIncompleteAndTimedOutput"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aispeech/llm/llm_test.go",
+          "case": "TestLiveGeminiSpeechThroughChat"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aispeech/llm/llm.go"
+      ]
     },
     "@molecule/api-ai-speech-molecule": {
       "group": "bonds",
