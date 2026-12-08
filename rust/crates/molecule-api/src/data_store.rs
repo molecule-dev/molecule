@@ -83,18 +83,21 @@ impl Page {
         default: NonZeroU32,
         maximum: NonZeroU32,
     ) -> Self {
-        let limit = integer(limit)
+        let limit = query_integer(limit)
             .filter(|limit| *limit != 0)
             .unwrap_or(i64::from(default.get()));
         Self {
             limit: NonZeroU32::new(limit.clamp(1, i64::from(maximum.get())) as u32)
                 .expect("bounded page size is positive"),
-            offset: integer(offset).unwrap_or(0).clamp(0, i64::from(u32::MAX)) as u32,
+            offset: query_integer(offset)
+                .unwrap_or(0)
+                .clamp(0, i64::from(u32::MAX)) as u32,
         }
     }
 }
 
-fn integer(value: Option<&str>) -> Option<i64> {
+/// Read the leading signed decimal integer used by legacy resource query parameters.
+pub fn query_integer(value: Option<&str>) -> Option<i64> {
     let value = value?.trim_start();
     let sign = usize::from(value.starts_with(['+', '-']));
     let length = value.as_bytes()[sign..]

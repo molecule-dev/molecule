@@ -1,5 +1,9 @@
 #[path = "oauth_route.rs"]
 mod oauth;
+#[path = "password_reset_route.rs"]
+mod password_reset;
+
+pub use password_reset::PasswordResetEmail;
 
 use std::collections::HashMap;
 use std::fmt;
@@ -53,6 +57,7 @@ pub enum StartupError {
     InvalidSigningKey,
     InvalidApplicationName,
     InvalidOAuthOrigin,
+    InvalidPasswordResetOrigin,
     PasswordProvider,
     Database(DatabaseError),
 }
@@ -68,6 +73,9 @@ impl fmt::Display for StartupError {
             }
             Self::InvalidOAuthOrigin => formatter.write_str(
                 "OAuth origin must be an HTTPS application origin or loopback HTTP origin",
+            ),
+            Self::InvalidPasswordResetOrigin => formatter.write_str(
+                "password reset origin must be an HTTPS application origin or loopback HTTP origin",
             ),
             Self::PasswordProvider => {
                 formatter.write_str("could not initialize the password provider")
@@ -91,7 +99,7 @@ struct Inner {
 
 /// Database-backed signup, current user, login, devices and TOTP endpoints.
 #[derive(Clone)]
-pub struct Auth(Arc<Inner>);
+pub struct Auth(Arc<Inner>, Option<Arc<PasswordResetEmail>>);
 
 /// The identity of a currently active device-backed session.
 pub struct AuthenticatedSession {
@@ -163,15 +171,24 @@ impl Auth {
             .await
             .map_err(StartupError::Database)?;
         let sessions = Sessions::new(signing_key, config.secure_cookies, config.trusted_origins);
-        Ok(Self(Arc::new(Inner {
-            store,
-            api_keys,
-            passwords,
-            two_factor,
-            sessions,
-            application_name: config.application_name,
-            attempts: Mutex::default(),
-        })))
+        Ok(Self(
+            Arc::new(Inner {
+                store,
+                api_keys,
+                passwords,
+                two_factor,
+                sessions,
+                application_name: config.application_name,
+                attempts: Mutex::default(),
+            }),
+            None,
+        ))
+    }
+
+    /// Deliver reset links through the selected transactional email transport.
+    pub fn with_password_reset_email(mut self, delivery: PasswordResetEmail) -> Self {
+        self.1 = Some(Arc::new(delivery));
+        self
     }
 
     /// Authenticate a request from another resource using the same cookie and bearer policy.
@@ -201,8 +218,12 @@ impl Auth {
         let credentials = Router::new()
             .route("/users", post(register))
             .route("/users/log-in", post(login))
-            .route("/users/{id}/password", patch(change_password))
+            .route(
+                "/users/{id}/password",
+                patch(change_password).post(change_password),
+            )
             .route("/users/{id}/verify-two-factor", post(two_factor))
+            .merge(password_reset::router(self.1.clone()))
             .route_layer(middleware::from_fn_with_state(state.clone(), rate_limit));
         Router::new()
             .route("/users/me", get(current).patch(update_self))
@@ -342,6 +363,7 @@ struct LogIn {
     username: Option<String>,
     email: Option<String>,
     password: Option<String>,
+    password_reset_token: Option<String>,
     device_name: Option<String>,
     two_factor_token: Option<String>,
 }
@@ -515,7 +537,21 @@ async fn login(
                 "Could not log in.",
             )
         })?;
-    let user = user.filter(|_| verified).ok_or_else(invalid_credentials)?;
+    let user = user.ok_or_else(invalid_credentials)?;
+    let reset = if verified {
+        None
+    } else {
+        let token = value
+            .password_reset_token
+            .as_deref()
+            .filter(|token| !token.is_empty())
+            .ok_or_else(invalid_credentials)?;
+        let reset = password_reset::valid_credential(&state.store, token)
+            .await?
+            .filter(|reset| reset.id == user.user.id)
+            .ok_or_else(invalid_credentials)?;
+        Some(reset)
+    };
     if user.user.two_factor_enabled {
         let Some(token) = value.two_factor_token.as_deref() else {
             return Ok(response(
@@ -542,7 +578,7 @@ async fn login(
     }
     let device = state
         .store
-        .login(&user, &device_name(value.device_name))
+        .login(&user, &device_name(value.device_name), reset.as_ref())
         .await?
         .ok_or_else(invalid_credentials)?;
     signed_in(&state, StatusCode::OK, user.user, device)

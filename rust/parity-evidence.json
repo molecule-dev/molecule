@@ -8350,7 +8350,7 @@
       "rust/crates/bookmark/src/routes.rs",
       "rust/crates/bookmark/src/store.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-cart": {
     "checks": [
@@ -9586,6 +9586,21 @@
         "runtimeCommit": "87c68b2a419cb8688c1e3d42c8a64b3a6ef75142",
         "url": "https://github.com/molecule-dev/mlcl/blob/54943c3dd7f721f474f33973a934449c7a03562f/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-required-bonds-scaffold-live.json"
+      },
+      {
+        "case": "sqlite_password_reset_matches_public_shapes_and_consumes_links_once",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/password_reset_contract.rs"
+      },
+      {
+        "case": "reset_link_survives_totp_challenge_and_is_spent_on_successful_login",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/password_reset_contract.rs"
+      },
+      {
+        "case": "postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session",
+        "mode": "contract",
+        "path": "rust/crates/auth/tests/password_reset_contract.rs"
       }
     ],
     "implementation": [
@@ -9593,7 +9608,9 @@
       "rust/crates/auth/src/store.rs",
       "rust/crates/payment-resource/src/verification.rs",
       "rust/crates/auth/src/oauth_route.rs",
-      "rust/crates/auth/src/oauth_store.rs"
+      "rust/crates/auth/src/oauth_store.rs",
+      "rust/crates/auth/src/password_reset_route.rs",
+      "rust/crates/auth/src/password_reset_store.rs"
     ],
     "status": "partial"
   },

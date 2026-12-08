@@ -5,7 +5,7 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use molecule_api::database::{Database, Parameter};
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_bookmark::Bookmarks;
+use molecule_api_bookmark::{BookmarkQuery, BookmarkStore, Bookmarks};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -84,6 +84,23 @@ async fn bookmark_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
     assert_eq!(invalid["errorKey"], "bookmark.error.validationFailed");
+    assert_eq!(
+        invalid["error"],
+        "resourceId: Too small: expected string to have >=1 characters, folder: Invalid input: expected string, received null"
+    );
+    let (status, invalid) = call(
+        &app,
+        "POST",
+        "/bookmarks",
+        Some(&token),
+        json!({"resourceId": 1, "folder": "💡".repeat(256)}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        invalid["error"],
+        "resourceType: Invalid input: expected string, received undefined, resourceId: Invalid input: expected string, received number, folder: Too big: expected string to have <=255 characters"
+    );
 
     let id = format!("rust-{}", Uuid::new_v4());
     let create = || {
@@ -105,6 +122,16 @@ async fn bookmark_contract(database: Arc<dyn Database>) {
     assert_eq!(first.1["resourceType"], "post");
     assert_eq!(first.1["resourceId"], id);
     assert_eq!(first.1["folder"], "rust-news");
+    let (status, unchanged) = call(
+        &app,
+        "POST",
+        "/bookmarks",
+        Some(&token),
+        json!({"resourceType":"post","resourceId":id,"folder":"rust-other"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::CREATED);
+    assert_eq!(unchanged, first.1);
 
     let check = format!("/bookmarks/check/post/{id}");
     let remove = format!("/bookmarks/post/{id}");
@@ -127,6 +154,32 @@ async fn bookmark_contract(database: Arc<dyn Database>) {
         list,
         json!({ "data": [first.1], "total": 1, "limit": 1, "offset": 0 })
     );
+    let (status, list) = call(
+        &app,
+        "GET",
+        "/bookmarks?offset=-2",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        list,
+        json!({ "data": [first.1], "total": 1, "limit": 20, "offset": -2 })
+    );
+    let (status, list) = call(
+        &app,
+        "GET",
+        "/bookmarks?offset=50&limit=1000",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(
+        list,
+        json!({ "data": [], "total": 1, "limit": 500, "offset": 50 })
+    );
     let (status, folders) =
         call(&app, "GET", "/bookmarks/folders", Some(&token), Value::Null).await;
     assert_eq!(status, StatusCode::OK);
@@ -136,6 +189,20 @@ async fn bookmark_contract(database: Arc<dyn Database>) {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (_, checked) = call(&app, "GET", &check, Some(&token), Value::Null).await;
     assert_eq!(checked, json!({ "bookmarked": false }));
+    let store = BookmarkStore::open(database.clone()).await.unwrap();
+    let owner_id = Uuid::parse_str(&owner).unwrap();
+    let direct = store.add(owner_id, "post", &id, None).await.unwrap();
+    assert_eq!(direct.user_id, owner);
+    assert_eq!(direct.folder, None);
+    assert!(store.check(owner_id, "post", &id).await.unwrap());
+    assert!(store.folders(owner_id).await.unwrap().is_empty());
+    let page = store
+        .list(owner_id, BookmarkQuery::default())
+        .await
+        .unwrap();
+    assert_eq!((page.total, page.limit, page.offset), (1, 20, 0));
+    assert_eq!(page.data[0].id, direct.id);
+    store.remove(owner_id, "post", &id).await.unwrap();
     for id in [&owner, &stranger] {
         database
             .query("DELETE FROM users WHERE id = $1", &[Parameter::Text(id)])

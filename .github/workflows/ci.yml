@@ -715,11 +715,13 @@ jobs:
       - name: Run SMTP and Mailpit contract
         working-directory: rust
         env:
+          MOLECULE_TEST_POSTGRESQL_URL: postgres://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/rust-conformance?sslmode=disable
           MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
           MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
         run: |
           cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
+          cargo +stable test -p molecule-api-auth --locked --test password_reset_contract postgres_and_mailpit_deliver_password_reset_and_revoke_the_live_session -- --ignored --exact
           cat > "$RUNNER_TEMP/rust-mailpit-sendmail" <<'SH'
           #!/bin/sh
           exec docker exec -i "$MOLECULE_TEST_MAILPIT_CONTAINER" /mailpit sendmail -S 127.0.0.1:1025 "$@"

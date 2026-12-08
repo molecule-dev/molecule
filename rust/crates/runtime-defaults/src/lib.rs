@@ -31,7 +31,7 @@ use molecule_api::{
     server::{self, Readiness},
     two_factor::TWO_FACTOR,
 };
-use molecule_api_auth::{Auth, AuthConfig, StartupError};
+use molecule_api_auth::{Auth, AuthConfig, PasswordResetEmail, StartupError};
 use molecule_api_email::Capture;
 use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
 use molecule_api_password_bcrypt::Bcrypt;
@@ -216,7 +216,7 @@ impl App {
         let database = self.bonds.require(DATABASE).map_err(Error::MissingBond)?;
         let passwords = self.bonds.require(PASSWORD).map_err(Error::MissingBond)?;
         let two_factor = self.bonds.require(TWO_FACTOR).map_err(Error::MissingBond)?;
-        Auth::with_providers(
+        let auth = Auth::with_providers(
             database,
             self.signing_key.expose().as_bytes(),
             config,
@@ -224,7 +224,23 @@ impl App {
             two_factor,
         )
         .await
-        .map_err(Error::Auth)
+        .map_err(Error::Auth)?;
+        if self.captured_email.is_some() {
+            return Ok(auth);
+        }
+        let email = self.bonds.require(EMAILS).map_err(Error::MissingBond)?;
+        let configuration = self.bonds.require(CONFIG).map_err(Error::MissingBond)?;
+        let origin = configuration
+            .get("SITE_ORIGIN")
+            .filter(|value| !value.expose().is_empty())
+            .or_else(|| configuration.get("APP_ORIGIN"));
+        let from = configuration
+            .get("EMAIL_FROM")
+            .map(|value| value.expose().to_owned());
+        let delivery =
+            PasswordResetEmail::new(email, origin.as_ref().map(SecretValue::expose), from)
+                .map_err(Error::Auth)?;
+        Ok(auth.with_password_reset_email(delivery))
     }
 
     pub fn router(

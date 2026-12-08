@@ -1,5 +1,7 @@
 #[path = "oauth_store.rs"]
 mod oauth;
+#[path = "password_reset_store.rs"]
+mod password_reset;
 
 use std::sync::Arc;
 
@@ -11,6 +13,7 @@ use serde::Serialize;
 use uuid::Uuid;
 
 pub(crate) use oauth::OAuthLogin;
+pub(crate) use password_reset::ResetCredential;
 
 const USERS: &str = r#"CREATE TABLE IF NOT EXISTS users (
     id TEXT PRIMARY KEY,
@@ -122,6 +125,7 @@ impl Store {
         }
         transaction.commit().await?;
         ensure_reset_columns(&*database).await?;
+        password_reset::initialize(&*database).await?;
         oauth::initialize(&*database).await?;
         Ok(Self(database))
     }
@@ -179,6 +183,7 @@ impl Store {
         &self,
         user: &PrivateUser,
         name: &str,
+        reset: Option<&ResetCredential>,
     ) -> Result<Option<Uuid>, DatabaseError> {
         let user_id = user.user.id.to_string();
         let id = Uuid::new_v4().to_string();
@@ -189,7 +194,12 @@ impl Store {
             r#"UPDATE "usersSecrets" SET "passwordHash" = "passwordHash" WHERE id = $1 AND "passwordHash" = $2 RETURNING id"#,
             &[Parameter::Text(&user_id), Parameter::Text(&user.password_hash)],
         ).await?;
-        if unchanged.rows.is_empty() {
+        if unchanged.rows.is_empty()
+            || match reset {
+                Some(reset) => !password_reset::spend_reset_token(tx.as_mut(), reset).await?,
+                None => false,
+            }
+        {
             tx.rollback().await?;
             return Ok(None);
         }
@@ -208,7 +218,11 @@ impl Store {
             .first()
             .map(|row| identifier(row, "id"))
             .transpose()?;
-        tx.commit().await?;
+        if device.is_none() && reset.is_some() {
+            tx.rollback().await?;
+        } else {
+            tx.commit().await?;
+        }
         Ok(device)
     }
 

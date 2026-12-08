@@ -7,20 +7,20 @@ use axum::middleware;
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get};
 use axum::{Extension, Json, Router};
-use molecule_api::data_store::Page;
+use molecule_api::data_store::{Page, query_integer};
 use molecule_api::database::{Database, DatabaseError};
 use molecule_api::middleware::body::{BodyRejection, JsonBody};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Map, Value, json};
 
-use crate::store::Store;
+use crate::store::{BookmarkQuery, BookmarkStore};
 
 /// The bookmark resource scoped to the signed-in user.
 pub struct Bookmarks {
     auth: Auth,
-    store: Arc<Store>,
+    store: Arc<BookmarkStore>,
 }
 
 impl Bookmarks {
@@ -28,7 +28,7 @@ impl Bookmarks {
     pub async fn new(database: Arc<dyn Database>, auth: Auth) -> Result<Self, DatabaseError> {
         Ok(Self {
             auth,
-            store: Arc::new(Store::open(database).await?),
+            store: Arc::new(BookmarkStore::open(database).await?),
         })
     }
 
@@ -47,17 +47,10 @@ impl Bookmarks {
     }
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
 struct Create {
     resource_type: String,
     resource_id: String,
-    #[serde(default, deserialize_with = "present")]
     folder: Option<String>,
-}
-
-fn present<'de, D: serde::Deserializer<'de>>(value: D) -> Result<Option<String>, D::Error> {
-    Ok(Some(String::deserialize(value)?))
 }
 
 fn invalid(message: impl Into<std::borrow::Cow<'static, str>>) -> Error {
@@ -68,7 +61,7 @@ fn invalid(message: impl Into<std::borrow::Cow<'static, str>>) -> Error {
     )
 }
 
-fn parse_body(body: Result<JsonBody<Create>, BodyRejection>) -> Result<Create, Error> {
+fn parse_body(body: Result<JsonBody<Value>, BodyRejection>) -> Result<Create, Error> {
     let body = body
         .map_err(|error| match error {
             BodyRejection::TooLarge => Error::new(
@@ -76,41 +69,74 @@ fn parse_body(body: Result<JsonBody<Create>, BodyRejection>) -> Result<Create, E
                 "middleware.error.payloadTooLarge",
                 "The request is too large.",
             ),
-            BodyRejection::InvalidField { field, .. } => invalid(format!("{field}: Invalid value")),
             _ => invalid("Invalid request"),
         })?
         .value;
-    let errors = [
-        ("resourceType", Some(body.resource_type.as_str())),
-        ("resourceId", Some(body.resource_id.as_str())),
-        ("folder", body.folder.as_deref()),
-    ]
-    .into_iter()
-    .filter_map(|(field, value)| {
-        let length = value?.encode_utf16().count();
-        if length == 0 {
-            return Some(format!(
-                "{field}: Too small: expected string to have >=1 characters"
-            ));
-        }
-        if length > 255 {
-            return Some(format!(
-                "{field}: Too big: expected string to have <=255 characters"
-            ));
-        }
-        None
-    })
-    .collect::<Vec<_>>();
-    if !errors.is_empty() {
-        return Err(invalid(errors.join(", ")));
+    let object = body.as_object().ok_or_else(|| {
+        invalid(format!(
+            ": Invalid input: expected object, received {}",
+            json_type(Some(&body))
+        ))
+    })?;
+    let values = [
+        field(object, "resourceType", false),
+        field(object, "resourceId", false),
+        field(object, "folder", true),
+    ];
+    match values {
+        [Ok(Some(resource_type)), Ok(Some(resource_id)), Ok(folder)] => Ok(Create {
+            resource_type,
+            resource_id,
+            folder,
+        }),
+        values => Err(invalid(
+            values
+                .into_iter()
+                .filter_map(Result::err)
+                .collect::<Vec<_>>()
+                .join(", "),
+        )),
     }
-    Ok(body)
+}
+
+fn field(input: &Map<String, Value>, name: &str, optional: bool) -> Result<Option<String>, String> {
+    let value = input.get(name);
+    if value.is_none() && optional {
+        return Ok(None);
+    }
+    let Some(text) = value.and_then(Value::as_str) else {
+        return Err(format!(
+            "{name}: Invalid input: expected string, received {}",
+            json_type(value)
+        ));
+    };
+    match text.chars().count() {
+        0 => Err(format!(
+            "{name}: Too small: expected string to have >=1 characters"
+        )),
+        256.. => Err(format!(
+            "{name}: Too big: expected string to have <=255 characters"
+        )),
+        _ => Ok(Some(text.to_owned())),
+    }
+}
+
+fn json_type(value: Option<&Value>) -> &'static str {
+    match value {
+        None => "undefined",
+        Some(Value::Null) => "null",
+        Some(Value::Bool(_)) => "boolean",
+        Some(Value::Number(_)) => "number",
+        Some(Value::String(_)) => "string",
+        Some(Value::Array(_)) => "array",
+        Some(Value::Object(_)) => "object",
+    }
 }
 
 async fn create(
-    State(store): State<Arc<Store>>,
+    State(store): State<Arc<BookmarkStore>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    body: Result<JsonBody<Create>, BodyRejection>,
+    body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<Response, Error> {
     let body = parse_body(body)?;
     let bookmark = store
@@ -135,7 +161,7 @@ struct ListQuery {
 }
 
 async fn list(
-    State(store): State<Arc<Store>>,
+    State(store): State<Arc<BookmarkStore>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     RawQuery(query): RawQuery,
 ) -> Result<Response, Error> {
@@ -150,12 +176,12 @@ async fn list(
     let result = store
         .list(
             user,
-            query
-                .resource_type
-                .as_deref()
-                .filter(|value| !value.is_empty()),
-            query.folder.as_deref().filter(|value| !value.is_empty()),
-            page,
+            BookmarkQuery {
+                resource_type: query.resource_type.as_deref(),
+                folder: query.folder.as_deref(),
+                limit: Some(page.limit),
+                offset: query_integer(query.offset.as_deref()).unwrap_or(0),
+            },
         )
         .await
         .map_err(|_| Error::failed("bookmark.error.listFailed", "Failed to list bookmarks"))?;
@@ -163,7 +189,7 @@ async fn list(
 }
 
 async fn folders(
-    State(store): State<Arc<Store>>,
+    State(store): State<Arc<BookmarkStore>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
 ) -> Result<Response, Error> {
     let folders = store
@@ -174,7 +200,7 @@ async fn folders(
 }
 
 async fn check(
-    State(store): State<Arc<Store>>,
+    State(store): State<Arc<BookmarkStore>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path((kind, id)): Path<(String, String)>,
 ) -> Result<Response, Error> {
@@ -186,7 +212,7 @@ async fn check(
 }
 
 async fn remove(
-    State(store): State<Arc<Store>>,
+    State(store): State<Arc<BookmarkStore>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path((kind, id)): Path<(String, String)>,
 ) -> Result<Response, Error> {

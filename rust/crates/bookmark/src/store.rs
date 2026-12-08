@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{num::NonZeroU32, sync::Arc};
 
 use chrono::Utc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
@@ -26,31 +26,42 @@ const INDEXES: [&str; 3] = [
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Bookmark {
-    id: String,
-    user_id: String,
-    resource_type: String,
-    resource_id: String,
-    folder: Option<String>,
-    created_at: String,
-    updated_at: String,
+pub struct Bookmark {
+    pub id: String,
+    pub user_id: String,
+    pub resource_type: String,
+    pub resource_id: String,
+    pub folder: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
 }
 
+/// A filtered page of one user's saved resources.
 #[derive(Serialize)]
-pub(crate) struct Listed {
-    data: Vec<Bookmark>,
-    total: u64,
-    limit: u32,
-    offset: u32,
+pub struct BookmarkPage {
+    pub data: Vec<Bookmark>,
+    pub total: u64,
+    pub limit: u32,
+    pub offset: i64,
 }
 
-pub(crate) struct Store {
+/// Bookmark service filters and the requested page.
+#[derive(Default)]
+pub struct BookmarkQuery<'a> {
+    pub resource_type: Option<&'a str>,
+    pub folder: Option<&'a str>,
+    pub limit: Option<NonZeroU32>,
+    pub offset: i64,
+}
+
+/// Per-user bookmark persistence shared by the REST API and application code.
+pub struct BookmarkStore {
     database: Arc<dyn Database>,
     table: Identifier,
 }
 
-impl Store {
-    pub(crate) async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
+impl BookmarkStore {
+    pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
         let mut transaction = database.begin().await?;
         transaction.query(SCHEMA, &[]).await?;
         for index in INDEXES {
@@ -63,7 +74,7 @@ impl Store {
         })
     }
 
-    pub(crate) async fn add(
+    pub async fn add(
         &self,
         user: Uuid,
         resource_type: &str,
@@ -100,46 +111,54 @@ impl Store {
         Ok(bookmark)
     }
 
-    pub(crate) async fn list(
+    pub async fn list(
         &self,
         user: Uuid,
-        resource_type: Option<&str>,
-        folder: Option<&str>,
-        page: Page,
-    ) -> Result<Listed, DatabaseError> {
+        query: BookmarkQuery<'_>,
+    ) -> Result<BookmarkPage, DatabaseError> {
+        let page = Page {
+            limit: query
+                .limit
+                .unwrap_or(NonZeroU32::new(20).expect("fixed default page size")),
+            offset: query.offset.clamp(0, i64::from(u32::MAX)) as u32,
+        };
         let store = DataStore::new(self.database.clone());
         let mut filters = vec![owner(user)];
         filters.extend(
-            [("resourceType", resource_type), ("folder", folder)]
-                .into_iter()
-                .filter_map(|(column, value)| {
-                    Some(Filter {
-                        column: name(column),
-                        comparison: Comparison::Equal(Parameter::Text(value?)),
-                    })
-                }),
+            [
+                ("resourceType", query.resource_type),
+                ("folder", query.folder),
+            ]
+            .into_iter()
+            .filter_map(|(column, value)| {
+                Some(Filter {
+                    column: name(column),
+                    comparison: Comparison::Equal(Parameter::Text(
+                        value.filter(|value| !value.is_empty())?,
+                    )),
+                })
+            }),
         );
         let order = [Order {
             column: name("createdAt"),
             descending: true,
         }];
-        let (rows, total) = tokio::try_join!(
-            store.find_many(&self.table, &filters, &order, page),
-            store.count(&self.table, &filters),
-        )?;
+        let (rows, total) = store
+            .find_many_with_count(&self.table, &filters, &order, page)
+            .await?;
         let data = rows
             .into_iter()
             .map(Bookmark::try_from)
             .collect::<Result<_, _>>()?;
-        Ok(Listed {
+        Ok(BookmarkPage {
             data,
             total,
             limit: page.limit.get(),
-            offset: page.offset,
+            offset: query.offset,
         })
     }
 
-    pub(crate) async fn folders(&self, user: Uuid) -> Result<Vec<String>, DatabaseError> {
+    pub async fn folders(&self, user: Uuid) -> Result<Vec<String>, DatabaseError> {
         let store = DataStore::new(self.database.clone());
         let filters = [
             owner(user),
@@ -148,7 +167,9 @@ impl Store {
                 comparison: Comparison::IsNotNull,
             },
         ];
-        let bookmarks = store.find_all(&self.table, &filters, &[]).await?;
+        let bookmarks = store
+            .project(&self.table, &[name("folder")], &filters)
+            .await?;
         let mut folders = bookmarks
             .into_iter()
             .map(|mut row| take_text(&mut row, "folder"))
@@ -159,12 +180,7 @@ impl Store {
         Ok(folders)
     }
 
-    pub(crate) async fn check(
-        &self,
-        user: Uuid,
-        kind: &str,
-        id: &str,
-    ) -> Result<bool, DatabaseError> {
+    pub async fn check(&self, user: Uuid, kind: &str, id: &str) -> Result<bool, DatabaseError> {
         let store = DataStore::new(self.database.clone());
         Ok(store
             .find_one(&self.table, &owned(user, kind, id))
@@ -172,12 +188,7 @@ impl Store {
             .is_some())
     }
 
-    pub(crate) async fn remove(
-        &self,
-        user: Uuid,
-        kind: &str,
-        id: &str,
-    ) -> Result<(), DatabaseError> {
+    pub async fn remove(&self, user: Uuid, kind: &str, id: &str) -> Result<(), DatabaseError> {
         let store = DataStore::new(self.database.clone());
         store
             .delete_where(&self.table, &owned(user, kind, id))
