@@ -14,6 +14,7 @@ var (
 	ErrProviderConfig = errors.New("ai: provider configuration is incomplete")
 	ErrIncomplete     = errors.New("ai: upstream completion ended before its terminal event")
 	ErrProvider       = errors.New("ai: upstream completion failed")
+	ErrStreamStalled  = errors.New("ai: upstream completion stopped making progress")
 )
 
 // Role distinguishes user, assistant, and application instructions.
@@ -65,12 +66,14 @@ type Chat struct {
 	Model        string
 	Messages     []Message
 	Tools        []Tool
+	ServerTools  []ServerTool
 	System       string
 	Temperature  *float64
 	MaxTokens    int
 	RequestID    string
 	NonStreaming bool
 	Thinking     *Thinking
+	Speed        Speed
 	ToolChoice   *ToolChoice
 	Stop         []string
 	EndUserID    EndUserID

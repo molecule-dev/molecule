@@ -26,9 +26,13 @@ func TestAnthropicNativeProtocol(t *testing.T) {
 		var payload struct {
 			Messages  []map[string]any
 			System    []map[string]any
+			Tools     []map[string]any
+			Speed     string
 			MaxTokens int `json:"max_tokens"`
 		}
-		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Messages) != 1 || len(payload.System) != 1 || payload.MaxTokens != 16 {
+		if err := json.NewDecoder(r.Body).Decode(&payload); err != nil || len(payload.Messages) != 1 || len(payload.System) != 1 ||
+			payload.MaxTokens != 16 || payload.Speed != "fast" || !strings.Contains(r.Header.Get("Anthropic-Beta"), "fast-mode-2026-02-01") ||
+			len(payload.Tools) != 1 || payload.Tools[0]["type"] != "web_search_20250305" || payload.Tools[0]["name"] != "web_search" {
 			t.Error("Anthropic did not receive the expected request contract")
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
@@ -38,7 +42,7 @@ func TestAnthropicNativeProtocol(t *testing.T) {
 			`{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","id":"go-tool","name":"read","input":{}}}`,
 			`{"type":"content_block_delta","index":1,"delta":{"type":"input_json_delta","partial_json":"{\"a\":2}"}}`,
 			`{"type":"content_block_stop","index":1}`,
-			`{"type":"message_delta","usage":{"output_tokens":5}}`,
+			`{"type":"message_delta","usage":{"output_tokens":5,"service_tier":"fast","server_tool_use":{"web_search_requests":2}}}`,
 			`{"type":"message_stop"}`,
 		} {
 			_, _ = io.WriteString(w, "data: "+part+"\n\n")
@@ -50,13 +54,15 @@ func TestAnthropicNativeProtocol(t *testing.T) {
 		t.Fatal(err)
 	}
 	system, text := "go instructions", "go user turn"
-	events, err := read(p, ai.Chat{MaxTokens: 16, Messages: []ai.Message{{Role: ai.System, Text: &system}, {Role: ai.User, Text: &text}}}, t.Context())
+	events, err := read(p, ai.Chat{MaxTokens: 16, Speed: ai.Fast,
+		ServerTools: []ai.ServerTool{{Type: "web_search_20250305", Name: "web_search"}},
+		Messages:    []ai.Message{{Role: ai.System, Text: &system}, {Role: ai.User, Text: &text}}}, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
 	last := events[len(events)-1]
 	if last.Type != "done" || last.Provider.TraceID != "go-trace" || last.Provider.ResponseID != "msg_go" ||
-		last.Usage.InputTokens != 8 || last.Usage.OutputTokens != 5 || last.Usage.CachedTokens != 3 ||
+		last.Usage.InputTokens != 8 || last.Usage.OutputTokens != 5 || last.Usage.CachedTokens != 3 || last.Usage.Speed != "fast" || last.Usage.WebSearchRequests != 2 ||
 		events[3].Type != "tool_use" || string(events[3].Input) != `{"a":2}` {
 		t.Fatal("Anthropic completion lost tool arguments, metering, or identity")
 	}
@@ -73,7 +79,7 @@ func TestGeminiNativeProtocol(t *testing.T) {
 		}
 		w.Header().Set("Content-Type", "text/event-stream")
 		_, _ = io.WriteString(w, "data: "+`{"responseId":"go-response","modelVersion":"go-model-period","candidates":[{"content":{"parts":[{"text":"reason","thought":true},{"functionCall":{"id":"go-call","name":"lookup","args":{"x":2}},"thoughtSignature":"go-signature"}]}}]}`+"\n\n")
-		_, _ = io.WriteString(w, "data: "+`{"responseId":"go-response","candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"candidatesTokenCount":3,"thoughtsTokenCount":2}}`+"\n\n")
+		_, _ = io.WriteString(w, "data: "+`{"responseId":"go-response","candidates":[{"finishReason":"STOP"}],"usageMetadata":{"promptTokenCount":5,"cachedContentTokenCount":2,"candidatesTokenCount":3,"thoughtsTokenCount":2}}`+"\n\n")
 	}))
 	defer server.Close()
 	p, err := google.New(google.Config{APIKey: "go-native-fixture", BaseURL: server.URL, Model: "go-model"})
@@ -88,7 +94,8 @@ func TestGeminiNativeProtocol(t *testing.T) {
 	}
 	last := events[len(events)-1]
 	if events[0].Type != "thinking" || events[1].Type != "tool_use" || events[1].Signature != "go-signature" ||
-		last.Type != "done" || last.Provider.ResponseID != "go-response" || last.Usage.OutputTokens != 5 || last.Usage.ReasoningTokens != 2 {
+		last.Type != "done" || last.Provider.ResponseID != "go-response" || last.Usage.OutputTokens != 5 || last.Usage.ReasoningTokens != 2 ||
+		last.Usage.InputTokens != 3 || last.Usage.CachedTokens != 2 {
 		t.Fatal("Gemini completion lost tool signature, usage, or response identity")
 	}
 }

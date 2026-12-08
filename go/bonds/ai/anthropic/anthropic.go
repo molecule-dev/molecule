@@ -185,13 +185,21 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 	} else if input.Temperature != nil {
 		payload["temperature"] = *input.Temperature
 	}
-	if len(input.Tools) > 0 {
-		tools := make([]map[string]any, 0, len(input.Tools))
+	if len(input.Tools) > 0 || len(input.ServerTools) > 0 {
+		tools := make([]map[string]any, 0, len(input.Tools)+len(input.ServerTools))
 		for _, tool := range input.Tools {
 			if tool.Name == "" || !json.Valid(tool.Schema) {
 				return httpclient.Request{}, errors.New("anthropic: invalid tool schema")
 			}
 			tools = append(tools, map[string]any{"name": tool.Name, "description": tool.Description, "input_schema": tool.Schema})
+		}
+		for _, server := range input.ServerTools {
+			wire, err := server.WireOptions()
+			if err != nil || server.Name == "" {
+				return httpclient.Request{}, errors.New("anthropic: server tools require a name and valid options")
+			}
+			wire["type"], wire["name"] = server.Type, server.Name
+			tools = append(tools, wire)
 		}
 		if input.CachePrompt {
 			tools[len(tools)-1]["cache_control"] = payload["cache_control"]
@@ -224,8 +232,16 @@ func (p *Provider) request(input ai.Chat) (httpclient.Request, error) {
 	header := make(http.Header)
 	header.Set("X-Api-Key", p.cfg.APIKey)
 	header.Set("Anthropic-Version", "2023-06-01")
+	var features []string
 	if manualThinking {
-		header.Set("Anthropic-Beta", "interleaved-thinking-2025-05-14")
+		features = append(features, "interleaved-thinking-2025-05-14")
+	}
+	if input.Speed == ai.Fast {
+		payload["speed"] = ai.Fast
+		features = append(features, "fast-mode-2026-02-01")
+	}
+	if len(features) > 0 {
+		header.Set("Anthropic-Beta", strings.Join(features, ","))
 	}
 	if !input.NonStreaming {
 		header.Set("Accept", "text/event-stream")

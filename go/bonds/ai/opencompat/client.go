@@ -28,6 +28,8 @@ type Config struct {
 	ModelAliases                         map[string]string
 	Retry                                RetryPolicy
 	OnRateLimit                          func(ai.RateLimitEvent)
+	StreamTimeouts                       StreamTimeouts
+	OnStreamStall                        func(ai.StreamStallEvent)
 	Timeout                              time.Duration
 	Client                               httpclient.StreamingClient
 }
@@ -53,7 +55,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 2 * time.Minute
 	}
-	if cfg.Timeout < 0 {
+	if cfg.Timeout < 0 || cfg.StreamTimeouts.FirstContent < 0 || cfg.StreamTimeouts.BetweenChunks < 0 {
 		return nil, ai.ErrProviderConfig
 	}
 	cfg.Retry, err = cfg.Retry.withDefaults()
@@ -151,9 +153,13 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 		}
 		return state.done()
 	}
+	streamContext, cancelStream := context.WithCancelCause(ctx)
+	defer cancelStream(nil)
 	var response httpclient.StreamResponse
-	err = p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
-		reply, err := p.client.Open(ctx, request)
+	attempts := 0
+	err = p.retry(streamContext, input, model, func() (int, http.Header, func(), error) {
+		attempts++
+		reply, err := p.client.Open(streamContext, request)
 		response = reply
 		return reply.Status, reply.Header, func() {
 			if reply.Body != nil {
@@ -178,7 +184,19 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	}
 	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState)}
 	state.meta.TraceID = traceID(response.Header)
-	return state.read(response.Body)
+	if p.cfg.StreamTimeouts == (StreamTimeouts{}) {
+		return state.read(response.Body)
+	}
+	watch := newStreamWatch(p.cfg.StreamTimeouts, cancelStream, ai.StreamStallEvent{
+		Provider: p.cfg.Name, Model: model, Attempt: attempts, Phase: ai.BeforeContent,
+	})
+	state.emit = func(event ai.Event) error { return watch.deliver(event, emit) }
+	err = state.read(response.Body)
+	if stalled := watch.finish(); stalled != nil {
+		ai.ReportStreamStall(p.cfg.OnStreamStall, *stalled)
+		return errors.Join(ai.ErrStreamStalled, err)
+	}
+	return err
 }
 
 func traceID(header http.Header) string {
@@ -251,8 +269,8 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 	if p.cfg.IncludeUsage && !input.NonStreaming {
 		payload["stream_options"] = map[string]bool{"include_usage": true}
 	}
-	if len(input.Tools) > 0 {
-		tools := make([]map[string]any, 0, len(input.Tools))
+	if len(input.Tools) > 0 || len(input.ServerTools) > 0 {
+		tools := make([]map[string]any, 0, len(input.Tools)+len(input.ServerTools))
 		for _, item := range input.Tools {
 			if item.Name == "" || !json.Valid(item.Schema) {
 				return httpclient.Request{}, errors.New("ai: tool name and JSON schema are required")
@@ -260,6 +278,23 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 			tools = append(tools, map[string]any{"type": "function", "function": map[string]any{
 				"name": item.Name, "description": item.Description, "parameters": item.Schema,
 			}})
+		}
+		for _, server := range input.ServerTools {
+			if p.cfg.Name != "deepseek" || server.Type != "web_search" && server.Type != "deepseek_web_search" {
+				return httpclient.Request{}, errors.New("ai: requested server tool is unavailable on this chat endpoint")
+			}
+			wire, err := server.WireOptions()
+			if err != nil {
+				return httpclient.Request{}, err
+			}
+			if len(input.Tools) > 0 {
+				if input.Thinking == nil {
+					return httpclient.Request{}, errors.New("ai: DeepSeek requires thinking when combining server search and function tools")
+				}
+				payload["thinking"] = map[string]string{"type": "enabled"}
+			}
+			wire["type"] = "deepseek_web_search"
+			tools = append(tools, wire)
 		}
 		payload["tools"] = tools
 	}

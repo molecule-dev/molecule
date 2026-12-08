@@ -328,7 +328,8 @@ func (s *completion) accept(response response) error {
 	}
 	if response.Usage != nil {
 		now := response.Usage
-		s.usage = ai.Usage{InputTokens: now.PromptTokenCount, OutputTokens: now.CandidatesTokenCount + now.ThoughtsTokenCount,
+		s.usage = ai.Usage{InputTokens: ai.UncachedInputTokens(now.PromptTokenCount, now.CachedContentTokenCount, 0),
+			OutputTokens:    now.CandidatesTokenCount + now.ThoughtsTokenCount,
 			ReasoningTokens: now.ThoughtsTokenCount, CachedTokens: now.CachedContentTokenCount}
 		snapshot := s.usage
 		if err := emit(ai.Event{Type: "usage", Usage: &snapshot}); err != nil {

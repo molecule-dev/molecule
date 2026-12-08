@@ -4,6 +4,7 @@ import (
 	"errors"
 	"os"
 	"strings"
+	"time"
 )
 
 // Profile documents the default endpoint and environment bindings of an
@@ -80,6 +81,7 @@ func Configuration(name string) (Config, error) {
 			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}
 		if name == "deepseek" {
 			configured.Retry.MaxRetries = 3
+			configured.StreamTimeouts = StreamTimeouts{FirstContent: 45 * time.Second, BetweenChunks: 45 * time.Second}
 		}
 		return configured, nil
 	}

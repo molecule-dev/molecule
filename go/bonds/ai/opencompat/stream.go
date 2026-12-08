@@ -19,16 +19,43 @@ type chunk struct {
 		FinishReason   string `json:"finish_reason"`
 		Delta, Message *delta
 	}
-	Usage *struct {
-		PromptTokens     int `json:"prompt_tokens"`
-		CompletionTokens int `json:"completion_tokens"`
-		PromptDetails    struct {
-			CachedTokens int `json:"cached_tokens"`
-		} `json:"prompt_tokens_details"`
-		CompletionDetails struct {
-			ReasoningTokens int `json:"reasoning_tokens"`
-		} `json:"completion_tokens_details"`
+	Usage *usage `json:"usage"`
+}
+
+type usage struct {
+	PromptTokens     int  `json:"prompt_tokens"`
+	CompletionTokens int  `json:"completion_tokens"`
+	CacheHits        *int `json:"prompt_cache_hit_tokens"`
+	CacheMisses      *int `json:"prompt_cache_miss_tokens"`
+	Searches         int  `json:"tool_search"`
+	ServerTools      struct {
+		Searches *int `json:"tool_search"`
+	} `json:"server_tool_use"`
+	PromptDetails struct {
+		CachedTokens int `json:"cached_tokens"`
+		Written      int `json:"cache_creation_tokens"`
+	} `json:"prompt_tokens_details"`
+	CompletionDetails struct {
+		ReasoningTokens int `json:"reasoning_tokens"`
+	} `json:"completion_tokens_details"`
+}
+
+func (current usage) normalized() ai.Usage {
+	cached := current.PromptDetails.CachedTokens
+	if current.CacheHits != nil {
+		cached = *current.CacheHits
 	}
+	input := ai.UncachedInputTokens(current.PromptTokens, cached, current.PromptDetails.Written)
+	if current.CacheMisses != nil {
+		input = *current.CacheMisses
+	}
+	searches := current.Searches
+	if current.ServerTools.Searches != nil {
+		searches = *current.ServerTools.Searches
+	}
+	return ai.Usage{InputTokens: max(0, input), OutputTokens: max(0, current.CompletionTokens),
+		CachedTokens: max(0, cached), CacheCreationTokens: max(0, current.PromptDetails.Written),
+		ReasoningTokens: max(0, current.CompletionDetails.ReasoningTokens), WebSearchRequests: max(0, searches)}
 }
 
 type delta struct {
@@ -174,9 +201,7 @@ func (s *streamState) accept(input chunk) error {
 		}
 	}
 	if input.Usage != nil {
-		current := input.Usage
-		s.usage = ai.Usage{InputTokens: current.PromptTokens, OutputTokens: current.CompletionTokens,
-			CachedTokens: current.PromptDetails.CachedTokens, ReasoningTokens: current.CompletionDetails.ReasoningTokens}
+		s.usage = input.Usage.normalized()
 		snapshot := s.usage
 		if err := emit(ai.Event{Type: "usage", Usage: &snapshot}); err != nil {
 			return err

@@ -126,6 +126,35 @@ func TestCompatibleRequestControls(t *testing.T) {
 	}
 }
 
+func TestDeepSeekServerSearchAndUsage(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		var payload struct {
+			Tools []map[string]any
+		}
+		if err := json.NewDecoder(request.Body).Decode(&payload); err != nil || len(payload.Tools) != 1 ||
+			payload.Tools[0]["type"] != "deepseek_web_search" || payload.Tools[0]["name"] != nil || payload.Tools[0]["max_uses"] != float64(2) {
+			t.Error("DeepSeek did not receive the native server-side tool form")
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"id":"go-search-response","choices":[{"message":{"content":"go-result"},"finish_reason":"stop"}],
+			"usage":{"prompt_tokens":12,"prompt_cache_hit_tokens":0,"prompt_cache_miss_tokens":9,
+			"prompt_tokens_details":{"cached_tokens":7},"completion_tokens":6,"tool_search":5,"server_tool_use":{"tool_search":2}}}`)
+	}))
+	defer server.Close()
+	provider, err := opencompat.New(opencompat.Config{Name: "deepseek", Endpoint: server.URL, DefaultModel: "deepseek-flash", APIKey: "go-fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	message := "go search fixture"
+	input := ai.Chat{NonStreaming: true, Messages: []ai.Message{{Role: ai.User, Text: &message}},
+		ServerTools: []ai.ServerTool{{Type: "web_search", Name: "go-search", Options: map[string]json.RawMessage{"max_uses": json.RawMessage(`2`)}}}}
+	var last ai.Event
+	if err = provider.Chat(t.Context(), input, func(event ai.Event) error { last = event; return nil }); err != nil || last.Type != "done" ||
+		last.Usage == nil || last.Usage.InputTokens != 9 || last.Usage.CachedTokens != 0 || last.Usage.OutputTokens != 6 || last.Usage.WebSearchRequests != 2 {
+		t.Fatalf("native metering lost the vendor's authoritative cache and search counts: %v", err)
+	}
+}
+
 func TestCompatibleChatProtocols(t *testing.T) {
 	const prompt = "go chat protocol fixture"
 	for _, profile := range opencompat.Profiles() {
@@ -150,7 +179,7 @@ func TestCompatibleChatProtocols(t *testing.T) {
 					"data: {\"id\":\"go-completion\",\"model\":\"go-model\",\"choices\":[{\"index\":0,\"delta\":{\"reasoning_content\":\"brief\",\"content\":\"OK\"}}]}\n\n"+
 					"data: {\"id\":\"go-completion\",\"choices\":[{\"index\":0,\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"go-tool\",\"function\":{\"name\":\"read\",\"arguments\":\"{\"}}]}}]}\n\n"+
 					"data: {\"id\":\"go-completion\",\"choices\":[{\"index\":0,\"finish_reason\":\"tool_calls\",\"delta\":{\"tool_calls\":[{\"index\":0,\"function\":{\"arguments\":\"\\\"x\\\":1}\"}}]}}]}\n\n"+
-					"data: {\"id\":\"go-completion\",\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":3,\"completion_tokens_details\":{\"reasoning_tokens\":1}}}\n\n"+
+					"data: {\"id\":\"go-completion\",\"choices\":[],\"usage\":{\"prompt_tokens\":5,\"completion_tokens\":3,\"prompt_tokens_details\":{\"cached_tokens\":2},\"completion_tokens_details\":{\"reasoning_tokens\":1}}}\n\n"+
 					"data: [DONE]\n\n")
 			}))
 			defer server.Close()
@@ -180,7 +209,7 @@ func TestCompatibleChatProtocols(t *testing.T) {
 			last := events[len(events)-1]
 			if last.Provider == nil || last.Provider.RequestID != "go-fixture-request" || last.Provider.TraceID != "go-trace" ||
 				last.Provider.ResponseID != "go-completion" || last.Provider.Model != "go-model" ||
-				last.Usage == nil || last.Usage.InputTokens != 5 || last.Usage.OutputTokens != 3 || last.Usage.ReasoningTokens != 1 ||
+				last.Usage == nil || last.Usage.InputTokens != 3 || last.Usage.CachedTokens != 2 || last.Usage.OutputTokens != 3 || last.Usage.ReasoningTokens != 1 ||
 				string(events[len(events)-2].Input) != `{"x":1}` {
 				t.Fatal("terminal completion or tool input metadata was lost")
 			}

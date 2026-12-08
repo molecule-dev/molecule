@@ -4,8 +4,11 @@ import (
 	"crypto/hmac"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json"
 	"errors"
 	"net/http"
+	"regexp"
+	"strings"
 )
 
 // ToolChoiceMode controls how a model selects one of the declared tools.
@@ -21,6 +24,38 @@ const (
 type ToolChoice struct {
 	Mode ToolChoiceMode
 	Name string
+}
+
+// Speed is a provider's requested or reported processing tier.
+type Speed string
+
+const (
+	Standard Speed = "standard"
+	Fast     Speed = "fast"
+)
+
+// ServerTool requests a native capability handled by the upstream provider.
+type ServerTool struct {
+	Type    string
+	Name    string
+	Options map[string]json.RawMessage
+}
+
+var serverToolPart = regexp.MustCompile(`^[a-zA-Z0-9_][a-zA-Z0-9_.-]{0,95}$`)
+
+// WireOptions validates extension values without allowing options to change identity.
+func (tool ServerTool) WireOptions() (map[string]any, error) {
+	if !serverToolPart.MatchString(tool.Type) || tool.Name != "" && !serverToolPart.MatchString(tool.Name) {
+		return nil, errors.New("ai: invalid server tool identity")
+	}
+	options := make(map[string]any, len(tool.Options)+2)
+	for key, value := range tool.Options {
+		if !serverToolPart.MatchString(key) || !json.Valid(value) || strings.EqualFold(key, "type") || strings.EqualFold(key, "name") {
+			return nil, errors.New("ai: invalid server tool option")
+		}
+		options[key] = value
+	}
+	return options, nil
 }
 
 // Validate checks that a tool selection can be satisfied by the declared tools.
@@ -72,6 +107,34 @@ func ReportRateLimit(callback func(RateLimitEvent), event RateLimitEvent) {
 	}
 }
 
+// StreamPhase identifies whether the provider started generating content.
+type StreamPhase string
+
+const (
+	BeforeContent StreamPhase = "before_content"
+	AfterContent  StreamPhase = "after_content"
+)
+
+// StreamStallEvent describes a stream that stalled after upstream acceptance.
+type StreamStallEvent struct {
+	Provider      string      `json:"provider"`
+	Model         string      `json:"model"`
+	Phase         StreamPhase `json:"phase"`
+	StallMS       int64       `json:"stallMs"`
+	Attempt       int         `json:"attempt"`
+	WillRetry     bool        `json:"willRetry"`
+	StreamedChars int         `json:"streamedChars"`
+	KeepAlives    int         `json:"keepAlives"`
+}
+
+// ReportStreamStall protects chat handling from an observability callback.
+func ReportStreamStall(callback func(StreamStallEvent), event StreamStallEvent) {
+	if callback != nil {
+		defer func() { _ = recover() }()
+		callback(event)
+	}
+}
+
 // EndUserID is an opaque, stable proxy identifier derived on the server.
 type EndUserID struct{ value string }
 
@@ -87,3 +150,10 @@ func DeriveEndUserID(key []byte, localUserID string) (EndUserID, error) {
 
 // Value is the pseudonymous identifier accepted by an upstream model provider.
 func (id EndUserID) Value() string { return id.value }
+
+// UncachedInputTokens removes cache reads and writes from a provider's input total.
+func UncachedInputTokens(total, cached, written int) int {
+	remaining := max(0, total)
+	remaining -= min(remaining, max(0, cached))
+	return remaining - min(remaining, max(0, written))
+}
