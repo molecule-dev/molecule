@@ -3118,6 +3118,79 @@
       }
     ]
   },
+  "@molecule/api-git-provider": {
+    "status": "verified",
+    "implementation": [
+      "go/core/gitprovider/provider.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/gitprovider/provider_test.go",
+        "case": "TestNamedGitProviderRegistry"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-gitea": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/gitprovider/gitea/gitea.go",
+      "go/bonds/gitprovider/internal/forge/forge.go",
+      "go/bonds/gitprovider/internal/forge/repository.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/core/gitprovider/provider_test.go",
+        "case": "TestGitProviderWire/gitea"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-github": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/gitprovider/github/github.go",
+      "go/bonds/gitprovider/internal/forge/forge.go",
+      "go/bonds/gitprovider/internal/forge/repository.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/core/gitprovider/provider_test.go",
+        "case": "TestGitProviderWire/github"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-gitlab": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/gitprovider/gitlab/gitlab.go",
+      "go/bonds/gitprovider/internal/forge/forge.go",
+      "go/bonds/gitprovider/internal/forge/repository.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/core/gitprovider/provider_test.go",
+        "case": "TestGitProviderWire/gitlab"
+      }
+    ]
+  },
+  "@molecule/api-git-provider-smolforge": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/gitprovider/smolforge/smolforge.go",
+      "go/bonds/gitprovider/internal/forge/forge.go",
+      "go/bonds/gitprovider/internal/forge/repository.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/core/gitprovider/provider_test.go",
+        "case": "TestGitProviderWire/smolforge"
+      }
+    ]
+  },
   "@molecule/api-http": {
     "status": "partial",
     "implementation": [

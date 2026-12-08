@@ -5639,9 +5639,17 @@
       "source": "packages/api/core/git-provider",
       "version": "1.0.7",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/gitprovider/provider_test.go",
+          "case": "TestNamedGitProviderRegistry"
+        }
+      ],
+      "implementation": [
+        "go/core/gitprovider/provider.go"
+      ]
     },
     "@molecule/api-git-provider-gitea": {
       "group": "bonds",
@@ -5651,9 +5659,19 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/core/gitprovider/provider_test.go",
+          "case": "TestGitProviderWire/gitea"
+        }
+      ],
+      "implementation": [
+        "go/bonds/gitprovider/gitea/gitea.go",
+        "go/bonds/gitprovider/internal/forge/forge.go",
+        "go/bonds/gitprovider/internal/forge/repository.go"
+      ]
     },
     "@molecule/api-git-provider-github": {
       "group": "bonds",
@@ -5663,9 +5681,19 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/core/gitprovider/provider_test.go",
+          "case": "TestGitProviderWire/github"
+        }
+      ],
+      "implementation": [
+        "go/bonds/gitprovider/github/github.go",
+        "go/bonds/gitprovider/internal/forge/forge.go",
+        "go/bonds/gitprovider/internal/forge/repository.go"
+      ]
     },
     "@molecule/api-git-provider-gitlab": {
       "group": "bonds",
@@ -5675,9 +5703,19 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/core/gitprovider/provider_test.go",
+          "case": "TestGitProviderWire/gitlab"
+        }
+      ],
+      "implementation": [
+        "go/bonds/gitprovider/gitlab/gitlab.go",
+        "go/bonds/gitprovider/internal/forge/forge.go",
+        "go/bonds/gitprovider/internal/forge/repository.go"
+      ]
     },
     "@molecule/api-git-provider-smolforge": {
       "group": "bonds",
@@ -5687,9 +5725,19 @@
         "@molecule/api-git-provider",
         "@molecule/api-http"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/core/gitprovider/provider_test.go",
+          "case": "TestGitProviderWire/smolforge"
+        }
+      ],
+      "implementation": [
+        "go/bonds/gitprovider/smolforge/smolforge.go",
+        "go/bonds/gitprovider/internal/forge/forge.go",
+        "go/bonds/gitprovider/internal/forge/repository.go"
+      ]
     },
     "@molecule/api-git-workspace": {
       "group": "utilities",
