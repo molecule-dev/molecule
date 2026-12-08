@@ -3,7 +3,14 @@
 import logging
 import re
 from asyncio import Future, shield
-from collections.abc import AsyncIterable, AsyncIterator, Awaitable, Callable, Sequence
+from collections.abc import (
+    AsyncIterable,
+    AsyncIterator,
+    Awaitable,
+    Callable,
+    Mapping,
+    Sequence,
+)
 from dataclasses import dataclass, field
 from typing import Protocol, cast, runtime_checkable
 from urllib.parse import quote
@@ -13,12 +20,14 @@ from fastapi.responses import StreamingResponse
 
 from molecule_api.bond import BondRegistry
 from molecule_api.http import ApiError
+from molecule_api.i18n import I18n
 
 BOND_TYPE = "uploads"
 _UPLOAD_FACTORY = "body-parser:upload-factory"
 DEFAULT_MAX_FILE_BYTES = 10 * 1024 * 1024
 DEFAULT_MAX_FIELDS = 20
 DEFAULT_MAX_FIELD_BYTES = 64 * 1024
+_MAX_FILENAME_UNITS = 200
 logger = logging.getLogger(__name__)
 BLOCKED_UPLOAD_TYPES = frozenset(
     {
@@ -37,6 +46,9 @@ INLINE_UPLOAD_TYPES = frozenset(
 )
 
 
+type UploadErrorHandler = Callable[[BaseException], None]
+
+
 class UploadAbortedError(Exception):
     """The caller canceled an in-progress upload before it became available."""
 
@@ -46,6 +58,17 @@ class UploadAbortedError(Exception):
 
 class UploadRefusedError(ApiError):
     """The storage provider refused the file under the route's upload policy."""
+
+    def __init__(
+        self,
+        status: int,
+        key: str,
+        message: str,
+        *,
+        values: Mapping[str, str | int] | None = None,
+    ) -> None:
+        super().__init__(status, key, message)
+        self.values = values
 
 
 @dataclass(frozen=True)
@@ -77,6 +100,26 @@ class UploadedFile:
         if self.completion is not None:
             await shield(self.completion)
 
+    def report_failure_to(self, callback: UploadErrorHandler) -> None:
+        """Notify the upload caller of a failure while leaving cancellations silent."""
+        if self.completion is None:
+            return
+
+        def notify(completion: Future[None]) -> None:
+            if completion.cancelled():
+                return
+            error = completion.exception()
+            if error is None or isinstance(error, UploadAbortedError):
+                return
+            try:
+                callback(error)
+            except Exception as callback_error:  # noqa: BLE001 - isolate consumer hooks
+                logger.warning(
+                    "Upload failure callback raised (%s)", type(callback_error).__name__
+                )
+
+        self.completion.add_done_callback(notify)
+
     def metadata(self) -> dict:
         """Return the file fields safe to encode in an HTTP response or persist."""
         values = {
@@ -98,7 +141,11 @@ class UploadProvider(Protocol):
     """Stream data into storage and manage the resulting opaque upload IDs."""
 
     def upload(
-        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+        self,
+        fieldname: str,
+        stream: AsyncIterable[bytes],
+        info: FileInfo,
+        on_error: UploadErrorHandler | None = None,
     ) -> UploadedFile: ...
     async def abort_upload(self, file: UploadedFile) -> None: ...
     async def delete_file(self, id: str) -> None: ...
@@ -116,6 +163,7 @@ class Uploads:
 
     def __init__(self, bonds: BondRegistry) -> None:
         self.bonds = bonds
+        self.bonds.expect_bond(BOND_TYPE)
 
     def set_provider(self, provider: UploadProvider) -> None:
         self.bonds.bond(BOND_TYPE, provider)
@@ -124,7 +172,14 @@ class Uploads:
         return self.bonds.is_bonded(BOND_TYPE)
 
     def get_provider(self) -> UploadProvider:
-        return self.bonds.require(BOND_TYPE, as_type=UploadProvider)
+        try:
+            return self.bonds.require(BOND_TYPE, as_type=UploadProvider)
+        except LookupError as error:
+            message = I18n(self.bonds).translate(
+                "uploads.error.noProvider",
+                default="Upload provider not configured. Call setProvider() first.",
+            )
+            raise LookupError(message) from error
 
 
 @dataclass(frozen=True)
@@ -262,7 +317,7 @@ def base_upload_type(mime_type: str) -> str:
 def is_blocked_upload_type(mime_type: str) -> bool:
     """Recognize active content that cannot be stored by default."""
     media = base_upload_type(mime_type)
-    subtype = media.rsplit("/", 1)[-1]
+    subtype = media.split("/", 1)[-1]
     return (
         media in BLOCKED_UPLOAD_TYPES
         or subtype.endswith("+xml")
@@ -272,10 +327,14 @@ def is_blocked_upload_type(mime_type: str) -> bool:
 
 def blocked_type_refusal(info: FileInfo) -> UploadRefusedError | None:
     """Return the standard error for an active content type refused by storage."""
-    if info.allow_active_types or not is_blocked_upload_type(info.mime_type):
+    media = base_upload_type(info.mime_type)
+    if info.allow_active_types is True or not is_blocked_upload_type(media):
         return None
     return UploadRefusedError(
-        415, "uploads.error.fileTypeBlocked", "This file type cannot be uploaded."
+        415,
+        "uploads.error.fileTypeBlocked",
+        f"Files of type {media} cannot be uploaded.",
+        values={"type": media},
     )
 
 
@@ -299,10 +358,14 @@ def send_upload(
     show = inline and is_inline_upload_type(mime_type)
     disposition = "inline" if show else "attachment"
     if filename:
-        name = (
-            filename[:200].encode("utf-16", "surrogatepass").decode("utf-16", "replace")
+        name = filename.encode("utf-16-le", "surrogatepass")[
+            : _MAX_FILENAME_UNITS * 2
+        ].decode("utf-16-le", "replace")
+        fallback = re.sub(
+            r'[^\x20-\x7e]|["\\%]',
+            lambda match: "__" if ord(match[0]) > 0xFFFF else "_",
+            name,
         )
-        fallback = re.sub(r'[^\x20-\x7e]|["\\%]', "_", name)
         disposition += (
             f"; filename=\"{fallback}\"; filename*=UTF-8''{quote(name, safe='')}"
         )

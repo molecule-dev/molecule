@@ -18,6 +18,7 @@ from molecule_api.uploads import (
     ReadableUploadProvider,
     UploadAbortedError,
     UploadedFile,
+    UploadErrorHandler,
     UploadProvider,
     blocked_type_refusal,
 )
@@ -288,10 +289,19 @@ class MirrorUploads:
             )
 
     def upload(
-        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+        self,
+        fieldname: str,
+        stream: AsyncIterable[bytes],
+        info: FileInfo,
+        on_error: UploadErrorHandler | None = None,
     ) -> UploadedFile:
         if refusal := blocked_type_refusal(info):
-            raise refusal
+            if on_error is None:
+                raise refusal
+            on_error(refusal)
+            return UploadedFile(
+                "", fieldname, info.filename or "", info.encoding, info.mime_type
+            )
         loop = asyncio.get_running_loop()
         file = UploadedFile(
             "",
@@ -301,6 +311,9 @@ class MirrorUploads:
             info.mime_type,
             completion=loop.create_future(),
         )
+        if on_error is not None:
+            file.report_failure_to(on_error)
+
         branches = [self._start(target, fieldname, info) for target in self._targets]
         reference = id(file)
         wait_task = loop.create_task(self._replicate(file, stream, branches))

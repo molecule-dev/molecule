@@ -22,6 +22,7 @@ from molecule_api.uploads import (
     ReadableUploadProvider,
     UploadAbortedError,
     UploadedFile,
+    UploadErrorHandler,
     UploadProvider,
     blocked_type_refusal,
 )
@@ -123,10 +124,19 @@ class EncryptedUploads:
         return provider
 
     def upload(
-        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+        self,
+        fieldname: str,
+        stream: AsyncIterable[bytes],
+        info: FileInfo,
+        on_error: UploadErrorHandler | None = None,
     ) -> UploadedFile:
         if refusal := blocked_type_refusal(info):
-            raise refusal
+            if on_error is None:
+                raise refusal
+            on_error(refusal)
+            return UploadedFile(
+                "", fieldname, info.filename or "", info.encoding, info.mime_type
+            )
         ciphertext = self._streams()
         context = (
             self._context(
@@ -160,6 +170,9 @@ class EncryptedUploads:
             inner.mimetype,
             completion=completion,
         )
+
+        if on_error is not None:
+            file.report_failure_to(on_error)
 
         async def wait() -> None:
             try:

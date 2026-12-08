@@ -1,6 +1,10 @@
 """Verify native filesystem uploads, route ownership, and safe download headers."""
 
 import asyncio
+import json
+import shutil
+import subprocess
+from pathlib import Path
 from typing import Annotated
 
 import pytest
@@ -17,9 +21,14 @@ from molecule_api.uploads import (
     UploadAbortedError,
     UploadedFile,
     UploadParsers,
+    UploadRefusedError,
     Uploads,
+    base_upload_type,
+    blocked_type_refusal,
     create_upload_parser,
     get_uploads,
+    is_blocked_upload_type,
+    is_inline_upload_type,
     receive_uploads,
     send_upload,
     set_parsed_uploads,
@@ -70,6 +79,8 @@ async def test_filesystem_upload_lifecycle_and_abort(tmp_path):
     provider = FilesystemUploads(directory)
     accessor = Uploads(BondRegistry())
     assert not accessor.has_provider()
+    with pytest.raises(LookupError, match="Upload provider not configured"):
+        accessor.get_provider()
     accessor.set_provider(provider)
     assert accessor.get_provider() is provider and accessor.has_provider()
     await provider.ping()
@@ -108,13 +119,130 @@ async def test_filesystem_upload_lifecycle_and_abort(tmp_path):
         await finish.wait()
         yield b"second chunk"
 
-    canceled = provider.upload("document", unfinished(), info)
+    failures = []
+    canceled = provider.upload("document", unfinished(), info, failures.append)
     await ready.wait()
     await provider.abort_upload(canceled)
     with pytest.raises(UploadAbortedError):
         await canceled.wait()
     assert not canceled.uploaded
     assert {path.name for path in directory.iterdir()} == {".gitignore"}
+    assert failures == []
+
+    broken = OSError("fixture stream failed")
+
+    async def failing_stream():
+        yield b"first chunk"
+        raise broken
+
+    failed = provider.upload("document", failing_stream(), info, failures.append)
+    with pytest.raises(OSError, match="fixture stream failed"):
+        await failed.wait()
+    assert failures == [broken]
+    blocked = provider.upload(
+        "document",
+        pieces(),
+        FileInfo("fixture.html", "7bit", "Text/HTML"),
+        failures.append,
+    )
+    assert isinstance(failures[-1], UploadRefusedError)
+    assert failures[-1].values == {"type": "text/html"}
+    assert not blocked.uploaded and blocked.completion is None
+    assert {path.name for path in directory.iterdir()} == {".gitignore"}
+
+
+def test_upload_media_and_download_headers_match_original_typescript():
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/core/uploads/src"
+    if node is None or not source.is_dir():
+        pytest.skip("Node and the original TypeScript upload contract are required")
+    samples = [
+        ["tést🙂.txt", " Text/Plain; charset=utf-8 ", True],
+        ["unsafe.html", "text/HTML", True],
+        ["fixture.mov", "VIDEO/QUICKTIME", True],
+        ["fixture.mp3", "audio/mpeg", False],
+        ["fixture.bin", "application/javascript", True],
+        ["fixture.svg", "image/svg+xml", True],
+        ["fixture.xml", "application/atom+xml", True],
+        ["fixture.js", "application/ecmascript", True],
+        ["fixture.js", "text/livescript", True],
+        ["fixture.pdf", "application/pdf", True],
+        ["x" * 199 + "🙂.png", "image/png", True],
+        ["test\ud800.txt", "text/plain", True],
+        ['fixture\r\n%".txt', "application/octet-stream", False],
+    ]
+    result = subprocess.run(
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            import { registerHooks } from 'node:module';
+            import { Readable, Writable } from 'node:stream';
+            const samples = JSON.parse(readFileSync(0, 'utf8'));
+            registerHooks({
+              resolve(specifier, context, next) {
+                if (specifier === '@molecule/api-i18n') {
+                  return {
+                    shortCircuit: true,
+                    url: 'data:text/javascript,export const t = (_, values, options) => options.defaultValue',
+                  };
+                }
+                if (specifier === './errors.js') return next('./errors.ts', context);
+                return next(specifier, context);
+              },
+            });
+            const { sendUpload, isInlineUploadType } = await import(process.argv[1] + '/send.ts');
+            const { baseUploadType, isBlockedUploadType, blockedTypeRefusal } =
+              await import(process.argv[1] + '/errors.ts');
+            const output = [];
+            for (const [filename, type, inline] of samples) {
+              const headers = {};
+              const target = new Writable({ write(buffer, encoding, done) { done(); } });
+              target.setHeader = (name, value) => { headers[name.toLowerCase()] = String(value); };
+              await sendUpload(target, Readable.from(['fixture']), { filename, type, inline, size: 7 });
+              const refused = blockedTypeRefusal({ mimeType: type });
+              output.push({
+                base: baseUploadType(type), blocked: isBlockedUploadType(type),
+                inline: isInlineUploadType(type), headers,
+                refused: refused ? [refused.status, refused.errorKey, refused.message, refused.values] : null,
+              });
+            }
+            console.log(JSON.stringify(output));
+            """,
+            source.as_uri(),
+        ],
+        input=json.dumps(samples),
+        env={},
+        capture_output=True,
+        text=True,
+        check=False,
+        timeout=10,
+    )
+    assert result.returncode == 0, result.stderr
+
+    async def payload():
+        yield b"fixture"
+
+    output = []
+    for name, mime, inline in samples:
+        response = send_upload(
+            payload(), filename=name, inline=inline, mime_type=mime, size=7
+        )
+        refusal = blocked_type_refusal(FileInfo(name, "7bit", mime))
+        output.append(
+            {
+                "base": base_upload_type(mime),
+                "blocked": is_blocked_upload_type(mime),
+                "inline": is_inline_upload_type(mime),
+                "headers": dict(response.headers),
+                "refused": [refusal.status, refusal.key, str(refusal), refusal.values]
+                if refusal
+                else None,
+            }
+        )
+    assert output == json.loads(result.stdout)
 
 
 def test_multipart_uploads_are_owned_by_the_route_until_it_succeeds(tmp_path):

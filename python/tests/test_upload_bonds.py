@@ -8,7 +8,6 @@ from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bonds.aes_encryption import AesEncryption
 from molecule_api.bonds.encrypted_uploads import (
     EncryptedUploads,
@@ -76,6 +75,15 @@ async def test_encrypted_upload_ciphertext_context_and_legacy_reads(tmp_path):
             chunks(b"contents"),
             FileInfo("active.svg", "utf-8", "image/svg+xml"),
         )
+    failures = []
+    refusal = encrypted.upload(
+        "blocked",
+        chunks(b"contents"),
+        FileInfo("active.svg", "utf-8", "image/svg+xml"),
+        failures.append,
+    )
+    assert not refusal.uploaded and refusal.completion is None
+    assert len(failures) == 1 and isinstance(failures[0], UploadRefusedError)
 
 
 async def test_mirror_optional_target_and_fallback_and_required_cleanup(tmp_path):
@@ -119,9 +127,11 @@ async def test_mirror_optional_target_and_fallback_and_required_cleanup(tmp_path
     mandatory = MirrorUploads(
         [MirrorTarget("a", primary), MirrorTarget("required", unavailable)]
     )
-    file = mandatory.upload("file", chunks(data), _INFO)
-    with pytest.raises(OSError, match="fixture target unavailable"):
+    failures = []
+    file = mandatory.upload("file", chunks(data), _INFO, failures.append)
+    with pytest.raises(OSError, match="fixture target unavailable") as failed:
         await file.wait()
+    assert failures == [failed.value]
     assert not file.uploaded and not list((tmp_path / "primary").glob("[0-9a-f]*"))
 
 
@@ -140,11 +150,13 @@ async def test_mirrored_abort_stops_every_target_and_can_be_repeated(tmp_path):
             for name in ("one", "two")
         ]
     )
-    record = mirror.upload("file", source(), _INFO)
+    failures = []
+    record = mirror.upload("file", source(), _INFO, failures.append)
     await asyncio.wait_for(active.wait(), 3)
     await asyncio.gather(mirror.abort_upload(record), mirror.abort_upload(record))
     with pytest.raises(UploadAbortedError):
         await asyncio.wait_for(record.wait(), 3)
+    assert failures == []
     assert all(not list((tmp_path / name).glob("[0-9a-f]*")) for name in ("one", "two"))
 
 
@@ -324,13 +336,37 @@ async def test_s3_sdk_put_multipart_read_head_delete_abort_object_lock(s3_server
             active.set()
             await stall.wait()
 
-        unfinished_file = provider.upload("file", unfinished(), _INFO)
+        failures = []
+        unfinished_file = provider.upload("file", unfinished(), _INFO, failures.append)
         await asyncio.wait_for(active.wait(), 5)
         assert uploads
         await provider.abort_upload(unfinished_file)
         with pytest.raises(UploadAbortedError):
             await unfinished_file.wait()
         assert not uploads and unfinished_file.id not in objects
+        assert failures == []
+        rejected = provider.upload(
+            "file",
+            chunks(b"unaccepted"),
+            FileInfo("fixture.html", "7bit", "text/html"),
+            failures.append,
+        )
+        assert not rejected.uploaded and rejected.completion is None
+        assert (
+            failures[-1].status == 415
+            and failures[-1].key == "uploads.error.fileTypeBlocked"
+        )
+
+        broken = OSError("fixture upload failed")
+
+        async def failed_source():
+            yield b"partial"
+            raise broken
+
+        failed = provider.upload("file", failed_source(), _INFO, failures.append)
+        with pytest.raises(OSError, match="fixture upload failed"):
+            await failed.wait()
+        assert failures[-1] is broken and failed.id not in objects
         assert all(request[3] for request in observed)
         locked = S3Uploads(
             S3UploadsConfig(

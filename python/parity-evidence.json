@@ -4097,13 +4097,18 @@
     ]
   },
   "@molecule/api-uploads": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/uploads.py"],
     "checks": [
       {
         "path": "python/tests/test_uploads.py",
-        "case": "registry resolution, multipart dependencies, declared media policy, failure cleanup and download response headers",
+        "case": "registry resolution, multipart dependencies, decline and cleanup behavior, and original TypeScript comparison for media types, refusal values, defensive download headers and UTF-16 filename bounds",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_upload_bonds.py",
+        "case": "storage swaps, abort without a failure callback, exactly one callback for a failed transfer, blocked MIME types, and rollback with filesystem, encryption, mirrors and an S3 SDK receiver",
+        "mode": "stub-server"
       }
     ]
   },

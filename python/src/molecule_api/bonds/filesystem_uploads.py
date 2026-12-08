@@ -16,6 +16,7 @@ from molecule_api.uploads import (
     FileInfo,
     UploadAbortedError,
     UploadedFile,
+    UploadErrorHandler,
     blocked_type_refusal,
 )
 
@@ -60,10 +61,15 @@ class FilesystemUploads:
                 )
 
     def upload(
-        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+        self,
+        fieldname: str,
+        stream: AsyncIterable[bytes],
+        info: FileInfo,
+        on_error: UploadErrorHandler | None = None,
     ) -> UploadedFile:
         """Start a file write and return its metadata and completion handle."""
-        if refusal := blocked_type_refusal(info):
+        refusal = blocked_type_refusal(info)
+        if refusal is not None and on_error is None:
             raise refusal
         loop = asyncio.get_running_loop()
         file = UploadedFile(
@@ -72,8 +78,13 @@ class FilesystemUploads:
             (info.filename or "")[:1023],
             info.encoding[:1023],
             info.mime_type[:255],
-            completion=loop.create_future(),
+            completion=loop.create_future() if refusal is None else None,
         )
+        if on_error is not None:
+            if refusal is not None:
+                on_error(refusal)
+                return file
+            file.report_failure_to(on_error)
         task = loop.create_task(self._store(file, stream))
         self._pending[file.id] = task
         task.add_done_callback(lambda _: self._pending.pop(file.id, None))

@@ -23,6 +23,7 @@ from molecule_api.uploads import (
     FileInfo,
     UploadAbortedError,
     UploadedFile,
+    UploadErrorHandler,
     blocked_type_refusal,
 )
 
@@ -274,11 +275,16 @@ class S3Uploads:
         return result
 
     def upload(
-        self, fieldname: str, stream: AsyncIterable[bytes], info: FileInfo
+        self,
+        fieldname: str,
+        stream: AsyncIterable[bytes],
+        info: FileInfo,
+        on_error: UploadErrorHandler | None = None,
     ) -> UploadedFile:
-        if refusal := blocked_type_refusal(info):
+        refusal = blocked_type_refusal(info)
+        if refusal is not None and on_error is None:
             raise refusal
-        if not self.bucket:
+        if refusal is None and not self.bucket:
             raise ValueError("AWS_S3_BUCKET is required for S3 uploads.")
         loop = asyncio.get_running_loop()
         file = UploadedFile(
@@ -287,8 +293,13 @@ class S3Uploads:
             (info.filename or "")[:1023],
             info.encoding[:1023],
             info.mime_type[:255],
-            completion=loop.create_future(),
+            completion=loop.create_future() if refusal is None else None,
         )
+        if on_error is not None:
+            if refusal is not None:
+                on_error(refusal)
+                return file
+            file.report_failure_to(on_error)
         state = _Transfer(file)
         state.task = loop.create_task(self._store(state, stream))
         self._pending[file.id] = state
