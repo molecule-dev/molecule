@@ -475,6 +475,14 @@ jobs:
           cargo +stable fmt --all --check
           cargo +stable clippy --workspace --all-targets --all-features --locked -- -D warnings
           cargo +stable test --workspace --all-features --locked
+      - name: Run live FFmpeg media streaming contract
+        working-directory: rust
+        run: |
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          cargo +stable test -p molecule-api-media-streaming --locked --test streaming_contract hls_live_ffmpeg_segments_and_transcodes_local_media -- --exact --ignored
       - name: Run PostgreSQL database bond contract
         working-directory: rust
         env:

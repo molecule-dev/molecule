@@ -6257,7 +6257,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "media_provider_rejects_input_and_output_outside_configured_scope",
+          "mode": "contract",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        },
+        {
+          "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
+          "mode": "local-live",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/media-streaming/src/lib.rs"
+      ]
     },
     "@molecule/api-media-streaming-hls": {
       "group": "bonds",
@@ -6266,7 +6281,28 @@
       "dependencies": [
         "@molecule/api-media-streaming"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hls_playlists_match_wire_text_and_reject_invalid_atoms",
+          "mode": "contract",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        },
+        {
+          "case": "media_provider_rejects_input_and_output_outside_configured_scope",
+          "mode": "contract",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        },
+        {
+          "case": "hls_live_ffmpeg_segments_and_transcodes_local_media",
+          "mode": "local-live",
+          "path": "rust/crates/media-streaming/tests/streaming_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/media-streaming/src/hls.rs",
+        "rust/crates/media-streaming/src/hls/playlist.rs"
+      ]
     },
     "@molecule/api-middleware-analytics": {
       "group": "middleware",
