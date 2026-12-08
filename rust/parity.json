@@ -2441,6 +2441,12 @@
           "case": "calendar_errors_are_redacted_and_retry_is_bounded",
           "mode": "stub-server",
           "path": "rust/crates/calendar/tests/calendar_contract.rs"
+        },
+        {
+          "case": "google_calendar_live_rejects_synthetic_refresh_grant",
+          "mode": "vendor-live",
+          "path": "rust/crates/calendar/tests/calendar_contract.rs",
+          "receipt": "rust/evidence/google-calendar-synthetic-refresh-live.json"
         }
       ],
       "implementation": [
@@ -2469,6 +2475,12 @@
           "case": "calendar_errors_are_redacted_and_retry_is_bounded",
           "mode": "stub-server",
           "path": "rust/crates/calendar/tests/calendar_contract.rs"
+        },
+        {
+          "case": "microsoft_calendar_live_rejects_synthetic_refresh_grant",
+          "mode": "vendor-live",
+          "path": "rust/crates/calendar/tests/calendar_contract.rs",
+          "receipt": "rust/evidence/microsoft-calendar-synthetic-refresh-live.json"
         }
       ],
       "implementation": [
