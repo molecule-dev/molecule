@@ -660,7 +660,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/local-python-suite-00006a2f.json",
+        "path": "python/evidence/local-python-suite-b6910109.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
@@ -706,7 +706,7 @@
         "mode": "browser-e2e"
       },
       {
-        "path": "python/evidence/local-python-suite-00006a2f.json",
+        "path": "python/evidence/local-python-suite-b6910109.json",
         "case": "Complete Python suite with live local infrastructure fixtures",
         "mode": "local-live"
       }
