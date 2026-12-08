@@ -2491,7 +2491,8 @@
         {
           "case": "audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output",
           "mode": "local-live",
-          "path": "rust/crates/audio-render/tests/audio_render_contract.rs"
+          "path": "rust/crates/audio-render/tests/audio_render_contract.rs",
+          "receipt": "rust/evidence/ffmpeg-audio-render-hosted.json"
         }
       ],
       "implementation": [
