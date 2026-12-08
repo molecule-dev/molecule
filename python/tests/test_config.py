@@ -111,6 +111,14 @@ def test_environment_binding_stringification_and_validation_match_typescript():
         "NUMBER": "0x20",
         "BOOLEAN": "false ",
         "JSON": "NaN",
+        "ASCII_ONLY": "țestad",
+        "NBSP": "\u00a0",
+        "SURROGATES": "🗨",
+        "DOT_LINE": "\r",
+        "TRAILING_LINE": "line\n",
+        "NAMED": "onetwoone",
+        "CONTROL": "\x01",
+        "IDENTITY": "q",
     }
     schema = [
         {"key": "MISSING", "required": True},
@@ -119,6 +127,18 @@ def test_environment_binding_stringification_and_validation_match_typescript():
         {"key": "JSON", "type": "json"},
         {"key": "OBJECT", "pattern": "^allowed$", "enum": [False, 3.0, None]},
         {"key": "DECIMAL", "type": "number", "min": 0.0},
+        {"key": "ASCII_ONLY", "pattern": r"^\w+$"},
+        {"key": "NBSP", "pattern": r"^\s$"},
+        {"key": "NBSP", "pattern": r"^[\S]$"},
+        {"key": "NBSP", "pattern": r"^[^\S]$"},
+        {"key": "SURROGATES", "pattern": r"^..$"},
+        {"key": "SURROGATES", "pattern": r"^.$"},
+        {"key": "DOT_LINE", "pattern": r"^.$"},
+        {"key": "DOT_LINE", "pattern": r"^[^]$"},
+        {"key": "TRAILING_LINE", "pattern": r"^line$"},
+        {"key": "NAMED", "pattern": r"^(?<part>one)two\k<part>$"},
+        {"key": "CONTROL", "pattern": r"^\cA$"},
+        {"key": "IDENTITY", "pattern": r"^\q$"},
     ]
     oracle = subprocess.run(
         [

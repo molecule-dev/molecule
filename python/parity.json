@@ -3099,7 +3099,7 @@
       "evidence": [
         {
           "path": "python/tests/test_config.py",
-          "case": "original TypeScript comparison for explicit environments, snapshots, boolean, number, array and object coercion, defaults and validation messages, plus undefined bindings, application-scoped localization, and omission of private input values",
+          "case": "Original TypeScript comparison for explicit environment strings and snapshots, coercion and defaults, Unicode regex classes, UTF-16 matching, line boundaries, named groups and control escapes, localized validation, and omission of private values",
           "mode": "contract"
         }
       ],
