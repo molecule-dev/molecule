@@ -5,6 +5,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -84,7 +85,8 @@ func TestRelayRedirectKeepsScopeAcrossMultipleHops(t *testing.T) {
 			w.Header().Set("Location", "https://sub.go-vendor.example.test/go-next")
 		case 2:
 			if request.Headers["authorization"] != "" || request.Headers["cookie"] != "" ||
-				request.Headers["content-type"] != "" || request.Method != http.MethodGet || len(request.BodyBase64) != 0 {
+				request.Headers["content-type"] != "" || request.Headers["x-go-secret"] != "" ||
+				request.Method != http.MethodGet || len(request.BodyBase64) != 0 {
 				t.Error("cross-origin request retained prior credentials, method, or body")
 			}
 			w.Header().Set("X-Relay-Status", "307")
@@ -111,6 +113,7 @@ func TestRelayRedirectKeepsScopeAcrossMultipleHops(t *testing.T) {
 	request.Header.Set("Authorization", "Bearer go-vendor-fixture")
 	request.Header.Set("Cookie", "go-session=go-private-fixture")
 	request.Header.Set("Content-Type", "text/plain")
+	request.Header.Set("X-Go-Secret", "go-vendor-private-header")
 	final, err := wire.HTTPClient().Do(request)
 	if err != nil {
 		t.Fatal(err)
@@ -119,6 +122,66 @@ func TestRelayRedirectKeepsScopeAcrossMultipleHops(t *testing.T) {
 	body, err := io.ReadAll(final.Body)
 	if err != nil || len(body) != 0 || final.StatusCode != 204 || calls.Load() != 3 {
 		t.Fatalf("redirect did not terminate on upstream 204: %v", err)
+	}
+}
+
+func TestRelayRedirectPolicyAndScopedBootstrap(t *testing.T) {
+	const credential = "go-relay-project:go-relay-fixture"
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.Header.Get("Authorization") != "Basic "+base64.StdEncoding.EncodeToString([]byte(credential)) {
+			t.Error("the configured relay did not get its fixture credential")
+		}
+		var request relayRequest
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || request.Method != http.MethodPost ||
+			request.URL != "https://go-source.example.test/go-redirect" || string(request.BodyBase64) != "go-fixture-private-body" {
+			t.Error("relay changed the initial wire request")
+		}
+		w.Header().Set("X-Relay-Status", "307")
+		w.Header().Set("Location", "https://go-target.example.test/go-next")
+	}))
+	defer server.Close()
+	t.Setenv("MOLECULE_EGRESS_RELAY_URL", server.URL)
+	t.Setenv("MOLECULE_EGRESS_CREDENTIAL", credential)
+	if _, err := New(Config{URL: server.URL + "/go-another-relay"}); err == nil {
+		t.Fatal("a different relay URL reused the environment credential")
+	}
+	for _, sample := range []struct {
+		name   string
+		policy RedirectPolicy
+	}{
+		{"manual", ManualRedirects}, {"reject", RejectRedirects}, {"follow without replay", FollowRedirects},
+	} {
+		t.Run(sample.name, func(t *testing.T) {
+			transport, err := New(Config{RedirectPolicy: sample.policy})
+			if err != nil {
+				t.Fatal("the environment-selected relay did not start")
+			}
+			if strings.Contains(fmt.Sprintf("%+v %#v", Config{Credential: credential}, transport), credential) {
+				t.Fatal("relay diagnostics exposed a credential")
+			}
+			request, err := http.NewRequestWithContext(t.Context(), http.MethodPost,
+				"https://go-source.example.test/go-redirect", strings.NewReader("go-fixture-private-body"))
+			if err != nil {
+				t.Fatal(err)
+			}
+			response, err := transport.HTTPClient().Do(request)
+			if sample.policy == ManualRedirects {
+				if err != nil || response.StatusCode != http.StatusTemporaryRedirect {
+					t.Fatal("manual redirects did not preserve the redirect response")
+				}
+				_ = response.Body.Close()
+				return
+			}
+			var failure *Error
+			if !errors.As(err, &failure) || failure.Kind != Redirect {
+				t.Fatal("redirect refusal did not report its typed failure")
+			}
+		})
+	}
+	if requests.Load() != 3 {
+		t.Fatal("relay replayed a request or used an untrusted configured endpoint")
 	}
 }
 

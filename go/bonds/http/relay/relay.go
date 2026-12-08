@@ -49,14 +49,26 @@ func (e *Error) Error() string {
 	return fmt.Sprintf("egress relay: %s", e.Kind)
 }
 
+type RedirectPolicy uint8
+
+const (
+	FollowRedirects RedirectPolicy = iota
+	ManualRedirects
+	RejectRedirects
+)
+
 type Config struct {
 	URL, Credential                   string
 	Transport                         http.RoundTripper
 	Bypass                            func(*url.URL) bool
 	Timeout                           time.Duration
 	MaxRedirects                      int
+	RedirectPolicy                    RedirectPolicy
 	MaxRequestBytes, MaxResponseBytes int64
 }
+
+func (Config) String() string     { return "Molecule egress relay configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Transport struct {
 	direct                      http.RoundTripper
@@ -65,6 +77,7 @@ type Transport struct {
 	bypass                      func(*url.URL) bool
 	timeout                     time.Duration
 	redirects                   int
+	redirectPolicy              RedirectPolicy
 	requestLimit, responseLimit int64
 }
 
@@ -72,14 +85,16 @@ var _ http.RoundTripper = (*Transport)(nil)
 
 // New requires an explicit relay endpoint and an application-scoped credential.
 func New(config Config) (*Transport, error) {
+	environmentURL := os.Getenv("MOLECULE_EGRESS_RELAY_URL")
 	if config.URL == "" {
-		config.URL = os.Getenv("MOLECULE_EGRESS_RELAY_URL")
+		config.URL = environmentURL
 	}
-	if config.Credential == "" {
+	if config.Credential == "" && config.URL == environmentURL {
 		config.Credential = os.Getenv("MOLECULE_EGRESS_CREDENTIAL")
 	}
 	address, err := url.Parse(config.URL)
 	if err != nil || !httpURL(address) || address.Fragment != "" || config.Timeout < 0 || config.MaxRedirects < 0 ||
+		config.RedirectPolicy > RejectRedirects ||
 		config.MaxRequestBytes < 0 || config.MaxResponseBytes < 0 || config.MaxRequestBytes > 32<<20 || config.MaxResponseBytes > 128<<20 {
 		return nil, &Error{Kind: ConfigError}
 	}
@@ -119,7 +134,8 @@ func New(config Config) (*Transport, error) {
 	}
 	return &Transport{
 		direct: config.Transport, address: address, authorization: "Basic " + credential, bypass: config.Bypass,
-		timeout: config.Timeout, redirects: config.MaxRedirects, requestLimit: config.MaxRequestBytes, responseLimit: config.MaxResponseBytes,
+		timeout: config.Timeout, redirects: config.MaxRedirects, redirectPolicy: config.RedirectPolicy,
+		requestLimit: config.MaxRequestBytes, responseLimit: config.MaxResponseBytes,
 	}, nil
 }
 
@@ -142,12 +158,23 @@ func (t *Transport) endpoint(address *url.URL) bool {
 // HTTPClient uses an application-local transport. It strips upstream credentials when a redirect changes origin.
 func (t *Transport) HTTPClient() *http.Client {
 	return &http.Client{Timeout: t.timeout, Transport: t, CheckRedirect: func(next *http.Request, previous []*http.Request) error {
-		if len(previous) > t.redirects || !httpURL(next.URL) || t.endpoint(next.URL) {
+		if t.redirectPolicy == ManualRedirects {
+			return http.ErrUseLastResponse
+		}
+		if t.redirectPolicy == RejectRedirects || len(previous) > t.redirects || !httpURL(next.URL) || t.endpoint(next.URL) {
 			return &Error{Kind: Redirect}
 		}
 		if crossedOrigin(next.URL, previous) {
-			for _, name := range []string{"Authorization", "Proxy-Authorization", "Cookie", "Cookie2", "Referer"} {
-				next.Header.Del(name)
+			// A preserved payload can contain credentials even when the caller set no auth header.
+			if next.Body != nil && next.Body != http.NoBody {
+				return &Error{Kind: Redirect}
+			}
+			for name := range next.Header {
+				switch strings.ToLower(name) {
+				case "accept", "accept-encoding", "accept-language", "user-agent":
+				default:
+					delete(next.Header, name)
+				}
 			}
 		}
 		if next.Method == http.MethodGet || next.Method == http.MethodHead {
@@ -175,6 +202,7 @@ func crossedOrigin(next *url.URL, previous []*http.Request) bool {
 // Client adapts the relay to Molecule's scoped HTTP bond.
 func (t *Transport) Client(cfg nethttp.Config) (*nethttp.Client, error) {
 	cfg.Transport = t
+	cfg.RejectRedirects = cfg.RejectRedirects || t.redirectPolicy != FollowRedirects
 	return nethttp.New(cfg)
 }
 

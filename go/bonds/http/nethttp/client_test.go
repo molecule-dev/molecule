@@ -6,11 +6,14 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/bonds/http/axios"
+	"github.com/molecule-dev/molecule/go/bonds/http/fetch"
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 )
@@ -74,4 +77,39 @@ func TestHTTPContract(t *testing.T) {
 	if !errors.Is(err, context.Canceled) {
 		t.Fatal("request cancellation was not classified")
 	}
+}
+
+func TestHTTPCompatibilityProvidersOnMailpit(t *testing.T) {
+	base := os.Getenv("MOLECULE_TEST_MAILPIT_URL")
+	if base == "" {
+		t.Skip("supply the local Mailpit URL for live HTTP verification")
+	}
+	check := func(t *testing.T, client httpclient.Client) httpclient.Response {
+		t.Helper()
+		response, err := client.Do(t.Context(), httpclient.Request{URL: "/"})
+		if err != nil || response.Status != http.StatusOK || !strings.Contains(string(response.Body), "Mailpit") {
+			t.Fatal("HTTP provider did not return the live service page")
+		}
+		return response
+	}
+	t.Run("fetch", func(t *testing.T) {
+		client, err := fetch.New(fetch.Config{BaseURL: base})
+		if err != nil {
+			t.Fatal("Fetch did not accept the local endpoint")
+		}
+		check(t, client)
+	})
+	t.Run("axios", func(t *testing.T) {
+		client, err := axios.New(axios.Config{NativeConfig: httpclient.NativeConfig{BaseURL: base}})
+		if err != nil {
+			t.Fatal("Axios did not accept the local endpoint")
+		}
+		client.AddResponseInterceptor(func(_ context.Context, response httpclient.Response) (httpclient.Response, error) {
+			response.Header.Set("X-Molecule-Checked", "go-live")
+			return response, nil
+		})
+		if response := check(t, client); response.Header.Get("X-Molecule-Checked") != "go-live" {
+			t.Fatal("Axios did not transform the live response")
+		}
+	})
 }
