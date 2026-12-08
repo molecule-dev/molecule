@@ -284,7 +284,10 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
 #[cfg(feature = "mysql")]
 #[test]
 fn mysql_migration_preflight_reports_only_unsupported_real_constraints() {
-    use molecule_api::database::{migration::MigrationPlan, sql_compatibility::SqlFeature};
+    use molecule_api::database::{
+        migration::MigrationPlan,
+        sql_compatibility::{SqlFeature, SqlSupport},
+    };
     use molecule_api_sqlx::{Mysql, MysqlMigrationRestriction};
 
     let scratch = Scratch::new();
@@ -311,6 +314,19 @@ fn mysql_migration_preflight_reports_only_unsupported_real_constraints() {
         std::fs::write(scratch.0.join(file), sql).unwrap();
     }
     let plan = MigrationPlan::load(&scratch.0, None).unwrap();
+    let capabilities = Mysql::sql_capabilities();
+    assert_eq!(
+        capabilities[&SqlFeature::FkReferentialAction].support,
+        SqlSupport::Native
+    );
+    assert_eq!(
+        capabilities[&SqlFeature::PartialIndex].support,
+        SqlSupport::Translated
+    );
+    assert_eq!(
+        capabilities[&SqlFeature::UniquePartialIndex].support,
+        SqlSupport::Unsupported
+    );
     let issues = Mysql::migration_issues(&plan);
     assert_eq!(issues.len(), 2);
     assert_eq!(issues[0].file, "020.sql");
@@ -461,4 +477,116 @@ async fn mysql_bindings_session_modes_errors_and_rollback() {
     assert!(events.lock().unwrap().iter().any(|event| {
         event.operation == Operation::Query && event.code.as_deref() == Some("23000")
     }));
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
+async fn mysql_migrator_translates_constraints_and_resumes_after_a_known_failure() {
+    use molecule_api::database::migration::{MigrationError, MigrationPlan, Migrator};
+    use molecule_api_sqlx::Mysql;
+    use serde_json::json;
+
+    let url = std::env::var("MOLECULE_TEST_MYSQL_URL").expect("set the disposable MySQL URL");
+    let mut target = Url::parse(&url).unwrap_or_else(|_| panic!("the MySQL test URL is invalid"));
+    assert!(
+        target.path().starts_with("/rust-"),
+        "database name must start with rust-"
+    );
+    let admin = Mysql::open(&url, FailureReporter::default()).await.unwrap();
+    let name = format!("rust-migrate-{}", Uuid::new_v4());
+    admin
+        .query(&format!("CREATE DATABASE `{name}`"), &[])
+        .await
+        .unwrap();
+    target.set_path(&format!("/{name}"));
+
+    let outcome = tokio::spawn(async move {
+        let database = Mysql::open(target.as_str(), FailureReporter::default()).await.unwrap();
+        let scratch = Scratch::new();
+        let full_path = scratch.0.join("001.sql");
+        std::fs::write(&full_path, r#"
+            CREATE TABLE IF NOT EXISTS "rust-must-not-exist" (id INTEGER);
+            CREATE UNIQUE INDEX "rust-refused" ON "rust-must-not-exist" (id) WHERE id > 0;
+        "#).unwrap();
+        let plan = MigrationPlan::load(&scratch.0, Some("rust-app")).unwrap();
+        assert!(matches!(database.migrate(&plan).await, Err(MigrationError::UnsupportedSql { .. })));
+        assert!(database.query("SHOW TABLES", &[]).await.unwrap().rows.is_empty());
+
+        std::fs::write(&full_path, r#"
+            BEGIN;
+            CREATE TABLE IF NOT EXISTS "rust-parent" (
+              "id" UUID NOT NULL DEFAULT gen_random_uuid(),
+              "label" VARCHAR(80) NOT NULL,
+              PRIMARY KEY ("id")
+            );
+            CREATE TABLE IF NOT EXISTS "rust-child" (
+              "id" UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+              "owner" UUID CONSTRAINT "rust-child-owner-fk" REFERENCES "rust-parent" ("id") ON DELETE SET NULL ON UPDATE CASCADE,
+              "description" TEXT NOT NULL DEFAULT 'UUID and REFERENCES; are fixture text',
+              "data" JSONB NOT NULL DEFAULT '{"active": true}'::jsonb,
+              "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
+            );
+            CREATE INDEX IF NOT EXISTS "rust-owner-index" ON "rust-child" USING BTREE ("owner") WHERE "owner" IS NOT NULL;
+            CREATE INDEX IF NOT EXISTS "rust-owner-index" ON "rust-child" ("owner");
+            ALTER TABLE "rust-child" ADD COLUMN IF NOT EXISTS "revision" VARCHAR(10) NOT NULL DEFAULT 'rust-v1';
+            ALTER TABLE "rust-child" ADD COLUMN IF NOT EXISTS "revision" VARCHAR(10) NOT NULL DEFAULT 'rust-v1';
+            INSERT INTO "rust-parent" ("label") VALUES ('rust-primary');
+            INSERT INTO "rust-child" ("owner") SELECT "id" FROM "rust-parent" WHERE "label" = 'rust-primary';
+            COMMIT;
+        "#).unwrap();
+        let plan = MigrationPlan::load(&scratch.0, Some("rust-app")).unwrap();
+        let (one, two) = tokio::join!(database.migrate(&plan), database.migrate(&plan));
+        let one = one.unwrap();
+        let two = two.unwrap();
+        assert_eq!(one.applied.iter().chain(&two.applied).collect::<Vec<_>>(), ["rust-app/001.sql"]);
+        assert_eq!(one.skipped.iter().chain(&two.skipped).collect::<Vec<_>>(), ["rust-app/001.sql"]);
+
+        let child = database.query("SELECT id, owner, description, data, revision, createdAt FROM `rust-child`", &[]).await.unwrap();
+        assert_eq!(child.rows.len(), 1);
+        let child = &child.rows[0];
+        assert!(matches!(&child["id"], Cell::Text(value) if Uuid::parse_str(value).is_ok()));
+        assert!(matches!(&child["owner"], Cell::Text(value) if Uuid::parse_str(value).is_ok()));
+        assert!(matches!(&child["createdAt"], Cell::Text(value) if chrono::DateTime::parse_from_rfc3339(value).is_ok()));
+        assert_eq!(child["description"], Cell::Text("UUID and REFERENCES; are fixture text".into()));
+        assert_eq!(child["data"], Cell::Json(json!({"active": true})));
+        assert_eq!(child["revision"], Cell::Text("rust-v1".into()));
+        let index = database.query("SHOW INDEX FROM `rust-child` WHERE Key_name = 'rust-owner-index'", &[]).await.unwrap();
+        assert_eq!(index.rows.len(), 1);
+
+        let missing = Uuid::new_v4().to_string();
+        let retry = format!(r#"
+            CREATE TABLE IF NOT EXISTS "rust-checkpoint" ("id" INTEGER PRIMARY KEY);
+            INSERT INTO "rust-checkpoint" VALUES (24);
+            INSERT INTO "rust-child" ("owner") VALUES ('{missing}');
+        "#);
+        let retry_file = scratch.0.join("002.sql");
+        std::fs::write(&retry_file, &retry).unwrap();
+        let plan = MigrationPlan::load(&scratch.0, Some("rust-app")).unwrap();
+        let refused = database.migrate(&plan).await.unwrap_err();
+        assert!(matches!(&refused, MigrationError::WriteFile { source, .. } if source.kind() == ErrorKind::ForeignKeyViolation));
+        assert!(!format!("{refused:?}").contains(&missing));
+        std::fs::write(&retry_file, format!("{retry}\n-- modified while incomplete")).unwrap();
+        let edited = MigrationPlan::load(&scratch.0, Some("rust-app")).unwrap();
+        assert!(matches!(database.migrate(&edited).await, Err(MigrationError::ChangedInProgress { .. })));
+        std::fs::write(&retry_file, &retry).unwrap();
+        database.query("UPDATE `rust-parent` SET id = ? WHERE label = 'rust-primary'", &[Parameter::Text(&missing)]).await.unwrap();
+        let cascaded = database.query("SELECT owner FROM `rust-child`", &[]).await.unwrap();
+        assert_eq!(cascaded.rows[0]["owner"], Cell::Text(missing.clone()));
+        assert_eq!(database.migrate(&plan).await.unwrap().applied, ["rust-app/002.sql"]);
+        assert_eq!(database.query("SELECT id FROM `rust-checkpoint`", &[]).await.unwrap().rows.len(), 1);
+        database.query("DELETE FROM `rust-parent` WHERE id = ?", &[Parameter::Text(&missing)]).await.unwrap();
+        let children = database.query("SELECT owner FROM `rust-child`", &[]).await.unwrap();
+        assert_eq!(children.rows.len(), 2);
+        assert!(children.rows.iter().all(|child| child["owner"] == Cell::Null));
+        assert!(database.query("SELECT `file` FROM `_molecule_migration_progress`", &[]).await.unwrap().rows.is_empty());
+        database.close().await;
+    }).await;
+
+    admin
+        .query(&format!("DROP DATABASE `{name}`"), &[])
+        .await
+        .unwrap();
+    admin.close().await;
+    outcome.unwrap();
 }

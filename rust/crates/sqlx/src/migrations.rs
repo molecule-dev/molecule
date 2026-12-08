@@ -228,7 +228,7 @@ pub(crate) fn mask(sql: &str, dialect: Dialect) -> String {
     mask_tokens(sql, dialect, false)
 }
 
-fn mask_tokens(sql: &str, dialect: Dialect, retain_identifiers: bool) -> String {
+pub(crate) fn mask_tokens(sql: &str, dialect: Dialect, retain_identifiers: bool) -> String {
     let bytes = sql.as_bytes();
     let mut masked = bytes.to_vec();
     let mut cursor = 0;
@@ -304,7 +304,7 @@ fn skip_comment(bytes: &[u8], mut cursor: usize, nested: bool) -> usize {
     bytes.len()
 }
 
-fn skip_quote(bytes: &[u8], mut cursor: usize, quote: u8, escape: bool) -> usize {
+pub(crate) fn skip_quote(bytes: &[u8], mut cursor: usize, quote: u8, escape: bool) -> usize {
     while let Some(&byte) = bytes.get(cursor) {
         cursor += 1;
         if escape && byte == b'\\' && cursor < bytes.len() {

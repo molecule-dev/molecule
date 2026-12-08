@@ -3058,12 +3058,19 @@
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "mysql_migrator_translates_constraints_and_resumes_after_a_known_failure",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/sqlx/src/mysql/mod.rs",
+      "rust/crates/sqlx/src/mysql/migrator.rs",
       "rust/crates/sqlx/src/mysql/parameters.rs",
       "rust/crates/sqlx/src/mysql/preflight.rs",
+      "rust/crates/sqlx/src/mysql/schema.rs",
       "rust/crates/sqlx/src/adapter.rs"
     ],
     "status": "partial"

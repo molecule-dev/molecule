@@ -138,11 +138,33 @@ pub enum MigrationError {
     Directory(io::Error),
     InvalidNamespace,
     InvalidFileName,
-    ReadFile { file: String, source: io::Error },
-    AmbiguousLegacy { file: String },
-    InvalidTransaction { file: String },
+    ReadFile {
+        file: String,
+        source: io::Error,
+    },
+    AmbiguousLegacy {
+        file: String,
+    },
+    InvalidTransaction {
+        file: String,
+    },
+    UnsupportedSql {
+        file: String,
+        feature: super::sql_compatibility::SqlFeature,
+        description: &'static str,
+    },
+    ChangedInProgress {
+        file: String,
+    },
+    InterruptedStatement {
+        file: String,
+        statement: usize,
+    },
     Database(DatabaseError),
-    WriteFile { file: String, source: DatabaseError },
+    WriteFile {
+        file: String,
+        source: DatabaseError,
+    },
     MultipleFiles(Vec<MigrationError>),
 }
 
@@ -160,6 +182,21 @@ impl fmt::Display for MigrationError {
             Self::InvalidTransaction { file } => write!(
                 formatter,
                 "Invalid transaction boundary in migration {file}"
+            ),
+            Self::UnsupportedSql {
+                file, description, ..
+            } => {
+                write!(formatter, "Cannot apply {description} in migration {file}")
+            }
+            Self::ChangedInProgress { file } => {
+                write!(
+                    formatter,
+                    "Migration {file} changed while it was in progress"
+                )
+            }
+            Self::InterruptedStatement { file, statement } => write!(
+                formatter,
+                "Check the outcome of statement {statement} before retrying migration {file}"
             ),
             Self::Database(source) => source.fmt(formatter),
             Self::WriteFile { file, source } => write!(

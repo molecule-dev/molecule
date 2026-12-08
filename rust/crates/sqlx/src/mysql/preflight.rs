@@ -29,6 +29,13 @@ impl MysqlMigrationRestriction {
             Self::SetDefaultReferentialAction => SqlFeature::FkReferentialAction,
         }
     }
+
+    pub(super) fn description(self) -> &'static str {
+        match self {
+            Self::UniquePartialIndex => "a unique partial index",
+            Self::SetDefaultReferentialAction => "a SET DEFAULT foreign key action",
+        }
+    }
 }
 
 /// A preflight diagnostic that keeps the migration SQL out of errors and logs.
@@ -40,12 +47,7 @@ pub struct MysqlMigrationIssue {
 
 impl fmt::Display for MysqlMigrationIssue {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
-        let feature = match self.restriction {
-            MysqlMigrationRestriction::UniquePartialIndex => "a unique partial index",
-            MysqlMigrationRestriction::SetDefaultReferentialAction => {
-                "a SET DEFAULT foreign key action"
-            }
-        };
+        let feature = self.restriction.description();
         write!(
             formatter,
             "MySQL cannot apply {feature} in migration {:?}",
@@ -59,27 +61,33 @@ impl Mysql {
     pub fn migration_issues(plan: &MigrationPlan) -> Vec<MysqlMigrationIssue> {
         let mut issues = Vec::new();
         for entry in plan.entries() {
-            let code = mask(&entry.sql, Dialect::Postgres);
-            for statement in code.split(';') {
-                for (pattern, restriction) in [
-                    (
-                        &*UNIQUE_PARTIAL_INDEX,
-                        MysqlMigrationRestriction::UniquePartialIndex,
-                    ),
-                    (
-                        &*SET_DEFAULT_ACTION,
-                        MysqlMigrationRestriction::SetDefaultReferentialAction,
-                    ),
-                ] {
-                    if pattern.is_match(statement) {
-                        issues.push(MysqlMigrationIssue {
-                            file: entry.file.clone(),
-                            restriction,
-                        });
-                    }
-                }
-            }
+            issues.extend(migration_issues(&entry.file, &entry.sql));
         }
         issues
     }
+}
+
+pub(super) fn migration_issues(file: &str, sql: &str) -> Vec<MysqlMigrationIssue> {
+    let mut issues = Vec::new();
+    let code = mask(sql, Dialect::Postgres);
+    for statement in code.split(';') {
+        for (pattern, restriction) in [
+            (
+                &*UNIQUE_PARTIAL_INDEX,
+                MysqlMigrationRestriction::UniquePartialIndex,
+            ),
+            (
+                &*SET_DEFAULT_ACTION,
+                MysqlMigrationRestriction::SetDefaultReferentialAction,
+            ),
+        ] {
+            if pattern.is_match(statement) {
+                issues.push(MysqlMigrationIssue {
+                    file: file.to_owned(),
+                    restriction,
+                });
+            }
+        }
+    }
+    issues
 }

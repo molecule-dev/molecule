@@ -4,7 +4,10 @@ use std::str::FromStr;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
-use molecule_api::database::{Cell, DatabaseError, Field, Parameter, QueryResult, Row};
+use molecule_api::database::{
+    Cell, DatabaseError, Field, Parameter, QueryResult, Row,
+    sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
+};
 use sqlx::mysql::types::MySqlTime;
 use sqlx::mysql::{MySqlConnectOptions, MySqlPool, MySqlPoolOptions, MySqlRow};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
@@ -12,8 +15,10 @@ use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRe
 use crate::FailureReporter;
 use crate::adapter::implement_pool;
 
+mod migrator;
 mod parameters;
 mod preflight;
+mod schema;
 use parameters::{Invalid, Syntax};
 pub use preflight::{MysqlMigrationIssue, MysqlMigrationRestriction};
 
@@ -24,6 +29,23 @@ pub struct Mysql {
 }
 
 impl Mysql {
+    /// SQL features supported when applying PostgreSQL-dialect migration files.
+    pub fn sql_capabilities() -> SqlCapabilities {
+        SqlCapabilities::from([
+            (SqlFeature::FkReferentialAction, SqlCapability::native(
+                "InnoDB enforces CASCADE, SET NULL, RESTRICT and NO ACTION. The runner hoists inline references and refuses SET DEFAULT.",
+            )),
+            (SqlFeature::PartialIndex, SqlCapability {
+                support: SqlSupport::Translated,
+                note: Some("The runner applies a full non-unique index on the same columns.".to_owned()),
+            }),
+            (SqlFeature::UniquePartialIndex, SqlCapability {
+                support: SqlSupport::Unsupported,
+                note: Some("MySQL cannot preserve the uniqueness predicate. The runner rejects the migration before executing SQL.".to_owned()),
+            }),
+        ])
+    }
+
     /// Open a MySQL pool using the URL's TLS policy and disable SQL logging.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
         let options = MySqlConnectOptions::from_str(url)
