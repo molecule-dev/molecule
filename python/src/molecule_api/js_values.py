@@ -8,15 +8,21 @@ UNDEFINED = object()
 JS_SPACE_CLASS = (
     "\u0009-\u000d\u0020\u00a0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff"
 )
+_EDGE_SPACE = re.compile(rf"^[{JS_SPACE_CLASS}]+|[{JS_SPACE_CLASS}]+$")
 _DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
 
 
-def js_decimal_prefix(value: str) -> int:
+def js_decimal_prefix(value: str, default: int = 0) -> int:
     """Read the signed decimal prefix of a JavaScript query value."""
     match = _DECIMAL_PREFIX.match(value)
     if match is None:
-        return 0
+        return default
     return int(match[1][:300])
+
+
+def js_trim(value: str) -> str:
+    """Trim the whitespace accepted by JavaScript string methods."""
+    return _EDGE_SPACE.sub("", value)
 
 
 def utf16_prefix(value: str, length: int) -> str:

@@ -7,10 +7,12 @@ from fastapi import APIRouter, Request, Response
 from molecule_api.database import Row
 from molecule_api.http import (
     ApiError,
+    ResourcePage,
     json_response,
     parse_resource_input,
-    resource_pagination,
+    resource_operation,
 )
+from molecule_api.js_values import js_decimal_prefix, js_trim
 from molecule_api.rate_limit import RateLimitProvider
 from molecule_api.resources.access import ResourceAccess
 from molecule_api.resources.comment_service import (
@@ -18,6 +20,7 @@ from molecule_api.resources.comment_service import (
     Comments,
     CommentUpdate,
     comment_not_found,
+    comment_validation_errors,
 )
 from molecule_api.resources.route_rate_limit import resource_rate_limit
 from molecule_api.session import Sessions, unauthorized
@@ -56,13 +59,22 @@ class CommentRoutes:
         return router
 
     @staticmethod
-    def _validate_parent(resource_type: str) -> None:
-        if not _RESOURCE_TYPE.fullmatch(resource_type):
+    def _parent_parameters(resource_type: str, parent_id: str) -> tuple[str, str]:
+        resource_type, parent_id = js_trim(resource_type), js_trim(parent_id)
+        if not parent_id or not _RESOURCE_TYPE.fullmatch(resource_type):
             raise ApiError(
                 400,
                 "comment.error.missingResource",
                 "Resource type and ID are required",
             )
+        return resource_type, parent_id
+
+    @staticmethod
+    def _page(request: Request) -> ResourcePage:
+        query = request.query_params
+        limit = js_decimal_prefix(",".join(query.getlist("limit")), default=20)
+        offset = js_decimal_prefix(",".join(query.getlist("offset")))
+        return {"limit": min(100, max(1, limit)), "offset": max(0, offset)}
 
     async def _check_read(
         self, resource_type: str, parent_id: str, viewer: str | None
@@ -73,6 +85,9 @@ class CommentRoutes:
             raise comment_not_found()
 
     async def _read(self, comment_id: str, viewer: str | None) -> Row:
+        comment_id = js_trim(comment_id)
+        if not comment_id:
+            raise ApiError(400, "comment.error.missingId", "Comment ID is required")
         item = await self.comments.read(comment_id)
         if item is None:
             raise comment_not_found()
@@ -88,104 +103,118 @@ class CommentRoutes:
         )
         if user is None and not self.allow_guests:
             raise unauthorized()
-        self._validate_parent(resource_type)
-        data = await parse_resource_input(
-            request,
-            CommentCreate,
-            validation_key="comment.error.validationFailed",
-            message="Invalid comment.",
-        )
-        comment = await self.comments.create(resource_type, parent_id, user, data)
-        response = json_response(comment, 201)
-        response.headers.update(headers)
-        return response
+        resource_type, parent_id = self._parent_parameters(resource_type, parent_id)
+        with resource_operation(
+            "comment.error.createFailed", "Failed to create comment", headers=headers
+        ):
+            data = await parse_resource_input(
+                request,
+                CommentCreate,
+                validation_key="comment.error.validationFailed",
+                message="Invalid comment.",
+                report_fields=lambda payload: comment_validation_errors(payload, creation=True),
+            )
+            comment = await self.comments.create(resource_type, parent_id, user, data)
+            response = json_response(comment, 201)
+            response.headers.update(headers)
+            return response
 
     async def list(
         self, request: Request, resource_type: str, parent_id: str
     ) -> Response:
-        self._validate_parent(resource_type)
-        await self._check_read(
-            resource_type, parent_id, await self.sessions.viewer(request)
-        )
-        page = await self.comments.by_resource(
-            resource_type,
-            parent_id,
-            descending=request.query_params.get("order") != "asc",
-            **resource_pagination(request),
-        )
-        return json_response(page)
+        resource_type, parent_id = self._parent_parameters(resource_type, parent_id)
+        with resource_operation("comment.error.listFailed", "Failed to list comments"):
+            await self._check_read(
+                resource_type, parent_id, await self.sessions.viewer(request)
+            )
+            page = await self.comments.by_resource(
+                resource_type,
+                parent_id,
+                descending=request.query_params.get("order") != "asc",
+                **self._page(request),
+            )
+            return json_response(page)
 
     async def count(
         self, request: Request, resource_type: str, parent_id: str
     ) -> Response:
-        self._validate_parent(resource_type)
-        await self._check_read(
-            resource_type, parent_id, await self.sessions.viewer(request)
-        )
-        return json_response(
-            {"count": await self.comments.count(resource_type, parent_id)}
-        )
+        resource_type, parent_id = self._parent_parameters(resource_type, parent_id)
+        with resource_operation("comment.error.countFailed", "Failed to count comments"):
+            await self._check_read(
+                resource_type, parent_id, await self.sessions.viewer(request)
+            )
+            return json_response(
+                {"count": await self.comments.count(resource_type, parent_id)}
+            )
 
     async def read(self, request: Request, comment_id: str) -> Response:
-        return json_response(
-            await self._read(comment_id, await self.sessions.viewer(request))
-        )
+        with resource_operation("comment.error.readFailed", "Failed to read comment"):
+            return json_response(
+                await self._read(comment_id, await self.sessions.viewer(request))
+            )
 
     async def update(self, request: Request, comment_id: str) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
         headers = await resource_rate_limit(
             self.rate_limit, "comment:mutate", request, user
         )
-        data = await parse_resource_input(
-            request,
-            CommentUpdate,
-            validation_key="comment.error.validationFailed",
-            message="Invalid comment.",
-        )
-        existing = await self._read(comment_id, user)
-        if existing["userId"] != user:
-            raise ApiError(
-                403,
-                "comment.error.forbidden",
-                "Only the comment author can edit this comment",
+        with resource_operation(
+            "comment.error.updateFailed", "Failed to update comment", headers=headers
+        ):
+            data = await parse_resource_input(
+                request,
+                CommentUpdate,
+                validation_key="comment.error.validationFailed",
+                message="Invalid comment.",
+                report_fields=comment_validation_errors,
             )
-        item = await self.comments.update(comment_id, user, data)
-        if item is None:
-            raise comment_not_found()
-        response = json_response(item)
-        response.headers.update(headers)
-        return response
+            existing = await self._read(comment_id, user)
+            if existing["userId"] != user:
+                raise ApiError(
+                    403,
+                    "comment.error.forbidden",
+                    "Only the comment author can edit this comment",
+                )
+            item = await self.comments.update(existing["id"], user, data)
+            if item is None:
+                raise comment_not_found()
+            response = json_response(item)
+            response.headers.update(headers)
+            return response
 
     async def delete(self, request: Request, comment_id: str) -> Response:
         user = (await self.sessions.authenticate(request)).user_id
         headers = await resource_rate_limit(
             self.rate_limit, "comment:mutate", request, user
         )
-        existing = await self._read(comment_id, user)
-        policies = self.comments.policies
-        if existing["userId"] != user and (
-            not policies
-            or not await policies.allows(
-                ResourceAccess(
-                    existing["resourceType"], existing["resourceId"], "moderate", user
-                )
-            )
+        with resource_operation(
+            "comment.error.deleteFailed", "Failed to delete comment", headers=headers
         ):
-            raise ApiError(
-                403,
-                "comment.error.forbidden",
-                "Only the comment author or resource owner can delete this comment",
-            )
-        if not await self.comments.delete(comment_id, user):
-            raise comment_not_found()
-        return Response(status_code=204, headers=headers)
+            existing = await self._read(comment_id, user)
+            policies = self.comments.policies
+            if existing["userId"] != user and (
+                not policies
+                or not await policies.allows(
+                    ResourceAccess(
+                        existing["resourceType"], existing["resourceId"], "moderate", user
+                    )
+                )
+            ):
+                raise ApiError(
+                    403,
+                    "comment.error.forbidden",
+                    "Only the comment author or resource owner can delete this comment",
+                )
+            if not await self.comments.delete(existing["id"], user):
+                raise comment_not_found()
+            return Response(status_code=204, headers=headers)
 
     async def replies(self, request: Request, comment_id: str) -> Response:
-        if self.comments.policies:
-            await self._read(comment_id, await self.sessions.viewer(request))
-        page = await self.comments.replies(
-            comment_id,
-            descending=request.query_params.get("order") == "desc",
-            **resource_pagination(request),
-        )
-        return json_response(page)
+        with resource_operation("comment.error.repliesFailed", "Failed to list replies"):
+            parent = await self._read(comment_id, await self.sessions.viewer(request))
+            page = await self.comments.replies(
+                parent["id"],
+                descending=request.query_params.get("order") == "desc",
+                **self._page(request),
+            )
+            return json_response(page)

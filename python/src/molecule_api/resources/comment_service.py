@@ -1,24 +1,71 @@
 """Comments, threaded replies and moderation through the shared data store."""
 
+import re
 from datetime import UTC, datetime, timedelta
 from typing import Annotated
 from uuid import UUID
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, BeforeValidator, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError
+from molecule_api.http import ApiError, validation_input_type
+from molecule_api.js_values import js_trim
 from molecule_api.resources.access import ResourceAccess, ResourceAccessPolicies
 from molecule_api.resources.comment_numbers import CommentNumbers
 from molecule_api.session import resource_id
 
 _TABLE = "comments"
+_PUBLIC_PROFILE_FIELDS = ("id", "username", "name", "bio", "avatar")
+_UUID = re.compile(
+    r"(?:(?i:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})"
+    r"|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)",
+    re.ASCII,
+)
+
+
+def _trim(value: object) -> object:
+    return js_trim(value) if isinstance(value, str) else value
+
+
 Body = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=10_000)
+    str, StringConstraints(min_length=1, max_length=10_000), BeforeValidator(_trim)
 ]
 Name = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=120)
+    str, StringConstraints(min_length=1, max_length=120), BeforeValidator(_trim)
 ]
+
+
+def comment_validation_errors(value: object, *, creation: bool = False) -> list[str]:
+    if not isinstance(value, dict):
+        return [
+            f": Invalid input: expected object, received {validation_input_type(value)}"
+        ]
+    errors = []
+    limits: dict[str, int | None] = {"body": 10_000}
+    if creation:
+        limits.update(parentId=None, authorName=120)
+    for name, maximum in limits.items():
+        if name not in value and name != "body":
+            continue
+        item = value.get(name)
+        if not isinstance(item, str):
+            observed = validation_input_type(item) if name in value else "undefined"
+            errors.append(f"{name}: Invalid input: expected string, received {observed}")
+        elif maximum is None:
+            if _UUID.fullmatch(item) is None:
+                errors.append(f"{name}: Invalid UUID")
+        else:
+            length = len(js_trim(item))
+            if length < 1:
+                errors.append(
+                    f"{name}: Too small: expected string to have >=1 characters"
+                )
+            elif length > maximum:
+                errors.append(
+                    f"{name}: Too big: expected string to have <={maximum} characters"
+                )
+    return errors
 
 
 class CommentUpdate(BaseModel):
@@ -32,6 +79,22 @@ class CommentCreate(CommentUpdate):
 
     parentId: UUID | None = None
     authorName: Name | None = None
+
+    @field_validator("parentId", mode="before")
+    @classmethod
+    def _uuid(cls, value: object) -> object:
+        if isinstance(value, UUID):
+            return value
+        if not isinstance(value, str) or _UUID.fullmatch(value) is None:
+            raise PydanticCustomError("comment_uuid", "Invalid UUID")
+        return value
+
+    @field_validator("authorName", mode="before")
+    @classmethod
+    def _optional_name(cls, value: object) -> object:
+        if value is None:
+            raise PydanticCustomError("comment_name_type", "Expected a string")
+        return value
 
 
 def comment_not_found() -> ApiError:
@@ -166,20 +229,26 @@ class Comments:
         }
 
     async def _hydrate(self, rows: list[Row]) -> list[Row]:
-        if self.author_profiles:
-            authors = {}
-            for user_id in dict.fromkeys(
-                row["userId"] for row in rows if row["userId"]
-            ):
-                profile = await self.store.find_one("users", id=user_id)
-                if profile is not None:
-                    authors[user_id] = {
-                        key: profile.get(key)
-                        for key in ("id", "username", "name", "bio", "avatar")
-                    }
-            for row in rows:
-                if row["userId"] in authors:
-                    row["author"] = authors[row["userId"]]
+        if not self.author_profiles:
+            return rows
+        ids = tuple(dict.fromkeys(row["userId"] for row in rows if row["userId"]))
+        if not ids:
+            return rows
+        try:
+            async with self.store.transaction():
+                profiles = await self.store.find_many(
+                    "users",
+                    {
+                        "where": [{"field": "id", "operator": "in", "value": ids}],
+                        "select": _PUBLIC_PROFILE_FIELDS,
+                    },
+                )
+        except Exception:  # noqa: BLE001 - comments remain available without the optional user table.
+            return rows
+        authors = {profile["id"]: profile for profile in profiles}
+        for row in rows:
+            if row["userId"] in authors:
+                row["author"] = authors[row["userId"]]
         return rows
 
     async def count(self, resource_type: str, parent_id: str) -> int:

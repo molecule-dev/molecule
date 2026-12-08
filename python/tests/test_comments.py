@@ -1,16 +1,22 @@
 """Verify threaded comments, numbering and parent access through both database bonds."""
 
 import asyncio
+import json
+import os
 import secrets
+import shutil
+from pathlib import Path
 from uuid import uuid4
 
+import pytest
 from fastapi.testclient import TestClient
+from pydantic import ValidationError
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.memory_rate_limit import MemoryRateLimit
 from molecule_api.rate_limit import RateLimitOptions
-from molecule_api.resources.comment_service import CommentCreate, Comments
+from molecule_api.resources.comment_service import CommentCreate, Comments, CommentUpdate
 from molecule_api.server import ARTICLE, COMMENT, REACTION, USER, create_app
 
 
@@ -181,3 +187,94 @@ def test_comment_rate_limits_scope_authenticated_accounts(resource_database):
         comment_url = f"/api/comments/{created.json()['id']}"
         assert client.put(comment_url, headers=first, json=data).status_code == 200
         assert client.delete(comment_url, headers=first).status_code == 429
+
+
+
+def test_comment_specific_errors_and_missing_replies(resource_database, monkeypatch):
+    bonds = _bonds(resource_database)
+    app = create_app(bonds, [USER, COMMENT])
+    with TestClient(app) as client:
+        author = _signup(client, "route-contract")
+        assert client.get(f"/api/comments/{uuid4()}/replies").status_code == 404
+        assert client.get("/api/project/%20/comments").status_code == 400
+        root = "/api/project/example/comments"
+        too_long = client.post(root, headers=author, json={"body": "🗨" * 10_001})
+        assert too_long.status_code == 400
+        assert too_long.json() == {
+            "error": "body: Too big: expected string to have <=10000 characters",
+            "errorKey": "comment.error.validationFailed",
+        }
+        created = client.post(root, headers=author, json={"body": "\ufeffHello\ufeff"})
+        assert created.status_code == 201 and created.json()["body"] == "Hello"
+        assert client.get(root, params={"limit": 0}).json()["limit"] == 1
+        assert client.get(root, params={"limit": 500}).json()["limit"] == 100
+        comment = bonds.require("comment", as_type=Comments)
+
+        async def unavailable(*_args):
+            raise RuntimeError("private comment storage fixture")
+
+        monkeypatch.setattr(comment, "count", unavailable)
+        response = client.get(f"{root}/count")
+        assert response.status_code == 500
+        assert response.json() == {
+            "error": "Failed to count comments", "errorKey": "comment.error.countFailed",
+        }
+
+
+async def test_comment_validation_matches_companion_typescript_schema():
+    node = shutil.which("node")
+    root = Path(__file__).resolve().parents[2]
+    source = root / "packages/api/resources/comment/src/validation.ts"
+    oracle = Path(os.getenv("MOLECULE_TEST_COMMENTS_JS_DIR", str(source.parents[1])))
+    if (
+        node is None or not source.is_file()
+        or not oracle.joinpath("node_modules/zod/package.json").is_file()
+    ):
+        pytest.skip("Node, original comment source, and a compatible Zod installation are required")
+    installed = json.loads(oracle.joinpath("node_modules/zod/package.json").read_text())
+    locked = json.loads(root.joinpath("package-lock.json").read_text())["packages"]
+    assert installed["version"] == locked["node_modules/zod"]["version"]
+    samples = [
+        {"body": "  normal \ufeff", "extra": True},
+        {"body": "\ufeff"},
+        {"body": "🗨" * 5_000},
+        {"body": "🗨" * 5_001},
+        {"body": "Note", "authorName": "😀" * 60},
+        {"body": "Note", "authorName": "😀" * 61},
+        {"body": "Note", "authorName": None},
+        {"body": "Note", "parentId": None},
+        {"body": "Note", "parentId": "FFFFFFFF-FFFF-FFFF-FFFF-FFFFFFFFFFFF"},
+        {"body": "Note", "parentId": "03029aba-dd20-9df4-9acf-b688dc566088"},
+        {"body": "Note", "parentId": "03029aba-dd20-4df4-9acf-b688dc566088"},
+    ]
+    script = """
+      import {registerHooks} from 'node:module';
+      import {readFileSync} from 'node:fs';
+      registerHooks({resolve(name, context, next) {
+        return next(name, name === 'zod' ? {...context, parentURL: process.argv[2]} : context);
+      }});
+      const {createCommentSchema, updateCommentSchema} = await import(process.argv[1]);
+      const samples = JSON.parse(readFileSync(0, 'utf8'));
+      process.stdout.write(JSON.stringify([createCommentSchema, updateCommentSchema].map(
+        model => samples.map(sample => model.safeParse(sample).success))));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", script, source.as_uri(),
+        oracle.joinpath("package.json").as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, env={},
+    )
+    data, _ = await asyncio.wait_for(child.communicate(json.dumps(samples).encode()), 10)
+    assert child.returncode == 0
+    native = []
+    for model in (CommentCreate, CommentUpdate):
+        results = []
+        for sample in samples:
+            try:
+                model.model_validate(sample)
+            except ValidationError:
+                results.append(False)
+            else:
+                results.append(True)
+        native.append(results)
+    assert native == json.loads(data)

@@ -9301,18 +9301,24 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_comments.py",
-          "case": "all seven comment routes, guest and session authors, threaded moderation, rate limits, draft visibility, cascade cleanup and concurrent integer allocation on SQLite and live PostgreSQL",
+          "case": "all seven comment routes, batched public profiles, guest and session authors, bounded pagination and sanitized operation errors, threaded moderation and visibility, rate limits, cascade cleanup and concurrent integer allocation on SQLite and live PostgreSQL",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_comments.py",
+          "case": "Original TypeScript Zod input validation pinned by the source lockfile, including guest names, Unicode code-point limits, and optional parent UUIDs",
+          "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/resources/comments.py",
         "python/src/molecule_api/resources/comment_service.py",
         "python/src/molecule_api/resources/comment_numbers.py",
+        "python/src/molecule_api/js_values.py",
         "python/src/molecule_api/resources/route_rate_limit.py",
         "python/src/molecule_api/schemas/comments.sql",
         "python/src/molecule_api/schemas/comment_numbers.sql"
