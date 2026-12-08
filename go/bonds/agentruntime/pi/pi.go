@@ -1,0 +1,126 @@
+// Package pi runs Pi code edits in an egress-verified sandbox.
+package pi
+
+import (
+	"context"
+	_ "embed"
+	"encoding/json"
+	"maps"
+	"regexp"
+	"slices"
+	"strings"
+
+	"github.com/molecule-dev/molecule/go/core/agentrun"
+	"github.com/molecule-dev/molecule/go/internal/agentruntime"
+)
+
+const DefaultPackage = "@earendil-works/pi-coding-agent@1.0.0"
+const DefaultModel = "claude-sonnet-5-5"
+
+//go:embed model-data.json
+var catalog []byte
+
+type SandboxConfig = agentruntime.Config
+
+type Access struct {
+	KeyEnv string `json:"keyEnv"`
+	Host   string `json:"host"`
+}
+
+type Config struct {
+	SandboxConfig
+	CLIPackage   string
+	DefaultModel string
+	ModelMap     map[string]string
+	Providers    map[string]Access
+	Tools        []string
+}
+
+type Provider struct {
+	config    Config
+	models    map[string]string
+	providers map[string]Access
+}
+
+var _ agentrun.Provider = (*Provider)(nil)
+var npmPackage = regexp.MustCompile(`^@earendil-works/pi-coding-agent@[0-9]+\.[0-9]+\.[0-9]+$`)
+var modelName = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._:/+-]{0,127}$`)
+var providerName = regexp.MustCompile(`^[a-z0-9][a-z0-9-]{0,39}$`)
+var environmentName = regexp.MustCompile(`^[A-Z][A-Z0-9_]{0,63}$`)
+
+func New(config Config) (*Provider, error) {
+	if config.CLIPackage == "" {
+		config.CLIPackage = DefaultPackage
+	}
+	if config.DefaultModel == "" {
+		config.DefaultModel = DefaultModel
+	}
+	if !agentruntime.ValidConfig(config.SandboxConfig) || !npmPackage.MatchString(config.CLIPackage) || len(config.ModelMap) > 128 || len(config.Providers) > 32 {
+		return nil, agentrun.ErrSpec
+	}
+	if len(config.Tools) == 0 {
+		config.Tools = []string{"read", "edit", "write"}
+	}
+	for _, name := range config.Tools {
+		if !slices.Contains([]string{"read", "edit", "write", "grep", "find", "ls"}, name) {
+			return nil, agentrun.ErrSpec
+		}
+	}
+	var defaultCatalog struct {
+		Models    map[string]string `json:"models"`
+		Providers map[string]Access `json:"providers"`
+	}
+	if json.Unmarshal(catalog, &defaultCatalog) != nil || len(defaultCatalog.Models) == 0 || len(defaultCatalog.Providers) == 0 {
+		return nil, agentrun.ErrNoProvider
+	}
+	config.Tools = slices.Clone(config.Tools)
+	config.ApprovedHosts = slices.Clone(config.ApprovedHosts)
+	for name, access := range config.Providers {
+		key := access.KeyEnv
+		if !providerName.MatchString(name) || !environmentName.MatchString(key) || key == "GITHUB_TOKEN" ||
+			(!strings.HasSuffix(key, "_API_KEY") && !strings.HasSuffix(key, "_TOKEN")) || !slices.Contains(config.ApprovedHosts, access.Host) {
+			return nil, agentrun.ErrSpec
+		}
+	}
+	maps.Copy(defaultCatalog.Providers, config.Providers)
+	maps.Copy(defaultCatalog.Models, config.ModelMap)
+	provider := &Provider{config: config, models: defaultCatalog.Models, providers: defaultCatalog.Providers}
+	if _, _, err := provider.resolve(config.DefaultModel); err != nil {
+		return nil, err
+	}
+	return provider, nil
+}
+
+func (*Provider) Name() string { return "pi" }
+
+func (p *Provider) resolve(input string) (string, Access, error) {
+	qualified := p.models[input]
+	if qualified == "" {
+		qualified = input
+	}
+	provider, model, ok := strings.Cut(qualified, "/")
+	access, exists := p.providers[provider]
+	if !ok || !exists || !modelName.MatchString(model) || strings.HasSuffix(model, "/") || strings.Contains(model, "//") {
+		return "", Access{}, agentrun.ErrSpec
+	}
+	return qualified, access, nil
+}
+
+func (p *Provider) Run(ctx context.Context, spec agentrun.Spec, options agentrun.Options) (agentrun.Artifact, error) {
+	model := spec.Model
+	if model == "" {
+		model = p.config.DefaultModel
+	}
+	qualified, access, err := p.resolve(model)
+	if err != nil {
+		return agentrun.Artifact{ExitStatus: agentrun.Failed}, err
+	}
+	key := options.Env[access.KeyEnv]
+	if !agentruntime.ValidCredential(key) {
+		return agentrun.Artifact{ExitStatus: agentrun.Failed}, agentrun.ErrNoProvider
+	}
+	env := map[string]string{access.KeyEnv: key, "PI_OFFLINE": "1", "PI_SKIP_VERSION_CHECK": "1", "PI_TELEMETRY": "0", "PI_CODING_AGENT_DIR": "/workspace/.go-agent-config"}
+	args := []string{"--mode", "json", "--no-session", "--offline", "--no-approve", "--model", qualified, "--tools", strings.Join(p.config.Tools, ",")}
+	return agentruntime.Execute(ctx, p.config.SandboxConfig, spec, options, agentruntime.Prepared{Package: p.config.CLIPackage, Binary: "pi", Args: args,
+		ModelHost: access.Host, ModelEnv: env, Parse: summarize})
+}

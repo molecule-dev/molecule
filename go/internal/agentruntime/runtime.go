@@ -1,0 +1,330 @@
+// Package agentruntime runs a bounded repository edit in an isolated guest.
+package agentruntime
+
+import (
+	"context"
+	"encoding/base64"
+	"errors"
+	"net"
+	"net/url"
+	"regexp"
+	"slices"
+	"strings"
+	"time"
+
+	"github.com/google/uuid"
+	"github.com/molecule-dev/molecule/go/core/agentrun"
+	"github.com/molecule-dev/molecule/go/core/codesandbox"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
+
+var errNetwork = errors.New("agent run: sandbox restrictions could not be verified")
+var errCleanup = errors.New("agent run: sandbox cleanup failed")
+var repoPath = regexp.MustCompile(`^/[a-zA-Z0-9_.-]{1,100}/[a-zA-Z0-9_.-]{1,100}$`)
+var hostSyntax = regexp.MustCompile(`^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$`)
+var gitToken = regexp.MustCompile(`^(?:ghp|gho|ghu|ghs|github_pat)_[a-zA-Z0-9_]{20,255}$`)
+var executable = regexp.MustCompile(`^/(?:[a-zA-Z0-9_.+-]+/)*[a-zA-Z0-9_.+-]+$`)
+
+const repository = "/workspace/repo"
+const promptPath = "/workspace/go-agent-instructions.md"
+const askpassPath = "/workspace/.go-agent-askpass"
+
+// Config may bind an explicit sandbox provider or use the application's registry.
+type Config struct {
+	Sandbox       codesandbox.Provider
+	Registry      *bond.Registry
+	Timeout       time.Duration
+	CLIPath       string
+	ApprovedHosts []string
+}
+
+// Prepared contains only fixed CLI arguments and the selected inference credential.
+type Prepared struct {
+	Package   string
+	Binary    string
+	Args      []string
+	ModelHost string
+	ModelEnv  map[string]string `json:"-"`
+	Parse     func(string) Summary
+}
+
+type Summary struct {
+	Complete bool
+	Usage    *agentrun.Usage
+	Text     string
+}
+
+func (Prepared) String() string     { return "Prepared agent runtime" }
+func (p Prepared) GoString() string { return p.String() }
+
+func (summary Summary) String() string   { return "Agent result summary" }
+func (summary Summary) GoString() string { return summary.String() }
+
+func ValidConfig(config Config) bool {
+	if config.Timeout < 0 || config.Timeout > 30*time.Minute || len(config.ApprovedHosts) > 32 {
+		return false
+	}
+	if config.CLIPath != "" && (!executable.MatchString(config.CLIPath) || pathTraversal(config.CLIPath)) {
+		return false
+	}
+	for _, host := range config.ApprovedHosts {
+		if !publicHost(host) || host == "example.com" {
+			return false
+		}
+	}
+	return true
+}
+
+func pathTraversal(path string) bool {
+	return slices.Contains(strings.Split(path, "/"), "..") || slices.Contains(strings.Split(path, "/"), ".")
+}
+
+func publicHost(host string) bool {
+	return len(host) <= 253 && hostSyntax.MatchString(host) && net.ParseIP(host) == nil &&
+		!strings.HasSuffix(host, ".local") && !strings.HasSuffix(host, ".internal")
+}
+
+func Validate(spec agentrun.Spec, options agentrun.Options) error {
+	if err := spec.Validate(); err != nil {
+		return err
+	}
+	remote, _ := url.Parse(spec.RepoURL)
+	if remote.Host != "github.com" || !repoPath.MatchString(remote.Path) || pathTraversal(remote.Path) || len(spec.Instructions) > 256<<10 || len(spec.AllowedHosts) > 32 {
+		return agentrun.ErrSpec
+	}
+	if len(options.Env) > 64 {
+		return agentrun.ErrSpec
+	}
+	for _, value := range options.Env {
+		if len(value) > 16<<10 {
+			return agentrun.ErrSpec
+		}
+	}
+	if token := options.Env["GITHUB_TOKEN"]; token != "" && !gitToken.MatchString(token) {
+		return agentrun.ErrSpec
+	}
+	return nil
+}
+
+func ValidCredential(value string) bool {
+	return len(value) >= 8 && len(value) <= 16<<10 && !strings.ContainsAny(value, "\x00\r\n\t ")
+}
+
+func Execute(ctx context.Context, config Config, spec agentrun.Spec, options agentrun.Options, cli Prepared) (artifact agentrun.Artifact, failure error) {
+	started := time.Now()
+	artifact.ExitStatus = agentrun.Failed
+	defer func() { artifact.ComputeMs = time.Since(started).Milliseconds() }()
+	if err := Validate(spec, options); err != nil {
+		return artifact, err
+	}
+	timeout, err := spec.Timeout(config.Timeout)
+	if err != nil || timeout > 30*time.Minute {
+		return artifact, agentrun.ErrSpec
+	}
+	work, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+	defer func() {
+		err := work.Err()
+		if errors.Is(err, context.DeadlineExceeded) {
+			artifact.ExitStatus = agentrun.TimedOut
+		} else if errors.Is(err, context.Canceled) {
+			artifact.ExitStatus = agentrun.Cancelled
+		}
+		if err != nil {
+			artifact.Patch = ""
+			if failure == nil {
+				failure = err
+			}
+		}
+	}()
+	if err := work.Err(); err != nil {
+		return artifact, err
+	}
+	allow, err := hosts(config, spec, cli.ModelHost)
+	if err != nil {
+		return artifact, err
+	}
+	provider := config.Sandbox
+	if provider == nil {
+		provider, err = codesandbox.RequireProvider(config.Registry, "")
+		if err != nil {
+			return artifact, err
+		}
+	}
+	project := "go-agent-" + uuid.NewString()[:18]
+	handle, err := provider.Create(work, codesandbox.Create{ProjectID: project, Lifetime: timeout + time.Minute, Labels: map[string]string{"molecule.agent-run": "1"}})
+	if err != nil || handle == nil || handle.ID() == "" {
+		return artifact, errors.New("agent run: sandbox creation failed")
+	}
+	artifact.SandboxID = handle.ID()
+	defer func() {
+		cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 30*time.Second)
+		defer cancel()
+		if err := provider.Destroy(cleanup, handle.ID()); err != nil {
+			artifact.ExitStatus = agentrun.Failed
+			failure = errors.Join(failure, errCleanup)
+		}
+	}()
+	private, ok := handle.(codesandbox.RestrictedNetwork)
+	if !ok || private.RestrictNetwork(work, allow) != nil {
+		return artifact, errNetwork
+	}
+	for _, host := range allow {
+		if err := private.VerifyNetwork(work, host); err != nil {
+			return artifact, errNetwork
+		}
+	}
+	redact := redactor(options.Env)
+	log := func(text string) {
+		text = redact(text)
+		if len(text) > 1500 {
+			text = strings.ToValidUTF8(text[:1500], "")
+		}
+		if len(artifact.Logs)+len(text) < 16<<10 {
+			artifact.Logs += text + "\n"
+		}
+		if options.OnLog != nil {
+			finished := make(chan struct{})
+			go func() {
+				defer close(finished)
+				defer func() { _ = recover() }()
+				options.OnLog(text)
+			}()
+			select {
+			case <-finished:
+			case <-work.Done():
+			}
+		}
+	}
+	log("Verified sandbox network policy.")
+	if err := clone(work, handle, spec, options.Env["GITHUB_TOKEN"]); err != nil {
+		return artifact, err
+	}
+	if _, err := checkedExec(work, handle, "mkdir -p -- /workspace/.go-agent-config", codesandbox.ExecOptions{Timeout: 20 * time.Second}); err != nil {
+		return artifact, errors.New("agent run: could not create private CLI settings")
+	}
+	binary := config.CLIPath
+	if binary == "" {
+		install := "npm install --prefix /workspace/.go-agent-tools --registry https://registry.npmjs.org --no-audit --no-fund --save-exact " + quote(cli.Package)
+		if _, err := checkedExec(work, handle, install, codesandbox.ExecOptions{Timeout: 3 * time.Minute}); err != nil {
+			return artifact, errors.New("agent run: pinned CLI installation failed")
+		}
+		binary = "/workspace/.go-agent-tools/node_modules/.bin/" + cli.Binary
+	}
+	if err := handle.WriteFile(work, promptPath, []byte(spec.Instructions)); err != nil {
+		return artifact, errors.New("agent run: could not stage task instructions")
+	}
+	if private.RestrictNetwork(work, []string{cli.ModelHost}) != nil || private.VerifyNetwork(work, cli.ModelHost) != nil {
+		return artifact, errNetwork
+	}
+	command := []string{quote(binary)}
+	for _, argument := range cli.Args {
+		command = append(command, quote(argument))
+	}
+	remaining := min(timeout, remainingTime(work))
+	if remaining < time.Second {
+		artifact.ExitStatus = agentrun.TimedOut
+		return artifact, context.DeadlineExceeded
+	}
+	result, err := handle.Exec(work, strings.Join(command, " ")+" < "+quote(promptPath), codesandbox.ExecOptions{
+		Directory: repository, Timeout: remaining, Environment: cli.ModelEnv,
+	})
+	if err != nil {
+		return artifact, errors.New("agent run: CLI execution failed")
+	}
+	summary := cli.Parse(result.Stdout)
+	artifact.Usage = summary.Usage
+	if summary.Text != "" {
+		log(summary.Text)
+	}
+	if result.ExitCode != 0 || !summary.Complete {
+		return artifact, errors.New("agent run: CLI did not complete the edit")
+	}
+	patch, err := checkedExec(work, handle, "git -c core.hooksPath=/dev/null add --intent-to-add -- . && git --no-pager diff --no-ext-diff --no-textconv --binary HEAD -- .",
+		codesandbox.ExecOptions{Directory: repository, Timeout: 20 * time.Second})
+	if err != nil {
+		return artifact, errors.New("agent run: patch collection failed")
+	}
+	if len(patch.Stdout) > 2<<20 || redact(patch.Stdout) != patch.Stdout {
+		return artifact, errors.New("agent run: patch could not pass export checks")
+	}
+	artifact.Patch = patch.Stdout
+	artifact.ExitStatus = agentrun.Completed
+	return artifact, nil
+}
+
+func hosts(config Config, spec agentrun.Spec, model string) ([]string, error) {
+	base := []string{"github.com", "api.github.com", "codeload.github.com", "objects.githubusercontent.com", model}
+	if config.CLIPath == "" {
+		base = append(base, "registry.npmjs.org")
+	}
+	for _, additional := range spec.AllowedHosts {
+		if !slices.Contains(config.ApprovedHosts, additional) && !slices.Contains(base, additional) {
+			return nil, agentrun.ErrSpec
+		}
+		base = append(base, additional)
+	}
+	slices.Sort(base)
+	return slices.Compact(base), nil
+}
+
+func clone(ctx context.Context, handle codesandbox.Sandbox, spec agentrun.Spec, token string) (failure error) {
+	environment := map[string]string{"GIT_TERMINAL_PROMPT": "0", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"}
+	if token != "" {
+		const askpass = "#!/bin/sh\ncase \"$1\" in *Username*) printf '%s\\n' x-access-token;; *) printf '%s\\n' \"$GITHUB_TOKEN\";; esac\n"
+		if err := handle.WriteFile(ctx, askpassPath, []byte(askpass)); err != nil {
+			return errors.New("agent run: Git credential helper setup failed")
+		}
+		defer func() {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+			defer cancel()
+			if err := handle.DeleteFile(cleanup, askpassPath); err != nil {
+				failure = errors.Join(failure, errors.New("agent run: Git credential helper cleanup failed"))
+			}
+		}()
+		if _, err := checkedExec(ctx, handle, "chmod 0700 -- "+quote(askpassPath), codesandbox.ExecOptions{Timeout: 5 * time.Second}); err != nil {
+			return errors.New("agent run: Git credential helper permissions failed")
+		}
+		environment["GIT_ASKPASS"], environment["GITHUB_TOKEN"] = askpassPath, token
+	}
+	command := "git -c core.hooksPath=/dev/null -c protocol.file.allow=never clone --depth 1 --no-recurse-submodules"
+	if spec.BaseBranch != "" {
+		command += " --branch " + quote(spec.BaseBranch)
+	}
+	command += " -- " + quote(spec.RepoURL) + " " + quote(repository)
+	if _, err := checkedExec(ctx, handle, command, codesandbox.ExecOptions{Timeout: 2 * time.Minute, Environment: environment}); err != nil {
+		return errors.New("agent run: repository clone failed")
+	}
+	return nil
+}
+
+func checkedExec(ctx context.Context, handle codesandbox.Sandbox, command string, options codesandbox.ExecOptions) (codesandbox.ExecResult, error) {
+	result, err := handle.Exec(ctx, command, options)
+	if err != nil || result.ExitCode != 0 {
+		return codesandbox.ExecResult{}, errors.New("agent run: sandbox command failed")
+	}
+	return result, nil
+}
+
+func quote(text string) string { return "'" + strings.ReplaceAll(text, "'", "'\"'\"'") + "'" }
+
+func remainingTime(ctx context.Context) time.Duration {
+	deadline, _ := ctx.Deadline()
+	return time.Until(deadline)
+}
+
+func redactor(secrets map[string]string) func(string) string {
+	values := make([]string, 0, 4*len(secrets))
+	for _, value := range secrets {
+		if len(value) >= 6 {
+			values = append(values, value, url.QueryEscape(value), base64.StdEncoding.EncodeToString([]byte(value)), base64.RawURLEncoding.EncodeToString([]byte(value)))
+		}
+	}
+	slices.SortFunc(values, func(a, b string) int { return len(b) - len(a) })
+	pairs := make([]string, 0, 2*len(values))
+	for _, value := range values {
+		pairs = append(pairs, value, "[REDACTED]")
+	}
+	replacer := strings.NewReplacer(pairs...)
+	return replacer.Replace
+}

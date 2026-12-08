@@ -12115,5 +12115,58 @@
         "case": "TestSpritesRESTAndWebSocketProtocol"
       }
     ]
+  },
+  "@molecule/api-agent-runtime-claude-code": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/agentruntime/claudecode/claude.go",
+      "go/internal/agentruntime/runtime.go",
+      "go/core/codesandbox/sandbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agentruntime/conformance/runtime_test.go",
+        "case": "TestAgentRuntimesProduceAConfinedPatch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agentruntime/conformance/runtime_test.go",
+        "case": "TestCodingRuntimeBlocksUnverifiedNetworkAndPatchSecrets"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agentruntime/conformance/runtime_test.go",
+        "case": "TestAgentRunTimeoutStillDestroysTheGuest"
+      }
+    ]
+  },
+  "@molecule/api-agent-runtime-pi": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/agentruntime/pi/pi.go",
+      "go/bonds/agentruntime/pi/events.go",
+      "go/bonds/agentruntime/pi/model-data.json",
+      "go/scripts/sync-ai-models.mjs",
+      "go/internal/agentruntime/runtime.go",
+      "go/core/codesandbox/sandbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/agentruntime/conformance/runtime_test.go",
+        "case": "TestAgentRuntimesProduceAConfinedPatch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agentruntime/conformance/runtime_test.go",
+        "case": "TestCodingRuntimeBlocksUnverifiedNetworkAndPatchSecrets"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/agentruntime/conformance/runtime_test.go",
+        "case": "TestAgentRunTimeoutStillDestroysTheGuest"
+      }
+    ]
   }
 }
