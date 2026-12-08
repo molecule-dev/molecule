@@ -7,10 +7,10 @@ import (
 	"math"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
-	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 var (
@@ -95,14 +95,13 @@ type Availability struct {
 func validSlug(value string) bool { return len(value) <= 80 && slugPattern.MatchString(value) }
 
 func validText(value string, limit int) bool {
-	_, truncated := wiretext.Prefix(value, limit)
-	return !truncated && !strings.ContainsRune(value, 0)
+	return utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
 }
 
 func (input Input) values(creating bool) (database.Record, error) {
 	values := database.Record{}
 	if creating || input.Name.Set {
-		if input.Name.Value == nil || strings.TrimSpace(*input.Name.Value) == "" || !validText(*input.Name.Value, 120) {
+		if input.Name.Value == nil || *input.Name.Value == "" || !validText(*input.Name.Value, 120) {
 			return nil, ErrInput
 		}
 		values["name"] = *input.Name.Value

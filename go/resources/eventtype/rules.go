@@ -2,6 +2,7 @@ package eventtype
 
 import (
 	"context"
+	"strconv"
 	"time"
 	_ "time/tzdata" // Validate time zones in deployments with no OS time zone files.
 
@@ -81,12 +82,21 @@ func (s *Service) SetRules(ctx context.Context, owner string, rules []RuleInput)
 
 // GenerateSlots follows the public route's UTC date and minute-offset contract.
 func GenerateSlots(date string, duration, before, after int, rules []Rule) ([]Slot, error) {
-	day, err := time.Parse(time.DateOnly, date)
-	if err != nil || duration < 5 || duration > 480 || before < 0 || before > 240 || after < 0 || after > 240 {
+	if duration < 5 || duration > 480 || before < 0 || before > 240 || after < 0 || after > 240 {
 		return nil, ErrInput
 	}
-	minutes := duration + before + after
 	result := []Slot{}
+	if !datePattern.MatchString(date) {
+		return result, nil
+	}
+	year, _ := strconv.Atoi(date[:4])
+	month, _ := strconv.Atoi(date[5:7])
+	dayOfMonth, _ := strconv.Atoi(date[8:10])
+	if month < 1 || month > 12 || dayOfMonth < 1 || dayOfMonth > 31 {
+		return result, nil
+	}
+	day := time.Date(year, time.Month(month), dayOfMonth, 0, 0, 0, 0, time.UTC)
+	minutes := duration + before + after
 	for _, rule := range rules {
 		if !rule.validBounds() || rule.DayOfWeek != int(day.Weekday()) {
 			continue

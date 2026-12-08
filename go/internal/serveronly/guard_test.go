@@ -20,6 +20,7 @@ func TestBrowserImportGuard(t *testing.T) {
 	for _, module := range []struct{ name, path string }{
 		{"ai", "core/ai"}, {"payments", "core/payments"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
+		{"event-type", "resources/eventtype"},
 	} {
 		t.Run(module.name, func(t *testing.T) { verifyModuleGuard(t, node, module.name, module.path) })
 	}

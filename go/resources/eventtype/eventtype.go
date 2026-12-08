@@ -163,7 +163,7 @@ func (s *Service) Availability(ctx context.Context, slug, date string) (Availabi
 	if !validSlug(slug) {
 		return Availability{}, ErrNotFound
 	}
-	if _, err := time.Parse(time.DateOnly, date); err != nil {
+	if !datePattern.MatchString(date) {
 		return Availability{}, ErrInput
 	}
 	var result Availability

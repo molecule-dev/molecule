@@ -1,13 +1,16 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/eventtype"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var eventTypeSchema = []string{
@@ -46,12 +49,34 @@ func (h handlers) mountEventTypes(r chi.Router) {
 	r.Get("/event-types/by-slug/{slug}", h.publicEventType)
 	r.Get("/event-types/by-slug/{slug}/availability", h.publicEventAvailability)
 	r.Get("/event-types/availability/rules", require(h.listEventTypeRules))
-	r.Put("/event-types/availability/rules", require(h.setEventTypeRules))
+	r.Put("/event-types/availability/rules", eventTypeBody(require, eventtype.DecodeRules, h.setEventTypeRules))
 	r.Get("/event-types", require(h.listEventTypes))
-	r.Post("/event-types", require(h.createEventType))
+	r.Post("/event-types", eventTypeBody(require, func(raw json.RawMessage) (eventtype.Input, []validation.Issue) {
+		return eventtype.DecodeInput(raw, true)
+	}, h.createEventType))
 	r.Get("/event-types/{id}", require(h.readEventType))
-	r.Put("/event-types/{id}", require(h.updateEventType))
+	r.Put("/event-types/{id}", eventTypeBody(require, func(raw json.RawMessage) (eventtype.Input, []validation.Issue) {
+		return eventtype.DecodeInput(raw, false)
+	}, h.updateEventType))
 	r.Delete("/event-types/{id}", require(h.deleteEventType))
+}
+
+func eventTypeBody[T any](authenticate func(authenticatedHandler) http.HandlerFunc, decode func(json.RawMessage) (T, []validation.Issue),
+	handle func(http.ResponseWriter, *http.Request, identity, T)) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		var raw json.RawMessage
+		if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+			return
+		}
+		value, issues := decode(raw)
+		if len(issues) != 0 {
+			validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, issues)
+			return
+		}
+		authenticate(func(w http.ResponseWriter, r *http.Request, viewer identity) {
+			handle(w, r, viewer, value)
+		})(w, r)
+	}
 }
 
 func (h handlers) publicEventType(w http.ResponseWriter, r *http.Request) {
@@ -60,7 +85,12 @@ func (h handlers) publicEventType(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) publicEventAvailability(w http.ResponseWriter, r *http.Request) {
-	result, err := h.eventTypes.Availability(r.Context(), chi.URLParam(r, "slug"), r.URL.Query().Get("date"))
+	date, issues := eventtype.AvailabilityDate(r.URL.Query()["date"])
+	if len(issues) != 0 {
+		validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, issues)
+		return
+	}
+	result, err := h.eventTypes.Availability(r.Context(), chi.URLParam(r, "slug"), date)
 	eventTypeResponse(w, http.StatusOK, result, err)
 }
 
@@ -69,25 +99,7 @@ func (h handlers) listEventTypeRules(w http.ResponseWriter, r *http.Request, vie
 	eventTypeResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) setEventTypeRules(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input []struct {
-		DayOfWeek   *int   `json:"day_of_week"`
-		StartMinute *int   `json:"start_minute"`
-		EndMinute   *int   `json:"end_minute"`
-		Timezone    string `json:"timezone"`
-	}
-	if !httpmiddleware.ParseJSONArray(r, w, &input) {
-		return
-	}
-	rules := make([]eventtype.RuleInput, 0, len(input))
-	for _, entry := range input {
-		if entry.DayOfWeek == nil || entry.StartMinute == nil || entry.EndMinute == nil || entry.Timezone == "" {
-			eventTypeResponse(w, 0, nil, eventtype.ErrInput)
-			return
-		}
-		rules = append(rules, eventtype.RuleInput{DayOfWeek: *entry.DayOfWeek, StartMinute: *entry.StartMinute,
-			EndMinute: *entry.EndMinute, Timezone: entry.Timezone})
-	}
+func (h handlers) setEventTypeRules(w http.ResponseWriter, r *http.Request, viewer identity, rules []eventtype.RuleInput) {
 	result, err := h.eventTypes.SetRules(r.Context(), viewer.UserID, rules)
 	eventTypeResponse(w, http.StatusOK, result, err)
 }
@@ -97,11 +109,7 @@ func (h handlers) listEventTypes(w http.ResponseWriter, r *http.Request, viewer 
 	eventTypeResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) createEventType(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input eventtype.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) createEventType(w http.ResponseWriter, r *http.Request, viewer identity, input eventtype.Input) {
 	result, err := h.eventTypes.Create(r.Context(), viewer.UserID, input)
 	eventTypeResponse(w, http.StatusCreated, result, err)
 }
@@ -111,11 +119,7 @@ func (h handlers) readEventType(w http.ResponseWriter, r *http.Request, viewer i
 	eventTypeResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) updateEventType(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input eventtype.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) updateEventType(w http.ResponseWriter, r *http.Request, viewer identity, input eventtype.Input) {
 	result, err := h.eventTypes.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	eventTypeResponse(w, http.StatusOK, result, err)
 }
