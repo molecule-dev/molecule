@@ -202,8 +202,10 @@ type Config struct {
 	// PushNotifications supplies the optional public browser subscription key.
 	PushNotifications pushnotifications.Provider
 	// Realtime optionally broadcasts events to the app's authorized rooms.
-	Realtime    realtime.Publisher
-	Permissions permissions.Provider
+	Realtime realtime.Publisher
+	// RealtimeSetup registers the app's realtime handlers and guards before binding its transport.
+	RealtimeSetup func(*realtime.Service) error
+	Permissions   permissions.Provider
 	// ResourceAccess configures explicit read and write policies for polymorphic parents.
 	ResourceAccess map[string]resource.AccessPolicy
 	// ShareOwners authorizes only callers who can administer the specified parent.
@@ -274,11 +276,12 @@ type Config struct {
 
 // Application is a net/http handler with an application-scoped bond registry.
 type Application struct {
-	handler http.Handler
-	pool    database.Pool
-	bonds   *bond.Registry
-	secrets *secrets.Service
-	metrics *requestanalytics.Middleware
+	handler  http.Handler
+	pool     database.Pool
+	bonds    *bond.Registry
+	secrets  *secrets.Service
+	realtime *realtime.Service
+	metrics  *requestanalytics.Middleware
 }
 
 // New assembles the app and applies its schema. On success the application owns
@@ -389,8 +392,19 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			return nil, err
 		}
 	}
+	realtimeService := realtime.New(registry)
+	if cfg.RealtimeSetup != nil {
+		if err = cfg.RealtimeSetup(realtimeService); err != nil {
+			return nil, err
+		}
+	}
 	if cfg.Realtime != nil {
-		if err = bond.Register(registry, realtime.Category, cfg.Realtime); err != nil {
+		if provider, ok := cfg.Realtime.(realtime.Provider); ok {
+			err = realtimeService.SetProvider(provider)
+		} else {
+			err = bond.Register(registry, realtime.Category, cfg.Realtime)
+		}
+		if err != nil {
 			return nil, err
 		}
 	}
@@ -733,7 +747,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		h.inventory = inventory.New(transactionalStore, cfg.Permissions, clock)
 	}
 	if resources[ResourceMessage] {
-		h.directMessages = message.New(transactionalStore, cfg.Database, cfg.Realtime, clock)
+		h.directMessages = message.New(transactionalStore, cfg.Database, realtimeService, clock)
 	}
 	if resources[ResourceOrder] {
 		h.orders, err = order.New(transactionalStore, orderPricing, cfg.OrderTerms, cfg.OrderMerchant, clock)
@@ -827,7 +841,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		}
 	}
 	if resources[ResourceFirmware] {
-		h.firmware, err = firmware.New(transactionalStore, cfg.FirmwareInventory, cfg.Realtime, clock)
+		h.firmware, err = firmware.New(transactionalStore, cfg.FirmwareInventory, realtimeService, clock)
 		if err != nil {
 			return nil, err
 		}
@@ -1003,7 +1017,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 			r.Mount("/billing", http.StripPrefix("/api/billing", billingHTTP))
 		}
 	})
-	return &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, metrics: metrics}, nil
+	return &Application{handler: router, pool: cfg.Database, bonds: registry, secrets: secretSettings, realtime: realtimeService, metrics: metrics}, nil
 }
 
 // Registry returns the app's provider registry.
@@ -1011,6 +1025,9 @@ func (a *Application) Registry() *bond.Registry { return a.bonds }
 
 // Secrets returns the application's configuration service and registered definitions.
 func (a *Application) Secrets() *secrets.Service { return a.secrets }
+
+// Realtime exposes the application's room service and transport registration.
+func (a *Application) Realtime() *realtime.Service { return a.realtime }
 
 // Close drains request analytics and releases the pool. Callers manage the
 // lifecycle of any analytics provider shared with the app.

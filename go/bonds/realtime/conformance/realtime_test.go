@@ -181,19 +181,26 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	t.Cleanup(func() { _ = provider.Close() })
 	ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
 	defer cancel()
+	service := realtime.New(nil)
+	if service.HasProvider() {
+		t.Fatal("an unconfigured application exposed a realtime provider")
+	}
 	connections := make(chan string, 4)
-	provider.OnConnection(func(id string) { connections <- id })
-	provider.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
-		return req.Room == room && req.Auth["marker"] == "go-join", nil
-	})
-	provider.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
+	if service.OnConnection(func(id string) { connections <- id }) != nil ||
+		service.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
+			return req.Room == room && req.Auth["marker"] == "go-join", nil
+		}) != nil || service.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
 		return strings.Contains(req.Headers.Get("Cookie"), "go-fixture-session=go-owner"), nil
-	})
+	}) != nil {
+		t.Fatal("application could not register handlers before the transport existed")
+	}
 	type packet struct{ room, user, event, data string }
 	inbound := make(chan packet, 4)
-	provider.OnMessage(func(_ context.Context, room, id, event string, raw json.RawMessage) {
+	if service.OnMessage(func(_ context.Context, room, id, event string, raw json.RawMessage) {
 		inbound <- packet{room, id, event, string(raw)}
-	})
+	}) != nil || service.SetProvider(provider) != nil || !service.HasProvider() {
+		t.Fatal("application did not attach its handlers to the published transport")
+	}
 	endpoint := server.URL + path + "?marker=go-join"
 	crossSite, _ := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	crossSite.Header.Set("Origin", "https://outside.example")
@@ -229,7 +236,7 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	if presence := owner.next(); presence.Event != realtime.PresenceEvent || !strings.Contains(string(presence.Data), owner.id) || strings.Contains(string(presence.Data), outsider.id) {
 		t.Fatal("private room presence leaked a denied client or omitted its admitted owner")
 	}
-	if current := provider.Presence(room); len(current) != 1 || current[0].ClientID != owner.id || current[0].JoinedAt.IsZero() {
+	if current, err := service.Presence(room); err != nil || len(current) != 1 || current[0].ClientID != owner.id || current[0].JoinedAt.IsZero() {
 		t.Fatal("room registry did not retain safe current presence")
 	}
 	owner.send(join, 202)
@@ -245,13 +252,13 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	case <-ctx.Done():
 		t.Fatal("authorized incoming event was not delivered")
 	}
-	if err := provider.Broadcast(ctx, room, "go-broadcast", map[string]string{"room": room}); err != nil {
+	if err := service.Broadcast(ctx, room, "go-broadcast", map[string]string{"room": room}); err != nil {
 		t.Fatal("server could not broadcast to the private room")
 	}
 	if received := owner.next(); received.Event != "go-broadcast" {
 		t.Fatal("room did not receive the server-originated event")
 	}
-	if err := provider.SendTo(ctx, outsider.id, "go-private-account-event", "go-target"); err != nil {
+	if err := service.SendTo(ctx, outsider.id, "go-private-account-event", "go-target"); err != nil {
 		t.Fatal("server could not send to the intended connection")
 	}
 	if received := outsider.next(); received.Event != "go-private-account-event" {
@@ -261,11 +268,14 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	if left := owner.next(); left.Event != realtime.LeftEvent || len(provider.Presence(room)) != 0 {
 		t.Fatal("leaving did not clear the room membership")
 	}
-	managed, err := provider.CreateRoom(ctx, "go-server-managed", realtime.RoomOptions{MaxClients: 1, Persistent: true})
-	if err != nil || provider.JoinRoom(ctx, managed.ID, owner.id) != nil || !errors.Is(provider.JoinRoom(ctx, managed.ID, outsider.id), realtime.ErrCapacity) {
+	managed, err := service.CreateRoom(ctx, "go-server-managed", realtime.RoomOptions{MaxClients: 1, Persistent: true})
+	if err != nil || service.JoinRoom(ctx, managed.ID, owner.id) != nil || !errors.Is(service.JoinRoom(ctx, managed.ID, outsider.id), realtime.ErrCapacity) {
 		t.Fatal("trusted server room did not enforce capacity")
 	}
-	if err := provider.LeaveRoom(ctx, managed.ID, owner.id); err != nil || len(provider.Rooms()) != 1 {
+	if err := service.LeaveRoom(ctx, managed.ID, owner.id); err != nil {
+		t.Fatal("managed room did not allow the server to release a client")
+	}
+	if rooms, err := service.Rooms(); err != nil || len(rooms) != 1 {
 		t.Fatal("persistent managed room disappeared after its last client left")
 	}
 }
