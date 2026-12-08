@@ -1,7 +1,9 @@
 package mockserver
 
 import (
+	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/url"
@@ -70,6 +72,9 @@ func TestFixtureServerStatesOverHTTP(t *testing.T) {
 	if status, body, _ := call("GET", count+"?_state=empty", "X-Mock-State", "error"); status != 200 || body != `{"count":0}` {
 		t.Fatal("query and header state precedence was lost")
 	}
+	if status, body, _ := call("GET", count+"?_state=empty&_status=0xca&_delay=0.5", "", ""); status != 202 || body != `{"count":0}` {
+		t.Fatal("numeric request controls did not match the TypeScript mock middleware")
+	}
 	if err := server.SetState("GET", "/go-resources/count", State{Name: Error, StatusCode: 503}); err != nil {
 		t.Fatal(err)
 	}
@@ -94,6 +99,34 @@ func TestFixtureServerStatesOverHTTP(t *testing.T) {
 	}
 	if status, body, headers := call("GET", count+"?_state=go-invalid&_status=202&_delay=60000", "", ""); status != 202 || body != `{"count":0}` || headers.Get("X-Mock-Invalid-State") != "go-invalid" {
 		t.Fatal("endpoint override did not inherit the request status and diagnostics")
+	}
+}
+
+func TestFixtureResponseStateUtilities(t *testing.T) {
+	fixture := Fixture{Success: map[string]string{"id": "go-created"}, Empty: []string{}, Error: "go-fixture failed"}
+	for _, item := range []struct {
+		name, method, body string
+		status             int
+	}{
+		{"\ufeffSUCCESS", http.MethodPost, `{"id":"go-created"}`, 201},
+		{"go-unknown", http.MethodDelete, "", 204},
+		{"EMPTY", http.MethodGet, `[]`, 200},
+		{"error", http.MethodGet, `{"error":"go-fixture failed"}`, 500},
+		{"UNAUTHORIZED", http.MethodGet, `{"error":"Unauthorized"}`, 401},
+	} {
+		state := ParseState(item.name)
+		if status := ResponseStatus(state, item.method); status != item.status {
+			t.Fatalf("unexpected %s status: %d", item.name, status)
+		}
+		body, err := ResponseBody(state, item.method, fixture)
+		if err != nil || string(body) != item.body {
+			t.Fatalf("unexpected %s response body: %s, %v", item.name, body, err)
+		}
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if err := ApplyDelay(ctx, State{Delay: time.Hour}); !errors.Is(err, context.Canceled) {
+		t.Fatal("the request context did not cancel the simulated delay")
 	}
 }
 

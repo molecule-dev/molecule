@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"net"
 	"net/http"
 	"path/filepath"
@@ -11,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type StateName string
@@ -65,7 +68,7 @@ func normalized(state State) (State, error) {
 	if !validState(state.Name) || state.Delay < 0 || state.NoDelay && state.Delay != 0 || state.StatusCode != 0 && (state.StatusCode < 200 || state.StatusCode > 599) {
 		return State{}, errors.New("mock server: invalid response state")
 	}
-	state.Delay = min(60*time.Second, state.Delay)
+	state.Delay = min(MaxMockDelay, state.Delay)
 	return state, nil
 }
 
@@ -162,17 +165,19 @@ func (s *Server) responseState(w http.ResponseWriter, r *http.Request, routeKey 
 	override, exists := s.overrides[routeKey]
 	s.mu.RUnlock()
 	if raw := requestOption(r, "_state", "X-Mock-State"); raw != "" {
-		if name := StateName(strings.ToLower(strings.TrimSpace(raw))); validState(name) {
+		if name := stateName(raw); validState(name) {
 			state.Name = name
 		} else {
 			w.Header().Set("X-Mock-Invalid-State", raw)
 		}
 	}
-	if millis, err := strconv.ParseInt(requestOption(r, "_delay", "X-Mock-Delay"), 10, 64); err == nil && millis >= 0 {
-		state.Delay = time.Duration(min(millis, 60_000)) * time.Millisecond
+	if raw := requestOption(r, "_delay", "X-Mock-Delay"); raw != "" {
+		if millis := validation.QueryNumber(raw); millis >= 0 {
+			state.Delay = time.Duration(min(millis, float64(MaxMockDelay/time.Millisecond)) * float64(time.Millisecond))
+		}
 	}
-	if status, err := strconv.Atoi(requestOption(r, "_status", "X-Mock-Status")); err == nil && status >= 200 && status <= 599 {
-		state.StatusCode = status
+	if status := validation.QueryNumber(requestOption(r, "_status", "X-Mock-Status")); status >= 200 && status <= 599 && status == math.Trunc(status) {
+		state.StatusCode = int(status)
 	}
 	if exists {
 		state.Name = override.Name
@@ -224,14 +229,8 @@ func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("X-Mock-Unmatched", "true")
 	}
 	state := s.responseState(w, r, key)
-	if matched != nil && state.Delay > 0 {
-		timer := time.NewTimer(state.Delay)
-		defer timer.Stop()
-		select {
-		case <-r.Context().Done():
-			return
-		case <-timer.C:
-		}
+	if matched != nil && ApplyDelay(r.Context(), state) != nil {
+		return
 	}
 	status, body := response(matched, r.Method, state)
 	if status == 204 || status == 304 || string(body) == "null" || body == nil {
@@ -258,24 +257,5 @@ func response(matched *route, method string, state State) (int, []byte) {
 			return 200, []byte(`{}`)
 		}
 	}
-	status, body := 200, []byte(`{}`)
-	switch state.Name {
-	case Unauthorized:
-		status, body = 401, []byte(`{"error":"Unauthorized"}`)
-	case Error:
-		status, body = 500, matched.failure
-	case Empty:
-		body = matched.empty
-	default:
-		body = matched.success
-		if method == http.MethodDelete {
-			status, body = 204, nil
-		} else if method == http.MethodPost {
-			status = 201
-		}
-	}
-	if state.StatusCode != 0 {
-		status = state.StatusCode
-	}
-	return status, body
+	return ResponseStatus(state, method), matched.responses.selectBody(state, method)
 }

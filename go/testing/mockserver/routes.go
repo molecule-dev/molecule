@@ -2,7 +2,6 @@
 package mockserver
 
 import (
-	"encoding/json"
 	"errors"
 	"regexp"
 	"slices"
@@ -18,10 +17,10 @@ type Fixture struct {
 }
 
 type route struct {
-	key, method             string
-	pattern                 *regexp.Regexp
-	parameters              int
-	success, empty, failure []byte
+	key, method string
+	pattern     *regexp.Regexp
+	parameters  int
+	responses   fixtureResponses
 }
 
 var paramName = regexp.MustCompile(`^[A-Za-z_$][A-Za-z0-9_$]*`)
@@ -94,20 +93,11 @@ func fixtures(values []Fixture) ([]route, error) {
 			return nil, errors.New("mock server: duplicate fixture route")
 		}
 		keys[key] = true
-		defaultError := item.Error
-		if defaultError == "" {
-			defaultError = "Internal server error"
-		}
-		failure, _ := json.Marshal(map[string]string{"error": defaultError})
-		success, err := json.Marshal(item.Success)
+		responses, err := encodeFixtureResponses(item)
 		if err != nil {
 			return nil, err
 		}
-		empty, err := json.Marshal(item.Empty)
-		if err != nil {
-			return nil, err
-		}
-		result = append(result, route{key, method, pattern, count, success, empty, failure})
+		result = append(result, route{key, method, pattern, count, responses})
 	}
 	slices.SortStableFunc(result, func(a, b route) int { return a.parameters - b.parameters })
 	return result, nil
