@@ -105,6 +105,49 @@ type Transcriber interface {
 	Transcribe(context.Context, Transcription) (Transcript, error)
 }
 
+type Diarization struct {
+	Audio       []byte
+	MaxSpeakers int
+}
+
+type SpeakerSegment struct {
+	Start   float64 `json:"start"`
+	End     float64 `json:"end"`
+	Speaker string  `json:"speaker"`
+}
+
+type Diarizer interface {
+	Name() string
+	Diarize(context.Context, Diarization) ([]SpeakerSegment, error)
+}
+
+type StreamOptions struct {
+	SampleRate int
+	Language   string
+	Model      string
+	Prompt     string
+}
+
+type StreamEvent struct {
+	Type  string `json:"type"`
+	Text  string `json:"text"`
+	Words []Word `json:"words,omitempty"`
+}
+
+const (
+	PartialTranscript = "partial"
+	FinalTranscript   = "final"
+	TranscriptDelta   = "delta"
+	TranscriptTurnEnd = "turn-end"
+)
+
+type StreamingTranscriber interface {
+	// Stream receives PCM16 little-endian mono chunks until the caller closes audio.
+	// Returning an error from emit cancels the stream.
+	Stream(context.Context, <-chan []byte, StreamOptions, func(StreamEvent) error) error
+	AppendOnly() bool
+}
+
 type Translator interface {
 	Translate(context.Context, AudioInput) (Transcript, error)
 }

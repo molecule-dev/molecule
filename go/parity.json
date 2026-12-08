@@ -1717,6 +1717,11 @@
       "status": "partial",
       "evidence": [
         {
+          "mode": "contract",
+          "path": "go/core/aispeech/provider_test.go",
+          "case": "TestSpeechRegistryRequiresRealCapability"
+        },
+        {
           "mode": "stub-server",
           "path": "go/bonds/aispeech/conformance/speech_test.go",
           "case": "TestOpenAISpeechProtocol"
@@ -1740,7 +1745,8 @@
         }
       ],
       "implementation": [
-        "go/core/aispeech/speech.go"
+        "go/core/aispeech/speech.go",
+        "go/core/aispeech/provider.go"
       ]
     },
     "@molecule/api-ai-speech-audio8": {
@@ -1751,9 +1757,29 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/conformance/realtime_test.go",
+          "case": "TestAudio8RealtimeAudioCommitAndLanguage"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/conformance/realtime_test.go",
+          "case": "TestSelfHostedSpeechRefusesIncompleteStreams"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/speechpcm/pcm_test.go",
+          "case": "TestWAVDecodesStereoAndRejectsTruncatedChunks"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aispeech/audio8/audio8.go",
+        "go/internal/speechpcm/pcm.go",
+        "go/internal/speechrealtime/realtime.go"
+      ]
     },
     "@molecule/api-ai-speech-confucius4": {
       "group": "bonds",
@@ -1763,9 +1789,29 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/conformance/realtime_test.go",
+          "case": "TestConfucius4AppendOnlyAndTurnResets"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/conformance/realtime_test.go",
+          "case": "TestSelfHostedSpeechRefusesIncompleteStreams"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/speechpcm/pcm_test.go",
+          "case": "TestWAVDecodesStereoAndRejectsTruncatedChunks"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aispeech/confucius4/confucius4.go",
+        "go/internal/speechpcm/pcm.go",
+        "go/internal/speechrealtime/realtime.go"
+      ]
     },
     "@molecule/api-ai-speech-elevenlabs": {
       "group": "bonds",
@@ -1857,9 +1903,35 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/nemospeech/nemo_test.go",
+          "case": "TestNeMoMultipartNormalizesWAVAndSpeakers"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/nemospeech/nemo_test.go",
+          "case": "TestNeMoStreamingWaitsForSessionAndFinal"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/nemospeech/nemo_test.go",
+          "case": "TestNeMoServerErrorRedaction"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/speechpcm/pcm_test.go",
+          "case": "TestWAVDecodesStereoAndRejectsTruncatedChunks"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aispeech/nemospeech/nemo.go",
+        "go/bonds/aispeech/nemospeech/stream.go",
+        "go/internal/speechpcm/pcm.go",
+        "go/internal/speechrealtime/realtime.go"
+      ]
     },
     "@molecule/api-ai-speech-openai": {
       "group": "bonds",
