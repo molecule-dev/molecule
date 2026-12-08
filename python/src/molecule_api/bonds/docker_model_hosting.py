@@ -5,6 +5,7 @@ import json
 import os
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
+from math import floor
 from time import monotonic
 from typing import Any, Literal
 from urllib.parse import quote, urlencode
@@ -70,7 +71,7 @@ def to_create_body(
         "RestartPolicy": {"Name": "unless-stopped"},
     }
     if cpu := spec.get("cpu"):
-        host_config["NanoCpus"] = round(cpu * 1e9)
+        host_config["NanoCpus"] = floor(cpu * 1e9 + 0.5)
     if memory := spec.get("memoryMb"):
         host_config["Memory"] = memory * 1024 * 1024
     if spec["accelerator"]["kind"] == "gpu":
