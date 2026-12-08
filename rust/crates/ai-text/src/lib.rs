@@ -5,6 +5,7 @@ pub mod composer;
 pub mod extraction;
 pub mod ocr;
 pub mod summarization;
+pub mod teleocr;
 pub mod translation;
 
 use std::{
@@ -117,7 +118,7 @@ async fn complete(
     }
     let mut stream = provider.chat(params);
     let mut text = String::new();
-    let mut usage = None;
+    let mut usage: Option<Usage> = None;
     loop {
         let event = tokio::select! {
             biased;
@@ -132,9 +133,19 @@ async fn complete(
                 }
                 text.push_str(&content);
             }
-            Some(Ok(Event::Done {
-                usage: final_usage, ..
-            })) => usage = Some(final_usage),
+            Some(Ok(
+                Event::Usage { usage: reported }
+                | Event::Done {
+                    usage: reported, ..
+                },
+            )) => {
+                if usage
+                    .as_ref()
+                    .is_none_or(|current| reported.output_tokens >= current.output_tokens)
+                {
+                    usage = Some(reported);
+                }
+            }
             Some(Ok(Event::Error { .. }) | Err(ChatError::Transport(_))) => {
                 return Err(TextError::ProviderFailed);
             }

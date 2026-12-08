@@ -7931,7 +7931,23 @@
         "@molecule/api-ai",
         "@molecule/api-ocr"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "teleocr_sends_fixed_multimodal_prompt_and_rejects_truncated_results",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
+        },
+        {
+          "case": "teleocr_table_spans_escape_cells_and_allow_only_table_markup",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/teleocr_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-text/src/teleocr.rs",
+        "rust/crates/ai-text/src/teleocr/output.rs"
+      ]
     },
     "@molecule/api-ocr-tesseract": {
       "group": "bonds",
