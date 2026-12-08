@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5ac80b1d163697aff704b67e574322c59595f02a",
+  "mode": "local-live",
+  "recordedAt": "2026-12-08T15:29:30Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestPostgreSQLHTTPContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestPostgreSQLOAuthHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_profiles_test.go",
+      "case": "TestPostgreSQLUserProfilesHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/app_test.go",
+      "case": "TestSQLiteHTTPContract",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestSQLiteOAuthHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/user_profiles_test.go",
+      "case": "TestSQLiteUserProfilesHTTP",
+      "status": "passed"
+    }
+  ]
+}

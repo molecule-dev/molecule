@@ -9822,7 +9822,13 @@
       "go/app/oauth.go",
       "go/app/oauth_store.go",
       "go/app/user_billing.go",
-      "go/app/payment_notifications.go"
+      "go/app/payment_notifications.go",
+      "go/app/accounts.go",
+      "go/resources/user/accounts.go",
+      "go/resources/user/authorization.go",
+      "go/resources/user/profiles.go",
+      "go/resources/user/avatar.go",
+      "go/resources/user/provision.go"
     ],
     "checks": [
       {
@@ -10268,6 +10274,77 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/606583c90dfcc4b27accb9d972c0a4a8f2fd9aac/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-606583c90d.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/resources/user/avatar_test.go",
+        "case": "TestAvatarDownloadUsesOnlyBoundedPublicImages"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-user-profiles-5ac80b1d16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestPostgreSQLOAuthHTTP",
+        "receipt": "go/evidence/local-live-user-profiles-5ac80b1d16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestPostgreSQLUserProfilesHTTP",
+        "receipt": "go/evidence/local-live-user-profiles-5ac80b1d16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-user-profiles-5ac80b1d16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/oauth_test.go",
+        "case": "TestSQLiteOAuthHTTP",
+        "receipt": "go/evidence/local-live-user-profiles-5ac80b1d16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestSQLiteUserProfilesHTTP",
+        "receipt": "go/evidence/local-live-user-profiles-5ac80b1d16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestPostgreSQLUserProfilesHTTP",
+        "receipt": "go/evidence/local-live-user-provision-34f9fd11dc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_provision_test.go",
+        "case": "TestPostgreSQLUserProvisioning",
+        "receipt": "go/evidence/local-live-user-provision-34f9fd11dc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestSQLiteUserAuthorizationScheme",
+        "receipt": "go/evidence/local-live-user-provision-34f9fd11dc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_profiles_test.go",
+        "case": "TestSQLiteUserProfilesHTTP",
+        "receipt": "go/evidence/local-live-user-provision-34f9fd11dc.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/user_provision_test.go",
+        "case": "TestSQLiteUserProvisioning",
+        "receipt": "go/evidence/local-live-user-provision-34f9fd11dc.json"
       }
     ]
   },
