@@ -5363,6 +5363,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-trash"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-two-factor"
 version = "0.1.0"
 dependencies = [

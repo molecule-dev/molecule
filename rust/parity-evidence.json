@@ -8542,5 +8542,25 @@
       "rust/crates/version-history/src/model.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-trash": {
+    "checks": [
+      {
+        "case": "sqlite_trash_covers_restore_rollback_ownership_and_retention",
+        "mode": "contract",
+        "path": "rust/crates/trash/tests/trash_contract.rs"
+      },
+      {
+        "case": "postgres_trash_covers_restore_rollback_and_ownership",
+        "mode": "local-live",
+        "path": "rust/crates/trash/tests/trash_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/trash/src/routes.rs",
+      "rust/crates/trash/src/store.rs",
+      "rust/crates/trash/src/model.rs"
+    ],
+    "status": "partial"
   }
 }
