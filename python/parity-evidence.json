@@ -694,6 +694,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/local-python-suite-5c81f9ef.json",
+        "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
+        "mode": "local-live"
+      },
+      {
         "path": "python/evidence/local-python-suite-9634104c.json",
         "case": "Exact 314-Verified native run with 1,209 passed, 62 skipped, and zero failures, including live MySQL, PGlite, and bidirectional Wrangler D1 archives",
         "mode": "local-live"
@@ -798,6 +803,11 @@
         "path": "python/evidence/browser-e2e-hosted-d1063771.json",
         "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact 3d8cd222 backend and d1063771 CLI pair",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/local-python-suite-5c81f9ef.json",
+        "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
+        "mode": "local-live"
       },
       {
         "path": "python/evidence/local-python-suite-9634104c.json",
@@ -2062,6 +2072,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-5162dd57.json",
+        "case": "Exact 322-Verified local Chromium on 5c81f9ef and 5162dd57, with nine browser and CLI checks, six scaffold tests, zero page errors or unexpected API 5xx responses, and the checked runtime pin after database swaps",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-hosted-9f5c7485.json",
         "case": "Checksum-verified GitHub Actions Chromium on c409a0e9 and mlcl merge d076cf0b from head 9f5c7485. Three live configurations and six scaffold tests passed with zero browser errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
@@ -2100,6 +2115,11 @@
         "path": "python/evidence/browser-e2e-hosted-047ea1eb.json",
         "case": "Checksum-verified hosted Chromium for the exact 85e207c5 runtime and 047ea1eb CLI with the real SQLite and PostgreSQL service matrix and six scaffold tests",
         "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/cli-contracts-isolated-replay-9f5c7485.json",
+        "case": "The exact local c409a0e9 and 9f5c7485 pair passed an isolated archive, model-hosting, and infrastructure replay after the full local attempt ran out of disk space. The exact hosted job passed all contracts.",
+        "mode": "local-live"
       },
       {
         "path": "python/evidence/cli-contracts-local-8a745fb5.json",

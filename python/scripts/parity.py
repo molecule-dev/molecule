@@ -277,6 +277,38 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             f"Live verification requires a JSON receipt in python/evidence: {relative}"
         )
     receipt = load_json(path)
+    if receipt.get("suite") == "mlcl-python-contracts-isolated-replay":
+        phases = (
+            "project-archives-and-deployment",
+            "model-hosting",
+            "resource-infrastructure",
+        )
+        if (
+            set(receipt)
+            != {
+                "schemaVersion", "mode", "suite", "backendRevision", "cliRevision",
+                "registryEntries", "exitCode", "result", "originalAttempt", "checks",
+                "verifierSha256",
+            }
+            or receipt["schemaVersion"] != 1
+            or receipt["mode"] != mode
+            or mode != "local-live"
+            or any(
+                not re.fullmatch(r"[0-9a-f]{40}", receipt[key])
+                for key in ("backendRevision", "cliRevision")
+            )
+            or type(receipt["registryEntries"]) is not int
+            or receipt["registryEntries"] <= 0
+            or receipt["result"] != "passed"
+            or receipt["exitCode"] != 0
+            or receipt["originalAttempt"] != {
+                "exitCode": 1, "stoppedAt": phases[0], "runnerError": "ENOSPC",
+            }
+            or receipt["checks"] != [{"phase": phase, "exitCode": 0} for phase in phases]
+            or not re.fullmatch(r"[0-9a-f]{64}", receipt["verifierSha256"])
+        ):
+            raise ValueError(f"Invalid isolated CLI replay receipt: {relative}")
+        return
     if "suite" in receipt:
         counts = receipt.get("tests")
         services = receipt.get("services")
