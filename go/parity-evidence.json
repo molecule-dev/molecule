@@ -4580,7 +4580,8 @@
       {
         "mode": "local-live",
         "path": "go/bonds/modelhosting/docker/docker_test.go",
-        "case": "TestLiveDockerModelEndpointLifecycle"
+        "case": "TestLiveDockerModelEndpointLifecycle",
+        "receipt": "go/evidence/local-live-docker-model-7255ac5f65.json"
       }
     ]
   },
