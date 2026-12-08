@@ -22,6 +22,13 @@ import {
   meetingUpdateSchema,
 } from './validation.js'
 
+const resourceId = z.guid()
+
+function validParamId(req: MoleculeRequest, name?: string): string | undefined {
+  const id = resourceId.safeParse(getParamId(req, name))
+  return id.success ? id.data : undefined
+}
+
 /**
  * Mounts the resource's canonical meeting HTTP routes.
  * @param router - The resource router.
@@ -63,7 +70,8 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
   router.get('/:id', async (req: MoleculeRequest, res: MoleculeResponse) => {
     const userId = requireUser(res)
     if (!userId) return
-    const m = await getMeetingForOwner(getParamId(req), userId)
+    const id = validParamId(req)
+    const m = id && (await getMeetingForOwner(id, userId))
     if (!m) {
       res
         .status(404)
@@ -79,11 +87,8 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
     async (req: MoleculeRequest, res: MoleculeResponse) => {
       const userId = requireUser(res)
       if (!userId) return
-      const m = await updateMeetingForOwner(
-        getParamId(req),
-        userId,
-        req.body as Partial<MeetingRow>,
-      )
+      const id = validParamId(req)
+      const m = id && (await updateMeetingForOwner(id, userId, req.body as Partial<MeetingRow>))
       if (!m) {
         res
           .status(404)
@@ -97,7 +102,8 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
   router.delete('/:id', async (req: MoleculeRequest, res: MoleculeResponse) => {
     const userId = requireUser(res)
     if (!userId) return
-    const ok = await deleteMeetingForOwner(getParamId(req), userId)
+    const id = validParamId(req)
+    const ok = id && (await deleteMeetingForOwner(id, userId))
     if (!ok) {
       res
         .status(404)
@@ -111,7 +117,8 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
   router.get('/:id/action-items', async (req: MoleculeRequest, res: MoleculeResponse) => {
     const userId = requireUser(res)
     if (!userId) return
-    const items = await listActionItems(getParamId(req), userId)
+    const id = validParamId(req)
+    const items = id ? await listActionItems(id, userId) : null
     if (items === null) {
       res
         .status(404)
@@ -127,11 +134,10 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
     async (req: MoleculeRequest, res: MoleculeResponse) => {
       const userId = requireUser(res)
       if (!userId) return
-      const item = await createActionItem(
-        getParamId(req),
-        userId,
-        req.body as Parameters<typeof createActionItem>[2],
-      )
+      const id = validParamId(req)
+      const item =
+        id &&
+        (await createActionItem(id, userId, req.body as Parameters<typeof createActionItem>[2]))
       if (!item) {
         res
           .status(404)
@@ -148,12 +154,12 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
     async (req: MoleculeRequest, res: MoleculeResponse) => {
       const userId = requireUser(res)
       if (!userId) return
-      const item = await updateActionItem(
-        getParamId(req, 'itemId'),
-        getParamId(req),
-        userId,
-        req.body as Partial<ActionItemRow>,
-      )
+      const id = validParamId(req)
+      const itemId = validParamId(req, 'itemId')
+      const item =
+        id &&
+        itemId &&
+        (await updateActionItem(itemId, id, userId, req.body as Partial<ActionItemRow>))
       if (!item) {
         res.status(404).json({
           error: t('actionItem.notFound', undefined, { defaultValue: 'Action item not found' }),
@@ -169,7 +175,9 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
     async (req: MoleculeRequest, res: MoleculeResponse) => {
       const userId = requireUser(res)
       if (!userId) return
-      const ok = await deleteActionItem(getParamId(req, 'itemId'), getParamId(req), userId)
+      const id = validParamId(req)
+      const itemId = validParamId(req, 'itemId')
+      const ok = id && itemId && (await deleteActionItem(itemId, id, userId))
       if (!ok) {
         res.status(404).json({
           error: t('actionItem.notFound', undefined, { defaultValue: 'Action item not found' }),
@@ -180,3 +188,4 @@ export function mountMeetingRoutes(router: MoleculeRouter): void {
     },
   )
 }
+import { z } from 'zod'

@@ -12,7 +12,6 @@ from uuid import uuid4
 
 import httpx
 import pytest
-
 from molecule_api.ai_decisions import AIDecisions, DecideInput
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.llm_decisions import LlmDecisions, extract_json_object
@@ -237,7 +236,7 @@ def decision_receiver():
     ],
 )
 async def test_systemone_loopback_contract(
-    provider, path, model, image, decision_receiver
+    provider, path, model, image, decision_receiver, run_original_provider
 ):
     url, calls, api_key = decision_receiver
     original = {**INPUT, "state": "retry"}
@@ -248,9 +247,8 @@ async def test_systemone_loopback_contract(
         return {"X-Fixture-Tenant": "decisions"}
 
     adapter = provider(base_url=url, api_key=api_key, headers=headers)
-    assert await adapter.decide(original) == from_wire_response(
-        INPUT["questions"], WIRE, 0.9
-    )
+    result = await adapter.decide(original)
+    assert result == from_wire_response(INPUT["questions"], WIRE, 0.9)
     assert len(calls) == 2 and calls[0] == calls[1]
     actual_path, body, authorized, tenant = calls[0]
     assert actual_path == path and authorized and tenant == "decisions"
@@ -261,8 +259,30 @@ async def test_systemone_loopback_contract(
         **({"images": [image]} if image is not None else {}),
     }
     with pytest.raises(SystemOneError) as failure:
-        await adapter.decide({**INPUT, "state": "denied"})
+        await adapter.decide({**original, "state": "denied"})
     assert failure.value.status == 401 and api_key not in str(failure.value)
+    override = {**original, "state": "custom-model", "model": "fixture-version"}
+    custom = await adapter.decide(override)
+
+    expected_wire = calls.copy()
+    calls.clear()
+    reference = await run_original_provider(
+        f"bonds/ai-decisions/{adapter.name}",
+        r"""
+        const client = provider.createProvider({baseUrl:data.url, apiKey:data.key,
+          headers:async () => ({'X-Fixture-Tenant':'decisions'})});
+        const first = await client.decide(data.input);
+        let denied = false;
+        try { await client.decide({...data.input,state:'denied'}); }
+        catch (error) { denied = /\b401\b/.test(error.message); }
+        const custom = await client.decide(data.override);
+        process.stdout.write(JSON.stringify({first,denied,custom}));
+        """,
+        {"url": url, "key": api_key, "input": original, "override": override},
+        fixtures=(os.getenv("MOLECULE_TEST_HOSTED_JS_DIR"),),
+    )
+    assert reference == {"first": result, "denied": True, "custom": custom}
+    assert calls == expected_wire
 
 
 async def test_provider_validation_late_keys_and_hosted_broker(

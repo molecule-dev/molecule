@@ -4,15 +4,18 @@ import json
 import math
 import re
 from datetime import UTC, date, datetime
-from typing import Annotated, Literal, NotRequired, TypedDict
+from typing import Annotated, Literal, NotRequired, TypedDict, cast
 from urllib.parse import urlsplit
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, Field, StringConstraints, field_validator
+from pydantic_core import PydanticCustomError
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import json_response, parse_resource_input
+from molecule_api.http import json_response, validation_input_type
+from molecule_api.i18n import I18n
+from molecule_api.request_validation import validate_body
 from molecule_api.session import Sessions, resource_id
 
 _MEETINGS = "meetings"
@@ -40,12 +43,17 @@ class Attendee(BaseModel):
     @field_validator("email", mode="before")
     @classmethod
     def valid_email(cls, value: object) -> str:
-        if not isinstance(value, str) or not re.fullmatch(
+        if not isinstance(value, str):
+            raise PydanticCustomError(
+                "invalid_type",
+                f"Invalid input: expected string, received {validation_input_type(value)}",
+            )
+        if not re.fullmatch(
             r"(?!\.)(?!.*\.\.)([A-Za-z0-9_'+.\-]*)[A-Za-z0-9_+\-]@"
             r"([A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}",
             value,
         ):
-            raise ValueError("Expected a valid attendee email address")
+            raise PydanticCustomError("invalid_format", "Invalid email address")
         return value
 
 
@@ -138,6 +146,12 @@ class ActionItemPatch(ActionItemFields):
     @classmethod
     def completed_required_if_supplied(cls, value: object) -> object:
         return cls.required_if_supplied(value)
+
+
+_validate_create = validate_body(MeetingCreate)
+_validate_update = validate_body(MeetingPatch)
+_validate_create_item = validate_body(ActionItemCreate)
+_validate_update_item = validate_body(ActionItemPatch)
 
 
 def _serialize(row: Row) -> Row:
@@ -303,12 +317,6 @@ class Meetings:
         )
 
 
-def _missing(item: bool = False) -> Response:
-    return json_response(
-        {"error": "Action item not found" if item else "Meeting not found"}, 404
-    )
-
-
 def _page(value: str | None, default: int, maximum: int) -> int:
     try:
         return min(maximum, max(1, int(value))) if value else default
@@ -317,9 +325,20 @@ def _page(value: str | None, default: int, maximum: int) -> int:
 
 
 class MeetingRoutes:
-    def __init__(self, meetings: Meetings, sessions: Sessions) -> None:
+    def __init__(self, meetings: Meetings, sessions: Sessions, locale: I18n) -> None:
         self._meetings = meetings
         self._sessions = sessions
+        self._locale = locale
+
+    def _missing(self, *, item: bool = False) -> Response:
+        key, message = (
+            ("actionItem.notFound", "Action item not found")
+            if item
+            else ("meeting.notFound", "Meeting not found")
+        )
+        return json_response(
+            {"error": self._locale.translate(key, default=message)}, 404
+        )
 
     def router(self) -> APIRouter:
         router = APIRouter(prefix="/meetings")
@@ -365,13 +384,8 @@ class MeetingRoutes:
         return json_response(rows)
 
     async def create(self, request: Request) -> Response:
+        data = cast(MeetingCreate, (await _validate_create(request)).body)
         owner = await self._owner(request)
-        data = await parse_resource_input(
-            request,
-            MeetingCreate,
-            validation_key="validation.error.invalidInput",
-            message="Invalid meeting",
-        )
         return json_response(
             await self._meetings.create_meeting_for_owner(owner, data), 201
         )
@@ -380,54 +394,39 @@ class MeetingRoutes:
         row = await self._meetings.get_meeting_for_owner(
             meeting_id, await self._owner(request)
         )
-        return json_response(row) if row is not None else _missing()
+        return json_response(row) if row is not None else self._missing()
 
     async def update(self, request: Request, meeting_id: str) -> Response:
+        patch = cast(MeetingPatch, (await _validate_update(request)).body)
         owner = await self._owner(request)
-        patch = await parse_resource_input(
-            request,
-            MeetingPatch,
-            validation_key="validation.error.invalidInput",
-            message="Invalid meeting",
-        )
         row = await self._meetings.update_meeting_for_owner(meeting_id, owner, patch)
-        return json_response(row) if row is not None else _missing()
+        return json_response(row) if row is not None else self._missing()
 
     async def delete(self, request: Request, meeting_id: str) -> Response:
         deleted = await self._meetings.delete_meeting_for_owner(
             meeting_id, await self._owner(request)
         )
-        return Response(status_code=204) if deleted else _missing()
+        return Response(status_code=204) if deleted else self._missing()
 
     async def list_items(self, request: Request, meeting_id: str) -> Response:
         rows = await self._meetings.list_action_items(
             meeting_id, await self._owner(request)
         )
-        return json_response(rows) if rows is not None else _missing()
+        return json_response(rows) if rows is not None else self._missing()
 
     async def create_item(self, request: Request, meeting_id: str) -> Response:
+        data = cast(ActionItemCreate, (await _validate_create_item(request)).body)
         owner = await self._owner(request)
-        data = await parse_resource_input(
-            request,
-            ActionItemCreate,
-            validation_key="validation.error.invalidInput",
-            message="Invalid action item",
-        )
         row = await self._meetings.create_action_item(meeting_id, owner, data)
-        return json_response(row, 201) if row is not None else _missing()
+        return json_response(row, 201) if row is not None else self._missing()
 
     async def update_item(
         self, request: Request, meeting_id: str, item_id: str
     ) -> Response:
+        patch = cast(ActionItemPatch, (await _validate_update_item(request)).body)
         owner = await self._owner(request)
-        patch = await parse_resource_input(
-            request,
-            ActionItemPatch,
-            validation_key="validation.error.invalidInput",
-            message="Invalid action item",
-        )
         row = await self._meetings.update_action_item(item_id, meeting_id, owner, patch)
-        return json_response(row) if row is not None else _missing(item=True)
+        return json_response(row) if row is not None else self._missing(item=True)
 
     async def delete_item(
         self, request: Request, meeting_id: str, item_id: str
@@ -435,4 +434,4 @@ class MeetingRoutes:
         deleted = await self._meetings.delete_action_item(
             item_id, meeting_id, await self._owner(request)
         )
-        return Response(status_code=204) if deleted else _missing(item=True)
+        return Response(status_code=204) if deleted else self._missing(item=True)

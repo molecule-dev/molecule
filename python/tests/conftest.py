@@ -8,6 +8,7 @@ import re
 import secrets
 import shutil
 import ssl
+from contextlib import AsyncExitStack, asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
@@ -63,27 +64,37 @@ def loopback_tls(tmp_path):
     return server, ssl.create_default_context(cafile=str(certificate_file))
 
 
-@pytest.fixture(params=["sqlite", "postgresql"])
-async def resource_database(request):
-    if request.param == "sqlite":
-        yield SQLitePool(":memory:")
-        return
+@asynccontextmanager
+async def isolated_resource_postgres(*, node=False):
     url = os.getenv("MOLECULE_TEST_POSTGRESQL_URL")
     if not url:
         pytest.skip("MOLECULE_TEST_POSTGRESQL_URL is required for live resource checks")
     import asyncpg
-    from molecule_api.bonds.postgresql import PostgreSQLPool
 
     connection = await asyncpg.connect(url)
     schema = f"test_{uuid4().hex}"
     await connection.execute(f"CREATE SCHEMA {schema}")
     try:
         parts = urlsplit(url)
-        query = urlencode([*parse_qsl(parts.query), ("search_path", schema)])
-        yield PostgreSQLPool(urlunsplit(parts._replace(query=query)))
+        scope = (
+            ("options", "-c search_path=" + schema) if node else ("search_path", schema)
+        )
+        query = urlencode([*parse_qsl(parts.query), scope])
+        yield urlunsplit(parts._replace(query=query))
     finally:
         await connection.execute(f"DROP SCHEMA {schema} CASCADE")
         await connection.close()
+
+
+@pytest.fixture(params=["sqlite", "postgresql"])
+async def resource_database(request):
+    if request.param == "sqlite":
+        yield SQLitePool(":memory:")
+        return
+    from molecule_api.bonds.postgresql import PostgreSQLPool
+
+    async with isolated_resource_postgres() as url:
+        yield PostgreSQLPool(url)
 
 
 @pytest.fixture
@@ -100,23 +111,38 @@ def run_original_provider():
         const provider = await loadApiProvider(name, fixtures);
         const data = JSON.parse(readFileSync(0,'utf8'));
         """
-        parents = [str(Path(path).resolve() / "package.json") for path in fixtures if path]
+        parents = [
+            str(Path(path).resolve() / "package.json") for path in fixtures if path
+        ]
         child = await asyncio.create_subprocess_exec(
-            node, "--experimental-transform-types", "--input-type=module", "-e",
-            script + program, loader, package_path, *parents,
-            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            node,
+            "--experimental-transform-types",
+            "--input-type=module",
+            "-e",
+            script + program,
+            loader,
+            package_path,
+            *parents,
+            stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE,
             stderr=asyncio.subprocess.DEVNULL,
             env={"PATH": os.environ.get("PATH", os.defpath)},
         )
         try:
-            lines, _ = await asyncio.wait_for(child.communicate(json.dumps(payload).encode()), 35)
+            lines, _ = await asyncio.wait_for(
+                child.communicate(json.dumps(payload).encode()), 35
+            )
         except TimeoutError:
             if child.returncode is None:
                 child.kill()
                 await child.wait()
-            pytest.fail(f"The isolated Node {package_path} test timed out", pytrace=False)
+            pytest.fail(
+                f"The isolated Node {package_path} test timed out", pytrace=False
+            )
         if child.returncode != 0 or not lines:
-            pytest.fail(f"The original Node {package_path} contract probe failed", pytrace=False)
+            pytest.fail(
+                f"The original Node {package_path} contract probe failed", pytrace=False
+            )
         return json.loads(lines.splitlines()[-1])
 
     return run
@@ -140,7 +166,14 @@ def run_original_database(run_original_provider):
 @pytest.fixture
 def compare_mounted_resource(resource_database, run_original_provider):
     async def compare(
-        resource, router, schema, feature, cases, *, moderation_bond=None
+        resource,
+        router,
+        schema,
+        feature,
+        cases,
+        *,
+        moderation_bond=None,
+        same_database_engine=False,
     ):
         fixtures = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
         if not fixtures:
@@ -156,16 +189,18 @@ def compare_mounted_resource(resource_database, run_original_provider):
         schema_file = (
             Path(__file__).resolve().parents[1] / "src/molecule_api/schemas" / schema
         )
-        reference = await run_original_provider(
-            f"resources/{resource}",
-            r"""
-            const sqlite = await import('@molecule/api-database-sqlite');
+        reference_script = r"""
+            const backend = data.postgresUrl
+              ? await import('@molecule/api-database-postgresql')
+              : await import('@molecule/api-database-sqlite');
             const database = await import('@molecule/api-database');
             const {default: express} = await import('express');
-            const pool = sqlite.createPool({path: ':memory:'});
+            const pool = backend.createPool(data.postgresUrl
+              ? {connectionString:data.postgresUrl} : {path:':memory:'});
             database.setPool(pool);
-            database.setStore(sqlite.createStore(pool));
-            for (const command of sqlite.translateDdlToSqlite(data.schema).split(';')) {
+            database.setStore(backend.createStore(pool));
+            const schema = data.postgresUrl ? data.schema : backend.translateDdlToSqlite(data.schema);
+            for (const command of schema.split(';')) {
               if (command.trim()) await pool.query(command);
             }
             const personas = {
@@ -227,16 +262,26 @@ def compare_mounted_resource(resource_database, run_original_provider):
               await pool.end();
             }
             process.stdout.write(JSON.stringify({result, ids}));
-            """,
-            {
-                "schema": schema_file.read_text(),
-                "cases": cases,
-                "prefix": prefix,
-                "router": router,
-                "moderation": moderation_bond is not None,
-            },
-            fixtures=(fixtures,),
-        )
+            """
+        async with AsyncExitStack() as scopes:
+            postgres_url = None
+            if same_database_engine and resource_database.provider == "postgresql":
+                postgres_url = await scopes.enter_async_context(
+                    isolated_resource_postgres(node=True)
+                )
+            reference = await run_original_provider(
+                f"resources/{resource}",
+                reference_script,
+                {
+                    "schema": schema_file.read_text(),
+                    "cases": cases,
+                    "prefix": prefix,
+                    "router": router,
+                    "moderation": moderation_bond is not None,
+                    "postgresUrl": postgres_url,
+                },
+                fixtures=(fixtures,),
+            )
 
         key = secrets.token_hex(32)
         bonds = BondRegistry()

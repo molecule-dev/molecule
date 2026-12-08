@@ -1091,7 +1091,7 @@ def create_app(
             meetings = Meetings(store)
             bonds.bond("meeting", meetings)
             app.include_router(
-                MeetingRoutes(meetings, sessions).router(), prefix="/api"
+                MeetingRoutes(meetings, sessions, I18n(bonds)).router(), prefix="/api"
             )
         if orders is not None:
             app.include_router(OrderRoutes(orders, sessions).router(), prefix="/api")

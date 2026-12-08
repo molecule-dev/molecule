@@ -3,7 +3,6 @@
 import secrets
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.server import MEETING, USER, create_app
@@ -143,3 +142,80 @@ def test_meeting_and_action_item_lifecycle(resource_database):
         assert client.delete(current, headers=owner).status_code == 204
         assert client.get(action_items, headers=owner).status_code == 404
         assert kept["meeting_id"] == record["id"]
+
+
+async def test_meeting_routes_match_original_express_resource(compare_mounted_resource):
+    scheduled = {
+        "title": "Planning",
+        "description": "Project roundtable",
+        "scheduled_at": "2027-02-01T08:00:00.000Z",
+        "attendees": [
+            {"name": "Guest", "email": "guest@example.org"},
+            {"name": "Owner"},
+        ],
+    }
+    actions = "/:id/action-items"
+    item = actions + "/:item"
+    cases = [
+        ["GET", "", "none", None],
+        [
+            "POST",
+            "",
+            "owner",
+            {"title": "Bad attendee", "attendees": [{"name": "Guest", "email": "bad"}]},
+        ],
+        ["POST", "", "owner", scheduled, "id"],
+        ["POST", "", "owner", {"title": "Past meeting"}, "second"],
+        ["GET", "", "observer", None],
+        ["GET", "?status=scheduled", "owner", None],
+        ["GET", "?page=2&limit=1", "owner", None],
+        ["GET", "/not-an-id", "owner", None],
+        ["GET", "/:id", "observer", None],
+        ["PUT", "/:id", "observer", {"title": "Foreign edit"}],
+        ["DELETE", "/:id", "observer", None],
+        [
+            "PUT",
+            "/:id",
+            "owner",
+            {
+                "status": "completed",
+                "summary": "Agreed a plan.",
+                "attendees": [],
+                "recording_url": "https://example.org/meeting.mp4",
+                "transcript": "Meeting text",
+                "started_at": "2027-02-01T08:00:00.000Z",
+                "ended_at": "2027-02-01T08:01:01.500Z",
+            },
+        ],
+        ["GET", "/:id", "owner", None],
+        [
+            "POST",
+            actions,
+            "owner",
+            {
+                "description": "Send the draft",
+                "assignee": "Guest",
+                "due_date": "2027-02-03",
+            },
+            "item",
+        ],
+        ["GET", actions, "observer", None],
+        ["POST", actions, "observer", {"description": "Foreign task"}],
+        ["PUT", "/:second/action-items/:item", "owner", {"is_completed": True}],
+        ["PUT", item, "owner", {"is_completed": True, "due_date": None}],
+        ["GET", actions, "owner", None],
+        ["DELETE", item, "owner", None],
+        ["GET", actions, "owner", None],
+        ["POST", actions, "owner", {"description": "Disappears with meeting"}, "last"],
+        ["DELETE", "/:id", "owner", None],
+        ["GET", actions, "owner", None],
+        ["GET", "/:second/action-items", "owner", None],
+    ]
+    await compare_mounted_resource(
+        "meeting",
+        "createMeetingRouter",
+        "meetings.sql",
+        MEETING,
+        cases,
+        same_database_engine=True,
+    )
