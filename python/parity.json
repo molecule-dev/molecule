@@ -3502,12 +3502,12 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-322a5b81.json",
-          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
+          "path": "python/evidence/browser-e2e-local-f104ac53.json",
+          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-322a5b81.json",
+          "path": "python/evidence/local-python-suite-f104ac53.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -3583,12 +3583,12 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-322a5b81.json",
-          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
+          "path": "python/evidence/browser-e2e-local-f104ac53.json",
+          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/local-python-suite-322a5b81.json",
+          "path": "python/evidence/local-python-suite-f104ac53.json",
           "case": "Complete Python suite with live local infrastructure fixtures",
           "mode": "local-live"
         }
@@ -5445,7 +5445,7 @@
           "mode": "stub-server"
         },
         {
-          "path": "python/tests/test_site_metadata.py",
+          "path": "python/evidence/vendor-public-metadata.json",
           "case": "keyless request to the public IANA reserved domains document through the configured cloud proxy",
           "mode": "vendor-live"
         }
@@ -7582,7 +7582,7 @@
           "mode": "stub-server"
         },
         {
-          "path": "python/tests/test_site_metadata.py",
+          "path": "python/evidence/vendor-public-metadata.json",
           "case": "keyless Vimeo and Spotify oEmbed requests through the configured cloud proxy",
           "mode": "vendor-live"
         }
@@ -9236,8 +9236,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-322a5b81.json",
-          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
+          "path": "python/evidence/browser-e2e-local-f104ac53.json",
+          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10133,8 +10133,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-322a5b81.json",
-          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
+          "path": "python/evidence/browser-e2e-local-f104ac53.json",
+          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
           "mode": "browser-e2e"
         }
       ],
@@ -10669,8 +10669,8 @@
           "mode": "browser-e2e"
         },
         {
-          "path": "python/evidence/browser-e2e-local-322a5b81.json",
-          "case": "Local Chromium UI and generated Playwright tests with the 322a5b81 backend and 5f0f8aa9 CLI",
+          "path": "python/evidence/browser-e2e-local-f104ac53.json",
+          "case": "Local Chromium UI and generated Playwright tests with the f104ac53 backend and 9055e1a2 CLI",
           "mode": "browser-e2e"
         }
       ],

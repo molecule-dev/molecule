@@ -424,6 +424,18 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid Typesense verification data: {relative}")
+    elif receipt.get("vendor") == "public-metadata" and (
+        receipt.keys() != common | {"vendor"}
+        or mode != "vendor-live"
+        or case != "test_live_public_metadata"
+        or operations
+        != [
+            {"operation": "link-preview", "host": "www.iana.org"},
+            {"operation": "oembed-video", "host": "vimeo.com"},
+            {"operation": "oembed-rich", "host": "open.spotify.com"},
+        ]
+    ):
+        raise ValueError(f"Invalid public metadata verification data: {relative}")
     elif receipt.get("vendor") == "github" and (
         receipt.keys() - common - {"vendor"}
         or any(
