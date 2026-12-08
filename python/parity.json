@@ -1639,11 +1639,11 @@
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_text_tasks.py",
-          "case": "authenticated hosted summary requests through a local receiver, UTF-16 input limits, abort handling, rate-limit metadata, and invalid-response handling",
+          "case": "The Python and original TypeScript providers match authenticated hosted summary requests and replies, UTF-16 and option limits, cancellation, safe URL handling, stable rate-limit metadata, and invalid-response errors against a local receiver.",
           "mode": "stub-server"
         }
       ],

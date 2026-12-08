@@ -3777,7 +3777,7 @@
     ]
   },
   "@molecule/api-ai-summarization-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/bonds/molecule_summarization.py",
       "python/src/molecule_api/bonds/molecule_service.py"
@@ -3785,7 +3785,7 @@
     "checks": [
       {
         "path": "python/tests/test_ai_text_tasks.py",
-        "case": "authenticated hosted summary requests through a local receiver, UTF-16 input limits, abort handling, rate-limit metadata, and invalid-response handling",
+        "case": "The Python and original TypeScript providers match authenticated hosted summary requests and replies, UTF-16 and option limits, cancellation, safe URL handling, stable rate-limit metadata, and invalid-response errors against a local receiver.",
         "mode": "stub-server"
       }
     ]

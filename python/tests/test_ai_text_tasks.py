@@ -282,6 +282,74 @@ async def test_hosted_summarization_protocol_and_local_validation(receiver):
     assert failure.value.error_key == "hostedServices.error.invalidResponse"
 
 
+async def test_hosted_summarization_matches_original_on_the_same_receiver(receiver):
+    node = shutil.which("node")
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_SUMMARY_JS_DIR")
+    if not node or not fixture:
+        pytest.skip("The compiled TypeScript hosted summarization fixture is required")
+    from uuid import uuid4
+
+    origin, requests = receiver
+    key = uuid4().hex
+    provider = MoleculeSummarization(api_key=key, services_url=origin)
+    controls = {
+        "text": "Protocol fixture", "maxWords": 8, "maxLength": 120, "sentences": 2,
+        "attempts": 2, "format": "tldr", "focus": "Names", "model": "discard", "provider": "discard",
+    }
+    corrections = [
+        {"text": ""}, {"text": "😀" * 50_001}, {"text": "ok", "maxWords": 501},
+        {"text": "ok", "sentences": 2.5}, {"text": "ok", "format": "haiku"},
+        {"text": "ok", "focus": "*" * 2001}, {"text": "bad response"}, {"text": "rate limited"},
+    ]
+    native = await provider.summarize(controls)
+    failures = []
+    for request in corrections:
+        with pytest.raises(MoleculeServiceError) as failure:
+            await provider.summarize(request)
+        error = failure.value
+        failures.append({
+            "message": str(error), "status": error.status,
+            "errorKey": error.error_key, "retryAfterSeconds": error.retry_after_seconds,
+        })
+    expected = [(path, auth == f"Bearer {key}", body) for path, auth, body in requests]
+    requests.clear()
+
+    script = """
+import { readFileSync } from 'node:fs';
+import { createProvider } from './dist/provider.js';
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const summary = createProvider({servicesUrl:fixture.origin});
+const result = await summary.summarize(fixture.controls);
+const errors = [];
+for (const request of fixture.corrections) {
+  try { await summary.summarize(request); }
+  catch (error) { errors.push({message:error.message, status:error.status,
+    errorKey:error.errorKey ?? null, retryAfterSeconds:error.retryAfterSeconds ?? null}); }
+}
+const control = new AbortController();
+control.abort();
+let aborted = false;
+try { await summary.summarize({text:'Cancelled', signal:control.signal}); }
+catch (error) { aborted = error.name === 'AbortError'; }
+process.stdout.write(JSON.stringify({result, errors, aborted}) + '\\n');
+"""
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script,
+        cwd=fixture,
+        env={"PATH": os.environ.get("PATH", os.defpath), "MOLECULE_API_KEY": key},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"origin": origin, "controls": controls, "corrections": corrections}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 15)
+    assert process.returncode == 0, "The original hosted summarization fixture did not complete"
+    leaked = key.encode() in output + diagnostics
+    assert not leaked
+    assert json.loads(output.splitlines()[-1]) == {"result": native, "errors": failures, "aborted": True}
+    assert [(path, auth == f"Bearer {key}", body) for path, auth, body in requests] == expected
+    assert all(authenticated for _, authenticated, _ in expected)
+
+
 async def test_hosted_summarization_with_configured_key():
     if not os.getenv("MOLECULE_API_KEY"):
         pytest.skip("MOLECULE_API_KEY is not configured")

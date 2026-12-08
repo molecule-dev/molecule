@@ -111,7 +111,7 @@ describe('api-ai-summarization-molecule', () => {
   it('refuses a public cleartext services URL', () => {
     expect(() =>
       createProvider({ apiKey: 'k', servicesUrl: 'http://api.example.com/api/v1/services' }),
-    ).toThrow(/must use https/)
+    ).toThrow(/requires HTTPS/)
   })
 
   it('allows loopback http for a local services instance', async () => {
@@ -132,7 +132,7 @@ describe('api-ai-summarization-molecule', () => {
         createProvider({ apiKey: 'local-fixture-key' }).summarize({ text: 'x' }),
       ).rejects.toMatchObject({
         name: 'MoleculeServiceError',
-        status: 200,
+        status: 502,
       })
     },
   )
@@ -151,12 +151,12 @@ describe('api-ai-summarization-molecule', () => {
     },
   )
 
-  it('preserves the original network error', async () => {
+  it('returns a safe classification for transport failure', async () => {
     const error = new TypeError('fixture network failure')
     vi.stubGlobal('fetch', vi.fn().mockRejectedValue(error))
     await expect(
       createProvider({ apiKey: 'local-fixture-key' }).summarize({ text: 'x' }),
-    ).rejects.toBe(error)
+    ).rejects.toMatchObject({ name: 'MoleculeServiceError', status: 502 })
   })
 
   it('forwards cancellation and preserves the original abort error', async () => {

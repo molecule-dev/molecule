@@ -39,12 +39,14 @@ def _payload(data: Mapping[str, object]) -> dict[str, object]:
     text = data.get("text")
     if not isinstance(text, str) or not text:
         raise MoleculeServiceError(
-            "A non-empty text value is required.", 400, _INVALID_INPUT
+            '"text" must be non-empty text.', 400, _INVALID_INPUT
         )
     limits = SUMMARIZATION_SERVICE_LIMITS
-    if _length(text) > limits["maxTextChars"]:
+    length = _length(text)
+    if length > limits["maxTextChars"]:
         raise MoleculeServiceError(
-            _HINTS[413], 413, "hostedServices.error.inputTooLarge"
+            f"The text is {length} characters; the limit is {limits['maxTextChars']}. {_HINTS[413]}",
+            413, "hostedServices.error.inputTooLarge",
         )
     output: dict[str, object] = {"text": text}
     for field, maximum in (
@@ -60,24 +62,25 @@ def _payload(data: Mapping[str, object]) -> dict[str, object]:
             raw = int(raw)
         if type(raw) is not int:
             raise MoleculeServiceError(
-                f"{field} must be an integer.", 400, _INVALID_INPUT
+                f'"{field}" must be an integer.', 400, _INVALID_INPUT
             )
         if not 1 <= raw <= maximum:
             raise MoleculeServiceError(
-                f"{field} must be between 1 and {maximum}.", 400, _INVALID_INPUT
+                f'"{field}" must be between 1 and {maximum}.', 400, _INVALID_INPUT
             )
         output[field] = raw
     if "focus" in data:
         focus = data["focus"]
         if not isinstance(focus, str) or _length(focus) > limits["maxFocusChars"]:
             raise MoleculeServiceError(
-                "The focus text is invalid or too long.", 400, _INVALID_INPUT
+                f'"focus" must be text of up to {limits["maxFocusChars"]} characters.',
+                400, _INVALID_INPUT,
             )
         output["focus"] = focus
     if "format" in data:
         if data["format"] not in _FORMATS:
             raise MoleculeServiceError(
-                "The summary format is invalid.", 400, _INVALID_INPUT
+                f'"format" must be one of: {", ".join(_FORMATS)}.', 400, _INVALID_INPUT
             )
         output["format"] = data["format"]
     return output
@@ -100,7 +103,7 @@ class MoleculeSummarization:
             services_url=services_url,
             timeout_ms=timeout_ms,
             hints=_HINTS,
-            error_keys={_INVALID_RESPONSE},
+            error_keys={_INVALID_RESPONSE, "hostedServices.error.allowance"},
         )
 
     async def summarize(self, data: SummarizeInput) -> SummarizeResult:
