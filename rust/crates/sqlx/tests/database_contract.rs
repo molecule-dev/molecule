@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, with_transaction,
 };
-use molecule_api_sqlx::{Failure, FailureReporter, Operation, Postgres, Sqlite};
+use molecule_api_sqlx::{Failure, FailureReporter, Operation, Postgres, Sqlite, SqliteSettings};
 use url::Url;
 use uuid::Uuid;
 
@@ -80,6 +80,79 @@ async fn transactions(database: &dyn Database, table: &str, returning: bool) {
     .await;
     assert!(result.is_err());
     assert_eq!(database.query(&read, &[]).await.unwrap().rows.len(), 3);
+}
+
+#[tokio::test]
+async fn sqlite_opens_literal_paths_and_preserves_read_only_urls() {
+    let scratch = Scratch::new();
+    let path = scratch.0.join("rust-parent").join("rust-file?#%.sqlite3");
+    let database = Sqlite::open_path(&path, SqliteSettings::default(), FailureReporter::default())
+        .await
+        .unwrap();
+    assert!(path.is_file());
+    database
+        .query("CREATE TABLE fixture (id INTEGER PRIMARY KEY)", &[])
+        .await
+        .unwrap();
+    database
+        .query("INSERT INTO fixture (id) VALUES (1)", &[])
+        .await
+        .unwrap();
+    database.close().await;
+
+    let url = Url::from_file_path(&path)
+        .unwrap()
+        .to_string()
+        .replacen("file:", "sqlite:", 1);
+    let read_only = Sqlite::open(&format!("{url}?mode=ro"), FailureReporter::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        read_only
+            .query("SELECT id FROM fixture", &[])
+            .await
+            .unwrap()
+            .rows[0]["id"],
+        Cell::Integer(1)
+    );
+    assert_eq!(
+        read_only
+            .query("DELETE FROM fixture", &[])
+            .await
+            .unwrap_err()
+            .code(),
+        Some("8")
+    );
+    read_only.close().await;
+
+    let override_path = scratch.0.join("rust-overrides.sqlite3");
+    let database = Sqlite::open_path(
+        &override_path,
+        SqliteSettings {
+            wal_mode: false,
+            foreign_keys: false,
+        },
+        FailureReporter::default(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        database
+            .query("PRAGMA foreign_keys", &[])
+            .await
+            .unwrap()
+            .rows[0]["foreign_keys"],
+        Cell::Integer(0)
+    );
+    assert_eq!(
+        database
+            .query("PRAGMA journal_mode", &[])
+            .await
+            .unwrap()
+            .rows[0]["journal_mode"],
+        Cell::Text("delete".to_owned())
+    );
+    database.close().await;
 }
 
 #[tokio::test]

@@ -13,6 +13,7 @@ regex-lite.workspace = true
 serde_json.workspace = true
 sha2 = { workspace = true, optional = true }
 sqlx.workspace = true
+tokio = { workspace = true, features = ["fs"] }
 url.workspace = true
 uuid.workspace = true
 

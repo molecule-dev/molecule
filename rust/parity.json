@@ -4600,6 +4600,16 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "sqlite_opens_literal_paths_and_preserves_read_only_urls",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
+        {
+          "case": "sqlite_private_database_keeps_migrations_visible_and_pool_instances_isolated",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
           "case": "sqlite_enforces_declared_sql_features",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/sql_capabilities_contract.rs"

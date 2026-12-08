@@ -4,7 +4,7 @@ use molecule_api::database::{
     Cell, Database, ErrorKind, Parameter,
     migration::{MigrationError, MigrationOptions, MigrationPlan, MigrationWarningKind, Migrator},
 };
-use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite, SqliteSettings};
 use uuid::Uuid;
 
 struct Fixture {
@@ -36,6 +36,42 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.directory);
     }
+}
+
+#[tokio::test]
+async fn sqlite_private_database_keeps_migrations_visible_and_pool_instances_isolated() {
+    let fixture = Fixture::new();
+    fixture.write(
+        "001.sql",
+        "CREATE TABLE fixture (id INTEGER PRIMARY KEY); INSERT INTO fixture (id) VALUES (3);",
+    );
+    let plan = fixture.load();
+    let database = Sqlite::open_path("", SqliteSettings::default(), FailureReporter::default())
+        .await
+        .unwrap();
+    let separate = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    for pool in [&database, &separate] {
+        assert_eq!(
+            pool.query("PRAGMA journal_mode", &[]).await.unwrap().rows[0]["journal_mode"],
+            Cell::Text("memory".into())
+        );
+    }
+    assert_eq!(database.migrate(&plan).await.unwrap().applied.len(), 1);
+    assert_eq!(
+        database
+            .query("SELECT id FROM fixture", &[])
+            .await
+            .unwrap()
+            .rows[0]["id"],
+        Cell::Integer(3)
+    );
+    assert!(database.migrate(&plan).await.unwrap().applied.is_empty());
+    assert!(separate.query("SELECT id FROM fixture", &[]).await.is_err());
+    database.close().await;
+    assert!(database.query("SELECT 1", &[]).await.is_err());
+    separate.close().await;
 }
 
 async fn ledger_and_restarts<T: Database + Migrator>(fixture: &Fixture, first: &T, second: &T) {

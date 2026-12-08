@@ -1,5 +1,6 @@
 //! SQLite with validated positional parameters and safe file defaults.
 
+use std::path::Path;
 use std::str::FromStr;
 use std::time::Duration;
 
@@ -24,6 +25,22 @@ use crate::adapter::implement_pool;
 pub struct Sqlite {
     pool: SqlitePool,
     reporter: FailureReporter,
+}
+
+/// Defaults for a database opened from an application's filesystem path.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SqliteSettings {
+    pub wal_mode: bool,
+    pub foreign_keys: bool,
+}
+
+impl Default for SqliteSettings {
+    fn default() -> Self {
+        Self {
+            wal_mode: true,
+            foreign_keys: true,
+        }
+    }
 }
 
 impl Sqlite {
@@ -53,21 +70,89 @@ impl Sqlite {
 
     /// Open a SQLite URL and apply foreign keys, a busy timeout and file WAL.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
+        let database = url
+            .trim_start_matches("sqlite://")
+            .trim_start_matches("sqlite:");
+        let (filename, query) = database.split_once('?').unwrap_or((database, ""));
+        let mut private = filename.is_empty() || filename == ":memory:";
+        let mut read_only = false;
+        for (key, value) in url::form_urlencoded::parse(query.as_bytes()) {
+            if key == "mode" {
+                private |= value == "memory";
+                read_only |= value == "ro";
+            }
+        }
         let options = SqliteConnectOptions::from_str(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?;
-        let in_memory = options.get_filename().as_os_str() == ":memory:";
+        Self::connect(
+            options,
+            private,
+            read_only,
+            SqliteSettings::default(),
+            reporter,
+        )
+        .await
+    }
+
+    /// Open a literal SQLite file path, creating its parent directory when needed.
+    /// Empty paths and `:memory:` select a private application database.
+    pub async fn open_path(
+        path: impl AsRef<Path>,
+        settings: SqliteSettings,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let path = path.as_ref();
+        let private = path.as_os_str().is_empty() || path.as_os_str() == ":memory:";
+        let options = if private {
+            SqliteConnectOptions::from_str("sqlite::memory:")
+                .map_err(|error| reporter.driver(Operation::Open, error))?
+        } else {
+            if let Some(parent) = path
+                .parent()
+                .filter(|parent| !parent.as_os_str().is_empty())
+            {
+                tokio::fs::create_dir_all(parent)
+                    .await
+                    .map_err(|error| reporter.driver(Operation::Open, error.into()))?;
+            }
+            SqliteConnectOptions::new().filename(path)
+        };
+        Self::connect(options, private, false, settings, reporter).await
+    }
+
+    async fn connect(
+        options: SqliteConnectOptions,
+        private: bool,
+        read_only: bool,
+        settings: SqliteSettings,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
         let options = options
-            .create_if_missing(true)
-            .foreign_keys(true)
+            .create_if_missing(!read_only)
+            .foreign_keys(settings.foreign_keys)
             .busy_timeout(Duration::from_secs(5))
-            .journal_mode(if in_memory {
-                SqliteJournalMode::Memory
-            } else {
-                SqliteJournalMode::Wal
-            })
             .disable_statement_logging();
-        let pool = SqlitePoolOptions::new()
-            .max_connections(1)
+        let options = if read_only {
+            options
+        } else {
+            options.journal_mode(if private {
+                SqliteJournalMode::Memory
+            } else if settings.wal_mode {
+                SqliteJournalMode::Wal
+            } else {
+                SqliteJournalMode::Delete
+            })
+        };
+        let pool = SqlitePoolOptions::new().max_connections(1);
+        let pool = if private {
+            // Reaping the only connection drops the entire private database.
+            pool.min_connections(1)
+                .idle_timeout(None)
+                .max_lifetime(None)
+        } else {
+            pool
+        };
+        let pool = pool
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
