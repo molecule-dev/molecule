@@ -118,6 +118,9 @@ _PROVIDERS = {
     "reporting-database": _Provider(
         "reporting", "bonds.database_reporting", "DatabaseReporting", uses_database=True
     ),
+    "search-sqlite": _Provider(
+        "search", "bonds.sqlite_search", "SQLiteSearch", uses_database=True
+    ),
     "realtime-socketio": _Provider(
         "realtime", "bonds.socketio_realtime", "SocketIORealtime.from_environment"
     ),

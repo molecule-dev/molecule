@@ -4,10 +4,12 @@ import json
 import sqlite3
 import unicodedata
 from collections.abc import Sequence
+from functools import wraps
 from html import escape
 from time import monotonic_ns
 from uuid import uuid4
 
+from molecule_api.analytics import Analytics
 from molecule_api.database import Database, identifier
 from molecule_api.search import (
     BulkIndexResult,
@@ -64,12 +66,37 @@ def _path(field: str) -> str:
     return f"$.{_json(field)}"
 
 
+def _tracked(operation: str):
+    def decorate(method):
+        @wraps(method)
+        async def tracked(self, *args, **kwargs):
+            try:
+                return await method(self, *args, **kwargs)
+            except Exception as error:
+                self._track_failure(operation, error)
+                raise
+
+        return tracked
+
+    return decorate
+
+
 class SQLiteSearch:
     """Use the bonded SQLite database for searchable documents and suggestions."""
 
-    def __init__(self, database: Database) -> None:
+    def __init__(self, database: Database, analytics: Analytics | None = None) -> None:
         self.database = database
+        self._analytics = analytics
 
+    def set_default_analytics(self, analytics: Analytics) -> None:
+        if self._analytics is None:
+            self._analytics = analytics
+
+    def _track_failure(self, operation: str, error: Exception) -> None:
+        if self._analytics is not None:
+            self._analytics.track_bond_failure("search-sqlite", operation, error)
+
+    @_tracked("createIndex")
     async def create_index(self, name: str, schema: IndexSchema | None = None) -> None:
         """Create the document table, FTS table and synchronization triggers together."""
         docs_name, fts_name = _tables(name)
@@ -107,14 +134,19 @@ class SQLiteSearch:
             for statement in statements:
                 await connection.query(statement)
 
+    @_tracked("deleteIndex")
     async def delete_index(self, name: str) -> None:
         """Drop the backing tables and their triggers together."""
         async with self.database.transaction() as connection:
             for table in _tables(name):
                 await connection.query(f"DROP TABLE IF EXISTS {identifier(table)}")
 
+    @_tracked("index")
     async def index(self, name: str, id: str, document: Document) -> None:
         """Replace a document and its FTS entry in one statement."""
+        await self._index(name, id, document)
+
+    async def _index(self, name: str, id: str, document: Document) -> None:
         docs, _ = _tables(name)
         await self.database.query(
             f"INSERT INTO {identifier(docs)} (id, document) VALUES (?, ?) "
@@ -122,6 +154,7 @@ class SQLiteSearch:
             (id, _json(document)),
         )
 
+    @_tracked("bulkIndex")
     async def bulk_index(
         self, name: str, documents: Sequence[IndexDocument]
     ) -> BulkIndexResult:
@@ -131,14 +164,16 @@ class SQLiteSearch:
             async with self.database.transaction():
                 for document in documents:
                     try:
-                        await self.index(name, document["id"], document["document"])
+                        await self._index(name, document["id"], document["document"])
                     except (sqlite3.DatabaseError, TypeError, ValueError) as error:
+                        self._track_failure("bulkIndex", error)
                         result["failed"] += 1
                         result["errors"][document["id"]] = type(error).__name__
                     else:
                         result["indexed"] += 1
         return result
 
+    @_tracked("getDocument")
     async def get_document(self, name: str, id: str) -> Document | None:
         """Return the stored JSON object for a document identifier."""
         docs, _ = _tables(name)
@@ -147,11 +182,16 @@ class SQLiteSearch:
         )
         return json.loads(result.rows[0]["document"]) if result.rows else None
 
+    @_tracked("delete")
     async def delete(self, name: str, id: str) -> None:
         """Remove an indexed document when it exists."""
-        await self.bulk_delete(name, [id])
+        await self._bulk_delete(name, [id])
 
+    @_tracked("bulkDelete")
     async def bulk_delete(self, name: str, ids: Sequence[str]) -> None:
+        await self._bulk_delete(name, ids)
+
+    async def _bulk_delete(self, name: str, ids: Sequence[str]) -> None:
         """Delete documents and their FTS entries in one parameterized statement."""
         if ids:
             docs, _ = _tables(name)
@@ -160,6 +200,7 @@ class SQLiteSearch:
                 (_json(ids),),
             )
 
+    @_tracked("search")
     async def search(self, name: str, query: SearchQuery) -> SearchResult:
         """Read a search page, total, and facet counts from one database snapshot."""
         start = monotonic_ns()
@@ -241,6 +282,7 @@ class SQLiteSearch:
             result["facets"] = facets
         return result
 
+    @_tracked("suggest")
     async def suggest(
         self, name: str, query: str, options: SuggestOptions | None = None
     ) -> list[Suggestion]:

@@ -264,7 +264,7 @@ def create_app(
     config = bonds.get("config")
     if isinstance(config, ConfigLocaleAware):
         config.set_default_config_locale(I18n(bonds))
-    for role in ("password", "rate-limit", "email"):
+    for role in ("password", "rate-limit", "email", "search"):
         provider = bonds.get(role)
         if isinstance(provider, AnalyticsAware):
             provider.set_default_analytics(Analytics(bonds))

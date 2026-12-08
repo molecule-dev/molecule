@@ -1,11 +1,17 @@
 """Exercise the search facade and the SQLite FTS5 wire contract."""
 
 import asyncio
+import json
+import os
 import secrets
+import shutil
+from pathlib import Path
+from unittest.mock import create_autospec
 
 import pytest
 from fastapi.testclient import TestClient
 
+from molecule_api.analytics import Analytics, AnalyticsProvider
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.postgresql_search import PostgreSQLSearch
@@ -105,6 +111,94 @@ async def test_sqlite_search_browse_prefix_filters_facets_and_snippet_safety(tmp
         await facade.create_index("products")
         assert (await facade.search("Products!", {"text": ""}))["total"] == 0
         assert await facade.get_document("products", "three") is None
+    finally:
+        await database.close()
+
+
+async def test_sqlite_fts_index_is_shared_with_the_typescript_provider(tmp_path):
+    fixture = os.getenv("MOLECULE_TEST_SQLITE_SEARCH_JS_DIR")
+    node = shutil.which("node")
+    if not fixture or not node:
+        pytest.skip("The TypeScript SQLite Search fixture is required")
+    module = Path(fixture, "dist/provider.js").resolve()
+    database_path = tmp_path / "interoperable.db"
+    database = SQLitePool(str(database_path))
+    native = SQLiteSearch(database)
+    await database.open()
+    try:
+        await native.create_index("Lamps!", {"searchableFields": ["title"]})
+        await native.index("Lamps!", "one", {"title": "<desk> Lamp", "category": "portable"})
+        await native.index("Lamps!", "two", {"title": "Lamp shade", "category": "fixture"})
+        request = {
+            "text": "lamp", "highlight": True, "facets": ["category"],
+            "sort": [{"field": "title", "direction": "desc"}],
+        }
+        script = """
+import { setPool } from '@molecule/api-database';
+import { createPool } from '@molecule/api-database-sqlite';
+import { readFileSync } from 'node:fs';
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const { createProvider } = await import(fixture.module);
+const pool = createPool({ path: fixture.database });
+setPool(pool);
+try {
+  const provider = createProvider();
+  const before = await provider.search('Lamps!', fixture.query);
+  const suggestions = await provider.suggest('Lamps!', 'lam', { fields: ['title'] });
+  await provider.index('Lamps!', 'node', { title: 'Reading lamp', category: 'portable' });
+  await provider.bulkDelete('Lamps!', ['two']);
+  const { processingTimeMs, ...page } = before;
+  process.stdout.write(JSON.stringify({ page, suggestions }) + '\\n');
+} finally {
+  await pool.end();
+}
+"""
+        (tmp_path / "node_modules").symlink_to(Path(fixture, "node_modules").resolve())
+        runner = tmp_path / "sqlite-interop.mjs"
+        runner.write_text(script, encoding="utf-8")
+        before = await native.search("Lamps!", request)
+        del before["processingTimeMs"]
+        suggestions = await native.suggest("Lamps!", "lam", {"fields": ["title"]})
+        process = await asyncio.create_subprocess_exec(
+            node, str(runner), stdin=asyncio.subprocess.PIPE,
+            stdout=asyncio.subprocess.PIPE, stderr=asyncio.subprocess.PIPE,
+            env={"PATH": os.environ.get("PATH", os.defpath)},
+        )
+        fixture_input = json.dumps({
+            "module": module.as_uri(), "database": str(database_path), "query": request,
+        }).encode()
+        output, _ = await asyncio.wait_for(process.communicate(fixture_input), 25)
+        assert process.returncode == 0, "The TypeScript FTS5 fixture did not complete"
+        original = json.loads(output.splitlines()[-1])
+        assert original == {"page": before, "suggestions": suggestions}
+        assert await native.get_document("Lamps!", "two") is None
+        assert (await native.get_document("Lamps!", "node"))["title"] == "Reading lamp"
+    finally:
+        await database.close()
+
+
+async def test_sqlite_search_reports_operation_and_batch_failures_without_values():
+    database = SQLitePool(":memory:")
+    bonds = BondRegistry()
+    events = create_autospec(AnalyticsProvider, instance=True)
+    bonds.bond("analytics", events)
+    search = SQLiteSearch(database)
+    search.set_default_analytics(Analytics(bonds))
+    try:
+        await search.create_index("fixture")
+        batch = await search.bulk_index("fixture", [
+            {"id": "invalid", "document": {"marker": float("nan")}},
+            {"id": "valid", "document": {"label": "reading"}},
+        ])
+        assert batch == {"indexed": 1, "failed": 1, "errors": {"invalid": "ValueError"}}
+        with pytest.raises(ValueError, match="page"):
+            await search.search("fixture", {"text": "", "page": 0})
+        await asyncio.sleep(0)
+        records = [call.args[0]["properties"] for call in events.track.await_args_list]
+        assert records == [
+            {"bond": "search-sqlite", "operation": "bulkIndex", "errorName": "ValueError"},
+            {"bond": "search-sqlite", "operation": "search", "errorName": "ValueError"},
+        ]
     finally:
         await database.close()
 
