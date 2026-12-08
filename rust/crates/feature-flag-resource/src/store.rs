@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use chrono::{SecondsFormat, Utc};
+use chrono::{NaiveDateTime, SecondsFormat, Utc};
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
@@ -90,10 +90,10 @@ impl FeatureFlags {
                 descending: true,
             },
         ];
-        let (rows, total) = tokio::try_join!(
-            self.data.find_many(&self.flags, &filters, &order, page),
-            self.data.count(&self.flags, &filters)
-        )?;
+        let (rows, total) = self
+            .data
+            .find_many_with_count(&self.flags, &filters, &order, page)
+            .await?;
         Ok(FlagPage {
             data: rows.into_iter().map(flag).collect::<Result<_, _>>()?,
             total,
@@ -368,11 +368,14 @@ fn decode<T: DeserializeOwned>(row: Row, json_columns: &[&str]) -> Result<T, Dat
                 serde_json::from_str(&value).map_err(|_| decode_error())?
             }
             Cell::Text(value) if matches!(field.as_str(), "created_at" | "updated_at") => {
-                let time =
-                    chrono::DateTime::parse_from_rfc3339(&value).map_err(|_| decode_error())?;
-                time.with_timezone(&Utc)
-                    .to_rfc3339_opts(SecondsFormat::Millis, true)
-                    .into()
+                let time = chrono::DateTime::parse_from_rfc3339(&value)
+                    .map(|time| time.with_timezone(&Utc))
+                    .or_else(|_| {
+                        NaiveDateTime::parse_from_str(&value, "%Y-%m-%d %H:%M:%S%.f")
+                            .map(|time| time.and_utc())
+                    })
+                    .map_err(|_| decode_error())?;
+                time.to_rfc3339_opts(SecondsFormat::Millis, true).into()
             }
             Cell::Text(value) => value.into(),
             Cell::Json(value) => value,

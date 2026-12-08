@@ -57,6 +57,149 @@ async fn account(app: &Router) -> (Uuid, String) {
     )
 }
 
+async fn validation_contract(app: &Router, token: Option<&str>, path: &str, rules: &str) {
+    let issue = |field, code, message| json!({"field":field,"code":code,"message":message});
+    let cases = [
+        (
+            "POST",
+            "/flags",
+            json!({
+                "project_id":"bad","key":"","name":7,"description":null,"flag_type":"text",
+                "rollout_percentage":100.5,"is_enabled":"x","environment":""
+            }),
+            vec![
+                issue("project_id", "invalid_format", "Invalid UUID"),
+                issue(
+                    "key",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+                issue(
+                    "key",
+                    "invalid_format",
+                    "Invalid string: must match pattern /^[a-zA-Z0-9_.-]+$/",
+                ),
+                issue(
+                    "name",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                issue(
+                    "description",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+                issue(
+                    "flag_type",
+                    "invalid_value",
+                    "Invalid option: expected one of \"boolean\"|\"multivariate\"|\"string\"|\"number\"",
+                ),
+                issue(
+                    "rollout_percentage",
+                    "invalid_type",
+                    "Invalid input: expected int, received number",
+                ),
+                issue(
+                    "is_enabled",
+                    "invalid_type",
+                    "Invalid input: expected boolean, received string",
+                ),
+                issue(
+                    "environment",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+            ],
+        ),
+        (
+            "PUT",
+            path,
+            json!({"name":null,"rollout_percentage":-1,"state":"paused"}),
+            vec![
+                issue(
+                    "name",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+                issue(
+                    "rollout_percentage",
+                    "too_small",
+                    "Too small: expected number to be >=0",
+                ),
+                issue(
+                    "state",
+                    "invalid_value",
+                    "Invalid option: expected one of \"on\"|\"off\"|\"killed\"|\"scheduled\"",
+                ),
+            ],
+        ),
+        (
+            "GET",
+            "/flags?page=1&page=2&limit=201&project_id=bad&project_id=bad&environment=&state=pause",
+            Value::Null,
+            vec![
+                issue(
+                    "page",
+                    "invalid_type",
+                    "Invalid input: expected number, received NaN",
+                ),
+                issue("limit", "too_big", "Too big: expected number to be <=200"),
+                issue(
+                    "project_id",
+                    "invalid_type",
+                    "Invalid input: expected string, received array",
+                ),
+                issue(
+                    "environment",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+                issue(
+                    "state",
+                    "invalid_value",
+                    "Invalid option: expected one of \"on\"|\"off\"|\"killed\"|\"scheduled\"",
+                ),
+            ],
+        ),
+        (
+            "POST",
+            rules,
+            json!({"attribute":"","operator":8,"priority":10001,"description":null}),
+            vec![
+                issue(
+                    "attribute",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+                issue(
+                    "operator",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                issue(
+                    "priority",
+                    "too_big",
+                    "Too big: expected number to be <=10000",
+                ),
+                issue(
+                    "description",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+            ],
+        ),
+    ];
+    for (method, route, body, errors) in cases {
+        assert_eq!(
+            request(app, method, route, token, body).await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed","errors":errors})
+            )
+        );
+    }
+}
+
 async fn flag_resource_contract(database: Arc<dyn Database>) {
     let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
     let auth = Auth::new(database.clone(), &key, AuthConfig::default())
@@ -103,6 +246,7 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
     let id = Uuid::parse_str(created["id"].as_str().unwrap()).unwrap();
     let path = format!("/flags/{id}");
     let rules = format!("{path}/rules");
+    validation_contract(&app, token, &path, &rules).await;
     let (status, _) = request(&app, "POST", "/flags", token, flag.clone()).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     let (status, outsider_flag) = request(&app, "POST", "/flags", stranger_token, flag).await;
@@ -197,7 +341,7 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
         .await,
         missing
     );
-    let patch = json!({"state":"on","is_enabled":true,"default_value":null,"rollout_percentage":80,"user_id":stranger,"name":"Rust updated name"});
+    let patch = json!({"state":"on","is_enabled":true,"default_value":null,"rollout_percentage":80.0,"user_id":stranger,"name":"Rust updated name"});
     let (status, updated) = request(&app, "PUT", &path, token, patch).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(updated["user_id"], owner.to_string());
@@ -210,6 +354,15 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
         request(&app, "GET", &path, token, Value::Null).await.1,
         updated
     );
+    database
+        .query(
+            "UPDATE feature_flags SET created_at = '2026-01-01 12:34:56' WHERE id = $1",
+            &[Parameter::Uuid(id)],
+        )
+        .await
+        .unwrap();
+    let (_, existing) = request(&app, "GET", &path, token, Value::Null).await;
+    assert_eq!(existing["created_at"], "2026-01-01T12:34:56.000Z");
 
     let a = request(&app, "POST", &rules, token, json!({"attribute":"plan","operator":"eq","value":"rust-paid","serve_value":{"enabled":true}})).await;
     let b = request(
