@@ -133,9 +133,9 @@
     "checks": [{"path": "python/tests/test_archive_pglite.py", "case": "live PGlite snapshot through the application's shared engine, standalone closed-database snapshot, reload and sequence verification, checksum enforcement, and isolated restoration", "mode": "local-live"}]
   },
   "@molecule/api-project-archive-external-state-d1": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/archive_d1_database.py", "python/src/molecule_api/bonds/archive_database_config.py"],
-    "checks": [{"path": "python/tests/test_archive_d1.py", "case": "real local Cloudflare Wrangler and D1 SQL export and restore, with a command fixture for production targeting, credential environment and output-file handling", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_archive_d1.py", "case": "Cross-runtime byte-exact SQL export and bidirectional restore on live local Wrangler D1, with a fixture for remote targeting, credential environment, and output-file validation", "mode": "local-live"}]
   },
   "@molecule/api-project-archive-external-state-motherduck": {
     "status": "partial",

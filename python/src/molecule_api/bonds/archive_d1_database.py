@@ -5,6 +5,7 @@ import inspect
 import os
 from collections.abc import Sequence
 from pathlib import Path
+from stat import S_ISREG
 from tempfile import TemporaryDirectory
 from typing import Self
 from urllib.parse import quote
@@ -21,6 +22,23 @@ from molecule_api.project_archive import (
     ProjectExternalStateRecord,
     ProjectExternalStateRestoreInput,
 )
+
+
+def _read_export(path: Path) -> bytes:
+    try:
+        flags = os.O_RDONLY | os.O_NONBLOCK | getattr(os, "O_NOFOLLOW", 0)
+        with os.fdopen(os.open(path, flags), "rb") as source:
+            status = os.fstat(source.fileno())
+            if not S_ISREG(status.st_mode):
+                raise ValueError("Wrangler did not produce the D1 SQL export.")
+            data = source.read()
+    except OSError:
+        raise ValueError("Wrangler did not produce the D1 SQL export.") from None
+    if not data:
+        raise ValueError("Wrangler produced an empty D1 SQL export.")
+    if len(data) != status.st_size:
+        raise ValueError("The D1 SQL export size changed during capture.")
+    return data
 
 
 class D1ExternalState:
@@ -83,14 +101,7 @@ class D1ExternalState:
                     {},
                     self._timeout,
                 )
-                try:
-                    data = await asyncio.to_thread(output.read_bytes)
-                except OSError:
-                    raise ValueError(
-                        "Wrangler did not produce the D1 SQL export."
-                    ) from None
-                if not data:
-                    raise ValueError("Wrangler produced an empty D1 SQL export.")
+                data = await asyncio.to_thread(_read_export, output)
                 path = f"database/d1/{encoded}.sql"
                 parts.append(
                     {
@@ -115,7 +126,7 @@ class D1ExternalState:
             if not part:
                 raise ValueError("The archived D1 database has no SQL export part.")
             path = Path(request["partPath"](part))
-            if not path.is_absolute() or not path.is_file():
+            if not path.is_absolute() or path.is_symlink() or not path.is_file():
                 raise ValueError(
                     "The D1 part resolver must name an absolute file path."
                 )

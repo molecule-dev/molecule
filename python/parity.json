@@ -8317,11 +8317,11 @@
       "dependencies": [
         "@molecule/api-project-archive"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_archive_d1.py",
-          "case": "real local Cloudflare Wrangler and D1 SQL export and restore, with a command fixture for production targeting, credential environment and output-file handling",
+          "case": "Cross-runtime byte-exact SQL export and bidirectional restore on live local Wrangler D1, with a fixture for remote targeting, credential environment, and output-file validation",
           "mode": "local-live"
         }
       ],

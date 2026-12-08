@@ -3,7 +3,10 @@
 import asyncio
 import json
 import os
+import shutil
 import sys
+from base64 import b64decode, b64encode
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -139,3 +142,39 @@ async def test_local_wrangler_d1_archive_round_trip(tmp_path, monkeypatch):
     )
     result = await sql("SELECT id, label FROM project;")
     assert result[0]["results"] == [{"id": 1, "label": "archive fixture"}]
+
+    original = os.getenv("MOLECULE_TEST_ARCHIVE_D1_JS_DIR")
+    node = shutil.which("node")
+    if original and node:
+        module = Path(original, "dist/provider.js").resolve()
+        script = """
+import { readFileSync } from 'node:fs';
+const { createD1ExternalStateProvider } = await import(process.argv[1]);
+const fixture = JSON.parse(readFileSync(0, 'utf8'));
+const provider = createD1ExternalStateProvider({ databaseNames: () => ['parity-database'],
+  wranglerPath: fixture.tool, wranglerArgs: fixture.flags, remote: false });
+await provider.restore({projectId: 'fixture', records: fixture.records, partPath: () => fixture.source});
+const capture = await provider.capture({projectId: 'fixture', workDir: fixture.workDir});
+process.stdout.write(JSON.stringify({records: capture.records, part: Buffer.from(capture.parts[0].content).toString('base64')}));
+"""
+        await sql("DROP TABLE project;")
+        process = await asyncio.create_subprocess_exec(
+            node, "--input-type=module", "--eval", script, module.as_uri(),
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env={"PATH": os.environ.get("PATH", os.defpath), "WRANGLER_SEND_METRICS": "false"},
+        )
+        payload = {"tool": tool, "flags": flags, "workDir": str(tmp_path),
+                   "records": snapshot["records"], "source": str(export)}
+        output, _ = await asyncio.wait_for(process.communicate(json.dumps(payload).encode()), 90)
+        assert process.returncode == 0, "The native Wrangler TypeScript comparison failed"
+        captured = json.loads(output)
+        assert captured["records"] == snapshot["records"]
+        assert captured["part"] == b64encode(part["content"]).decode()
+        export.write_bytes(b64decode(captured["part"]))
+        await sql("DROP TABLE project;")
+        await provider.restore({
+            "projectId": "fixture", "records": captured["records"], "partPath": lambda _: export,
+        })
+        result = await sql("SELECT id, label FROM project;")
+        assert result[0]["results"] == [{"id": 1, "label": "archive fixture"}]
