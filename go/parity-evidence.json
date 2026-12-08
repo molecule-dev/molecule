@@ -1001,6 +1001,24 @@
       }
     ]
   },
+  "@molecule/api-ai-speech-molecule": {
+    "status": "verified",
+    "implementation": [
+      "go/bonds/aispeech/molecule/molecule.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/molecule/molecule_test.go",
+        "case": "TestHostedSpeechOperationsAndTimestamps"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aispeech/molecule/molecule_test.go",
+        "case": "TestHostedSpeechLimitsAndSafeRefusals"
+      }
+    ]
+  },
   "@molecule/api-ai-speech-openai": {
     "status": "partial",
     "implementation": [

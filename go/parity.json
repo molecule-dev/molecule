@@ -1832,9 +1832,22 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/molecule/molecule_test.go",
+          "case": "TestHostedSpeechOperationsAndTimestamps"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/molecule/molecule_test.go",
+          "case": "TestHostedSpeechLimitsAndSafeRefusals"
+        }
+      ],
+      "implementation": [
+        "go/bonds/aispeech/molecule/molecule.go"
+      ]
     },
     "@molecule/api-ai-speech-nemo-speech": {
       "group": "bonds",
