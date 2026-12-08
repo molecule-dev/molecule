@@ -5,7 +5,6 @@ import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.custom_permissions import CustomPermissions
@@ -56,6 +55,7 @@ async def test_concurrent_tag_creation_and_idempotent_attachment(resource_databa
 
 def test_tag_routes_require_admin_claim_or_grant_and_fail_closed_for_associations(
     resource_database,
+    monkeypatch,
 ):
     bonds = _bonds(resource_database)
     tokens = bonds.require("jwt", as_type=JwtSessionTokens)
@@ -196,3 +196,94 @@ def test_tag_routes_require_admin_claim_or_grant_and_fail_closed_for_association
             client.delete(f"{url}/{tag['id']}", headers=signed_admin).status_code == 204
         )
         assert client.get(f"{url}/{tag['id']}").status_code == 404
+
+        async def unavailable_operation(*_args, **_kwargs):
+            raise RuntimeError("Private fixture diagnostic.")
+
+        for operation, method, path, payload, key, message in (
+            ("list_tags", "GET", url, None, "listFailed", "Failed to list tags"),
+            (
+                "popular",
+                "GET",
+                f"{url}/popular",
+                None,
+                "popularFailed",
+                "Failed to fetch popular tags",
+            ),
+            (
+                "list_resources",
+                "GET",
+                f"{url}/verified/resources",
+                None,
+                "getBySlugFailed",
+                "Failed to get resources by tag slug",
+            ),
+            (
+                "get",
+                "GET",
+                f"{url}/{tag['id']}",
+                None,
+                "readFailed",
+                "Failed to read tag",
+            ),
+            (
+                "create",
+                "POST",
+                url,
+                {"name": "Valid"},
+                "createFailed",
+                "Failed to create tag",
+            ),
+            (
+                "update",
+                "PATCH",
+                f"{url}/{tag['id']}",
+                {},
+                "updateFailed",
+                "Failed to update tag",
+            ),
+            (
+                "delete",
+                "DELETE",
+                f"{url}/{tag['id']}",
+                None,
+                "deleteFailed",
+                "Failed to delete tag",
+            ),
+            (
+                "add",
+                "POST",
+                links,
+                {"tagId": tag["id"]},
+                "addFailed",
+                "Failed to add tag to resource",
+            ),
+            (
+                "remove",
+                "DELETE",
+                f"{links}/{tag['id']}",
+                None,
+                "removeFailed",
+                "Failed to remove tag from resource",
+            ),
+        ):
+            with monkeypatch.context() as patch:
+                patch.setattr(Tags, operation, unavailable_operation)
+                failed = client.request(method, path, headers=editor, json=payload)
+            assert failed.status_code == 500
+            assert failed.json() == {"error": message, "errorKey": f"tag.error.{key}"}
+
+
+def test_popular_tag_count_matches_number_conversion_on_live_database(
+    resource_database,
+):
+    bonds = _bonds(resource_database)
+    with TestClient(create_app(bonds, [TAG])) as client:
+        assert client.portal is not None
+        tags = bonds.require("tag", as_type=Tags)
+        for name in ("First", "Second", "Third"):
+            client.portal.call(tags.create, name, None, None)
+        for raw, expected in (("0x2", 2), ("1e0", 1), ("1bad", 3), ("-2", 1), ("0", 3)):
+            response = client.get("/api/tags/popular", params={"limit": raw})
+            assert response.status_code == 200
+            assert len(response.json()) == expected

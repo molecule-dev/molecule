@@ -6,12 +6,13 @@ from uuid import uuid4
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
+from molecule_api.config import parse_config_number
 from molecule_api.database import DataStore, Row
 from molecule_api.http import (
     ApiError,
     json_response,
     parse_resource_input,
-    resource_pagination,
+    resource_operation,
 )
 from molecule_api.permissions import Permissions
 from molecule_api.resources.access import (
@@ -213,17 +214,27 @@ class TagRoutes:
         return normalized
 
     async def list(self) -> Response:
-        return json_response(await self.tags.list_tags())
+        with resource_operation("tag.error.listFailed", "Failed to list tags"):
+            tags = await self.tags.list_tags()
+        return json_response(tags)
 
     async def popular(self, request: Request) -> Response:
-        return json_response(
-            await self.tags.popular(resource_pagination(request)["limit"])
-        )
+        limits = request.query_params.getlist("limit")
+        count = parse_config_number(limits[0]) if len(limits) == 1 else None
+        limit = int(min(100, max(1, count or 20)))
+        with resource_operation(
+            "tag.error.popularFailed", "Failed to fetch popular tags"
+        ):
+            tags = await self.tags.popular(limit)
+        return json_response(tags)
 
     async def resources(self, slug: str, request: Request) -> Response:
-        matches = await self.tags.list_resources(
-            slug, request.query_params.get("resourceType")
-        )
+        with resource_operation(
+            "tag.error.getBySlugFailed", "Failed to get resources by tag slug"
+        ):
+            matches = await self.tags.list_resources(
+                slug, request.query_params.get("resourceType")
+            )
         if matches is None:
             raise _not_found()
         return json_response(matches)
@@ -236,13 +247,14 @@ class TagRoutes:
             validation_key="tag.error.invalidName",
             message="Invalid tag",
         )
-        return json_response(
-            await self.tags.create(data.name or "", data.color, data.description), 201
-        )
+        with resource_operation("tag.error.createFailed", "Failed to create tag"):
+            tag = await self.tags.create(data.name or "", data.color, data.description)
+        return json_response(tag, 201)
 
     async def read(self, id: str) -> Response:
         normalized = resource_id(id)
-        tag = await self.tags.get(normalized) if normalized else None
+        with resource_operation("tag.error.readFailed", "Failed to read tag"):
+            tag = await self.tags.get(normalized) if normalized else None
         if tag is None:
             raise _not_found()
         return json_response(tag)
@@ -260,7 +272,10 @@ class TagRoutes:
         )
         if "name" in patch.model_fields_set and patch.name is None:
             raise ApiError(400, "tag.error.invalidName", "Tag name is invalid")
-        tag = await self.tags.update(normalized, patch.model_dump(exclude_unset=True))
+        with resource_operation("tag.error.updateFailed", "Failed to update tag"):
+            tag = await self.tags.update(
+                normalized, patch.model_dump(exclude_unset=True)
+            )
         if tag is None:
             raise _not_found()
         return json_response(tag)
@@ -268,7 +283,9 @@ class TagRoutes:
     async def delete(self, id: str, request: Request) -> Response:
         await self._require_admin(request)
         normalized = resource_id(id)
-        if not normalized or not await self.tags.delete(normalized):
+        with resource_operation("tag.error.deleteFailed", "Failed to delete tag"):
+            deleted = normalized is not None and await self.tags.delete(normalized)
+        if not deleted:
             raise _not_found()
         return Response(status_code=204)
 
@@ -287,7 +304,8 @@ class TagRoutes:
         tag_id = resource_id(data.tagId)
         if tag_id is None:
             raise _not_found()
-        tag, created = await self.tags.add(tag_id, resourceType, normalized)
+        with resource_operation("tag.error.addFailed", "Failed to add tag to resource"):
+            tag, created = await self.tags.add(tag_id, resourceType, normalized)
         return json_response(tag, 201 if created else 200)
 
     async def remove(
@@ -295,7 +313,13 @@ class TagRoutes:
     ) -> Response:
         normalized = await self._require_owner(request, resourceType, resourceId)
         tag_id = resource_id(tagId)
-        if not tag_id or not await self.tags.remove(tag_id, resourceType, normalized):
+        with resource_operation(
+            "tag.error.removeFailed", "Failed to remove tag from resource"
+        ):
+            removed = tag_id is not None and await self.tags.remove(
+                tag_id, resourceType, normalized
+            )
+        if not removed:
             raise ApiError(
                 404, "tag.error.associationNotFound", "Tag association not found"
             )

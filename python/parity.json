@@ -9980,7 +9980,7 @@
       "evidence": [
         {
           "path": "python/tests/test_tags.py",
-          "case": "all nine tag routes, signed admin claims and permission grants, parent ownership checks, unique slugs, idempotent attachment, and cascading deletion on SQLite and PostgreSQL",
+          "case": "all nine tag routes and operation-specific error envelopes, signed admin claims and permission grants, parent ownership checks, unique slugs, bounded popular limits with JavaScript query number forms, idempotent attachment, and cascading deletion on SQLite and PostgreSQL",
           "mode": "local-live"
         }
       ],
