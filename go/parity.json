@@ -1136,7 +1136,7 @@
         "@molecule/api-ai",
         "@molecule/api-ai-decisions"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -1154,6 +1154,17 @@
           "path": "go/bonds/aidecisions/conformance/backends_test.go",
           "case": "TestLLMDecisionLive",
           "receipt": "go/evidence/vendor-live-systemone-6f276eb8e3.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aidecisions/conformance/backends_test.go",
+          "case": "TestLLMDecisionModelOutputAndDirectProvider"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aidecisions/conformance/backends_test.go",
+          "case": "TestLLMDecisionLive",
+          "receipt": "go/evidence/vendor-live-decision-llm-fe6d99a876.json"
         }
       ],
       "implementation": [
@@ -1169,12 +1180,17 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/aidecisions/conformance/backends_test.go",
           "case": "TestMoleculeHostedDecisionProtocolAndLimits"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aidecisions/conformance/backends_test.go",
+          "case": "TestMoleculeHostedDecisionCancellation"
         }
       ],
       "implementation": [

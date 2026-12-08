@@ -661,7 +661,7 @@
     ]
   },
   "@molecule/api-ai-decisions-llm": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/aidecisions/llm/llm.go",
       "go/internal/systemone/answer.go"
@@ -683,11 +683,22 @@
         "path": "go/bonds/aidecisions/conformance/backends_test.go",
         "case": "TestLLMDecisionLive",
         "receipt": "go/evidence/vendor-live-systemone-6f276eb8e3.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aidecisions/conformance/backends_test.go",
+        "case": "TestLLMDecisionModelOutputAndDirectProvider"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aidecisions/conformance/backends_test.go",
+        "case": "TestLLMDecisionLive",
+        "receipt": "go/evidence/vendor-live-decision-llm-fe6d99a876.json"
       }
     ]
   },
   "@molecule/api-ai-decisions-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/aidecisions/molecule/molecule.go",
       "go/internal/hostedwire/client.go"
@@ -697,6 +708,11 @@
         "mode": "stub-server",
         "path": "go/bonds/aidecisions/conformance/backends_test.go",
         "case": "TestMoleculeHostedDecisionProtocolAndLimits"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aidecisions/conformance/backends_test.go",
+        "case": "TestMoleculeHostedDecisionCancellation"
       }
     ]
   },
