@@ -9769,7 +9769,9 @@
     "status": "partial",
     "implementation": [
       "go/app/activity_feed.go",
-      "go/resources/activityfeed/activityfeed.go"
+      "go/resources/activityfeed/activityfeed.go",
+      "go/resources/activityfeed/validation.go",
+      "go/resources/activityfeed/browser_js.go"
     ],
     "checks": [
       {
@@ -9787,6 +9789,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-activity-feed"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-feed-wire-bacec10517.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-activity-feed-wire-bacec10517.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-activity-feed"
       }
     ]
   },
@@ -10490,6 +10509,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-follow"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/follows_test.go",
+        "case": "TestPostgreSQLFollowConcurrentHTTP",
+        "receipt": "go/evidence/local-live-activity-feed-wire-bacec10517.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/follows_test.go",
+        "case": "TestSQLiteFollowConcurrentHTTP",
+        "receipt": "go/evidence/local-live-activity-feed-wire-bacec10517.json"
       }
     ]
   },
