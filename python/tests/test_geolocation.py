@@ -39,6 +39,34 @@ class _GeocodingStub:
     state: dict
 
 
+async def _original_geolocation(
+    provider: str, script: str, fixture: dict
+) -> dict | None:
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / f"packages/api/bonds/geolocation/{provider}/src/provider.ts"
+    )
+    if node is None or not source.is_file():
+        return None
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "-e",
+        script,
+        source.as_uri(),
+        env={},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    data, _ = await asyncio.wait_for(
+        process.communicate(json.dumps(fixture).encode()), 12
+    )
+    assert process.returncode == 0
+    return json.loads(data)
+
+
 @pytest.fixture
 def geo_stub():
     credential = secrets.token_urlsafe(16)
@@ -173,7 +201,17 @@ def geo_stub():
                         "dstOffset": 0,
                     }
                 case "/search/geocode/v6/forward" | "/search/geocode/v6/reverse":
-                    response = {"features": [mapbox]}
+                    feature = mapbox
+                    if state.get("mapbox_empty_address"):
+                        feature = {
+                            **mapbox,
+                            "properties": {
+                                **mapbox["properties"],
+                                "full_address": "",
+                                "place_formatted": "fallback",
+                            },
+                        }
+                    response = {"features": [feature]}
                 case _:
                     response = {
                         "suggestions": [
@@ -313,6 +351,72 @@ async def test_google_and_mapbox_vendor_contracts(geo_stub):
     assert busy.value.retry_after_seconds == 3 and credential not in str(busy.value)
 
 
+async def test_mapbox_matches_the_original_provider_wire_contract(geo_stub):
+    state = geo_stub.state
+    state["mapbox_empty_address"] = True
+    provider = MapboxGeolocation(
+        base_url=geo_stub.endpoint,
+        access_token=geo_stub.credential,
+        language="en",
+        country="ee",
+    )
+    options = {
+        "language": "",
+        "location": {"lat": 59.0, "lng": 24.0},
+        "countries": ["EE"],
+        "limit": 15,
+        "sessionToken": "common-fixture-session",
+    }
+    native = {
+        "forward": await provider.geocode("Tallinn"),
+        "reverse": await provider.reverse_geocode(59.0, 24.0),
+        "suggestions": await provider.autocomplete("Tal", options),
+    }
+    assert native["forward"][0]["formattedAddress"] == ""
+    assert state["requests"][1][1]["latitude"] == ["59"]
+    suggestions_query = state["requests"][2][1]
+    assert "language" not in suggestions_query
+    assert suggestions_query["proximity"] == ["24,59"]
+    assert suggestions_query["limit"] == ["10"]
+    original = await _original_geolocation(
+        "mapbox",
+        """
+          import {registerHooks} from 'node:module';
+          import {readFileSync} from 'node:fs';
+          registerHooks({
+            resolve(name, context, next) {
+              if (name === '@molecule/api-secrets') {
+                return {url: 'data:text/javascript,export function registerSecrets(){}',
+                        shortCircuit: true};
+              }
+              return next(name === './secrets.js' ? './secrets.ts' : name, context);
+            },
+          });
+          const {createProvider} = await import(process.argv[1]);
+          const {config, options} = JSON.parse(readFileSync(0, 'utf8'));
+          const provider = createProvider(config);
+          process.stdout.write(JSON.stringify({
+            forward: await provider.geocode('Tallinn'),
+            reverse: await provider.reverseGeocode(59, 24),
+            suggestions: await provider.autocomplete('Tal', options),
+          }));
+        """,
+        {
+            "config": {
+                "baseUrl": geo_stub.endpoint,
+                "accessToken": geo_stub.credential,
+                "language": "en",
+                "country": "ee",
+            },
+            "options": options,
+        },
+    )
+    if original is not None:
+        assert original == native
+        assert state["requests"][:3] == state["requests"][3:]
+    assert all(verified for _, _, verified in state["requests"])
+
+
 async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stub):
     endpoint, credential, state = geo_stub.endpoint, geo_stub.credential, geo_stub.state
     hosted = MoleculeGeolocation(
@@ -341,13 +445,10 @@ async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stu
         ]
     )
 
-    node = shutil.which("node")
-    source = (
-        Path(__file__).resolve().parents[2]
-        / "packages/api/bonds/geolocation/molecule/src/provider.ts"
-    )
-    if node is not None and source.is_file():
-        script = r"""
+    destination = {"lat": 56.9496, "lng": 24.1052}
+    observed = await _original_geolocation(
+        "molecule",
+        r"""
           import {readFileSync} from 'node:fs';
           const {createProvider, GEOCODING_SERVICE_LIMITS} = await import(process.argv[1]);
           const {apiKey, servicesUrl, point, destination} = JSON.parse(readFileSync(0, 'utf8'));
@@ -370,34 +471,15 @@ async def test_molecule_geolocation_request_refusals_and_cleartext_rules(geo_stu
             limits: GEOCODING_SERVICE_LIMITS,
             miles: provider.distance(point, destination, 'mi'),
           }));
-        """
-        destination = {"lat": 56.9496, "lng": 24.1052}
-        process = await asyncio.create_subprocess_exec(
-            node,
-            "--input-type=module",
-            "-e",
-            script,
-            source.as_uri(),
-            env={},
-            stdin=asyncio.subprocess.PIPE,
-            stdout=asyncio.subprocess.PIPE,
-            stderr=asyncio.subprocess.PIPE,
-        )
-        node_data, _ = await asyncio.wait_for(
-            process.communicate(
-                json.dumps(
-                    {
-                        "apiKey": credential,
-                        "servicesUrl": f"{endpoint}/services",
-                        "point": _POINT,
-                        "destination": destination,
-                    }
-                ).encode()
-            ),
-            12,
-        )
-        assert process.returncode == 0
-        observed = json.loads(node_data)
+        """,
+        {
+            "apiKey": credential,
+            "servicesUrl": f"{endpoint}/services",
+            "point": _POINT,
+            "destination": destination,
+        },
+    )
+    if observed is not None:
         assert observed.pop("miles") == pytest.approx(
             hosted.distance(_POINT, destination, "mi"), rel=1e-9
         )

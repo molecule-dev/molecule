@@ -6,13 +6,17 @@ from molecule_api.bonds.geo_data import (
     components,
     coordinates,
     haversine_distance,
-    text,
 )
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
 from molecule_api.geolocation import AutocompleteOptions, GeoResult, PlaceSuggestion
+from molecule_api.js_values import js_string
 from molecule_api.secrets import SecretDefinition
 
 _BASE_URL = "https://api.mapbox.com"
+
+
+def _text(*values: object) -> str | None:
+    return next((value for value in values if isinstance(value, str)), None)
 
 
 def _result(row: dict) -> GeoResult | None:
@@ -32,32 +36,35 @@ def _result(row: dict) -> GeoResult | None:
 
     def part(key: str, field: str = "name") -> str | None:
         value = context.get(key)
-        return text(value.get(field)) if isinstance(value, dict) else None
+        return _text(value.get(field)) if isinstance(value, dict) else None
 
     country = part("country", "country_code")
     result: GeoResult = {
         **position,
-        "formattedAddress": text(settings.get("full_address"))
-        or text(settings.get("place_formatted"))
-        or text(settings.get("name"))
+        "formattedAddress": _text(
+            settings.get("full_address"),
+            settings.get("place_formatted"),
+            settings.get("name"),
+        )
         or "",
         "components": components(
             {
-                "streetNumber": part("address", "address_number")
-                or part("address", "street_number"),
-                "street": part("street") or part("address"),
+                "streetNumber": _text(
+                    part("address", "address_number"), part("address", "street_number")
+                ),
+                "street": _text(part("street"), part("address")),
                 "city": part("place"),
                 "state": part("region"),
                 "stateCode": part("region", "region_code"),
                 "country": part("country"),
-                "countryCode": country.upper() if country else None,
+                "countryCode": country.upper() if country is not None else None,
                 "postalCode": part("postcode"),
                 "county": part("district"),
                 "neighborhood": part("neighborhood"),
             }
         ),
     }
-    if place_id := text(settings.get("mapbox_id")):
+    if (place_id := _text(settings.get("mapbox_id"))) is not None:
         result["placeId"] = place_id
     if isinstance(box := row.get("bbox"), list) and len(box) == 4:
         southwest = coordinates(box[1], box[0])
@@ -108,14 +115,14 @@ class MapboxGeolocation:
             raise VendorError(
                 "NOT_CONFIGURED", "Set MAPBOX_ACCESS_TOKEN to use Mapbox geolocation."
             )
-        if self._language:
-            params.setdefault("language", self._language)
         payload = await self._http.get(path, {**params, "access_token": token})
         if not isinstance(payload, dict):
             raise VendorError("UPSTREAM_ERROR", "Mapbox returned an invalid response.")
         return payload
 
     async def _geocode(self, operation: str, params: dict[str, str]) -> list[GeoResult]:
+        if self._language:
+            params["language"] = self._language
         payload = await self._fetch(f"search/geocode/v6/{operation}", params)
         return [
             result
@@ -131,7 +138,7 @@ class MapboxGeolocation:
 
     async def reverse_geocode(self, lat: float, lng: float) -> list[GeoResult]:
         return await self._geocode(
-            "reverse", {"longitude": str(lng), "latitude": str(lat)}
+            "reverse", {"longitude": js_string(lng), "latitude": js_string(lat)}
         )
 
     async def autocomplete(
@@ -139,31 +146,39 @@ class MapboxGeolocation:
     ) -> list[PlaceSuggestion]:
         options = options or {}
         params = {"q": query}
-        if language := options.get("language"):
+        language = options.get("language")
+        if language is None:
+            language = self._language
+        if language:
             params["language"] = language
         if countries := options.get("countries"):
             params["country"] = ",".join(countries)
         elif self._country:
             params["country"] = self._country
         if position := options.get("location"):
-            params["proximity"] = f"{position['lng']},{position['lat']}"
+            params["proximity"] = (
+                f"{js_string(position['lng'])},{js_string(position['lat'])}"
+            )
         if "limit" in options:
-            params["limit"] = str(min(options["limit"], 10))
+            params["limit"] = js_string(min(options["limit"], 10))
         if session := options.get("sessionToken"):
             params["session_token"] = session
         payload = await self._fetch("search/searchbox/v1/suggest", params)
         suggestions = []
         for row in payload.get("suggestions") or []:
-            if isinstance(row, dict) and (place_id := text(row.get("mapbox_id"))):
-                name = text(row.get("name")) or ""
-                full = text(row.get("full_address"))
-                place = text(row.get("place_formatted"))
+            if (
+                isinstance(row, dict)
+                and (place_id := _text(row.get("mapbox_id"))) is not None
+            ):
+                name = _text(row.get("name")) or ""
+                full = row.get("full_address")
+                place = row.get("place_formatted")
                 suggestions.append(
                     {
                         "placeId": place_id,
                         "mainText": name,
-                        "secondaryText": place or full or "",
-                        "description": full or place or name,
+                        "secondaryText": _text(place, full) or "",
+                        "description": _text(full, place, name) or "",
                     }
                 )
         return suggestions

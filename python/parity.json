@@ -4846,11 +4846,11 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_geolocation.py",
-          "case": "authenticated Geocoding v6 lookup, Search Box suggestions, bounding boxes, locale bias and rate limit errors",
+          "case": "Original TypeScript comparison against the authenticated Geocoding v6 and Search Box fixtures, including empty strings, disabled language overrides, JavaScript coordinate formatting, bounding boxes, limits and rate-limit errors",
           "mode": "stub-server"
         }
       ],
