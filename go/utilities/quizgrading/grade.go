@@ -4,6 +4,7 @@ package quizgrading
 import (
 	"errors"
 	"math"
+	"reflect"
 )
 
 // Result mirrors the public question grading response.
@@ -28,14 +29,29 @@ type score struct {
 	explain  string
 }
 
+// GradedAnswer reports the fraction earned without applying points or speed.
+type GradedAnswer struct {
+	Correct     bool    `json:"isCorrect"`
+	Fraction    float64 `json:"fraction"`
+	Explanation string  `json:"explanation"`
+}
+
 var full = score{1, "correct"}
 var zero = score{0, "incorrect"}
 
+func GradeBase[A any](question Question[A], answer A) (GradedAnswer, error) {
+	if question == nil || reflect.ValueOf(question).Kind() == reflect.Pointer && reflect.ValueOf(question).IsNil() {
+		return GradedAnswer{}, errors.New("quiz grading: a question is required")
+	}
+	result, err := question.grade(answer)
+	if err != nil {
+		return GradedAnswer{}, err
+	}
+	return GradedAnswer{Correct: result.fraction == 1, Fraction: result.fraction, Explanation: result.explain}, nil
+}
+
 // Grade scores a question while enforcing its submitted answer type at compile time.
 func Grade[A any](question Question[A], answer A, options Options) (Result, error) {
-	if question == nil {
-		return Result{}, errors.New("quiz grading: a question is required")
-	}
 	base, maximum := 1.0, 0.5
 	if options.Points != nil {
 		base = *options.Points
@@ -46,15 +62,15 @@ func Grade[A any](question Question[A], answer A, options Options) (Result, erro
 	if !finite(base) || base < 0 || !finite(maximum) || maximum < 0 {
 		return Result{}, errors.New("quiz grading: points and speed bonus must be finite and nonnegative")
 	}
-	result, err := question.grade(answer)
+	result, err := GradeBase(question, answer)
 	if err != nil {
 		return Result{}, err
 	}
-	award := base * result.fraction * SpeedFactor(options.ElapsedMs, options.TimeLimitMs, maximum)
+	award := base * result.Fraction * SpeedFactor(options.ElapsedMs, options.TimeLimitMs, maximum)
 	if !finite(award) {
 		return Result{}, errors.New("quiz grading: earned points exceed the supported range")
 	}
-	return Result{Correct: result.fraction == 1, Points: award, Explanation: result.explain}, nil
+	return Result{Correct: result.Correct, Points: award, Explanation: result.Explanation}, nil
 }
 
 // SpeedFactor computes the bounded multiplier from explicitly supplied timing.
