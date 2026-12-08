@@ -12,7 +12,7 @@ from molecule_api.database import QueryResult, Values
 
 FailureSink = Callable[[dict[str, str]], None]
 logger = logging.getLogger(__name__)
-_DRIVER_CODE = re.compile(r"(?:[A-Z0-9]{5}|(?:SQLITE|ER)_[A-Z0-9_]{1,40})")
+_DRIVER_CODE = re.compile(r"(?:[A-Z0-9]{5}|(?:SQLITE|ER)_[A-Z0-9_]{1,40}|MYSQL_[0-9]{1,6})")
 
 
 def record_database_failure(

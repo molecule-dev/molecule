@@ -3458,7 +3458,7 @@
         },
         {
           "path": "python/tests/test_database_mysql.py",
-          "case": "real MySQL 8.4 migration, returned rows and upsert, nested savepoints, constraints and redacted failures, and unchanged session routes",
+          "case": "real MySQL 8.4 lazy default bond, bounded leases, closed-pool reopen, migration translation, returned rows and upsert, nested savepoints, constraints and redacted failures, and unchanged session routes",
           "mode": "local-live"
         }
       ],
@@ -3466,6 +3466,7 @@
         "python/src/molecule_api/bonds/mysql.py",
         "python/src/molecule_api/bonds/mysql_ddl.py",
         "python/src/molecule_api/database.py",
+        "python/src/molecule_api/default_bonds.py",
         "python/src/molecule_api/bonds/sqlite.py"
       ]
     },

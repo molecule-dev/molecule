@@ -7,6 +7,7 @@ import ssl
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime
+from math import isfinite
 from urllib.parse import unquote, urlsplit
 
 import aiomysql
@@ -22,13 +23,32 @@ from molecule_api.bonds.sql_pool import DriverConnection, FailureSink, SqlPool
 from molecule_api.bonds.sqlite import convert_placeholders, rewrite_sql_code
 from molecule_api.database import (
     Connection,
+    DatabaseConfig,
     DataStore,
     Field,
+    PoolStatistics,
     QueryResult,
     Row,
+    SqlCapabilities,
     Values,
     identifier,
 )
+from molecule_api.secrets import SecretDefinition
+
+SQL_CAPABILITIES: SqlCapabilities = {
+    "fk-referential-action": {
+        "support": "native",
+        "note": "InnoDB enforces translated foreign keys except for SET DEFAULT.",
+    },
+    "partial-index": {
+        "support": "translated",
+        "note": "Replace the partial index with a full index on the same columns.",
+    },
+    "unique-partial-index": {
+        "support": "unsupported",
+        "note": "A full unique index would reject rows allowed by the predicate.",
+    },
+}
 
 
 class MySqlError(RuntimeError):
@@ -71,8 +91,10 @@ class _Cursor(aiomysql.DictCursor):
 class _MySqlConnection(DriverConnection):
     def __init__(self, driver: aiomysql.Connection) -> None:
         self.driver = driver
-        self.in_transaction = False
         self.savepoint = 0
+
+    def in_transaction(self) -> bool:
+        return self.driver.get_transaction_status()
 
     async def query(self, text: str, values: Values = ()) -> QueryResult:
         text, params = _bound(text, values)
@@ -105,7 +127,7 @@ class _MySqlConnection(DriverConnection):
 
     @asynccontextmanager
     async def transaction(self) -> AsyncIterator[None]:
-        if self.in_transaction:
+        if self.in_transaction():
             self.savepoint += 1
             point = f"molecule_{self.savepoint}"
             await self.query(f"SAVEPOINT {point}")
@@ -118,7 +140,6 @@ class _MySqlConnection(DriverConnection):
                 await self.query(f"RELEASE SAVEPOINT {point}")
             return
         await self.query("START TRANSACTION")
-        self.in_transaction = True
         try:
             yield
             await self.query("COMMIT")
@@ -128,8 +149,6 @@ class _MySqlConnection(DriverConnection):
             except MySqlError:
                 self.driver.close()
             raise
-        finally:
-            self.in_transaction = False
 
     async def migrate(self, scripts: Sequence[str]) -> None:
         # Reject unsupported semantics before the first auto-committing DDL statement.
@@ -179,26 +198,45 @@ class MySqlPool(SqlPool):
     """Use MySQL-native pooling, bind parameters, and normalize returned rows."""
 
     provider = "mysql"
+    sql_capabilities = SQL_CAPABILITIES
+    secret_definitions = (
+        SecretDefinition(
+            "MYSQL_URL", "Connection URL for MySQL. Individual MYSQL_* settings also work.", required=False
+        ),
+        SecretDefinition(
+            "MYSQL_PASSWORD", "Password for a MySQL connection configured with individual settings.", required=False
+        ),
+    )
 
     def __init__(
         self,
         url: str | None = None,
         *,
         max_size: int = 10,
+        min_size: int = 1,
         connect_timeout: float = 10,
         ssl_context: ssl.SSLContext | None = None,
         on_failure: FailureSink | None = None,
+        config: DatabaseConfig | None = None,
     ) -> None:
         super().__init__(on_failure)
-        self._url = url
+        if not 0 <= min_size <= max_size or max_size < 1:
+            raise ValueError("MySQL requires nonnegative pool minimum and a positive maximum")
+        if not isfinite(connect_timeout) or connect_timeout <= 0:
+            raise ValueError("The MySQL connection timeout must be positive and finite")
+        self._config = config or DatabaseConfig()
+        self._url = url if url is not None else self._config.connection_string
         self._max_size = max_size
+        self._min_size = min_size
         self._timeout = connect_timeout
         self._ssl = ssl_context
         self._pool: aiomysql.Pool | None = None
         self._lock = asyncio.Lock()
+        self._ended = False
+        self._waiting = 0
 
     def _parameters(self) -> dict:
-        url = self._url or os.getenv("MYSQL_URL")
+        url = self._url if self._url is not None else os.getenv("MYSQL_URL")
         if url:
             try:
                 parts = urlsplit(url)
@@ -218,12 +256,13 @@ class MySqlPool(SqlPool):
                     "MySQL requires a valid mysql:// connection URL"
                 ) from None
         else:
+            config = self._config
             params = {
-                "host": os.getenv("MYSQL_HOST", "localhost"),
-                "port": int(os.getenv("MYSQL_PORT", "3306")),
-                "user": os.getenv("MYSQL_USER", "root"),
-                "password": os.getenv("MYSQL_PASSWORD", ""),
-                "db": os.getenv("MYSQL_DATABASE", ""),
+                "host": config.host if config.host is not None else os.getenv("MYSQL_HOST", "localhost"),
+                "port": config.port if config.port is not None else int(os.getenv("MYSQL_PORT", "3306")),
+                "user": config.user if config.user is not None else os.getenv("MYSQL_USER", "root"),
+                "password": config.password if config.password is not None else os.getenv("MYSQL_PASSWORD", ""),
+                "db": config.database if config.database is not None else os.getenv("MYSQL_DATABASE", ""),
             }
         if not params["db"]:
             raise ValueError(
@@ -233,24 +272,31 @@ class MySqlPool(SqlPool):
 
     async def open(self) -> None:
         async with self._lock:
-            if self._pool is not None:
-                return
-            try:
-                self._pool = await aiomysql.create_pool(
-                    **self._parameters(),
-                    minsize=1,
-                    maxsize=self._max_size,
-                    autocommit=True,
-                    charset="utf8mb4",
-                    ssl=self._ssl,
-                    connect_timeout=self._timeout,
-                    init_command="SET SESSION sql_mode=CONCAT_WS(',', NULLIF(@@SESSION.sql_mode,''), 'ANSI_QUOTES'), time_zone='+00:00'",
-                )
-            except pymysql.MySQLError as error:
-                raise _error("connection", error) from None
+            await self._open_pool()
+            self._ended = False
+
+    async def _open_pool(self) -> None:
+        if self._pool is not None:
+            return
+        try:
+            self._pool = await aiomysql.create_pool(
+                **self._parameters(),
+                minsize=self._min_size,
+                maxsize=self._max_size,
+                autocommit=True,
+                charset="utf8mb4",
+                ssl=self._ssl,
+                connect_timeout=self._timeout,
+                init_command="SET SESSION sql_mode=CONCAT_WS(',', NULLIF(@@SESSION.sql_mode,''), 'ANSI_QUOTES'), time_zone='+00:00'",
+            )
+        except pymysql.MySQLError as error:
+            raise _error("connection", error) from None
 
     async def close(self) -> None:
+        if self.get_active_transaction() is not None:
+            raise RuntimeError("End the active transaction before closing the MySQL pool")
         async with self._lock:
+            self._ended = True
             if self._pool is not None:
                 pool, self._pool = self._pool, None
                 pool.close()
@@ -258,10 +304,37 @@ class MySqlPool(SqlPool):
 
     @asynccontextmanager
     async def _acquire(self) -> AsyncIterator[DriverConnection]:
-        if self._pool is None:
-            raise RuntimeError("The MySQL pool is closed")
-        async with self._pool.acquire() as connection:
+        async with self._lock:
+            if self._ended:
+                raise RuntimeError("The MySQL pool is closed")
+            await self._open_pool()
+            pool = self._pool
+        assert pool is not None
+        self._waiting += 1
+        try:
+            async with asyncio.timeout(self._timeout):
+                connection = await pool.acquire()
+        except pymysql.MySQLError as error:
+            failure = _error("connection", error)
+            self._record_failure("acquire", failure)
+            raise failure from None
+        except TimeoutError as error:
+            self._record_failure("acquire", error)
+            raise
+        finally:
+            self._waiting -= 1
+        try:
             yield _MySqlConnection(connection)
+        finally:
+            await pool.release(connection)
+
+    def stats(self) -> PoolStatistics:
+        pool = self._pool
+        return {
+            "total": pool.size if pool is not None else 0,
+            "idle": pool.freesize if pool is not None else 0,
+            "waiting": self._waiting,
+        }
 
     async def migrate(self, scripts: Sequence[str]) -> None:
         if not scripts:
@@ -380,3 +453,15 @@ class MySqlPool(SqlPool):
             f"SELECT * FROM {table_ref}{where} LIMIT 1 FOR UPDATE", values
         )
         return result.rows[0] if result.rows else None
+
+
+def create_pool(config: DatabaseConfig | None = None) -> MySqlPool:
+    options = config or DatabaseConfig()
+    tls = ssl.create_default_context() if options.tls is True else options.tls
+    return MySqlPool(
+        config=options,
+        max_size=options.max_size,
+        min_size=options.min_size,
+        connect_timeout=options.connection_timeout_millis / 1000,
+        ssl_context=tls if isinstance(tls, ssl.SSLContext) else None,
+    )

@@ -1,8 +1,10 @@
 """MySQL dialect, migrations, leases, and authenticated ASGI sessions."""
 
+import asyncio
 import os
 import secrets
 from datetime import UTC, datetime
+from urllib.parse import unquote, urlsplit
 from uuid import uuid4
 
 import pytest
@@ -12,9 +14,10 @@ pytest.importorskip("aiomysql")
 
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
-from molecule_api.bonds.mysql import MySqlError, MySqlPool, _bound
+from molecule_api.bonds.mysql import MySqlError, MySqlPool, _bound, create_pool
 from molecule_api.bonds.mysql_ddl import UnsupportedMySqlSchema, translate_ddl
-from molecule_api.database import DataStore
+from molecule_api.database import DatabaseConfig, DataStore
+from molecule_api.default_bonds import DefaultBonds
 from molecule_api.server import USER, create_app
 
 _DSN = os.getenv("MOLECULE_TEST_MYSQL_URL")
@@ -50,6 +53,45 @@ def test_mysql_placeholders_and_ddl_are_literal_aware():
         translate_ddl(
             'CREATE TABLE "child" ("parent" UUID REFERENCES "parent" ("id") ON DELETE SET DEFAULT);'
         )
+
+
+@_LIVE
+async def test_live_mysql_default_binding_and_lazy_leases(monkeypatch):
+    monkeypatch.delenv("MYSQL_URL", raising=False)
+    assert isinstance(DefaultBonds().setup("database-mysql").database, MySqlPool)
+    address = urlsplit(_DSN)
+    pool = create_pool(DatabaseConfig(
+        host=address.hostname,
+        port=address.port,
+        user=unquote(address.username or ""),
+        password=unquote(address.password or ""),
+        database=address.path.lstrip("/"),
+        max_size=1,
+        min_size=0,
+        connection_timeout_millis=150,
+    ))
+    try:
+        assert pool.stats() == {"total": 0, "idle": 0, "waiting": 0}
+        assert (await pool.query("SELECT $1 AS id", (1,))).rows == [{"id": 1}]
+        async with pool.connect() as lease:
+            await lease.query("START TRANSACTION")
+            pending = asyncio.create_task(pool.query("SELECT 1"))
+            await asyncio.sleep(0)
+            assert pool.stats() == {"total": 1, "idle": 0, "waiting": 1}
+            with pytest.raises(TimeoutError):
+                await pending
+        assert pool.stats()["waiting"] == 0
+        async with pool.connect() as lease:
+            assert not lease.driver.in_transaction()
+        with pytest.raises(RuntimeError, match=r"Use pool\.connect"):
+            await pool.query("START TRANSACTION")
+        await pool.close()
+        with pytest.raises(RuntimeError, match="pool is closed"):
+            await pool.query("SELECT 1")
+        await pool.open()
+        assert (await pool.query("SELECT 1 AS active")).rows == [{"active": 1}]
+    finally:
+        await pool.close()
 
 
 @_LIVE
