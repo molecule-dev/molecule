@@ -5262,6 +5262,38 @@
       }
     ]
   },
+  "@molecule/api-payments-capture": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/payments/capture/checkout.go",
+      "go/bonds/payments/capture/ledger.go",
+      "go/bonds/payments/capture/methods.go",
+      "go/bonds/payments/capture/subscriptions.go",
+      "go/bonds/payments/capture/webhook.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/capture/capture_test.go",
+        "case": "TestCaptureCheckoutSubscriptionAndRenewal"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/capture/capture_test.go",
+        "case": "TestCaptureSetupMethodsRefundAndSnapshots"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/capture/capture_test.go",
+        "case": "TestCaptureIsolatedConcurrentCheckout"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/payments/capture/capture_test.go",
+        "case": "TestCaptureSignedNotificationBoundaries"
+      }
+    ]
+  },
   "@molecule/api-payments-google": {
     "status": "partial",
     "implementation": [

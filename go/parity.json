@@ -9186,9 +9186,36 @@
       "dependencies": [
         "@molecule/api-payments"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/capture/capture_test.go",
+          "case": "TestCaptureCheckoutSubscriptionAndRenewal"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/capture/capture_test.go",
+          "case": "TestCaptureSetupMethodsRefundAndSnapshots"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/capture/capture_test.go",
+          "case": "TestCaptureIsolatedConcurrentCheckout"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/capture/capture_test.go",
+          "case": "TestCaptureSignedNotificationBoundaries"
+        }
+      ],
+      "implementation": [
+        "go/bonds/payments/capture/checkout.go",
+        "go/bonds/payments/capture/ledger.go",
+        "go/bonds/payments/capture/methods.go",
+        "go/bonds/payments/capture/subscriptions.go",
+        "go/bonds/payments/capture/webhook.go"
+      ]
     },
     "@molecule/api-payments-google": {
       "group": "bonds",
