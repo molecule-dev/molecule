@@ -2994,6 +2994,12 @@
         "mode": "contract",
         "path": "go/utilities/formulaengine/formula_test.go",
         "case": "TestSheetConcurrentAccessAndClock"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/formulaengine/node_test.go",
+        "case": "TestTypeScriptFormulaInteroperabilityLive",
+        "receipt": "go/evidence/local-live-formula-typescript-1638c247a0.json"
       }
     ]
   },
