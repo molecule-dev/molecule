@@ -1232,16 +1232,16 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_moderation_pipeline.py",
-          "case": "threshold margins, tie-breaking, malformed and interrupted classifier calls, configurable fail-safe action, and sanitized diagnostics",
+          "case": "Original TypeScript and Python match literal classifier prompts, score coercion, threshold margins and ties, fail-safe actions, and credential-safe errors for malformed and interrupted model streams",
           "mode": "contract"
         },
         {
           "path": "python/tests/test_moderation_pipeline.py",
-          "case": "generated audit table migration and matching moderation decisions, JSON scores, UTF-16 excerpts, owner and resource references on SQLite and live PostgreSQL",
+          "case": "Original TypeScript audit rows match the persisted Python decisions, JSON scores, UTF-16 excerpts, owner and resource references on SQLite and live PostgreSQL",
           "mode": "local-live"
         }
       ],

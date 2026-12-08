@@ -1,4 +1,4 @@
-"""String coercion for values shared with JavaScript contracts."""
+"""Value coercion for data shared with JavaScript contracts."""
 
 import re
 from decimal import Decimal
@@ -10,6 +10,10 @@ JS_SPACE_CLASS = (
 )
 _EDGE_SPACE = re.compile(rf"^[{JS_SPACE_CLASS}]+|[{JS_SPACE_CLASS}]+$")
 _DECIMAL_PREFIX = re.compile(rf"^[{JS_SPACE_CLASS}]*([+-]?[0-9]+)")
+_NUMBER_LITERAL = re.compile(
+    r"[+-]?(?:Infinity|(?:[0-9]+\.?[0-9]*|\.[0-9]+)(?:[eE][+-]?[0-9]+)?)"
+)
+_BASE_LITERAL = re.compile(r"0(?:x[0-9a-f]+|b[01]+|o[0-7]+)", re.IGNORECASE)
 
 
 def js_optional_decimal_prefix(value: str) -> int | None:
@@ -62,3 +66,28 @@ def js_string(value: object) -> str:
             return format(Decimal(str(value)).normalize(), "f")
         return str(value).replace("e-0", "e-")
     return "[object Object]"
+
+
+
+def js_number(value: object) -> float:
+    """Coerce a JSON-compatible value using JavaScript Number semantics."""
+    if value is None:
+        return 0
+    if isinstance(value, (bool, int, float)):
+        try:
+            return float(value)
+        except OverflowError:
+            return float("-inf") if value < 0 else float("inf")
+    if value is UNDEFINED or isinstance(value, dict):
+        return float("nan")
+    text = js_trim(js_string(value))
+    if not text:
+        return 0
+    if _NUMBER_LITERAL.fullmatch(text):
+        return float(text)
+    if _BASE_LITERAL.fullmatch(text):
+        try:
+            return float(int(text, 0))
+        except OverflowError:
+            return float("inf")
+    return float("nan")

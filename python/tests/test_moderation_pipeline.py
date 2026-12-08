@@ -1,6 +1,8 @@
 """Verify classifier failures, policy outcomes, and persisted moderation audits."""
 
 import json
+import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -24,7 +26,7 @@ class ClassifierFixture:
         elif marker == "provider timeout":
             raise TimeoutError("private fixture detail")
         elif marker == "invalid scores":
-            yield {"type": "text", "content": '{"scores":{"spam":"nonsense"}}'}
+            yield {"type": "text", "content": '{"scores":{"unexpected":0.3}}'}
         elif marker == "invalid output":
             yield {"type": "text", "content": "The result is safe!"}
         elif marker == "acceptable":
@@ -164,3 +166,147 @@ async def test_missing_audit_database_does_not_change_decision(caplog):
     result = await ModerationPipeline(bonds).moderate({"content": "acceptable"})
     assert result["action"] == "allow"
     assert "Could not record the moderation audit row" in caplog.text
+
+
+
+async def test_original_classifier_and_audit_contract(resource_database, monkeypatch):
+    monkeypatch.delenv("MODERATION_ON_ERROR", raising=False)
+    private = uuid4().hex
+    owner = str(uuid4())
+    cases = [
+        {
+            "options": {
+                "content": "$& " + ("x" * 496) + "😀 and the rest",
+                "ownerId": owner,
+                "resource": {"type": "entry", "id": "fixture-audit"},
+            },
+            "parts": [
+                'Response:\n```json\n{"scores":{"hate":"0.8","spam":"0x1",',
+                '"pii":null,"safe":"bad_number","sexual":["0.3"]},"reasoning":"Flag"}\n```',
+            ],
+        },
+        {
+            "options": {
+                "content": "Interrupted",
+                "policy": {"thresholds": {}, "action": "redact", "onError": "block"},
+                "audit": False,
+            },
+            "event": private,
+        },
+        {
+            "options": {
+                "content": "Failed",
+                "policy": {"thresholds": {}, "action": "redact", "onError": "allow"},
+                "audit": False,
+            },
+            "throws": private,
+        },
+        {
+            "options": {"content": "Malformed", "audit": False},
+            "parts": ['{"scores":[' + json.dumps(private) + "]}"],
+        },
+        {
+            "options": {"content": "Unknown category", "audit": False},
+            "parts": ['{"scores":{"other":1}}'],
+        },
+    ]
+    run = subprocess.run(
+        [
+            "node",
+            "--input-type=module",
+            "-e",
+            """
+            import { readFileSync } from 'node:fs';
+            import { registerHooks } from 'node:module';
+            import { pathToFileURL } from 'node:url';
+            const { cases, privateValue } = JSON.parse(readFileSync(0, 'utf8'));
+            const root = pathToFileURL(process.cwd() + '/');
+            const modules = new Map([
+              ['@molecule/api-ai', 'core/ai'],
+              ['@molecule/api-bond', 'infrastructure/bond'],
+              ['@molecule/api-i18n', 'core/i18n'],
+              ['@molecule/api-database', 'core/database'],
+              ['@molecule/api-logger', 'core/logger'],
+            ]);
+            registerHooks({
+              resolve(name, context, next) {
+                const pkg = modules.get(name);
+                if (pkg) return next(new URL('packages/api/' + pkg + '/src/index.ts', root).href, context);
+                if (name.startsWith('.') && name.endsWith('.js') &&
+                    context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
+                return next(name, context);
+              },
+            });
+            const { setProvider } = await import('@molecule/api-ai');
+            const { setStore } = await import('@molecule/api-database');
+            const { setLogger } = await import('@molecule/api-logger');
+            const { moderate } = await import('./packages/api/ai/moderation-pipeline/src/pipeline.ts');
+            const requests = [], audits = [], decisions = [], logs = [];
+            setStore({async create(table, row) { audits.push({table, row}); }});
+            setLogger({error(...event) { logs.push(event); }});
+            let current;
+            setProvider({name: 'classifier', async *chat(request) {
+              requests.push(request);
+              if (current.throws) throw new Error(current.throws);
+              if (current.event) {
+                yield {type: 'error', message: current.event};
+                return;
+              }
+              for (const content of current.parts) yield {type: 'text', content};
+            }});
+            for (current of cases) decisions.push(await moderate(current.options));
+            const result = JSON.stringify({requests, audits, decisions, failures: logs.length});
+            if (result.includes(privateValue) || JSON.stringify(logs).includes(privateValue)) {
+              throw new Error('Moderation exposed private provider output');
+            }
+            console.log(result);
+            """,
+        ],
+        cwd=Path(__file__).resolve().parents[2],
+        input=json.dumps({"cases": cases, "privateValue": private}),
+        capture_output=True,
+        text=True,
+        timeout=20,
+        check=True,
+    )
+    reference = json.loads(run.stdout)
+    requests = []
+
+    class Provider:
+        name = "classifier"
+
+        async def chat(self, request):
+            case = cases[len(requests)]
+            requests.append(request)
+            if "throws" in case:
+                raise RuntimeError(case["throws"])
+            if "event" in case:
+                yield {"type": "error", "message": case["event"]}
+                return
+            for content in case["parts"]:
+                yield {"type": "text", "content": content}
+
+    bonds = BondRegistry()
+    bonds.bond("database", resource_database)
+    AI(bonds).set_provider(Provider())
+    pipeline = ModerationPipeline(bonds)
+    bonds.bond("ai-moderation-pipeline", pipeline)
+    app = create_app(bonds)
+    async with app.router.lifespan_context(app):
+        decisions = [await pipeline.moderate(case["options"]) for case in cases]
+        audits = await DataStore(resource_database).find_many("moderation_audit_log")
+    assert requests == reference["requests"]
+    assert decisions == reference["decisions"]
+    assert reference["failures"] == 4
+    assert decisions[0]["matched_category"] == "hate"
+    assert {item["category"]: item["score"] for item in decisions[0]["scores"]}["spam"] == 1
+    assert len(audits) == len(reference["audits"]) == 1
+    reference_audit = reference["audits"][0]
+    assert reference_audit["table"] == "moderation_audit_log"
+    expected = reference_audit["row"]
+    actual = {key: audits[0][key] for key in expected}
+    actual["owner_id"] = str(actual["owner_id"])
+    if isinstance(actual["scores"], str):
+        actual["scores"] = json.loads(actual["scores"])
+    assert actual == expected
+    assert actual["content_excerpt"] == cases[0]["options"]["content"][:499]

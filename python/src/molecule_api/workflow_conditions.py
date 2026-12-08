@@ -4,7 +4,7 @@ import operator
 import re
 from math import isnan
 
-from molecule_api.js_values import UNDEFINED, js_string
+from molecule_api.js_values import UNDEFINED, js_number, js_string
 
 BLOCKED_KEYS = frozenset({"__proto__", "constructor", "prototype"})
 _SPACE = re.compile(r"[ \t\n\r]+")
@@ -44,24 +44,6 @@ def _tokens(expression: str) -> list[tuple[str, str]]:
         tokens.append((token.lastgroup, token.group()))
         position = token.end()
     return tokens
-
-
-def _number(value: object) -> float:
-    if value is UNDEFINED:
-        return float("nan")
-    if value is None:
-        return 0
-    if isinstance(value, (bool, int, float)):
-        return float(value)
-    text = js_string(value).strip()
-    if not text:
-        return 0
-    try:
-        if text.lower().startswith(("0x", "0b", "0o")):
-            return float(int(text, 0))
-        return float(text)
-    except ValueError:
-        return float("nan")
 
 
 def js_truthy(value: object) -> bool:
@@ -120,7 +102,7 @@ def _strict_equal(left: object, right: object) -> bool:
     if kind != _js_type(right):
         return False
     if kind == "number":
-        return _number(left) == _number(right)
+        return js_number(left) == js_number(right)
     if kind in ("object", "null", "undefined"):
         return left is right
     return left == right
@@ -133,14 +115,14 @@ def _loose_equal(left: object, right: object) -> bool:
     if a in ("null", "undefined") or b in ("null", "undefined"):
         return a in ("null", "undefined") and b in ("null", "undefined")
     if a == "boolean":
-        return _loose_equal(_number(left), right)
+        return _loose_equal(js_number(left), right)
     if b == "boolean":
-        return _loose_equal(left, _number(right))
+        return _loose_equal(left, js_number(right))
     if a == "object":
         return _loose_equal(js_string(left), right)
     if b == "object":
         return _loose_equal(left, js_string(right))
-    return _number(left) == _number(right)
+    return js_number(left) == js_number(right)
 
 
 def _operate(operation: str, left: object, right: object) -> object:
@@ -162,7 +144,7 @@ def _operate(operation: str, left: object, right: object) -> object:
             a.encode("utf-16-be", errors="surrogatepass"),
             b.encode("utf-16-be", errors="surrogatepass"),
         )
-    return _RELATIONAL[operation](_number(a), _number(b))
+    return _RELATIONAL[operation](js_number(a), js_number(b))
 
 
 class _Condition:
@@ -203,7 +185,7 @@ class _Condition:
         if self._take("!"):
             return not js_truthy(self._primary())
         if self._take("-"):
-            return -_number(self._primary())
+            return -js_number(self._primary())
         if self._take("("):
             result = self.expression()
             self._expect(")")
@@ -213,7 +195,7 @@ class _Condition:
         kind, value = self._peek()
         self.position += 1
         if kind == "number":
-            return _number(value)
+            return js_number(value)
         if kind == "string":
             return _ESCAPE.sub(
                 lambda match: _ESCAPES.get(match[1], match[1]), value[1:-1]

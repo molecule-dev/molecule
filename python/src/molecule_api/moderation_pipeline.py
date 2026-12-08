@@ -9,6 +9,7 @@ from uuid import uuid4
 from molecule_api.ai import AI
 from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore
+from molecule_api.js_values import js_number
 from molecule_api.logger import Logs
 from molecule_api.structured_chat import parse_chat_json
 
@@ -173,14 +174,11 @@ def _scores(raw: object) -> ClassificationResult:
         return _failed("classifier returned malformed JSON")
     scores: list[ModerationScore] = []
     for category, value in values.items():
-        if category not in _CATEGORIES or not isinstance(value, (str, int, float)):
+        if category not in _CATEGORIES:
             return _failed("classifier returned invalid category scores")
-        try:
-            score = float(value)
-        except (ValueError, OverflowError):
-            return _failed("classifier returned invalid category scores")
+        score = js_number(value)
         if isnan(score):
-            return _failed("classifier returned invalid category scores")
+            score = 0
         scores.append(
             {
                 "category": cast(ModerationCategory, category),

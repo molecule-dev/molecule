@@ -168,7 +168,7 @@ describe('classify', () => {
     const out = await classify('x')
     expect(out.scores).toEqual([])
     expect(out.error).toBeInstanceOf(Error)
-    expect(out.error?.message).toContain('rate limited')
+    expect(out.error?.message).toBe('classifier failed to return a usable signal')
   })
 
   it('surfaces a thrown/timed-out stream as result.error (no throw, no fabricated result)', async () => {
@@ -176,7 +176,7 @@ describe('classify', () => {
     const out = await classify('x')
     expect(out.scores).toEqual([])
     expect(out.error).toBeInstanceOf(Error)
-    expect(out.error?.message).toContain('connection reset')
+    expect(out.error?.message).toBe('classifier failed to return a usable signal')
   })
 
   it('sets no error on a successful classification', async () => {
@@ -341,12 +341,9 @@ describe('moderate (end-to-end pipeline)', () => {
     // Should NOT throw — decision still returned
     const decision = await moderate({ content: 'x' })
     expect(decision.action).toBe('flag') // pipeline survived
-    // The failed audit write must be LOGGED with the error, never swallowed.
+    // Audit write failures are logged without exposing the database error.
     expect(mockLogger.warn).toHaveBeenCalledTimes(1)
-    expect(mockLogger.warn).toHaveBeenCalledWith(
-      expect.stringContaining('audit-log write'),
-      expect.objectContaining({ error: auditError }),
-    )
+    expect(mockLogger.warn).toHaveBeenCalledWith(expect.stringContaining('audit-log write'))
   })
 
   it('end-to-end below-threshold path → allow + no flag', async () => {
