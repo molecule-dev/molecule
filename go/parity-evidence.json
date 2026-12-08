@@ -6226,6 +6226,12 @@
         "mode": "contract",
         "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
         "case": "TestMotherDuckArchiveRejectsUnapprovedAndIncompleteInputs"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckParquetArchiveRoundTripWithLocalDuckDB",
+        "receipt": "go/evidence/local-live-media-and-parquet-5ebfdb88d0.json"
       }
     ]
   },
@@ -11044,6 +11050,12 @@
         "mode": "contract",
         "path": "go/utilities/audiorender/render_test.go",
         "case": "TestAudioRenderArgvConfinement"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioRenderFFmpegFormatsAndTimeline",
+        "receipt": "go/evidence/local-live-media-and-parquet-5ebfdb88d0.json"
       }
     ]
   },
