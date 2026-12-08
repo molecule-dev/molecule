@@ -509,6 +509,7 @@ jobs:
           cargo +stable test -p molecule-api-meeting --locked --test meeting_contract postgres -- --ignored
           cargo +stable test -p molecule-api-notification-resource --locked --test notification_contract postgres -- --ignored
           cargo +stable test -p molecule-api-notification-preferences --locked --test preferences_contract postgres -- --ignored
+          cargo +stable test -p molecule-api-payment-method --locked --test payment_method_contract postgres -- --ignored
           cargo +stable test -p molecule-api-payment-resource --locked --test payment_contract postgres -- --ignored
           cargo +stable test -p molecule-api-payment-resource --locked --test verification_contract postgres -- --ignored
           cargo +stable test -p molecule-api-product --locked --test product_contract postgres -- --ignored

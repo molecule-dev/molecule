@@ -9375,7 +9375,25 @@
         "@molecule/api-resource",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sqlite_payment_methods_keep_account_ownership_and_default_selection_atomic",
+          "mode": "contract",
+          "path": "rust/crates/payment-method/tests/payment_method_contract.rs"
+        },
+        {
+          "case": "postgres_payment_methods_keep_account_ownership_and_default_selection_atomic",
+          "mode": "local-live",
+          "path": "rust/crates/payment-method/tests/payment_method_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/payment-method/src/lib.rs",
+        "rust/crates/payment-method/src/store.rs",
+        "rust/crates/payment-method/schema/postgresql.sql",
+        "rust/crates/payment-method/schema/sqlite.sql"
+      ]
     },
     "@molecule/api-resource-product": {
       "group": "resources",

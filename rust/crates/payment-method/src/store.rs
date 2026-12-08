@@ -1,0 +1,285 @@
+use std::sync::Arc;
+
+use chrono::{DateTime, SecondsFormat, Utc};
+use molecule_api::{
+    database::{
+        Cell, Database, DatabaseError, ErrorKind, Parameter, Row, Transaction, with_transaction,
+    },
+    payments::PaymentMethod,
+};
+use serde::Serialize;
+use uuid::Uuid;
+
+use crate::PROVIDER_NAME;
+
+type Result<T> = std::result::Result<T, DatabaseError>;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Dialect {
+    Sqlite,
+    Postgres,
+}
+
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct SavedMethod {
+    pub id: Uuid,
+    pub user_id: Uuid,
+    pub provider: String,
+    pub provider_customer_id: String,
+    pub provider_payment_method_id: String,
+    pub last4: String,
+    pub brand: String,
+    pub exp_month: u8,
+    pub exp_year: u16,
+    pub is_default: bool,
+    pub created_at: String,
+}
+
+/// Information a trusted payment confirmation has already matched to the account.
+pub struct VerifiedAttachment {
+    pub user_id: Uuid,
+    pub customer_id: String,
+    pub method: PaymentMethod,
+    pub set_default: bool,
+}
+
+#[derive(Clone)]
+pub struct PaymentMethodStore {
+    database: Arc<dyn Database>,
+    dialect: Dialect,
+}
+
+impl PaymentMethodStore {
+    pub async fn open(database: Arc<dyn Database>, dialect: Dialect) -> Result<Self> {
+        let schema = match dialect {
+            Dialect::Sqlite => include_str!("../schema/sqlite.sql"),
+            Dialect::Postgres => include_str!("../schema/postgresql.sql"),
+        };
+        with_transaction(database.as_ref(), |transaction| {
+            Box::pin(async move {
+                for statement in schema
+                    .split(';')
+                    .map(str::trim)
+                    .filter(|part| !part.is_empty())
+                {
+                    transaction.query(statement, &[]).await?;
+                }
+                Ok::<_, DatabaseError>(())
+            })
+        })
+        .await?;
+        Ok(Self { database, dialect })
+    }
+
+    pub async fn list(&self, user: Uuid) -> Result<Vec<SavedMethod>> {
+        self.database.query(
+            "SELECT * FROM payment_methods WHERE \"userId\" = $1 ORDER BY \"createdAt\" DESC, id DESC",
+            &[Parameter::Uuid(user)],
+        ).await?.rows.into_iter().map(saved).collect()
+    }
+
+    pub async fn get(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
+        self.database
+            .query(
+                "SELECT * FROM payment_methods WHERE \"userId\" = $1 AND id = $2",
+                &[Parameter::Uuid(user), Parameter::Uuid(id)],
+            )
+            .await?
+            .rows
+            .into_iter()
+            .next()
+            .map(saved)
+            .transpose()
+    }
+
+    pub(crate) async fn customer(&self, user: Uuid) -> Result<Option<String>> {
+        let result = self.database.query(
+            "SELECT \"providerCustomerId\" FROM payment_methods WHERE \"userId\" = $1 AND provider = $2 AND \"providerCustomerId\" <> '' ORDER BY \"createdAt\" ASC, id ASC LIMIT 1",
+            &[Parameter::Uuid(user), Parameter::Text(PROVIDER_NAME)],
+        ).await?;
+        result
+            .rows
+            .into_iter()
+            .next()
+            .map(|mut row| text(&mut row, "providerCustomerId"))
+            .transpose()
+    }
+
+    pub async fn attach(&self, attachment: VerifiedAttachment) -> Result<SavedMethod> {
+        if attachment.customer_id.is_empty() || attachment.method.id.is_empty() {
+            return Err(DatabaseError::new(ErrorKind::InvalidParameters, None, None));
+        }
+        let dialect = self.dialect;
+        with_transaction(self.database.as_ref(), move |transaction| Box::pin(async move {
+            let user = attachment.user_id;
+            lock_account(transaction, dialect, user).await?;
+            let existing = transaction.query(
+                "SELECT * FROM payment_methods WHERE \"providerPaymentMethodId\" = $1",
+                &[Parameter::Text(&attachment.method.id)],
+            ).await?.rows.into_iter().next().map(saved).transpose()?;
+            if let Some(existing) = existing {
+                if existing.user_id != user || existing.provider_customer_id != attachment.customer_id {
+                    return Err(DatabaseError::new(ErrorKind::UniqueViolation, None, None));
+                }
+                if attachment.set_default && !existing.is_default {
+                    return set_default(transaction, user, existing.id).await?.ok_or_else(decode_error);
+                }
+                return Ok(existing);
+            }
+            let any = transaction.query(
+                "SELECT 1 FROM payment_methods WHERE \"userId\" = $1 LIMIT 1",
+                &[Parameter::Uuid(user)],
+            ).await?;
+            let is_default = attachment.set_default || any.rows.is_empty();
+            if attachment.set_default {
+                clear_default(transaction, user).await?;
+            }
+            let method = attachment.method;
+            let params = [
+                Parameter::Uuid(Uuid::new_v4()), Parameter::Uuid(user), Parameter::Text(PROVIDER_NAME),
+                Parameter::Text(&attachment.customer_id), Parameter::Text(&method.id),
+                Parameter::Text(&method.last4), Parameter::Text(&method.brand),
+                Parameter::Integer(i64::from(method.exp_month)), Parameter::Integer(i64::from(method.exp_year)),
+                Parameter::Boolean(is_default), Parameter::Timestamp(Utc::now()),
+            ];
+            let row = transaction.query(
+                "INSERT INTO payment_methods (id, \"userId\", provider, \"providerCustomerId\", \"providerPaymentMethodId\", last4, brand, \"expMonth\", \"expYear\", \"isDefault\", \"createdAt\") VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11) RETURNING *",
+                &params,
+            ).await?.rows.into_iter().next().ok_or_else(decode_error)?;
+            saved(row)
+        })).await
+    }
+
+    pub(crate) async fn set_default(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
+        let dialect = self.dialect;
+        with_transaction(self.database.as_ref(), move |transaction| {
+            Box::pin(async move {
+                lock_account(transaction, dialect, user).await?;
+                let target = transaction
+                    .query(
+                        "SELECT 1 FROM payment_methods WHERE \"userId\" = $1 AND id = $2",
+                        &[Parameter::Uuid(user), Parameter::Uuid(id)],
+                    )
+                    .await?;
+                if target.rows.is_empty() {
+                    return Ok(None);
+                }
+                set_default(transaction, user, id).await
+            })
+        })
+        .await
+    }
+
+    pub(crate) async fn remove(&self, user: Uuid, id: Uuid) -> Result<Option<SavedMethod>> {
+        let dialect = self.dialect;
+        with_transaction(self.database.as_ref(), move |transaction| {
+            Box::pin(async move {
+                lock_account(transaction, dialect, user).await?;
+                transaction
+                    .query(
+                        "DELETE FROM payment_methods WHERE \"userId\" = $1 AND id = $2 RETURNING *",
+                        &[Parameter::Uuid(user), Parameter::Uuid(id)],
+                    )
+                    .await?
+                    .rows
+                    .into_iter()
+                    .next()
+                    .map(saved)
+                    .transpose()
+            })
+        })
+        .await
+    }
+}
+
+async fn lock_account(
+    transaction: &mut dyn Transaction,
+    dialect: Dialect,
+    user: Uuid,
+) -> Result<()> {
+    match dialect {
+        Dialect::Postgres => {
+            let scope = format!("payment-method:{user}");
+            transaction
+                .query(
+                    "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended($1, 0))",
+                    &[Parameter::Text(&scope)],
+                )
+                .await?;
+        }
+        Dialect::Sqlite => {
+            transaction
+                .query(
+                    "UPDATE payment_methods SET \"isDefault\" = \"isDefault\" WHERE 0",
+                    &[],
+                )
+                .await?;
+        }
+    }
+    Ok(())
+}
+
+async fn clear_default(transaction: &mut dyn Transaction, user: Uuid) -> Result<()> {
+    transaction.query(
+        "UPDATE payment_methods SET \"isDefault\" = false WHERE \"userId\" = $1 AND \"isDefault\" = true",
+        &[Parameter::Uuid(user)],
+    ).await?;
+    Ok(())
+}
+
+async fn set_default(
+    transaction: &mut dyn Transaction,
+    user: Uuid,
+    id: Uuid,
+) -> Result<Option<SavedMethod>> {
+    clear_default(transaction, user).await?;
+    transaction.query(
+        "UPDATE payment_methods SET \"isDefault\" = true WHERE \"userId\" = $1 AND id = $2 RETURNING *",
+        &[Parameter::Uuid(user), Parameter::Uuid(id)],
+    ).await?.rows.into_iter().next().map(saved).transpose()
+}
+
+fn saved(mut row: Row) -> Result<SavedMethod> {
+    let created = text(&mut row, "createdAt")?;
+    let is_default = match row.remove("isDefault") {
+        Some(Cell::Boolean(value)) => value,
+        Some(Cell::Integer(value @ (0 | 1))) => value == 1,
+        _ => return Err(decode_error()),
+    };
+    Ok(SavedMethod {
+        id: text(&mut row, "id")?.parse().map_err(|_| decode_error())?,
+        user_id: text(&mut row, "userId")?
+            .parse()
+            .map_err(|_| decode_error())?,
+        provider: text(&mut row, "provider")?,
+        provider_customer_id: text(&mut row, "providerCustomerId")?,
+        provider_payment_method_id: text(&mut row, "providerPaymentMethodId")?,
+        last4: text(&mut row, "last4")?,
+        brand: text(&mut row, "brand")?,
+        exp_month: integer(&mut row, "expMonth")?,
+        exp_year: integer(&mut row, "expYear")?,
+        is_default,
+        created_at: DateTime::parse_from_rfc3339(&created).map_or(created, |value| {
+            value.to_rfc3339_opts(SecondsFormat::Millis, true)
+        }),
+    })
+}
+
+fn text(row: &mut Row, name: &str) -> Result<String> {
+    match row.remove(name) {
+        Some(Cell::Text(value)) => Ok(value),
+        _ => Err(decode_error()),
+    }
+}
+
+fn integer<T: TryFrom<i64>>(row: &mut Row, name: &str) -> Result<T> {
+    match row.remove(name) {
+        Some(Cell::Integer(value)) => T::try_from(value).map_err(|_| decode_error()),
+        _ => Err(decode_error()),
+    }
+}
+
+fn decode_error() -> DatabaseError {
+    DatabaseError::new(ErrorKind::Decode, None, None)
+}
