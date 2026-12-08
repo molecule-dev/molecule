@@ -9053,9 +9053,20 @@
         "@molecule/api-pdf",
         "@molecule/api-uptime"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+          "case": "TestChromiumPopplerPDFLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/pdf/puppeteer/pdf.go",
+        "go/bonds/pdf/puppeteer/raster.go",
+        "go/internal/browsercapture/browser.go",
+        "go/internal/pdftemplate/template.go"
+      ]
     },
     "@molecule/api-permissions": {
       "group": "core",

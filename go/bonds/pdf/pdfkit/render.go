@@ -5,8 +5,6 @@ import (
 	"bytes"
 	"context"
 	"errors"
-	"fmt"
-	stdhtml "html"
 	"math"
 	"regexp"
 	"strconv"
@@ -16,10 +14,11 @@ import (
 
 	"github.com/go-pdf/fpdf"
 	"github.com/molecule-dev/molecule/go/core/pdf"
+	"github.com/molecule-dev/molecule/go/internal/pdftemplate"
 	"golang.org/x/net/html"
 )
 
-const maxHTMLBytes = 2 << 20
+const maxHTMLBytes = pdftemplate.MaxHTMLBytes
 
 var errPageLimit = errors.New("pdfkit: document exceeds the page limit")
 
@@ -66,8 +65,11 @@ func New(config Config) (*Provider, error) {
 		len(config.TemplateOpenDelimiter) > 32 || len(config.TemplateCloseDelimiter) > 32 {
 		return nil, errors.New("pdfkit: invalid font, line height, or template delimiters")
 	}
-	pattern := regexp.QuoteMeta(config.TemplateOpenDelimiter) + `\s*(\w+(?:\.\w+)*)\s*` + regexp.QuoteMeta(config.TemplateCloseDelimiter)
-	return &Provider{config, regexp.MustCompile(pattern)}, nil
+	pattern, err := pdftemplate.Pattern(config.TemplateOpenDelimiter, config.TemplateCloseDelimiter)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{config, pattern}, nil
 }
 
 func (*Provider) Name() string { return "pdfkit" }
@@ -76,31 +78,14 @@ func (p *Provider) FromTemplate(ctx context.Context, template string, values map
 	if len(template) > maxHTMLBytes {
 		return nil, errors.New("pdfkit: template exceeds the size limit")
 	}
-	if err := ctx.Err(); err != nil {
+	content, err := pdftemplate.Fill(ctx, p.placeholders, template, values)
+	if errors.Is(err, pdftemplate.ErrLimit) {
+		return nil, errors.New("pdfkit: populated template exceeds the size limit")
+	}
+	if err != nil {
 		return nil, err
 	}
-	var content strings.Builder
-	end := 0
-	for _, match := range p.placeholders.FindAllStringSubmatchIndex(template, -1) {
-		key := template[match[2]:match[3]]
-		var value any = values
-		for part := range strings.SplitSeq(key, ".") {
-			fields, _ := value.(map[string]any)
-			value = fields[part]
-		}
-		var replacement string
-		if value != nil {
-			replacement = stdhtml.EscapeString(fmt.Sprint(value))
-		}
-		if content.Len()+match[0]-end+len(replacement) > maxHTMLBytes {
-			return nil, errors.New("pdfkit: populated template exceeds the size limit")
-		}
-		content.WriteString(template[end:match[0]])
-		content.WriteString(replacement)
-		end = match[1]
-	}
-	content.WriteString(template[end:])
-	return p.FromHTML(ctx, content.String(), options)
+	return p.FromHTML(ctx, content, options)
 }
 
 func (p *Provider) FromHTML(ctx context.Context, content string, options *pdf.Options) ([]byte, error) {
