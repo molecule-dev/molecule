@@ -5,7 +5,6 @@ import secrets
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.forum_threads import ForumThreads, ReplyCreate, ThreadCreate
@@ -167,3 +166,60 @@ async def test_concurrent_forum_votes_views_and_replies_do_not_lose_updates(
         assert current["vote_score"] == 10
         assert current["reply_count"] == current["view_count"] == 12
         assert len(await forum.replies(identifier)) == 12
+
+
+async def test_forum_threads_match_original_express_routes(compare_mounted_resource):
+    thread = {"title": "Québec reads", "body": "First message"}
+    cases = [
+        ["GET", "", "none", None],
+        ["GET", "?limit=101", "none", None],
+        ["GET", "?page=1e0&limit=0x19", "none", None],
+        ["GET", "?category_id=invalid-uuid", "none", None],
+        ["POST", "", "none", thread],
+        ["POST", "", "owner", {**thread, "title": "🙂" * 256}],
+        ["POST", "", "owner", thread, "id"],
+        ["POST", "", "owner", {"title": "Other", "body": "Second thread"}, "second"],
+        ["GET", "/:id", "none", None],
+        ["GET", "/:id", "none", None],
+        ["PUT", "/:id", "observer", {"title": "Denied"}],
+        ["PUT", "/:id", "owner", {"is_pinned": True}],
+        ["PUT", "/:id", "owner", {"title": "Updated"}],
+        ["PUT", "/:id", "moderator", {"is_pinned": True, "status": "closed"}],
+        ["GET", "?sort=pinned&limit=1", "none", None],
+        ["GET", "?status=closed", "none", None],
+        ["POST", "/:id/replies", "observer", {"body": "Parent"}, "reply"],
+        [
+            "POST",
+            "/:second/replies",
+            "observer",
+            {"body": "Wrong topic", "parent_reply_id": ":reply"},
+        ],
+        [
+            "POST",
+            "/:id/replies",
+            "observer",
+            {"body": "Child", "parent_reply_id": ":reply"},
+            "child",
+        ],
+        ["POST", "/:id/vote", "observer", {"value": 1}],
+        ["POST", "/:id/vote", "observer", {"value": 0}],
+        ["POST", "/:id/vote", "observer", {"value": 1}],
+        ["POST", "/:id/vote", "observer", {"value": -1}],
+        ["POST", "/replies/:reply/vote", "owner", {"value": 1}],
+        ["DELETE", "/replies/:reply", "owner", None],
+        ["DELETE", "/replies/:reply", "moderator", None],
+        ["GET", "/:id/replies", "none", None],
+        ["PUT", "/:id", "moderator", {"status": "locked"}],
+        ["POST", "/:id/replies", "observer", {"body": "Too late"}],
+        ["DELETE", "/:id", "observer", None],
+        ["DELETE", "/:id", "moderator", None],
+        ["GET", "/:id", "none", None],
+    ]
+    await compare_mounted_resource(
+        "forum-thread",
+        "createForumThreadRouter",
+        "forum_threads.sql",
+        FORUM_THREAD,
+        cases,
+        moderation_bond="forum-moderation",
+    )

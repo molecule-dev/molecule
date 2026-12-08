@@ -2822,7 +2822,7 @@
     ]
   },
   "@molecule/api-resource-forum-thread": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/forum_threads.py",
       "python/src/molecule_api/schemas/forum_threads.sql",
@@ -2833,6 +2833,16 @@
         "path": "python/tests/test_forum_threads.py",
         "case": "all ten forum routes, author and opt-in moderator permissions, public filters and ordering, nested replies, state checks, and atomic view, reply, and vote totals on SQLite and PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_forum_threads.py",
+        "case": "32 original Express requests match the FastAPI contract on SQLite and live PostgreSQL, including structured validation, owner and moderator boundaries, nested reply identities, cross-thread parent rejection, and idempotent votes",
+        "mode": "local-live"
+      },
+      {
+        "path": "packages/api/resources/forum-thread/src/__tests__/service.test.ts",
+        "case": "A parent reply from another thread cannot be attached to a reply in the current thread",
+        "mode": "contract"
       }
     ]
   },

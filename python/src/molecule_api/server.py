@@ -829,7 +829,7 @@ def create_app(
                 raise TypeError("The forum-moderation bond must be callable")
             bonds.bond("forum-thread", forum)
             app.include_router(
-                ForumRoutes(forum, sessions, moderator).router(), prefix="/api"
+                ForumRoutes(forum, sessions, I18n(bonds), moderator).router(), prefix="/api"
             )
         if WIKI_PAGE in selected:
             wiki_pages = WikiPages(store, Search(bonds))

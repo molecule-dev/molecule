@@ -3,90 +3,83 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from inspect import isawaitable
-from typing import Annotated, Literal
+from typing import Annotated, Literal, cast
 from uuid import uuid4
 
 from fastapi import APIRouter, Request, Response
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     ConfigDict,
     Field,
     StringConstraints,
-    ValidationError,
-    field_validator,
 )
+from pydantic_core import PydanticCustomError
 
 from molecule_api.database import DataStore, Row
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import json_response
+from molecule_api.i18n import I18n
+from molecule_api.request_validation import (
+    UuidString,
+    coerce_numeric_query,
+    validate_body,
+    validate_query,
+)
 from molecule_api.session import Sessions, resource_id
 from molecule_api.slug import slugify
 
 _THREADS = "forum_threads"
 _REPLIES = "forum_replies"
 _VOTES = "forum_votes"
-_VALIDATION_KEY = "resource.error.validationFailed"
 type ThreadStatus = Literal["open", "closed", "locked", "archived"]
 type ModeratorCheck = Callable[[str], bool | Awaitable[bool]]
 type VoteTarget = Literal["thread", "reply"]
+
+
 Title = Annotated[str, StringConstraints(min_length=1, max_length=255)]
 ThreadText = Annotated[str, StringConstraints(min_length=1, max_length=50_000)]
 ReplyText = Annotated[str, StringConstraints(min_length=1, max_length=20_000)]
+QueryInt = Annotated[int, BeforeValidator(coerce_numeric_query)]
 
 
-def _id(value: str | None) -> str | None:
-    normalized = resource_id(value)
-    if value is not None and normalized is None:
-        raise ValueError("Expected a resource UUID")
-    return normalized
+def _vote_value(value: object) -> int:
+    if type(value) not in (int, float) or value not in (-1, 1):
+        raise PydanticCustomError("invalid_union", "Invalid input")
+    return 1 if value == 1 else -1
 
 
 class ThreadCreate(BaseModel):
     model_config = ConfigDict(strict=True)
     title: Title
     body: ThreadText
-    category_id: str | None = None
-
-    _category_id = field_validator("category_id")(_id)
+    category_id: UuidString | None = None
 
 
 class ThreadUpdate(BaseModel):
     model_config = ConfigDict(strict=True)
     title: Title = Field(default="")
     body: ThreadText = Field(default="")
-    category_id: str | None = None
+    category_id: UuidString | None = None
     status: ThreadStatus = "open"
     is_pinned: bool = False
-
-    _category_id = field_validator("category_id")(_id)
 
 
 class ReplyCreate(BaseModel):
     model_config = ConfigDict(strict=True)
     body: ReplyText
-    parent_reply_id: str | None = None
-
-    _parent_id = field_validator("parent_reply_id")(_id)
+    parent_reply_id: UuidString | None = None
 
 
 class VoteInput(BaseModel):
-    value: Annotated[int, Field(strict=True)]
-
-    @field_validator("value")
-    @classmethod
-    def direction(cls, value: int) -> int:
-        if value not in (-1, 1):
-            raise ValueError("Vote must be +1 or -1")
-        return value
+    value: Annotated[int, BeforeValidator(_vote_value)]
 
 
 class ThreadQuery(BaseModel):
-    category_id: str | None = None
+    category_id: UuidString | None = None
     status: ThreadStatus | None = None
     sort: Literal["recent", "top", "pinned"] = "recent"
-    page: int = Field(default=1, ge=1, le=2**31 - 1)
-    limit: int = Field(default=25, ge=1, le=100)
-
-    _category_id = field_validator("category_id")(_id)
+    page: QueryInt = Field(default=1, ge=1)
+    limit: QueryInt = Field(default=25, ge=1, le=100)
 
 
 def _thread(row: Row) -> Row:
@@ -97,8 +90,11 @@ def _reply(row: Row) -> Row:
     return {**row, "is_deleted": bool(row["is_deleted"])}
 
 
-def _not_found(kind: VoteTarget = "thread") -> ApiError:
-    return ApiError(404, f"{kind}.notFound", f"{kind.capitalize()} not found")
+_validate_list = validate_query(ThreadQuery)
+_validate_create = validate_body(ThreadCreate)
+_validate_update = validate_body(ThreadUpdate)
+_validate_reply = validate_body(ReplyCreate)
+_validate_vote = validate_body(VoteInput)
 
 
 class ForumThreads:
@@ -203,9 +199,7 @@ class ForumThreads:
                 id=data.parent_reply_id,
                 thread_id=identifier,
             ):
-                raise ApiError(
-                    400, _VALIDATION_KEY, "Parent reply does not belong to this thread"
-                )
+                return None
             row = await self.store.create(
                 _REPLIES,
                 {
@@ -279,9 +273,11 @@ class ForumRoutes:
         self,
         service: ForumThreads,
         sessions: Sessions,
+        locale: I18n,
         is_moderator: ModeratorCheck | None = None,
     ) -> None:
         self.service, self.sessions, self.is_moderator = service, sessions, is_moderator
+        self.locale = locale
 
     def router(self, *, prefix: str = "/forum-threads") -> APIRouter:
         router = APIRouter(prefix=prefix)
@@ -308,49 +304,40 @@ class ForumRoutes:
         return await outcome if isawaitable(outcome) else outcome
 
     async def list(self, request: Request) -> Response:
-        try:
-            query = ThreadQuery.model_validate(dict(request.query_params))
-        except ValidationError as error:
-            raise ApiError(
-                400, _VALIDATION_KEY, "Invalid forum thread filters"
-            ) from error
+        query = cast(ThreadQuery, (await _validate_list(request)).query)
         return json_response(await self.service.page(query))
+
+    def _not_found(self, kind: VoteTarget = "thread") -> Response:
+        error = self.locale.translate(
+            f"{kind}.notFound", default=f"{kind.capitalize()} not found"
+        )
+        return json_response({"error": error}, 404)
 
     async def read(self, thread_id: str) -> Response:
         row = await self.service.view(thread_id)
         if row is None:
-            raise _not_found()
+            return self._not_found()
         return json_response(row)
 
     async def replies(self, thread_id: str) -> Response:
         parent = await self.service.get(thread_id)
         if parent is None:
-            raise _not_found()
+            return self._not_found()
         return json_response(await self.service.replies(parent["id"]))
 
     async def create(self, request: Request) -> Response:
+        data = cast(ThreadCreate, (await _validate_create(request)).body)
         user = await self.sessions.authenticate(request)
-        data = await parse_resource_input(
-            request,
-            ThreadCreate,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid forum thread",
-        )
         return json_response(await self.service.create(user.user_id, data), 201)
 
     async def update(self, request: Request, thread_id: str) -> Response:
+        data = cast(ThreadUpdate, (await _validate_update(request)).body)
         user = await self.sessions.authenticate(request)
-        data = await parse_resource_input(
-            request,
-            ThreadUpdate,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid forum thread",
-        )
         row = await self.service.update(
             thread_id, user.user_id, await self._moderator(user.user_id), data
         )
         if row is None:
-            raise _not_found()
+            return self._not_found()
         return json_response(row)
 
     async def delete(self, request: Request, thread_id: str) -> Response:
@@ -358,20 +345,18 @@ class ForumRoutes:
         if not await self.service.delete(
             thread_id, user.user_id, await self._moderator(user.user_id)
         ):
-            raise _not_found()
+            return self._not_found()
         return Response(status_code=204)
 
     async def reply(self, request: Request, thread_id: str) -> Response:
+        data = cast(ReplyCreate, (await _validate_reply(request)).body)
         user = await self.sessions.authenticate(request)
-        data = await parse_resource_input(
-            request,
-            ReplyCreate,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid forum reply",
-        )
         row = await self.service.reply(thread_id, user.user_id, data)
         if row is None:
-            raise ApiError(400, "thread.locked", "Thread is closed for replies")
+            error = self.locale.translate(
+                "thread.locked", default="Thread is closed for replies"
+            )
+            return json_response({"error": error}, 400)
         return json_response(row, 201)
 
     async def delete_reply(self, request: Request, reply_id: str) -> Response:
@@ -381,22 +366,17 @@ class ForumRoutes:
             user.user_id,
             await self._moderator(user.user_id),
         ):
-            raise _not_found("reply")
+            return self._not_found("reply")
         return Response(status_code=204)
 
     async def _vote(
         self, request: Request, kind: VoteTarget, identifier: str
     ) -> Response:
+        data = cast(VoteInput, (await _validate_vote(request)).body)
         user = await self.sessions.authenticate(request)
-        data = await parse_resource_input(
-            request,
-            VoteInput,
-            validation_key=_VALIDATION_KEY,
-            message="Invalid forum vote",
-        )
         score = await self.service.vote(user.user_id, kind, identifier, data.value)
         if score is None:
-            raise _not_found(kind)
+            return self._not_found(kind)
         return json_response({"score": score})
 
     async def vote_thread(self, request: Request, thread_id: str) -> Response:
