@@ -596,7 +596,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "intern_decision_codec_omits_the_model_and_uses_its_image_object_protocol",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/systemone_profiles_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-decisions/src/profiles.rs",
+        "rust/crates/ai-decisions/src/wire.rs",
+        "rust/crates/ai-decisions/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-decisions-jeff": {
       "group": "bonds",
@@ -606,7 +618,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "jeff_codec_sends_data_urls_and_enforces_text_and_image_checkpoint_limits",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/systemone_profiles_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-decisions/src/profiles.rs",
+        "rust/crates/ai-decisions/src/wire.rs",
+        "rust/crates/ai-decisions/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-decisions-jev": {
       "group": "bonds",
@@ -648,7 +672,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "kev_codec_supports_large_text_choices_but_refuses_images_and_cancels",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/systemone_profiles_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-decisions/src/profiles.rs",
+        "rust/crates/ai-decisions/src/wire.rs",
+        "rust/crates/ai-decisions/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-decisions-laya": {
       "group": "bonds",
@@ -684,7 +720,19 @@
         "@molecule/api-ai-decisions",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "liquid_d1_codec_distinguishes_hosted_and_local_routing_and_free_model_limits",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-decisions/tests/systemone_profiles_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/ai-decisions/src/profiles.rs",
+        "rust/crates/ai-decisions/src/wire.rs",
+        "rust/crates/ai-decisions/src/lib.rs"
+      ]
     },
     "@molecule/api-ai-decisions-llm": {
       "group": "bonds",

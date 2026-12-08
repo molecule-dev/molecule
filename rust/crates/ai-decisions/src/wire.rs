@@ -6,8 +6,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use serde_json::json;
 
-const MAX_QUESTIONS: usize = 64;
-const MAX_CRITERIA: usize = 64;
+use super::profiles::{Limits, Profile, WireImage};
 
 #[derive(Serialize)]
 pub(super) struct Request<'a> {
@@ -15,6 +14,8 @@ pub(super) struct Request<'a> {
     model: Option<&'a str>,
     state: &'a State,
     questions: IndexMap<&'a str, WireQuestion<'a>>,
+    #[serde(skip_serializing_if = "Vec::is_empty")]
+    images: Vec<WireImage<'a>>,
 }
 
 #[derive(Serialize)]
@@ -39,17 +40,17 @@ impl<'a> Request<'a> {
     pub(super) fn from_input(
         input: &'a Input,
         default_model: Option<&'a str>,
+        profile: &Profile,
     ) -> Result<Self, DecisionError> {
-        if !input.images.is_empty() {
-            return Err(DecisionError::ImagesUnsupported);
-        }
-        let model = input.model.as_deref().or(default_model);
+        let model = profile.model(input.model.as_deref(), default_model);
         validate_options(input.min_confidence, model)?;
-        let questions = wire_questions(&input.questions)?;
+        let questions = wire_questions(&input.questions, profile.limits)?;
+        let images = profile.images(&input.images, model)?;
         Ok(Self {
             model,
             state: &input.state,
             questions,
+            images,
         })
     }
 }
@@ -69,8 +70,9 @@ pub(super) fn validate_options(
 
 fn wire_questions(
     questions: &IndexMap<String, Question>,
+    limits: Limits,
 ) -> Result<IndexMap<&str, WireQuestion<'_>>, DecisionError> {
-    if questions.is_empty() || questions.len() > MAX_QUESTIONS {
+    if questions.is_empty() || questions.len() > limits.max_questions {
         return Err(DecisionError::InvalidQuestions);
     }
     questions
@@ -79,7 +81,7 @@ fn wire_questions(
             if id.trim().is_empty() || id.len() > 128 {
                 return Err(DecisionError::InvalidQuestions);
             }
-            Ok((id.as_str(), convert_question(question)?))
+            Ok((id.as_str(), convert_question(question, limits)?))
         })
         .collect()
 }
@@ -87,17 +89,20 @@ fn wire_questions(
 pub(super) fn validate_questions(
     questions: &IndexMap<String, Question>,
 ) -> Result<(), DecisionError> {
-    wire_questions(questions).map(|_| ())
+    wire_questions(questions, Limits::STANDARD).map(|_| ())
 }
 
-fn convert_question(question: &Question) -> Result<WireQuestion<'_>, DecisionError> {
+fn convert_question(
+    question: &Question,
+    limits: Limits,
+) -> Result<WireQuestion<'_>, DecisionError> {
     match question {
         Question::Choice {
             instructions,
             criteria,
         } => {
             if instructions.trim().is_empty()
-                || !(2..=MAX_CRITERIA).contains(&criteria.len())
+                || !(limits.min_choices..=limits.max_choices).contains(&criteria.len())
                 || criteria.keys().any(|key| key.trim().is_empty())
             {
                 return Err(DecisionError::InvalidQuestions);
@@ -111,7 +116,9 @@ fn convert_question(question: &Question) -> Result<WireQuestion<'_>, DecisionErr
             instructions,
             criteria,
         } => {
-            if instructions.trim().is_empty() || !(2..=MAX_CRITERIA).contains(&criteria.len()) {
+            if instructions.trim().is_empty()
+                || !(limits.min_scores..=limits.max_scores).contains(&criteria.len())
+            {
                 return Err(DecisionError::InvalidQuestions);
             }
             Ok(WireQuestion::Score {

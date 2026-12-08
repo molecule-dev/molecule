@@ -1,11 +1,13 @@
-//! TypeSafe Jev and self-hosted Laya providers for the SystemOne protocol.
+//! Providers that share the SystemOne decision protocol and typed answers.
 
 mod hosted;
 mod llm;
+mod profiles;
 mod wire;
 
 pub use hosted::{Hosted, HostedOptions};
 pub use llm::{ChatSource, Llm, LlmOptions, extract_json_object};
+pub use profiles::LiquidTarget;
 
 use std::{future::pending, time::Duration};
 
@@ -19,9 +21,8 @@ use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, 
 use tokio::time::{sleep, timeout};
 use url::Url;
 
+use profiles::Profile;
 use wire::{Request, Response, decode};
-
-const MAX_REQUEST_BYTES: usize = 512 * 1024;
 
 pub struct Config {
     pub endpoint: String,
@@ -57,7 +58,7 @@ impl Config {
 }
 
 pub struct SystemOne {
-    name: &'static str,
+    profile: Profile,
     client: ServiceClient,
     model: Option<String>,
     headers: HeaderMap,
@@ -74,14 +75,14 @@ impl SystemOne {
         {
             return Err(DecisionError::MissingApiKey);
         }
-        Self::new("jev", config)
+        Self::new(Profile::standard("jev"), config)
     }
 
     pub fn laya(config: Config) -> Result<Self, DecisionError> {
-        Self::new("laya", config)
+        Self::new(Profile::standard("laya"), config)
     }
 
-    fn new(name: &'static str, mut config: Config) -> Result<Self, DecisionError> {
+    fn new(profile: Profile, mut config: Config) -> Result<Self, DecisionError> {
         let url = Url::parse(&config.endpoint).map_err(|_| DecisionError::Configuration)?;
         if !secure_endpoint(&url)
             || config.retries > 6
@@ -98,7 +99,7 @@ impl SystemOne {
             .map(|key| (header::AUTHORIZATION, format!("Bearer {key}")));
         let client = ServiceClient::new(url.as_str(), credential, config.timeout)?;
         Ok(Self {
-            name,
+            profile,
             client,
             model: config.model,
             headers: config.headers,
@@ -111,7 +112,7 @@ impl SystemOne {
         for attempt in 0..=self.retries {
             let request = self
                 .client
-                .request(Method::POST, &["v1", "systemone"])?
+                .request(Method::POST, self.profile.path)?
                 .headers(self.headers.clone())
                 .header(header::CONTENT_TYPE, "application/json")
                 .body(body.clone());
@@ -141,13 +142,13 @@ impl SystemOne {
 #[async_trait]
 impl DecisionsProvider for SystemOne {
     fn name(&self) -> &str {
-        self.name
+        self.profile.name
     }
 
     async fn decide(&self, input: Input) -> Result<Outcome, DecisionError> {
-        let request = Request::from_input(&input, self.model.as_deref())?;
+        let request = Request::from_input(&input, self.model.as_deref(), &self.profile)?;
         let body = serde_json::to_vec(&request).map_err(|_| DecisionError::RequestTooLarge)?;
-        if body.len() > MAX_REQUEST_BYTES {
+        if body.len() > self.profile.max_request_bytes {
             return Err(DecisionError::RequestTooLarge);
         }
         let cancelled = async {
