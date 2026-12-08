@@ -77,8 +77,8 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	const preferences = "/api/me/notification-preferences"
 	owner, ownerID := signup("go-notices-owner")
 	outsider, outsiderID := signup("go-notices-outsider")
-	provider, err := bond.Require[center.Provider](runtime.Registry(), center.Category)
-	if err != nil {
+	registry := runtime.Registry()
+	if !center.HasProvider(registry) || center.HasProvider(new(bond.Registry)) {
 		t.Fatal("application notifications provider was not bonded")
 	}
 	if response := call(401, "GET", notices, "", ""); response.Body.String() != `{"error":"Unauthorized"}` {
@@ -105,13 +105,13 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 		Data:     map[string]any{"visible": true, "nested": map[string]any{"value": "go-fixture"}},
 		Channels: []center.Channel{center.InApp},
 	}
-	sent, err := provider.SendBulk(ctx, []center.Bulk{{UserID: ownerID, Notification: notice}, {UserID: outsiderID, Notification: notice}})
+	sent, err := center.SendBulk(ctx, registry, []center.Bulk{{UserID: ownerID, Notification: notice}, {UserID: outsiderID, Notification: notice}})
 	if err != nil || len(sent) != 2 || !isID(sent[0].ID) || sent[0].UserID != ownerID {
 		t.Fatalf("database did not create its notification fixture: %v", err)
 	}
 	invalid := notice
 	invalid.Channels = []center.Channel{"unknown"}
-	if _, err := provider.SendBulk(ctx, []center.Bulk{{UserID: ownerID, Notification: notice}, {UserID: ownerID, Notification: invalid}}); err == nil {
+	if _, err := center.SendBulk(ctx, registry, []center.Bulk{{UserID: ownerID, Notification: notice}, {UserID: ownerID, Notification: invalid}}); err == nil {
 		t.Fatal("invalid notification batch did not roll back")
 	}
 	path := notices + "/" + sent[0].ID
@@ -140,6 +140,31 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 	if page := inbox(owner, "?offset=0&limit=garbage"); page.Total != 0 || page.Limit != 50 {
 		t.Fatal("deleted notification was still visible or fallback page size changed")
 	}
+	item, err := center.Send(ctx, registry, ownerID, notice)
+	if err != nil || item.UserID != ownerID || !isID(item.ID) {
+		t.Fatalf("notification center did not create a user-owned record: %v", err)
+	}
+	if page, err := center.GetAll(ctx, registry, ownerID, center.Query{Type: notice.Type}); err != nil || page.Total != 1 || len(page.Items) != 1 || page.Items[0].ID != item.ID {
+		t.Fatalf("notification center lookup did not apply the owner or filter: %v", err)
+	}
+	if changed, err := center.MarkRead(ctx, registry, outsiderID, item.ID); err != nil || changed {
+		t.Fatalf("notification center permitted a foreign owner to mark a record read: %v", err)
+	}
+	if removed, err := center.DeleteNotification(ctx, registry, outsiderID, item.ID); err != nil || removed {
+		t.Fatalf("notification center permitted a foreign owner to delete a record: %v", err)
+	}
+	if changed, err := center.MarkRead(ctx, registry, ownerID, item.ID); err != nil || !changed {
+		t.Fatalf("notification center did not mark the owner's record read: %v", err)
+	}
+	if err := center.MarkAllRead(ctx, registry, ownerID); err != nil {
+		t.Fatal(err)
+	}
+	if count, err := center.GetUnreadCount(ctx, registry, ownerID); err != nil || count != 0 {
+		t.Fatalf("notification center unread count diverged from the stored state: %v", err)
+	}
+	if removed, err := center.DeleteNotification(ctx, registry, ownerID, item.ID); err != nil || !removed {
+		t.Fatalf("notification center did not delete the owner's record: %v", err)
+	}
 
 	var conversationPrefs center.Preferences
 	if err := json.Unmarshal(call(200, "GET", notices+"/preferences", owner, "").Body.Bytes(), &conversationPrefs); err != nil ||
@@ -147,9 +172,12 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("notification center did not return fresh default preferences")
 	}
 	call(204, "PUT", notices+"/preferences", owner, `{"push":false,"channels":{"go-alert":false}}`)
-	call(204, "PUT", notices+"/preferences", owner, `{"sms":true}`)
+	enabled := true
+	if err := center.SetPreferences(ctx, registry, ownerID, center.PreferencesPatch{SMS: &enabled}); err != nil {
+		t.Fatal(err)
+	}
 	call(400, "PUT", notices+"/preferences", owner, `{"push":null}`)
-	got, err := provider.GetPreferences(ctx, ownerID)
+	got, err := center.GetPreferences(ctx, registry, ownerID)
 	if err != nil || got.Push || !got.Email || !got.SMS || len(got.Channels) != 1 || got.Channels["go-alert"] {
 		t.Fatal("partial notification center patches erased existing settings")
 	}
@@ -158,7 +186,7 @@ func notificationsHTTP(t *testing.T, pool database.Pool) {
 		writers.Go(func() { call(204, "PUT", notices+"/preferences", outsider, patch) })
 	}
 	writers.Wait()
-	got, err = provider.GetPreferences(ctx, outsiderID)
+	got, err = center.GetPreferences(ctx, registry, outsiderID)
 	if err != nil || got.Push || !got.SMS || !got.Email {
 		t.Fatal("concurrent first preferences writes lost a channel setting")
 	}

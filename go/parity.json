@@ -9182,7 +9182,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -9194,6 +9194,11 @@
           "path": "go/app/notifications_test.go",
           "case": "TestPostgreSQLNotificationsHTTP",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/app/notifications_test.go",
+          "case": "TestPostgreSQLNotificationsHTTP"
         }
       ],
       "implementation": [
@@ -11219,7 +11224,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -11241,6 +11246,11 @@
           "mode": "contract",
           "path": "go/app/ratelimit_test.go",
           "case": "TestSharedAccountRateLimiter"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/ratelimit/provider_test.go",
+          "case": "TestRateLimitProviderAndMiddlewareContract"
         }
       ],
       "implementation": [

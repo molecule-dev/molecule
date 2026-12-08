@@ -5504,7 +5504,7 @@
     ]
   },
   "@molecule/api-notification-center": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/notificationcenter/notificationcenter.go"
     ],
@@ -5519,6 +5519,11 @@
         "path": "go/app/notifications_test.go",
         "case": "TestPostgreSQLNotificationsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/app/notifications_test.go",
+        "case": "TestPostgreSQLNotificationsHTTP"
       }
     ]
   },
@@ -6732,7 +6737,7 @@
     ]
   },
   "@molecule/api-rate-limit": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/ratelimit/ratelimit.go",
       "go/core/ratelimit/http.go",
@@ -6759,6 +6764,11 @@
         "mode": "contract",
         "path": "go/app/ratelimit_test.go",
         "case": "TestSharedAccountRateLimiter"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/ratelimit/provider_test.go",
+        "case": "TestRateLimitProviderAndMiddlewareContract"
       }
     ]
   },

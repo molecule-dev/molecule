@@ -11,15 +11,26 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 
 	"github.com/molecule-dev/molecule/go/core/logger"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
 type MiddlewareOptions struct {
 	Override
+	KeyPrefix              string
 	Key                    func(*http.Request) string
 	SkipFailedRequests     bool
 	SkipSuccessfulRequests bool
 	Logger                 logger.Logger
+}
+
+// CreateMiddleware resolves the application's provider during route setup.
+func CreateMiddleware(registry *bond.Registry, options MiddlewareOptions) (func(http.Handler) http.Handler, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return Middleware(provider, options)
 }
 
 // Middleware consumes before calling the handler and refunds the specific
@@ -41,7 +52,7 @@ func Middleware(provider Provider, options MiddlewareOptions) (func(http.Handler
 	}
 	return func(next http.Handler) http.Handler {
 		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			decision, err := provider.Consume(r.Context(), key(r), 1, options.Override)
+			decision, err := provider.Consume(r.Context(), options.KeyPrefix+key(r), 1, options.Override)
 			if (err != nil || decision.Degraded) && options.Logger != nil {
 				options.Logger.Log(r.Context(), logger.Error, "rate limiter degraded")
 			}

@@ -1,7 +1,12 @@
 // Package notificationcenter defines ownership-scoped in-app notifications.
 package notificationcenter
 
-import "context"
+import (
+	"context"
+	"errors"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+)
 
 const Category = "notification-center"
 
@@ -76,4 +81,107 @@ type Provider interface {
 	Delete(context.Context, string, string) (bool, error)
 	GetPreferences(context.Context, string) (Preferences, error)
 	SetPreferences(context.Context, string, PreferencesPatch) error
+}
+
+var ErrUnbonded = errors.New("notification center provider is not configured")
+
+// SetProvider installs the application's default notification center.
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+// GetProvider returns the application-scoped notification center.
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+// Send creates a notification for one user.
+func Send(ctx context.Context, registry *bond.Registry, userID string, notice Create) (Notification, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Notification{}, err
+	}
+	return provider.Send(ctx, userID, notice)
+}
+
+// SendBulk creates a batch of user-targeted notifications.
+func SendBulk(ctx context.Context, registry *bond.Registry, batch []Bulk) ([]Notification, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.SendBulk(ctx, batch)
+}
+
+// GetAll returns the user's filtered notification page.
+func GetAll(ctx context.Context, registry *bond.Registry, userID string, query Query) (Page, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Page{}, err
+	}
+	return provider.GetAll(ctx, userID, query)
+}
+
+// GetUnreadCount returns the user's unread notification count.
+func GetUnreadCount(ctx context.Context, registry *bond.Registry, userID string) (int64, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return 0, err
+	}
+	return provider.GetUnreadCount(ctx, userID)
+}
+
+// MarkRead marks an owned notification as read.
+func MarkRead(ctx context.Context, registry *bond.Registry, userID, notificationID string) (bool, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return false, err
+	}
+	return provider.MarkRead(ctx, userID, notificationID)
+}
+
+// MarkAllRead marks every notification owned by the user as read.
+func MarkAllRead(ctx context.Context, registry *bond.Registry, userID string) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.MarkAllRead(ctx, userID)
+}
+
+// DeleteNotification deletes a notification belonging to the supplied user.
+func DeleteNotification(ctx context.Context, registry *bond.Registry, userID, notificationID string) (bool, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return false, err
+	}
+	return provider.Delete(ctx, userID, notificationID)
+}
+
+// GetPreferences returns the notification preferences for one user.
+func GetPreferences(ctx context.Context, registry *bond.Registry, userID string) (Preferences, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Preferences{}, err
+	}
+	return provider.GetPreferences(ctx, userID)
+}
+
+// SetPreferences merges notification preferences for the supplied user.
+func SetPreferences(ctx context.Context, registry *bond.Registry, userID string, patch PreferencesPatch) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.SetPreferences(ctx, userID, patch)
 }
