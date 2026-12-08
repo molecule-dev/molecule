@@ -67,12 +67,13 @@ async def test_local_cron_initial_execution_timezone_bounds_and_management():
                 "runOnInit": True,
             },
         )
-        [ended] = await cron.list()
+        [waiting] = await cron.list()
         assert (
-            ended.status == "completed"
-            and ended.next_run is None
-            and ended.run_count == 0
+            waiting.status == "active"
+            and waiting.next_run is not None
+            and waiting.run_count == 0
         )
+        await cron.cancel(waiting.id)
     finally:
         await cron.close()
 
@@ -256,6 +257,126 @@ async def test_local_cron_next_dates_match_original_provider(monkeypatch):
                 assert job.next_run == datetime.fromisoformat(expected), (instant, pattern)
         finally:
             await provider.close()
+
+
+async def test_local_cron_lifecycle_matches_original_node_provider(run_original_provider):
+    from molecule_api.bonds.local_cron import LocalCron
+
+    dependencies = os.getenv("MOLECULE_TEST_CRON_NODE_DIR")
+    if dependencies is None:
+        pytest.skip("The pinned Node cron dependency fixture is unavailable")
+    logger_dependencies = os.getenv("MOLECULE_TEST_ARCHIVE_JS_DIR")
+    expected = await run_original_provider("bonds/cron/node-cron", """
+        const cron = provider.createProvider({timezone:'UTC'});
+        const snapshots = [];
+        const bounded = [];
+        let calls = 0;
+        const handler = async () => {
+          if (++calls === 2) throw new Error('manual fixture failure');
+        };
+        const snapshot = async () => {
+          const [job] = await cron.list();
+          return [job.status, job.runCount, Boolean(job.lastRun), Boolean(job.nextRun)];
+        };
+        try {
+          const id = await cron.schedule('lifecycle', '0 0 1 1 *', handler, {runOnInit:true,maxRuns:3});
+          snapshots.push(await snapshot());
+          await cron.pause(id);
+          let failure;
+          try { await cron.runNow(id); } catch (error) { failure = error.message; }
+          snapshots.push(await snapshot());
+          await cron.resume(id);
+          snapshots.push(await snapshot());
+          await cron.runNow(id);
+          snapshots.push(await snapshot());
+          let refused;
+          try { await cron.runNow(id); } catch (error) { refused = error.message.includes('execution limit'); }
+          await cron.cancel(id);
+          const now = Date.now();
+          const future = await cron.schedule('future', '0 0 1 1 *', handler,
+            {runOnInit:true,startDate:new Date(now + 3600000),endDate:new Date(now + 7200000)});
+          bounded.push(await snapshot());
+          await cron.cancel(future);
+          const expired = await cron.schedule('expired', '0 0 1 1 *', handler,
+            {runOnInit:true,startDate:new Date(now - 7200000),endDate:new Date(now - 3600000)});
+          bounded.push(await snapshot());
+          await cron.cancel(expired);
+          let start, release, finish;
+          const started = new Promise((resolve) => { start = resolve; });
+          const hold = new Promise((resolve) => { release = resolve; });
+          const finished = new Promise((resolve) => { finish = resolve; });
+          await cron.schedule('shutdown', '* * * * * *', async () => {
+            start();
+            await hold;
+            finish();
+          }, {noOverlap:true});
+          await started;
+          await cron.close();
+          release();
+          await finished;
+          console.log(JSON.stringify({snapshots,bounded,calls,failure,refused,remaining:await cron.list()}));
+        } finally { await cron.close(); }
+        """, {}, fixtures=(dependencies, logger_dependencies))
+
+    provider = LocalCron(timezone="UTC")
+    calls = 0
+
+    async def handler():
+        nonlocal calls
+        calls += 1
+        if calls == 2:
+            raise RuntimeError("manual fixture failure")
+
+    async def snapshot():
+        [job] = await provider.list()
+        return [job.status, job.run_count, job.last_run is not None, job.next_run is not None]
+
+    try:
+        job_id = await provider.schedule(
+            "lifecycle", "0 0 1 1 *", handler, {"runOnInit": True, "maxRuns": 3},
+        )
+        snapshots = [await snapshot()]
+        await provider.pause(job_id)
+        with pytest.raises(RuntimeError, match="manual fixture failure") as failure:
+            await provider.run_now(job_id)
+        snapshots.append(await snapshot())
+        await provider.resume(job_id)
+        snapshots.append(await snapshot())
+        await provider.run_now(job_id)
+        snapshots.append(await snapshot())
+        with pytest.raises(RuntimeError, match="execution limit"):
+            await provider.run_now(job_id)
+        await provider.cancel(job_id)
+        now = datetime.now(UTC)
+        bounded = []
+        for name, start, end in (
+            ("future", now + timedelta(hours=1), now + timedelta(hours=2)),
+            ("expired", now - timedelta(hours=2), now - timedelta(hours=1)),
+        ):
+            scheduled = await provider.schedule(
+                name, "0 0 1 1 *", handler, {"runOnInit": True, "startDate": start, "endDate": end},
+            )
+            bounded.append(await snapshot())
+            await provider.cancel(scheduled)
+
+        started, release, finished = asyncio.Event(), asyncio.Event(), asyncio.Event()
+
+        async def pending():
+            started.set()
+            await release.wait()
+            finished.set()
+
+        await provider.schedule("shutdown", "* * * * * *", pending, {"noOverlap": True})
+        await asyncio.wait_for(started.wait(), 4)
+        await provider.close()
+        release.set()
+        await asyncio.wait_for(finished.wait(), 2)
+        assert expected == {
+            "snapshots": snapshots, "bounded": bounded, "calls": calls, "failure": str(failure.value),
+            "refused": True, "remaining": await provider.list(),
+        }
+    finally:
+        await provider.close()
 
 
 @pytest.mark.asyncio

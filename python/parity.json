@@ -3291,11 +3291,16 @@
         "@molecule/api-cron",
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_cron.py",
           "case": "Original node-cron 4.6.0 and Python match next-run times for aliases, five and six fields, steps, wrapped ranges, named days and months, calendar modifiers and both DST transitions. Native tests cover scheduling bounds, overlap control and recovery from a throwing handler.",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_cron.py",
+          "case": "The original provider and Python agree on run-on-init, pause, resume, manual failure, execution limits, future and expired scheduling windows, cancellation, and shutdown while a real timer callback is running.",
           "mode": "contract"
         }
       ],
@@ -11182,6 +11187,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-8eb0b7a3.json",
+          "case": "Checksum-verified hosted Chromium at backend a01870a0 and mlcl draft head 8eb0b7a3. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-2ce866d7.json",
           "case": "Checksum-verified hosted Chromium at backend 77eb9de8 and mlcl draft head 2ce866d7. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11656,6 +11666,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-77eb9de8.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-a01870a0.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head a01870a0.",
           "mode": "local-live"
         }
       ],

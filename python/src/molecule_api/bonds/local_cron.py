@@ -5,7 +5,7 @@ from __future__ import annotations
 import asyncio
 import logging
 from dataclasses import dataclass
-from datetime import UTC, datetime, timedelta, tzinfo
+from datetime import UTC, datetime, tzinfo
 from uuid import uuid4
 
 from molecule_api.bonds.cron_schedule import (
@@ -52,20 +52,16 @@ class LocalCron:
     def __init__(self, *, timezone: str | None = None) -> None:
         self._timezone = timezone
         self._jobs: dict[str, _Scheduled] = {}
+        # Already-started handlers outlive removal of their timers.
         self._running: set[asyncio.Task[None]] = set()
 
     @staticmethod
     def _next(record: _Scheduled, now: datetime) -> datetime | None:
-        start = now
-        if record.start is not None and record.start > now:
-            start = record.start - timedelta(microseconds=1)
-        base = start.astimezone(record.timezone).replace(tzinfo=None)
+        base = now.astimezone(record.timezone).replace(tzinfo=None)
         for local in record.pattern.after(base):
             candidate = _to_instant(local, record.timezone)
-            if record.end is not None and candidate > record.end:
-                break
             if (
-                candidate >= start
+                candidate >= now
                 and candidate.astimezone(record.timezone).replace(tzinfo=None) == local
             ):
                 return candidate
@@ -101,9 +97,11 @@ class LocalCron:
             options.get("runOnInit")
             and not record.at_limit()
             and (record.start is None or now >= record.start)
-            and (record.end is None or now <= record.end)
         ):
-            await self._execute(record, scheduled=True)
+            if record.end is not None and now > record.end:
+                record.execution.status = "completed"
+            else:
+                await self._execute(record, scheduled=True)
         if self._jobs.get(identifier) is record and record.execution.status == "active":
             self._start(record)
         return identifier
@@ -136,9 +134,14 @@ class LocalCron:
             if delay > 0:
                 await asyncio.sleep(min(60, delay))
                 continue
-            if not record.at_limit() and not (
-                record.execution.no_overlap and record.execution.running
+            if (
+                not record.at_limit()
+                and not (record.execution.no_overlap and record.execution.running)
+                and (record.start is None or now >= record.start)
             ):
+                if record.end is not None and now > record.end:
+                    record.next_run = None
+                    break
                 record.execution.start()
                 task = asyncio.create_task(self._run(record, scheduled=True))
                 self._running.add(task)
@@ -197,8 +200,4 @@ class LocalCron:
         for record in self._jobs.values():
             self._stop(record)
         self._jobs.clear()
-        # Stop waiting jobs immediately and let handlers already running observe cancellation.
-        running = self._running - {asyncio.current_task()}
-        for task in running:
-            task.cancel()
-        await asyncio.gather(*timers, *running, return_exceptions=True)
+        await asyncio.gather(*timers, return_exceptions=True)
