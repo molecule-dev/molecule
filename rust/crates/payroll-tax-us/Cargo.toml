@@ -1,0 +1,18 @@
+[package]
+name = "molecule-api-payroll-tax-us"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+chrono.workspace = true
+serde.workspace = true
+thiserror = "=2.0.21"
+
+[dev-dependencies]
+serde_json.workspace = true
+sha2.workspace = true
+
+[lints]
+workspace = true

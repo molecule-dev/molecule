@@ -6761,6 +6761,26 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-payroll-tax-us": {
+    "status": "verified",
+    "implementation": [
+      "rust/crates/payroll-tax-us/src/lib.rs",
+      "rust/crates/payroll-tax-us/src/state.rs",
+      "rust/crates/payroll-tax-us/src/tables.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/payroll-tax-us/tests/contract.rs",
+        "case": "complete_payroll_matches_typescript_across_filing_periods_states_and_thresholds"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/payroll-tax-us/tests/contract.rs",
+        "case": "payroll_public_helpers_validate_tax_year_fica_caps_and_registry_lifecycle"
+      }
+    ]
+  },
   "@molecule/api-pdf": {
     "checks": [
       {

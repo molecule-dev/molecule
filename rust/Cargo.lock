@@ -5781,6 +5781,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-payroll-tax-us"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "molecule-api-permissions-casbin"
 version = "0.1.0"
 dependencies = [

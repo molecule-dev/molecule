@@ -9358,7 +9358,24 @@
       "source": "packages/api/utilities/payroll-tax-us",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "rust/crates/payroll-tax-us/tests/contract.rs",
+          "case": "complete_payroll_matches_typescript_across_filing_periods_states_and_thresholds"
+        },
+        {
+          "mode": "contract",
+          "path": "rust/crates/payroll-tax-us/tests/contract.rs",
+          "case": "payroll_public_helpers_validate_tax_year_fica_caps_and_registry_lifecycle"
+        }
+      ],
+      "implementation": [
+        "rust/crates/payroll-tax-us/src/lib.rs",
+        "rust/crates/payroll-tax-us/src/state.rs",
+        "rust/crates/payroll-tax-us/src/tables.rs"
+      ]
     },
     "@molecule/api-pdf": {
       "group": "core",
