@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "772ce29de57ca9978f47ba94f860edba12c2aae4",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48104910711/job/147613904982",
+  "services": {
+    "DuckDB 1.4.4": {
+      "cases": [
+        {
+          "case": "native_duckdb_roundtrips_bound_values_and_persistent_rows",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "native_duckdb_leases_serialize_waiters_and_roll_back_on_drop",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Playwright Chromium Headless Shell": {
+      "cases": [
+        {
+          "case": "chromium_pdf_prints_html_and_template_without_external_document_requests",
+          "path": "rust/crates/render-hosted/tests/chromium_pdf_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "chromium_screenshot_renders_scaled_png_and_bounded_full_page_jpeg",
+          "path": "rust/crates/render-hosted/tests/chromium_screenshot_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PGlite WebAssembly": {
+      "cases": [
+        {
+          "case": "pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows",
+          "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine",
+          "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "Docker Engine": {
+      "cases": [
+        {
+          "case": "docker_sandbox_inventory_reads_real_managed_container_without_mutation",
+          "path": "rust/crates/model-hosting-docker/tests/sandbox_inventory_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  }
+}

@@ -3545,6 +3545,12 @@
           "mode": "local-live",
           "path": "rust/crates/model-hosting-docker/tests/sandbox_inventory_contract.rs",
           "case": "docker_sandbox_inventory_reads_real_managed_container_without_mutation"
+        },
+        {
+          "case": "docker_sandbox_inventory_reads_real_managed_container_without_mutation",
+          "mode": "local-live",
+          "path": "rust/crates/model-hosting-docker/tests/sandbox_inventory_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
         }
       ],
       "implementation": [
@@ -4126,6 +4132,18 @@
           "case": "native_duckdb_disables_external_file_access_by_default",
           "mode": "contract",
           "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs"
+        },
+        {
+          "case": "native_duckdb_roundtrips_bound_values_and_persistent_rows",
+          "mode": "local-live",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
+        },
+        {
+          "case": "native_duckdb_leases_serialize_waiters_and_roll_back_on_drop",
+          "mode": "local-live",
+          "path": "rust/crates/database-duckdb/tests/duckdb_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
         }
       ],
       "implementation": [
@@ -4211,6 +4229,12 @@
           "mode": "local-live",
           "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
           "case": "pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows"
+        },
+        {
+          "case": "pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows",
+          "mode": "local-live",
+          "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
         }
       ],
       "implementation": [
@@ -9860,6 +9884,12 @@
           "mode": "local-live",
           "path": "rust/crates/render-hosted/tests/chromium_pdf_contract.rs",
           "case": "chromium_pdf_prints_html_and_template_without_external_document_requests"
+        },
+        {
+          "case": "chromium_pdf_prints_html_and_template_without_external_document_requests",
+          "mode": "local-live",
+          "path": "rust/crates/render-hosted/tests/chromium_pdf_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
         }
       ],
       "implementation": [
@@ -10174,6 +10204,12 @@
           "mode": "local-live",
           "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
           "case": "pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine"
+        },
+        {
+          "case": "pglite_archive_roundtrips_native_rows_and_sequences_with_the_original_engine",
+          "mode": "local-live",
+          "path": "rust/crates/database-pglite/tests/pglite_archive_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
         }
       ],
       "implementation": [
@@ -13248,6 +13284,12 @@
           "mode": "local-live",
           "path": "rust/crates/render-hosted/tests/chromium_screenshot_contract.rs",
           "case": "chromium_screenshot_renders_scaled_png_and_bounded_full_page_jpeg"
+        },
+        {
+          "case": "chromium_screenshot_renders_scaled_png_and_bounded_full_page_jpeg",
+          "mode": "local-live",
+          "path": "rust/crates/render-hosted/tests/chromium_screenshot_contract.rs",
+          "receipt": "rust/evidence/hosted-native-duckdb-chromium-pglite-docker-live.json"
         }
       ],
       "implementation": [
