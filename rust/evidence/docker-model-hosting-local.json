@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "20c2207db5f056aeb34f2375b94cd46a745c302f",
+  "services": {
+    "Docker Engine": {
+      "apiVersion": "1.56",
+      "fixtureImage": "axllent/mailpit:v1.24.0",
+      "cases": [
+        {
+          "case": "docker_model_hosting_live_deploys_scales_rolls_back_and_removes_scoped_container",
+          "path": "rust/crates/model-hosting-docker/tests/docker_hosting_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The isolated Unix-socket Docker engine served a scoped CPU fixture on a dynamically allocated loopback port. The test stopped and restarted it, preserved the previous endpoint after a failed health probe, installed a healthy replacement, refused a separate scope, and removed every fixture container."
+}
