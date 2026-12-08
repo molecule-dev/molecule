@@ -6257,11 +6257,22 @@
           "case": "relative_time_uses_raw_thresholds_and_explicit_units",
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "calendar_dates_use_typed_inputs_and_locale_patterns",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "locale_registration_preserves_native_name_and_explicit_direction",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/i18n/src/lib.rs",
-        "rust/crates/i18n/src/formats.rs"
+        "rust/crates/i18n/src/formats.rs",
+        "rust/crates/i18n/src/dates.rs"
       ]
     },
     "@molecule/api-image": {

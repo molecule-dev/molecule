@@ -1,7 +1,9 @@
 //! In-memory translations and CLDR plural selection for the bundled locale catalogs.
 
+mod dates;
 mod formats;
 
+pub use dates::{DateOptions, DateStyle, DateValue, format_calendar_date};
 pub use formats::{FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit};
 
 use std::fmt;
@@ -25,9 +27,12 @@ pub enum Direction {
 }
 
 #[derive(Clone, Debug, Default, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
 pub struct LocaleConfig {
     pub code: String,
     pub name: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub native_name: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub direction: Option<Direction>,
     #[serde(default)]
@@ -137,6 +142,15 @@ impl Simple {
             .values()
             .cloned()
             .collect()
+    }
+
+    pub fn direction(&self) -> Direction {
+        let state = self.0.read().expect("locale catalog lock poisoned");
+        state
+            .configs
+            .get(&state.default)
+            .and_then(|locale| locale.direction)
+            .unwrap_or(Direction::Ltr)
     }
 
     pub fn add_locale(&self, locale: LocaleConfig) {

@@ -99,6 +99,7 @@ pub enum FormatError {
     LocaleData,
     NonFiniteNumber,
     FractionDigits,
+    InvalidDate,
 }
 
 impl fmt::Display for FormatError {
@@ -107,6 +108,7 @@ impl fmt::Display for FormatError {
             Self::LocaleData => "Locale formatting data is unavailable.",
             Self::NonFiniteNumber => "Number formatting requires a finite value.",
             Self::FractionDigits => "Number formatting received invalid fraction digits.",
+            Self::InvalidDate => "Date formatting received an invalid timestamp.",
         })
     }
 }

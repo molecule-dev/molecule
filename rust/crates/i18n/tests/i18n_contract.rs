@@ -7,7 +7,8 @@ use molecule_api::i18n::{
 };
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
-    FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit, Simple, plural_category,
+    DateOptions, DateStyle, Direction, FormatError, ListKind, LocaleConfig, NumberOptions,
+    NumberStyle, RelativeUnit, Simple, format_calendar_date, plural_category,
 };
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
@@ -295,4 +296,62 @@ fn relative_time_uses_raw_thresholds_and_explicit_units() {
             expected
         );
     }
+}
+
+#[test]
+fn calendar_dates_use_typed_inputs_and_locale_patterns() {
+    let date = chrono::NaiveDate::from_ymd_opt(2026, 4, 25).unwrap();
+    for (locale, style, expected) in [
+        ("en-US", DateStyle::Numeric, "4/25/2026"),
+        ("en-US", DateStyle::Short, "4/25/26"),
+        ("en-US", DateStyle::Medium, "Apr 25, 2026"),
+        ("en-US", DateStyle::Long, "April 25, 2026"),
+        ("en-US", DateStyle::Full, "Saturday, April 25, 2026"),
+        ("fr-FR", DateStyle::Numeric, "25/04/2026"),
+        ("fr-FR", DateStyle::Full, "samedi 25 avril 2026"),
+    ] {
+        assert_eq!(format_calendar_date(locale, date, style).unwrap(), expected);
+    }
+
+    let provider = Simple::new("en-US", Vec::new());
+    let timestamp = chrono::DateTime::parse_from_rfc3339("2026-04-25T10:00:00Z").unwrap();
+    let expected = provider
+        .format_date(timestamp, DateOptions::default())
+        .unwrap();
+    assert_eq!(
+        provider
+            .format_date(timestamp.timestamp_millis(), DateOptions::default())
+            .unwrap(),
+        expected
+    );
+    assert_eq!(
+        provider
+            .format_date("2026-04-25T10:00:00Z", DateOptions::default())
+            .unwrap(),
+        expected
+    );
+    assert_eq!(
+        provider.format_date("invalid", DateOptions::default()),
+        Err(FormatError::InvalidDate)
+    );
+}
+
+#[test]
+fn locale_registration_preserves_native_name_and_explicit_direction() {
+    let provider = Simple::default();
+    assert_eq!(provider.direction(), Direction::Ltr);
+    provider.add_locale(LocaleConfig {
+        code: "ar".into(),
+        name: "Arabic".into(),
+        native_name: Some("العربية".into()),
+        direction: Some(Direction::Rtl),
+        ..LocaleConfig::default()
+    });
+    provider.set_locale("ar").unwrap();
+    assert_eq!(provider.direction(), Direction::Rtl);
+    let registered = provider.locales().pop().unwrap();
+    assert_eq!(
+        serde_json::to_value(registered).unwrap()["nativeName"],
+        "العربية"
+    );
 }
