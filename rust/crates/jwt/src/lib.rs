@@ -1,5 +1,7 @@
 //! JWTs with algorithm-pinned keys, bounded inputs, and verified standard claims.
 
+mod webcrypto;
+
 use std::time::Duration;
 
 use chrono::Utc;
@@ -21,6 +23,8 @@ use rsa::{
     traits::PublicKeyParts,
 };
 use serde_json::{Value, json};
+
+pub use webcrypto::WebCryptoJwt;
 
 const MAX_TOKEN_BYTES: usize = 16 * 1024;
 const MAX_KEY_BYTES: usize = 16 * 1024;

@@ -3917,7 +3917,22 @@
       "dependencies": [
         "@molecule/api-encryption"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "webcrypto_and_rust_exchange_context_bound_fields_and_rotated_keys",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        },
+        {
+          "case": "webcrypto_rejects_duplicate_versions_and_noncanonical_field_bytes",
+          "mode": "contract",
+          "path": "rust/crates/encryption-aes/tests/encryption_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/encryption-aes/src/lib.rs"
+      ]
     },
     "@molecule/api-entitlements": {
       "group": "core",
@@ -4987,7 +5002,27 @@
       "dependencies": [
         "@molecule/api-jwt"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "webcrypto_hs256_and_rust_verify_each_others_tokens",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        },
+        {
+          "case": "webcrypto_requires_the_hs256_type_issued_at_and_expiry",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        },
+        {
+          "case": "webcrypto_payload_inspection_never_authenticates_an_unsigned_token",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/jwt/src/webcrypto.rs"
+      ]
     },
     "@molecule/api-kyc": {
       "group": "core",
@@ -7391,7 +7426,32 @@
       "dependencies": [
         "@molecule/api-password"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "verifies_the_node_scrypt_vector_and_rejects_a_wrong_password",
+          "mode": "contract",
+          "path": "rust/crates/password-scrypt/src/lib.rs"
+        },
+        {
+          "case": "hashes_using_the_fixed_profile_and_fresh_salts",
+          "mode": "contract",
+          "path": "rust/crates/password-scrypt/src/lib.rs"
+        },
+        {
+          "case": "verifies_bounded_legacy_bcrypt_records_with_their_original_truncation",
+          "mode": "contract",
+          "path": "rust/crates/password-scrypt/src/lib.rs"
+        },
+        {
+          "case": "rejects_invalid_formats_before_work_and_bounds_concurrent_hashes",
+          "mode": "contract",
+          "path": "rust/crates/password-scrypt/src/lib.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/password-scrypt/src/lib.rs"
+      ]
     },
     "@molecule/api-payments": {
       "group": "core",
@@ -9419,6 +9479,14 @@
           "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
           "mode": "local-live",
           "path": "rust/crates/room-type/tests/room_type_contract.rs"
+        },
+        {
+          "case": "Room type catalog and operator permissions confirmed with the published Molecule client in the standalone and React scaffolds on SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/47963210702/job/147130555285",
+          "runtimeCommit": "684656288033c9f839767135bde486606a2e3979",
+          "url": "https://github.com/molecule-dev/mlcl/blob/085eb949f60d92118d8d515422e4a6c9aa7225f2/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-room-type-live.json"
         }
       ],
       "implementation": [

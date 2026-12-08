@@ -1,4 +1,10 @@
-use std::{sync::Arc, time::Duration};
+use std::{
+    io::Write,
+    path::Path,
+    process::{Command, Stdio},
+    sync::Arc,
+    time::Duration,
+};
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use chrono::Utc;
@@ -6,8 +12,9 @@ use hmac::{Hmac, Mac};
 use molecule_api::{
     bond::Registry,
     jwt::{self, Algorithm, Claims, JWT, JwtError, JwtProvider, SignOptions, VerifyOptions},
+    secrets::SecretValue,
 };
-use molecule_api_jwt_jsonwebtoken::JsonWebToken;
+use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
 use rand::rngs::OsRng;
 use rsa::{
     RsaPrivateKey,
@@ -34,6 +41,113 @@ fn hmac_token(header: Value, payload: Value) -> String {
     mac.update(input.as_bytes());
     let signature = URL_SAFE_NO_PAD.encode(mac.finalize().into_bytes());
     format!("{input}.{signature}")
+}
+
+#[test]
+fn webcrypto_hs256_and_rust_verify_each_others_tokens() {
+    let secret = std::str::from_utf8(FIXTURE_SECRET).unwrap();
+    let registry = Registry::default();
+    let provider = Arc::new(WebCryptoJwt::new(&SecretValue::new(secret), Some(600)).unwrap());
+    registry.bond(JWT, provider.clone());
+    let outbound = jwt::sign(
+        &registry,
+        claims(json!({"sub":"rust-雪", "iat":0, "exp":1, "profile":{"active":true}})),
+        SignOptions::default(),
+    )
+    .unwrap();
+    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/webcrypto-fixture.mjs");
+    let mut child = Command::new("node")
+        .arg(file)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(
+            json!({"secret":secret,"token":outbound})
+                .to_string()
+                .as_bytes(),
+        )
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success());
+    let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+    assert_eq!(result["valid"], true);
+    assert_eq!(result["header"], json!({"typ":"JWT", "alg":"HS256"}));
+    let verified = jwt::verify(
+        &registry,
+        result["token"].as_str().unwrap(),
+        VerifyOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(verified.claims["sub"], "rust-雪");
+    assert_eq!(verified.claims["profile"], json!({"active":true}));
+    let iat = verified.claims["iat"].as_u64().unwrap();
+    assert!(iat > 0);
+    assert_eq!(verified.claims["exp"], iat + 600);
+    let mut decoded = provider.decode_claims(&outbound).unwrap();
+    assert!(!decoded.contains_key("fromWebCrypto"));
+    decoded.insert("fromWebCrypto".to_owned(), json!(true));
+    assert_eq!(decoded, verified.claims);
+}
+
+#[test]
+fn webcrypto_requires_the_hs256_type_issued_at_and_expiry() {
+    let secret = SecretValue::new(std::str::from_utf8(FIXTURE_SECRET).unwrap());
+    let provider = WebCryptoJwt::new(&secret, None).unwrap();
+    let now = now();
+    let payload = json!({"iat":now, "exp":now+60});
+    for header in [
+        json!({"alg":"HS256"}),
+        json!({"alg":"HS256","typ":"JWS"}),
+        json!({"alg":"HS384","typ":"JWT"}),
+    ] {
+        let token = hmac_token(header, payload.clone());
+        assert_eq!(
+            provider.verify(&token, VerifyOptions::default()).err(),
+            Some(JwtError::InvalidToken)
+        );
+    }
+    for payload in [
+        json!({"iat":now}),
+        json!({"exp":now+60}),
+        json!({"iat":"now","exp":now+60}),
+        json!({"iat":now-60,"exp":now-1}),
+    ] {
+        let token = hmac_token(json!({"alg":"HS256", "typ":"JWT"}), payload);
+        assert!(provider.verify(&token, VerifyOptions::default()).is_err());
+    }
+    let token = hmac_token(json!({"alg":"HS256", "typ":"application/JWT"}), payload);
+    assert!(provider.verify(&token, VerifyOptions::default()).is_ok());
+    assert!(matches!(
+        WebCryptoJwt::new(&SecretValue::new("rust-short"), None),
+        Err(JwtError::InvalidKey)
+    ));
+    for lifetime in [0, 1 << 53] {
+        assert!(matches!(
+            WebCryptoJwt::new(&secret, Some(lifetime)),
+            Err(JwtError::InvalidClaims)
+        ));
+    }
+}
+
+#[test]
+fn webcrypto_payload_inspection_never_authenticates_an_unsigned_token() {
+    let secret = SecretValue::new(std::str::from_utf8(FIXTURE_SECRET).unwrap());
+    let provider = WebCryptoJwt::new(&secret, None).unwrap();
+    let header = URL_SAFE_NO_PAD.encode(r#"{"alg":"none"}"#);
+    let payload = URL_SAFE_NO_PAD.encode(r#"{"sub":"rust-unsigned"}"#);
+    let token = format!("{header}.{payload}.");
+    assert_eq!(
+        provider.decode_claims(&token).unwrap()["sub"],
+        "rust-unsigned"
+    );
+    assert!(provider.verify(&token, VerifyOptions::default()).is_err());
+    assert!(provider.decode_claims("x.broken-json.y").is_none());
+    assert!(provider.decode_claims("x.e30.y.extra").is_none());
 }
 
 #[test]

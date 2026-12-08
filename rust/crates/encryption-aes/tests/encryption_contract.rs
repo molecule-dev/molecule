@@ -207,23 +207,7 @@ async fn typescript_and_rust_read_each_others_field_and_stream_ciphertext() {
     let field = aes.encrypt(&text, Some(context)).await.unwrap();
     let stream = encoded(&aes, text.as_bytes(), Some(context)).await;
     let input = json!({"key":key.expose(),"version":version,"chunkBytes":MIN_CHUNK_BYTES,"field":field,"stream":hex::encode(stream),"text":text,"context":context});
-    let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/node-fixture.mjs");
-    let mut child = Command::new("node")
-        .arg(file)
-        .stdin(Stdio::piped())
-        .stdout(Stdio::piped())
-        .stderr(Stdio::inherit())
-        .spawn()
-        .unwrap();
-    child
-        .stdin
-        .take()
-        .unwrap()
-        .write_all(input.to_string().as_bytes())
-        .unwrap();
-    let result = child.wait_with_output().unwrap();
-    assert!(result.status.success());
-    let result: Value = serde_json::from_slice(&result.stdout).unwrap();
+    let result = node_fixture("node-fixture.mjs", &input);
     assert_eq!(result["openedField"], text);
     assert_eq!(result["openedStream"], text);
     assert_eq!(
@@ -241,6 +225,104 @@ async fn typescript_and_rust_read_each_others_field_and_stream_ciphertext() {
         .await
         .unwrap(),
         text.as_bytes()
+    );
+}
+
+fn node_fixture(file: &str, input: &Value) -> Value {
+    let file = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests")
+        .join(file);
+    let mut child = Command::new("node")
+        .arg(file)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::inherit())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
+    let result = child.wait_with_output().unwrap();
+    assert!(result.status.success());
+    serde_json::from_slice(&result.stdout).unwrap()
+}
+
+#[tokio::test]
+async fn webcrypto_and_rust_exchange_context_bound_fields_and_rotated_keys() {
+    let old = fixture_key(1);
+    let new = fixture_key(2);
+    let reserved = fixture_key(3);
+    let provider = Aes::webcrypto(old.clone(), None, vec![(3, reserved.clone())]).unwrap();
+    let text = "\u{feff}rust-Web Crypto 🧩";
+    let expected = "rust-Web Crypto 🧩";
+    let context = "rust-field-owner 雪";
+    let ciphertext = provider.encrypt(text, Some(context)).await.unwrap();
+    assert!(ciphertext.starts_with("v1:"));
+    let result = node_fixture(
+        "webcrypto-fixture.mjs",
+        &json!({
+            "key":old.expose(),"next":new.expose(),"reserved":reserved.expose(),
+            "ciphertext":ciphertext,"text":text,"context":context
+        }),
+    );
+    assert_eq!(result["opened"], expected);
+    assert_eq!(result["digest"], provider.hash(text).await.unwrap());
+    assert_eq!(result["verify"], true);
+    assert_eq!(result["oldOpenedAfterRotation"], expected);
+    let node_before = result["ciphertext"].as_str().unwrap();
+    let node_after = result["rotated"].as_str().unwrap();
+    assert!(node_after.starts_with("v4:"));
+    assert_eq!(
+        provider.decrypt(node_before, Some(context)).await.unwrap(),
+        expected,
+    );
+    assert_eq!(
+        provider.decrypt(node_after, Some(context)).await,
+        Err(EncryptionError::UnknownVersion(4))
+    );
+    assert_eq!(
+        provider.decrypt(node_before, None).await,
+        Err(EncryptionError::Authentication)
+    );
+    provider.rotate_key(&old, &new).await.unwrap();
+    assert_eq!(
+        provider.decrypt(node_after, Some(context)).await.unwrap(),
+        expected
+    );
+    assert_eq!(
+        provider.decrypt(node_before, Some(context)).await.unwrap(),
+        expected
+    );
+    assert!(provider.stream().is_none());
+}
+
+#[tokio::test]
+async fn webcrypto_rejects_duplicate_versions_and_noncanonical_field_bytes() {
+    let key = fixture_key(1);
+    assert!(matches!(
+        Aes::webcrypto(key.clone(), None, vec![(2, key.clone()), (2, key.clone())]),
+        Err(EncryptionError::DuplicateVersion)
+    ));
+    let provider = Aes::webcrypto(key.clone(), Some(u16::MAX), vec![]).unwrap();
+    assert_eq!(
+        provider.rotate_key(&key, &fixture_key(2)).await,
+        Err(EncryptionError::VersionExhausted)
+    );
+    let ciphertext = provider.encrypt("z", None).await.unwrap();
+    let (prefix, body) = ciphertext.rsplit_once(':').unwrap();
+    assert_eq!(body.len(), 2);
+    assert_eq!(
+        provider.decrypt(&format!("{prefix}:AB"), None).await,
+        Err(EncryptionError::InvalidCiphertext)
+    );
+    assert_eq!(
+        provider
+            .decrypt(&ciphertext.replacen("v65535", "v065535", 1), None)
+            .await,
+        Err(EncryptionError::InvalidCiphertext)
     );
 }
 

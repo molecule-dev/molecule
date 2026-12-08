@@ -53,6 +53,7 @@ struct Keyring {
 pub struct Aes {
     keyring: RwLock<Keyring>,
     stream_chunk_bytes: Option<usize>,
+    field_only: bool,
 }
 
 impl Aes {
@@ -60,7 +61,7 @@ impl Aes {
         let current = decode_key(&config.key)?;
         let mut keys = IndexMap::new();
         for (version, key) in config.prior_keys {
-            if version == config.version {
+            if version == config.version || keys.contains_key(&version) {
                 return Err(EncryptionError::DuplicateVersion);
             }
             keys.insert(version, decode_key(&key)?);
@@ -72,7 +73,24 @@ impl Aes {
                 keys,
             }),
             stream_chunk_bytes: config.stream_chunk_bytes,
+            field_only: false,
         })
+    }
+
+    /// Build the Web Crypto bond with its field-only, lowercase ciphertext format.
+    pub fn webcrypto(
+        key: SecretValue,
+        version: Option<u16>,
+        prior_keys: Vec<(u16, SecretValue)>,
+    ) -> Result<Self, EncryptionError> {
+        let mut provider = Self::new(Config {
+            key,
+            version: version.unwrap_or(1),
+            prior_keys,
+            stream_chunk_bytes: None,
+        })?;
+        provider.field_only = true;
+        Ok(provider)
     }
 
     pub fn from_environment() -> Result<Self, EncryptionError> {
@@ -176,6 +194,14 @@ impl EncryptionProvider for Aes {
         let [version, iv, tag, body] = parts.as_slice() else {
             return Err(EncryptionError::InvalidCiphertext);
         };
+        if self.field_only
+            && (version.len() > 6
+                || [iv, tag, body]
+                    .into_iter()
+                    .any(|part| part.bytes().any(|byte| byte.is_ascii_uppercase())))
+        {
+            return Err(EncryptionError::InvalidCiphertext);
+        }
         let version = version
             .strip_prefix('v')
             .filter(|code| code.bytes().all(|byte| byte.is_ascii_digit()))
@@ -196,7 +222,13 @@ impl EncryptionProvider for Aes {
                 &mut sealed,
             )
             .map_err(|_| EncryptionError::Authentication)?;
-        Ok(String::from_utf8_lossy(plaintext).into_owned())
+        let plaintext = String::from_utf8_lossy(plaintext);
+        if self.field_only {
+            if let Some(text) = plaintext.strip_prefix('\u{feff}') {
+                return Ok(text.to_owned());
+            }
+        }
+        Ok(plaintext.into_owned())
     }
 
     async fn hash(&self, data: &str) -> Result<String, EncryptionError> {
@@ -238,6 +270,6 @@ impl EncryptionProvider for Aes {
     }
 
     fn stream(&self) -> Option<&dyn StreamEncryption> {
-        Some(self)
+        (!self.field_only).then_some(self)
     }
 }

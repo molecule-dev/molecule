@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+base64.workspace = true
 chrono.workspace = true
 jsonwebtoken = { workspace = true, features = ["use_pem"] }
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
@@ -14,7 +15,6 @@ rsa = "=0.9.10"
 serde_json.workspace = true
 
 [dev-dependencies]
-base64.workspace = true
 hmac.workspace = true
 sha2.workspace = true
 

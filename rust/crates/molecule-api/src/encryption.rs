@@ -35,7 +35,7 @@ impl fmt::Display for EncryptionError {
                 Self::InvalidKey => {
                     "expected a 256-bit encryption key encoded in 64 hexadecimal characters"
                 }
-                Self::DuplicateVersion => "a prior encryption key uses the current key version",
+                Self::DuplicateVersion => "more than one encryption key uses the same version",
                 Self::MissingKey => "ENCRYPTION_KEY is required for AES encryption",
                 Self::InvalidCiphertext => "invalid ciphertext format",
                 Self::Authentication => "ciphertext authentication failed",

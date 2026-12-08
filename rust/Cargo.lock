@@ -4332,6 +4332,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-password-scrypt"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "bcrypt",
+ "getrandom 0.4.4",
+ "hex",
+ "molecule-api",
+ "scrypt",
+ "subtle",
+ "tokio",
+ "zeroize",
+]
+
+[[package]]
 name = "molecule-api-payment-resource"
 version = "0.1.0"
 dependencies = [
