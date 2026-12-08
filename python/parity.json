@@ -3244,11 +3244,11 @@
         "@molecule/api-bond",
         "@molecule/api-cron"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_cron.py",
-          "case": "live BullMQ repeating ticks, persisted schedule registration, Redis-shared pause flags, handler reattachment, and cancellation from a fresh process",
+          "case": "Original Node BullMQ and Python share the same live Redis calendar, next run, and pause flag in both directions. Tests verify last-weekday syntax, repeating ticks, reattachment, manual runs, cancellation, and private failure diagnostics.",
           "mode": "local-live"
         }
       ],

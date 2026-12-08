@@ -311,3 +311,97 @@ async def test_bullmq_cron_fires_and_preserves_schedule_and_pause_across_workers
         await peer.close()
         await native.obliterate(force=True)
         await native.close()
+
+
+async def test_bullmq_cron_shares_the_same_calendar_and_pause_state_with_node():
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    fixture = os.getenv("MOLECULE_TEST_CRON_NODE_DIR")
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/cron/bullmq/src/provider.ts"
+    if not url or not fixture or not node or not source.is_file():
+        pytest.skip("Live Redis and the original BullMQ Node fixture are required")
+    from bullmq import Queue
+
+    from molecule_api.bonds.bullmq_cron import BullMQCron
+
+    queue_name = f"shared-cron-{uuid4().hex}"
+    pattern = "0 9 * * 5L"
+    zone = "Europe/Tallinn"
+    store = Queue(queue_name, {"connection": url})
+    provider = BullMQCron(url, queue_name=queue_name, timezone=zone)
+
+    async def callback():
+        pass
+
+    try:
+        await provider.schedule("calendar", pattern, callback)
+        [active] = await provider.list()
+        assert active.next_run is not None
+        assert (await store.getJobScheduler("calendar"))["pattern"] == pattern
+        await provider.pause("calendar")
+        [paused] = await provider.list()
+        assert paused.status == "paused" and paused.next_run is None
+        probe = """
+        import assert from 'node:assert/strict';
+        import { readFileSync } from 'node:fs';
+        import { createRequire, registerHooks } from 'node:module';
+        import { pathToFileURL } from 'node:url';
+        const driver = pathToFileURL(createRequire(process.argv[2]).resolve('bullmq')).href;
+        registerHooks({resolve(name, context, next) {
+          if (name === 'bullmq') return {shortCircuit:true, url:driver};
+          if (name === '@molecule/api-bond') return {
+            shortCircuit:true,
+            url:'data:text/javascript,export const getLogger=()=>({warn(){},error(){}})',
+          };
+          return next(name, context);
+        }});
+        const {createProvider} = await import(process.argv[1]);
+        const {url, queueName, timezone, pattern} = JSON.parse(readFileSync(0,'utf8'));
+        const provider = createProvider({connection:{url}, queueName, timezone});
+        try {
+          let calls = 0;
+          await provider.schedule('calendar', pattern, async () => {calls++});
+          const [paused] = await provider.list();
+          assert.equal(paused.status, 'paused');
+          assert.equal(paused.nextRun, undefined);
+          await provider.resume('calendar');
+          const [active] = await provider.list();
+          assert.equal(active.status, 'active');
+          await provider.runNow('calendar');
+          assert.equal(calls, 1);
+          await provider.pause('calendar');
+          console.log(active.nextRun.toISOString());
+        } finally {
+          await provider.close();
+        }
+        """
+        child = await asyncio.create_subprocess_exec(
+            node, "--input-type=module", "-e", probe, source.as_uri(),
+            str(Path(fixture).resolve() / "package.json"),
+            stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+            stderr=asyncio.subprocess.DEVNULL,
+            env={"PATH": os.environ.get("PATH", os.defpath)},
+        )
+        payload = {"url": url, "queueName": queue_name, "timezone": zone, "pattern": pattern}
+        try:
+            output, _ = await asyncio.wait_for(child.communicate(json.dumps(payload).encode()), 15)
+        except TimeoutError:
+            if child.returncode is None:
+                child.kill()
+                await child.wait()
+            pytest.fail("The isolated Node BullMQ contract probe timed out", pytrace=False)
+        if child.returncode != 0:
+            pytest.fail("The Node provider disagreed with the live Redis contract", pytrace=False)
+        assert datetime.fromisoformat(output.decode().strip()) == active.next_run
+        [paused_by_node] = await provider.list()
+        assert paused_by_node.status == "paused" and paused_by_node.next_run is None
+        await provider.resume("calendar")
+        assert (await provider.list())[0].next_run == active.next_run
+        await provider.run_now("calendar")
+        assert (await provider.list())[0].run_count == 1
+        await provider.cancel("calendar")
+        assert not await store.isJobScheduler("calendar")
+    finally:
+        await provider.close()
+        await store.obliterate(force=True)
+        await store.close()

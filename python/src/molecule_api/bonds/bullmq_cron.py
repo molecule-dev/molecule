@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import re
 from collections.abc import Callable
+from datetime import UTC, datetime
 
 from bullmq import Job, Queue, Worker
+from bullmq.job_scheduler import default_repeat_strategy
 
 from molecule_api.bonds.cron_schedule import (
     Execution,
@@ -18,6 +21,29 @@ from molecule_api.bonds.redis_connection import fail_fast_redis, redis_url
 from molecule_api.cron import CronHandler, CronJob, CronOptions
 
 logger = logging.getLogger(__name__)
+
+
+_LAST_WEEKDAY = re.compile(r"(?<![A-Z0-9])([0-7]|SUN|MON|TUE|WED|THU|FRI|SAT)L(?=,|$)", re.IGNORECASE)
+_WEEKDAYS = {day: str(index) for index, day in enumerate(("SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"))}
+
+
+def _native_pattern(pattern: str) -> str:
+    fields = pattern.split()
+    if not fields:
+        return pattern
+
+    def last_weekday(match: re.Match[str]) -> str:
+        weekday = match[1].upper()
+        return "L" + _WEEKDAYS.get(weekday, "0" if weekday == "7" else weekday)
+
+    fields[-1] = _LAST_WEEKDAY.sub(last_weekday, fields[-1])
+    return " ".join(fields)
+
+
+def _repeat_strategy(millis, options):
+    if pattern := options.get("pattern"):
+        options = {**options, "pattern": _native_pattern(pattern)}
+    return default_repeat_strategy(millis, options)
 
 
 class BullMQCron:
@@ -38,6 +64,7 @@ class BullMQCron:
         self._on_error = on_error
         self._client = fail_fast_redis(url, timeout)
         self._queue = Queue(queue_name, {"connection": self._client})
+        self._queue.jobScheduler.repeat_strategy = _repeat_strategy
         self._worker: Worker | None = None
         self._jobs: dict[str, Execution] = {}
         self._lock = asyncio.Lock()
@@ -91,7 +118,7 @@ class BullMQCron:
         options: CronOptions | None = None,
     ) -> str:
         options = options or {}
-        validate_expression(cron, name)
+        validate_expression(_native_pattern(cron), name)
         timezone = options.get("timezone", self._timezone)
         if timezone is not None:
             timezone_for(timezone)
@@ -115,6 +142,7 @@ class BullMQCron:
                 self._worker = Worker(
                     self._name, self._process, {"connection": self._url}
                 )
+                self._worker.jobScheduler.repeat_strategy = _repeat_strategy
                 self._worker.on("error", self._error)
         if options.get("runOnInit"):
             record.start()
@@ -131,13 +159,19 @@ class BullMQCron:
 
     async def list(self) -> list[CronJob]:
         records = list(self._jobs.values())
-        if records:
-            flags = await self._client.mget(
-                [self._pause_key(record.id) for record in records]
-            )
-            for record, paused in zip(records, flags, strict=True):
-                record.status = "paused" if paused else "active"
-        return [record.snapshot() for record in records]
+        if not records:
+            return []
+        flags, schedulers = await asyncio.gather(
+            self._client.mget([self._pause_key(record.id) for record in records]),
+            asyncio.gather(*(self._queue.getJobScheduler(record.id) for record in records)),
+        )
+        jobs = []
+        for record, paused, scheduler in zip(records, flags, schedulers, strict=True):
+            record.status = "paused" if paused else "active"
+            scheduled = scheduler.get("next") if scheduler and not paused else None
+            next_run = datetime.fromtimestamp(scheduled / 1000, UTC) if scheduled is not None else None
+            jobs.append(record.snapshot(next_run))
+        return jobs
 
     async def pause(self, job_id: str) -> None:
         record = self._lookup(job_id)
