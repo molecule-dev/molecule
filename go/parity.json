@@ -3877,7 +3877,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3903,10 +3903,35 @@
           "mode": "stub-server",
           "path": "go/bonds/channel/conformance/channel_test.go",
           "case": "TestMessengerChannelProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/channel/channel_test.go",
+          "case": "TestChannelRegistryAndSignedDispatch"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/discord",
+          "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/slack",
+          "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/telegram",
+          "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
         }
       ],
       "implementation": [
-        "go/core/channel/channel.go"
+        "go/core/channel/channel.go",
+        "go/core/channel/registry.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-channel-capture": {
@@ -3949,6 +3974,12 @@
           "path": "go/bonds/channel/conformance/channel_test.go",
           "case": "TestChannelCredentialsLive/discord",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/discord",
+          "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
         }
       ],
       "implementation": [
@@ -3995,6 +4026,12 @@
           "path": "go/bonds/channel/conformance/channel_test.go",
           "case": "TestChannelCredentialsLive/slack",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/slack",
+          "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
         }
       ],
       "implementation": [
@@ -4021,6 +4058,12 @@
           "path": "go/bonds/channel/conformance/channel_test.go",
           "case": "TestChannelCredentialsLive/telegram",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/channel/conformance/channel_test.go",
+          "case": "TestChannelCredentialsLive/telegram",
+          "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
         }
       ],
       "implementation": [

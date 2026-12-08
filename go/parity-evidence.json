@@ -2361,9 +2361,11 @@
     ]
   },
   "@molecule/api-channel": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/core/channel/channel.go"
+      "go/core/channel/channel.go",
+      "go/core/channel/registry.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -2390,6 +2392,29 @@
         "mode": "stub-server",
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestMessengerChannelProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/channel/channel_test.go",
+        "case": "TestChannelRegistryAndSignedDispatch"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/discord",
+        "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/slack",
+        "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/telegram",
+        "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
       }
     ]
   },
@@ -2422,6 +2447,12 @@
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCredentialsLive/discord",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/discord",
+        "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
       }
     ]
   },
@@ -2454,6 +2485,12 @@
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCredentialsLive/slack",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/slack",
+        "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
       }
     ]
   },
@@ -2473,6 +2510,12 @@
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCredentialsLive/telegram",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/telegram",
+        "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
       }
     ]
   },
