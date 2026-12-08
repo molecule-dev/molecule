@@ -1,5 +1,7 @@
 //! Data portability, consent, and erasure contracts.
 
+mod client;
+
 use std::fmt;
 
 use async_trait::async_trait;
@@ -8,6 +10,8 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::bond::Category;
+
+pub use client::{ComplianceClient, ComplianceClientError};
 
 pub const COMPLIANCE: Category<dyn ComplianceProvider> = Category::new("compliance");
 
@@ -72,8 +76,11 @@ pub enum DeletionStatus {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct ComplianceConfig {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub retention_days: Option<u32>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub auto_purge: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<DataCategory>>,
 }
 
@@ -91,8 +98,11 @@ pub struct UserDataExport {
 #[derive(Clone, Debug, Default, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase", default)]
 pub struct DeletionOptions {
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub categories: Option<Vec<DataCategory>>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub retain_legal_obligations: Option<bool>,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
 }
 

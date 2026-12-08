@@ -3744,7 +3744,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "provider_exports_and_erases_only_the_subjects_eligible_data",
@@ -3758,7 +3758,8 @@
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/compliance.rs"
+        "rust/crates/molecule-api/src/compliance.rs",
+        "rust/crates/molecule-api/src/compliance/client.rs"
       ]
     },
     "@molecule/api-compliance-gdpr": {

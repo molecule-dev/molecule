@@ -3,17 +3,26 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 use async_trait::async_trait;
-use molecule_api::bond::Registry;
+use molecule_api::bond::{Configure, Registry};
 use molecule_api::compliance::{
-    COMPLIANCE, ComplianceError, ComplianceProvider, ConsentUpdate, DataCategory, DeletionOptions,
-    DeletionStatus, ExportFormat, LegalBasis,
+    COMPLIANCE, ComplianceClient, ComplianceConfig, ComplianceError, ComplianceProvider,
+    ConsentUpdate, DataCategory, DeletionOptions, DeletionStatus, ExportFormat, LegalBasis,
 };
+use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api_compliance_gdpr::{Collector, Config, Eraser, Gdpr, Source};
 use serde_json::{Value, json};
 use tokio::sync::Mutex;
 
 const USER: &str = "rust-user";
 const OTHER: &str = "rust-other";
+
+struct Messages;
+
+impl Translator for Messages {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-{key}")
+    }
+}
 
 #[tokio::test]
 async fn provider_exports_and_erases_only_the_subjects_eligible_data() {
@@ -31,8 +40,40 @@ async fn provider_exports_and_erases_only_the_subjects_eligible_data() {
         ..Config::default()
     });
     let bonds = Registry::default();
-    assert!(bonds.bond(COMPLIANCE, Arc::new(provider)).is_none());
-    let gdpr = bonds.require(COMPLIANCE).unwrap();
+    let gdpr = ComplianceClient::new(&bonds);
+    assert!(!gdpr.has_provider());
+    assert!(bonds.validate_bonds().is_err());
+    assert_eq!(
+        gdpr.provider().err().unwrap().to_string(),
+        "Compliance provider not configured. Call setProvider() first."
+    );
+    bonds.bond(I18N, Arc::new(Messages));
+    assert_eq!(
+        gdpr.provider().err().unwrap().to_string(),
+        "rust-compliance.error.noProvider"
+    );
+    let provider: Arc<dyn ComplianceProvider> = Arc::new(provider);
+    gdpr.set_provider(provider.clone()).unwrap();
+    assert!(gdpr.has_provider());
+    assert!(Arc::ptr_eq(&gdpr.provider().unwrap(), &provider));
+    bonds.bond(COMPLIANCE, provider.clone());
+    assert!(bonds.validate_bonds().is_ok());
+    bonds.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(gdpr.set_provider(provider).is_err());
+    assert!(!ComplianceClient::new(&Registry::default()).has_provider());
+    let settings = json!({"retentionDays":30,"autoPurge":false,"categories":["profile"]});
+    assert_eq!(
+        serde_json::to_value(serde_json::from_value::<ComplianceConfig>(settings.clone()).unwrap())
+            .unwrap(),
+        settings
+    );
+    assert_eq!(
+        serde_json::to_value(DeletionOptions::default()).unwrap(),
+        json!({})
+    );
     gdpr.set_consent(USER, consent("product", true, None))
         .await
         .unwrap();
