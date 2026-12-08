@@ -342,11 +342,11 @@ class TextractOCR:
 
 
 _HINTS = {
-    401: "Check MOLECULE_API_KEY and its broker or broker:ocr scope.",
-    402: "The project's included OCR allowance is exhausted.",
-    413: "OCR images are limited to 8 MB per request.",
-    429: "The project is making too many requests. Retry after the rate limit.",
-    503: "The OCR service is temporarily unavailable.",
+    401: 'Check MOLECULE_API_KEY: it must be a molecule project API key with the "broker" or "broker:ocr" scope, and not revoked.',
+    402: "The molecule project's owner has used the included allowance. Enable usage billing on molecule.dev, or bond another OCR provider.",
+    413: "Images are limited to 8 MB per recognition.",
+    429: "Too many requests for this project right now. Slow down and retry.",
+    503: "molecule.dev has paused this service briefly. Retry after the Retry-After delay.",
 }
 
 
@@ -367,6 +367,7 @@ class MoleculeOCR:
             services_url=services_url,
             timeout_ms=timeout_ms,
             hints=_HINTS,
+            error_keys={"broker.error.capacityPaused", "hostedServices.error.invalidResponse"},
         )
 
     async def recognize(
@@ -375,7 +376,9 @@ class MoleculeOCR:
         image = data["data"]
         if len(image) > OCR_SERVICE_LIMITS["maxImageBytes"]:
             raise MoleculeServiceError(
-                _HINTS[413], 413, "hostedServices.error.inputTooLarge"
+                f"The image is {len(image)} bytes. {_HINTS[413]}",
+                413,
+                "hostedServices.error.inputTooLarge",
             )
         body = {"image": b64encode(image).decode("ascii"), "mimeType": data["mimeType"]}
         if language := (options or {}).get("language"):

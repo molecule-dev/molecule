@@ -3912,11 +3912,11 @@
         "@molecule/api-document-text",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_document_text.py",
-          "case": "authenticated base64 PDF submission, nested options including password, normalized extraction result, and local byte limits",
+          "case": "Original TypeScript and Python against the same bearer-authenticated receiver, base64 PDF and nested options, exact integer and UTF-16 validation, byte limits, extraction results, retry hints, and redacted errors",
           "mode": "stub-server"
         }
       ],
@@ -7682,11 +7682,11 @@
         "@molecule/api-ocr",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ocr_bonds.py",
-          "case": "authenticated base64 image requests with language hints, hosted response shape, and local size limits against a protocol receiver",
+          "case": "Original TypeScript and Python against the same bearer-authenticated receiver, base64 image and language hints, typed size and result checks, retry hints, bounded responses, and redacted OCR errors",
           "mode": "stub-server"
         }
       ],

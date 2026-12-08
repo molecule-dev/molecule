@@ -10,6 +10,7 @@ from base64 import b64decode, b64encode
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from io import BytesIO
 from pathlib import Path
+from uuid import uuid4
 
 import pytest
 
@@ -150,17 +151,20 @@ def hosted_receiver():
             pass
 
         def do_POST(self):
-            requests.append(
-                (
-                    self.path,
-                    self.headers.get("Authorization"),
-                    json.loads(self.rfile.read(int(self.headers["Content-Length"]))),
-                )
-            )
-            self.send_response(200)
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            requests.append((self.path, self.headers.get("Authorization"), body))
+            refused = body.get("options", {}).get("password") == "fixture-refused"
+            self.send_response(429 if refused else 200)
             self.send_header("Content-Type", "application/json")
+            if refused:
+                self.send_header("Retry-After", "3")
             self.end_headers()
-            self.wfile.write(json.dumps(result).encode())
+            response = (
+                {"error": "private PDF response", "errorKey": "broker.error.rateLimited"}
+                if refused
+                else result
+            )
+            self.wfile.write(json.dumps(response).encode())
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)
@@ -209,6 +213,63 @@ async def test_hosted_pdf_wire_contract_and_local_refusals(hosted_receiver):
         )
     assert oversized.value.status == 413
     assert len(requests) == 1
+
+
+async def test_hosted_pdf_matches_typescript_on_the_same_receiver(hosted_receiver):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/document-text/molecule/src/provider.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip("The original hosted document text provider is required")
+    endpoint, requests, _ = hosted_receiver
+    key = uuid4().hex
+    provider = MoleculeDocumentText(key, services_url=endpoint)
+    options = {"maxPages": 2.0, "includePages": False}
+    result = await provider.extract({"data": b"PDF fixture", "password": "sample"}, options)
+    errors = []
+    for pdf, password in ((b"PDF fixture", "fixture-refused"), (b"", "sample"), (b"PDF fixture", "🙂" * 129)):
+        with pytest.raises(MoleculeServiceError) as failure:
+            await provider.extract({"data": pdf, "password": password}, options)
+        error = failure.value
+        errors.append([str(error), error.status, error.error_key, error.retry_after_seconds])
+    expected_requests = list(requests)
+    requests.clear()
+    script = """
+        import { readFileSync } from 'node:fs';
+        const { createProvider } = await import(process.argv[1]);
+        const { endpoint, options } = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({ servicesUrl: endpoint });
+        const input = Buffer.from('PDF fixture');
+        const result = await provider.extract({ data: input, password: 'sample' }, options);
+        const errors = [];
+        for (const [data, password] of [
+          [input, 'fixture-refused'], [Buffer.alloc(0), 'sample'], [input, '🙂'.repeat(129)],
+        ]) {
+          try { await provider.extract({ data, password }, options); }
+          catch (error) {
+            errors.push([error.message, error.status, error.errorKey, error.retryAfterSeconds ?? null]);
+          }
+        }
+        process.stdout.write(JSON.stringify({ result, errors }));
+    """
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, source.as_uri(),
+        env={"PATH": os.environ.get("PATH", os.defpath), "MOLECULE_API_KEY": key},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"endpoint": endpoint, "options": options}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload), 15)
+    assert process.returncode == 0, "The original document text fixture failed"
+    messages = output + diagnostics + json.dumps(errors).encode()
+    assert not any(secret in messages for secret in (key.encode(), b"private PDF response"))
+    assert json.loads(output) == {"result": result, "errors": errors}
+    assert [(path, body) for path, _, body in requests] == [
+        (path, body) for path, _, body in expected_requests
+    ]
+    assert all(auth == f"Bearer {key}" for _, auth, _ in requests)
 
 
 async def test_hosted_pdf_with_configured_key(pdf_fixtures):

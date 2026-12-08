@@ -125,7 +125,7 @@ describe('MoleculeDocumentTextProvider', () => {
   it('refuses a plain-http public services URL at construction', () => {
     expect(() =>
       createProvider({ apiKey: 'mk_test', servicesUrl: 'http://example.com/api/v1/services' }),
-    ).toThrow(/must use https/)
+    ).toThrow(/requires HTTPS or a private HTTP endpoint/)
   })
 
   it('accepts loopback and private-network http services URLs', () => {

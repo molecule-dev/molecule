@@ -208,6 +208,15 @@ def ocr_receiver():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             requests.append((self.path, dict(self.headers.items()), body))
+            if self.path.endswith("/ocr/recognize") and body.get("language") == "reject":
+                self.send_response(429)
+                self.send_header("Content-Type", "application/json")
+                self.send_header("Retry-After", "2")
+                self.end_headers()
+                self.wfile.write(
+                    b'{"error":"private OCR response","errorKey":"broker.error.rateLimited"}'
+                )
+                return
             self.send_response(200)
             if self.path == "/v1/chat/completions":
                 text = (
@@ -417,6 +426,57 @@ async def test_hosted_ocr_when_configured(png):
         pytest.skip("MOLECULE_API_KEY is not configured")
     result = await MoleculeOCR().recognize(png)
     assert "MOLECULE" in result["text"]
+
+
+async def test_hosted_ocr_matches_typescript_on_the_same_receiver(ocr_receiver, png):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2] / "packages/api/bonds/ocr/molecule/src/provider.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip("The original hosted OCR provider is required")
+    base, requests = ocr_receiver
+    key = uuid4().hex
+    endpoint = f"{base}/api/v1/services/"
+    provider = MoleculeOCR(key, services_url=endpoint)
+    result = await provider.recognize(png, {"language": "es-ES"})
+    with pytest.raises(MoleculeServiceError) as failure:
+        await provider.recognize(png, {"language": "reject"})
+    error = failure.value
+    expected_error = [str(error), error.status, error.error_key, error.retry_after_seconds]
+    expected_requests = [(path, body) for path, _, body in requests]
+    requests.clear()
+    script = """
+        import { readFileSync } from 'node:fs';
+        const { createProvider } = await import(process.argv[1]);
+        const { endpoint, image } = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({ servicesUrl: endpoint });
+        const input = { data: Buffer.from(image, 'base64'), mimeType: 'image/png' };
+        const result = await provider.recognize(input, { language: 'es-ES' });
+        let error;
+        try { await provider.recognize(input, { language: 'reject' }); }
+        catch (caught) {
+          error = [caught.message, caught.status, caught.errorKey, caught.retryAfterSeconds];
+        }
+        process.stdout.write(JSON.stringify({ result, error }));
+    """
+    process = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "--eval", script, source.as_uri(),
+        env={"PATH": os.environ.get("PATH", os.defpath), "MOLECULE_API_KEY": key},
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    payload = json.dumps({"endpoint": endpoint, "image": b64encode(png["data"]).decode()})
+    output, diagnostics = await asyncio.wait_for(process.communicate(payload.encode()), 15)
+    assert process.returncode == 0, "The original hosted OCR fixture failed"
+    assert not any(secret in output + diagnostics for secret in (key.encode(), b"private OCR response"))
+    assert json.loads(output) == {"result": result, "error": expected_error}
+    assert [(path, body) for path, _, body in requests] == expected_requests
+    assert all(
+        next(value for field, value in headers.items() if field.lower() == "authorization")
+        == f"Bearer {key}"
+        for _, headers, _ in requests
+    )
 
 
 async def test_aws_textract_when_configured(png):
