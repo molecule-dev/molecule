@@ -10479,7 +10479,8 @@
     "implementation": [
       "go/resources/statuspage/statuspage.go",
       "go/resources/statuspage/browser_js.go",
-      "go/app/status_page.go"
+      "go/app/status_page.go",
+      "go/app/status_page_validation.go"
     ],
     "checks": [
       {
@@ -10515,6 +10516,18 @@
         "path": "go/app/status_page_test.go",
         "case": "TestPostgreSQLStatusPageHTTP",
         "receipt": "go/evidence/local-live-room-status-7ec42a5f37.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestSQLiteStatusPageHTTP",
+        "receipt": "go/evidence/local-live-status-validation-2ca2c5198f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/status_page_test.go",
+        "case": "TestPostgreSQLStatusPageHTTP",
+        "receipt": "go/evidence/local-live-status-validation-2ca2c5198f.json"
       }
     ]
   },
