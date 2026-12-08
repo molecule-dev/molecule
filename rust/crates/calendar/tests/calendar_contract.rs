@@ -26,6 +26,36 @@ const END: &str = "2026-05-12T11:00:00Z";
 const CALENDAR_ID: &str = "rust-calendar/one";
 const EVENT_ID: &str = "rust-event/one";
 
+#[tokio::test]
+#[ignore = "requires configured Google OAuth application credentials and submits a synthetic grant"]
+async fn google_calendar_live_rejects_synthetic_refresh_grant() {
+    let provider = GoogleCalendar::new(Options::google()).unwrap();
+    rejected_synthetic_refresh(&provider, "rust-calendar-google-invalid-refresh").await;
+}
+
+#[tokio::test]
+#[ignore = "requires configured Microsoft OAuth application credentials and submits a synthetic grant"]
+async fn microsoft_calendar_live_rejects_synthetic_refresh_grant() {
+    let provider = MicrosoftCalendar::new(Options::microsoft()).unwrap();
+    rejected_synthetic_refresh(&provider, "rust-calendar-microsoft-invalid-refresh").await;
+}
+
+async fn rejected_synthetic_refresh(provider: &dyn CalendarProvider, fixture: &str) {
+    let result = provider
+        .list_calendars(&CalendarCredentials {
+            access_token: SecretValue::new("rust-expired-calendar-access"),
+            refresh_token: SecretValue::new(fixture),
+            expires_at: Some(0),
+        })
+        .await;
+    let error =
+        result.expect_err("a synthetic expired calendar grant cannot issue an access token");
+    assert!(
+        matches!(error, CalendarError::Refresh(HttpError::Rejected(400))),
+        "calendar grant was rejected outside the expected token response: {error}"
+    );
+}
+
 struct Fixture {
     origin: String,
     task: JoinHandle<()>,
