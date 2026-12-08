@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+  "result": "passed",
+  "runtimeCommit": "3745790e9e592cb812bf603efa74865a5e0cf171",
+  "environment": "molecule",
+  "credentialsRequired": 0,
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "command": "cargo test -p molecule-api-drug-database-rxnorm --locked --test rxnorm_contract rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions -- --ignored --exact",
+  "coverage": "Read-only public NIH NLM RxNav search, known-drug details, dosage-form and ingredient metadata, and NDC listing. The retired interactions endpoint returned HTTP 404 and produced the documented empty provider report."
+}

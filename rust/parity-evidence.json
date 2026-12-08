@@ -8264,6 +8264,12 @@
         "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
         "mode": "stub-server",
         "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs"
+      },
+      {
+        "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+        "mode": "vendor-live",
+        "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
+        "receipt": "rust/evidence/rxnorm-public-catalog-live.json"
       }
     ],
     "implementation": [
