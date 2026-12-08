@@ -14,9 +14,10 @@ use axum::{
     routing::get,
 };
 use molecule_api::{
-    bond::Registry,
+    bond::{Configure, Registry},
     drug_database::{
-        DrugDatabase, DrugDatabaseError, DrugId, Severity, get_provider, has_provider, set_provider,
+        DrugDatabaseError, DrugId, Severity, check_interactions, get_drug, get_ndcs, get_provider,
+        has_provider, search_drug, set_provider,
     },
     http::HttpError,
 };
@@ -43,36 +44,45 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
         .unwrap(),
     );
     let registry = Registry::default();
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
     assert!(!has_provider(&registry));
-    assert!(matches!(
-        get_provider(&registry),
-        Err(DrugDatabaseError::MissingProvider)
-    ));
-    set_provider(&registry, provider);
-    let provider = get_provider(&registry).unwrap();
+    let missing = get_provider(&registry).err().unwrap();
+    assert!(matches!(missing, DrugDatabaseError::MissingProvider { .. }));
+    assert_eq!(
+        missing.to_string(),
+        "Drug-database provider not configured. Bond one first using bond('drug-database', provider)."
+    );
+    assert!(registry.validate_bonds().is_err());
+    set_provider(&registry, provider.clone()).unwrap();
+    assert!(set_provider(&registry, provider).is_err());
     assert!(has_provider(&registry));
-    assert!(provider.search_drug("  ").await.unwrap().is_empty());
+    assert!(!has_provider(&Registry::default()));
+    assert!(registry.validate_bonds().is_ok());
+    assert!(search_drug(&registry, "  ").await.unwrap().is_empty());
     assert!(
-        provider
-            .check_interactions(&[DrugId::from("12")])
+        check_interactions(&registry, &[DrugId::from("12")])
             .await
             .unwrap()
             .is_empty()
     );
     assert!(matches!(
-        provider.get_drug(&DrugId::from("not-a-code")).await,
+        get_drug(&registry, &DrugId::from("not-a-code")).await,
         Err(DrugDatabaseError::InvalidIdentifier)
     ));
     assert_eq!(calls.load(Ordering::SeqCst), 0);
-    let result = provider.search_drug("rust term & compound").await.unwrap();
+    let result = search_drug(&registry, "rust term & compound")
+        .await
+        .unwrap();
     assert_eq!(result.len(), 2);
     assert_eq!(result[0].id, DrugId::from("12"));
     assert_eq!(result[0].generic_name.as_deref(), Some("Generic fixture"));
     assert!(result[0].brand_name.is_none());
     assert_eq!(result[1].brand_name.as_deref(), Some("Brand fixture"));
     assert_eq!(result[1].source, "rxnorm");
-    let detail = provider
-        .get_drug(&DrugId::from("12"))
+    let detail = get_drug(&registry, &DrugId::from("12"))
         .await
         .unwrap()
         .unwrap();
@@ -81,8 +91,15 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
     assert_eq!(detail.ingredients.len(), 1);
     assert_eq!(detail.ingredients[0].id, Some(DrugId::from("34")));
     assert!(detail.ingredients[0].strength.is_none());
-    let preferred = provider
-        .get_drug(&DrugId::from("13"))
+    assert_eq!(
+        serde_json::to_value(&detail).unwrap(),
+        json!({
+            "id":"12", "name":"Generic fixture", "genericName":"Generic fixture",
+            "brandName":"Brand fixture", "source":"rxnorm", "dosageForms":["Oral Tablet"],
+            "ingredients":[{"id":"34","name":"Ingredient fixture","strength":null}]
+        }),
+    );
+    let preferred = get_drug(&registry, &DrugId::from("13"))
         .await
         .unwrap()
         .unwrap();
@@ -92,18 +109,16 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
         Some("Unrelated brand")
     );
     assert!(
-        provider
-            .get_drug(&DrugId::from("404"))
+        get_drug(&registry, &DrugId::from("404"))
             .await
             .unwrap()
             .is_none()
     );
     assert_eq!(
-        provider.get_ndcs(&DrugId::from("12")).await.unwrap(),
+        get_ndcs(&registry, &DrugId::from("12")).await.unwrap(),
         ["00000000001"]
     );
-    let matched = provider
-        .check_interactions(&[DrugId::from("12"), DrugId::from("34")])
+    let matched = check_interactions(&registry, &[DrugId::from("12"), DrugId::from("34")])
         .await
         .unwrap();
     assert_eq!(matched.len(), 2);
@@ -117,17 +132,14 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
     assert_eq!(matched[1].drug_ids, matched[0].drug_ids);
     for status in ["404", "410", "503"] {
         assert!(
-            provider
-                .check_interactions(&[DrugId::from("12"), DrugId::from(status)])
+            check_interactions(&registry, &[DrugId::from("12"), DrugId::from(status)])
                 .await
                 .unwrap()
                 .is_empty()
         );
     }
     assert!(matches!(
-        provider
-            .check_interactions(&[DrugId::from("12"), DrugId::from("500")])
-            .await,
+        check_interactions(&registry, &[DrugId::from("12"), DrugId::from("500")]).await,
         Err(DrugDatabaseError::Http(HttpError::Rejected(500)))
     ));
     task.abort();
@@ -136,12 +148,13 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
 #[tokio::test]
 #[ignore = "makes read-only requests to the public NLM RxNav service"]
 async fn rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions() {
-    let api = RxNorm::new(Config::default()).unwrap();
-    let matches = api.search_drug("metformin").await.unwrap();
+    let registry = Registry::default();
+    set_provider(&registry, Arc::new(RxNorm::new(Config::default()).unwrap())).unwrap();
+    let matches = search_drug(&registry, "metformin").await.unwrap();
     assert!(!matches.is_empty());
     assert!(matches.iter().all(|drug| drug.source == "rxnorm"));
     let tablet = DrugId::from("860975");
-    let record = api.get_drug(&tablet).await.unwrap().unwrap();
+    let record = get_drug(&registry, &tablet).await.unwrap().unwrap();
     assert!(
         record
             .matched
@@ -151,15 +164,14 @@ async fn rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions() {
     );
     assert!(!record.dosage_forms.is_empty());
     assert!(!record.ingredients.is_empty());
-    let codes = api.get_ndcs(&tablet).await.unwrap();
+    let codes = get_ndcs(&registry, &tablet).await.unwrap();
     assert!(!codes.is_empty());
     assert!(
         codes
             .iter()
             .all(|code| code.bytes().all(|byte| byte.is_ascii_digit()))
     );
-    let reported = api
-        .check_interactions(&[tablet, DrugId::from("1191")])
+    let reported = check_interactions(&registry, &[tablet, DrugId::from("1191")])
         .await
         .unwrap();
     assert!(reported.is_empty());
