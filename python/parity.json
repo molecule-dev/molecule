@@ -10998,6 +10998,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-9f5c7485.json",
+          "case": "Checksum-verified GitHub Actions Chromium on c409a0e9 and mlcl merge d076cf0b from head 9f5c7485. Three live configurations and six scaffold tests passed with zero browser errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-9f0e01c4.json",
           "case": "Checksum-verified hosted Chromium for 9634104c and mlcl merge 6a56ab22 from head 9f0e01c4, across three live configurations and six generated Playwright tests",
           "mode": "browser-e2e"
