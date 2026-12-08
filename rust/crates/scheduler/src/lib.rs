@@ -1,5 +1,9 @@
 //! In-process scheduling on an explicitly supplied Tokio runtime.
 
+mod cloudflare;
+
+pub use cloudflare::{CloudflareScheduler, TriggerOptions};
+
 use std::{
     collections::HashMap,
     panic::AssertUnwindSafe,
@@ -271,6 +275,7 @@ async fn run_task(
     logger: Arc<dyn Logger>,
 ) {
     lock(&entry.status).is_running = true;
+    let running = Running(&entry.status);
     let started = Instant::now();
     let future = entry.definition.run();
     let outcome = AssertUnwindSafe(async {
@@ -294,7 +299,6 @@ async fn run_task(
 
     let failed = matches!(outcome, RunOutcome::Ran(Err(_)));
     let mut status = lock(&entry.status);
-    status.is_running = false;
     if let RunOutcome::Ran(result) = outcome {
         let finished = Utc::now();
         status.last_run_at = Some(finished);
@@ -308,12 +312,21 @@ async fn run_task(
         }
     }
     drop(status);
+    drop(running);
     if failed {
         log(
             &*logger,
             Level::Error,
             &format!("Scheduler task '{}' failed", entry.definition.name()),
         );
+    }
+}
+
+struct Running<'a>(&'a Mutex<TaskStatus>);
+
+impl Drop for Running<'_> {
+    fn drop(&mut self) {
+        lock(self.0).is_running = false;
     }
 }
 

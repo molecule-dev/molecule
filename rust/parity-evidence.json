@@ -7404,6 +7404,29 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-scheduler-cloudflare": {
+    "checks": [
+      {
+        "case": "cloudflare_scheduler_only_runs_on_triggers_and_records_sequential_task_status",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/cloudflare_contract.rs"
+      },
+      {
+        "case": "cloudflare_scheduler_enforces_optional_interval_without_guessing_the_next_trigger",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/cloudflare_contract.rs"
+      },
+      {
+        "case": "cloudflare_scheduler_skips_overlapping_sweeps_and_releases_dropped_runs",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/cloudflare_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/scheduler/src/cloudflare.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-scheduler-default": {
     "checks": [
       {
