@@ -221,27 +221,18 @@ func SetProvider(registry *bond.Registry, provider Provider) error {
 }
 
 func SetNamedProvider(registry *bond.Registry, name string, provider Provider) error {
-	return bond.ReplaceNamed(registry, Category, name, provider)
+	return bond.ReplaceNamedWithDefault(registry, Category, name, provider)
 }
 
 func GetProvider(registry *bond.Registry) (Provider, bool) {
-	if registry == nil {
-		return nil, false
-	}
 	return bond.Get[Provider](registry, Category)
 }
 
 func GetNamedProvider(registry *bond.Registry, name string) (Provider, bool) {
-	if registry == nil {
-		return nil, false
-	}
 	return bond.GetNamed[Provider](registry, Category, name)
 }
 
 func AllProviders(registry *bond.Registry) (map[string]Provider, error) {
-	if registry == nil {
-		return map[string]Provider{}, nil
-	}
 	return bond.Named[Provider](registry, Category)
 }
 

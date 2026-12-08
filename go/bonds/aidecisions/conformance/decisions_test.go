@@ -136,13 +136,13 @@ func TestDecisionRegistryAndInvalidQuestion(t *testing.T) {
 	var registry bond.Registry
 	first := jev.New(jev.Config{})
 	second := laya.New(laya.Config{})
-	if err := aidecisions.SetNamedProvider(&registry, "go-first", first); err != nil {
+	if err := bond.RegisterNamed(&registry, aidecisions.Category, "go-first", first); err != nil {
 		t.Fatal(err)
 	}
 	if selected, err := aidecisions.RequireProvider(&registry); err != nil || selected != first {
 		t.Fatal("sole named fallback failed")
 	}
-	if err := aidecisions.SetNamedProvider(&registry, "go-second", second); err != nil {
+	if err := bond.RegisterNamed(&registry, aidecisions.Category, "go-second", second); err != nil {
 		t.Fatal(err)
 	}
 	if aidecisions.HasProvider(&registry, "") || !aidecisions.HasProvider(&registry, "go-second") {
@@ -157,6 +157,19 @@ func TestDecisionRegistryAndInvalidQuestion(t *testing.T) {
 	}
 	if selected, ok := aidecisions.GetProvider(&registry); !ok || selected != second {
 		t.Fatal("explicit default failed")
+	}
+	var installed bond.Registry
+	if err := installed.ExpectSingleton(aidecisions.Category); err != nil {
+		t.Fatal(err)
+	}
+	if err := aidecisions.SetNamedProvider(&installed, "go-first", first); err != nil {
+		t.Fatal(err)
+	}
+	if err := aidecisions.SetNamedProvider(&installed, "go-second", second); err != nil {
+		t.Fatal(err)
+	}
+	if selected, err := aidecisions.RequireProvider(&installed); err != nil || selected != first || installed.Validate() != nil {
+		t.Fatal("typed named registration did not retain its first default")
 	}
 	input := aidecisions.Input{State: aidecisions.TextState("ticket"), Questions: map[string]aidecisions.Question{
 		"route": aidecisions.Choice("route", aidecisions.Option{Label: "same"}, aidecisions.Option{Label: "same"}),

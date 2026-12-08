@@ -20,6 +20,7 @@ import (
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/ai"
+	"github.com/molecule-dev/molecule/go/core/aidecisions"
 	"github.com/molecule-dev/molecule/go/core/aispeech"
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/analytics"
@@ -185,6 +186,7 @@ type Config struct {
 	AnalyticsMiddleware *requestanalytics.Config
 	// ChatProvider enables generation for project conversations.
 	ChatProvider ai.Provider
+	Decisions    aidecisions.Provider
 	Embeddings   embeddings.Provider
 	Translation  translation.Provider
 	VectorStore  vectorstore.Provider
@@ -392,7 +394,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		category string
 		provider any
 	}{
-		{ai.Category, cfg.ChatProvider}, {embeddings.Category, cfg.Embeddings},
+		{ai.Category, cfg.ChatProvider}, {aidecisions.Category, cfg.Decisions}, {embeddings.Category, cfg.Embeddings},
 		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
 	} {
 		if entry.provider != nil {

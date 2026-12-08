@@ -10,12 +10,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/molecule-dev/molecule/go/bonds/aidecisions/laya"
 	openaispeech "github.com/molecule-dev/molecule/go/bonds/aispeech/openai"
 	"github.com/molecule-dev/molecule/go/bonds/aivideo/minimax"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/embeddings/openai"
 	"github.com/molecule-dev/molecule/go/bonds/translation/google"
 	"github.com/molecule-dev/molecule/go/bonds/vectorstore/memory"
+	"github.com/molecule-dev/molecule/go/core/aidecisions"
 	"github.com/molecule-dev/molecule/go/core/aispeech"
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/embeddings"
@@ -57,6 +59,18 @@ func TestAppAIProviderBonds(t *testing.T) {
 				return
 			}
 			_, _ = io.WriteString(w, `{"data":{"translations":[{"translatedText":"bonjour","detectedSourceLanguage":"en"}]}}`)
+		case "/v1/systemone":
+			var request struct {
+				State     string
+				Questions map[string]struct{ Type string }
+			}
+			if r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer go-fixture-decisions" ||
+				json.NewDecoder(r.Body).Decode(&request) != nil || request.State != "go-invoice" || request.Questions["billing"].Type != "noul" {
+				t.Error("resolved decisions provider produced an unexpected request")
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			_, _ = io.WriteString(w, `{"answers":{"billing":{"noul":0.75}}}`)
 		default:
 			t.Error("resolved provider called an unknown endpoint")
 			w.WriteHeader(http.StatusNotFound)
@@ -72,17 +86,19 @@ func TestAppAIProviderBonds(t *testing.T) {
 		t.Fatal("could not configure the isolated translation fixture")
 	}
 	vectors := new(memory.Provider)
+	decisions := laya.New(laya.Config{BaseURL: server.URL, APIKey: "go-fixture-decisions"})
 	config := Config{Database: pool, JWTSecret: strings.Repeat("a", 40), Resources: []Resource{},
-		RequiredSingletons: []string{embeddings.Category, translation.Category, vectorstore.Category}}
+		RequiredSingletons: []string{aidecisions.Category, embeddings.Category, translation.Category, vectorstore.Category}}
 	if runtime, err := New(t.Context(), config); runtime != nil || err == nil {
 		t.Fatal("application boot accepted missing required AI providers")
 	} else {
 		var missing *bond.UnsatisfiedRequirements
-		if !errors.As(err, &missing) || len(missing.Missing) != 3 {
+		if !errors.As(err, &missing) || len(missing.Missing) != 4 {
 			t.Fatal("application startup did not report all missing AI bonds together")
 		}
 	}
 	config.Embeddings, config.Translation, config.VectorStore = embedder, translator, vectors
+	config.Decisions = decisions
 	runtime, err := New(t.Context(), config)
 	if err != nil {
 		t.Fatal("application could not start with its configured AI bonds")
@@ -100,6 +116,15 @@ func TestAppAIProviderBonds(t *testing.T) {
 	activeStore, err := vectorstore.RequireProvider(registry)
 	if err != nil || activeStore != vectors || !vectorstore.HasProvider(registry) {
 		t.Fatal("application did not retain its typed vector store bond")
+	}
+	activeDecisions, err := aidecisions.RequireProvider(registry)
+	if err != nil || activeDecisions != decisions {
+		t.Fatal("application did not retain its typed decisions bond")
+	}
+	result, err := activeDecisions.Decide(ctx, aidecisions.Input{State: aidecisions.TextState("go-invoice"),
+		Questions: map[string]aidecisions.Question{"billing": aidecisions.YesNo("Is this about an invoice?", "", "")}})
+	if yes, valid := result.Answers["billing"].(aidecisions.YesNoAnswer); err != nil || !valid || !yes.Answer || yes.Probability != 0.75 {
+		t.Fatal("application-scoped decision did not decode its typed answer")
 	}
 	query, err := embeddings.EmbedQuery(ctx, activeEmbedder, "go-search", embeddings.Options{Dimensions: 2})
 	if err != nil || len(query) != 2 {

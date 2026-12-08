@@ -20,10 +20,18 @@ type Registry struct {
 	expected   map[string]struct{}
 }
 
+type registrationMode uint8
+
+const (
+	onlyNew registrationMode = iota
+	overwrite
+	overwriteWithDefault
+)
+
 // Register bonds a default provider in the category. Replace explicitly to
 // change an existing default.
 func Register[T any](registry *Registry, category string, provider T) error {
-	return register(registry, category, "", provider, false)
+	return register(registry, category, "", provider, onlyNew)
 }
 
 // RegisterNamed bonds a provider under a unique name within the category.
@@ -31,12 +39,12 @@ func RegisterNamed[T any](registry *Registry, category, name string, provider T)
 	if !validKey(name) {
 		return fmt.Errorf("bond: invalid provider name")
 	}
-	return register(registry, category, name, provider, false)
+	return register(registry, category, name, provider, onlyNew)
 }
 
 // Replace sets the default provider for a category and can replace a prior bond.
 func Replace[T any](registry *Registry, category string, provider T) error {
-	return register(registry, category, "", provider, true)
+	return register(registry, category, "", provider, overwrite)
 }
 
 // ReplaceNamed installs or replaces a particular named provider.
@@ -44,10 +52,19 @@ func ReplaceNamed[T any](registry *Registry, category, name string, provider T) 
 	if !validKey(name) {
 		return fmt.Errorf("bond: invalid provider name")
 	}
-	return register(registry, category, name, provider, true)
+	return register(registry, category, name, provider, overwrite)
 }
 
-func register(r *Registry, category, name string, provider any, replace bool) error {
+// ReplaceNamedWithDefault sets a named provider and fills a vacant singleton
+// in the same operation. An existing explicit default keeps its identity.
+func ReplaceNamedWithDefault[T any](registry *Registry, category, name string, provider T) error {
+	if !validKey(name) {
+		return fmt.Errorf("bond: invalid provider name")
+	}
+	return register(registry, category, name, provider, overwriteWithDefault)
+}
+
+func register(r *Registry, category, name string, provider any, mode registrationMode) error {
 	if r == nil || !validKey(category) {
 		return fmt.Errorf("bond: registry and category are required")
 	}
@@ -61,7 +78,7 @@ func register(r *Registry, category, name string, provider any, replace bool) er
 		if r.singleton == nil {
 			r.singleton = make(map[string]any)
 		}
-		return set(r.singleton, category, provider, replace)
+		return set(r.singleton, category, provider, mode != onlyNew)
 	}
 	if r.named == nil {
 		r.named = make(map[string]map[string]any)
@@ -73,7 +90,16 @@ func register(r *Registry, category, name string, provider any, replace bool) er
 	if _, present := r.named[category][name]; !present {
 		r.namedOrder[category] = append(r.namedOrder[category], name)
 	}
-	return set(r.named[category], name, provider, replace)
+	if err := set(r.named[category], name, provider, mode != onlyNew); err != nil {
+		return err
+	}
+	if mode == overwriteWithDefault && r.singleton[category] == nil {
+		if r.singleton == nil {
+			r.singleton = make(map[string]any)
+		}
+		r.singleton[category] = provider
+	}
+	return nil
 }
 
 func validKey(key string) bool { return key != "" && key == strings.TrimSpace(key) }

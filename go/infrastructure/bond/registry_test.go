@@ -112,4 +112,22 @@ func TestRegistryConcurrent(t *testing.T) {
 	if providers, err := bond.Named[int](&registry, "category"); err != nil || len(providers) != 64 {
 		t.Fatalf("registrations lost: %d %v", len(providers), err)
 	}
+	for i := range 64 {
+		group.Go(func() {
+			if err := bond.ReplaceNamedWithDefault(&registry, "category", fmt.Sprintf("go-%02d", i), i); err != nil {
+				t.Error(err)
+			}
+			if _, ok := bond.GetSingleton[int](&registry, "category"); !ok {
+				t.Error("named registration did not atomically install a default")
+			}
+		})
+	}
+	group.Wait()
+	selected, _ := bond.GetSingleton[int](&registry, "category")
+	if err := bond.ReplaceNamedWithDefault(&registry, "category", "go-other", -1); err != nil {
+		t.Fatal(err)
+	}
+	if current, ok := bond.GetSingleton[int](&registry, "category"); !ok || current != selected {
+		t.Fatal("a named replacement changed the explicit default")
+	}
 }
