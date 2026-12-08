@@ -3,42 +3,98 @@ package posthog
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"log/slog"
 	"maps"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
-	APIKey    string
-	Host      string
-	GroupType string
-	Timeout   time.Duration
-	Client    httpclient.Client
+	APIKey        string
+	Host          string
+	GroupType     string
+	Timeout       time.Duration
+	Client        httpclient.Client
+	FlushAt       int
+	FlushInterval time.Duration
+	Logger        *slog.Logger
 }
 
 type Provider struct {
 	wire      vendorwire.Transport
 	apiKey    string
 	groupType string
+	queue     *batchQueue
 }
 
 type captured struct {
 	Event      string               `json:"event"`
 	Properties analytics.Properties `json:"properties"`
-	Timestamp  time.Time            `json:"timestamp,omitzero"`
+	Timestamp  string               `json:"timestamp"`
+	UUID       string               `json:"uuid"`
 }
 
 var _ analytics.Provider = (*Provider)(nil)
 var _ analytics.GroupProvider = (*Provider)(nil)
+var _ analytics.Flusher = (*Provider)(nil)
+var _ analytics.Resetter = (*Provider)(nil)
+
+const defaultHost = "https://us.i.posthog.com"
+
+func SecretDefinitions() []secrets.Definition {
+	host, optional := defaultHost, false
+	return []secrets.Definition{
+		{Key: "POSTHOG_API_KEY", Description: "PostHog project API key from Project settings.", HelpURL: "https://app.posthog.com/settings/project", Example: "phc_..."},
+		{Key: "POSTHOG_HOST", Description: "Origin of the configured PostHog instance.", Required: &optional, Example: defaultHost, Default: &host},
+	}
+}
+
+// NewFromEnv layers explicit options over PostHog deployment settings and enables batching.
+func NewFromEnv(config Config) (*Provider, error) {
+	if config.APIKey == "" {
+		config.APIKey = os.Getenv("POSTHOG_API_KEY")
+	}
+	if config.Host == "" {
+		config.Host = os.Getenv("POSTHOG_HOST")
+	}
+	if config.GroupType == "" {
+		config.GroupType = os.Getenv("POSTHOG_GROUP_TYPE")
+	}
+	if config.FlushAt == 0 {
+		config.FlushAt = 20
+	}
+	if config.FlushInterval == 0 {
+		config.FlushInterval = 10 * time.Second
+	}
+	if config.APIKey == "" {
+		logger := config.Logger
+		if logger == nil {
+			logger = slog.Default()
+		}
+		service := secrets.New(nil)
+		_ = service.Register(SecretDefinitions()...)
+		logger.Warn(service.NotConfigured("POSTHOG_API_KEY", "analytics").Error())
+	}
+	return New(config)
+}
+
+// NewClient constructs an independently configured PostHog ingestion client.
+func NewClient(apiKey, host string) (*Provider, error) {
+	return NewFromEnv(Config{APIKey: apiKey, Host: host})
+}
 
 func New(config Config) (*Provider, error) {
 	if config.Host == "" {
-		config.Host = "https://us.i.posthog.com"
+		config.Host = defaultHost
 	}
 	if config.GroupType == "" {
 		config.GroupType = "company"
@@ -47,7 +103,20 @@ func New(config Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{wire: transport, apiKey: config.APIKey, groupType: config.GroupType}, nil
+	if config.FlushAt < 0 || config.FlushAt > maxBatchEvents || config.FlushInterval < 0 {
+		return nil, errors.New("posthog: invalid batch settings")
+	}
+	provider := &Provider{wire: transport, apiKey: config.APIKey, groupType: config.GroupType}
+	if config.APIKey != "" && (config.FlushAt != 0 || config.FlushInterval != 0) {
+		if config.FlushAt == 0 {
+			config.FlushAt = 20
+		}
+		if config.FlushInterval == 0 {
+			config.FlushInterval = 10 * time.Second
+		}
+		provider.queue = newBatchQueue(config.FlushAt, config.FlushInterval, provider.send)
+	}
+	return provider, nil
 }
 
 func (p *Provider) Identify(ctx context.Context, user analytics.User) error {
@@ -99,12 +168,45 @@ func (p *Provider) emit(ctx context.Context, event, distinctID string, traits an
 	properties := make(analytics.Properties, len(traits)+1)
 	maps.Copy(properties, traits)
 	properties["distinct_id"] = distinctID
+	if timestamp.IsZero() {
+		timestamp = time.Now()
+	}
+	encoded, err := json.Marshal(captured{event, properties, timestamp.UTC().Format("2006-01-02T15:04:05.000Z"), uuid.New()})
+	if err != nil {
+		return errors.New("posthog: event properties could not be encoded")
+	}
+	if p.queue != nil {
+		return p.queue.enqueue(encoded)
+	}
+	return p.send(ctx, []json.RawMessage{encoded})
+}
+
+func (p *Provider) send(ctx context.Context, batch []json.RawMessage) error {
 	_, err := p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: "/batch/", Body: struct {
-		APIKey string     `json:"api_key"`
-		Batch  []captured `json:"batch"`
-	}{p.apiKey, []captured{{event, properties, timestamp}}}})
+		APIKey string            `json:"api_key"`
+		Batch  []json.RawMessage `json:"batch"`
+	}{p.apiKey, batch}})
 	return err
 }
+
+// Flush delivers queued events and returns any sanitized upstream failure.
+func (p *Provider) Flush(ctx context.Context) error {
+	if p.queue == nil {
+		return nil
+	}
+	return p.queue.flush(ctx)
+}
+
+// Shutdown stops the automatic flush loop and attempts to deliver its remaining events.
+func (p *Provider) Shutdown(ctx context.Context) error {
+	if p.queue == nil {
+		return nil
+	}
+	return p.queue.shutdown(ctx)
+}
+
+// Reset is a no-op because the server provider holds no ambient identity.
+func (p *Provider) Reset(context.Context) error { return nil }
 
 func identity(userID, anonymousID string) string {
 	if userID != "" {

@@ -2,14 +2,15 @@ package conformance_test
 
 import (
 	"bufio"
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
-	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
@@ -146,12 +147,144 @@ func TestPostHogProtocol(t *testing.T) {
 			if item["event"] != expect.event || props["distinct_id"] != expect.id || props[expect.prop] == nil {
 				t.Fatalf("PostHog did not receive expected event %s", expect.event)
 			}
-			if expect.event == "go-fixture" && item["timestamp"] != "2026-01-02T03:04:05Z" {
+			if expect.event == "go-fixture" && item["timestamp"] != "2026-01-02T03:04:05.000Z" {
 				t.Fatal("PostHog timestamp was not retained")
 			}
 		default:
 			t.Fatalf("PostHog request %s did not arrive", expect.event)
 		}
+	}
+}
+
+func TestPostHogBatchLifecycle(t *testing.T) {
+	type captured struct {
+		Event      string               `json:"event"`
+		Properties analytics.Properties `json:"properties"`
+		UUID       string               `json:"uuid"`
+	}
+	requests := make(chan []captured, 3)
+	var attempts atomic.Int32
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			Key   string     `json:"api_key"`
+			Batch []captured `json:"batch"`
+		}
+		if r.URL.Path != "/batch/" || r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&payload) != nil || payload.Key != "go-posthog-batch-key" {
+			t.Error("batched PostHog request did not match its wire contract")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		requests <- payload.Batch
+		if attempts.Add(1) == 1 {
+			w.WriteHeader(http.StatusServiceUnavailable)
+		}
+	}))
+	defer stub.Close()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	provider, err := posthog.New(posthog.Config{Host: stub.URL, APIKey: "go-posthog-batch-key", FlushAt: 2, FlushInterval: time.Hour})
+	if err != nil {
+		t.Fatal("could not configure queued PostHog ingestion")
+	}
+	defer provider.Shutdown(ctx)
+	inner := map[string]any{"value": "go-original"}
+	if err := provider.Track(ctx, analytics.Event{Name: "go-first", AnonymousID: "go-anonymous", Properties: analytics.Properties{"nested": inner}}); err != nil {
+		t.Fatal("could not enqueue the first event")
+	}
+	inner["value"] = "go-mutated"
+	select {
+	case <-requests:
+		t.Fatal("PostHog delivered before the configured threshold")
+	default:
+	}
+	if err := provider.Track(ctx, analytics.Event{Name: "go-second"}); err != nil {
+		t.Fatal("could not reach the PostHog batch threshold")
+	}
+	await := func() []captured {
+		t.Helper()
+		select {
+		case batch := <-requests:
+			return batch
+		case <-ctx.Done():
+			t.Fatal("timed out waiting for queued PostHog events")
+			return nil
+		}
+	}
+	first := await()
+	if len(first) != 2 || first[0].Event != "go-first" || first[1].Event != "go-second" || first[0].UUID == "" {
+		t.Fatal("batch lost FIFO order, threshold size or event identity")
+	}
+	nested, _ := first[0].Properties["nested"].(map[string]any)
+	if nested["value"] != "go-original" || first[1].Properties["distinct_id"] != "anonymous" {
+		t.Fatal("asynchronous capture did not freeze properties or apply the anonymous fallback")
+	}
+	if err := analytics.Flush(ctx, provider); err != nil {
+		t.Fatal("flushing did not retry the retained failed batch")
+	}
+	resend := await()
+	if len(resend) != 2 || resend[0].UUID != first[0].UUID || resend[1].UUID != first[1].UUID {
+		t.Fatal("retries replaced event identities")
+	}
+	if err := analytics.Reset(ctx, provider); err != nil {
+		t.Fatal("server-side reset was not a no-op")
+	}
+	if err := provider.Track(ctx, analytics.Event{Name: "go-final"}); err != nil || provider.Shutdown(ctx) != nil {
+		t.Fatal("shutdown did not flush the last event")
+	}
+	if last := await(); len(last) != 1 || last[0].Event != "go-final" {
+		t.Fatal("shutdown did not drain exactly the pending event")
+	}
+	if err := provider.Track(ctx, analytics.Event{Name: "go-too-late"}); !errors.Is(err, posthog.ErrClosed) {
+		t.Fatal("closed batch lifecycle still accepted new events")
+	}
+}
+
+func TestPostHogEnvironmentAndTimer(t *testing.T) {
+	t.Setenv("POSTHOG_API_KEY", "")
+	t.Setenv("POSTHOG_HOST", "")
+	t.Setenv("POSTHOG_GROUP_TYPE", "")
+	var messages bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&messages, nil))
+	disabled, err := posthog.NewFromEnv(posthog.Config{Logger: logger})
+	if err != nil || disabled.Track(t.Context(), analytics.Event{}) != nil || disabled.Flush(t.Context()) != nil ||
+		disabled.Shutdown(t.Context()) != nil || strings.Count(messages.String(), "POSTHOG_API_KEY") != 1 {
+		t.Fatal("unconfigured PostHog did not provide a no-op and an actionable warning")
+	}
+	requests := make(chan map[string]any, 1)
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var payload struct {
+			Key   string           `json:"api_key"`
+			Batch []map[string]any `json:"batch"`
+		}
+		if json.NewDecoder(r.Body).Decode(&payload) != nil || payload.Key != "go-environment-posthog" || len(payload.Batch) != 1 {
+			t.Error("environment PostHog configuration produced an unexpected batch")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		requests <- payload.Batch[0]
+	}))
+	defer stub.Close()
+	t.Setenv("POSTHOG_API_KEY", "go-environment-posthog")
+	t.Setenv("POSTHOG_HOST", stub.URL)
+	t.Setenv("POSTHOG_GROUP_TYPE", "workspace")
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	provider, err := posthog.NewFromEnv(posthog.Config{FlushInterval: 15 * time.Millisecond})
+	if err != nil {
+		t.Fatal("could not use PostHog environment settings")
+	}
+	defer provider.Shutdown(ctx)
+	if err := provider.Group(ctx, "go-timer-team", nil); err != nil {
+		t.Fatal("could not queue a timer-flushed group event")
+	}
+	select {
+	case event := <-requests:
+		props, _ := event["properties"].(map[string]any)
+		if event["event"] != "$groupidentify" || props["$group_type"] != "workspace" || props["$group_key"] != "go-timer-team" {
+			t.Fatal("the timer-flushed event lost the configured group dimension")
+		}
+	case <-ctx.Done():
+		t.Fatal("PostHog timer did not deliver a partially filled batch")
 	}
 }
 
@@ -163,7 +296,7 @@ func TestMixpanelProtocol(t *testing.T) {
 	requests := make(chan incoming, 5)
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var items []map[string]any
-		if r.Method != "POST" || r.URL.Query().Get("verbose") != "1" || json.NewDecoder(r.Body).Decode(&items) != nil || len(items) != 1 {
+		if r.Method != "POST" || r.URL.Query().Get("verbose") != "1" || r.URL.Query().Get("ip") != "0" || json.NewDecoder(r.Body).Decode(&items) != nil || len(items) != 1 {
 			t.Error("Mixpanel wire contract did not match")
 			w.WriteHeader(400)
 			return
@@ -212,6 +345,69 @@ func TestMixpanelProtocol(t *testing.T) {
 	}
 	if err := provider.Track(t.Context(), analytics.Event{Name: "go-rejected"}); err == nil || strings.Contains(err.Error(), "private") {
 		t.Fatal("Mixpanel rejection was lost or exposed the raw body")
+	}
+}
+
+func TestMixpanelConfigurationAndDirectClient(t *testing.T) {
+	t.Setenv("MIXPANEL_TOKEN", "")
+	t.Setenv("MIXPANEL_HOST", "")
+	t.Setenv("MIXPANEL_GROUP_TYPE", "")
+	var messages bytes.Buffer
+	logger := slog.New(slog.NewTextHandler(&messages, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	provider, err := mixpanel.NewFromEnv(mixpanel.Config{Logger: logger})
+	if err != nil {
+		t.Fatal("missing analytics credentials prevented provider startup")
+	}
+	sendAll(t, provider)
+	if err := analytics.Flush(t.Context(), provider); err != nil || strings.Count(messages.String(), "MIXPANEL_TOKEN") != 1 {
+		t.Fatal("disabled provider did not return a single actionable configuration warning")
+	}
+	_, err = mixpanel.NewClient(mixpanel.Config{})
+	var configFailure interface {
+		StatusCode() int
+		ErrorKey() string
+	}
+	if !errors.As(err, &configFailure) || configFailure.StatusCode() != 503 || configFailure.ErrorKey() != "config.notConfigured" {
+		t.Fatal("the direct Mixpanel client did not return its tagged configuration error")
+	}
+	requests := make(chan map[string]any, 2)
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var items []map[string]any
+		if r.URL.Path != "/groups" || json.NewDecoder(r.Body).Decode(&items) != nil || len(items) != 1 {
+			t.Error("group profile request did not match the Mixpanel protocol")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		requests <- items[0]
+		_, _ = io.WriteString(w, "1")
+	}))
+	defer stub.Close()
+	t.Setenv("MIXPANEL_TOKEN", "go-synthetic-mixpanel-token")
+	t.Setenv("MIXPANEL_HOST", stub.URL)
+	t.Setenv("MIXPANEL_GROUP_TYPE", "workspace")
+	client, err := mixpanel.NewClient(mixpanel.Config{Debug: true, Logger: logger})
+	if err != nil {
+		t.Fatal("the direct client did not use deployment configuration")
+	}
+	if err := client.Group(t.Context(), "go-private-group-id", nil); err != nil {
+		t.Fatal("the configured default group could not be set")
+	}
+	if err := client.SetGroup(t.Context(), "team", "go-private-group-id", analytics.Properties{"credit": 12}); err != nil {
+		t.Fatal("the explicit group dimension could not be set")
+	}
+	for _, expected := range []struct {
+		Dimension string
+		Size      int
+	}{{"workspace", 0}, {"team", 1}} {
+		request := <-requests
+		traits, ok := request["$set"].(map[string]any)
+		if !ok || len(traits) != expected.Size || request["$group_key"] != expected.Dimension || request["$token"] != "go-synthetic-mixpanel-token" {
+			t.Fatal("group request dropped the configured token, scope or traits")
+		}
+	}
+	logs := messages.String()
+	if !strings.Contains(logs, "Mixpanel ingestion") || strings.Contains(logs, "go-private") || strings.Contains(logs, "go-synthetic") {
+		t.Fatal("debug logging did not isolate delivery diagnostics from request data")
 	}
 }
 
@@ -313,11 +509,15 @@ func TestAnalyticsVendorsLive(t *testing.T) {
 		if token == "" {
 			t.Skip("credential is unset")
 		}
-		provider, err := posthog.New(posthog.Config{Host: os.Getenv("POSTHOG_HOST"), APIKey: token})
+		provider, err := posthog.NewClient("", "")
 		if err != nil {
 			t.Fatal(err)
 		}
+		defer provider.Shutdown(ctx)
 		if err := provider.Track(ctx, event); err != nil {
+			t.Fatal(err)
+		}
+		if err := provider.Flush(ctx); err != nil {
 			t.Fatal(err)
 		}
 	})
@@ -326,13 +526,7 @@ func TestAnalyticsVendorsLive(t *testing.T) {
 		if token == "" {
 			t.Skip("credential is unset")
 		}
-		endpoint := os.Getenv("MIXPANEL_HOST")
-		if endpoint != "" {
-			if _, err := url.ParseRequestURI(endpoint); err != nil || !strings.Contains(endpoint, "://") {
-				endpoint = "https://" + endpoint
-			}
-		}
-		provider, err := mixpanel.New(mixpanel.Config{Endpoint: endpoint, Token: token})
+		provider, err := mixpanel.NewFromEnv(mixpanel.Config{})
 		if err != nil {
 			t.Fatal(err)
 		}
