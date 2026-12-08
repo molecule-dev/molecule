@@ -7537,6 +7537,29 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-realtime-yjs": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/realtime-yjs/src/lib.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs",
+        "case": "yjs_merges_real_javascript_updates_and_sends_room_snapshots"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs",
+        "case": "yjs_tracks_javascript_awareness_ids_and_cleans_up_on_departure"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs",
+        "case": "yjs_transport_application_events_and_room_lifecycle_use_core_provider"
+      }
+    ]
+  },
   "@molecule/api-recurring-schedule": {
     "checks": [
       {
