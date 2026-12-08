@@ -2165,11 +2165,11 @@
       "dependencies": [
         "@molecule/api-analytics"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_analytics_transports.py",
-          "case": "optional first-party POST receiver, identify, track, page and group wire shapes, redacted failure observer, and response cleanup",
+          "case": "original TypeScript identify, track, page and group POST payloads and HTTP failure observer against the same receiver, plus no-op configuration, credential-safe fields and response cleanup",
           "mode": "stub-server"
         }
       ],

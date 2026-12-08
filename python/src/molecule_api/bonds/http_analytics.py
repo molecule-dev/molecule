@@ -54,7 +54,7 @@ class HttpAnalytics:
             if response.is_success:
                 return
             failure = RuntimeError(
-                f"Analytics endpoint responded with HTTP {response.status_code}."
+                f"analytics endpoint responded {response.status_code}"
             )
         except (
             httpx.HTTPError,

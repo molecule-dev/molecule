@@ -4,13 +4,15 @@ import asyncio
 import base64
 import json
 import os
+import shutil
+import subprocess
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
+from pathlib import Path
 from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.analytics import Analytics
 from molecule_api.bonds.http_analytics import HttpAnalytics
 from molecule_api.bonds.mixpanel_analytics import MixpanelAnalytics
@@ -55,9 +57,12 @@ async def receiver(monkeypatch):
                     and query["verbose"] == ["0"]
                 )
             else:
-                content = json.loads(
-                    await reader.readexactly(int(headers["Content-Length"]))
+                content_length = next(
+                    value
+                    for name, value in headers.items()
+                    if name.lower() == "content-length"
                 )
+                content = json.loads(await reader.readexactly(int(content_length)))
                 authenticated = content.pop("api_key", None) == token
             events.put_nowait((method, url.path, authenticated, content))
             status, body = (
@@ -122,9 +127,77 @@ async def test_http_analytics_wire_optional_configuration_and_failure_observer(
     assert events[1]["event"]["timestamp"] == "2026-12-06T00:00:00.000Z"
     assert events[2]["event"]["path"] == "/activity"
     assert events[3]["event"] == {"groupId": "team", "traits": {"active": True}}
-    assert errors == ["Analytics endpoint responded with HTTP 503."]
+    assert errors == ["analytics endpoint responded 503"]
     leaked = receiver.token in caplog.text
     assert not leaked
+
+
+async def test_http_analytics_payloads_and_observer_match_original_typescript(receiver):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/analytics/http/src/index.ts"
+    )
+    if node is None or not source.is_file():
+        pytest.skip("Node and the original HTTP analytics provider are required")
+    url = receiver.origin + "/collect"
+    receiver.statuses.put_nowait((200, b"OK"))
+    receiver.statuses.put_nowait((200, b"OK"))
+    receiver.statuses.put_nowait((200, b"OK"))
+    receiver.statuses.put_nowait((503, b"Unavailable"))
+    expected = await asyncio.to_thread(
+        subprocess.run,
+        [
+            node,
+            "--input-type=module",
+            "-e",
+            """
+        import { registerHooks } from 'node:module';
+        registerHooks({ resolve(name, context, next) {
+          return name === './browser-guard.js' ? next('data:text/javascript,export{}', context)
+            : next(name, context);
+        }});
+        const { createHttpAnalyticsProvider } = await import(process.argv[1]);
+        const errors = [];
+        const client = createHttpAnalyticsProvider({ url: process.argv[2], source: 'oracle',
+          onError: error => errors.push(error.message) });
+        await client.identify({ userId: 'member' });
+        await client.track({ name: 'converted', timestamp: new Date('2026-12-06T00:00:00Z') });
+        await client.page({ path: '/report' });
+        await client.group('workspace');
+        console.log(JSON.stringify(errors));
+        """,
+            source.as_uri(),
+            url,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=15,
+    )
+    originals = [receiver.events.get_nowait()[-1] for _ in range(4)]
+    errors = []
+    client = HttpAnalytics(
+        url, source="oracle", on_error=lambda error: errors.append(str(error))
+    )
+    receiver.statuses.put_nowait((200, b"OK"))
+    receiver.statuses.put_nowait((200, b"OK"))
+    receiver.statuses.put_nowait((200, b"OK"))
+    receiver.statuses.put_nowait((503, b"Unavailable"))
+    try:
+        await client.identify({"userId": "member"})
+        await client.track(
+            {"name": "converted", "timestamp": datetime(2026, 12, 6, tzinfo=UTC)}
+        )
+        await client.page({"path": "/report"})
+        await client.group("workspace")
+    finally:
+        await client.close()
+    actual = [receiver.events.get_nowait()[-1] for _ in range(4)]
+    for left, right in zip(originals, actual, strict=True):
+        assert left.pop("sentAt").endswith("Z") and right.pop("sentAt").endswith("Z")
+    assert actual == originals
+    assert errors == json.loads(expected.stdout)
 
 
 async def test_mixpanel_wire_profile_modifiers_and_rejection(receiver, caplog):
