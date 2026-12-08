@@ -141,3 +141,81 @@ async fn video_ffmpeg_renders_local_fixture_and_preserves_completed_output() {
     );
     assert!(!output.join("rust-cancelled.mp4").exists());
 }
+
+#[tokio::test]
+async fn video_queue_roundtrips_the_node_envelope_and_preserves_terminal_states() {
+    use molecule_api::queue::{QueueName, QueueProvider, ReceiveOptions};
+    use molecule_api_queue::Memory;
+    use molecule_api_video_render::jobs::{
+        JobError, MemoryStore, State, cancel_render, get_render_status, process_render_job,
+        render_video,
+    };
+
+    let queue = Memory::default();
+    let jobs = MemoryStore::default();
+    let mut fixture = message();
+    fixture.options.queue_name = Some("rust-video-fixture".into());
+    fixture.options.job_id = Some("rust-video-fixture-job".into());
+    let first = render_video(
+        &queue,
+        &jobs,
+        fixture.timeline.clone(),
+        fixture.options.clone(),
+    )
+    .await
+    .unwrap();
+    assert_eq!(first.status, State::Queued);
+    assert_eq!(
+        get_render_status(&jobs, &first.job_id)
+            .await
+            .unwrap()
+            .status,
+        State::Queued
+    );
+    assert_eq!(
+        render_video(&queue, &jobs, fixture.timeline, fixture.options).await,
+        Err(JobError::AlreadyExists)
+    );
+
+    let handle = queue
+        .queue(QueueName::new(&first.queue_name).unwrap())
+        .await
+        .unwrap();
+    let delivery = handle
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .remove(0);
+    assert_eq!(delivery.body["jobId"], first.job_id);
+    assert_eq!(delivery.body["options"]["codec"], "libx264");
+    let envelope: Message = serde_json::from_value(delivery.body.clone()).unwrap();
+
+    let dir = tempfile::tempdir().unwrap();
+    let renderer = LocalRenderer::new(
+        PathBuf::from("/rust-test/never-spawn-ffmpeg"),
+        dir.path(),
+        dir.path(),
+        Duration::from_secs(1),
+    )
+    .await
+    .unwrap();
+    let cancelled = cancel_render(&jobs, &first.job_id).await.unwrap();
+    assert_eq!(cancelled.status, State::Cancelled);
+    assert!(cancelled.finished_at.is_some());
+    assert_eq!(
+        process_render_job(&jobs, &renderer, &envelope)
+            .await
+            .unwrap(),
+        cancelled
+    );
+    delivery.ack().await.unwrap();
+    assert_eq!(handle.size().await.unwrap(), 0);
+    assert_eq!(
+        get_render_status(&jobs, "rust-unknown-job")
+            .await
+            .unwrap()
+            .error
+            .as_deref(),
+        Some("Unknown jobId")
+    );
+}

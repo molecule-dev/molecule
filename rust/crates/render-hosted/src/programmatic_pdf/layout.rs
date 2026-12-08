@@ -125,6 +125,8 @@ pub(super) fn interpolate(
             };
             for character in text.chars() {
                 match character {
+                    '"' => out.push_str("&quot;"),
+                    '\'' => out.push_str("&#39;"),
                     '&' => out.push_str("&amp;"),
                     '<' => out.push_str("&lt;"),
                     '>' => out.push_str("&gt;"),
@@ -372,7 +374,7 @@ impl Bounds {
     }
 }
 
-fn units(value: &str) -> Result<f32> {
+pub(crate) fn units(value: &str) -> Result<f32> {
     let value = value.trim();
     let end = value
         .find(|ch: char| !ch.is_ascii_digit() && ch != '.')

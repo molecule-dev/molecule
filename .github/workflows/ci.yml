@@ -487,6 +487,22 @@ jobs:
           export MOLECULE_TEST_FFMPEG="$(command -v ffmpeg)"
           cargo +stable test -p molecule-api-video-render --locked --test video_contract video_ffmpeg_renders_local_fixture_and_preserves_completed_output -- --exact --ignored
           cargo +stable test -p molecule-api-audio-render --locked --test audio_render_contract audio_render_live_mixes_synthetic_pcm_with_timeline_pan_and_atomic_output -- --exact --ignored
+      - name: Render PDF and screenshots with pinned Chromium
+        working-directory: rust
+        timeout-minutes: 8
+        run: |
+          browser_fixture="$(mktemp -d)"
+          trap 'rm -rf "$browser_fixture"' EXIT
+          export PLAYWRIGHT_BROWSERS_PATH="$browser_fixture/browsers"
+          npm install --prefix "$browser_fixture" --ignore-scripts --no-audit --no-fund --no-package-lock playwright@1.64.1
+          node "$browser_fixture/node_modules/playwright/cli.js" install --only-shell chromium
+          shell_path="$(find "$PLAYWRIGHT_BROWSERS_PATH" -type f -name chrome-headless-shell -print -quit)"
+          test -x "$shell_path"
+          export MOLECULE_TEST_CHROMIUM="$browser_fixture/fixture-chromium"
+          # This wrapper runs only the isolated, synthetic test fixtures on the hosted runner.
+          printf '#!/bin/sh\nexec "%s" --no-sandbox "$@"\n' "$shell_path" > "$MOLECULE_TEST_CHROMIUM"
+          chmod 700 "$MOLECULE_TEST_CHROMIUM"
+          cargo +stable test -p molecule-api-render-hosted --locked --test chromium_pdf_contract --test chromium_screenshot_contract -- --ignored
       - name: Run native Tesseract OCR contract
         working-directory: rust
         run: |
@@ -543,6 +559,16 @@ jobs:
           export MOLECULE_TEST_DUCKDB_NODE="$(command -v node)"
           export MOLECULE_TEST_DUCKDB_NODE_DIR="$duckdb_fixture"
           cargo +stable test -p molecule-api-project-archive-external-state-duckdb --locked --test duckdb_state_contract duckdb_archive_reopens_with_the_real_pinned_engine -- --exact --ignored
+      - name: Exercise SQLx against the pinned PGlite WebAssembly engine
+        working-directory: rust
+        timeout-minutes: 5
+        run: |
+          pglite_fixture="$(mktemp -d)"
+          trap 'rm -rf "$pglite_fixture"' EXIT
+          npm install --prefix "$pglite_fixture" --legacy-peer-deps --ignore-scripts --no-audit --no-fund --no-package-lock @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+          export MOLECULE_TEST_PGLITE_NODE="$(command -v node)"
+          export MOLECULE_TEST_PGLITE_ENGINE="$pglite_fixture"
+          cargo +stable test -p molecule-api-database-pglite --locked --test pglite_contract pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows -- --exact --ignored
       - name: Run PostgreSQL resource contracts
         working-directory: rust
         env:

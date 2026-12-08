@@ -2804,6 +2804,26 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-database-pglite": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/database-pglite/src/lib.rs",
+      "rust/crates/database-pglite/src/engine.mjs",
+      "rust/crates/sqlx/src/postgres.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
+        "case": "pglite_rejects_untrusted_engine_paths_before_starting"
+      },
+      {
+        "mode": "local-live",
+        "path": "rust/crates/database-pglite/tests/pglite_contract.rs",
+        "case": "pglite_live_sqlx_preserves_savepoints_native_constraints_and_persistent_rows"
+      }
+    ]
+  },
   "@molecule/api-database-postgresql": {
     "checks": [
       {
@@ -7008,6 +7028,26 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-pdf-puppeteer": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/render-hosted/src/chromium.rs",
+      "rust/crates/render-hosted/src/chromium_pdf.rs",
+      "rust/crates/render-hosted/src/programmatic_pdf.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/render-hosted/tests/chromium_pdf_contract.rs",
+        "case": "chromium_pdf_checks_configuration_and_page_options_before_launch"
+      },
+      {
+        "mode": "local-live",
+        "path": "rust/crates/render-hosted/tests/chromium_pdf_contract.rs",
+        "case": "chromium_pdf_prints_html_and_template_without_external_document_requests"
+      }
+    ]
+  },
   "@molecule/api-permissions": {
     "checks": [
       {
@@ -9505,6 +9545,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-screenshots-puppeteer": {
+    "status": "partial",
+    "implementation": [
+      "rust/crates/render-hosted/src/chromium.rs",
+      "rust/crates/render-hosted/src/chromium_screenshot.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/render-hosted/tests/chromium_screenshot_contract.rs",
+        "case": "chromium_screenshot_rejects_invalid_viewports_before_spawning_a_browser"
+      },
+      {
+        "mode": "local-live",
+        "path": "rust/crates/render-hosted/tests/chromium_screenshot_contract.rs",
+        "case": "chromium_screenshot_renders_scaled_png_and_bounded_full_page_jpeg"
+      }
+    ]
+  },
   "@molecule/api-search": {
     "checks": [
       {
@@ -10622,7 +10681,8 @@
     "status": "partial",
     "implementation": [
       "rust/crates/video-render/src/lib.rs",
-      "rust/crates/video-render/src/worker.rs"
+      "rust/crates/video-render/src/worker.rs",
+      "rust/crates/video-render/src/jobs.rs"
     ],
     "checks": [
       {
@@ -10634,6 +10694,11 @@
         "mode": "local-live",
         "path": "rust/crates/video-render/tests/video_contract.rs",
         "case": "video_ffmpeg_renders_local_fixture_and_preserves_completed_output"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/video-render/tests/video_contract.rs",
+        "case": "video_queue_roundtrips_the_node_envelope_and_preserves_terminal_states"
       }
     ]
   },

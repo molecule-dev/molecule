@@ -3,6 +3,8 @@
 mod compose;
 mod layout;
 
+pub(crate) use layout::units;
+
 use std::sync::Arc;
 
 use async_trait::async_trait;
@@ -119,7 +121,7 @@ impl PdfProvider for NativePdf {
         options: Option<&Options>,
     ) -> Result<Vec<u8>> {
         validate_html(template)?;
-        let html = layout::interpolate(template, data, &self.config.open, &self.config.close)?;
+        let html = interpolate_html(template, data, &self.config.open, &self.config.close)?;
         self.render_html(&html, options).await
     }
 
@@ -169,7 +171,16 @@ impl PdfProvider for NativePdf {
     }
 }
 
-fn validate_html(html: &str) -> Result<()> {
+pub(crate) fn interpolate_html(
+    template: &str,
+    data: &Map<String, Value>,
+    open: &str,
+    close: &str,
+) -> Result<String> {
+    layout::interpolate(template, data, open, close)
+}
+
+pub(crate) fn validate_html(html: &str) -> Result<()> {
     if html.trim().is_empty() {
         return Err(crate::invalid_input());
     }

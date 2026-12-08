@@ -1,0 +1,15 @@
+[package]
+name = "molecule-api-database-pglite"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
+tempfile = "=3.27.0"
+tokio = { workspace = true, features = ["fs", "process"] }
+
+[lints]
+workspace = true

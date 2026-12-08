@@ -11,9 +11,9 @@ use serde::{Deserialize, Serialize};
 use crate::{MISSING_KEY, base64_bound, decode, input_too_large, invalid_input};
 
 const MAX_VIEWPORT: u32 = 3840;
-const MAX_FULL_PAGE_HEIGHT: u32 = 20_000;
+pub(crate) const MAX_FULL_PAGE_HEIGHT: u32 = 20_000;
 const MAX_PIXELS: u64 = 25_000_000;
-const MAX_RESULT_BYTES: usize = 12 * 1024 * 1024;
+pub(crate) const MAX_RESULT_BYTES: usize = 12 * 1024 * 1024;
 const MAX_RESPONSE_BYTES: usize = base64_bound(MAX_RESULT_BYTES) + 1024;
 
 pub struct MoleculeScreenshot {
@@ -92,11 +92,7 @@ impl MoleculeScreenshot {
             return Err(HttpError::InvalidResponse.into());
         }
         let image = decode(&result.data, result.bytes, MAX_RESULT_BYTES)?;
-        let expected_signature: &[u8] = match format {
-            Format::Png => b"\x89PNG\r\n\x1a\n",
-            Format::Jpeg => b"\xff\xd8\xff",
-        };
-        if !image.starts_with(expected_signature) {
+        if !matches_format(&image, format) {
             return Err(HttpError::InvalidResponse.into());
         }
         Ok(Capture {
@@ -136,7 +132,18 @@ fn validate_source(source: &Source) -> Result<(), ServiceError> {
     }
 }
 
-fn validate_options(options: Options) -> Result<(), ServiceError> {
+pub(crate) fn matches_format(image: &[u8], format: Format) -> bool {
+    image.starts_with(match format {
+        Format::Png => b"\x89PNG\r\n\x1a\n",
+        Format::Jpeg => b"\xff\xd8\xff",
+    })
+}
+
+pub(crate) fn fits_capture(width: u32, height: f64, scale: f64) -> bool {
+    f64::from(width) * height * scale.powi(2) <= MAX_PIXELS as f64
+}
+
+pub(crate) fn validate_viewport(options: Options) -> Result<(), ServiceError> {
     let width = options.width.unwrap_or(1280);
     let height = options.height.unwrap_or(800);
     let scale = options.scale.unwrap_or(1.0);
@@ -150,12 +157,21 @@ fn validate_options(options: Options) -> Result<(), ServiceError> {
     {
         return Err(invalid_input());
     }
+    Ok(())
+}
+
+fn validate_options(options: Options) -> Result<(), ServiceError> {
+    validate_viewport(options)?;
     let capture_height = if options.full_page.unwrap_or(false) {
         MAX_FULL_PAGE_HEIGHT
     } else {
-        height
+        options.height.unwrap_or(800)
     };
-    if f64::from(width) * f64::from(capture_height) * scale * scale > MAX_PIXELS as f64 {
+    if !fits_capture(
+        options.width.unwrap_or(1280),
+        f64::from(capture_height),
+        options.scale.unwrap_or(1.0),
+    ) {
         return Err(invalid_input());
     }
     Ok(())

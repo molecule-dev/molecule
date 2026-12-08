@@ -1,12 +1,16 @@
 //! Native PostgreSQL queries, SQLSTATE errors and transactional connection leases.
 
 use std::str::FromStr;
+#[cfg(unix)]
+use std::{path::Path, time::Duration};
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
 use molecule_api::database::{
     Cell, DatabaseError, Field, Parameter, ParameterType, QueryResult, Row,
 };
+#[cfg(unix)]
+use sqlx::postgres::PgSslMode;
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
 use uuid::Uuid;
@@ -27,6 +31,32 @@ impl Postgres {
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
         let pool = PgPoolOptions::new()
+            .connect_with(options)
+            .await
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Ok(Self { pool, reporter })
+    }
+
+    /// Open one PostgreSQL wire-protocol connection to an isolated local socket.
+    #[cfg(unix)]
+    pub async fn open_local_socket(
+        directory: &Path,
+        port: u16,
+        acquire_timeout: Duration,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
+        let options = PgConnectOptions::new_without_pgpass()
+            .host("localhost")
+            .socket(directory)
+            .port(port)
+            .username("postgres")
+            .password("")
+            .database("postgres")
+            .ssl_mode(PgSslMode::Disable)
+            .disable_statement_logging();
+        let pool = PgPoolOptions::new()
+            .max_connections(1)
+            .acquire_timeout(acquire_timeout)
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;

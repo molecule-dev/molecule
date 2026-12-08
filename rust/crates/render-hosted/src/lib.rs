@@ -1,5 +1,8 @@
 //! Molecule hosted document and page rendering providers.
 
+mod chromium;
+pub mod chromium_pdf;
+pub mod chromium_screenshot;
 pub mod image;
 pub mod pdf;
 pub mod programmatic_pdf;

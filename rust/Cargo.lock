@@ -4596,6 +4596,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-database-pglite"
+version = "0.1.0"
+dependencies = [
+ "molecule-api",
+ "molecule-api-sqlx",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "molecule-api-database-remote"
 version = "0.1.0"
 dependencies = [
@@ -6333,12 +6343,15 @@ dependencies = [
  "base64 0.22.1",
  "chrono",
  "encoding_rs",
+ "futures-util",
  "lopdf",
  "molecule-api",
  "molecule-api-http",
  "serde",
  "serde_json",
+ "tempfile",
  "tokio",
+ "tokio-tungstenite 0.28.0",
 ]
 
 [[package]]
@@ -7044,11 +7057,16 @@ dependencies = [
 name = "molecule-api-video-render"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "chrono",
+ "molecule-api",
+ "molecule-api-queue",
  "serde",
  "serde_json",
  "tempfile",
  "tokio",
  "tokio-util",
+ "uuid",
 ]
 
 [[package]]
