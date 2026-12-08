@@ -3,9 +3,9 @@
   "case": "jev_live_classifies_one_synthetic_statement",
   "mode": "vendor-live",
   "result": "passed",
-  "verifiedAt": "2026-12-07T22:28:38Z",
-  "runtimeCommit": "7c7271d089067eb0f015663ec7120ff9c90c086c",
-  "sourceTree": "8829e9cec861a254b0a5a067a1d6818ca4f94da5",
+  "verifiedAt": "2026-12-08T23:00:04Z",
+  "runtimeCommit": "98057eddefdfbfd18caa59a9354e0ea83f9b37ff",
+  "sourceTree": "22bd1e52aa4856cd8e16faa1f260c822db327647",
   "environment": "Codex Cloud",
   "command": [
     "cargo",
@@ -19,11 +19,12 @@
     "decisions_contract",
     "jev_live_classifies_one_synthetic_statement",
     "--",
-    "--ignored",
-    "--test-threads=1"
+    "--exact",
+    "--ignored"
   ],
   "scope": {
-    "operation": "one authenticated TypeSafe Jev classification using a synthetic rust-prefixed statement"
+    "operation": "one authenticated synthetic TypeSafe Jev decision resolved through the application registry",
+    "configuredCredentialNames": 1
   },
   "tests": {
     "passed": 1,

@@ -770,6 +770,12 @@
           "case": "laya_keyless_fixture_and_named_default_rules",
           "mode": "contract",
           "path": "rust/crates/ai-decisions/tests/decisions_contract.rs"
+        },
+        {
+          "case": "jev_live_classifies_one_synthetic_statement",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-decisions/tests/decisions_contract.rs",
+          "receipt": "rust/evidence/jev-decisions-live.json"
         }
       ],
       "implementation": [
