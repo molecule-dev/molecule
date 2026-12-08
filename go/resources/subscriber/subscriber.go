@@ -10,7 +10,6 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
-	"slices"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -18,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/uptime"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const table = "subscribers"
@@ -47,7 +47,6 @@ var (
 
 var (
 	columns = []string{"id", "channel", "address", "topic", "status", "metadata", "confirmedAt", "unsubscribedAt", "createdAt", "updatedAt"}
-	email   = regexp.MustCompile(`^[^\s@]+@[^\s@]+\.[^\s@]+$`)
 	phone   = regexp.MustCompile(`^\+?[1-9][0-9]{6,14}$`)
 )
 
@@ -118,10 +117,10 @@ func (m *Manager) Create(ctx context.Context, input Input) (Created, error) {
 	if m == nil || m.service == nil {
 		return Created{}, ErrForbidden
 	}
-	if !validChannel(input.Channel) {
+	if !IsChannel(input.Channel) {
 		return Created{}, ErrInvalidChannel
 	}
-	if !validAddress(input.Channel, input.Address) {
+	if !IsValidAddress(input.Channel, input.Address) {
 		return Created{}, ErrInvalidAddress
 	}
 	var metadata any
@@ -132,7 +131,14 @@ func (m *Manager) Create(ctx context.Context, input Input) (Created, error) {
 	if topic != nil && *topic == "" {
 		topic = nil
 	}
-	confirm, optOut := token(), token()
+	confirm, err := GenerateToken(0)
+	if err != nil {
+		return Created{}, err
+	}
+	optOut, err := GenerateToken(0)
+	if err != nil {
+		return Created{}, err
+	}
 	id := uuid.New()
 	now := m.service.clock().UTC()
 	value, err := m.service.store.Create(ctx, table, database.Record{"id": id, "channel": string(input.Channel),
@@ -149,7 +155,7 @@ func (m *Manager) Create(ctx context.Context, input Input) (Created, error) {
 		return Created{}, errors.New("subscriber: database omitted the created row")
 	}
 	value.Data["metadata"] = metadata
-	result, err := decode(value.Data)
+	result, err := ToPublicSubscriber(value.Data)
 	if err != nil {
 		return Created{}, err
 	}
@@ -170,10 +176,10 @@ func (m *Manager) List(ctx context.Context, query Query) (Page, error) {
 	if m == nil || m.service == nil {
 		return Page{}, ErrForbidden
 	}
-	if query.Channel != "" && !validChannel(query.Channel) {
+	if query.Channel != "" && !IsChannel(query.Channel) {
 		return Page{}, ErrInvalidChannel
 	}
-	if query.Status != "" && !slices.Contains([]Status{Pending, Confirmed, Unsubscribed}, query.Status) {
+	if query.Status != "" && !IsStatus(query.Status) {
 		return Page{}, ErrInvalidStatus
 	}
 	where := make([]database.Condition, 0, 3)
@@ -204,7 +210,7 @@ func (m *Manager) List(ctx context.Context, query Query) (Page, error) {
 	}
 	result := Page{Data: make([]Subscriber, 0, len(rows)), Page: page, Limit: limit, Total: total}
 	for _, row := range rows {
-		item, err := decode(row)
+		item, err := ToPublicSubscriber(row)
 		if err != nil {
 			return Page{}, err
 		}
@@ -246,16 +252,13 @@ func (s *Service) transition(ctx context.Context, column, timestamp, raw string,
 	if err != nil || len(decoded) != 32 {
 		return Subscriber{}, ErrInvalidToken
 	}
+	digest := tokenDigest(raw)
 	var result Subscriber
 	err = s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		condition := equal(column, tokenDigest(raw))
+		// Legacy subscribers store the original token while new rows store its
+		// digest. Both predicates remain valid while another request migrates it.
+		condition := database.Condition{Field: column, Operator: database.In, Value: []string{digest, raw}}
 		item, err := first(ctx, tx, []database.Condition{condition})
-		if errors.Is(err, ErrNotFound) {
-			// A database provisioned by the TypeScript runtime may still
-			// hold a plaintext token. It remains usable after migration.
-			condition.Value = raw
-			item, err = first(ctx, tx, []database.Condition{condition})
-		}
 		if errors.Is(err, ErrNotFound) {
 			return ErrInvalidToken
 		}
@@ -279,10 +282,11 @@ func (s *Service) transition(ctx context.Context, column, timestamp, raw string,
 		}
 		if item.Status == status {
 			result = item
-			return nil
+			_, err := tx.UpdateMany(ctx, table, []database.Condition{equal("id", item.ID), equal(column, raw)}, database.Record{column: digest})
+			return err
 		}
 		now := s.clock().UTC()
-		_, err = tx.UpdateMany(ctx, table, where, database.Record{"status": string(status), timestamp: now, "updatedAt": now})
+		_, err = tx.UpdateMany(ctx, table, where, database.Record{"status": string(status), timestamp: now, "updatedAt": now, column: digest})
 		if err != nil {
 			return err
 		}
@@ -301,10 +305,11 @@ func first(ctx context.Context, store database.DataStore, where []database.Condi
 	if len(rows) == 0 {
 		return Subscriber{}, ErrNotFound
 	}
-	return decode(rows[0])
+	return ToPublicSubscriber(rows[0])
 }
 
-func decode(row database.Record) (Subscriber, error) {
+// ToPublicSubscriber converts persisted data without copying either bearer token.
+func ToPublicSubscriber(row database.Record) (Subscriber, error) {
 	result := Subscriber{ID: resourcewire.ID(row["id"]), Topic: resourcewire.OptionalString(row["topic"]),
 		ConfirmedAt: resourcewire.OptionalTime(row["confirmedAt"]), UnsubscribedAt: resourcewire.OptionalTime(row["unsubscribedAt"]),
 		CreatedAt: resourcewire.Time(row["createdAt"]), UpdatedAt: resourcewire.Time(row["updatedAt"])}
@@ -312,33 +317,43 @@ func decode(row database.Record) (Subscriber, error) {
 	status, _ := row["status"].(string)
 	channel, _ := row["channel"].(string)
 	result.Status, result.Channel = Status(status), Channel(channel)
-	if result.ID == "" || !validChannel(result.Channel) {
+	if result.ID == "" || !IsChannel(result.Channel) || !IsStatus(result.Status) {
 		return Subscriber{}, errors.New("subscriber: malformed stored row")
 	}
 	if raw := resourcewire.OptionalString(row["metadata"]); raw != nil {
-		value := bytes.TrimSpace([]byte(*raw))
-		if len(value) != 0 && json.Valid(value) && (value[0] == '{' || value[0] == '[') {
-			result.Metadata = json.RawMessage(value)
-		}
+		result.Metadata = ParseMetadata(json.RawMessage(*raw))
 	}
 	return result, nil
+}
+
+// ParseMetadata retains valid JSON objects and arrays. Missing or malformed data yields nil.
+func ParseMetadata(raw json.RawMessage) json.RawMessage {
+	value := bytes.TrimSpace(raw)
+	if len(value) == 0 || (value[0] != '{' && value[0] != '[') || !json.Valid(value) {
+		return nil
+	}
+	return bytes.Clone(value)
 }
 
 func equal(field, value string) database.Condition {
 	return database.Condition{Field: field, Operator: database.Equal, Value: value}
 }
 
-func validChannel(channel Channel) bool {
+func IsChannel(channel Channel) bool {
 	return channel == Email || channel == SMS || channel == Webhook
 }
 
-func validAddress(channel Channel, address string) bool {
+func IsStatus(status Status) bool {
+	return status == Pending || status == Confirmed || status == Unsubscribed
+}
+
+func IsValidAddress(channel Channel, address string) bool {
 	if address == "" || len(address) > 2048 {
 		return false
 	}
 	switch channel {
 	case Email:
-		return email.MatchString(address)
+		return validation.IsEmail(address, false)
 	case SMS:
 		return phone.MatchString(address)
 	case Webhook:
@@ -349,10 +364,19 @@ func validAddress(channel Channel, address string) bool {
 	}
 }
 
-func token() string {
-	bytes := [32]byte{}
-	rand.Read(bytes[:])
-	return base64.RawURLEncoding.EncodeToString(bytes[:])
+// GenerateToken returns a random URL-safe token. Zero selects the default 32 bytes.
+func GenerateToken(size int) (string, error) {
+	if size == 0 {
+		size = 32
+	}
+	if size < 1 || size > 1024 {
+		return "", errors.New("subscriber: invalid token size")
+	}
+	buffer := make([]byte, size)
+	if _, err := rand.Read(buffer); err != nil {
+		return "", errors.New("subscriber: could not generate token")
+	}
+	return base64.RawURLEncoding.EncodeToString(buffer), nil
 }
 
 func tokenDigest(raw string) string {

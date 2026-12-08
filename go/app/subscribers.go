@@ -52,6 +52,7 @@ func (h handlers) createSubscriber(w http.ResponseWriter, r *http.Request, viewe
 	if !h.limiter.allow(w, r, "subscriber:subscribe", viewer.UserID, 30) {
 		return
 	}
+	prepareSubscriberTokenResponse(w)
 	var body map[string]json.RawMessage
 	if !httpmiddleware.ParseJSON(r, w, &body) {
 		return

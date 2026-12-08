@@ -7,6 +7,7 @@ import (
 	"net/http/httptest"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -63,6 +64,7 @@ func subscribersHTTP(t *testing.T, pool database.Pool) {
 	f.call(403, "GET", entries, outsider, "")
 	f.call(400, "POST", entries, admin, `{"channel":"invalid","address":"go-invalid"}`)
 	f.call(400, "POST", entries, admin, `{"channel":"webhook","address":"file:///tmp/go-invalid"}`)
+	f.call(400, "POST", entries, admin, `{"channel":"email","address":"go-recipient\u00a0@example.com"}`)
 	f.call(400, "GET", entries+"?status=invalid", admin, "")
 	var created subscriber.Created
 	response := f.call(201, "POST", entries, admin, request)
@@ -146,11 +148,48 @@ func subscribersHTTP(t *testing.T, pool database.Pool) {
 	legacyID, confirmLegacy, optOutLegacy := uuid.New(), opaque(), opaque()
 	if _, err := store.Create(t.Context(), "subscribers", database.Record{"id": legacyID, "channel": "sms",
 		"address": "+15005550006", "status": "pending", "confirmToken": confirmLegacy, "unsubscribeToken": optOutLegacy,
+		"topic": "go-legacy", "metadata": `{"origin":"go-existing"}`,
 		"createdAt": time.Now().UTC(), "updatedAt": time.Now().UTC()}); err != nil {
 		t.Fatal("could not create pre-existing TypeScript subscription fixture")
 	}
-	if legacy := read(tokenCall(200, "GET", "confirm", confirmLegacy).Body.Bytes()); legacy.ID != legacyID || legacy.Status != subscriber.Confirmed {
-		t.Fatal("pre-existing subscriber could no longer confirm")
+	const browsers = 4
+	var requests sync.WaitGroup
+	var replies [browsers]*httptest.ResponseRecorder
+	for index := range replies {
+		requests.Go(func() {
+			replies[index] = httptest.NewRecorder()
+			f.runtime.ServeHTTP(replies[index], httptest.NewRequest("GET", entries+"/confirm/"+confirmLegacy, nil))
+		})
+	}
+	requests.Wait()
+	var confirmedAt string
+	for _, reply := range replies {
+		if reply.Code != 200 {
+			t.Fatalf("concurrent confirmation of a pre-existing subscriber returned %d", reply.Code)
+		}
+		legacy := read(reply.Body.Bytes())
+		if legacy.ID != legacyID || legacy.Status != subscriber.Confirmed || legacy.ConfirmedAt == nil ||
+			!strings.Contains(string(legacy.Metadata), "go-existing") {
+			t.Fatal("legacy confirmation did not retain the subscription state and metadata")
+		}
+		if confirmedAt != "" && *legacy.ConfirmedAt != confirmedAt {
+			t.Fatal("concurrent use of a legacy token changed the confirmation timestamp")
+		}
+		confirmedAt = *legacy.ConfirmedAt
+	}
+	optOut := read(tokenCall(200, "POST", "unsubscribe", optOutLegacy).Body.Bytes())
+	if optOut.Status != subscriber.Unsubscribed || optOut.ConfirmedAt == nil || *optOut.ConfirmedAt != confirmedAt {
+		t.Fatal("the legacy unsubscribe token stopped working after confirmation migrated")
+	}
+	legacyRow, err := store.FindByID(t.Context(), "subscribers", legacyID)
+	if err != nil || legacyRow == nil {
+		t.Fatal("legacy subscriber could not be inspected after migration")
+	}
+	for _, column := range []string{"confirmToken", "unsubscribeToken"} {
+		stored, ok := legacyRow[column].(string)
+		if !ok || !strings.HasPrefix(stored, "sha256:") {
+			t.Fatal("legacy subscriber credential remained recoverable after use")
+		}
 	}
 	f.call(204, "DELETE", path, admin, "")
 	f.call(404, "GET", path, admin, "")
