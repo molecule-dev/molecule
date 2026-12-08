@@ -3105,6 +3105,14 @@
         "case": "postgres_verifies_remote_tls_and_honors_explicit_mode",
         "mode": "contract",
         "path": "rust/crates/sqlx/src/postgres.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium auth and Redis CRUD passed on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48126040618/job/147689156064",
+        "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-verified-middleware-live.json"
       }
     ],
     "implementation": [
@@ -3196,6 +3204,14 @@
         "case": "sqlite_migrates_shared_postgres_defaults_without_changing_quoted_literals",
         "mode": "contract",
         "path": "rust/crates/sqlx/tests/migration_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium auth and Redis CRUD passed on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48126040618/job/147689156064",
+        "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-verified-middleware-live.json"
       }
     ],
     "implementation": [
@@ -6045,6 +6061,14 @@
         "case": "hono_webcrypto_and_rust_verify_cookie_signatures_across_key_rotation",
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/cookie_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium auth and Redis CRUD passed on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48126040618/job/147689156064",
+        "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-verified-middleware-live.json"
       }
     ],
     "implementation": [
@@ -9870,6 +9894,14 @@
         "runtimeCommit": "09d4783ffd5aec44f32edb0db8b3b9c3d73688be",
         "url": "https://github.com/molecule-dev/mlcl/blob/97aa28236a9ffa44284edc29e76caf8b2aeb072b/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-zero-unported-scaffold-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium auth and Redis CRUD passed on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48126040618/job/147689156064",
+        "runtimeCommit": "ab41dd10dcb498196b38d33b4ddfeea420784c08",
+        "url": "https://github.com/molecule-dev/mlcl/blob/ef2d5e1b0e380d3ecd81eb3de987cf5d373b9b4b/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-verified-middleware-live.json"
       }
     ],
     "implementation": [
