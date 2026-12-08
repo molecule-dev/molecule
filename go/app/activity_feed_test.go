@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -45,6 +46,18 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(400, "POST", path, author, `{"action":"","resourceType":"go-article","resourceId":"go-one"}`)
 	f.call(400, "POST", path, author, `{"action":"go-invalid","resourceType":"go-article","resourceId":"go-one","metadata":[]}`)
+	for _, test := range []struct{ endpoint, body, reason string }{
+		{path, `[]`, ": Invalid input: expected object, received array"},
+		{path, `{"action":7,"resourceType":"","metadata":null,"actorId":"ignored"}`, "action: Invalid input: expected string, received number, resourceType: Too small: expected string to have >=1 characters, resourceId: Invalid input: expected string, received undefined, metadata: Invalid input: expected record, received null"},
+		{path + "/seen", `{"upToId":null}`, "upToId: Invalid input: expected string, received null"},
+		{path + "/seen", fmt.Sprintf(`{"upToId":%q}`, strings.Repeat("🧪", 256)), "upToId: Too big: expected string to have <=255 characters"},
+	} {
+		response := f.call(400, "POST", test.endpoint, author, test.body)
+		var result struct{ Error, ErrorKey string }
+		if json.Unmarshal(response.Body.Bytes(), &result) != nil || result.ErrorKey != "activityFeed.error.validationFailed" || result.Error != test.reason {
+			t.Fatalf("validation differed from the reference for %s: %s", test.endpoint, response.Body.String())
+		}
+	}
 	log := func(token, payload string) activityfeed.Activity {
 		t.Helper()
 		var entry activityfeed.Activity
@@ -84,8 +97,14 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	if got := page(path+"/feed?resourceType=go-article&limit=1&offset=1", viewer); got.Total != 2 || got.Limit != 1 || got.Offset != 1 || len(got.Data) != 1 || got.Data[0].ID != first.ID {
 		t.Fatal("paginated feed omitted matching events or chronological order")
 	}
+	if got := page(path+"/feed?limit="+url.QueryEscape("\ufeff1row")+"&offset=1result", viewer); got.Total != 2 || got.Limit != 1 || got.Offset != 1 || len(got.Data) != 1 || got.Data[0].ID != first.ID {
+		t.Fatal("pagination did not recognize the TypeScript decimal prefix")
+	}
 	if got := page(path+"/feed?action=go-edited", author); got.Total != 1 || got.Data[0].ID != second.ID {
 		t.Fatal("action did not filter the activity feed")
+	}
+	if got := page(path+"/feed?resourceType=", author); got.Total != 0 || len(got.Data) != 0 {
+		t.Fatal("an explicit empty resource-type filter was ignored")
 	}
 	if got := page(path+"/go-article/go-one", viewer); got.Total != 1 || got.Data[0].ID != first.ID {
 		t.Fatal("timeline omitted the selected resource scope")
@@ -110,4 +129,9 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("event order changed after restart")
 	}
 	count(viewer, 1)
+	largeAction := strings.Repeat("🧪", 255)
+	fourth := log(author, fmt.Sprintf(`{"action":%q,"resourceType":"go-article","resourceId":"go-four"}`, largeAction))
+	if fourth.Action != largeAction {
+		t.Fatal("the decoded language-neutral action did not persist")
+	}
 }

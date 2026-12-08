@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"time"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -49,6 +50,15 @@ type Filter struct {
 	Offset       int
 }
 
+type Pagination struct {
+	Limit, Offset int
+}
+
+type FeedQuery struct {
+	Pagination
+	ResourceType, Action *string
+}
+
 type Page struct {
 	Data   []Activity `json:"data"`
 	Total  int64      `json:"total"`
@@ -72,8 +82,10 @@ func (s *Service) Log(ctx context.Context, actor string, input Input) (Activity,
 	if !uuid.Valid(actor) {
 		return Activity{}, ErrActor
 	}
-	if !resourcewire.ReferenceSegment(input.Action) || !resourcewire.ReferenceSegment(input.ResourceType) || !resourcewire.ReferenceSegment(input.ResourceID) {
-		return Activity{}, ErrInput
+	for _, value := range []string{input.Action, input.ResourceType, input.ResourceID} {
+		if length := utf8.RuneCountInString(value); length == 0 || length > maxFieldLength {
+			return Activity{}, ErrInput
+		}
 	}
 	var metadata any
 	if input.Metadata != nil {
@@ -121,19 +133,43 @@ func (s *Service) createdAt(ctx context.Context, tx database.DataStore) (time.Ti
 }
 
 func (s *Service) List(ctx context.Context, viewer string, filter Filter) (Page, error) {
-	if !uuid.Valid(viewer) {
-		return Page{}, ErrActor
-	}
-	if filter.Limit == 0 {
-		filter.Limit = 20
-	}
-	limit, offset := min(500, max(1, filter.Limit)), max(0, filter.Offset)
 	var where []database.Condition
 	for _, field := range []struct{ name, value string }{{"resourceType", filter.ResourceType}, {"resourceId", filter.ResourceID}, {"action", filter.Action}} {
 		if field.value != "" {
 			where = append(where, equal(field.name, field.value))
 		}
 	}
+	return s.list(ctx, viewer, Pagination{filter.Limit, filter.Offset}, where)
+}
+
+// Feed lists activities across actors. A present empty filter is applied as supplied.
+func (s *Service) Feed(ctx context.Context, viewer string, options FeedQuery) (Page, error) {
+	var where []database.Condition
+	if options.ResourceType != nil {
+		where = append(where, equal("resourceType", *options.ResourceType))
+	}
+	if options.Action != nil {
+		where = append(where, equal("action", *options.Action))
+	}
+	return s.list(ctx, viewer, options.Pagination, where)
+}
+
+// Timeline restricts the results to a single resource and requires both identifiers.
+func (s *Service) Timeline(ctx context.Context, viewer, resourceType, resourceID string, options Pagination) (Page, error) {
+	if resourceType == "" || resourceID == "" {
+		return Page{}, ErrInput
+	}
+	return s.list(ctx, viewer, options, []database.Condition{equal("resourceType", resourceType), equal("resourceId", resourceID)})
+}
+
+func (s *Service) list(ctx context.Context, viewer string, options Pagination, where []database.Condition) (Page, error) {
+	if !uuid.Valid(viewer) {
+		return Page{}, ErrActor
+	}
+	if options.Limit == 0 {
+		options.Limit = 20
+	}
+	limit, offset := min(500, max(1, options.Limit)), max(0, options.Offset)
 	rows, err := s.store.FindMany(ctx, activities, database.FindOptions{Where: where, Order: latest, Limit: &limit, Offset: offset})
 	if err != nil {
 		return Page{}, err

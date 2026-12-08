@@ -4,12 +4,15 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var activityFeedSchema = []string{
@@ -47,8 +50,8 @@ func (h handlers) logActivity(w http.ResponseWriter, r *http.Request, viewer ide
 	if !h.limiter.allow(w, r, "activity-log", viewer.UserID, 60) {
 		return
 	}
-	var input activityfeed.Input
-	if !parseActivity(w, r, &input) {
+	input, ok := parseActivity(w, r, activityfeed.DecodeEvent)
+	if !ok {
 		return
 	}
 	result, err := h.activities.Log(r.Context(), viewer.UserID, input)
@@ -57,8 +60,11 @@ func (h handlers) logActivity(w http.ResponseWriter, r *http.Request, viewer ide
 
 func (h handlers) activityFeed(w http.ResponseWriter, r *http.Request, viewer identity) {
 	q := r.URL.Query()
-	limit, offset := queryLimitOffset(r)
-	result, err := h.activities.List(r.Context(), viewer.UserID, activityfeed.Filter{ResourceType: q.Get("resourceType"), Action: q.Get("action"), Limit: limit, Offset: offset})
+	limit, offset := queryDecimalBounds(r)
+	result, err := h.activities.Feed(r.Context(), viewer.UserID, activityfeed.FeedQuery{
+		Pagination:   activityfeed.Pagination{Limit: limit, Offset: offset},
+		ResourceType: activityFilter(q, "resourceType"), Action: activityFilter(q, "action"),
+	})
 	activityResponse(w, 200, result, err, "feedFailed", "Failed to get activity feed")
 }
 
@@ -68,19 +74,25 @@ func (h handlers) activityTimeline(w http.ResponseWriter, r *http.Request, viewe
 		httpmiddleware.WriteError(w, 400, "activityFeed.error.missingResource", "Resource type and ID are required")
 		return
 	}
-	limit, offset := queryLimitOffset(r)
-	result, err := h.activities.List(r.Context(), viewer.UserID, activityfeed.Filter{ResourceType: kind, ResourceID: id, Limit: limit, Offset: offset})
-	activityResponse(w, 200, result, err, "timelineFailed", "Failed to get activity timeline")
+	limit, offset := queryDecimalBounds(r)
+	result, err := h.activities.Timeline(r.Context(), viewer.UserID, kind, id, activityfeed.Pagination{Limit: limit, Offset: offset})
+	activityResponse(w, 200, result, err, "timelineFailed", "Failed to get timeline")
+}
+
+func activityFilter(query url.Values, key string) *string {
+	if !query.Has(key) {
+		return nil
+	}
+	value := query.Get(key)
+	return &value
 }
 
 func (h handlers) markActivitiesSeen(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		UpToID string `json:"upToId"`
-	}
-	if !parseActivity(w, r, &input) {
+	position, ok := parseActivity(w, r, activityfeed.DecodeReadPosition)
+	if !ok {
 		return
 	}
-	err := h.activities.MarkSeen(r.Context(), viewer.UserID, input.UpToID)
+	err := h.activities.MarkSeen(r.Context(), viewer.UserID, position)
 	activityResponse(w, 204, nil, err, "markSeenFailed", "Failed to mark activities as seen")
 }
 
@@ -89,24 +101,23 @@ func (h handlers) unseenActivities(w http.ResponseWriter, r *http.Request, viewe
 	activityResponse(w, 200, object{"count": count}, err, "unseenFailed", "Failed to get unseen count")
 }
 
-func parseActivity(w http.ResponseWriter, r *http.Request, value any) bool {
+func parseActivity[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
 	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		var zero T
+		return zero, false
 	}
-	if json.Unmarshal(raw, value) != nil {
-		activityResponse(w, 400, nil, activityfeed.ErrInput, "", "")
-		return false
+	input, issues := decode(raw)
+	if len(issues) == 0 {
+		return input, true
 	}
-	if _, event := value.(*activityfeed.Input); event {
-		var fields map[string]json.RawMessage
-		_ = json.Unmarshal(raw, &fields)
-		if string(fields["metadata"]) == "null" {
-			activityResponse(w, 400, nil, activityfeed.ErrInput, "", "")
-			return false
-		}
+	messages := make([]string, len(issues))
+	for i, issue := range issues {
+		messages[i] = issue.Field + ": " + issue.Message
 	}
-	return true
+	w.Header().Set("Cache-Control", "no-store")
+	httpmiddleware.WriteError(w, http.StatusBadRequest, "activityFeed.error.validationFailed", strings.Join(messages, ", "))
+	return input, false
 }
 
 func activityResponse(w http.ResponseWriter, status int, value any, err error, suffix, message string) {

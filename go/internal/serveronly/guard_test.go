@@ -56,6 +56,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"uptime-fetch", "bonds/uptime/fetch"}, {"uptime-molecule", "bonds/uptime/molecule"},
 		{"feature-flags-database", "bonds/featureflags/database"},
 		{"resource-task", "resources/task"},
+		{"resource-activity-feed", "resources/activityfeed"},
 		{"resource-follow", "resources/follow"},
 		{"resource-review", "resources/review"},
 		{"resource-subscriber", "resources/subscriber"},

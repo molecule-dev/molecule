@@ -61,6 +61,25 @@ func JavaScriptWhitespace(value rune) bool {
 		strings.ContainsRune(" \u00a0\u1680\u2028\u2029\u202f\u205f\u3000\ufeff", value)
 }
 
+// QueryDecimalPrefix parses the leading signed decimal of an HTTP query value.
+// Absent digits produce zero and overflow is bounded by the platform integer range.
+func QueryDecimalPrefix(raw string) int {
+	value := strings.TrimLeftFunc(raw, JavaScriptWhitespace)
+	start := 0
+	if strings.HasPrefix(value, "+") || strings.HasPrefix(value, "-") {
+		start = 1
+	}
+	end := start
+	for end < len(value) && value[end] >= '0' && value[end] <= '9' {
+		end++
+	}
+	if end == start {
+		return 0
+	}
+	integer, _ := strconv.ParseInt(value[:end], 10, strconv.IntSize)
+	return int(integer)
+}
+
 var decimalQueryNumber = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)
 
 // QueryNumber implements JavaScript Number coercion for one HTTP query value.
