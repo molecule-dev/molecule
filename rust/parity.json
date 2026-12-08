@@ -4770,7 +4770,17 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_geocoding_validates_inputs_and_preserves_service_owned_failure_keys",
+          "mode": "stub-server",
+          "path": "rust/crates/geolocation-open/tests/molecule_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/geolocation-open/src/molecule.rs"
+      ]
     },
     "@molecule/api-geolocation-nominatim": {
       "group": "bonds",

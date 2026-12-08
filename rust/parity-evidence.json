@@ -8613,5 +8613,18 @@
       "rust/crates/payments-paypal/src/webhook.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-geolocation-molecule": {
+    "checks": [
+      {
+        "case": "hosted_geocoding_validates_inputs_and_preserves_service_owned_failure_keys",
+        "mode": "stub-server",
+        "path": "rust/crates/geolocation-open/tests/molecule_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/geolocation-open/src/molecule.rs"
+    ],
+    "status": "partial"
   }
 }

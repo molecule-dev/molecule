@@ -1,5 +1,6 @@
-//! Nominatim and Photon address search over open geographic data.
+//! Address search backed by Nominatim, Photon, or Molecule hosted services.
 
+mod molecule;
 mod nominatim;
 mod photon;
 
@@ -15,6 +16,7 @@ use serde::de::DeserializeOwned;
 use serde_json::Value;
 use url::Url;
 
+pub use molecule::{HostedGeocodeError, Molecule, MoleculeConfig};
 pub use nominatim::{Nominatim, NominatimOptions};
 pub use photon::{Photon, PhotonOptions};
 
