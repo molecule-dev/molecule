@@ -16442,13 +16442,13 @@
           "mode": "local-live",
           "path": "go/bonds/search/conformance/search_test.go",
           "case": "TestMeilisearchLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-search-backends-47429342a4.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/search/conformance/search_test.go",
           "case": "TestTypesenseLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-search-backends-47429342a4.json"
         },
         {
           "mode": "stub-server",
@@ -16520,16 +16520,27 @@
           "mode": "local-live",
           "path": "go/bonds/search/conformance/search_test.go",
           "case": "TestMeilisearchLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-search-backends-47429342a4.json"
         },
         {
           "mode": "stub-server",
           "path": "go/bonds/search/meilisearch/meili_test.go",
           "case": "TestBulkIndexDistinguishesUnconfirmedTasks"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/search/meilisearch/meili_test.go",
+          "case": "TestTaskReceiptAndDocumentNotFoundContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/search-meilisearch"
         }
       ],
       "implementation": [
-        "go/bonds/search/meilisearch/meili.go"
+        "go/bonds/search/meilisearch/meili.go",
+        "go/bonds/search/meilisearch/browser_js.go"
       ]
     },
     "@molecule/api-search-postgres": {
@@ -16601,11 +16612,22 @@
           "mode": "local-live",
           "path": "go/bonds/search/conformance/search_test.go",
           "case": "TestTypesenseLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-search-backends-47429342a4.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/search/typesense/typesense_test.go",
+          "case": "TestTypesenseSuggestionWireContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/search-typesense"
         }
       ],
       "implementation": [
-        "go/bonds/search/typesense/typesense.go"
+        "go/bonds/search/typesense/typesense.go",
+        "go/bonds/search/typesense/browser_js.go"
       ]
     },
     "@molecule/api-secrets": {
