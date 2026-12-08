@@ -43,6 +43,7 @@ type job struct {
 	state   Job
 	session json.RawMessage
 	cancel  context.CancelFunc
+	owner   string
 }
 
 // Jobs uses the application's queue and tracks renders in one worker process.
@@ -66,6 +67,10 @@ type jobMessage struct {
 }
 
 func (jobs *Jobs) Enqueue(ctx context.Context, session Session, options Options) (Job, error) {
+	return jobs.enqueue(ctx, session, options, "")
+}
+
+func (jobs *Jobs) enqueue(ctx context.Context, session Session, options Options, owner string) (Job, error) {
 	if ctx.Err() != nil {
 		return Job{}, ctx.Err()
 	}
@@ -88,7 +93,7 @@ func (jobs *Jobs) Enqueue(ctx context.Context, session Session, options Options)
 		return Job{}, ErrOptions
 	}
 	jobs.mu.Lock()
-	jobs.jobs[id] = &job{state: state, session: encoded}
+	jobs.jobs[id] = &job{state: state, session: encoded, owner: owner}
 	jobs.mu.Unlock()
 	if _, err := jobs.queue.Send(ctx, queue.Message{ID: id, Body: msg}); err != nil {
 		jobs.mu.Lock()
@@ -112,9 +117,13 @@ func snapshot(state Job, raw json.RawMessage) Job {
 }
 
 func (jobs *Jobs) Status(id string) (Job, bool) {
+	return jobs.status(id, "")
+}
+
+func (jobs *Jobs) status(id, owner string) (Job, bool) {
 	jobs.mu.Lock()
 	entry := jobs.jobs[id]
-	if entry == nil {
+	if entry == nil || owner != "" && entry.owner != owner {
 		jobs.mu.Unlock()
 		return Job{}, false
 	}
@@ -124,10 +133,14 @@ func (jobs *Jobs) Status(id string) (Job, bool) {
 }
 
 func (jobs *Jobs) Cancel(id string) bool {
+	return jobs.cancel(id, "")
+}
+
+func (jobs *Jobs) cancel(id, owner string) bool {
 	jobs.mu.Lock()
 	defer jobs.mu.Unlock()
 	entry := jobs.jobs[id]
-	if entry == nil || entry.state.Status != Queued && entry.state.Status != Processing {
+	if entry == nil || owner != "" && entry.owner != owner || entry.state.Status != Queued && entry.state.Status != Processing {
 		return false
 	}
 	entry.state.Status, entry.state.FinishedAt = Cancelled, time.Now().UTC()
