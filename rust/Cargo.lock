@@ -4452,6 +4452,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-property"
+version = "0.1.0"
+dependencies = [
+ "axum",
+ "chrono",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-sqlx",
+ "molecule-api-utilities",
+ "serde",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-push-notifications-web-push"
 version = "0.1.0"
 dependencies = [

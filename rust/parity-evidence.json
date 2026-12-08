@@ -5635,6 +5635,34 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-resource-property": {
+    "checks": [
+      {
+        "case": "sqlite_properties_scope_drafts_mutations_and_transactional_child_writes",
+        "mode": "contract",
+        "path": "rust/crates/property/tests/property_contract.rs"
+      },
+      {
+        "case": "sqlite_legacy_properties_remain_public_only_when_published_after_owner_upgrade",
+        "mode": "contract",
+        "path": "rust/crates/property/tests/property_contract.rs"
+      },
+      {
+        "case": "postgres_properties_scope_drafts_mutations_and_transactional_child_writes",
+        "mode": "local-live",
+        "path": "rust/crates/property/tests/property_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/property/src/inputs.rs",
+      "rust/crates/property/src/lib.rs",
+      "rust/crates/property/src/routes.rs",
+      "rust/crates/property/src/store.rs",
+      "rust/crates/property/schema/postgresql.sql",
+      "rust/crates/property/schema/sqlite.sql"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-resource-reaction": {
     "checks": [
       {
