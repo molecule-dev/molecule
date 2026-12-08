@@ -4099,8 +4099,13 @@
         "mode": "vendor-live"
       },
       {
+        "path": "python/evidence/vendor-ecb-e3b222b6.json",
+        "case": "Public keyless ECB daily and historical EUR reference-rate snapshots",
+        "mode": "vendor-live"
+      },
+      {
         "path": "python/tests/test_fx_rates.py",
-        "case": "Pinned fast-xml-parser and original TypeScript ECB comparison for request headers, XML parsing, quoted rates, weekend fallback, signed rounding, errors and supported currencies",
+        "case": "Pinned fast-xml-parser and original TypeScript ECB comparison for request headers, XML parsing, quoted rates, weekend fallback, rounding negative amounts, errors and supported currencies",
         "mode": "contract"
       },
       {
