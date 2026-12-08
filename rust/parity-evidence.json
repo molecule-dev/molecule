@@ -7074,6 +7074,11 @@
         "runtimeCommit": "906152934f0afa4614cb8e87ee08366c874b7c8c",
         "url": "https://github.com/molecule-dev/mlcl/blob/fd69f61fd2e4da416e6f339c6092b3c682bd37be/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mobile-payments-live.json"
+      },
+      {
+        "case": "google_play_catalog_check_uses_one_scoped_read",
+        "mode": "stub-server",
+        "path": "rust/crates/payments-google/tests/google_play_contract.rs"
       }
     ],
     "implementation": [

@@ -165,15 +165,21 @@ impl GooglePlay {
         Ok(authorization)
     }
 
-    async fn call(&self, method: Method, segments: &[&str]) -> Result<Incoming, PaymentError> {
-        let mut path = Vec::with_capacity(segments.len() + 2);
-        path.extend([self.package.as_str(), "purchases"]);
+    async fn call(
+        &self,
+        method: Method,
+        segments: &[&str],
+        query: &[(&str, &str)],
+    ) -> Result<Incoming, PaymentError> {
+        let mut path = Vec::with_capacity(segments.len() + 1);
+        path.push(self.package.as_str());
         path.extend_from_slice(segments);
         for retry in [false, true] {
             let authorization = self.authorization().await?;
             let request = self
                 .publisher
                 .request(method.clone(), &path)?
+                .query(query)
                 .header(header::AUTHORIZATION, authorization.clone());
             let response = if method == Method::POST {
                 send(request.json(&value!({}))).await?
@@ -194,11 +200,24 @@ impl GooglePlay {
         Err(HttpError::Unavailable.into())
     }
 
+    /// Check read permission for the configured application's subscription catalog.
+    pub async fn verify_catalog_access(&self) -> Result<(), PaymentError> {
+        accepted(
+            self.call(Method::GET, &["subscriptions"], &[("pageSize", "1")])
+                .await?,
+        )?;
+        Ok(())
+    }
+
     pub async fn read_subscription(&self, receipt: &str) -> Result<Option<Value>, PaymentError> {
         validate_token(receipt)?;
         decode_view(
-            self.call(Method::GET, &["subscriptionsv2", "tokens", receipt])
-                .await?,
+            self.call(
+                Method::GET,
+                &["purchases", "subscriptionsv2", "tokens", receipt],
+                &[],
+            )
+            .await?,
         )
         .await
     }
@@ -211,8 +230,12 @@ impl GooglePlay {
         validate_token(receipt)?;
         validate_product(product)?;
         decode_view(
-            self.call(Method::GET, &["products", product, "tokens", receipt])
-                .await?,
+            self.call(
+                Method::GET,
+                &["purchases", "products", product, "tokens", receipt],
+                &[],
+            )
+            .await?,
         )
         .await
     }
@@ -243,8 +266,12 @@ impl GooglePlay {
         validate_product(product)?;
         let operation = format!("{receipt}:acknowledge");
         accepted(
-            self.call(Method::POST, &[kind, product, "tokens", &operation])
-                .await?,
+            self.call(
+                Method::POST,
+                &["purchases", kind, product, "tokens", &operation],
+                &[],
+            )
+            .await?,
         )?;
         Ok(())
     }

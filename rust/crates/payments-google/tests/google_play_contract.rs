@@ -77,6 +77,7 @@ impl LocalGoogle {
         .expect("Google Play fixture provider");
         let app = Router::new()
             .route("/token", post(grant))
+            .route("/applications/com.rust.fixture/subscriptions", get(catalog))
             .route("/applications/com.rust.fixture/purchases/subscriptionsv2/tokens/{receipt}", get(subscription))
             .route("/applications/com.rust.fixture/purchases/subscriptions/rust-product/tokens/{receipt}", post(acknowledge))
             .route("/applications/com.rust.fixture/purchases/products/rust-product/tokens/{receipt}", get(product).post(acknowledge))
@@ -90,6 +91,12 @@ impl LocalGoogle {
             task,
         }
     }
+}
+
+async fn catalog(headers: HeaderMap, request: Request<axum::body::Body>) -> impl IntoResponse {
+    assert!(matches_auth(&headers, "Bearer rust-access-1"));
+    assert_eq!(request.uri().query(), Some("pageSize=1"));
+    Json(json!({ "subscriptions": [] }))
 }
 
 async fn grant(
@@ -264,6 +271,28 @@ async fn google_play_live_authenticates_scoped_service_account() {
         .authenticate()
         .await
         .expect("Android Publisher OAuth grant");
+}
+
+#[tokio::test]
+async fn google_play_catalog_check_uses_one_scoped_read() {
+    let local = LocalGoogle::start().await;
+    local.provider.verify_catalog_access().await.unwrap();
+    assert_eq!(local.fixture.token_requests.load(Ordering::SeqCst), 1);
+    assert_eq!(local.fixture.acknowledgements.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+#[ignore = "uses the configured Google Play key for one read-only subscription catalog request"]
+async fn google_play_live_reads_the_configured_subscription_catalog() {
+    let credentials =
+        std::env::var("GOOGLE_API_SERVICE_KEY_OBJECT").expect("configured service-account binding");
+    let package =
+        std::env::var("GOOGLE_PLAY_PACKAGE_NAME").expect("configured Google Play package binding");
+    let provider = GooglePlay::new(Config::new(credentials, package)).expect("valid config");
+    provider
+        .verify_catalog_access()
+        .await
+        .expect("credentialed subscription catalog read");
 }
 
 #[tokio::test]
