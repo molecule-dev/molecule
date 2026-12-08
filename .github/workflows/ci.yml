@@ -111,7 +111,7 @@ jobs:
       - run: node python/scripts/sync-locales.mjs --check
       - run: node python/scripts/sync-email-templates.mjs --check
       - run: node python/scripts/sync-ai-models.mjs --check
-      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 fast-xml-parser@5.12.1 mixpanel@0.23.0 posthog-node@5.57.1 @posthog/core@1.60.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 fast-xml-parser@5.12.1 mixpanel@0.23.0 posthog-node@5.57.1 @posthog/core@1.60.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3 node-cron@4.6.0
       - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
       - run: npm install --prefix "$RUNNER_TEMP/molecule-image-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-image-sharp@1.0.5 @molecule/api-image-jimp@1.0.4 @molecule/api-image-compositor@1.0.5 sharp@0.35.5 jimp@1.6.1
       - run: npm install --prefix "$RUNNER_TEMP/molecule-template-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @molecule/api-templating-handlebars@1.0.5 @molecule/api-templating-mjml@1.0.5 handlebars@4.7.10 mjml@5.4.1
@@ -147,6 +147,46 @@ jobs:
           test -x "$chromium"
           echo "MOLECULE_TEST_CHROMIUM_PATH=$chromium" >> "$GITHUB_ENV"
       - run: curl --fail --silent --show-error --retry 10 --retry-connrefused --retry-delay 2 http://127.0.0.1:${{ job.services.chroma.ports[8000] }}/api/v2/heartbeat
+      - name: Verify Compose staging against live PostgreSQL
+        working-directory: python
+        env:
+          MOLECULE_TEST_DOCKER_COMPOSE: '1'
+        run: |
+          uv run --python 3.12 --locked --all-extras pytest -q --tb=no \
+            --junitxml="$RUNNER_TEMP/molecule-compose-junit.xml" \
+            tests/test_docker_compose_staging.py::test_live_docker_compose_lifecycle
+          python - <<'PYTHON'
+          import json
+          import os
+          import subprocess
+          from pathlib import Path
+          from xml.etree import ElementTree
+
+          directory = Path(os.environ["RUNNER_TEMP"])
+          results = ElementTree.parse(directory / "molecule-compose-junit.xml")
+          cases = list(results.iter("testcase"))
+          assert len(cases) == 1 and not any(
+              child.tag in {"error", "failure", "skipped"} for child in cases[0]
+          )
+          revision = subprocess.check_output(["git", "rev-parse", "HEAD"], text=True).strip()
+          receipt = {
+              "schemaVersion": 1,
+              "mode": "local-live",
+              "backendRevision": revision,
+              "environment": "github-actions",
+              "case": "test_live_docker_compose_lifecycle",
+              "services": ["docker-compose", "postgresql"],
+              "passed": 1,
+          }
+          (directory / "molecule-compose-receipt.json").write_text(
+              json.dumps(receipt, indent=2) + "\n"
+          )
+          PYTHON
+      - uses: actions/upload-artifact@v7
+        with:
+          name: molecule-python-compose-receipt
+          path: ${{ runner.temp }}/molecule-compose-receipt.json
+          if-no-files-found: error
       - run: uv run --python 3.12 --locked --all-extras pytest -q --tb=short
         working-directory: python
         env:
@@ -161,6 +201,7 @@ jobs:
           MOLECULE_TEST_SQS_ENDPOINT: http://127.0.0.1:${{ job.services.sqs.ports[9324] }}
           MOLECULE_TEST_SOCKETIO_JS_PATH: ${{ runner.temp }}/molecule-python-test/node_modules/socket.io-client/build/esm-debug/index.js
           MOLECULE_TEST_ECB_JS_DIR: ${{ runner.temp }}/molecule-python-test
+          MOLECULE_TEST_CRON_NODE_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_MIXPANEL_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_POSTHOG_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_YJS_JS_DIR: ${{ runner.temp }}/molecule-python-test
