@@ -1772,11 +1772,13 @@
       },
       "evidence": {
         "nodeImports": [
+          "fs",
           "fs/promises",
           "path"
         ],
         "globals": [
-          "Buffer"
+          "Buffer",
+          "process"
         ]
       }
     },
@@ -6127,12 +6129,8 @@
       "evidence": {
         "nodeImports": [
           "child_process",
-          "fs",
           "fs/promises",
           "path"
-        ],
-        "globals": [
-          "process"
         ]
       }
     },
