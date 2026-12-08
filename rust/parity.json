@@ -7762,7 +7762,7 @@
           "case": "stripe_configured_webhook_secrets_sign_and_validate_isolated_fixtures",
           "mode": "credential-live",
           "path": "rust/crates/payments-stripe/tests/stripe_contract.rs",
-          "receipt": "rust/evidence/stripe-configured-webhook-signing.json"
+          "receipt": "rust/evidence/stripe-shared-webhook-signature-live.json"
         }
       ],
       "implementation": [
