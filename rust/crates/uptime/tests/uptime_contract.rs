@@ -1,0 +1,385 @@
+use std::{
+    convert::Infallible,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
+
+use axum::{
+    Json, Router,
+    body::{Body, Bytes},
+    http::{StatusCode, header},
+    response::{IntoResponse, Redirect},
+    routing::{get, post},
+};
+use futures_util::stream;
+use molecule_api::{
+    bond::Registry,
+    secrets::SecretValue,
+    uptime::{
+        MAX_BODY_BYTES, Observation, ProbeError, ProbeMethod, ProbeSpec, Status, UPTIME,
+        UptimeProvider, is_public_address, provider, verdict,
+    },
+};
+use molecule_api_uptime_providers::{
+    AlertPush, FetchOptions, FetchUptime, HostedOptions, MoleculeUptime, MonitorInput,
+    PushSubscription,
+};
+use serde_json::{Value, json};
+use tokio::{net::TcpListener, task::JoinHandle};
+
+struct Listener {
+    socket: std::net::SocketAddr,
+    task: JoinHandle<()>,
+}
+
+impl Listener {
+    async fn start(app: Router) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let socket = listener.local_addr().unwrap();
+        let task = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+        Self { socket, task }
+    }
+
+    fn url(&self, path: &str) -> String {
+        format!("http://{}{path}", self.socket)
+    }
+}
+
+impl Drop for Listener {
+    fn drop(&mut self) {
+        self.task.abort();
+    }
+}
+
+fn spec(url: String) -> ProbeSpec {
+    ProbeSpec {
+        url,
+        ..ProbeSpec::default()
+    }
+}
+
+#[test]
+fn uptime_validates_spec_and_reports_expected_observations() {
+    assert!(matches!(
+        spec("file:///rust-fixture".to_owned()).validate(),
+        Err(ProbeError::Invalid(_))
+    ));
+    assert!(
+        spec("http://rust-fixture:synthetic@example.invalid/".to_owned())
+            .validate()
+            .is_err()
+    );
+    let contrary = ProbeSpec {
+        method: Some(ProbeMethod::Head),
+        expect_text: Some("Rust".to_owned()),
+        ..spec("https://example.invalid".to_owned())
+    };
+    assert!(contrary.validate().is_err());
+    let expected = ProbeSpec {
+        expect_status: Some(404),
+        degraded_latency_ms: Some(20),
+        ..spec("https://example.invalid".to_owned())
+    };
+    let checked = expected.validate().unwrap();
+    assert_eq!(
+        verdict(
+            Observation {
+                http_status: Some(404),
+                latency_ms: Some(20),
+                ..Observation::default()
+            },
+            &checked
+        ),
+        (Status::Operational, None)
+    );
+    assert_eq!(
+        verdict(
+            Observation {
+                http_status: Some(404),
+                latency_ms: Some(21),
+                ..Observation::default()
+            },
+            &checked
+        )
+        .0,
+        Status::Degraded
+    );
+    assert_eq!(
+        verdict(
+            Observation {
+                http_status: Some(200),
+                ..Observation::default()
+            },
+            &checked
+        )
+        .0,
+        Status::Down
+    );
+    for address in [
+        "127.0.0.1",
+        "192.0.2.7",
+        "169.254.169.254",
+        "::ffff:7f00:1",
+        "2002:c0a8::1",
+        "64:ff9b::a00:1",
+        "2001:db8::1",
+    ] {
+        assert!(!is_public_address(address.parse().unwrap()));
+    }
+    assert!(is_public_address("93.184.215.14".parse().unwrap()));
+    assert!(is_public_address("2606:4700:4700::1111".parse().unwrap()));
+}
+
+#[tokio::test]
+async fn fetch_uptime_revalidates_redirects_and_bounds_the_whole_probe() {
+    let protected_hits = Arc::new(AtomicUsize::new(0));
+    let counter = protected_hits.clone();
+    let protected = Listener::start(Router::new().route(
+        "/rust-protected",
+        get(move || {
+            let counter = counter.clone();
+            async move {
+                counter.fetch_add(1, Ordering::Relaxed);
+                "Rust protected fixture"
+            }
+        }),
+    ))
+    .await;
+    let redirect = protected.url("/rust-protected");
+    let listener = Listener::start(
+        Router::new()
+            .route(
+                "/rust-redirect",
+                get(|| async { Redirect::temporary("/rust-health") }),
+            )
+            .route(
+                "/rust-head-redirect",
+                get(|| async { Redirect::to("/rust-health") }),
+            )
+            .route("/rust-health", get(|| async { "Rust ready" }))
+            .route(
+                "/rust-too-large",
+                get(|| async { format!("{}Rust outside window", "x".repeat(MAX_BODY_BYTES)) }),
+            )
+            .route(
+                "/rust-slow-body",
+                get(|| async {
+                    Body::from_stream(stream::once(async {
+                        tokio::time::sleep(Duration::from_secs(3)).await;
+                        Ok::<_, Infallible>(Bytes::from_static(b"Rust late body"))
+                    }))
+                    .into_response()
+                }),
+            )
+            .route(
+                "/rust-refused",
+                get(move || {
+                    let redirect = redirect.clone();
+                    async move { Redirect::temporary(&redirect) }
+                }),
+            ),
+    )
+    .await;
+    let default = FetchUptime::new(FetchOptions::default()).unwrap();
+    assert_eq!(
+        default
+            .probe(&spec(listener.url("/rust-health")))
+            .await
+            .unwrap()
+            .status,
+        Status::Down
+    );
+
+    let provider = FetchUptime::new(FetchOptions {
+        trusted_sockets: vec![listener.socket],
+        ..FetchOptions::default()
+    })
+    .unwrap();
+    let result = provider
+        .probe(&ProbeSpec {
+            expect_text: Some("Rust ready".to_owned()),
+            ..spec(listener.url("/rust-redirect"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(result.status, Status::Operational);
+    assert_eq!(result.method, Some(ProbeMethod::Get));
+    assert_eq!(result.http_status, Some(200));
+    assert_eq!(result.redirects, Some(1));
+    assert_eq!(
+        result.final_url.as_deref(),
+        Some(listener.url("/rust-health").as_str())
+    );
+    assert_eq!(result.expect_text_matched, Some(true));
+    let head = provider
+        .probe(&ProbeSpec {
+            method: Some(ProbeMethod::Head),
+            ..spec(listener.url("/rust-head-redirect"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(head.method, Some(ProbeMethod::Get));
+    assert_eq!(head.body_bytes_read, Some(10));
+    let refused = provider
+        .probe(&spec(listener.url("/rust-refused")))
+        .await
+        .unwrap();
+    assert_eq!(refused.status, Status::Down);
+    assert_eq!(protected_hits.load(Ordering::Relaxed), 0);
+
+    let result = provider
+        .probe(&ProbeSpec {
+            expect_text: Some("Rust outside window".to_owned()),
+            ..spec(listener.url("/rust-too-large"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(result.status, Status::Down);
+    assert_eq!(result.body_bytes_read, Some(MAX_BODY_BYTES));
+    assert_eq!(result.expect_text_matched, Some(false));
+    let result = provider
+        .probe(&ProbeSpec {
+            timeout_ms: Some(1_000),
+            ..spec(listener.url("/rust-slow-body"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(result.status, Status::Down);
+    assert_eq!(result.message.as_deref(), Some("Timed out after 1000ms."));
+}
+
+fn monitor() -> Value {
+    json!({
+        "id":"rust-monitor","url":"https://example.invalid/rust-check",
+        "spec":{"url":"https://example.invalid/rust-check"},
+        "intervalSeconds":60,"alerting":true,"paused":false,"lastStatus":null,
+        "lastCheckedAt":null,"nextRunAt":"2026-05-12T08:00:00Z","consecutiveFails":0,
+        "lastAlertAt":null,"createdAt":"2026-05-12T08:00:00Z"
+    })
+}
+
+#[tokio::test]
+async fn hosted_uptime_posts_the_contract_and_filters_untrusted_errors() {
+    let listener = Listener::start(Router::new().route("/services/uptime/{operation}", post(
+        |axum::extract::Path(operation): axum::extract::Path<String>,
+         headers: axum::http::HeaderMap, Json(payload): Json<Value>| async move {
+            assert_eq!(headers[header::AUTHORIZATION], "Bearer rust-synthetic-project-key");
+            match operation.as_str() {
+                "probe" => {
+                    assert_eq!(payload, json!({
+                        "url":"https://example.invalid/rust-check","method":"GET","timeoutMs":10000,
+                        "degradedLatencyMs":2000,"expectStatus":200
+                    }));
+                    Json(json!({"status":"down","checkedAt":"2026-05-12T08:00:00Z","url":payload["url"],"httpStatus":503})).into_response()
+                }
+                "schedule" => {
+                    assert_eq!(payload["intervalSeconds"], 60);
+                    assert_eq!(payload["alertPush"]["keys"]["auth"], "rust-synthetic-push-auth");
+                    Json(json!({"monitor":monitor()})).into_response()
+                }
+                "monitors" => {
+                    assert_eq!(payload, json!({}));
+                    Json(json!({"monitors":[monitor()]})).into_response()
+                }
+                "history" => {
+                    assert_eq!(payload, json!({"monitorId":"rust-monitor","limit":100}));
+                    Json(json!({
+                        "monitor":monitor(),"checks":[],"summary":{"total":0,"operational":0,"degraded":0,"down":0,"uptimePercent":null}
+                    })).into_response()
+                }
+                "remove" if payload["id"]=="rust-monitor" => {
+                    Json(json!({"removed":true,"id":"rust-monitor"})).into_response()
+                }
+                _ => (StatusCode::FORBIDDEN, Json(json!({
+                    "errorKey":"untrusted.rust-private","error":"random sensitive upstream text"
+                }))).into_response(),
+            }
+        }
+    ))).await;
+    let hosted = Arc::new(
+        MoleculeUptime::new(HostedOptions {
+            endpoint: listener.url("/services"),
+            api_key: Some(SecretValue::new("rust-synthetic-project-key")),
+            ..HostedOptions::default()
+        })
+        .unwrap(),
+    );
+    let invalid = hosted.monitor_history("rust-monitor", Some(501)).await;
+    assert!(matches!(
+        invalid,
+        Err(ProbeError::ProviderRejected { status: 400, .. })
+    ));
+    let registry = Registry::default();
+    registry.bond(UPTIME, hosted.clone());
+    let request = ProbeSpec {
+        expect_status: Some(200),
+        ..spec("https://example.invalid/rust-check".to_owned())
+    };
+    let result = provider(&registry).unwrap().probe(&request).await.unwrap();
+    assert_eq!(result.status, Status::Down);
+    assert_eq!(result.http_status, Some(503));
+    let view = hosted
+        .schedule_monitor(MonitorInput {
+            id: None,
+            probe: request,
+            interval_seconds: 60,
+            alert_push: AlertPush::Attach(PushSubscription {
+                endpoint: "https://example.invalid/rust-push".to_owned(),
+                public_key: "rust-synthetic-push-public".to_owned(),
+                authentication: SecretValue::new("rust-synthetic-push-auth"),
+            }),
+            paused: None,
+        })
+        .await
+        .unwrap();
+    assert_eq!(view.id, "rust-monitor");
+    assert!(view.alerting);
+    assert_eq!(hosted.list_monitors().await.unwrap().len(), 1);
+    assert_eq!(
+        hosted
+            .monitor_history(&view.id, None)
+            .await
+            .unwrap()
+            .summary
+            .total,
+        0
+    );
+    assert!(hosted.remove_monitor(&view.id).await.unwrap().removed);
+    let refusal = hosted
+        .remove_monitor("rust-forbidden")
+        .await
+        .err()
+        .expect("refusal");
+    assert_eq!(
+        refusal,
+        ProbeError::ProviderRejected {
+            status: 403,
+            key: None
+        }
+    );
+    assert!(!refusal.to_string().contains("private"));
+}
+
+#[tokio::test]
+#[ignore = "uses one read-only public HTTPS probe"]
+async fn fetch_uptime_live_reads_a_public_tls_certificate() {
+    let fetch = FetchUptime::new(FetchOptions::default()).unwrap();
+    let result = fetch
+        .probe(&spec("https://example.com/".to_owned()))
+        .await
+        .unwrap();
+    assert!(matches!(
+        result.status,
+        Status::Operational | Status::Degraded
+    ));
+    assert_eq!(result.http_status, Some(200));
+    assert!(
+        result
+            .tls
+            .as_ref()
+            .is_some_and(|certificate| certificate.days_remaining >= 0)
+    );
+}

@@ -10712,7 +10712,27 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "uptime_validates_spec_and_reports_expected_observations",
+          "mode": "contract",
+          "path": "rust/crates/uptime/tests/uptime_contract.rs"
+        },
+        {
+          "case": "fetch_uptime_revalidates_redirects_and_bounds_the_whole_probe",
+          "mode": "stub-server",
+          "path": "rust/crates/uptime/tests/uptime_contract.rs"
+        },
+        {
+          "case": "uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
+          "mode": "local-live",
+          "path": "rust/crates/uptime/src/fetch.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/uptime.rs"
+      ]
     },
     "@molecule/api-uptime-fetch": {
       "group": "bonds",
@@ -10721,7 +10741,22 @@
       "dependencies": [
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "fetch_uptime_revalidates_redirects_and_bounds_the_whole_probe",
+          "mode": "stub-server",
+          "path": "rust/crates/uptime/tests/uptime_contract.rs"
+        },
+        {
+          "case": "uptime_reports_certificate_fields_from_a_real_trusted_tls_connection",
+          "mode": "local-live",
+          "path": "rust/crates/uptime/src/fetch.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/uptime/src/fetch.rs"
+      ]
     },
     "@molecule/api-uptime-molecule": {
       "group": "bonds",
@@ -10731,7 +10766,17 @@
         "@molecule/api-secrets",
         "@molecule/api-uptime"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "hosted_uptime_posts_the_contract_and_filters_untrusted_errors",
+          "mode": "stub-server",
+          "path": "rust/crates/uptime/tests/uptime_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/uptime/src/hosted.rs"
+      ]
     },
     "@molecule/api-utilities-validation": {
       "group": "utilities",

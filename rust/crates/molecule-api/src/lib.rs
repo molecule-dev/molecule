@@ -72,6 +72,7 @@ pub mod text_provenance;
 pub mod two_factor;
 pub mod uploads;
 pub mod upstream_balancer;
+pub mod uptime;
 pub mod vector;
 pub mod video_rooms;
 pub mod weather;
