@@ -4706,6 +4706,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-payments-paypal"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "base64 0.22.1",
+ "chrono",
+ "hex",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "sha2 0.10.9",
+ "tokio",
+ "url",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-payments-revenuecat"
 version = "0.1.0"
 dependencies = [

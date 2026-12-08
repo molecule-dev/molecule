@@ -111,7 +111,7 @@ async fn verify(
                         "subscriptionId is required.",
                     )
                 })?;
-            (provider.verify_subscription(id).await, None)
+            (provider.verify_subscription_for(user, id).await, None)
         }
         VerificationFlow::Receipt => {
             let receipt = body["receipt"].as_str().filter(|value| !value.is_empty());

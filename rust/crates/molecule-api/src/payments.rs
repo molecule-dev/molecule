@@ -251,6 +251,16 @@ pub trait PaymentProvider: Send + Sync {
         Err(PaymentError::Unsupported)
     }
 
+    /// Verify a subscription in the authenticated account's context. A provider
+    /// that captures approved orders can check the owner before moving funds.
+    async fn verify_subscription_for(
+        &self,
+        _user: Uuid,
+        subscription_id: &str,
+    ) -> Result<Option<VerifiedSubscription>, PaymentError> {
+        self.verify_subscription(subscription_id).await
+    }
+
     async fn verify_receipt(
         &self,
         _receipt: &str,

@@ -8203,7 +8203,25 @@
         "@molecule/api-payments",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "paypal_keeps_checkout_idempotent_and_binds_approval_before_capture",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
+        },
+        {
+          "case": "paypal_verifies_webhooks_with_the_provider_and_resolves_sale_subscription_details",
+          "mode": "stub-server",
+          "path": "rust/crates/payments-paypal/tests/paypal_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/payments-paypal/src/provider.rs",
+        "rust/crates/payments-paypal/src/model.rs",
+        "rust/crates/payments-paypal/src/billing.rs",
+        "rust/crates/payments-paypal/src/webhook.rs"
+      ]
     },
     "@molecule/api-payments-revenuecat": {
       "group": "bonds",
