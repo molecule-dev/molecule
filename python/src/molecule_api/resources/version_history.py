@@ -13,6 +13,7 @@ from molecule_api.http import (
     json_response,
     parse_resource_input,
     resource_operation,
+    resource_pagination,
     validation_input_type,
 )
 from molecule_api.js_values import js_decimal_prefix
@@ -371,16 +372,11 @@ class VersionRoutes:
         with resource_operation(
             "versionHistory.error.listFailed", "Failed to list versions"
         ):
-            limit = (
-                js_decimal_prefix(",".join(request.query_params.getlist("limit"))) or 20
-            )
-            offset = js_decimal_prefix(",".join(request.query_params.getlist("offset")))
             return json_response(
                 await self.versions.page(
                     resourceType,
                     resourceId,
-                    limit=min(500, max(1, limit)),
-                    offset=offset,
+                    **resource_pagination(request, retain_offset=True),
                 )
             )
 

@@ -15,9 +15,9 @@ from molecule_api.http import (
     json_response,
     parse_resource_input,
     resource_operation,
+    resource_pagination,
     validation_input_type,
 )
-from molecule_api.js_values import js_decimal_prefix
 from molecule_api.session import Session, Sessions, resource_id
 
 _TABLE = "trashedItems"
@@ -383,15 +383,9 @@ class TrashRoutes:
 
     async def list(self, request: Request) -> Response:
         query = await self._query(request)
-        raw_limit = (
-            js_decimal_prefix(",".join(request.query_params.getlist("limit"))) or 20
-        )
-        limit = min(500, max(1, raw_limit))
-        offset = js_decimal_prefix(",".join(request.query_params.getlist("offset")))
+        page = resource_pagination(request, retain_offset=True)
         if query is None:
-            return json_response(
-                {"data": [], "total": 0, "limit": limit, "offset": offset}
-            )
+            return json_response({"data": [], "total": 0, **page})
         resource_type, user_id, include_inactive = query
         with resource_operation(
             "trash.error.listFailed", "Failed to list trashed items"
@@ -401,8 +395,7 @@ class TrashRoutes:
                     resource_type=resource_type,
                     user_id=user_id,
                     include_inactive=include_inactive,
-                    limit=limit,
-                    offset=offset,
+                    **page,
                 )
             )
 

@@ -13,6 +13,8 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel, ValidationError
 from starlette.types import Message
 
+from molecule_api.js_values import js_decimal_prefix
+
 _UNDEFINED = object()
 
 
@@ -129,6 +131,10 @@ def _resource_validation_messages(model: type[BaseModel], payload: object) -> li
         value = payload.get(field, _UNDEFINED)
         variants = property_schema.get("anyOf", ())
         if variants:
+            if value is None and any(
+                branch.get("type") == "null" for branch in variants
+            ):
+                continue
             property_schema = next(
                 (branch for branch in variants if branch.get("type") != "null"),
                 property_schema,
@@ -142,9 +148,17 @@ def _resource_validation_messages(model: type[BaseModel], payload: object) -> li
                 result.append(f"{field}: Invalid option: expected one of {values}")
             continue
         observed = validation_input_type(value)
-        if expected in {"string", "boolean"} and expected != observed:
+        if (
+            expected in {"string", "boolean", "object", "array"}
+            and expected != observed
+        ):
+            label = (
+                "record"
+                if expected == "object" and "additionalProperties" in property_schema
+                else expected
+            )
             result.append(
-                f"{field}: Invalid input: expected {expected}, received {observed}"
+                f"{field}: Invalid input: expected {label}, received {observed}"
             )
             continue
         if expected == "string" and isinstance(value, str):
@@ -224,15 +238,13 @@ def resource_pagination(
     *,
     default_limit: int = 20,
     max_limit: int = 500,
+    retain_offset: bool = False,
 ) -> ResourcePage:
     """Resolve bounded page coordinates used by the polymorphic resource routes."""
-
-    def integer(name: str, fallback: int) -> int:
-        value = request.query_params.get(name, "").lstrip()
-        digits = re.match(r"[+-]?[0-9]+", value)
-        return (int(digits[0][:22]) or fallback) if digits is not None else fallback
-
+    query = request.query_params
+    limit = js_decimal_prefix(",".join(query.getlist("limit"))) or default_limit
+    offset = js_decimal_prefix(",".join(query.getlist("offset")))
     return {
-        "limit": min(max_limit, max(1, integer("limit", default_limit))),
-        "offset": min(2**31 - 1, max(0, integer("offset", 0))),
+        "limit": min(max_limit, max(1, limit)),
+        "offset": offset if retain_offset else min(2**31 - 1, max(0, offset)),
     }

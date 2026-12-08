@@ -1,6 +1,5 @@
 """Authenticated activity feed, timelines, and per-user seen positions."""
 
-import json
 from datetime import UTC, datetime
 from typing import Annotated, TypedDict
 from uuid import uuid4
@@ -8,11 +7,13 @@ from uuid import uuid4
 from fastapi import APIRouter, Request, Response
 from pydantic import BaseModel, ConfigDict, Field, JsonValue, StringConstraints
 
+from molecule_api.config import parse_config_json
 from molecule_api.database import DataStore, Row
 from molecule_api.http import (
     ApiError,
     json_response,
     parse_resource_input,
+    resource_operation,
     resource_pagination,
 )
 from molecule_api.session import Sessions, resource_id
@@ -47,11 +48,12 @@ class ActivityFeed:
     @staticmethod
     def _row(row: Row) -> Row:
         metadata = row["metadata"]
-        return (
-            {**row, "metadata": json.loads(metadata)}
-            if isinstance(metadata, str)
-            else row
-        )
+        if isinstance(metadata, str):
+            try:
+                return {**row, "metadata": parse_config_json(metadata)}
+            except (ValueError, RecursionError):
+                pass
+        return row
 
     async def log(self, actor_id: str, activity: ActivityInput) -> Row:
         data = await self.store.create(
@@ -85,7 +87,7 @@ class ActivityFeed:
             "activities",
             order_by=(("createdAt", True), "id"),
             limit=limit,
-            offset=offset,
+            offset=min(2**63 - 1, max(0, offset)),
             **filters,
         )
         return {
@@ -94,6 +96,31 @@ class ActivityFeed:
             "limit": limit,
             "offset": offset,
         }
+
+    async def get_feed(
+        self,
+        _user_id: str,
+        *,
+        resource_type: str | None = None,
+        actor_action: str | None = None,
+        limit: int = 20,
+        offset: int = 0,
+    ) -> Row:
+        """Return the authenticated activity feed with optional type and action filters."""
+        return await self.page(
+            resource_type=resource_type,
+            actor_action=actor_action,
+            limit=limit,
+            offset=offset,
+        )
+
+    async def get_timeline(
+        self, resource_type: str, parent_id: str, *, limit: int = 20, offset: int = 0
+    ) -> Row:
+        """Return activity for the selected resource."""
+        return await self.page(
+            resource_type=resource_type, parent_id=parent_id, limit=limit, offset=offset
+        )
 
     async def mark_seen(self, user_id: str, up_to_id: str) -> None:
         await self.store.database.query(
@@ -139,23 +166,36 @@ class ActivityFeedRoutes:
             ActivityInput,
             validation_key=_VALIDATION_KEY,
             message="Invalid activity",
+            report_fields=True,
         )
-        return json_response(await self.feed.log(session.user_id, input_), 201)
+        with resource_operation(
+            "activityFeed.error.logFailed", "Failed to log activity"
+        ):
+            return json_response(await self.feed.log(session.user_id, input_), 201)
 
     async def list(self, request: Request) -> Response:
-        await self.sessions.authenticate(request)
+        session = await self.sessions.authenticate(request)
         params = request.query_params
-        return json_response(
-            await self.feed.page(
-                resource_type=params.get("resourceType"),
-                actor_action=params.get("action"),
-                **resource_pagination(request),
+        with resource_operation(
+            "activityFeed.error.feedFailed", "Failed to get activity feed"
+        ):
+            return json_response(
+                await self.feed.get_feed(
+                    session.user_id,
+                    resource_type=params.get("resourceType"),
+                    actor_action=params.get("action"),
+                    **resource_pagination(request, retain_offset=True),
+                )
             )
-        )
 
     async def unseen(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
-        return json_response({"count": await self.feed.unseen_count(session.user_id)})
+        with resource_operation(
+            "activityFeed.error.unseenFailed", "Failed to get unseen count"
+        ):
+            return json_response(
+                {"count": await self.feed.unseen_count(session.user_id)}
+            )
 
     async def seen(self, request: Request) -> Response:
         session = await self.sessions.authenticate(request)
@@ -164,11 +204,15 @@ class ActivityFeedRoutes:
             MarkSeenInput,
             validation_key=_VALIDATION_KEY,
             message="Invalid activity ID",
+            report_fields=True,
         )
         activity_id = resource_id(input_.upToId)
         if activity_id is None:
             raise ApiError(400, _VALIDATION_KEY, "Invalid activity ID")
-        await self.feed.mark_seen(session.user_id, activity_id)
+        with resource_operation(
+            "activityFeed.error.markSeenFailed", "Failed to mark activities as seen"
+        ):
+            await self.feed.mark_seen(session.user_id, activity_id)
         return Response(status_code=204)
 
     async def timeline(
@@ -180,10 +224,13 @@ class ActivityFeedRoutes:
             if error.status == 401:
                 raise ApiError(401, "auth.unauthorized", "Unauthorized") from error
             raise
-        return json_response(
-            await self.feed.page(
-                resource_type=resourceType,
-                parent_id=resourceId,
-                **resource_pagination(request),
+        with resource_operation(
+            "activityFeed.error.timelineFailed", "Failed to get timeline"
+        ):
+            return json_response(
+                await self.feed.get_timeline(
+                    resourceType,
+                    resourceId,
+                    **resource_pagination(request, retain_offset=True),
+                )
             )
-        )
