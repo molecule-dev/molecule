@@ -41,6 +41,11 @@ func New(config Config) (*Provider, error) {
 
 func (p *Provider) ProbeClient(ctx context.Context) error { return p.client.ProbeClient(ctx) }
 
+// ComputeFreeSlots returns available intervals fitting the duration in the supplied window.
+func ComputeFreeSlots(busy []calendar.Slot, windowStart, windowEnd string, durationMinutes int) []calendar.Slot {
+	return calendarwire.ComputeFreeSlots(busy, windowStart, windowEnd, durationMinutes)
+}
+
 func (p *Provider) ListCalendars(ctx context.Context, credentials calendar.Credentials) (calendar.Result[[]calendar.Summary], error) {
 	result, err := calendarwire.Request[struct{ Items []calendar.Summary }](ctx, p.client, credentials,
 		httpclient.Request{Method: http.MethodGet, URL: "/users/me/calendarList"})
@@ -68,10 +73,16 @@ func (p *Provider) ListEvents(ctx context.Context, credentials calendar.Credenti
 	}
 	single := options.SingleEvents == nil || *options.SingleEvents
 	order := options.OrderBy
-	if order == "" {
+	if !single && order == calendar.StartTime {
+		return calendar.Result[[]calendar.Event]{}, calendar.ErrInput
+	}
+	if single && order == "" {
 		order = calendar.StartTime
 	}
-	query := url.Values{"timeMin": {options.TimeMin}, "timeMax": {options.TimeMax}, "singleEvents": {strconv.FormatBool(single)}, "orderBy": {string(order)}}
+	query := url.Values{"timeMin": {options.TimeMin}, "timeMax": {options.TimeMax}, "singleEvents": {strconv.FormatBool(single)}}
+	if order != "" {
+		query.Set("orderBy", string(order))
+	}
 	if options.MaxResults != nil {
 		query.Set("maxResults", strconv.Itoa(*options.MaxResults))
 	}

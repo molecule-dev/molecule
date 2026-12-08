@@ -48,6 +48,11 @@ func New(config Config) (*Provider, error) {
 
 func (p *Provider) ProbeClient(ctx context.Context) error { return p.client.ProbeClient(ctx) }
 
+// ComputeFreeSlots returns available intervals fitting the duration in the supplied window.
+func ComputeFreeSlots(busy []calendar.Slot, windowStart, windowEnd string, durationMinutes int) []calendar.Slot {
+	return calendarwire.ComputeFreeSlots(busy, windowStart, windowEnd, durationMinutes)
+}
+
 func (p *Provider) ListCalendars(ctx context.Context, credentials calendar.Credentials) (calendar.Result[[]calendar.Summary], error) {
 	result, err := calendarwire.Request[struct {
 		Value []struct {

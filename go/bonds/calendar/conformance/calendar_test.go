@@ -2,12 +2,14 @@ package conformance_test
 
 import (
 	"context"
+	"crypto/rand"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"slices"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -16,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/calendar/google"
 	"github.com/molecule-dev/molecule/go/bonds/calendar/microsoft"
 	"github.com/molecule-dev/molecule/go/core/calendar"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
@@ -247,6 +250,86 @@ func TestCalendarClientCredentialsLive(t *testing.T) {
 			}
 			if err := provider.ProbeClient(t.Context()); err != nil {
 				t.Fatal(err)
+			}
+		})
+	}
+}
+
+func TestCalendarPureFreeSlots(t *testing.T) {
+	busy := []calendar.Slot{
+		{Start: "2026-12-07T12:25:00.450Z", End: "2026-12-07T13:00:00.450Z"},
+		{Start: "2026-12-07T08:00:00Z", End: "2026-12-07T09:45:00.125Z"},
+		{Start: "2026-12-07T09:10:00Z", End: "2026-12-07T10:00:00.125Z"},
+		{Start: "2026-12-07T14:45:00Z", End: "2026-12-07T16:00:00Z"},
+		{Start: "go-invalid-time", End: "2026-12-07T12:00:00Z"},
+	}
+	before := slices.Clone(busy)
+	expected := []calendar.Slot{
+		{Start: "2026-12-07T10:00:00.125Z", End: "2026-12-07T12:25:00.450Z"},
+		{Start: "2026-12-07T13:00:00.450Z", End: "2026-12-07T14:45:00.000Z"},
+	}
+	for _, provider := range []struct {
+		name    string
+		compute func([]calendar.Slot, string, string, int) []calendar.Slot
+	}{{"google", google.ComputeFreeSlots}, {"microsoft", microsoft.ComputeFreeSlots}} {
+		t.Run(provider.name, func(t *testing.T) {
+			if result := provider.compute(busy, windowStart, windowEnd, 60); !slices.Equal(result, expected) || !slices.Equal(before, busy) {
+				t.Fatal("free slots did not preserve caller input, merged boundaries, or millisecond precision")
+			}
+			if result := provider.compute(busy, windowStart, windowEnd, 0); result == nil || len(result) != 0 {
+				t.Fatal("invalid slot duration did not produce an empty result")
+			}
+		})
+	}
+}
+
+func TestGoogleCalendarRecurringEventsQuery(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		if query := r.URL.Query(); query.Get("singleEvents") != "false" || query.Has("orderBy") {
+			t.Error("Google Calendar used instance ordering for unexpanded recurring events")
+		}
+		_, _ = w.Write([]byte(`{"items":[]}`))
+	}))
+	defer server.Close()
+	p, err := google.New(google.Config{APIBaseURL: server.URL, TokenURL: server.URL + "/token"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	expand := false
+	options := calendar.ListOptions{TimeMin: windowStart, TimeMax: windowEnd, SingleEvents: &expand}
+	credentials := calendar.Credentials{AccessToken: "go-fixture"}
+	result, err := p.ListEvents(t.Context(), credentials, calendarID, options)
+	if err != nil || result.Data == nil || len(result.Data) != 0 || calls.Load() != 1 {
+		t.Fatal("Google Calendar rejected a valid unexpanded recurring-event request")
+	}
+	options.OrderBy = calendar.StartTime
+	if _, err := p.ListEvents(t.Context(), credentials, calendarID, options); !errors.Is(err, calendar.ErrInput) || calls.Load() != 1 {
+		t.Fatal("incompatible recurring event options reached the vendor")
+	}
+}
+
+func TestCalendarSecretDefinitionsSupportValueFreeStartupReports(t *testing.T) {
+	for _, provider := range []struct {
+		name        string
+		prefix      string
+		definitions func() []secrets.Definition
+	}{{"google", "OAUTH_GOOGLE", google.SecretDefinitions}, {"microsoft", "OAUTH_MICROSOFT", microsoft.SecretDefinitions}} {
+		t.Run(provider.name, func(t *testing.T) {
+			id, secret := provider.prefix+"_CLIENT_ID", provider.prefix+"_CLIENT_SECRET"
+			fixture := rand.Text()
+			t.Setenv(id, "go-oauth-client-fixture")
+			t.Setenv(secret, fixture)
+			service := secrets.New(nil)
+			if err := service.Register(provider.definitions()...); err != nil {
+				t.Fatal(err)
+			}
+			result, err := service.Report(t.Context(), []string{id, secret})
+			data, marshalErr := json.Marshal(result)
+			if err != nil || marshalErr != nil || !result.OK || len(result.Entries) != 2 || !result.Entries[1].Required ||
+				result.Entries[1].HelpURL == "" || strings.Contains(string(data), fixture) {
+				t.Fatal("startup report did not resolve required provider credentials safely")
 			}
 		})
 	}

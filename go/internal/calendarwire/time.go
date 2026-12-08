@@ -94,6 +94,14 @@ func ValidUpdate(update calendar.Update) bool {
 	return true
 }
 
+func ComputeFreeSlots(slots []calendar.Slot, windowStart, windowEnd string, durationMinutes int) []calendar.Slot {
+	busy := make([]calendar.BusyBlock, len(slots))
+	for index, slot := range slots {
+		busy[index].Slot = slot
+	}
+	return FreeSlots(busy, calendar.FreeBusyOptions{TimeMin: windowStart, TimeMax: windowEnd, DurationMinutes: durationMinutes})
+}
+
 func FreeSlots(busy []calendar.BusyBlock, options calendar.FreeBusyOptions) []calendar.Slot {
 	result := []calendar.Slot{}
 	start, ok := ParseTime(options.TimeMin, options.TimeZone)
