@@ -3,6 +3,7 @@
 import os
 import re
 from base64 import b64encode
+from math import floor, isfinite
 from urllib.parse import quote, urlsplit
 
 from molecule_api.ai_embeddings import (
@@ -15,6 +16,7 @@ from molecule_api.ai_embeddings import (
     EmbedMediaSource,
     EmbedParams,
 )
+from molecule_api.bond import BondRegistry
 from molecule_api.bonds.embedding_prefixes import apply_task_prefix, is_embedding_task
 from molecule_api.bonds.embedding_wire import (
     TextEmbeddings,
@@ -26,7 +28,8 @@ from molecule_api.bonds.embedding_wire import (
     validated_vectors,
 )
 from molecule_api.bonds.json_http import JsonHttpClient, VendorError
-from molecule_api.secrets import SecretDefinition
+from molecule_api.js_values import JS_SPACE_CLASS, js_trim
+from molecule_api.secrets import SecretDefinition, Secrets
 
 DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta"
 DEFAULT_MODEL = "gemini-embedding-2"
@@ -38,7 +41,7 @@ __all__ = [
     "apply_task_prefix",
     "is_embedding_task",
 ]
-_MEDIA_MARKERS = re.compile(r"\s*<\|(image|audio|video)\|>")
+_MEDIA_MARKERS = re.compile(rf"[{JS_SPACE_CLASS}]*<\|(image|audio|video)\|>")
 _RETRIES = frozenset({429, 500, 503})
 _CODES = frozenset(
     {
@@ -64,7 +67,8 @@ _CODES = frozenset(
 
 class GeminiEmbeddingsError(Exception):
     def __init__(self, message: str, status: int, code: str | None = None) -> None:
-        super().__init__(f"Gemini embeddings (HTTP {status}): {message}")
+        label = f"{status} {code}" if code else str(status)
+        super().__init__(f"Gemini Embeddings API error (HTTP {label}): {message}")
         self.status, self.code = status, code
 
 
@@ -103,8 +107,10 @@ class GeminiEmbeddings(TextEmbeddings):
             apply_prefixes,
         )
         self._batch_size = (
-            max_batch_size
-            if type(max_batch_size) is int and max_batch_size >= 1
+            floor(max_batch_size)
+            if type(max_batch_size) in (int, float)
+            and isfinite(max_batch_size)
+            and max_batch_size >= 1
             else 100
         )
         self._timeout = timeout
@@ -141,7 +147,7 @@ class GeminiEmbeddings(TextEmbeddings):
         self, item: EmbedContentInput, task: EmbeddingTask, side: EmbeddingInputType
     ) -> list[dict[str, object]]:
         parts: list[dict[str, object]] = []
-        if text := _MEDIA_MARKERS.sub("", item.get("text", "")).strip():
+        if text := js_trim(_MEDIA_MARKERS.sub("", item.get("text", ""))):
             parts.append({"text": self._prefix(text, task, side)})
         if "image" in item:
             parts.append(_media_part(item["image"], "image"))
@@ -175,15 +181,16 @@ class GeminiEmbeddings(TextEmbeddings):
         if key is None:
             key = os.getenv("GOOGLE_AI_API_KEY") or os.getenv("GEMINI_API_KEY")
         if not key and urlsplit(base).hostname == "generativelanguage.googleapis.com":
-            raise VendorError(
-                "NOT_CONFIGURED", "Set GOOGLE_AI_API_KEY to use Gemini embeddings."
-            )
+            secrets = Secrets(BondRegistry())
+            secrets.register_provider_definitions(self)
+            raise secrets.config_not_configured_error("GOOGLE_AI_API_KEY", "Gemini embeddings")
         headers = {"x-goog-api-key": key} if key else {}
         http = JsonHttpClient(
             base,
             timeout=self._timeout,
             known_error_codes=_CODES,
             error_code_fields=("status",),
+            numeric_retry_rounding=floor,
         )
         path = f"models/{quote(model, safe='')}:batchEmbedContents"
         tokens = 0
@@ -204,7 +211,7 @@ class GeminiEmbeddings(TextEmbeddings):
                 )
             except VendorError as error:
                 raise GeminiEmbeddingsError(
-                    str(error), error.status or 502, error.vendor_code
+                    "Gemini request failed.", error.status or 502, error.vendor_code
                 ) from None
             initial = response.get("embeddings")
             vectors = (

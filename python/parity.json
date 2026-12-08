@@ -915,7 +915,7 @@
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_embeddings.py",
@@ -924,7 +924,7 @@
         },
         {
           "path": "python/tests/test_ai_embeddings.py",
-          "case": "header-only authentication with late secret lookup, text and multimodal batch inputs, task selection, dimension limits, usage and sanitized vendor diagnostics",
+          "case": "Original TypeScript and Python requests to the same authenticated Gemini receiver, late secret lookup, text and multimodal parts, task selection, dimensions, stable ordering and usage, and sanitized vendor codes",
           "mode": "stub-server"
         }
       ],

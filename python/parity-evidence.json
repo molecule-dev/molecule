@@ -6071,11 +6071,11 @@
     "checks": [{"path": "python/tests/test_ai_embeddings.py", "case": "Original TypeScript and Python requests to the same authenticated receiver, exact UTF-16 and item limits, ordered batches and usage, typed quota and invalid-vector diagnostics, bounded responses, redaction, and no redirect forwarding", "mode": "stub-server"}]
   },
   "@molecule/api-ai-embeddings-gemini": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/gemini_embeddings.py", "python/src/molecule_api/bonds/embedding_wire.py"],
     "checks": [
       {"path": "python/tests/test_ai_embeddings.py", "case": "query, document and symmetric task prefixes compared against the original TypeScript implementation", "mode": "contract"},
-      {"path": "python/tests/test_ai_embeddings.py", "case": "header-only authentication with late secret lookup, text and multimodal batch inputs, task selection, dimension limits, usage and sanitized vendor diagnostics", "mode": "stub-server"}
+      {"path": "python/tests/test_ai_embeddings.py", "case": "Original TypeScript and Python requests to the same authenticated Gemini receiver, late secret lookup, text and multimodal parts, task selection, dimensions, stable ordering and usage, and sanitized vendor codes", "mode": "stub-server"}
     ]
   },
   "@molecule/api-ai-embeddings-local": {

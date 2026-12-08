@@ -27,6 +27,7 @@ from molecule_api.bonds.molecule_embeddings import (
 )
 from molecule_api.bonds.molecule_service import MoleculeServiceError
 from molecule_api.bonds.openai_embeddings import OpenAIEmbeddings
+from molecule_api.http import ApiError
 
 
 @pytest.fixture
@@ -430,8 +431,90 @@ async def test_gemini_tasks_multimodal_wire_and_configuration(
     assert rejected.value.code == "PERMISSION_DENIED"
     assert "%2F" in requests[-1][0] and key not in str(rejected.value) + caplog.text
     monkeypatch.delenv("GOOGLE_AI_BASE_URL")
-    with pytest.raises(VendorError, match="Set GOOGLE_AI_API_KEY"):
+    with pytest.raises(ApiError, match="GOOGLE_AI_API_KEY is not set") as missing:
         await GeminiEmbeddings(api_key="").embed_query("example")
+    assert (missing.value.status, missing.value.key) == (503, "config.notConfigured")
+
+    await _compare_gemini_typescript(
+        base,
+        key,
+        requests,
+        [[1, 1], result],
+        [
+            [str(error), error.status, error.code]
+            for error in (mismatch.value, rejected.value)
+        ],
+    )
+
+
+async def _compare_gemini_typescript(base, key, requests, results, errors):
+    node = shutil.which("node")
+    source = (
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ai-embeddings/gemini/src/provider.ts"
+    )
+    if not node or not source.is_file():
+        pytest.skip("Node and the original Gemini embeddings provider are required")
+    native_requests = list(requests)
+    requests.clear()
+    script = """
+        import { registerHooks } from 'node:module';
+        import { readFileSync } from 'node:fs';
+        registerHooks({ resolve(name, context, next) {
+          if (name === '@molecule/api-secrets') {
+            const code = 'export function registerSecrets() {} export function configNotConfiguredError() { throw Error("A fixture key is required") }';
+            return {url:'data:text/javascript,' + encodeURIComponent(code), shortCircuit:true};
+          }
+          if (name.startsWith('./') && name.endsWith('.js')) {
+            return next(name.slice(0, -2) + 'ts', context);
+          }
+          return next(name, context);
+        }});
+        const {createProvider} = await import(process.argv[1]);
+        const {base} = JSON.parse(readFileSync(0, 'utf8'));
+        const provider = createProvider({baseUrl:base+'/v1beta', maxBatchSize:1, dimensions:256});
+        if ((await provider.embedDocuments([])).length) throw Error('Expected no vectors');
+        process.env.GEMINI_API_KEY = process.env.FIXTURE_VENDOR_KEY;
+        const results = [
+          await provider.embedQuery('where'),
+          await provider.embedContent({
+            task:'classification',
+            inputs:[
+              {
+                text:' Photo <|image|> <|audio|>',
+                image:{data:new Uint8Array([0,255]), mimeType:'image/png'},
+                audio:{data:'https://files.example/audio', mimeType:'audio/wav'},
+              },
+              {video:{data:Buffer.from('video'), mimeType:'video/mp4'}},
+            ],
+          }),
+        ];
+        const errors = [];
+        for (const model of ['bad-count', 'invalid/fixture']) {
+          try { await provider.embed({input:'fixture', model}); }
+          catch (error) {
+            errors.push([error.message, error.status, error.code ?? null]);
+          }
+        }
+        process.stdout.write(JSON.stringify({results, errors}) + '\\n');
+    """
+    process = await asyncio.create_subprocess_exec(
+        node,
+        "--input-type=module",
+        "--eval",
+        script,
+        source.as_uri(),
+        env={"PATH": os.environ.get("PATH", os.defpath), "FIXTURE_VENDOR_KEY": key},
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE,
+    )
+    inputs = json.dumps({"base": base}).encode()
+    output, diagnostics = await asyncio.wait_for(process.communicate(inputs), 15)
+    assert process.returncode == 0, "The original Gemini embeddings fixture failed"
+    assert key.encode() not in output + diagnostics
+    assert json.loads(output.splitlines()[-1]) == {"results": results, "errors": errors}
+    assert requests == native_requests
 
 
 def test_gemini_prefixes_match_typescript():
