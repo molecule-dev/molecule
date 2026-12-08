@@ -16938,22 +16938,47 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
+          "path": "go/app/middleware_bonds_test.go",
+          "case": "TestDefaultHTTPMiddlewareBonds",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+        },
+        {
+          "mode": "local-live",
           "path": "go/bonds/uploads/conformance/conformance_test.go",
-          "case": "TestFilesystemUploads"
+          "case": "TestFilesystemUploads",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/uploads/conformance/conformance_test.go",
           "case": "TestMinIOUploadsLive",
-          "receipt": "go/evidence/local-live-369b0b9d75.json"
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/core/uploads/send_test.go",
+          "case": "TestSendUploadHTTP",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/middleware/httpmiddleware/body_test.go",
+          "case": "TestScopedUploadReceiveAndDiscard",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
         }
       ],
       "implementation": [
-        "go/core/uploads/uploads.go"
+        "go/core/uploads/provider.go",
+        "go/core/uploads/receive.go",
+        "go/core/uploads/send.go",
+        "go/core/uploads/uploads.go",
+        "go/middleware/httpmiddleware/upload.go",
+        "go/bonds/uploads/internal/stream/stream.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-uploads-encrypted": {
@@ -16982,6 +17007,12 @@
           "path": "go/bonds/uploads/encrypted/encrypted_test.go",
           "case": "TestEncryptedMinIOLive",
           "receipt": "go/evidence/local-live-encrypted-minio-902413f9c2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+          "case": "TestEncryptedMinIOLive",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
         }
       ],
       "implementation": [
@@ -17003,6 +17034,12 @@
           "mode": "contract",
           "path": "go/bonds/uploads/conformance/conformance_test.go",
           "case": "TestFilesystemUploads"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/conformance/conformance_test.go",
+          "case": "TestFilesystemUploads",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
         }
       ],
       "implementation": [
@@ -17039,6 +17076,12 @@
           "path": "go/bonds/uploads/mirror/mirror_test.go",
           "case": "TestMirrorMinIOAndFilesystemLive",
           "receipt": "go/evidence/local-live-mirror-minio-bf4566ab7f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/mirror/mirror_test.go",
+          "case": "TestMirrorMinIOAndFilesystemLive",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
         }
       ],
       "implementation": [
@@ -17065,6 +17108,12 @@
           "path": "go/bonds/uploads/conformance/conformance_test.go",
           "case": "TestMinIOUploadsLive",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/uploads/conformance/conformance_test.go",
+          "case": "TestMinIOUploadsLive",
+          "receipt": "go/evidence/local-live-uploads-9f9e9d897a.json"
         }
       ],
       "implementation": [
