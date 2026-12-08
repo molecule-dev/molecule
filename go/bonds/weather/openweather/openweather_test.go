@@ -1,19 +1,42 @@
 package openweather_test
 
 import (
+	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/bonds/weather/openweather"
 	"github.com/molecule-dev/molecule/go/core/weather"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
+
+func TestOpenWeatherTypeScriptWMOReference(t *testing.T) {
+	// Captured from owmCodeToWmoCode and summarizeWmoCode at a92986af66.
+	const expected = "7e5db0b4cf03947dfb04853df444e7019d833bc7d2520ee4ae4ba455f31c6c3d"
+	rows := make([][3]any, 0, 1101)
+	for code := -100; code <= 1000; code++ {
+		rows = append(rows, [3]any{code, openweather.WMOCode(code), openweather.SummarizeWMOCode(code)})
+	}
+	var jsonData bytes.Buffer
+	if err := json.NewEncoder(&jsonData).Encode(rows); err != nil {
+		t.Fatal(err)
+	}
+	actual := sha256.Sum256(jsonData.Bytes())
+	if hex.EncodeToString(actual[:]) != expected {
+		t.Fatal("OpenWeather codes or summaries diverged from the TypeScript reference")
+	}
+}
 
 func TestOneCallProtocol(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -30,7 +53,7 @@ func TestOneCallProtocol(t *testing.T) {
 		case "current,minutely,hourly":
 			_, _ = w.Write([]byte(`{"daily":[{"dt":1735776000,"temp":{"min":0,"max":5},"feels_like":{"morn":-4,"day":2,"eve":-1,"night":-3},"humidity":80,"wind_speed":5,"wind_deg":0,"weather":[{"id":615}],"rain":2,"snow":1}]}`))
 		case "current,minutely,daily":
-			_, _ = w.Write([]byte(`{"hourly":[{"dt":1735776000,"temp":3,"wind_speed":1},{"dt":1735779600,"temp":4,"wind_speed":2}]}`))
+			_, _ = w.Write([]byte(`{"hourly":[{"dt":1735776000,"temp":3,"feels_like":1,"humidity":86,"wind_speed":1},{"dt":1735779600,"temp":4,"feels_like":2,"humidity":85,"wind_speed":2}]}`))
 		default:
 			t.Error("unexpected One Call exclusion set")
 			w.WriteHeader(400)
@@ -61,6 +84,63 @@ func TestOneCallProtocol(t *testing.T) {
 	}
 }
 
+func TestOneCallScopedRotatingCredentialAndRequiredFields(t *testing.T) {
+	const firstKey = "go-fixture-weather-first"
+	const secondKey = "go-fixture-weather-second"
+	t.Setenv("OPENWEATHER_API_KEY", firstKey)
+	t.Setenv("OPENWEATHER_BASE_URL", "")
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, request *http.Request) {
+		switch calls.Add(1) {
+		case 1:
+			if request.URL.Query().Get("appid") != firstKey {
+				t.Error("environment-configured endpoint did not use its credential")
+			}
+			_, _ = w.Write([]byte(`{"current":{"dt":0,"temp":0,"feels_like":0,"humidity":0,"wind_speed":0}}`))
+		case 2:
+			if request.URL.Query().Get("appid") != secondKey {
+				t.Error("rotated credential was not used for the next call")
+			}
+			_, _ = w.Write([]byte(`{"current":{"dt":0,"temp":null,"feels_like":0,"humidity":0,"wind_speed":0}}`))
+		case 3:
+			_, _ = w.Write([]byte(`{"daily":[{"dt":0,"temp":{"min":0,"max":4},"humidity":0,"wind_speed":0,"feels_like":{"morn":0,"day":4,"eve":3}}]}`))
+		default:
+			t.Error("unexpected One Call request")
+		}
+	}))
+	defer server.Close()
+	provider, err := openweather.New(openweather.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Current(t.Context(), weather.Location{}); !errors.Is(err, openweather.ErrMissingKey) || calls.Load() != 0 {
+		t.Fatal("an explicitly different endpoint received the environment key")
+	}
+	t.Setenv("OPENWEATHER_BASE_URL", server.URL)
+	provider, err = openweather.New(openweather.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Current(t.Context(), weather.Location{})
+	if err != nil || result.Time.Unix() != 0 || result.TemperatureC != 0 || result.Summary != openweather.SummarizeWMOCode(0) {
+		t.Fatal("legitimate zero weather values were not preserved")
+	}
+	t.Setenv("OPENWEATHER_API_KEY", secondKey)
+	if _, err := provider.Current(t.Context(), weather.Location{}); !errors.Is(err, weather.ErrUpstream) {
+		t.Fatal("null weather was returned as a zero measurement")
+	}
+	if _, err := provider.Forecast(t.Context(), weather.Location{}, 1); !errors.Is(err, weather.ErrUpstream) {
+		t.Fatal("missing daily temperature extrema passed validation")
+	}
+	if strings.Contains(fmt.Sprintf("%+v %#v", openweather.Config{APIKey: secondKey}, provider), secondKey) {
+		t.Fatal("weather diagnostics exposed a credential")
+	}
+	definitions := openweather.SecretDefinitions()
+	if len(definitions) != 1 || definitions[0].Key != "OPENWEATHER_API_KEY" || definitions[0].Required == nil || !*definitions[0].Required {
+		t.Fatal("OpenWeather did not declare its required credential")
+	}
+}
+
 func TestOneCallErrorsAreSanitized(t *testing.T) {
 	const dummyKey = "fixture-key-do-not-include"
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -81,11 +161,10 @@ func TestOpenWeatherLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_LIVE_OPENWEATHER_ONECALL") != "1" {
 		t.Skip("set MOLECULE_TEST_LIVE_OPENWEATHER_ONECALL=1 when One Call 3.0 access is configured")
 	}
-	key := os.Getenv("OPENWEATHER_API_KEY")
-	if key == "" {
+	if os.Getenv("OPENWEATHER_API_KEY") == "" {
 		t.Skip("credential binding is absent")
 	}
-	provider, err := openweather.New(openweather.Config{APIKey: key})
+	provider, err := openweather.New(openweather.Config{})
 	if err != nil {
 		t.Fatal("invalid live weather configuration")
 	}

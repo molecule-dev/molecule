@@ -4,7 +4,9 @@ package openweather
 import (
 	"context"
 	"errors"
+	"net/url"
 	"os"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
@@ -19,16 +21,26 @@ type Config struct {
 	Client          httpclient.Client
 }
 
+func (Config) String() string     { return "OpenWeather provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Provider struct {
 	key       string
+	useEnvKey bool
 	transport vendorwire.Transport
 }
+
+func (Provider) String() string     { return "OpenWeather provider" }
+func (p Provider) GoString() string { return p.String() }
+
+var ErrMissingKey = errors.New("openweather: OPENWEATHER_API_KEY is required")
 
 var _ weather.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
+	environmentURL := strings.TrimRight(os.Getenv("OPENWEATHER_BASE_URL"), "/")
 	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("OPENWEATHER_BASE_URL")
+		config.BaseURL = environmentURL
 	}
 	if config.BaseURL == "" {
 		config.BaseURL = "https://api.openweathermap.org/data/3.0"
@@ -37,16 +49,19 @@ func New(config Config) (*Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{key: config.APIKey, transport: transport}, nil
+	endpoint, err := url.Parse(config.BaseURL)
+	trusted := strings.TrimRight(config.BaseURL, "/") == environmentURL ||
+		err == nil && endpoint.Scheme == "https" && strings.EqualFold(endpoint.Hostname(), "api.openweathermap.org")
+	return &Provider{key: config.APIKey, useEnvKey: trusted, transport: transport}, nil
 }
 
 func (p *Provider) fetch(ctx context.Context, location weather.Location, exclude string) (response, error) {
 	key := p.key
-	if key == "" {
+	if key == "" && p.useEnvKey {
 		key = os.Getenv("OPENWEATHER_API_KEY")
 	}
 	if key == "" {
-		return response{}, errors.New("openweather: OPENWEATHER_API_KEY is required")
+		return response{}, ErrMissingKey
 	}
 	params, err := weatherwire.Coordinates(location, "lat", "lon")
 	if err != nil {
@@ -60,16 +75,20 @@ func (p *Provider) fetch(ctx context.Context, location weather.Location, exclude
 }
 
 type conditions struct {
-	Timestamp int64 `json:"dt"`
-	Humidity  float64
-	Speed     float64  `json:"wind_speed"`
+	Timestamp *int64 `json:"dt"`
+	Humidity  *float64
+	Speed     *float64 `json:"wind_speed"`
 	Direction *float64 `json:"wind_deg"`
 	Gust      *float64 `json:"wind_gust"`
 	Weather   []struct{ ID int }
 }
 
+func (c conditions) valid() bool {
+	return c.Timestamp != nil && c.Humidity != nil && c.Speed != nil
+}
+
 func (c conditions) wind() weather.Wind {
-	reading := weather.Wind{SpeedKmh: c.Speed * 3.6, DirectionDeg: c.Direction}
+	reading := weather.Wind{SpeedKmh: *c.Speed * 3.6, DirectionDeg: c.Direction}
 	if c.Gust != nil {
 		gust := *c.Gust * 3.6
 		reading.GustKmh = &gust
@@ -90,32 +109,38 @@ type rain struct {
 
 type point struct {
 	conditions
-	Temp      float64
-	FeelsLike float64 `json:"feels_like"`
+	Temp      *float64
+	FeelsLike *float64 `json:"feels_like"`
 	Rain      rain
 	Snow      rain
 }
 
-func (p point) observation() weather.Observation {
+func (p point) observation() (weather.Observation, error) {
+	if !p.conditions.valid() || p.Temp == nil || p.FeelsLike == nil {
+		return weather.Observation{}, weather.ErrUpstream
+	}
 	code := p.code()
-	return weather.Observation{Time: time.Unix(p.Timestamp, 0).UTC(), TemperatureC: p.Temp, FeelsLikeC: p.FeelsLike,
-		Humidity: p.Humidity, PrecipitationMm: p.Rain.Hour + p.Snow.Hour, Wind: p.wind(), Code: code, Summary: weatherwire.Summary(code)}
+	return weather.Observation{Time: time.Unix(*p.Timestamp, 0).UTC(), TemperatureC: *p.Temp, FeelsLikeC: *p.FeelsLike,
+		Humidity: *p.Humidity, PrecipitationMm: p.Rain.Hour + p.Snow.Hour, Wind: p.wind(), Code: code, Summary: SummarizeWMOCode(code)}, nil
 }
 
 type daily struct {
 	conditions
-	Temp      struct{ Min, Max float64 }
-	FeelsLike struct{ Morn, Day, Eve, Night float64 } `json:"feels_like"`
+	Temp      struct{ Min, Max *float64 }
+	FeelsLike struct{ Morn, Day, Eve, Night *float64 } `json:"feels_like"`
 	Rain      float64
 	Snow      float64
 }
 
-func (d daily) forecast() weather.Daily {
-	code := d.code()
+func (d daily) forecast() (weather.Daily, error) {
 	feels := d.FeelsLike
-	return weather.Daily{Date: time.Unix(d.Timestamp, 0).UTC(), TemperatureMinC: d.Temp.Min, TemperatureMaxC: d.Temp.Max,
-		FeelsLikeMinC: min(feels.Morn, feels.Day, feels.Eve, feels.Night), FeelsLikeMaxC: max(feels.Morn, feels.Day, feels.Eve, feels.Night),
-		Humidity: d.Humidity, PrecipitationMm: d.Rain + d.Snow, Wind: d.wind(), Code: code, Summary: weatherwire.Summary(code)}
+	if !d.conditions.valid() || d.Temp.Min == nil || d.Temp.Max == nil || feels.Morn == nil || feels.Day == nil || feels.Eve == nil || feels.Night == nil {
+		return weather.Daily{}, weather.ErrUpstream
+	}
+	code := d.code()
+	return weather.Daily{Date: time.Unix(*d.Timestamp, 0).UTC(), TemperatureMinC: *d.Temp.Min, TemperatureMaxC: *d.Temp.Max,
+		FeelsLikeMinC: min(*feels.Morn, *feels.Day, *feels.Eve, *feels.Night), FeelsLikeMaxC: max(*feels.Morn, *feels.Day, *feels.Eve, *feels.Night),
+		Humidity: *d.Humidity, PrecipitationMm: d.Rain + d.Snow, Wind: d.wind(), Code: code, Summary: SummarizeWMOCode(code)}, nil
 }
 
 type response struct {
@@ -130,10 +155,10 @@ func (p *Provider) Current(ctx context.Context, location weather.Location) (weat
 		return weather.Observation{}, err
 	}
 	if data.Current != nil {
-		return data.Current.observation(), nil
+		return data.Current.observation()
 	}
 	if len(data.Hourly) > 0 && data.Hourly[0] != nil {
-		return data.Hourly[0].observation(), nil
+		return data.Hourly[0].observation()
 	}
 	return weather.Observation{}, errors.New("openweather: response did not contain a current weather observation")
 }
@@ -150,7 +175,11 @@ func (p *Provider) Forecast(ctx context.Context, location weather.Location, coun
 	result := make([]weather.Daily, 0, len(rows))
 	for _, row := range rows {
 		if row != nil {
-			result = append(result, row.forecast())
+			forecast, err := row.forecast()
+			if err != nil {
+				return nil, err
+			}
+			result = append(result, forecast)
 		}
 	}
 	return result, nil
@@ -168,11 +197,18 @@ func (p *Provider) Hourly(ctx context.Context, location weather.Location, count 
 	result := make([]weather.Observation, 0, len(rows))
 	for _, row := range rows {
 		if row != nil {
-			result = append(result, row.observation())
+			observation, err := row.observation()
+			if err != nil {
+				return nil, err
+			}
+			result = append(result, observation)
 		}
 	}
 	return result, nil
 }
+
+// SummarizeWMOCode returns the portable label for a weather code.
+func SummarizeWMOCode(code int) string { return weatherwire.Summary(code) }
 
 var codes = map[int]int{
 	300: 51, 310: 51, 313: 51, 302: 55, 312: 55, 314: 55,
