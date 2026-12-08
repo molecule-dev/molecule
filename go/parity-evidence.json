@@ -9558,5 +9558,71 @@
         "case": "TestMADLADSidecarProtocolAndFallback"
       }
     ]
+  },
+  "@molecule/api-flights": {
+    "status": "verified",
+    "implementation": [
+      "go/core/flights/flights.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/flights/amadeus/amadeus_test.go",
+        "case": "TestAmadeusFlightSearchRepriceAndOAuth"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/flights/amadeus/amadeus_test.go",
+        "case": "TestAmadeusOAuthCoalescesConcurrentSearch"
+      }
+    ]
+  },
+  "@molecule/api-flights-amadeus": {
+    "status": "partial",
+    "implementation": [
+      "go/internal/amadeuswire/client.go",
+      "go/bonds/flights/amadeus/amadeus.go",
+      "go/bonds/flights/amadeus/normalize.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/flights/amadeus/amadeus_test.go",
+        "case": "TestAmadeusFlightSearchRepriceAndOAuth"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/flights/amadeus/amadeus_test.go",
+        "case": "TestAmadeusOAuthCoalescesConcurrentSearch"
+      }
+    ]
+  },
+  "@molecule/api-hotels": {
+    "status": "verified",
+    "implementation": [
+      "go/core/hotels/hotels.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/hotels/amadeus/amadeus_test.go",
+        "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
+      }
+    ]
+  },
+  "@molecule/api-hotels-amadeus": {
+    "status": "partial",
+    "implementation": [
+      "go/internal/amadeuswire/client.go",
+      "go/bonds/hotels/amadeus/amadeus.go",
+      "go/bonds/hotels/amadeus/normalize.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/hotels/amadeus/amadeus_test.go",
+        "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
+      }
+    ]
   }
 }

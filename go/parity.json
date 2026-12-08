@@ -5241,9 +5241,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/flights/amadeus/amadeus_test.go",
+          "case": "TestAmadeusFlightSearchRepriceAndOAuth"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/flights/amadeus/amadeus_test.go",
+          "case": "TestAmadeusOAuthCoalescesConcurrentSearch"
+        }
+      ],
+      "implementation": [
+        "go/core/flights/flights.go"
+      ]
     },
     "@molecule/api-flights-amadeus": {
       "group": "bonds",
@@ -5253,9 +5266,24 @@
         "@molecule/api-flights",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/flights/amadeus/amadeus_test.go",
+          "case": "TestAmadeusFlightSearchRepriceAndOAuth"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/flights/amadeus/amadeus_test.go",
+          "case": "TestAmadeusOAuthCoalescesConcurrentSearch"
+        }
+      ],
+      "implementation": [
+        "go/internal/amadeuswire/client.go",
+        "go/bonds/flights/amadeus/amadeus.go",
+        "go/bonds/flights/amadeus/normalize.go"
+      ]
     },
     "@molecule/api-formula-engine": {
       "group": "utilities",
@@ -5568,9 +5596,17 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "verified",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/hotels/amadeus/amadeus_test.go",
+          "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
+        }
+      ],
+      "implementation": [
+        "go/core/hotels/hotels.go"
+      ]
     },
     "@molecule/api-hotels-amadeus": {
       "group": "bonds",
@@ -5580,9 +5616,19 @@
         "@molecule/api-hotels",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/hotels/amadeus/amadeus_test.go",
+          "case": "TestAmadeusHotelBatchesOffersAndBookingRefusal"
+        }
+      ],
+      "implementation": [
+        "go/internal/amadeuswire/client.go",
+        "go/bonds/hotels/amadeus/amadeus.go",
+        "go/bonds/hotels/amadeus/normalize.go"
+      ]
     },
     "@molecule/api-http": {
       "group": "core",
