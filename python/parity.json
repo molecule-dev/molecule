@@ -7805,11 +7805,11 @@
         "@molecule/api-analytics",
         "@molecule/api-password"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_passwords.py",
-          "case": "Upstream numeric cost parsing and byte limits, older truncated credentials, malformed hashes, app-scoped sanitized engine-failure analytics, and bidirectional native Python bcrypt and published bcryptjs checks including $2a$ credentials and UTF-16 edge cases",
+          "case": "Bidirectional checks against the original TypeScript provider and pinned bcryptjs, shared 72-byte UTF-8 and work-factor bounds, portable $2a$ and $2b$ credentials, legacy truncation, missing and malformed hashes, UTF-16 edge cases, sanitized analytics, and signup without storing overlength credentials",
           "mode": "contract"
         }
       ],

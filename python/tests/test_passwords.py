@@ -3,6 +3,7 @@
 import asyncio
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 from uuid import uuid4
@@ -111,6 +112,60 @@ async def test_bcrypt_round_trips_with_bcryptjs(credential):
     assert accepted
     assert await provider.compare(credential, previous)
     assert not await provider.compare("wrong fixture", previous)
+
+
+async def test_original_bcrypt_provider_accepts_native_credentials_and_shared_bounds():
+    node = shutil.which("node")
+    source = Path(__file__).resolve().parents[2] / "packages/api/bonds/password/bcrypt/src/provider.ts"
+    oracle_dir = os.getenv("MOLECULE_TEST_BCRYPT_JS_DIR")
+    if node is None or oracle_dir is None or not source.is_file():
+        pytest.skip("Node, the original bcrypt provider and its pinned bcryptjs dependency are required")
+    oracle = Path(oracle_dir)
+    manifest = json.loads(source.parents[1].joinpath("package.json").read_text())
+    installed = json.loads(oracle.joinpath("node_modules/bcryptjs/package.json").read_text())
+    assert installed["version"] == manifest["dependencies"]["bcryptjs"]
+    provider = BcryptPassword(4)
+    # All strings are disposable test inputs and are transferred over stdin only.
+    sample = "🗝" * 18
+    digest = await provider.hash(sample, 4)
+    source_code = """
+      import { registerHooks } from 'node:module';
+      import { readFileSync } from 'node:fs';
+      registerHooks({resolve(name, context, next) {
+        if (name === '@molecule/api-analytics') {
+          return {url: 'data:text/javascript,export function trackBondFailure(){}', shortCircuit: true};
+        }
+        return next(name, name === 'bcryptjs' ? {...context, parentURL: process.argv[2]} : context);
+      }});
+      const {provider} = await import(process.argv[1]);
+      const {sample, digest} = JSON.parse(readFileSync(0, 'utf8'));
+      const details = {
+        accepted: await provider.compare(sample, digest),
+        truncatedLegacy: await provider.compare(sample + 'old suffix', digest),
+        shortFailed: !(await provider.compare(sample.slice(0, -2), digest)),
+        malformedFailed: !(await provider.compare(sample, 'invalid-format')),
+        lengthGuard: await provider.hash(sample + 'x', 4).then(() => false, error => error instanceof RangeError),
+        costGuard: await provider.hash(sample, 4.5).then(() => false, error => error instanceof RangeError),
+        missingCredential: await provider.compare(sample, null).then(() => false, error => error instanceof TypeError),
+        hash: await provider.hash(sample, 4),
+      };
+      process.stdout.write(JSON.stringify(details));
+    """
+    child = await asyncio.create_subprocess_exec(
+        node, "--input-type=module", "-e", source_code,
+        source.as_uri(), oracle.joinpath("package.json").as_uri(),
+        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stderr=asyncio.subprocess.PIPE, env={},
+    )
+    result, _ = await asyncio.wait_for(child.communicate(
+        json.dumps({"sample": sample, "digest": digest}).encode()
+    ), 15)
+    assert child.returncode == 0
+    details = json.loads(result)
+    original_hash = details.pop("hash")
+    assert len(details) == 7 and all(details.values())
+    assert bool(original_hash.startswith("$2b$04$"))
+    assert await provider.compare(sample, original_hash)
 
 
 async def test_bcrypt_reports_engine_failures_without_password_or_hash(monkeypatch):
