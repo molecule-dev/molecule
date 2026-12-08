@@ -17647,7 +17647,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -17670,10 +17670,24 @@
           "path": "go/bonds/videorooms/livekit/livekit_test.go",
           "case": "TestLiveKitSandboxLive",
           "receipt": "go/evidence/vendor-live-livekit-19a58fcea5.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/daily/daily_test.go",
+          "case": "TestDailySandboxLive",
+          "receipt": "go/evidence/vendor-live-video-rooms-e3a151451b.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitSandboxLive",
+          "receipt": "go/evidence/vendor-live-video-rooms-e3a151451b.json"
         }
       ],
       "implementation": [
-        "go/core/videorooms/videorooms.go"
+        "go/core/videorooms/videorooms.go",
+        "go/core/videorooms/service.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-video-rooms-daily-co": {
@@ -17696,6 +17710,12 @@
           "path": "go/bonds/videorooms/daily/daily_test.go",
           "case": "TestDailySandboxLive",
           "receipt": "go/evidence/vendor-live-daily-268b3a1dac.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/daily/daily_test.go",
+          "case": "TestDailySandboxLive",
+          "receipt": "go/evidence/vendor-live-video-rooms-e3a151451b.json"
         }
       ],
       "implementation": [
@@ -17722,6 +17742,12 @@
           "path": "go/bonds/videorooms/livekit/livekit_test.go",
           "case": "TestLiveKitSandboxLive",
           "receipt": "go/evidence/vendor-live-livekit-19a58fcea5.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/videorooms/livekit/livekit_test.go",
+          "case": "TestLiveKitSandboxLive",
+          "receipt": "go/evidence/vendor-live-video-rooms-e3a151451b.json"
         }
       ],
       "implementation": [
@@ -18084,7 +18110,7 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -18109,7 +18135,9 @@
       ],
       "implementation": [
         "go/core/webhook/webhook.go",
-        "go/core/webhook/signature.go"
+        "go/core/webhook/signature.go",
+        "go/core/webhook/service.go",
+        "go/app/app.go"
       ]
     },
     "@molecule/api-webhook-capture": {
