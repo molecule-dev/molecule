@@ -10125,7 +10125,7 @@
     ]
   },
   "@molecule/api-resource-event-type": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/eventtype/types.go",
       "go/resources/eventtype/eventtype.go",
@@ -10166,6 +10166,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-event-type"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/eventtype/rules_test.go",
+        "case": "TestEventTypePublicSlotsAndEnums"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/event_types_test.go",
+        "case": "TestPostgreSQLEventTypeHTTP",
+        "receipt": "go/evidence/local-live-eventtype-slots-07bd310c80.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/event_types_test.go",
+        "case": "TestSQLiteEventTypeHTTP",
+        "receipt": "go/evidence/local-live-eventtype-slots-07bd310c80.json"
       }
     ]
   },
