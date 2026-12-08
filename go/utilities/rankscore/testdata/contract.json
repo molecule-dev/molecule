@@ -1,0 +1,397 @@
+{
+  "rankings": [
+    {
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-04-30T12:00:00Z"
+      },
+      "context": {
+        "now": "2026-04-30T12:00:00Z"
+      },
+      "expected": {
+        "hn": -0.2871745887492588,
+        "reddit-hot": 0,
+        "reddit-best": 0,
+        "reddit-controversial": 0,
+        "recency": 0.2871745887492588,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-04-30T12:00:00Z"
+      },
+      "context": {
+        "now": 1777550400000.75,
+        "gravity": 1.35
+      },
+      "expected": {
+        "hn": -0.3922919937823127,
+        "reddit-hot": -1.6666666666666667e-8,
+        "reddit-best": 0,
+        "reddit-controversial": 0,
+        "recency": 0.3922919937823127,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 0,
+        "downs": 0,
+        "createdAt": "2026-04-30T12:00:00Z"
+      },
+      "context": {
+        "now": "2026-04-30T19:00:00+07:00",
+        "gravity": 0
+      },
+      "expected": {
+        "hn": -1,
+        "reddit-hot": 0,
+        "reddit-best": 0,
+        "reddit-controversial": 0,
+        "recency": 1,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 10,
+        "downs": 0,
+        "createdAt": "2026-04-29T14:30:00+02:30"
+      },
+      "context": {
+        "now": "2026-04-30T12:00:00Z"
+      },
+      "expected": {
+        "hn": 0.02554409278791088,
+        "reddit-hot": -0.9199999999999999,
+        "reddit-best": 0.8589313179094593,
+        "reddit-controversial": 0,
+        "recency": 0.002838232531990098,
+        "score": 10
+      }
+    },
+    {
+      "item": {
+        "ups": 10,
+        "downs": 0,
+        "createdAt": "2026-04-29T14:30:00+02:30"
+      },
+      "context": {
+        "now": 1777550400000.75,
+        "gravity": 1.35
+      },
+      "expected": {
+        "hn": 0.11066963688074452,
+        "reddit-hot": -0.9200000166666669,
+        "reddit-best": 0.8589313179094593,
+        "reddit-controversial": 0,
+        "recency": 0.012296626320082726,
+        "score": 10
+      }
+    },
+    {
+      "item": {
+        "ups": 10,
+        "downs": 0,
+        "createdAt": "2026-04-29T14:30:00+02:30"
+      },
+      "context": {
+        "now": "2026-04-30T19:00:00+07:00",
+        "gravity": 0
+      },
+      "expected": {
+        "hn": 9,
+        "reddit-hot": -0.9199999999999999,
+        "reddit-best": 0.8589313179094593,
+        "reddit-controversial": 0,
+        "recency": 1,
+        "score": 10
+      }
+    },
+    {
+      "item": {
+        "ups": 0,
+        "downs": 8,
+        "createdAt": 1777161600000
+      },
+      "context": {
+        "now": "2026-04-30T12:00:00Z"
+      },
+      "expected": {
+        "hn": -0.00021158903930946672,
+        "reddit-hot": -9.543089986991944,
+        "reddit-best": 0,
+        "reddit-controversial": 0,
+        "recency": 0.00021158903930946672,
+        "score": -8
+      }
+    },
+    {
+      "item": {
+        "ups": 0,
+        "downs": 8,
+        "createdAt": 1777161600000
+      },
+      "context": {
+        "now": 1777550400000.75,
+        "gravity": 1.35
+      },
+      "expected": {
+        "hn": -0.001754364674606405,
+        "reddit-hot": -9.54309000365861,
+        "reddit-best": 0,
+        "reddit-controversial": 0,
+        "recency": 0.001754364674606405,
+        "score": -8
+      }
+    },
+    {
+      "item": {
+        "ups": 0,
+        "downs": 8,
+        "createdAt": 1777161600000
+      },
+      "context": {
+        "now": "2026-04-30T19:00:00+07:00",
+        "gravity": 0
+      },
+      "expected": {
+        "hn": -1,
+        "reddit-hot": -9.543089986991944,
+        "reddit-best": 0,
+        "reddit-controversial": 0,
+        "recency": 1,
+        "score": -8
+      }
+    },
+    {
+      "item": {
+        "ups": 400,
+        "downs": 400,
+        "createdAt": "2026-04-29"
+      },
+      "context": {
+        "now": "2026-04-30T12:00:00Z"
+      },
+      "expected": {
+        "hn": -0.0014334730291423918,
+        "reddit-hot": -2.88,
+        "reddit-best": 0.47736837403034266,
+        "reddit-controversial": 800,
+        "recency": 0.0014334730291423918,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 400,
+        "downs": 400,
+        "createdAt": "2026-04-29"
+      },
+      "context": {
+        "now": 1777550400000.75,
+        "gravity": 1.35
+      },
+      "expected": {
+        "hn": -0.007367024961276529,
+        "reddit-hot": -2.8800000166666666,
+        "reddit-best": 0.47736837403034266,
+        "reddit-controversial": 800,
+        "recency": 0.007367024961276529,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 400,
+        "downs": 400,
+        "createdAt": "2026-04-29"
+      },
+      "context": {
+        "now": "2026-04-30T19:00:00+07:00",
+        "gravity": 0
+      },
+      "expected": {
+        "hn": -1,
+        "reddit-hot": -2.88,
+        "reddit-best": 0.47736837403034266,
+        "reddit-controversial": 800,
+        "recency": 1,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 5,
+        "downs": 4,
+        "createdAt": 1777555800000.25
+      },
+      "context": {
+        "now": "2026-04-30T12:00:00Z"
+      },
+      "expected": {
+        "hn": 0,
+        "reddit-hot": 0.12000000555555555,
+        "reddit-best": 0.35158954091471356,
+        "reddit-controversial": 7.2,
+        "recency": 0.2871745887492588,
+        "score": 1
+      }
+    },
+    {
+      "item": {
+        "ups": 5,
+        "downs": 4,
+        "createdAt": 1777555800000.25
+      },
+      "context": {
+        "now": 1777550400000.75,
+        "gravity": 1.35
+      },
+      "expected": {
+        "hn": 0,
+        "reddit-hot": 0.11999998888888888,
+        "reddit-best": 0.35158954091471356,
+        "reddit-controversial": 7.2,
+        "recency": 0.3922920489483753,
+        "score": 1
+      }
+    },
+    {
+      "item": {
+        "ups": 5,
+        "downs": 4,
+        "createdAt": 1777555800000.25
+      },
+      "context": {
+        "now": "2026-04-30T19:00:00+07:00",
+        "gravity": 0
+      },
+      "expected": {
+        "hn": 0,
+        "reddit-hot": 0.12000000555555555,
+        "reddit-best": 0.35158954091471356,
+        "reddit-controversial": 7.2,
+        "recency": 1,
+        "score": 1
+      }
+    },
+    {
+      "item": {
+        "ups": 1e+307,
+        "downs": 1e+307,
+        "createdAt": "2000-02-29T23:59:59.123Z"
+      },
+      "context": {
+        "now": "2026-04-30T12:00:00Z"
+      },
+      "expected": {
+        "hn": -2.2442694202270502e-10,
+        "reddit-hot": -18348.48001948889,
+        "reddit-best": 0.5,
+        "reddit-controversial": 2e+307,
+        "recency": 2.2442694202270502e-10,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 1e+307,
+        "downs": 1e+307,
+        "createdAt": "2000-02-29T23:59:59.123Z"
+      },
+      "context": {
+        "now": 1777550400000.75,
+        "gravity": 1.35
+      },
+      "expected": {
+        "hn": -5.798374262564527e-8,
+        "reddit-hot": -18348.480019505558,
+        "reddit-best": 0.5,
+        "reddit-controversial": 2e+307,
+        "recency": 5.798374262564527e-8,
+        "score": 0
+      }
+    },
+    {
+      "item": {
+        "ups": 1e+307,
+        "downs": 1e+307,
+        "createdAt": "2000-02-29T23:59:59.123Z"
+      },
+      "context": {
+        "now": "2026-04-30T19:00:00+07:00",
+        "gravity": 0
+      },
+      "expected": {
+        "hn": -1,
+        "reddit-hot": -18348.48001948889,
+        "reddit-best": 0.5,
+        "reddit-controversial": 2e+307,
+        "recency": 1,
+        "score": 0
+      }
+    }
+  ],
+  "epoch": [
+    {
+      "value": "2000-02-29",
+      "expected": 951782400000
+    },
+    {
+      "value": "2026-04-30T12:00:00.125-05:30",
+      "expected": 1777570200125
+    },
+    {
+      "value": -245.5,
+      "expected": -245.5
+    },
+    {
+      "value": 0,
+      "expected": 0
+    }
+  ],
+  "signChecks": [
+    {
+      "value": -13,
+      "expected": -1
+    },
+    {
+      "value": 0,
+      "expected": 0
+    },
+    {
+      "value": 0,
+      "expected": 0
+    },
+    {
+      "value": 0.00001,
+      "expected": 1
+    },
+    {
+      "value": 1e+308,
+      "expected": 1
+    }
+  ],
+  "hours": [
+    {
+      "then": 0,
+      "now": 3600000,
+      "expected": 1
+    },
+    {
+      "then": 7800,
+      "now": 2300,
+      "expected": -0.0015277777777777779
+    },
+    {
+      "then": 123,
+      "now": 123,
+      "expected": 0
+    }
+  ]
+}

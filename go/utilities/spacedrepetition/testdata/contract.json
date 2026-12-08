@@ -1,0 +1,236 @@
+[
+  {
+    "initialAt": "2026-03-07T23:30:00.123-05:00",
+    "initial": {
+      "ease_factor": 2.5,
+      "interval_days": 0,
+      "repetitions": 0,
+      "lapses": 0,
+      "next_review": "2026-03-08T04:30:00.123Z"
+    },
+    "steps": [
+      {
+        "grade": 5,
+        "now": "2026-03-07T23:30:00.123-05:00",
+        "expected": {
+          "ease_factor": 2.6,
+          "interval_days": 1,
+          "repetitions": 1,
+          "lapses": 0,
+          "next_review": "2026-03-09T04:30:00.123Z"
+        }
+      },
+      {
+        "grade": 4,
+        "now": "2026-03-08T05:00:00.125-04:00",
+        "expected": {
+          "ease_factor": 2.6,
+          "interval_days": 6,
+          "repetitions": 2,
+          "lapses": 0,
+          "next_review": "2026-03-14T09:00:00.125Z"
+        }
+      },
+      {
+        "grade": 3,
+        "now": "2026-03-09T12:30:00.000-04:00",
+        "expected": {
+          "ease_factor": 2.46,
+          "interval_days": 15,
+          "repetitions": 3,
+          "lapses": 0,
+          "next_review": "2026-03-24T16:30:00.000Z"
+        }
+      },
+      {
+        "grade": 5,
+        "now": "2026-03-15T23:00:00.750+05:45",
+        "expected": {
+          "ease_factor": 2.56,
+          "interval_days": 38,
+          "repetitions": 4,
+          "lapses": 0,
+          "next_review": "2026-04-22T17:15:00.750Z"
+        }
+      },
+      {
+        "grade": 5,
+        "now": "2026-03-20T22:47:00.000Z",
+        "expected": {
+          "ease_factor": 2.66,
+          "interval_days": 101,
+          "repetitions": 5,
+          "lapses": 0,
+          "next_review": "2026-06-29T22:47:00.000Z"
+        }
+      },
+      {
+        "grade": 4,
+        "now": "2026-03-30T00:00:00.000Z",
+        "expected": {
+          "ease_factor": 2.66,
+          "interval_days": 269,
+          "repetitions": 6,
+          "lapses": 0,
+          "next_review": "2026-12-24T00:00:00.000Z"
+        }
+      }
+    ]
+  },
+  {
+    "initialAt": "2026-03-07T23:30:00.123-05:00",
+    "initial": {
+      "ease_factor": 2.5,
+      "interval_days": 0,
+      "repetitions": 0,
+      "lapses": 0,
+      "next_review": "2026-03-08T04:30:00.123Z"
+    },
+    "steps": [
+      {
+        "grade": 5,
+        "now": "2026-03-07T23:30:00.123-05:00",
+        "expected": {
+          "ease_factor": 2.6,
+          "interval_days": 1,
+          "repetitions": 1,
+          "lapses": 0,
+          "next_review": "2026-03-09T04:30:00.123Z"
+        }
+      },
+      {
+        "grade": 1,
+        "now": "2026-03-08T05:00:00.125-04:00",
+        "expected": {
+          "ease_factor": 2.06,
+          "interval_days": 1,
+          "repetitions": 0,
+          "lapses": 1,
+          "next_review": "2026-03-09T09:00:00.125Z"
+        }
+      },
+      {
+        "grade": 5,
+        "now": "2026-03-09T12:30:00.000-04:00",
+        "expected": {
+          "ease_factor": 2.16,
+          "interval_days": 1,
+          "repetitions": 1,
+          "lapses": 1,
+          "next_review": "2026-03-10T16:30:00.000Z"
+        }
+      },
+      {
+        "grade": 2,
+        "now": "2026-03-15T23:00:00.750+05:45",
+        "expected": {
+          "ease_factor": 1.84,
+          "interval_days": 1,
+          "repetitions": 0,
+          "lapses": 2,
+          "next_review": "2026-03-16T17:15:00.750Z"
+        }
+      },
+      {
+        "grade": 5,
+        "now": "2026-03-20T22:47:00.000Z",
+        "expected": {
+          "ease_factor": 1.9400000000000002,
+          "interval_days": 1,
+          "repetitions": 1,
+          "lapses": 2,
+          "next_review": "2026-03-21T22:47:00.000Z"
+        }
+      },
+      {
+        "grade": 0,
+        "now": "2026-03-30T00:00:00.000Z",
+        "expected": {
+          "ease_factor": 1.3,
+          "interval_days": 1,
+          "repetitions": 0,
+          "lapses": 3,
+          "next_review": "2026-03-31T00:00:00.000Z"
+        }
+      }
+    ]
+  },
+  {
+    "initialAt": "2026-03-07T23:30:00.123-05:00",
+    "initial": {
+      "ease_factor": 2.5,
+      "interval_days": 0,
+      "repetitions": 0,
+      "lapses": 0,
+      "next_review": "2026-03-08T04:30:00.123Z"
+    },
+    "steps": [
+      {
+        "grade": 0,
+        "now": "2026-03-07T23:30:00.123-05:00",
+        "expected": {
+          "ease_factor": 1.7000000000000002,
+          "interval_days": 1,
+          "repetitions": 0,
+          "lapses": 1,
+          "next_review": "2026-03-09T04:30:00.123Z"
+        }
+      },
+      {
+        "grade": 1,
+        "now": "2026-03-08T05:00:00.125-04:00",
+        "expected": {
+          "ease_factor": 1.3,
+          "interval_days": 1,
+          "repetitions": 0,
+          "lapses": 2,
+          "next_review": "2026-03-09T09:00:00.125Z"
+        }
+      },
+      {
+        "grade": 2,
+        "now": "2026-03-09T12:30:00.000-04:00",
+        "expected": {
+          "ease_factor": 1.3,
+          "interval_days": 1,
+          "repetitions": 0,
+          "lapses": 3,
+          "next_review": "2026-03-10T16:30:00.000Z"
+        }
+      },
+      {
+        "grade": 3,
+        "now": "2026-03-15T23:00:00.750+05:45",
+        "expected": {
+          "ease_factor": 1.3,
+          "interval_days": 1,
+          "repetitions": 1,
+          "lapses": 3,
+          "next_review": "2026-03-16T17:15:00.750Z"
+        }
+      },
+      {
+        "grade": 4,
+        "now": "2026-03-20T22:47:00.000Z",
+        "expected": {
+          "ease_factor": 1.3,
+          "interval_days": 6,
+          "repetitions": 2,
+          "lapses": 3,
+          "next_review": "2026-03-26T22:47:00.000Z"
+        }
+      },
+      {
+        "grade": 5,
+        "now": "2026-03-30T00:00:00.000Z",
+        "expected": {
+          "ease_factor": 1.4000000000000001,
+          "interval_days": 8,
+          "repetitions": 3,
+          "lapses": 3,
+          "next_review": "2026-04-07T00:00:00.000Z"
+        }
+      }
+    ]
+  }
+]

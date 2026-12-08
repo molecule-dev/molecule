@@ -21,14 +21,15 @@ const (
 
 // Item is the vote count and creation time used for ranking.
 type Item struct {
-	Ups, Downs float64
-	CreatedAt  time.Time
+	Ups       float64   `json:"ups"`
+	Downs     float64   `json:"downs"`
+	CreatedAt time.Time `json:"createdAt"`
 }
 
 // Context injects a common reference time and optional time-decay exponent.
 type Context struct {
-	Now     time.Time
-	Gravity *float64
+	Now     time.Time `json:"now"`
+	Gravity *float64  `json:"gravity,omitempty"`
 }
 
 // Calculate applies the selected ranking algorithm.
@@ -41,7 +42,7 @@ func Calculate(algorithm Algorithm, item Item, ctx Context) (float64, error) {
 		if item.CreatedAt.IsZero() || ctx.Now.IsZero() {
 			return 0, errors.New("rank-score: reference and creation times are required")
 		}
-		if ctx.Gravity != nil && !finite(*ctx.Gravity) {
+		if algorithm != RedditHot && ctx.Gravity != nil && !finite(*ctx.Gravity) {
 			return 0, errors.New("rank-score: invalid gravity")
 		}
 		switch algorithm {
@@ -71,8 +72,8 @@ func HN(item Item, ctx Context) float64 {
 // Hot combines net support with Reddit-style recency.
 func Hot(item Item, ctx Context) float64 {
 	score := Pure(item)
-	return float64(Sign(score))*math.Log10(max(math.Abs(score), 1)) -
-		(float64(ctx.Now.UnixMilli())-float64(item.CreatedAt.UnixMilli()))/45_000_000
+	ageSeconds := (epochMilliseconds(ctx.Now) - epochMilliseconds(item.CreatedAt)) / 1000
+	return float64(Sign(score))*math.Log10(max(math.Abs(score), 1)) - ageSeconds/45_000
 }
 
 // Best computes Reddit's Wilson lower-bound score.
@@ -93,7 +94,8 @@ func Controversial(item Item) float64 {
 	if item.Ups <= 0 || item.Downs <= 0 {
 		return 0
 	}
-	return (item.Ups + item.Downs) * min(item.Ups, item.Downs) / max(item.Ups, item.Downs)
+	balance := min(item.Ups, item.Downs) / max(item.Ups, item.Downs)
+	return (item.Ups + item.Downs) * balance
 }
 
 // Recent applies age-based ranking without vote counts.
@@ -121,7 +123,7 @@ func decay(item Item, ctx Context) float64 {
 	if ctx.Gravity != nil {
 		gravity = *ctx.Gravity
 	}
-	hours := HoursBetween(float64(item.CreatedAt.UnixMilli()), float64(ctx.Now.UnixMilli()))
+	hours := HoursBetween(epochMilliseconds(item.CreatedAt), epochMilliseconds(ctx.Now))
 	return math.Pow(max(hours, 0)+2, gravity)
 }
 func finite(value float64) bool { return !math.IsNaN(value) && !math.IsInf(value, 0) }

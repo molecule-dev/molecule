@@ -1,12 +1,76 @@
 package rankscore_test
 
 import (
+	"bytes"
+	"encoding/json"
 	"math"
+	"os"
 	"testing"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/utilities/rankscore"
 )
+
+func TestRankingMatchesTypeScriptContract(t *testing.T) {
+	data, err := os.ReadFile("testdata/contract.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fixture struct {
+		Rankings []struct {
+			Item     rankscore.Item
+			Context  rankscore.Context
+			Expected map[rankscore.Algorithm]float64
+		}
+		Epoch []struct {
+			Value    json.RawMessage
+			Expected float64
+		}
+		SignChecks []struct {
+			Value    float64
+			Expected int
+		}
+		Hours []struct{ Then, Now, Expected float64 }
+	}
+	if err := json.Unmarshal(data, &fixture); err != nil || len(fixture.Rankings) != 18 {
+		t.Fatalf("decode reference fixtures: %v", err)
+	}
+	for _, row := range fixture.Rankings {
+		for algorithm, want := range row.Expected {
+			got, err := rankscore.Calculate(algorithm, row.Item, row.Context)
+			if err != nil || math.IsNaN(got) || math.Abs(got-want) > 1e-12*max(1, math.Abs(want)) {
+				t.Errorf("%s = %g, wanted %g: %v", algorithm, got, want, err)
+			}
+		}
+	}
+	for _, test := range fixture.Epoch {
+		var input any
+		reader := json.NewDecoder(bytes.NewReader(test.Value))
+		reader.UseNumber()
+		if err := reader.Decode(&input); err != nil {
+			t.Fatal(err)
+		}
+		if got, err := rankscore.ToEpochMilliseconds(input); err != nil || got != test.Expected {
+			t.Errorf("timestamp %s = %g, wanted %g: %v", test.Value, got, test.Expected, err)
+		}
+	}
+	for _, test := range fixture.SignChecks {
+		if rankscore.Sign(test.Value) != test.Expected {
+			t.Fatalf("wrong sign for %g", test.Value)
+		}
+	}
+	for _, test := range fixture.Hours {
+		if rankscore.HoursBetween(test.Then, test.Now) != test.Expected {
+			t.Fatal("signed elapsed hours changed")
+		}
+	}
+	if _, err := rankscore.ToEpochMilliseconds("invalid date"); err == nil {
+		t.Fatal("invalid timestamp accepted")
+	}
+	if _, err := rankscore.ToEpochMilliseconds(math.Inf(1)); err == nil {
+		t.Fatal("infinite timestamp accepted")
+	}
+}
 
 func TestRankingContract(t *testing.T) {
 	now := time.Date(2026, 1, 1, 12, 0, 0, 0, time.UTC)

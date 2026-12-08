@@ -6562,15 +6562,23 @@
     ]
   },
   "@molecule/api-rank-score": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/utilities/rankscore/rank.go"
+      "go/utilities/rankscore/rank.go",
+      "go/utilities/rankscore/testdata/contract.json",
+      "go/scripts/sync-api-contracts.mjs",
+      "go/utilities/rankscore/time.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/utilities/rankscore/rank_test.go",
         "case": "TestRankingContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/rankscore/rank_test.go",
+        "case": "TestRankingMatchesTypeScriptContract"
       }
     ]
   },
@@ -9133,15 +9141,22 @@
     ]
   },
   "@molecule/api-spaced-repetition": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/utilities/spacedrepetition/sm2.go"
+      "go/utilities/spacedrepetition/sm2.go",
+      "go/utilities/spacedrepetition/testdata/contract.json",
+      "go/scripts/sync-api-contracts.mjs"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/utilities/spacedrepetition/sm2_test.go",
         "case": "TestSM2Contract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/spacedrepetition/sm2_test.go",
+        "case": "TestSM2MatchesTypeScriptContract"
       }
     ]
   },
