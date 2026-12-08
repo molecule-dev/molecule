@@ -1,0 +1,384 @@
+use std::{
+    num::NonZeroUsize,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicUsize, Ordering},
+    },
+};
+
+use async_trait::async_trait;
+use axum::{
+    Extension, Router,
+    body::{Body, to_bytes},
+    extract::Request,
+    http::{StatusCode, request::Parts},
+    routing::get,
+};
+use chrono::{TimeDelta, Utc};
+use indexmap::IndexMap;
+use molecule_api::{
+    bond::Registry,
+    database::{Database, DatabaseError, Parameter},
+    entitlements::{Limit, Tier, TierError, Tiers, category, provider},
+};
+use molecule_api_auth::{Auth, AuthConfig, ResourceUser};
+use molecule_api_entitlements::{
+    Access, CacheOptions, DatabasePlanReader, Gate, LimitErrorOptions, LimitRule, PlanCache,
+    PlanReader, StoredPlan, Usage, build_limit_error,
+};
+use molecule_api_password_bcrypt::Bcrypt;
+use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::{Value, json};
+use tokio::sync::Notify;
+use tower::ServiceExt;
+use uuid::Uuid;
+
+fn tier(name: &str, limit: Limit) -> Tier<Limit> {
+    Tier {
+        name: name.to_owned(),
+        plan_key: name.to_owned(),
+        category: name.to_owned(),
+        limits: limit,
+    }
+}
+
+fn tiers() -> Tiers<Limit> {
+    Tiers::new(
+        IndexMap::from([
+            ("anonymous".to_owned(), tier("anonymous", Limit::Bounded(0))),
+            ("free".to_owned(), tier("free", Limit::Bounded(1))),
+            ("pro".to_owned(), tier("pro", Limit::Bounded(5))),
+        ]),
+        "free",
+        ["anonymous".to_owned(), "free".to_owned(), "pro".to_owned()],
+    )
+    .unwrap()
+}
+
+struct ControlledReader {
+    value: Mutex<StoredPlan>,
+    calls: AtomicUsize,
+    started: Notify,
+    release: Notify,
+    pause_first: bool,
+}
+
+impl ControlledReader {
+    fn new(value: StoredPlan, pause_first: bool) -> Self {
+        Self {
+            value: Mutex::new(value),
+            calls: AtomicUsize::new(0),
+            started: Notify::new(),
+            release: Notify::new(),
+            pause_first,
+        }
+    }
+
+    fn set(&self, value: StoredPlan) {
+        *self.value.lock().unwrap() = value;
+    }
+}
+
+#[async_trait]
+impl PlanReader for ControlledReader {
+    async fn stored_plan(&self, _: &str) -> Result<Option<StoredPlan>, DatabaseError> {
+        let value = self.value.lock().unwrap().clone();
+        let call = self.calls.fetch_add(1, Ordering::Relaxed);
+        if call == 0 && self.pause_first {
+            self.started.notify_one();
+            self.release.notified().await;
+        }
+        Ok(Some(value))
+    }
+}
+
+#[tokio::test]
+async fn cache_does_not_publish_a_plan_loaded_before_invalidation() {
+    let reader = Arc::new(ControlledReader::new(
+        StoredPlan {
+            key: Some("pro".to_owned()),
+            ..StoredPlan::default()
+        },
+        true,
+    ));
+    let cache = Arc::new(PlanCache::new(reader.clone(), CacheOptions::default()));
+    let inflight = tokio::spawn({
+        let cache = cache.clone();
+        async move { cache.get_key("rust-downgrade").await.unwrap() }
+    });
+    reader.started.notified().await;
+    reader.set(StoredPlan {
+        key: Some("free".to_owned()),
+        ..StoredPlan::default()
+    });
+    cache.invalidate("rust-downgrade");
+    reader.release.notify_one();
+    assert_eq!(inflight.await.unwrap().as_deref(), Some("free"));
+    assert_eq!(
+        cache.get_key("rust-downgrade").await.unwrap().as_deref(),
+        Some("free")
+    );
+    assert_eq!(reader.calls.load(Ordering::Relaxed), 2);
+}
+
+#[tokio::test]
+async fn cache_enforces_capacity_and_preserves_stored_expiry_and_anonymous() {
+    let expiry = Utc::now() - TimeDelta::minutes(5);
+    let reader = Arc::new(ControlledReader::new(
+        StoredPlan {
+            key: Some("pro".to_owned()),
+            expires_at: Some(expiry),
+            anonymous: false,
+        },
+        false,
+    ));
+    let cache = PlanCache::new(
+        reader.clone(),
+        CacheOptions {
+            max_entries: NonZeroUsize::MIN,
+            resolver: Some(Arc::new(|key, _, user| {
+                if user == "rust-operator" {
+                    Some("pro".to_owned())
+                } else {
+                    key.map(str::to_owned)
+                }
+            })),
+            ..CacheOptions::default()
+        },
+    );
+    let lapsed = cache.get_state("rust-expired").await.unwrap();
+    assert_eq!(lapsed.key, None);
+    assert_eq!(lapsed.expires_at, Some(expiry));
+    assert_eq!(
+        cache.get_key("rust-operator").await.unwrap().as_deref(),
+        Some("pro")
+    );
+    assert_eq!(cache.len(), 1);
+    assert_eq!(cache.get_key("rust-expired").await.unwrap(), None);
+    reader.set(StoredPlan {
+        anonymous: true,
+        ..StoredPlan::default()
+    });
+    cache.invalidate("rust-operator");
+    assert_eq!(
+        cache.get_key("rust-operator").await.unwrap().as_deref(),
+        Some("anonymous")
+    );
+    cache.clear();
+    assert!(cache.is_empty());
+}
+
+struct Counter;
+
+#[async_trait]
+impl Usage for Counter {
+    async fn current(&self, _: &str, request: &Parts) -> Result<u64, DatabaseError> {
+        assert_eq!(request.uri.path(), "/rust-metered");
+        Ok(1)
+    }
+}
+
+async fn call(api: Router, method: &str, path: &str, body: Value) -> (StatusCode, Value) {
+    let body = if body.is_null() {
+        Body::empty()
+    } else {
+        Body::from(body.to_string())
+    };
+    let response = api
+        .oneshot(
+            Request::builder()
+                .method(method)
+                .uri(path)
+                .header("content-type", "application/json")
+                .body(body)
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    let status = response.status();
+    let bytes = to_bytes(response.into_body(), 16 * 1024).await.unwrap();
+    (status, serde_json::from_slice(&bytes).unwrap())
+}
+
+#[tokio::test]
+async fn tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade() {
+    assert!(matches!(
+        Tiers::new(
+            IndexMap::from([("free".to_owned(), tier("free", Limit::Bounded(1)))]),
+            "missing",
+            ["free".to_owned()]
+        ),
+        Err(TierError::MissingDefault(_))
+    ));
+    let bonds = Arc::new(Registry::default());
+    assert!(provider::<Limit>(&bonds).is_err());
+    bonds.bond(category(), Arc::new(tiers()));
+    let tiers = provider::<Limit>(&bonds).unwrap();
+    let reader = Arc::new(ControlledReader::new(StoredPlan::default(), false));
+    let cache = Arc::new(PlanCache::new(reader.clone(), CacheOptions::default()));
+    let access = Arc::new(Access {
+        tiers,
+        cache: cache.clone(),
+        bonds,
+    });
+    assert_eq!(access.effective_tier(None).await.unwrap().category, "free");
+    let resource = Router::new().route(
+        "/rust-metered",
+        get(|| async { axum::Json(json!({"passed":true})) }),
+    );
+    let gate = Gate::UsageLimit(LimitRule {
+        limit_type: "maxItems".to_owned(),
+        read_limit: Arc::new(|limit| *limit),
+        usage: Arc::new(Counter),
+        rate_limited: true,
+    });
+    let app = gate.apply(resource.clone(), access.clone());
+    assert_eq!(
+        call(app.clone(), "GET", "/rust-metered", Value::Null).await,
+        (
+            StatusCode::UNAUTHORIZED,
+            json!({"error":"Authentication required."})
+        )
+    );
+    let user = Uuid::new_v4();
+    let app = app.layer(Extension(ResourceUser(user)));
+    let (status, limited) = call(app.clone(), "GET", "/rust-metered", Value::Null).await;
+    assert_eq!(status, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        limited,
+        json!({
+            "error":"Limit reached (1). Upgrade your plan for more.",
+            "limitType":"maxItems","currentLimit":1,"upgradedLimit":5,
+            "currentTier":"free","upgradeTier":"pro","requiresSignup":false
+        })
+    );
+    let rank_gate = Gate::CategoryAtLeast("pro".to_owned())
+        .apply(resource.clone(), access.clone())
+        .layer(Extension(ResourceUser(user)));
+    let (status, denied) = call(rank_gate.clone(), "GET", "/rust-metered", Value::Null).await;
+    assert_eq!(status, StatusCode::FORBIDDEN);
+    assert_eq!(denied["limitType"], "categoryAtLeast");
+    reader.set(StoredPlan {
+        key: Some("pro".to_owned()),
+        ..StoredPlan::default()
+    });
+    cache.invalidate(&user.to_string());
+    assert_eq!(
+        call(app, "GET", "/rust-metered", Value::Null).await.0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        call(rank_gate, "GET", "/rust-metered", Value::Null).await.0,
+        StatusCode::OK
+    );
+
+    let unknown = Gate::CategoryAtLeast("rust-unknown".to_owned())
+        .apply(resource.clone(), access.clone())
+        .layer(Extension(ResourceUser(user)));
+    assert_eq!(
+        call(unknown, "GET", "/rust-metered", Value::Null).await.0,
+        StatusCode::FORBIDDEN
+    );
+    let categories = Gate::Categories(vec!["pro".to_owned()])
+        .apply(resource, access.clone())
+        .layer(Extension(ResourceUser(user)));
+    assert_eq!(
+        call(categories, "GET", "/rust-metered", Value::Null)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    let anonymous = build_limit_error(
+        &access.tiers,
+        &access.bonds,
+        LimitErrorOptions {
+            limit_type: "category",
+            category: "anonymous",
+            current_limit: 0,
+            resolve_upgraded_limit: None,
+            retry_after: Some(5),
+            message: None,
+        },
+    );
+    assert!(anonymous.requires_signup);
+    assert_eq!(anonymous.retry_after, Some(5));
+    assert_eq!(anonymous.upgrade_tier.as_deref(), Some("free"));
+}
+
+async fn database_contract(database: Arc<dyn Database>) {
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    let auth = Auth::with_password_provider(
+        database.clone(),
+        &key,
+        AuthConfig::default(),
+        Arc::new(Bcrypt::new(4).unwrap()),
+    )
+    .await
+    .unwrap();
+    let user = format!("rust-{}", Uuid::new_v4().simple());
+    let (status, created) = call(auth.router(), "POST", "/users", json!({
+        "username":user,"email":format!("{user}@example.test"),"password":Uuid::new_v4().to_string()
+    })).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let id = created["user"]["id"].as_str().unwrap();
+    let cache = PlanCache::new(
+        Arc::new(DatabasePlanReader::new(database.clone())),
+        CacheOptions::default(),
+    );
+    assert_eq!(cache.get_key(id).await.unwrap(), None);
+    let valid = (Utc::now() + TimeDelta::minutes(5)).to_rfc3339();
+    database
+        .query(
+            "UPDATE users SET \"planKey\"=$1, \"planExpiresAt\"=$2 WHERE id=$3",
+            &[
+                Parameter::Text("pro"),
+                Parameter::Text(&valid),
+                Parameter::Text(id),
+            ],
+        )
+        .await
+        .unwrap();
+    cache.invalidate(id);
+    assert_eq!(cache.get_key(id).await.unwrap().as_deref(), Some("pro"));
+    let expired = (Utc::now() - TimeDelta::minutes(5)).to_rfc3339();
+    database
+        .query(
+            "UPDATE users SET \"planExpiresAt\"=$1 WHERE id=$2",
+            &[Parameter::Text(&expired), Parameter::Text(id)],
+        )
+        .await
+        .unwrap();
+    cache.invalidate(id);
+    let lapsed = cache.get_state(id).await.unwrap();
+    assert_eq!(lapsed.key, None);
+    assert!(lapsed.expires_at.is_some_and(|expiry| expiry < Utc::now()));
+    database
+        .query("DELETE FROM users WHERE id=$1", &[Parameter::Text(id)])
+        .await
+        .unwrap();
+    database.close().await;
+}
+
+#[tokio::test]
+async fn sqlite_plan_reader_refreshes_real_billing_fields() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    database_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL fixture database named rust-*"]
+async fn postgres_plan_reader_refreshes_real_billing_fields() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("PostgreSQL fixture URL");
+    assert!(
+        url.split('?')
+            .next()
+            .and_then(|url| url.rsplit('/').next())
+            .is_some_and(|database| database.starts_with("rust-"))
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap_or_else(|_| panic!("could not open PostgreSQL fixture"));
+    database_contract(Arc::new(database)).await;
+}

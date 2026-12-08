@@ -3762,7 +3762,45 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "cache_does_not_publish_a_plan_loaded_before_invalidation",
+          "mode": "contract",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+        },
+        {
+          "case": "cache_enforces_capacity_and_preserves_stored_expiry_and_anonymous",
+          "mode": "contract",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+        },
+        {
+          "case": "tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade",
+          "mode": "contract",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+        },
+        {
+          "case": "sqlite_plan_reader_refreshes_real_billing_fields",
+          "mode": "contract",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+        },
+        {
+          "case": "warmed_paid_entitlement_expires_even_when_cache_ttl_is_still_valid",
+          "mode": "contract",
+          "path": "rust/crates/entitlements/src/cache.rs"
+        },
+        {
+          "case": "postgres_plan_reader_refreshes_real_billing_fields",
+          "mode": "local-live",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/entitlements.rs",
+        "rust/crates/entitlements/src/lib.rs",
+        "rust/crates/entitlements/src/cache.rs",
+        "rust/crates/entitlements/src/guards.rs"
+      ]
     },
     "@molecule/api-equity-prices": {
       "group": "core",

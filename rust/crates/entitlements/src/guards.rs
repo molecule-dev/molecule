@@ -1,0 +1,251 @@
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use axum::{
+    Json, Router,
+    extract::{Request, State},
+    http::{StatusCode, request::Parts},
+    middleware::{Next, from_fn_with_state},
+    response::{IntoResponse, Response},
+};
+use molecule_api::{
+    bond::Registry,
+    database::DatabaseError,
+    entitlements::{Limit, LimitErrorPayload, Tier, Tiers},
+    i18n::{Interpolation, TranslateOptions, Values, translate},
+};
+use molecule_api_auth::ResourceUser;
+use serde_json::json;
+
+use crate::{CacheError, PlanCache};
+
+pub struct Access<L> {
+    pub tiers: Arc<Tiers<L>>,
+    pub cache: Arc<PlanCache>,
+    pub bonds: Arc<Registry>,
+}
+
+impl<L> Access<L> {
+    pub async fn effective_tier(&self, user: Option<&str>) -> Result<&Tier<L>, CacheError> {
+        let Some(user) = user else {
+            return Ok(self.tiers.default_tier());
+        };
+        let key = self.cache.get_key(user).await?;
+        Ok(self.tiers.find(key.as_deref()))
+    }
+}
+
+pub struct LimitErrorOptions<'a, L> {
+    pub limit_type: &'a str,
+    pub category: &'a str,
+    pub current_limit: u64,
+    pub resolve_upgraded_limit: Option<&'a dyn Fn(&L) -> Limit>,
+    pub retry_after: Option<u64>,
+    pub message: Option<&'a str>,
+}
+
+pub fn build_limit_error<L>(
+    tiers: &Tiers<L>,
+    bonds: &Registry,
+    options: LimitErrorOptions<'_, L>,
+) -> LimitErrorPayload {
+    let next = tiers.next(options.category);
+    let upgraded_limit = next
+        .and_then(|category| tiers.all().find(|tier| tier.category == category))
+        .and_then(|tier| {
+            options
+                .resolve_upgraded_limit
+                .map(|read| read(&tier.limits))
+        })
+        .and_then(|limit| match limit {
+            Limit::Bounded(limit) => Some(limit),
+            Limit::Unlimited => None,
+        });
+    let requires_signup = options.category == "anonymous";
+    let (key, default) = if requires_signup {
+        (
+            "entitlements.error.limitExceededSignup",
+            "Limit reached ({{currentLimit}}). Create a free account for more.",
+        )
+    } else {
+        (
+            "entitlements.error.limitExceeded",
+            "Limit reached ({{currentLimit}}). Upgrade your plan for more.",
+        )
+    };
+    let error = options.message.map_or_else(
+        || {
+            let values = Values::from([
+                (
+                    "limitType".to_owned(),
+                    Interpolation::Text(options.limit_type.to_owned()),
+                ),
+                (
+                    "currentLimit".to_owned(),
+                    Interpolation::Text(options.current_limit.to_string()),
+                ),
+                (
+                    "currentTier".to_owned(),
+                    Interpolation::Text(options.category.to_owned()),
+                ),
+            ]);
+            translate(
+                bonds,
+                key,
+                Some(&values),
+                TranslateOptions {
+                    default_value: Some(default),
+                    ..TranslateOptions::default()
+                },
+            )
+        },
+        str::to_owned,
+    );
+    LimitErrorPayload {
+        error,
+        limit_type: options.limit_type.to_owned(),
+        current_limit: options.current_limit,
+        upgraded_limit,
+        current_tier: options.category.to_owned(),
+        upgrade_tier: next.map(str::to_owned),
+        requires_signup,
+        retry_after: options.retry_after,
+    }
+}
+
+#[async_trait]
+pub trait Usage: Send + Sync {
+    async fn current(&self, user: &str, request: &Parts) -> Result<u64, DatabaseError>;
+}
+
+type ReadLimit<L> = Arc<dyn Fn(&L) -> Limit + Send + Sync>;
+
+pub struct LimitRule<L> {
+    pub limit_type: String,
+    pub read_limit: ReadLimit<L>,
+    pub usage: Arc<dyn Usage>,
+    pub rate_limited: bool,
+}
+
+pub enum Gate<L> {
+    Categories(Vec<String>),
+    CategoryAtLeast(String),
+    UsageLimit(LimitRule<L>),
+}
+
+struct GuardState<L> {
+    access: Arc<Access<L>>,
+    gate: Gate<L>,
+}
+
+impl<L: Send + Sync + 'static> Gate<L> {
+    pub fn apply(self, router: Router, access: Arc<Access<L>>) -> Router {
+        router.route_layer(from_fn_with_state(
+            Arc::new(GuardState { access, gate: self }),
+            authorize::<L>,
+        ))
+    }
+}
+
+async fn authorize<L: Send + Sync + 'static>(
+    State(state): State<Arc<GuardState<L>>>,
+    request: Request,
+    next: Next,
+) -> Response {
+    let access = state.access.as_ref();
+    let Some(user) = request
+        .extensions()
+        .get::<ResourceUser>()
+        .map(|user| user.0.to_string())
+    else {
+        let error = translate(
+            &access.bonds,
+            "entitlements.error.unauthenticated",
+            None,
+            TranslateOptions {
+                default_value: Some("Authentication required."),
+                ..TranslateOptions::default()
+            },
+        );
+        return (StatusCode::UNAUTHORIZED, Json(json!({ "error": error }))).into_response();
+    };
+
+    let Ok(tier) = access.effective_tier(Some(&user)).await else {
+        return unavailable();
+    };
+    let (parts, body) = request.into_parts();
+    match &state.gate {
+        Gate::Categories(allowed) if !allowed.contains(&tier.category) => {
+            return reject(access, tier, "category", 0, StatusCode::FORBIDDEN, None);
+        }
+        Gate::CategoryAtLeast(minimum) => {
+            let actual = access.tiers.rank(&tier.category);
+            let required = access.tiers.rank(minimum);
+            if !actual
+                .zip(required)
+                .is_some_and(|(actual, required)| actual >= required)
+            {
+                return reject(
+                    access,
+                    tier,
+                    "categoryAtLeast",
+                    actual.unwrap_or_default() as u64,
+                    StatusCode::FORBIDDEN,
+                    None,
+                );
+            }
+        }
+        Gate::UsageLimit(rule) => {
+            if let Limit::Bounded(limit) = (rule.read_limit)(&tier.limits) {
+                let Ok(current) = rule.usage.current(&user, &parts).await else {
+                    return unavailable();
+                };
+                if current >= limit {
+                    let status = if rule.rate_limited {
+                        StatusCode::TOO_MANY_REQUESTS
+                    } else {
+                        StatusCode::FORBIDDEN
+                    };
+                    return reject(
+                        access,
+                        tier,
+                        &rule.limit_type,
+                        limit,
+                        status,
+                        Some(rule.read_limit.as_ref()),
+                    );
+                }
+            }
+        }
+        Gate::Categories(_) => {}
+    }
+    next.run(Request::from_parts(parts, body)).await
+}
+
+fn reject<L>(
+    access: &Access<L>,
+    tier: &Tier<L>,
+    limit_type: &str,
+    current_limit: u64,
+    status: StatusCode,
+    resolve_upgraded_limit: Option<&dyn Fn(&L) -> Limit>,
+) -> Response {
+    let payload = build_limit_error(
+        &access.tiers,
+        &access.bonds,
+        LimitErrorOptions {
+            limit_type,
+            category: &tier.category,
+            current_limit,
+            resolve_upgraded_limit,
+            retry_after: None,
+            message: None,
+        },
+    );
+    (status, Json(payload)).into_response()
+}
+
+fn unavailable() -> Response {
+    molecule_api::resource::Error::failed("resource.error.unknownError", "Something went wrong.")
+        .into_response()
+}

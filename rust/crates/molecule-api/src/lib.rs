@@ -28,6 +28,7 @@ pub mod document_text;
 pub mod email;
 pub mod embeddings;
 pub mod encryption;
+pub mod entitlements;
 pub mod equity_prices;
 pub mod error_tracking;
 pub mod external_auth;

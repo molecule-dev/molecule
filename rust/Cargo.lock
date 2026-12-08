@@ -3647,6 +3647,26 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-entitlements"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "hashlink",
+ "http",
+ "indexmap",
+ "molecule-api",
+ "molecule-api-auth",
+ "molecule-api-password-bcrypt",
+ "molecule-api-sqlx",
+ "serde_json",
+ "tokio",
+ "tower",
+ "uuid",
+]
+
+[[package]]
 name = "molecule-api-equity-prices"
 version = "0.1.0"
 dependencies = [
