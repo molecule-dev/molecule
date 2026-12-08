@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "62d2b83cba3685cb70815b32110073c1807cccd5",
+  "services": {
+    "ImageMagick and ravif": {
+      "imageMagickVersion": "7.1.1-43",
+      "ravifVersion": "0.12.0",
+      "cases": [
+        {
+          "case": "sharp_native_preserves_geometry_across_formats_and_strips_exif_on_optimize",
+          "path": "rust/crates/image-sharp/tests/sharp_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The Rust image provider processed generated fixtures locally. It round-tripped JPEG, PNG, WebP, AVIF, GIF and TIFF. It verified fit, cropping, reflections, EXIF-driven pixel rotation, and removal of the orientation metadata on optimized output."
+}
