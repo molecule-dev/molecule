@@ -9508,5 +9508,39 @@
         "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
       }
     ]
+  },
+  "@molecule/api-ai-translation-llm": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/llm/llm.go",
+      "go/internal/translatewire/languages.go",
+      "go/internal/translatewire/text.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/bonds/translation/llm/llm_test.go",
+        "case": "TestModelTranslationRetriesAndProtectsLiterals"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/llm/llm_test.go",
+        "case": "TestOpenAIProtectedTranslationLive"
+      }
+    ]
+  },
+  "@molecule/api-ai-translation-molecule": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/translation/molecule/molecule.go",
+      "go/internal/translatewire/languages.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/molecule/molecule_test.go",
+        "case": "TestHostedTranslationContractAndRefusals"
+      }
+    ]
   }
 }

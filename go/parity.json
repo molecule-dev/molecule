@@ -2100,9 +2100,24 @@
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/translation/llm/llm_test.go",
+          "case": "TestModelTranslationRetriesAndProtectsLiterals"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/llm/llm_test.go",
+          "case": "TestOpenAIProtectedTranslationLive"
+        }
+      ],
+      "implementation": [
+        "go/bonds/translation/llm/llm.go",
+        "go/internal/translatewire/languages.go",
+        "go/internal/translatewire/text.go"
+      ]
     },
     "@molecule/api-ai-translation-madlad": {
       "group": "bonds",
@@ -2123,9 +2138,18 @@
         "@molecule/api-ai-translation",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/molecule/molecule_test.go",
+          "case": "TestHostedTranslationContractAndRefusals"
+        }
+      ],
+      "implementation": [
+        "go/bonds/translation/molecule/molecule.go",
+        "go/internal/translatewire/languages.go"
+      ]
     },
     "@molecule/api-ai-vector-store": {
       "group": "core",

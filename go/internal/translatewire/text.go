@@ -24,6 +24,7 @@ type Masker struct {
 	open, close  string
 	callerMarkup bool
 	plain        bool
+	strictPlain  bool
 }
 
 // Masked pairs a wire value with the originals referenced by its placeholders.
@@ -48,6 +49,10 @@ func NewMasker(request translation.Request, vendor string) (Masker, error) {
 		masker.open, masker.close, masker.plain = "{{", "}}", true
 		masker.envelope = regexp.MustCompile(`\{\{(\s*)(\d+)(\s*)\}\}`)
 	}
+	if vendor == "llm" {
+		masker.open, masker.close, masker.plain, masker.strictPlain = "⟦", "⟧", true, true
+		masker.envelope = regexp.MustCompile(`⟦()(\d+)()⟧`)
+	}
 	var patterns []string
 	for _, token := range request.Protect {
 		if len(token) > 4096 || !utf8.ValidString(token) {
@@ -58,8 +63,15 @@ func NewMasker(request translation.Request, vendor string) (Masker, error) {
 		}
 	}
 	slices.SortStableFunc(patterns, func(a, b string) int { return cmp.Compare(len(b), len(a)) })
+	if masker.strictPlain {
+		patterns = append(patterns, `⟦\d+⟧`)
+	}
 	if len(patterns) > 0 {
-		masker.protect = regexp.MustCompile(strings.Join(patterns, "|"))
+		var err error
+		masker.protect, err = regexp.Compile(strings.Join(patterns, "|"))
+		if err != nil {
+			return Masker{}, errors.New("translation: protected substring matcher exceeds supported limits")
+		}
 	}
 	return masker, nil
 }
@@ -70,12 +82,7 @@ func (m Masker) Mask(text string) (Masked, error) {
 	if !utf8.ValidString(text) || !m.plain && m.protect != nil && m.callerMarkup && m.envelope.MatchString(text) {
 		return Masked{}, errors.New("translation: text contains invalid UTF-8 or reserved placeholder markup")
 	}
-	units := int64(utf8.RuneCountInString(text))
-	for _, r := range text {
-		if r > 0xffff {
-			units++
-		}
-	}
+	units := UTF16Units(text)
 	encode := func(value string) string {
 		if m.callerMarkup || m.plain {
 			return value
@@ -86,7 +93,7 @@ func (m Masker) Mask(text string) (Masked, error) {
 		return Masked{Wire: encode(text), Units: units}, nil
 	}
 	result := Masked{Units: units}
-	if m.plain {
+	if m.plain && !m.strictPlain {
 		for _, token := range m.envelope.FindAllStringSubmatch(text, -1) {
 			index, err := strconv.Atoi(token[2])
 			if err != nil || index > 1<<30 {
@@ -117,7 +124,7 @@ func (m Masker) Restore(text string, source Masked) (string, error) {
 		}
 		return html.UnescapeString(value)
 	}
-	if len(source.originals) == 0 {
+	if len(source.originals) == 0 && !m.strictPlain {
 		return decode(text), nil
 	}
 	var output strings.Builder
@@ -126,10 +133,10 @@ func (m Masker) Restore(text string, source Masked) (string, error) {
 	for _, token := range m.envelope.FindAllStringSubmatchIndex(text, -1) {
 		index, err := strconv.Atoi(text[token[4]:token[5]])
 		index -= source.offset
-		if m.plain && (err != nil || index < 0 || index >= len(seen)) {
+		if m.plain && !m.strictPlain && (err != nil || index < 0 || index >= len(seen)) {
 			continue
 		}
-		if err != nil || index < 0 || index >= len(seen) || seen[index] {
+		if err != nil || index < 0 || index >= len(seen) || seen[index] || m.strictPlain && text[token[4]:token[5]] != strconv.Itoa(index) {
 			return "", translation.ErrPlaceholder
 		}
 		seen[index] = true
