@@ -2193,6 +2193,11 @@
         "case": "memory_contract_and_lru_eviction",
         "mode": "contract",
         "path": "rust/crates/cache/tests/cache_contract.rs"
+      },
+      {
+        "case": "memory_cache_honors_cleanup_configuration_and_stops_it_on_close",
+        "mode": "contract",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
       }
     ],
     "implementation": [

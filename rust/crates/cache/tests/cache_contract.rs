@@ -235,6 +235,43 @@ async fn memory_contract_and_lru_eviction() {
 }
 
 #[tokio::test]
+async fn memory_cache_honors_cleanup_configuration_and_stops_it_on_close() {
+    let capacity = NonZeroUsize::new(2).unwrap();
+    let expiry = Some(Duration::from_millis(5));
+    let active = Memory::with_cleanup(capacity, expiry, Duration::from_millis(10));
+    let disabled = Memory::with_cleanup(capacity, expiry, Duration::ZERO);
+    for cache in [&active, &disabled] {
+        cache
+            .set("rust-expiring", json!(true), Options::default())
+            .await
+            .unwrap();
+        cache
+            .set(
+                "rust-retained",
+                json!(true),
+                Options {
+                    ttl: Some(Duration::ZERO),
+                    tags: Vec::new(),
+                },
+            )
+            .await
+            .unwrap();
+    }
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    assert!(!active.delete("rust-expiring").await.unwrap());
+    assert!(disabled.delete("rust-expiring").await.unwrap());
+    assert!(active.has("rust-retained").await.unwrap());
+    active.close().await.unwrap();
+    assert!(!active.has("rust-retained").await.unwrap());
+    active
+        .set("rust-after-close", json!(true), Options::default())
+        .await
+        .unwrap();
+    tokio::time::sleep(Duration::from_millis(80)).await;
+    assert!(active.delete("rust-after-close").await.unwrap());
+}
+
+#[tokio::test]
 #[ignore = "requires the isolated Redis backing service in REDIS_URL"]
 async fn redis_live_contract() {
     let url = std::env::var("REDIS_URL").expect("set the isolated Redis URL");
