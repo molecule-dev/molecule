@@ -12,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/jwt/webcrypto"
 	"github.com/molecule-dev/molecule/go/bonds/password/scrypt"
 	"github.com/molecule-dev/molecule/go/bonds/ratelimit/memory"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/config"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
@@ -21,16 +22,20 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/device"
 )
 
 type PortableOptions struct {
-	Env       map[string]string
-	Pool      database.Pool
-	Store     database.DataStore
-	Email     emails.Transport
-	RateLimit ratelimit.Provider
-	Clock     func() time.Time
+	Env       map[string]string  `json:"-"`
+	Pool      database.Pool      `json:"-"`
+	Store     database.DataStore `json:"-"`
+	Email     emails.Transport   `json:"-"`
+	RateLimit ratelimit.Provider `json:"-"`
+	Clock     func() time.Time   `json:"-"`
 }
+
+func (PortableOptions) String() string           { return "portable Molecule bond options" }
+func (options PortableOptions) GoString() string { return options.String() }
 
 // NewPortable installs the Go equivalents of the default portable API bonds.
 // A pooled database and its store are supplied together. The caller owns both.
@@ -92,6 +97,9 @@ func NewPortable(options PortableOptions) (*bond.Registry, error) {
 	}
 	if options.Pool != nil {
 		if err := registerDatabase(registry, options.Pool, options.Store); err != nil {
+			return nil, err
+		}
+		if err := bond.Register(registry, device.Category, device.New(options.Pool, options.Clock, analytics.NewBondProxy(registry))); err != nil {
 			return nil, err
 		}
 	}

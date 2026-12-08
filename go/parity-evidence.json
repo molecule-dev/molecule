@@ -4169,6 +4169,12 @@
         "path": "go/bonds/deploytarget/s3/deploy_test.go",
         "case": "TestMinIODeployTargetLive",
         "receipt": "go/evidence/local-live-deploytarget-4689d49b52.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestMinIODeployTargetLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -4202,6 +4208,12 @@
         "path": "go/bonds/deploytarget/s3/deploy_test.go",
         "case": "TestMinIODeployTargetLive",
         "receipt": "go/evidence/local-live-deploytarget-4689d49b52.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestMinIODeployTargetLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -8561,6 +8573,12 @@
         "path": "go/bonds/projectarchive/objectstorage/node_test.go",
         "case": "TestTypeScriptProjectArchiveInteroperabilityLive",
         "receipt": "go/evidence/local-live-project-archive-ee22a55da3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/objectstorage/provider_test.go",
+        "case": "TestObjectStorageProjectArchiveMinIOLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -12684,6 +12702,12 @@
         "case": "TestUploadLifecycleReportsOptionalStorage",
         "path": "go/bonds/uploads/conformance/conformance_test.go",
         "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestMinIOUploadsLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -12768,6 +12792,12 @@
         "mode": "stub-server",
         "path": "go/bonds/uploads/s3/s3_test.go",
         "case": "TestS3ProtectionAndMultipartRollback"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestMinIOUploadsLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -14900,6 +14930,12 @@
         "case": "TestEncryptedMinIOLive",
         "path": "go/bonds/uploads/encrypted/encrypted_test.go",
         "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+        "case": "TestEncryptedMinIOLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -14942,6 +14978,12 @@
         "case": "TestMirrorMinIOAndFilesystemLive",
         "path": "go/bonds/uploads/mirror/mirror_test.go",
         "receipt": "go/evidence/local-live-filesystem-s3-8f2494dfe9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
       }
     ]
   },
@@ -15657,6 +15699,16 @@
         "path": "go/infrastructure/defaultbonds/portable_test.go",
         "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
         "receipt": "go/evidence/local-live-portable-http-082e290ed1.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableDefaultsRejectIncompleteProviderConfiguration"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/defaultbonds/portable_test.go",
+        "case": "TestPortableOptionsRedactCredentials"
       }
     ]
   },

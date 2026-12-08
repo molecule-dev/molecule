@@ -2,6 +2,8 @@ package defaultbonds_test
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"net/mail"
@@ -21,7 +23,9 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaultbonds"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/resources/device"
 )
 
 func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
@@ -53,6 +57,31 @@ func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
 	}
 	if !database.HasMigrator(registry) {
 		t.Fatal("portable database migrator not wired")
+	}
+	deviceService, err := bond.Require[*device.Service](registry, device.Category)
+	if err != nil {
+		t.Fatal("portable device service is missing")
+	}
+	const fixtureTables = `CREATE TABLE users (id TEXT PRIMARY KEY); CREATE TABLE devices (
+		id TEXT PRIMARY KEY, "userId" TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
+		"createdAt" TEXT NOT NULL, "updatedAt" TEXT NOT NULL
+	)`
+	if _, err := pool.Exec(ctx, fixtureTables); err != nil {
+		t.Fatal("could not create portable device fixtures")
+	}
+	userID := uuid.New()
+	if _, err := pool.Exec(ctx, `INSERT INTO users (id) VALUES ($1)`, userID); err != nil {
+		t.Fatal("could not initialize the portable device owner")
+	}
+	deviceID, err := deviceService.CreateOrUpdate(ctx, userID, "go-portable-device")
+	if err != nil || !uuid.Valid(deviceID) {
+		t.Fatal("portable device service did not create a persisted device")
+	}
+	if found, err := deviceService.ExistsForUser(ctx, userID, deviceID); err != nil || !found {
+		t.Fatal("portable device service did not verify device ownership")
+	}
+	if found, err := deviceService.ExistsForUser(ctx, uuid.New(), deviceID); err != nil || found {
+		t.Fatal("portable device service allowed a different owner")
 	}
 	settings, err := bond.Require[config.Mutable](registry, config.Category)
 	if err != nil {
@@ -127,5 +156,14 @@ func TestPortableDefaultsRejectIncompleteProviderConfiguration(t *testing.T) {
 	t.Cleanup(func() { _ = pool.Close() })
 	if registry, err := defaultbonds.NewPortable(defaultbonds.PortableOptions{Pool: pool}); err == nil || registry != nil {
 		t.Fatal("default registry accepted an unmatched database pool")
+	}
+}
+
+func TestPortableOptionsRedactCredentials(t *testing.T) {
+	const fixture = "go-synthetic-private-signing-material"
+	options := defaultbonds.PortableOptions{Env: map[string]string{"JWT_HMAC_SECRET": fixture}}
+	encoded, err := json.Marshal(options)
+	if err != nil || strings.Contains(string(encoded), fixture) || strings.Contains(fmt.Sprintf("%+v %#v", options, options), fixture) {
+		t.Fatal("portable default options exposed secret configuration")
 	}
 }
