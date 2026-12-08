@@ -9472,9 +9472,10 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
-          "case": "TestMySQLProjectDatabaseSnapshotLive"
+          "case": "TestMySQLProjectDatabaseSnapshotLive",
+          "receipt": "go/evidence/local-live-database-snapshot-c56addb76f.json"
         }
       ],
       "implementation": [
@@ -9508,6 +9509,12 @@
           "mode": "contract",
           "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
           "case": "TestDeclaredDatabasePreflight"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+          "case": "TestPostgreSQLProjectDatabaseSnapshotLive",
+          "receipt": "go/evidence/local-live-database-snapshot-c56addb76f.json"
         }
       ],
       "implementation": [
@@ -9526,9 +9533,10 @@
       "status": "partial",
       "evidence": [
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
-          "case": "TestSQLitePortableSnapshotLive"
+          "case": "TestSQLitePortableSnapshotLive",
+          "receipt": "go/evidence/local-live-database-snapshot-c56addb76f.json"
         }
       ],
       "implementation": [
