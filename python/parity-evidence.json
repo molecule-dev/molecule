@@ -2042,6 +2042,11 @@
         "mode": "browser-e2e"
       },
       {
+        "path": "python/evidence/browser-e2e-local-8a745fb5.json",
+        "case": "Exact real Chromium on af7413ef and 8a745fb5 across SQLite, both PostgreSQL service configurations, and six scaffold Playwright cases",
+        "mode": "browser-e2e"
+      },
+      {
         "path": "python/evidence/browser-e2e-local-047ea1eb.json",
         "case": "Exact local Chromium UI and six scaffold Playwright tests on 85e207c5 and 047ea1eb, covering SQLite and both live PostgreSQL service configurations",
         "mode": "browser-e2e"
