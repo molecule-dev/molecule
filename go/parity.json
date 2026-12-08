@@ -5760,9 +5760,31 @@
       "source": "packages/api/utilities/export-pptx",
       "version": "2.0.0",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestExportEditableSlidesAndCharts"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestErrorsAndTrustedImageResolution"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestHTTPContract"
+        }
+      ],
+      "implementation": [
+        "go/utilities/exportpptx/pptx.go",
+        "go/utilities/exportpptx/document.go",
+        "go/utilities/exportpptx/drawing.go",
+        "go/utilities/exportpptx/chart.go",
+        "go/utilities/exportpptx/http.go"
+      ]
     },
     "@molecule/api-external-auth": {
       "group": "core",

@@ -11888,5 +11888,32 @@
         "receipt": "go/evidence/local-live-yjs-node-d2fb6dc835.json"
       }
     ]
+  },
+  "@molecule/api-export-pptx": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/exportpptx/pptx.go",
+      "go/utilities/exportpptx/document.go",
+      "go/utilities/exportpptx/drawing.go",
+      "go/utilities/exportpptx/chart.go",
+      "go/utilities/exportpptx/http.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestExportEditableSlidesAndCharts"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestErrorsAndTrustedImageResolution"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestHTTPContract"
+      }
+    ]
   }
 }
