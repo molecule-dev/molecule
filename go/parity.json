@@ -10149,9 +10149,10 @@
           "case": "TestYjsTransportCallbacksAndQueueOwnership"
         },
         {
-          "mode": "contract",
+          "mode": "local-live",
           "path": "go/bonds/realtime/yjs/node_test.go",
-          "case": "TestYjsNodePeerConvergenceLive"
+          "case": "TestYjsNodePeerConvergenceLive",
+          "receipt": "go/evidence/local-live-yjs-node-d2fb6dc835.json"
         }
       ],
       "implementation": [
