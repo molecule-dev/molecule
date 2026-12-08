@@ -44,15 +44,21 @@ async def channel_server(monkeypatch):
             headers = dict(line.split(": ", 1) for line in head[1:] if line)
             headers = {key.lower(): value for key, value in headers.items()}
             content = await reader.readexactly(int(headers["content-length"]))
-            requests.append(
-                Request(target, headers.get("authorization", ""), json.loads(content))
-            )
+            if "application/x-www-form-urlencoded" in headers.get("content-type", ""):
+                fields = {name: values[-1] for name, values in parse_qs(content.decode(), keep_blank_values=True).items()}
+                for name in ("blocks", "attachments"):
+                    if name in fields:
+                        fields[name] = json.loads(fields[name])
+            else:
+                fields = json.loads(content)
+            requests.append(Request(target, headers.get("authorization", ""), fields))
             status, data = (
                 responses.get_nowait() if not responses.empty() else (400, {})
             )
             encoded = json.dumps(data).encode()
+            retry = "Retry-After: 1\r\n" if status == 429 else ""
             writer.write(
-                f"HTTP/1.1 {status} Stub\r\nContent-Type: application/json\r\nContent-Length: {len(encoded)}\r\nConnection: close\r\n\r\n".encode()
+                f"HTTP/1.1 {status} Stub\r\nContent-Type: application/json\r\nContent-Length: {len(encoded)}\r\n{retry}Connection: close\r\n\r\n".encode()
                 + encoded
             )
             await writer.drain()
@@ -438,6 +444,14 @@ async def _node_channel(vendor, config, recipient, message, headers, signature_b
     }});
     const {createProvider} = await import(process.argv[1]);
     const data = JSON.parse(readFileSync(0,'utf8'));
+    if (data.vendor === 'slack') {
+      const {WebClient} = await import('@slack/web-api');
+      Date.now = () => 1760000000000;
+      data.config.webClient = new WebClient(data.config.botToken, {
+        slackApiUrl:data.config.slackApiUrl, rejectRateLimitedCalls:true,
+        retryConfig:{retries:0}, timeout:3000,
+      });
+    }
     const channel = createProvider(data.config);
     const receipt = await channel.sendMessage(data.recipient,data.message);
     const accepted = channel.verifyWebhookSignature(data.headers,data.body);
@@ -449,7 +463,7 @@ async def _node_channel(vendor, config, recipient, message, headers, signature_b
     } catch (error) {
       const diagnostic = inspect(error);
       const privateValues = [data.config.botToken,data.config.pageAccessToken,data.config.accessToken,
-        data.config.webhookSecret,data.config.appSecret].filter(Boolean);
+        data.config.webhookSecret,data.config.appSecret,data.config.signingSecret].filter(Boolean);
       privateFailure = /HTTP 429/.test(diagnostic) && privateValues.every(value => !diagnostic.includes(value));
     }
     console.log(JSON.stringify({receipt,accepted,rejected,privateFailure,inbound:{
@@ -464,7 +478,7 @@ async def _node_channel(vendor, config, recipient, message, headers, signature_b
         env={"PATH": os.environ.get("PATH", os.defpath), "NO_PROXY": "127.0.0.1"},
     )
     payload = {
-        "config": config, "recipient": recipient, "message": message,
+        "vendor": vendor, "config": config, "recipient": recipient, "message": message,
         "headers": headers, "body": signature_body, "inbound": inbound,
     }
     try:
@@ -588,6 +602,52 @@ async def test_meta_channels_match_original_graph_messages_and_signed_replies(ve
         assert original["inbound"] == {
             "from": inbound_message["from"], "text": inbound_message["text"],
             "thread": inbound_message.get("thread_id"),
+        }
+    finally:
+        await provider.close()
+
+
+async def test_slack_matches_original_sdk_request_and_signed_event_contract(channel_server):
+    endpoint, requests, responses = channel_server
+    token, secret = uuid4().hex, uuid4().hex
+    stamp, body = "1760000000", '{"text":"fixture"}'
+    signature = hmac.new(secret.encode(), f"v0:{stamp}:{body}".encode(), "sha256").hexdigest()
+    headers = {"X-Slack-Signature": f"v0={signature}", "X-Slack-Request-Timestamp": stamp}
+    message = {
+        "kind": "rich", "text": "Review", "thread_id": "1759999999.1",
+        "buttons": [{"label": "Accept", "value": "accept"}],
+        "attachments": [{"filename": "preview.jpg", "contentType": "image/jpeg",
+                         "url": "https://example.test/preview"}],
+    }
+    inbound = {
+        "type": "event_callback",
+        "event": {"user": "U01", "text": "hi", "thread_ts": "T01", "ts": stamp},
+    }
+    provider = SlackChannel(token, secret, endpoint=endpoint, clock=lambda: 1760000000)
+    config = {"botToken": token, "signingSecret": secret, "slackApiUrl": endpoint}
+    try:
+        for _ in range(2):
+            responses.put_nowait((200, {"ok": True, "ts": "1760000000.123456"}))
+        for _ in range(2):
+            responses.put_nowait((429, {"ok": False, "error": token}))
+        expected = await provider.send_message("C01", message)
+        original = await _node_channel("slack", config, "C01", message, headers, body, inbound)
+        with pytest.raises(RuntimeError, match="HTTP 429") as failure:
+            await provider.send_message("C01", message)
+        if token in str(failure.value):
+            pytest.fail("Slack exposed a private credential in an error", pytrace=False)
+        assert original["privateFailure"]
+        native_request, original_request = requests[:2]
+        if not hmac.compare_digest(native_request.authorization, original_request.authorization):
+            pytest.fail("Slack bearer authentication differed across runtimes", pytrace=False)
+        assert native_request.target == original_request.target == "/chat.postMessage"
+        assert native_request.body == original_request.body
+        assert original["receipt"]["messageId"] == expected["messageId"]
+        assert original["accepted"] == provider.verify_webhook_signature(headers, body.encode())
+        assert original["rejected"] == provider.verify_webhook_signature({}, body.encode())
+        parsed = provider.parse_inbound(inbound)
+        assert original["inbound"] == {
+            "from": parsed["from"], "text": parsed["text"], "thread": parsed.get("thread_id"),
         }
     finally:
         await provider.close()

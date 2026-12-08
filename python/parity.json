@@ -2850,11 +2850,11 @@
         "@molecule/api-channel",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_channels.py",
-          "case": "Bearer authentication, Block Kit, threads and images, HMAC with timestamp tolerance, and slash command and event normalization",
+          "case": "The pinned Node Slack SDK and Python use the same Bearer-authenticated HTTP receiver. Tests cover Block Kit, threads, image attachments, message receipts, signed event and slash-command normalization, replay limits, and rate-limit errors that omit credentials.",
           "mode": "stub-server"
         }
       ],
