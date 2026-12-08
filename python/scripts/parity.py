@@ -312,16 +312,11 @@ def validate_live_receipt(relative: str, mode: str) -> None:
     if "suite" in receipt:
         counts = receipt.get("tests")
         services = receipt.get("services")
+        fields = {
+            "schemaVersion", "mode", "backendRevision", "suite", "tests", "services",
+        }
         if (
-            set(receipt)
-            != {
-                "schemaVersion",
-                "mode",
-                "backendRevision",
-                "suite",
-                "tests",
-                "services",
-            }
+            set(receipt) not in (fields, fields | {"firstRun", "replay"})
             or receipt["schemaVersion"] != 1
             or receipt["mode"] != mode
             or mode != "local-live"
@@ -340,6 +335,30 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             <= LOCAL_SUITE_SERVICES | {"garage-s3", "mysql", "pglite", "wrangler-d1"}
         ):
             raise ValueError(f"Invalid local suite verification data: {relative}")
+        if "replay" in receipt:
+            first_run = receipt["firstRun"]
+            replay = receipt["replay"]
+            if (
+                not isinstance(first_run, dict)
+                or set(first_run) != {"passed", "skipped", "interrupted"}
+                or any(type(count) is not int or count < 0 for count in first_run.values())
+                or not isinstance(replay, dict)
+                or set(replay) != {"reason", "passed"}
+                or not isinstance(replay["reason"], str)
+                or not replay["reason"].strip()
+                or not isinstance(replay["passed"], list)
+                or not replay["passed"]
+                or any(
+                    not isinstance(case, str)
+                    or not re.fullmatch(r"tests\.[\w.]+\.test_[\w]+", case)
+                    for case in replay["passed"]
+                )
+                or len(set(replay["passed"])) != first_run["interrupted"]
+                or len(replay["passed"]) != first_run["interrupted"]
+                or first_run["passed"] + first_run["interrupted"] != counts["passed"]
+                or first_run["skipped"] != counts["skipped"]
+            ):
+                raise ValueError(f"Invalid local suite replay data: {relative}")
         return
     test, _, case = receipt.get("test", "").partition("::")
     test_path = (ROOT / test).resolve()

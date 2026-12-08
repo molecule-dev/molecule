@@ -3563,6 +3563,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/local-python-suite-0ba787d8.json",
+          "case": "Exact native suite on 0ba787d8 with 1,228 first-run passes and a successful isolated replay of the interrupted MySQL database provisioning case. The two runs cover 1,229 distinct passes and 62 skips.",
+          "mode": "local-live"
+        },
+        {
           "path": "python/evidence/local-python-suite-5c81f9ef.json",
           "case": "The exact 322-Verified runtime passed 1,225 native cases with zero failures, including the live database, Docker, and authenticated protocol fixtures",
           "mode": "local-live"
@@ -3707,6 +3712,11 @@
           "path": "python/evidence/browser-e2e-hosted-d1063771.json",
           "case": "GitHub Actions Chromium UI and six generated Playwright tests on the exact 3d8cd222 backend and d1063771 CLI pair",
           "mode": "browser-e2e"
+        },
+        {
+          "path": "python/evidence/local-python-suite-0ba787d8.json",
+          "case": "Exact native suite on 0ba787d8 with 1,228 first-run passes and a successful isolated replay of the interrupted MySQL database provisioning case. The two runs cover 1,229 distinct passes and 62 skips.",
+          "mode": "local-live"
         },
         {
           "path": "python/evidence/local-python-suite-5c81f9ef.json",

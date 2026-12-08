@@ -43,6 +43,15 @@ const MAX_RESPONSE_BYTES = 170_000_000
 const RETRY_STATUSES = new Set([429, 503, 529])
 
 /**
+ * Creates a safe diagnostic for a response or transport failure.
+ * @param message - Public error text that excludes vendor data.
+ * @returns The error to report to the caller.
+ */
+function embeddingRequestError(message: string): Error {
+  return new Error(message)
+}
+
+/**
  * Convert a retry hint to a bounded delay.
  * @param value - Retry-After as seconds or an HTTP date.
  * @param attempt - Attempt number, starting at zero.
@@ -89,7 +98,7 @@ async function readPayload(response: Response): Promise<Partial<OpenAIEmbeddings
   } catch (error) {
     if (error instanceof RangeError) throw error
     // Decode and parser errors can quote private response content.
-    throw new Error('Vendor returned invalid JSON.')
+    throw embeddingRequestError('Vendor returned invalid JSON.')
   } finally {
     reader.releaseLock()
   }
@@ -126,14 +135,9 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
       process.env.OPENAI_BASE_URL ||
       'https://api.openai.com'
     ).replace(/\/+$/u, '')
-    let endpoint: URL
-    try {
-      endpoint = new URL(base)
-    } catch (_error) {
-      // A malformed private endpoint must not reach logs.
-      throw new TypeError('An HTTP(S) base URL without credentials or a query is required')
-    }
+    const endpoint = URL.parse(base)
     if (
+      !endpoint ||
       !['http:', 'https:'].includes(endpoint.protocol) ||
       endpoint.username ||
       endpoint.password ||
@@ -283,7 +287,7 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
         })
       } catch (_error) {
         // Fetch failures can expose private endpoints or headers.
-        throw new Error('Vendor connection failed.')
+        throw embeddingRequestError('Vendor connection failed.')
       }
       if (response.ok) break
       await response.body?.cancel().catch((_error) => {
