@@ -4096,6 +4096,12 @@
           "mode": "contract",
           "path": "go/bonds/cron/bullmq/bullmq_test.go",
           "case": "TestBullMQOptionsRejectMalformedInputs"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cron/bullmq/bullmq_test.go",
+          "case": "TestBullMQRedisLive",
+          "receipt": "go/evidence/local-live-bullmq-redis-5dcafc3a70.json"
         }
       ],
       "implementation": [
@@ -8861,9 +8867,30 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/bonds/modelhosting/modal/modal_test.go",
+          "case": "TestModalAppSourceUsesSecretReferences"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/modelhosting/modal/modal_test.go",
+          "case": "TestModalCLIAndEndpointHealthProtocol"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/modelhosting/modal/modal_test.go",
+          "case": "TestModalDatedPricing"
+        }
+      ],
+      "implementation": [
+        "go/bonds/modelhosting/modal/modal.go",
+        "go/bonds/modelhosting/modal/client.go",
+        "go/bonds/modelhosting/modal/source.go",
+        "go/bonds/modelhosting/modal/pricing.go"
+      ]
     },
     "@molecule/api-model-hosting-runpod": {
       "group": "bonds",
