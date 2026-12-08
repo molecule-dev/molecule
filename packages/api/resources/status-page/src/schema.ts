@@ -20,7 +20,15 @@ export const servicePropsSchema = basePropsSchema.extend({
   /** Display name of the service. */
   name: z.string(),
   /** URL to check for uptime. */
-  url: z.string().url(),
+  url: z
+    .string()
+    .url()
+    .refine((value) => {
+      const url = URL.parse(value)
+      return Boolean(
+        url && ['http:', 'https:'].includes(url.protocol) && !url.username && !url.password,
+      )
+    }, 'A monitored service must have an HTTP or HTTPS URL'),
   /** HTTP method to use for the health check. */
   method: z.enum(['GET', 'HEAD', 'POST']).default('GET'),
   /** Expected HTTP status code from the health check. */

@@ -10194,11 +10194,11 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_status_page.py",
-          "case": "all ten status routes, public uptime and current check summaries, signed admin claims and permission grants, incident lifecycle, cascading cleanup, and mutation analytics on SQLite and PostgreSQL",
+          "case": "All ten original Express and FastAPI routes sharing live SQLite and PostgreSQL, public uptime and status, exact anonymous and forbidden errors, signed admin claims and grants, HTTP-only monitor validation, missing services, incident lifecycle, cascade cleanup, and analytics",
           "mode": "local-live"
         }
       ],
