@@ -4940,7 +4940,10 @@
     "implementation": [
       "go/core/i18n/i18n.go",
       "go/core/i18n/memory.go",
-      "go/core/i18n/plural.go"
+      "go/core/i18n/plural.go",
+      "go/core/i18n/formats.go",
+      "go/core/i18n/formats.json",
+      "go/scripts/sync-locale-formats.mjs"
     ],
     "checks": [
       {
@@ -4967,6 +4970,16 @@
         "mode": "contract",
         "path": "go/locales/catalog_test.go",
         "case": "TestEmbeddedLocaleCatalog"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/i18n/formats_test.go",
+        "case": "TestLocaleListAndRelativeTime"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/i18n/formats_test.go",
+        "case": "TestLocaleConjunctionContext"
       }
     ]
   },
@@ -4975,7 +4988,10 @@
     "implementation": [
       "go/bonds/i18n/simple/simple.go",
       "go/core/i18n/memory.go",
-      "go/core/i18n/plural.go"
+      "go/core/i18n/plural.go",
+      "go/core/i18n/formats.go",
+      "go/core/i18n/formats.json",
+      "go/scripts/sync-locale-formats.mjs"
     ],
     "checks": [
       {
@@ -4997,6 +5013,16 @@
         "mode": "contract",
         "path": "go/core/i18n/memory_test.go",
         "case": "TestCLDRPluralForms"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/i18n/formats_test.go",
+        "case": "TestLocaleListAndRelativeTime"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/i18n/formats_test.go",
+        "case": "TestLocaleConjunctionContext"
       }
     ]
   },
