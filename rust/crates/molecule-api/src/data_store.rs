@@ -12,6 +12,7 @@ use crate::database::{
 };
 
 mod mysql;
+mod sqlite;
 
 /// A table or column name that is safe to quote in a store query.
 #[derive(Clone, Debug, Eq, Ord, PartialEq, PartialOrd)]
@@ -433,7 +434,7 @@ impl<'a> DataStore<'a> {
             query.sql.push_str(") DO NOTHING");
         }
         query.sql.push_str(" RETURNING *");
-        Ok(query.execute(&self.access).await?.rows.into_iter().next())
+        Ok(self.rows(table, query).await?.into_iter().next())
     }
 
     /// Update one row. An empty field set performs a read without a write.
@@ -471,7 +472,7 @@ impl<'a> DataStore<'a> {
         }
         let mut query = update(self.dialect, table, filters, fields)?;
         query.sql.push_str(" RETURNING *");
-        Ok(query.execute(&self.access).await?.rows)
+        self.rows(table, query).await
     }
 
     /// Update matching rows without fetching their contents into memory.
@@ -514,7 +515,7 @@ impl<'a> DataStore<'a> {
         }
         let mut query = delete(self.dialect, table, filters)?;
         query.sql.push_str(" RETURNING *");
-        Ok(query.execute(&self.access).await?.rows)
+        self.rows(table, query).await
     }
 
     /// Delete scoped rows without materializing the removed records.
@@ -531,6 +532,9 @@ impl<'a> DataStore<'a> {
     }
 
     async fn rows(&self, table: &Identifier, query: Query<'_>) -> Result<Vec<Row>, DatabaseError> {
+        if self.dialect == SqlDialect::Sqlite {
+            return sqlite::query_rows(&self.access, table, query).await;
+        }
         let mut rows = query.execute(&self.access).await?.rows;
         if self.dialect == SqlDialect::Mysql {
             mysql::normalize_text_columns(&self.access, table, &mut rows).await?;

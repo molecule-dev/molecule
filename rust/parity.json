@@ -4160,6 +4160,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "sqlite_store_preserves_types_from_existing_declarations_and_uses_current_schema",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/store_contract.rs"
+        },
+        {
           "case": "mysql_data_store_uses_portable_filters_projections_and_scoped_counts",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs",
@@ -4633,6 +4638,11 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "sqlite_store_preserves_types_from_existing_declarations_and_uses_current_schema",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/store_contract.rs"
+        },
         {
           "case": "sqlite_opens_literal_paths_and_preserves_read_only_urls",
           "mode": "contract",

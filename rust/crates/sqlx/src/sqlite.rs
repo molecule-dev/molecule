@@ -248,11 +248,16 @@ fn parse_row(row: &SqliteRow) -> Result<Row, sqlx::Error> {
             let cell = if raw.is_null() {
                 Cell::Null
             } else {
-                match raw.type_info().name() {
-                    "INTEGER" => Cell::Integer(row.try_get_unchecked(index)?),
-                    "REAL" => Cell::Float(row.try_get_unchecked(index)?),
-                    "BLOB" => Cell::Bytes(row.try_get_unchecked(index)?),
-                    "BOOLEAN" => Cell::Boolean(row.try_get_unchecked(index)?),
+                match (column.type_info().name(), raw.type_info().name()) {
+                    ("BOOLEAN", "INTEGER") => {
+                        Cell::Boolean(row.try_get_unchecked::<i64, _>(index)? != 0)
+                    }
+                    ("BOOLEAN", "REAL") => {
+                        Cell::Boolean(row.try_get_unchecked::<f64, _>(index)? != 0.0)
+                    }
+                    (_, "INTEGER") => Cell::Integer(row.try_get_unchecked(index)?),
+                    (_, "REAL") => Cell::Float(row.try_get_unchecked(index)?),
+                    (_, "BLOB") => Cell::Bytes(row.try_get_unchecked(index)?),
                     _ => Cell::Text(row.try_get_unchecked(index)?),
                 }
             };

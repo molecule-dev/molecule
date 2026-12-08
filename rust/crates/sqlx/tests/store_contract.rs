@@ -4,11 +4,97 @@ use std::sync::Arc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{Cell, Database, ErrorKind, Parameter, ParameterType};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::json;
 use url::Url;
 use uuid::Uuid;
 
 fn column(name: &str) -> Identifier {
     Identifier::new(name).unwrap()
+}
+
+#[tokio::test]
+async fn sqlite_store_preserves_types_from_existing_declarations_and_uses_current_schema() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let table = column("rust-legacy-types");
+    database
+        .query(
+            &format!(
+                "CREATE TABLE {table} (id TEXT PRIMARY KEY, enabled BOOL, extra JSONB, invalid JSON, plain TEXT, flag BOOLEAN)"
+            ),
+            &[],
+        )
+        .await
+        .unwrap();
+
+    let store = DataStore::new(database.clone());
+    let id = Parameter::Text("rust-existing");
+    let object = json!({"labels": ["rust"], "count": 2});
+    let created = store
+        .create(
+            &table,
+            &[
+                (column("id"), id),
+                (column("enabled"), Parameter::Boolean(false)),
+                (column("extra"), Parameter::Json(&object)),
+                (column("invalid"), Parameter::Text("rust-invalid-json")),
+                (column("plain"), Parameter::Text("[1,2]")),
+                (column("flag"), Parameter::Float(0.25)),
+            ],
+            &[],
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(created["enabled"], Cell::Boolean(false));
+    assert_eq!(created["extra"], Cell::Json(object));
+    assert_eq!(created["invalid"], Cell::Text("rust-invalid-json".into()));
+    assert_eq!(created["plain"], Cell::Text("[1,2]".into()));
+    assert_eq!(created["flag"], Cell::Boolean(true));
+    assert_eq!(store.find_by_id(&table, id).await.unwrap(), Some(created));
+
+    let raw = database
+        .query(
+            &format!("SELECT enabled AS aliased, flag + 0 AS expression FROM {table}"),
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(raw.rows[0]["aliased"], Cell::Boolean(false));
+    assert_eq!(raw.rows[0]["expression"], Cell::Float(0.25));
+
+    let mut transaction = database.begin().await.unwrap();
+    transaction
+        .query(
+            &format!("ALTER TABLE {table} ADD COLUMN later JSON DEFAULT '[]'"),
+            &[],
+        )
+        .await
+        .unwrap();
+    let transactional = DataStore::in_transaction(transaction.as_mut());
+    let updated = transactional
+        .update_by_id(
+            &table,
+            id,
+            &[
+                (column("enabled"), Parameter::Integer(-1)),
+                (column("extra"), Parameter::Null(ParameterType::Json)),
+            ],
+        )
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(updated["enabled"], Cell::Boolean(true));
+    assert_eq!(updated["extra"], Cell::Null);
+    assert_eq!(updated["later"], Cell::Json(json!([])));
+    transaction.rollback().await.unwrap();
+    let removed = store.delete_by_id(&table, id).await.unwrap().unwrap();
+    assert_eq!(removed["enabled"], Cell::Boolean(false));
+    assert!(matches!(removed["extra"], Cell::Json(_)));
+    assert!(!removed.contains_key("later"));
 }
 
 async fn store_contract(database: Arc<dyn Database>) {

@@ -1,0 +1,50 @@
+use super::{Access, Identifier, Query};
+use crate::database::{Cell, Connection, DatabaseError, Parameter, Row};
+
+pub(super) async fn query_rows(
+    access: &Access<'_>,
+    table: &Identifier,
+    query: Query<'_>,
+) -> Result<Vec<Row>, DatabaseError> {
+    match access {
+        Access::Pool(database) => {
+            let mut connection = database.connect().await?;
+            declared_json_rows(connection.as_mut(), table, query).await
+        }
+        Access::Transaction(transaction) => {
+            let mut transaction = transaction.lock().await;
+            declared_json_rows(&mut **transaction, table, query).await
+        }
+    }
+}
+
+async fn declared_json_rows(
+    connection: &mut dyn Connection,
+    table: &Identifier,
+    query: Query<'_>,
+) -> Result<Vec<Row>, DatabaseError> {
+    // SQLx maps SQLite storage classes. Read declared JSON columns on the same
+    // connection, before performing any mutation and without caching schema.
+    let columns = connection
+        .query(
+            "SELECT name FROM pragma_table_xinfo($1) WHERE UPPER(type) IN ('JSON', 'JSONB')",
+            &[Parameter::Text(&table.0)],
+        )
+        .await?
+        .rows;
+    let mut rows = connection.query(&query.sql, &query.values).await?.rows;
+    for column in columns {
+        let Some(Cell::Text(name)) = column.get("name") else {
+            continue;
+        };
+        for row in &mut rows {
+            if let Some(cell) = row.get_mut(name)
+                && let Cell::Text(text) = cell
+                && let Ok(value) = serde_json::from_str(text)
+            {
+                *cell = Cell::Json(value);
+            }
+        }
+    }
+    Ok(rows)
+}
