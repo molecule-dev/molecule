@@ -56,10 +56,14 @@
   const onFileDiff = $derived(ctx.props.onFileDiff)
   const onFileRevert = $derived(ctx.props.onFileRevert)
 
+  /** The outer flex container for a changed-file row. */
+  const rowContainerStyle =
+    "display: flex; align-items: center; gap: 6px; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11px; width: 100%; min-width: 0px"
+
   /**
-   * React's per-file row: a dense monospace row that opens a diff, one of a
-   * list. Its style is the exact attribute text React's style object serializes
-   * to (numbers as `px`, except the unitless `opacity`).
+   * React's per-file row button: a dense monospace row that opens a diff, one
+   * of a list. Its style is the exact attribute text React's style object
+   * serializes to (numbers as `px`, except the unitless `opacity`).
    *
    * @param isCoarse - Whether the primary pointer is coarse (touch floor).
    * @param hasDiff - Whether clicking the row opens a diff (else the cursor is the default).
@@ -70,26 +74,22 @@
     // string: Svelte applies a dynamic style attribute through the CSSOM's
     // `cssText`, where a `border` declaration makes jsdom drop it, while React
     // sets each property and keeps it.
-    return `display: flex; align-items: center; gap: 6px; border: none; padding: 1px 0;${
+    return `display: flex; align-items: center; gap: 6px; flex: 1; min-width: 0px; border: none; padding: 1px 0;${
       isCoarse ? ' min-height: 32px;' : ''
-    } cursor: ${hasDiff ? 'pointer' : 'default'}; font-family: 'SF Mono', 'Fira Code', monospace; font-size: 11px; color: inherit; opacity: 0.7; text-align: left; width: 100%; overflow: hidden; white-space: nowrap`
+    } cursor: ${hasDiff ? 'pointer' : 'default'}; font: inherit; color: inherit; opacity: 0.7; text-align: left; overflow: hidden; white-space: nowrap`
   }
 
   /**
-   * React's per-file revert affordance: an 18px (32px coarse) hit box on a dense
-   * file row.
+   * React's per-file revert affordance: an 18px (32px coarse) hit box beside a
+   * dense file row.
    *
    * @param isCoarse - Whether the primary pointer is coarse.
-   * @param hasCounts - Whether the row carries line counts (else the control is
-   *   pushed to the right).
    * @returns The `style` attribute text.
    */
-  function revertStyle(isCoarse: boolean, hasCounts: boolean): string {
+  function revertStyle(isCoarse: boolean): string {
     return `display: inline-flex; align-items: center; justify-content: center; width: ${
       isCoarse ? 32 : 18
-    }px; height: ${isCoarse ? 32 : 18}px; border-radius: 3px; flex-shrink: 0; cursor: pointer; opacity: 0.5; transition: opacity 100ms, background 100ms;${
-      hasCounts ? '' : ' margin-left: auto;'
-    }`
+    }px; height: ${isCoarse ? 32 : 18}px; padding: 0px; border: none; color: inherit; border-radius: 3px; flex-shrink: 0; cursor: pointer; opacity: 0.5; transition: opacity 100ms, background 100ms`
   }
 
   /**
@@ -220,44 +220,41 @@
       >
         <div style="max-height: 200px; overflow-y: auto">
           {#each filesToShow as f (f.path)}
-            <button
-              type="button"
-              onclick={() => onFileDiff?.(f.path)}
-              onmouseenter={(e) => {
-                // Theme PRIMARY token, not a literal blue — the row sits in the
-                // same bar as the commit button, which is primary.
-                e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
-              }}
-              onmouseleave={(e) => {
-                e.currentTarget.style.color = ''
-              }}
-              style={rowStyle(ctx.env.isCoarse, onFileDiff != null)}
-              style:background="none"
-              class={ctx.env.cm.textMuted}
-            >
-              <span style="overflow: hidden; text-overflow: ellipsis">{f.path}</span>
-              {#if f.additions || f.deletions}
-                <span style="margin-left: auto; flex-shrink: 0; font-size: 10px; opacity: 0.8">
-                  {#if f.additions}<span style="color: #3fb950">+{f.additions}</span
-                    >{/if}{#if f.additions && f.deletions}{f.additions && f.deletions
-                      ? ' '
-                      : ''}{/if}{#if f.deletions}<span style="color: #f85149">-{f.deletions}</span
-                    >{/if}
-                </span>
-              {/if}
+            <div style={rowContainerStyle} class={ctx.env.cm.textMuted}>
+              <button
+                type="button"
+                onclick={() => onFileDiff?.(f.path)}
+                onmouseenter={(e) => {
+                  // Theme PRIMARY token, not a literal blue — the row sits in the
+                  // same bar as the commit button, which is primary.
+                  e.currentTarget.style.color = 'var(--mol-color-primary, #4070e0)'
+                }}
+                onmouseleave={(e) => {
+                  e.currentTarget.style.color = ''
+                }}
+                style={rowStyle(ctx.env.isCoarse, onFileDiff != null)}
+                style:background="none"
+              >
+                <span style="overflow: hidden; text-overflow: ellipsis">{f.path}</span>
+                {#if f.additions || f.deletions}
+                  <span style="margin-left: auto; flex-shrink: 0; font-size: 10px; opacity: 0.8">
+                    {#if f.additions}<span style="color: #3fb950">+{f.additions}</span
+                      >{/if}{#if f.additions && f.deletions}{f.additions && f.deletions
+                        ? ' '
+                        : ''}{/if}{#if f.deletions}<span style="color: #f85149">-{f.deletions}</span
+                      >{/if}
+                  </span>
+                {/if}
+              </button>
               {#if onFileRevert}
-                <span
-                  role="button"
-                  tabindex={0}
+                <button
+                  type="button"
                   title={ctx.env.t('ide.chat.revertFile', undefined, {
                     defaultValue: 'Revert to last commit',
                   })}
                   onclick={(e) => {
                     e.stopPropagation()
                     revertFile(f)
-                  }}
-                  onkeydown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') e.currentTarget.click()
                   }}
                   onmouseenter={(e) => {
                     e.currentTarget.style.background = 'rgba(128,128,128,0.2)'
@@ -267,7 +264,8 @@
                     e.currentTarget.style.background = 'transparent'
                     e.currentTarget.style.opacity = '0.5'
                   }}
-                  style={revertStyle(ctx.env.isCoarse, !!(f.additions || f.deletions))}
+                  style={revertStyle(ctx.env.isCoarse)}
+                  style:background="transparent"
                 >
                   <svg
                     xmlns="http://www.w3.org/2000/svg"
@@ -280,9 +278,9 @@
                       d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"
                     />
                   </svg>
-                </span>
+                </button>
               {/if}
-            </button>
+            </div>
           {/each}
         </div>
       </DockStrip>

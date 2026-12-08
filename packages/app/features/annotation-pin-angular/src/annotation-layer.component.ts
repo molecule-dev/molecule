@@ -59,7 +59,7 @@ import type { Pin } from './types.js'
     '[attr.style]': 'rootStyle()',
   },
   // prettier-ignore
-  template: `<ng-content></ng-content>@if (onSurfaceClick) {<button type="button" [attr.aria-label]="addPinLabel()" data-mol-id="annotation-layer-add-pin" (click)="handleSurfaceClick($event)" [class]="addPinClasses()" [ngStyle]="addPinStyles()"></button>}@for (pin of pins; track pin.id) {<div mol-annotation-pin [position]="pin.position" [label]="pin.label" [note]="pin.note" [selected]="activePinId === pin.id" [popupSide]="popupSide ?? 'right'" [normalised]="normalisedValue()" [onClick]="clickFor(pin)"></div>}`,
+  template: `@if (onSurfaceClick) {<button type="button" [attr.aria-label]="addPinLabel()" data-mol-id="annotation-layer-add-pin" (click)="handleSurfaceClick($event)" [class]="addPinClasses()" [ngStyle]="addPinStyles()"></button>}<ng-content></ng-content>@for (pin of pins; track pin.id) {<div mol-annotation-pin [position]="pin.position" [label]="pin.label" [note]="pin.note" [selected]="activePinId === pin.id" [popupSide]="popupSide ?? 'right'" [normalised]="normalisedValue()" [onClick]="clickFor(pin)"></div>}`,
 })
 export class AnnotationLayer {
   /** Pins to render on the layer. */

@@ -70,7 +70,6 @@ export function CollapsibleSection({
           className={cm.cn(
             cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
             cm.w('full'),
-            cm.sp('py', 2),
             cm.textSize('sm'),
             cm.fontWeight('semibold'),
           )}
@@ -80,7 +79,15 @@ export function CollapsibleSection({
             type="button"
             onClick={toggle}
             aria-expanded={isOpen}
-            className={cm.flex({ align: 'center', gap: 'sm' })}
+            /* mol-bespoke-button: section disclosure header — fills the header
+               row up to actions with full-height hit area, not a CTA pill. */
+            className={cm.cn(
+              cm.flex({ align: 'center', gap: 'sm' }),
+              cm.flex1,
+              cm.sp('py', 2),
+              cm.cursorPointer,
+            )}
+            webStyle={{ textAlign: 'left', background: 'transparent', border: 'none' }}
           >
             <Text as="span" aria-hidden>
               {isOpen ? '▾' : '▸'}
@@ -88,7 +95,11 @@ export function CollapsibleSection({
             <Text as="span">{title}</Text>
             {badge}
           </Pressable>
-          {actions && <Box as="span">{actions}</Box>}
+          {actions && (
+            <Box as="span" className={cm.cn(cm.shrink0)}>
+              {actions}
+            </Box>
+          )}
         </Box>
       </Text>
       {isOpen && <Box as="div">{children}</Box>}

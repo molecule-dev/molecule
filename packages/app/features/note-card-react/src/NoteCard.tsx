@@ -143,25 +143,24 @@ export function NoteCard({
           role="img"
           aria-label={t('noteCard.aria.pinned', undefined, { defaultValue: 'Pinned' })}
           style={{ position: 'absolute', top: 6, right: 6 }}
+          webStyle={{ pointerEvents: 'none' }}
         >
           📌
         </Text>
       )}
       {content}
       {(modifiedAt || actions) && (
-        <Box
-          as="footer"
-          className={cm.cn(
-            cm.flex({ align: 'center', justify: 'between', gap: 'sm' }),
-            onClick ? cm.position('relative') : undefined,
-          )}
-        >
+        <Box as="footer" className={cm.flex({ align: 'center', justify: 'between', gap: 'sm' })}>
           {modifiedAt && (
             <Text as="span" className={cm.textSize('xs')}>
               {modifiedAt}
             </Text>
           )}
-          {actions}
+          {actions && (
+            <Box as="div" className={onClick ? cm.position('relative') : undefined}>
+              {actions}
+            </Box>
+          )}
         </Box>
       )}
     </Box>

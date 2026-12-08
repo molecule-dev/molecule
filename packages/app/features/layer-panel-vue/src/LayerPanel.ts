@@ -370,7 +370,7 @@ export const LayerPanel = defineComponent({
             onPointermove: (event: PointerEvent) => onRowPointerMove(event),
             onPointerup: endDrag,
             onPointercancel: endDrag,
-            class: cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.cursorPointer),
+            class: cm.flex({ align: 'center', gap: 'sm' }),
             style: rowStyle(layer, index),
           },
           children,

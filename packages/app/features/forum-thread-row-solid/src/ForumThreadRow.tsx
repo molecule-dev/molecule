@@ -158,6 +158,7 @@ export const ForumThreadRow: Component<ForumThreadRowProps> = (props) => {
                 cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
                 props.onClick ? cm.position('relative') : undefined,
               )}
+              style={{ 'align-self': 'flex-start' }}
             >
               {tags()}
             </div>

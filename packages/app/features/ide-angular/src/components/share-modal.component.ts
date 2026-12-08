@@ -95,7 +95,7 @@ export interface ShareModalProps {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [title]="t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })" [showCloseButton]="false" [initialFocus]="doneTarget" (close)="onClose()" data-mol-id="share-modal">
+  template: `<mol-modal [open]="true" [title]="t('ide.chat.share.heading', undefined, { defaultValue: 'Share project' })" [showCloseButton]="false" [initialFocus]="doneTarget" [className]="cm.textSize('sm')" (close)="onClose()" data-mol-id="share-modal">
     @if (linksShown()) {
       <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
       <div mol-share-link-manager [projectId]="projectId" [roles]="offeredRoles()" [initialRole]="initialRole" [canManage]="canManage" [canCreate]="canCreateAllowed()" [canRevoke]="canRevokeAllowed()" [onCreated]="onCreated" [refreshSignal]="refreshSignal"></div>

@@ -210,6 +210,23 @@ describe('JobListingRow', () => {
     expect(onClick).not.toHaveBeenCalled()
   })
 
+  it('does not raise tags or actions wrappers when onClick is absent', async () => {
+    const m = await mount(
+      `<div mol-job-listing-row [title]="p['title']"><span slot="tags" data-tag>Remote</span><button type="button" slot="actions" data-actions>Apply</button></div>`,
+      JobListingRow as Type<unknown>,
+      { title: 'T' },
+    )
+    mounted.push(m)
+    const tag = m.host.querySelector<HTMLElement>('[data-tag]')
+    const actions = m.host.querySelector<HTMLElement>('[data-actions]')
+    expect(tag).not.toBeNull()
+    expect(actions).not.toBeNull()
+    expect(tag!.parentElement).not.toBeNull()
+    expect(actions!.parentElement).not.toBeNull()
+    expect(tag!.parentElement!.className).not.toContain('position')
+    expect(actions!.parentElement!.className).not.toContain('position')
+  })
+
   it('the open button is named by the label', async () => {
     const m = await render({ title: 'Senior Frontend Engineer', onClick: () => {} })
     const labelId = openButton(m.host).getAttribute('aria-labelledby') ?? ''

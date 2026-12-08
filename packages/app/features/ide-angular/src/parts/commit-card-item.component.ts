@@ -67,7 +67,7 @@ const REVERT_RESTING_BACKGROUND = 'transparent'
   inputs: ['card', 'onRevert'],
   host: { '[attr.style]': 'outerStyle' },
   // prettier-ignore
-  template: `<div [attr.style]="innerStyle">
+  template: `<div [attr.style]="bodyStyle"><div [attr.style]="innerStyle">
   <button type="button" [attr.style]="headerStyle()" (click)="toggle()" (mouseenter)="hovered.set(true)" (mouseleave)="hovered.set(false)">
     <svg width="10" height="10" viewBox="0 0 10 10" [attr.style]="dotWrapStyle"><circle cx="5" cy="5" r="3" [attr.fill]="dotColor()" opacity="0.35"></circle><circle cx="5" cy="5" r="3" fill="none" [attr.stroke]="dotColor()" stroke-width="2"></circle></svg>
     <span [attr.style]="labelWrapStyle()">
@@ -79,6 +79,7 @@ const REVERT_RESTING_BACKGROUND = 'transparent'
     @if (hasFiles()) {<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="14" height="14" [attr.style]="chevronStyle()"><polyline points="6,4 10,8 6,12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"></polyline></svg>}
   </button>
   @if (canRevert()) {<span role="button" [attr.tabindex]="0" [attr.title]="revertTitle()" (click)="handleRevert($event)" (keydown)="onRevertKeydown($event)" (mouseenter)="onRevertEnter($event)" (mouseleave)="onRevertLeave($event)" [style.display]="'inline-flex'" [style.align-items]="'center'" [style.justify-content]="'center'" [style.align-self]="'flex-start'" [style.width]="revertSizeText()" [style.height]="revertSizeText()" [style.border-radius]="'4px'" [style.flex-shrink]="'0'" [style.cursor]="revertCursor()" [style.transition]="'opacity 100ms, background 100ms'" [style.opacity]="revertOpacity()"><svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16" width="13" height="13" fill="currentColor">@if (isReverted()) {<path d="M14.78 6.28a.749.749 0 0 0 0-1.06l-3.5-3.5a.749.749 0 1 0-1.06 1.06L12.439 5H5.251l-.001.007L5.251 5a.8.8 0 0 0-.171.019A4.501 4.501 0 0 0 5.5 14h1.704a.75.75 0 0 0 0-1.5H5.5a3 3 0 1 1 0-6h6.939L10.22 8.72a.749.749 0 1 0 1.06 1.06l3.5-3.5Z"></path>} @else {<path d="M1.22 6.28a.749.749 0 0 1 0-1.06l3.5-3.5a.749.749 0 1 1 1.06 1.06L3.561 5h7.188l.001.007L10.749 5c.058 0 .116.007.171.019A4.501 4.501 0 0 1 10.5 14H8.796a.75.75 0 0 1 0-1.5H10.5a3 3 0 1 0 0-6H3.561L5.78 8.72a.749.749 0 1 1-1.06 1.06l-3.5-3.5Z"></path>}</svg></span>}
+</div>
   @if (expanded() && hasFiles()) {<div [class]="cm.surfaceSecondary" [attr.style]="detailStyle"><div [attr.style]="fileListStyle">@for (file of card.files; track file) {<div>{{ file }}</div>}</div></div>}
 </div>`,
 })
@@ -119,9 +120,11 @@ export class CommitCardItem {
   /** The card's bottom rhythm. */
   protected readonly outerStyle = styleText({ marginBottom: TIMELINE_ITEM_GAP })
 
+  /** The card body container (block, so expanded files render below the header). */
+  protected readonly bodyStyle = styleText({ marginBottom: 4 })
+
   /** The header row's placement. */
   protected readonly innerStyle = styleText({
-    marginBottom: 4,
     display: 'flex',
     alignItems: 'flex-start',
   })
@@ -261,7 +264,7 @@ export class CommitCardItem {
       color: 'inherit',
       textAlign: 'left',
       padding: '2px 0',
-      width: '100%',
+      flex: 1,
       minWidth: 0,
     })
   }

@@ -264,6 +264,10 @@ describe('<LayerPanel> selection', () => {
     fireEvent.click(container.querySelector('[data-mol-id="layer-panel-row-mid"]')!)
     fireEvent.click(container.querySelector('[data-mol-id="layer-panel-meta-mid"]')!)
     expect(onSelect).not.toHaveBeenCalled()
+    // The non-clickable row container does not advertise a pointer cursor.
+    expect(container.querySelector('[data-mol-id="layer-panel-row-mid"]')?.className).not.toContain(
+      'cursorPointer',
+    )
 
     const rows = container.querySelectorAll<HTMLLIElement>('ul > li')
     Object.assign(rows[0], { setPointerCapture: vi.fn() })

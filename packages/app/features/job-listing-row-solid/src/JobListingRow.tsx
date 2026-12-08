@@ -106,8 +106,9 @@ export const JobListingRow: Component<JobListingRowProps> = (props) => {
             <div
               class={cm.cn(
                 cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-                cm.position('relative'),
+                props.onClick ? cm.position('relative') : undefined,
               )}
+              style={{ 'align-self': 'flex-start' }}
             >
               {tags()}
             </div>
@@ -120,7 +121,7 @@ export const JobListingRow: Component<JobListingRowProps> = (props) => {
             class={cm.cn(
               cm.flex({ align: 'center', gap: 'sm' }),
               cm.shrink0,
-              cm.position('relative'),
+              props.onClick ? cm.position('relative') : undefined,
             )}
           >
             {actions()}

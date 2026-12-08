@@ -91,7 +91,7 @@ export interface ReportModalProps {
   ],
   hostDirectives: [MolPlacement],
   // prettier-ignore
-  template: `<mol-modal [open]="true" [title]="t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })" [showCloseButton]="false" [initialFocus]="titleTarget" (close)="onClose()" data-mol-id="report-modal">
+  template: `<mol-modal [open]="true" [title]="t('ide.chat.report.heading', undefined, { defaultValue: 'Report a bug' })" [showCloseButton]="false" [initialFocus]="titleTarget" [className]="cm.textSize('sm')" (close)="onClose()" data-mol-id="report-modal">
     <div [class]="cm.textMuted" [attr.style]="s.subheading">{{ subheadingText() }}</div>
     <div [attr.style]="s.fields">
       <label [attr.style]="s.fieldLabel">

@@ -134,8 +134,9 @@ export function JobListingRow({
             as="div"
             className={cm.cn(
               cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-              cm.position('relative'),
+              onClick ? cm.position('relative') : undefined,
             )}
+            webStyle={{ alignSelf: 'flex-start' }}
           >
             {tags}
           </Box>
@@ -147,7 +148,7 @@ export function JobListingRow({
           className={cm.cn(
             cm.flex({ align: 'center', gap: 'sm' }),
             cm.shrink0,
-            cm.position('relative'),
+            onClick ? cm.position('relative') : undefined,
           )}
         >
           {actions}

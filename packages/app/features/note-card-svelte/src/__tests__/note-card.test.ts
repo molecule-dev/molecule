@@ -101,6 +101,23 @@ describe('NoteCard', () => {
     expect(render({ body: 'b' })).not.toContain('aria-label="Pinned"')
   })
 
+  it('raises only the actions wrapper above the open button, leaving footer space clickable', () => {
+    const target = renderTarget({
+      body: 'b',
+      modifiedAt: 'edited 2h ago',
+      actions: raw('<button data-actions="">Edit</button>'),
+      onClick: () => {},
+    })
+    const footer = target.querySelector('footer')
+    const actionsBtn = target.querySelector<HTMLElement>('[data-actions]')
+    expect(footer).not.toBeNull()
+    expect(actionsBtn).not.toBeNull()
+    expect(footer!.className).not.toContain('position')
+    expect(actionsBtn!.parentElement).not.toBeNull()
+    expect(actionsBtn!.parentElement!.tagName).toBe('DIV')
+    expect(actionsBtn!.parentElement!.className).toContain('position')
+  })
+
   it('renders the footer with modifiedAt and actions when present', () => {
     const markup = render({
       body: 'b',

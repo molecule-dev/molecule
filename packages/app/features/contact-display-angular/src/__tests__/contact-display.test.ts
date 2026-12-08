@@ -289,19 +289,21 @@ describe('ContactDisplay', () => {
     expect(action()).toBeNull()
   })
 
-  it('wraps the projected actions in the raised wrapper once onClick is set', async () => {
+  it('keeps the projected actions wrapper stable and raises it once onClick is set', async () => {
     const m = await render(
       { contact },
       '<ng-container ngProjectAs="[slot=actions]"><button data-actions=""></button></ng-container>',
     )
     const root = (): HTMLElement => m.host.querySelector('[mol-contact-display]')!
     const action = (): HTMLElement => m.host.querySelector('[data-actions]')!
-    // Without onClick React renders the actions bare: their parent is the root.
-    expect(action().parentElement).toBe(root())
+    // Actions stay in a consistent wrapper div regardless of onClick, gaining position: relative only when clickable.
+    const wrapperBefore = action().parentElement
+    expect(wrapperBefore).not.toBeNull()
+    expect(wrapperBefore).not.toBe(root())
+    expect(wrapperBefore!.getAttribute('class')).toBeNull()
     await m.setProps({ onClick: () => {} })
-    // With onClick React renders them inside the `position: relative` wrapper.
-    expect(action().parentElement).not.toBe(root())
-    expect(action().parentElement?.getAttribute('class')).toBe('position')
+    expect(action().parentElement).toBe(wrapperBefore)
+    expect(action().parentElement!.getAttribute('class')).toBe('position')
     expect(action()).not.toBeNull()
   })
 })

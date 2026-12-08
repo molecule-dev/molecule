@@ -92,15 +92,20 @@
 {/snippet}
 
 {#snippet starButton()}
-  <!-- Raised above the open button in its positioned wrapper, so its click
-    cannot reach the row's open action. -->
+  <!-- Raised above the open button when clickable, so its click cannot reach
+    the row's open action. -->
   <button
     type="button"
     onclick={() => onToggleStar?.()}
     aria-pressed={starred}
     data-mol-id="inbox-row-star"
     aria-label={starred ? unstarLabel : starLabel}
-    class={cm.cn(cm.cursorPointer, cm.touchTarget, starred ? cm.textTone('warning') : cm.textMuted)}
+    class={cm.cn(
+      cm.cursorPointer,
+      cm.touchTarget,
+      starred ? cm.textTone('warning') : cm.textMuted,
+      onClick ? cm.position('relative') : undefined,
+    )}
     use:reactStyle={starStyle}>★</button
   >
 {/snippet}
@@ -158,18 +163,12 @@
     ></button>
   {/if}
   {#if selectionSlot}
-    <!-- The selection slot: inside a positioned wrapper while the open button
-      exists (the wrapper paints above it, so a click lands on the slot and
-      never reaches the open button), bare otherwise. -->
-    {#if onClick}<span class={cm.cn(cm.position('relative'))}>{@render field(selectionSlot)}</span
-      >{:else}{@render field(selectionSlot)}{/if}
+    <PresentWhileContent tag="span" class={onClick ? cm.position('relative') : undefined}
+      >{@render field(selectionSlot)}</PresentWhileContent
+    >
   {/if}
   {#if onToggleStar !== undefined}
-    {#if onClick}
-      <span class={cm.cn(cm.position('relative'))}>{@render starButton()}</span>
-    {:else}
-      {@render starButton()}
-    {/if}
+    {@render starButton()}
   {/if}
   <Avatar src={senderAvatarSrc} alt={senderName} name={senderName} size="sm" />
   <div class={cm.cn(cm.flex1, cm.stack(0))} use:reactStyle={{ minWidth: '0px' }}>

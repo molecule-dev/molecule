@@ -109,6 +109,9 @@ const textOf = (value: unknown): string =>
           (click)="toggle()"
           [attr.aria-expanded]="isOpen() ? 'true' : 'false'"
           [class]="buttonClasses()"
+          [style.text-align]="'left'"
+          [style.background]="'transparent'"
+          [style.border]="'none'"
         >
           <span aria-hidden="true">{{ isOpen() ? '▾' : '▸' }}</span>
           <span
@@ -126,7 +129,7 @@ const textOf = (value: unknown): string =>
             {{ badge }}
           }
         </button>
-        <span #actionsWrap
+        <span #actionsWrap [class]="actionsClasses()"
           ><ng-content select="[slot=actions]"></ng-content>
           @if (actionTemplate(); as actionTpl) {
             <ng-container [ngTemplateOutlet]="actionTpl" />
@@ -199,18 +202,30 @@ export class CollapsibleSection implements OnInit {
     return this.cm().cn(
       this.cm().flex({ align: 'center', justify: 'between', gap: 'sm' }),
       this.cm().w('full'),
-      this.cm().sp('py', 2),
       this.cm().textSize('sm'),
       this.cm().fontWeight('semibold'),
     )
   }
 
   /**
-   * Computes the toggle button's class list (React's `cm.flex({ align: 'center', gap: 'sm' })`).
+   * Computes the toggle button's class list.
    * @returns The class string.
    */
   buttonClasses(): string {
-    return this.cm().flex({ align: 'center', gap: 'sm' })
+    return this.cm().cn(
+      this.cm().flex({ align: 'center', gap: 'sm' }),
+      this.cm().flex1,
+      this.cm().sp('py', 2),
+      this.cm().cursorPointer,
+    )
+  }
+
+  /**
+   * Computes the actions wrapper's class list (`cm.shrink0`).
+   * @returns The class string.
+   */
+  actionsClasses(): string {
+    return this.cm().cn(this.cm().shrink0)
   }
 
   /**

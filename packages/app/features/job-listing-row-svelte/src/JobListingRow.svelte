@@ -100,8 +100,9 @@
       <PresentWhileContent
         class={cm.cn(
           cm.flex({ align: 'center', gap: 'xs', wrap: 'wrap' }),
-          cm.position('relative'),
+          onClick ? cm.position('relative') : undefined,
         )}
+        style="align-self: flex-start"
       >
         {#if typeof tags === 'function'}{@render tags?.()}{:else}{tags}{/if}
       </PresentWhileContent>
@@ -109,7 +110,11 @@
   </div>
   {#if actions}
     <PresentWhileContent
-      class={cm.cn(cm.flex({ align: 'center', gap: 'sm' }), cm.shrink0, cm.position('relative'))}
+      class={cm.cn(
+        cm.flex({ align: 'center', gap: 'sm' }),
+        cm.shrink0,
+        onClick ? cm.position('relative') : undefined,
+      )}
     >
       {#if typeof actions === 'function'}{@render actions?.()}{:else}{actions}{/if}
     </PresentWhileContent>

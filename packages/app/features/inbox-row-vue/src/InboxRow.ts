@@ -102,40 +102,39 @@ export const InboxRow = defineComponent({
         )
       }
 
-      // The selection slot: inside a positioned wrapper while the open button
-      // exists (the wrapper paints above it, so a click lands on the slot and
-      // never reaches the open button), bare otherwise.
+      // The selection slot, wrapped consistently so toggling `onClick` does not
+      // change flex item structure.
       const selection = [...nodeValue(props.selectionSlot, slots.selectionSlot)]
-      children.push(
-        props.onClick && selection.length
-          ? h('span', { class: cm.cn(cm.position('relative')) }, selection)
-          : selection,
-      )
+      if (selection.length) {
+        children.push(
+          h('span', { class: props.onClick ? cm.position('relative') : undefined }, selection),
+        )
+      }
 
       if (props.onToggleStar !== undefined) {
-        const star = h(
-          'button',
-          {
-            type: 'button',
-            // Raised above the open button in its positioned wrapper (see the
-            // selection slot), so its click cannot reach the row's open action.
-            onClick: () => props.onToggleStar?.(),
-            'aria-pressed': props.starred,
-            'data-mol-id': 'inbox-row-star',
-            'aria-label': props.starred
-              ? t('inboxRow.unstar', undefined, { defaultValue: 'Unstar' })
-              : t('inboxRow.star', undefined, { defaultValue: 'Star' }),
-            class: cm.cn(
-              cm.cursorPointer,
-              cm.touchTarget,
-              props.starred ? cm.textTone('warning') : cm.textMuted,
-            ),
-            style: starStyle,
-          },
-          '★',
-        )
         children.push(
-          props.onClick ? h('span', { class: cm.cn(cm.position('relative')) }, [star]) : star,
+          h(
+            'button',
+            {
+              type: 'button',
+              // Raised above the open button when clickable, so its click cannot
+              // reach the row's open action.
+              onClick: () => props.onToggleStar?.(),
+              'aria-pressed': props.starred,
+              'data-mol-id': 'inbox-row-star',
+              'aria-label': props.starred
+                ? t('inboxRow.unstar', undefined, { defaultValue: 'Unstar' })
+                : t('inboxRow.star', undefined, { defaultValue: 'Star' }),
+              class: cm.cn(
+                cm.cursorPointer,
+                cm.touchTarget,
+                props.starred ? cm.textTone('warning') : cm.textMuted,
+                props.onClick ? cm.position('relative') : undefined,
+              ),
+              style: starStyle,
+            },
+            '★',
+          ),
         )
       }
 

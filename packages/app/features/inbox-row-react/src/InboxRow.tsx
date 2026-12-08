@@ -59,7 +59,7 @@ export function InboxRow({
   starred,
   hasAttachment,
   labels: labelsProp,
-  selectionSlot,
+  selectionSlot: selectionSlotProp,
   onClick,
   onToggleStar,
   className,
@@ -67,6 +67,7 @@ export function InboxRow({
   const preview = slot(previewProp)
   const timestamp = slot(timestampProp)
   const labels = slot(labelsProp)
+  const selectionSlot = slot(selectionSlotProp)
   const { t } = useTranslation()
   const cm = getClassMap()
   /** Base of the two ids that name the open button (React's `useId`). */
@@ -102,10 +103,10 @@ export function InboxRow({
   ) : null
 
   /**
-   * The star toggle. It paints above the open button in its positioned
-   * wrapper (see `starControl`) and keeps its own clicks.
+   * The star toggle. Paints above the open button when the row is clickable
+   * and keeps its own clicks.
    */
-  const starButton =
+  const starControl =
     onToggleStar !== undefined ? (
       <Pressable
         as="button"
@@ -127,6 +128,7 @@ export function InboxRow({
           cm.cursorPointer,
           cm.touchTarget,
           starred ? cm.textTone('warning') : cm.textMuted,
+          onClick ? cm.position('relative') : undefined,
         )}
         webStyle={{ background: 'none', border: 'none', fontSize: 16 }}
       >
@@ -135,31 +137,13 @@ export function InboxRow({
     ) : null
 
   /**
-   * The star toggle as React renders it: inside a positioned wrapper while
-   * the open button exists (the wrapper paints above it, so a click lands on
-   * the toggle and never reaches the open button), bare otherwise.
-   */
-  const starControl =
-    starButton && onClick ? (
-      <Box as="span" className={cm.cn(cm.position('relative'))}>
-        {starButton}
-      </Box>
-    ) : (
-      starButton
-    )
-
-  /**
-   * The selection slot as React renders it: inside a positioned wrapper while
-   * the open button exists, bare otherwise.
+   * The selection slot, wrapped consistently so toggling `onClick` does not
+   * change flex item structure.
    */
   const selectionControl = selectionSlot ? (
-    onClick ? (
-      <Box as="span" className={cm.cn(cm.position('relative'))}>
-        {selectionSlot}
-      </Box>
-    ) : (
-      selectionSlot
-    )
+    <Box as="span" className={onClick ? cm.position('relative') : undefined}>
+      {selectionSlot}
+    </Box>
   ) : null
 
   /**

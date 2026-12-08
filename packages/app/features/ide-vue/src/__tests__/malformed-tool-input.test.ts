@@ -120,7 +120,7 @@ function expectRenderable(props: ToolCallCardProps): void {
  * @param host - The render host.
  */
 async function clickRow(host: HTMLElement): Promise<void> {
-  const toggle = host.querySelector('[role="button"]')
+  const toggle = host.querySelector('[data-mol-id="tool-call-row"]')
   if (toggle) {
     toggle.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
     await nextTick()

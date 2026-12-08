@@ -158,6 +158,11 @@ describe('<DayTimeline>', () => {
     ) as HTMLElement
     expect(action.tagName).toBe('BUTTON')
     expect((action as HTMLButtonElement).type).toBe('button')
+    expect(action.style.display).toBe('flex')
+    expect(action.style.flexDirection).toBe('column')
+    expect(action.style.alignItems).toBe('flex-start')
+    expect(action.style.justifyContent).toBe('flex-start')
+    expect(action.style.outlineOffset).toBe('-2px')
     fireEvent.click(action)
     expect(onClick).toHaveBeenCalledTimes(1)
     // A native button turns Enter / Space into that click itself, so the event has

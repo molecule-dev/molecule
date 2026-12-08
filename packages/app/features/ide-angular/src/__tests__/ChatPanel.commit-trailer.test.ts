@@ -40,7 +40,7 @@ const CommitCardHost = Component({
   standalone: true,
   imports: [CommitCardItem],
   changeDetection: ChangeDetectionStrategy.Eager,
-  template: `<div mol-commit-card-item [card]="card"></div>`,
+  template: `<div mol-commit-card-item [card]="card" [onRevert]="onRevert"></div>`,
 })(
   class CommitCardHostComponent {
     /** The card the current render binds. */
@@ -51,6 +51,8 @@ const CommitCardHost = Component({
       timestamp: 0,
       status: 'done',
     }
+    /** Optional revert callback. */
+    onRevert?: (hash: string) => Promise<string | undefined>
   },
 )
 
@@ -76,9 +78,13 @@ afterEach(() => {
  * Renders one commit card.
  *
  * @param card - The card to render.
+ * @param onRevert - Optional revert handler.
  * @returns The mount container.
  */
-async function renderCard(card: CommitCard): Promise<HTMLElement> {
+async function renderCard(
+  card: CommitCard,
+  onRevert?: (hash: string) => Promise<string | undefined>,
+): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.appendChild(container)
   const appRef: ApplicationRef = await createApplication({
@@ -88,6 +94,7 @@ async function renderCard(card: CommitCard): Promise<HTMLElement> {
     environmentInjector: appRef.injector,
   })
   ref.instance.card = card
+  ref.instance.onRevert = onRevert
   container.appendChild(ref.location.nativeElement as HTMLElement)
   appRef.attachView(ref.hostView)
   appRef.tick()
@@ -127,5 +134,38 @@ describe('CommitCardItem — co-author trailer is stripped from the label (SYN2)
     expect(text).toContain(SUBJECT)
     expect(text).toContain('Wires the OAuth callback.')
     expect(text).not.toContain('Co-authored-by')
+  })
+
+  it('renders the expanded file list below the header row rather than as a flex sibling beside it', async () => {
+    const container = await renderCard(
+      {
+        id: 'commit-3',
+        message: SUBJECT,
+        files: ['src/Login.tsx', 'src/Footer.tsx'],
+        timestamp: 1_700_000_000_000,
+        status: 'done',
+        hash: 'abc1234',
+      },
+      async () => undefined,
+    )
+    const toggle = container.querySelector('button') as HTMLElement | null
+    const revert = container.querySelector('[role="button"]') as HTMLElement | null
+    expect(toggle).not.toBeNull()
+    expect(revert).not.toBeNull()
+    expect(toggle!.contains(revert)).toBe(false)
+    expect(toggle!.parentElement).toBe(revert!.parentElement)
+    expect(toggle!.parentElement!.style.display).toBe('flex')
+
+    toggle!.click()
+    current!.appRef.tick()
+
+    // Expanded files live in a block sibling BELOW the flex header row, never inside it.
+    const headerRow = toggle!.parentElement as HTMLElement
+    const expanded = headerRow.nextElementSibling as HTMLElement | null
+    expect(expanded).not.toBeNull()
+    expect(expanded!.textContent).toContain('src/Login.tsx')
+    expect(expanded!.textContent).toContain('src/Footer.tsx')
+    expect(headerRow.parentElement).not.toBeNull()
+    expect(headerRow.parentElement!.style.display).not.toBe('flex')
   })
 })

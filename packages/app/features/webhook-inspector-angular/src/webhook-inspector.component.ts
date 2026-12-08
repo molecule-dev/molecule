@@ -185,16 +185,22 @@ export class WebhookInspector {
    * @returns The class string.
    */
   detailsClasses(): string {
-    return this.cm().cn(this.cm().flex1)
+    return this.cm().cn(this.cm().flex1, this.cm().minW(0))
   }
 
   /**
    * The retry button's wrapper class list — the summary's vertical padding
-   * (React's `cm.sp('py', 1)`), so the button lines up with the summary row.
+   * plus flex centering, `shrink-0`, and right padding so the button stays
+   * aligned with the summary row.
    * @returns The class string.
    */
   retryWrapClasses(): string {
-    return this.cm().sp('py', 1)
+    return this.cm().cn(
+      this.cm().flex({ align: 'center' }),
+      this.cm().shrink0,
+      this.cm().sp('py', 1),
+      this.cm().sp('pr', 2),
+    )
   }
 
   /**

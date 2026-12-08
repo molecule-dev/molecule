@@ -184,7 +184,6 @@ export const TickerRow = defineComponent({
             cm.flex({ align: 'center', gap: 'sm' }),
             cm.sp('py', 2),
             props.onClick ? cm.position('relative') : undefined,
-            props.onClick ? cm.cursorPointer : undefined,
             props.className,
           ),
         },
