@@ -176,4 +176,53 @@ func TestOpenAPILocalReferencesAndOperationSources(t *testing.T) {
 	if err != nil || result.Success || len(result.Errors) != 2 || result.Errors[0].In != "query" || result.Errors[1].In != "body" {
 		t.Fatalf("the annotated schemas did not validate their independent request sections: %v", err)
 	}
+	if err := document.AddRoute(route); err != nil {
+		t.Fatal("failed to mount the schema-backed route")
+	}
+	mounted := *document.Paths[route.Path].Post
+	result, err = ValidateRequest(mounted, Payload{Body: &valid, Query: map[string]any{"go-live": true}})
+	if err != nil || !result.Success {
+		t.Fatal("mounted route could not resolve a reference through its parent document")
+	}
+	original := RouteToOperation(route)
+	copy, err := Define(Spec{Info: document.Info, Components: document.Components,
+		Paths: map[string]PathItem{route.Path: {Post: &original}}})
+	if err != nil {
+		t.Fatal("failed to bind the initial path list")
+	}
+	source, _ := GetOperationSource(*copy.Paths[route.Path].Post)
+	untouched, _ := GetOperationSource(original)
+	if source.Document != copy || untouched.Document != nil {
+		t.Fatal("document binding lost the root document or changed the caller's operation")
+	}
+	result, err = ValidateRequest(*copy.Paths[route.Path].Post, Payload{Body: &valid})
+	if err != nil || !result.Success {
+		t.Fatal("initial path could not resolve a reference through its parent document")
+	}
+}
+
+type fixtureSchemaExporter struct{ schema Schema }
+
+func (e fixtureSchemaExporter) JSONSchema() (Schema, error) { return e.schema, nil }
+
+func TestOpenAPINativeSchemaExport(t *testing.T) {
+	const dialect = "https://json-schema.org/draft/2020-12/schema"
+	input := Schema{
+		"$schema": dialect, "type": "object",
+		"properties": Schema{"go-value": Schema{"type": "string"}},
+	}
+	exported, err := ToJSONSchema(fixtureSchemaExporter{schema: input})
+	if err != nil || exported["$schema"] != nil || input["$schema"] != dialect || !IsJSONSchema(exported) {
+		t.Fatal("native schema export did not preserve the original or inherit OpenAPI's dialect")
+	}
+	inline, err := ToJSONSchema(input)
+	if err != nil || inline["$schema"] != dialect {
+		t.Fatal("explicit JSON Schema dialect was lost")
+	}
+	if _, err := ToJSONSchema(fixtureSchemaExporter{schema: Schema{"$schema": dialect}}); !errors.Is(err, ErrSchema) {
+		t.Fatal("invalid exported schema was accepted")
+	}
+	if _, err := ToJSONSchema([]string{"go-value"}); !errors.Is(err, ErrSchema) {
+		t.Fatal("an array was mistaken for a schema fragment")
+	}
 }

@@ -11898,6 +11898,11 @@
         },
         {
           "mode": "contract",
+          "path": "go/utilities/openapi/openapi_test.go",
+          "case": "TestOpenAPINativeSchemaExport"
+        },
+        {
+          "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/openapi"
         }

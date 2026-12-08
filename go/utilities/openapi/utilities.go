@@ -1,10 +1,36 @@
 package openapi
 
 import (
+	"maps"
 	"net/url"
 	"strconv"
 	"strings"
 )
+
+// SchemaExporter supplies a JSON Schema from a native validation or reflection library.
+type SchemaExporter interface {
+	JSONSchema() (Schema, error)
+}
+
+// ToJSONSchema adapts a native schema exporter or a prebuilt JSON Schema fragment.
+// Exported schemas inherit the document's dialect, and explicit fragments keep theirs.
+func ToJSONSchema(input any) (Schema, error) {
+	if exporter, ok := input.(SchemaExporter); ok {
+		schema, err := exporter.JSONSchema()
+		if err != nil || !IsJSONSchema(schema) {
+			return nil, ErrSchema
+		}
+		result := maps.Clone(schema)
+		delete(result, "$schema")
+		return result, nil
+	}
+	value, err := jsonValue(input)
+	schema, ok := value.(map[string]any)
+	if err != nil || !ok || !hasSchemaKeyword(schema) {
+		return nil, ErrSchema
+	}
+	return Schema(schema), nil
+}
 
 // IsJSONSchema reports whether the value is a JSON object with schema keywords.
 func IsJSONSchema(input any) bool {
@@ -13,6 +39,10 @@ func IsJSONSchema(input any) bool {
 	if err != nil || !ok {
 		return false
 	}
+	return hasSchemaKeyword(schema)
+}
+
+func hasSchemaKeyword(schema map[string]any) bool {
 	for _, name := range []string{"type", "$ref"} {
 		if _, ok := schema[name].(string); ok {
 			return true
@@ -28,7 +58,7 @@ func IsJSONSchema(input any) bool {
 			return true
 		}
 	}
-	_, ok = schema["const"]
+	_, ok := schema["const"]
 	return ok
 }
 

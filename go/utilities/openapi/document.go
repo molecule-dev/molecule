@@ -165,7 +165,23 @@ func Define(spec Spec) (*Document, error) {
 	spec.Components.Responses = cloneMap(spec.Components.Responses)
 	spec.Components.RequestBodies = cloneMap(spec.Components.RequestBodies)
 	spec.Components.SecuritySchemes = cloneMap(spec.Components.SecuritySchemes)
-	return &Document{OpenAPI: "3.1.0", Spec: spec}, nil
+	document := &Document{OpenAPI: "3.1.0", Spec: spec}
+	for path, item := range paths {
+		for _, method := range []**Operation{&item.Get, &item.Post, &item.Put, &item.Patch, &item.Delete, &item.Head, &item.Options, &item.Trace} {
+			if *method != nil {
+				operation := document.bindSource(**method)
+				*method = &operation
+			}
+		}
+		paths[path] = item
+	}
+	return document, nil
+}
+
+func (doc *Document) bindSource(operation Operation) Operation {
+	source, _ := GetOperationSource(operation)
+	source.Document = doc
+	return AttachOperationSource(operation, source)
 }
 
 func cloneMap[V any](input map[string]V) map[string]V {
@@ -202,6 +218,7 @@ func (doc *Document) AddOperation(path, method string, operation Operation) erro
 	default:
 		return errors.New("openapi: route method is invalid")
 	}
+	operation = doc.bindSource(operation)
 	*slot = &operation
 	if doc.Paths == nil {
 		doc.Paths = map[string]PathItem{}
