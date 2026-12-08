@@ -4346,7 +4346,8 @@
         {
           "mode": "local-live",
           "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
-          "case": "TestLiveDockerSandboxRollingDeployment"
+          "case": "TestLiveDockerSandboxRollingDeployment",
+          "receipt": "go/evidence/local-live-docker-rollout-af29251111.json"
         }
       ],
       "implementation": [
