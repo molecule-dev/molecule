@@ -130,8 +130,10 @@ func (p *Provider) Restore(ctx context.Context, input projectarchive.ExternalRes
 		if !known[record.ID] || seen[record.ID] || record.Kind != Kind || record.Part != member(record.ID) {
 			return projectarchive.ErrInput
 		}
-		if _, err := os.Lstat(record.ID); !errors.Is(err, fs.ErrNotExist) {
-			return projectarchive.ErrInput
+		for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+			if _, err := os.Lstat(record.ID + suffix); !errors.Is(err, fs.ErrNotExist) {
+				return projectarchive.ErrInput
+			}
 		}
 		dump, err := input.PartPath(record.Part)
 		if err != nil {

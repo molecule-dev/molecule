@@ -97,8 +97,11 @@ func TestSQLitePortableSnapshotLive(t *testing.T) {
 	if err := db.Close(); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Rename(target, filepath.Join(directory, "go-original.sqlite")); err != nil {
-		t.Fatal(err)
+	backup := filepath.Join(directory, "go-original.sqlite")
+	for _, suffix := range []string{"", "-wal", "-shm", "-journal"} {
+		if err := os.Rename(target+suffix, backup+suffix); err != nil && (suffix == "" || !errors.Is(err, os.ErrNotExist)) {
+			t.Fatal(err)
+		}
 	}
 	input := restoreInput(t, snapshot)
 	if err := provider.Restore(ctx, input); err != nil {
