@@ -4420,6 +4420,24 @@
           "mode": "contract",
           "path": "go/utilities/databaseremote/remote_test.go",
           "case": "TestRemoteSQLiteContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteMySQLLive",
+          "receipt": "go/evidence/local-live-database-remote-bf3139a364.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemotePostgreSQLLive",
+          "receipt": "go/evidence/local-live-database-remote-bf3139a364.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteSQLiteContract",
+          "receipt": "go/evidence/local-live-database-remote-bf3139a364.json"
         }
       ],
       "implementation": [
