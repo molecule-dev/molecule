@@ -134,6 +134,13 @@ jobs:
           npm install --prefix "$MOLECULE_TEST_PARACRINE_NODE_DIR" --ignore-scripts --no-audit \
             --no-fund --save-exact @molecule/api-paracrine-file@1.3.3 @molecule/api-paracrine@1.1.0
           printf 'MOLECULE_TEST_PARACRINE_NODE_DIR=%s\n' "$MOLECULE_TEST_PARACRINE_NODE_DIR" >> "$GITHUB_ENV"
+      - name: Install pinned PGlite engine and socket
+        run: |
+          MOLECULE_TEST_PGLITE_NODE_DIR="$RUNNER_TEMP/go-pglite"
+          mkdir -p "$MOLECULE_TEST_PGLITE_NODE_DIR"
+          npm install --prefix "$MOLECULE_TEST_PGLITE_NODE_DIR" --ignore-scripts --no-audit \
+            --no-fund --save-exact @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+          printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\n' "$MOLECULE_TEST_PGLITE_NODE_DIR" >> "$GITHUB_ENV"
       - name: Check Go formatting
         run: test -z "$(gofmt -l .)"
       - name: Verify providers and HTTP contracts
