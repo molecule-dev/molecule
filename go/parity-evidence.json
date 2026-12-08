@@ -2570,15 +2570,26 @@
     ]
   },
   "@molecule/api-channel-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/channel/capture/capture.go"
+      "go/bonds/channel/capture/capture.go",
+      "go/bonds/channel/capture/browser_js.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCapture"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/channel/capture/capture_test.go",
+        "case": "TestChannelCaptureInboundAndDelegatedOutcome"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/channel-capture"
       }
     ]
   },
@@ -5988,15 +5999,26 @@
     ]
   },
   "@molecule/api-logger-console": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/logger/console/console.go"
+      "go/bonds/logger/console/console.go",
+      "go/bonds/logger/console/browser_js.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/middleware/httpmiddleware/translation_test.go",
         "case": "TestLocalizedErrorsAndRequestLogging"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/logger/console/console_test.go",
+        "case": "TestConsoleLogLevelsAndStructuredOutput"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/logger-console"
       }
     ]
   },
@@ -7667,9 +7689,10 @@
     ]
   },
   "@molecule/api-push-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/pushnotifications/capture/capture.go"
+      "go/bonds/pushnotifications/capture/capture.go",
+      "go/bonds/pushnotifications/capture/browser_js.go"
     ],
     "checks": [
       {
@@ -7681,7 +7704,17 @@
         "mode": "local-live",
         "path": "go/bonds/pushnotifications/capture/capture_test.go",
         "case": "TestCaptureConfiguredVAPIDPublicKeyLive",
-        "receipt": "go/evidence/local-live-capture-vapid-6a3dc22036.json"
+        "receipt": "go/evidence/local-live-capture-vapid-8156b4c607.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/pushnotifications/capture/capture_test.go",
+        "case": "TestPushCaptureDelegatesKeysAndPreservesMixedBatch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/push-capture"
       }
     ]
   },
@@ -11498,15 +11531,21 @@
     ]
   },
   "@molecule/api-sms-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/sms/capture/capture.go"
+      "go/bonds/sms/capture/capture.go",
+      "go/bonds/sms/capture/browser_js.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/sms/capture/capture_test.go",
         "case": "TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/sms-capture"
       }
     ]
   },
@@ -12349,15 +12388,26 @@
     ]
   },
   "@molecule/api-webhook-capture": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/webhook/capture/capture.go"
+      "go/bonds/webhook/capture/capture.go",
+      "go/bonds/webhook/capture/browser_js.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/webhook/capture/capture_test.go",
         "case": "TestWebhookCapturePreservesDispatch"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/webhook/capture/capture_test.go",
+        "case": "TestWebhookCaptureRegistrationAndRetry"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/webhook-capture"
       }
     ]
   },
