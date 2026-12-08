@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "f5db275c6292a86d0984007a65d09052a27d28e9",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/47963881879/job/147132952217",
+  "services": {
+    "PostgreSQL": {
+      "hostedDockerImage": "pgvector/pgvector:pg16",
+      "cases": [
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "coverage": "The room catalog enforced operator authorization and inventory validation while allowing public listing and reads."
+}

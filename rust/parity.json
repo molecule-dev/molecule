@@ -9478,7 +9478,8 @@
         {
           "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
           "mode": "local-live",
-          "path": "rust/crates/room-type/tests/room_type_contract.rs"
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "receipt": "rust/evidence/docker-postgres-room-type-live.json"
         },
         {
           "case": "Room type catalog and operator permissions confirmed with the published Molecule client in the standalone and React scaffolds on SQLite and PostgreSQL",
