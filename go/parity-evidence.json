@@ -12080,5 +12080,24 @@
         "case": "TestModalDatedPricing"
       }
     ]
+  },
+  "@molecule/api-code-sandbox-flyio": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/codesandbox/flyio/flyio.go",
+      "go/bonds/codesandbox/flyio/sandbox.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+        "case": "TestFlyMachinesScopedLifecycleAndFileProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+        "case": "TestFlyAppIdentityAndLocalConfiguration"
+      }
+    ]
   }
 }
