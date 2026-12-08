@@ -1352,7 +1352,7 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -1364,11 +1364,28 @@
           "path": "go/ai/documentextraction/extraction_test.go",
           "case": "TestOpenAIDocumentExtractionLive",
           "receipt": "go/evidence/vendor-live-openai-extraction-b9b072a5f9.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/ai/documentextraction/extraction_test.go",
+          "case": "TestDocumentExtractionProviderAndPartialEvidenceContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-document-extraction"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/ai/documentextraction/extraction_test.go",
+          "case": "TestOpenAIDocumentExtractionLive",
+          "receipt": "go/evidence/vendor-live-openai-extraction-5c8a99b3c7.json"
         }
       ],
       "implementation": [
         "go/ai/documentextraction/extraction.go",
-        "go/internal/aicompose/chat.go"
+        "go/internal/aicompose/chat.go",
+        "go/ai/documentextraction/browser_js.go"
       ]
     },
     "@molecule/api-ai-email-composer": {
