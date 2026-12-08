@@ -6602,11 +6602,11 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_hono_backend.py",
-          "case": "Bounded JSON and form parsing, duplicate field behavior, raw-byte callbacks and strict body validation",
+          "case": "Exact TypeScript Fetch comparison for bounded UTF-8 JSON and forms, typed URL-encoded fields, strict errors, raw-body retention, custom media types, and multipart passthrough",
           "mode": "contract"
         }
       ],

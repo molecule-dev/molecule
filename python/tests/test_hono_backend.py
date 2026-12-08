@@ -5,6 +5,7 @@ import json
 import os
 import shutil
 import subprocess
+from base64 import b64encode
 from datetime import UTC, datetime
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -80,9 +81,9 @@ async def test_portable_asgi_routes_parse_form_and_preserve_the_raw_callback():
         assert (
             await client.post("/raw", content="raw", headers=invalid_json)
         ).json() == {"raw": "raw"}
-        assert (
-            await client.post("/api/body", content="raw", headers=invalid_json)
-        ).status_code == 400
+        invalid = await client.post("/api/body", content="raw", headers=invalid_json)
+        assert invalid.status_code == 500
+        assert invalid.json() == {"error": "Internal Server Error"}
         body = "count=1&payload=%7B%22flag%22%3Atrue%7D&count=2"
         parsed = await client.post(
             "/api/body",
@@ -147,6 +148,111 @@ async def test_portable_signup_uses_scrypt_jwt_and_the_selected_database(
             await client.post("/api/users/logout", headers=headers)
         ).status_code == 200
         assert (await client.get("/api/users/me", headers=headers)).status_code == 401
+
+
+async def test_hono_json_and_form_parsers_match_the_fetch_bond():
+    oracle = os.getenv("MOLECULE_TEST_SCRYPT_JS_DIR")
+    if not oracle:
+        pytest.skip("Pinned TypeScript body parser dependencies are unavailable")
+    source = ROOT / "packages/api/bonds/middleware/body-parser-hono/src/provider.ts"
+    cases = [
+        (
+            "global",
+            "application/json; charset=iso-8859-1",
+            b'\xef\xbb\xbf{"text":"\xff"}',
+        ),
+        ("global", "application/json", b"false"),
+        ("global", "application/json", b'{"unterminated":'),
+        (
+            "global",
+            "application/x-www-form-urlencoded",
+            b"?x=42&flag=true&&x=43&bytes=%FF",
+        ),
+        ("global", "application/x-www-form-urlencoded", b"x=1&" * 100 + b"extra=1"),
+        ("global", "multipart/form-data", b"multipart wire bytes"),
+        ("route", "application/vnd.fixture+json", b"42"),
+        ("route", "application/vnd.fixture+json", b"[" + b"0," * 270 + b"0]"),
+        ("route", "text/plain", b"not selected"),
+        ("route", "application/json", b"not selected by the vendor MIME pattern"),
+        ("route", "application/vnd.fixture+json", b""),
+    ]
+    with TemporaryDirectory(dir=oracle) as temporary:
+        target = Path(temporary)
+        shutil.copyfile(source, target / "body.ts")
+        node = await asyncio.to_thread(
+            subprocess.run,
+            [
+                "node",
+                "--input-type=module",
+                "-e",
+                """
+                import { readFileSync } from 'node:fs';
+                import { pathToFileURL } from 'node:url';
+                const { provider, jsonParserFactory } =
+                  await import(pathToFileURL(process.cwd() + '/body.ts').href);
+                const route = jsonParserFactory({ limit: '.5kb', strict: false, type: 'application/*+json' });
+                const output = [];
+                for (const [mode, contentType, data] of JSON.parse(readFileSync(0, 'utf8'))) {
+                  const fetchRequest = new Request('https://fixture.test/', {
+                    method: 'POST', headers: {'content-type': contentType}, body: Buffer.from(data, 'base64'),
+                  });
+                  let status = 200;
+                  let error;
+                  const req = { fetchRequest };
+                  const res = {
+                    status(value) { status = value; return this; },
+                    send(value) { error = value; },
+                  };
+                  await (mode === 'global' ? provider : route)(req, res, problem => {
+                    if (problem) { status = 500; error = { error: 'Internal Server Error' }; }
+                  });
+                  output.push([status, error ?? { body: req.body, raw: req.rawBody ?? null }]);
+                }
+                console.log(JSON.stringify(output));
+                """,
+            ],
+            cwd=target,
+            input=json.dumps(
+                [(mode, mime, b64encode(raw).decode()) for mode, mime, raw in cases]
+            ),
+            check=True,
+            capture_output=True,
+            timeout=20,
+            text=True,
+        )
+    global_app, route_app = FastAPI(), FastAPI()
+    parser = HonoBodyParser()
+    global_app.add_middleware(parser.wrap)
+    route_app.add_middleware(
+        parser.create_json_parser(
+            JsonParserOptions(limit=".5kb", strict=False, types=("application/*+json",))
+        )
+    )
+
+    @route_app.post("/")
+    @global_app.post("/")
+    async def handler(request: Request) -> dict:
+        raw = getattr(request.state, "raw_body", None)
+        return {
+            "body": request.state.body,
+            "raw": raw.decode("utf-8-sig", errors="replace")
+            if raw is not None
+            else None,
+        }
+
+    actual = []
+    for mode, mime, data in cases:
+        transport = httpx.ASGITransport(
+            app=global_app if mode == "global" else route_app
+        )
+        async with httpx.AsyncClient(
+            transport=transport, base_url="https://fixture.test"
+        ) as client:
+            response = await client.post(
+                "/", content=data, headers={"content-type": mime}
+            )
+        actual.append([response.status_code, response.json()])
+    assert actual == json.loads(node.stdout)
 
 
 async def test_hono_cookie_round_trip_and_rejection():

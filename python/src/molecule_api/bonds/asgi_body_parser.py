@@ -6,6 +6,7 @@ import zlib
 from collections.abc import Sequence
 from email.message import Message
 from fnmatch import fnmatchcase
+from math import isfinite
 from urllib.parse import parse_qsl
 
 from fastapi import Request
@@ -18,7 +19,7 @@ from molecule_api.bonds.multipart_uploads import (
     UploadLifecycleMiddleware,
     receive_multipart,
 )
-from molecule_api.http import ApiError
+from molecule_api.http import ApiError, json_response
 from molecule_api.uploads import ReceiveUploadsOptions, UploadedFile, UploadProvider
 
 _FORM_TYPE = "application/x-www-form-urlencoded"
@@ -171,14 +172,12 @@ class _ParserMiddleware:
         options: JsonParserOptions,
         *,
         forms: bool,
-        preserve_body: bool = False,
     ) -> None:
         self.app = app
         self.limit = _byte_limit(options.limit)
         self.strict = options.strict
         self.types = options.types
         self.forms = forms
-        self.preserve_body = preserve_body
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
         if scope["type"] != "http":
@@ -189,9 +188,6 @@ class _ParserMiddleware:
         media = content_type.partition(";")[0].strip().lower()
         is_form = self.forms and media == _FORM_TYPE
         state = scope.setdefault("state", {})
-        if self.preserve_body and "body" in state:
-            await self.app(scope, receive, send)
-            return
         if media.startswith("multipart/") or (
             not is_form
             and not any(fnmatchcase(media, pattern) for pattern in self.types)
@@ -260,20 +256,124 @@ class AsgiBodyParser:
         return middleware
 
 
+def _hono_byte_limit(value: str | int) -> int:
+    match = re.fullmatch(r"([0-9.]+)\s*(b|kb|mb|gb)?", str(value), re.IGNORECASE)
+    if match is not None:
+        units = {"b": 1, "kb": 1024, "mb": 1024**2, "gb": 1024**3}
+        try:
+            size = float(match[1]) * units[(match[2] or "b").lower()]
+        except ValueError:
+            size = 0
+        if isfinite(size) and 1 <= size < 2**53:
+            return int(size)
+    raise ValueError("Invalid request body limit.")
+
+
+def _hono_media_matches(media: str, offered: str) -> bool:
+    offered = offered.lower()
+    family, _, subtype = offered.partition("/")
+    actual_family, _, actual_subtype = media.partition("/")
+    if not (family and subtype and actual_family and actual_subtype):
+        return media == offered
+    return family in ("*", actual_family) and (
+        actual_subtype.endswith(subtype[1:])
+        if subtype.startswith("*+")
+        else subtype in ("*", actual_subtype)
+    )
+
+
+def _hono_parse_form(text: str) -> dict[str, object]:
+    result: dict[str, object] = {}
+    for index, match in enumerate(re.finditer(r"[^&]+", text.removeprefix("?"))):
+        if index >= _FIELD_COUNT:
+            raise _too_large()
+        for key, value in parse_qsl(match[0], keep_blank_values=True):
+            if len(value.encode()) > _FIELD_LIMIT:
+                raise _too_large()
+            try:
+                result[key] = json.loads(value, parse_constant=_invalid_constant)
+            except (ValueError, RecursionError):
+                result[key] = value
+    return result
+
+
+class _HonoParserMiddleware:
+    def __init__(
+        self, app: ASGIApp, options: JsonParserOptions, limit: int, *, forms: bool
+    ) -> None:
+        self.app = app
+        self.options = options
+        self.limit = limit
+        self.forms = forms
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        headers = Headers(scope=scope)
+        media = headers.get("content-type", "").partition(";")[0].strip().lower()
+        is_form = self.forms and media == _FORM_TYPE
+        state = scope.setdefault("state", {})
+        if "body" in state or (
+            not is_form
+            and not any(
+                _hono_media_matches(media, offered) for offered in self.options.types
+            )
+        ):
+            state.setdefault("body", {})
+            await self.app(scope, receive, send)
+            return
+        try:
+            try:
+                length = float(headers.get("content-length", "0"))
+            except ValueError:
+                length = 0
+            if length > self.limit:
+                raise _too_large()
+            raw = await _read(receive, self.limit)
+            if raw is None:
+                return
+            text = raw.decode("utf-8-sig", errors="replace")
+            if is_form:
+                state["body"] = _hono_parse_form(text)
+            elif text:
+                if self.options.strict and not text.lstrip(" \t\r\n").startswith(
+                    ("{", "[")
+                ):
+                    raise ValueError("JSON body must contain an object or array.")
+                state["body"] = json.loads(text, parse_constant=_invalid_constant)
+                if self.forms:
+                    state["raw_body"] = raw
+            else:
+                state["body"] = {}
+        except (ApiError, ValueError, RecursionError) as error:
+            if not is_form:
+                response = json_response({"error": "Internal Server Error"}, status=500)
+            elif isinstance(error, ApiError):
+                response = error.response()
+            else:
+                response = ApiError(
+                    400, "middleware.error.badRequest", "Bad request."
+                ).response()
+            await response(scope, receive, send)
+            return
+        await self.app(scope, _replay(receive, raw), send)
+
+
 class HonoBodyParser(AsgiBodyParser):
-    """Parse Fetch-style JSON and forms while preserving an already parsed request."""
+    """Parse the portable bond's Fetch JSON and form contract in ASGI."""
 
     def wrap(self, app: ASGIApp) -> ASGIApp:
-        return _ParserMiddleware(
-            app, JsonParserOptions(limit="2mb"), forms=True, preserve_body=True
+        return _HonoParserMiddleware(
+            UploadLifecycleMiddleware(app),
+            JsonParserOptions(limit="2mb"),
+            _FORM_LIMIT,
+            forms=True,
         )
 
     def create_json_parser(
         self, options: JsonParserOptions | None = None
     ) -> MiddlewareFactory:
         settings = options or JsonParserOptions()
-        if not _byte_limit(settings.limit):
-            raise ValueError("Invalid request body limit.")
-        return lambda app: _ParserMiddleware(
-            app, settings, forms=False, preserve_body=True
-        )
+        limit = _hono_byte_limit(settings.limit)
+        return lambda app: _HonoParserMiddleware(app, settings, limit, forms=False)
