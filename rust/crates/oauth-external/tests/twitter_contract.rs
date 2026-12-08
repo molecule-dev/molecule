@@ -164,11 +164,19 @@ async fn twitter_oauth_contract_uses_pkce_basic_exchange_and_unverified_profile_
 #[ignore = "requires configured X OAuth application credentials and one synthetic invalid code"]
 async fn twitter_live_accepts_configured_application_and_rejects_synthetic_code() {
     let provider = ExternalOAuth::from_environment(Kind::Twitter).unwrap();
+    let redirect = [
+        "OAUTH_TWITTER_TEST_REDIRECT_URI",
+        "OAUTH_TWITTER_REDIRECT_URI",
+        "APP_ORIGIN",
+    ]
+    .into_iter()
+    .find_map(|slot| std::env::var(slot).ok().filter(|value| !value.is_empty()))
+    .unwrap_or_else(|| "https://example.invalid/rust-twitter-callback".to_owned());
     let props = provider
         .verify(VerifyParams {
             code: "rust-synthetic-invalid-twitter-code",
             code_verifier: Some(VERIFIER),
-            redirect_uri: None,
+            redirect_uri: Some(&redirect),
         })
         .await
         .unwrap();
