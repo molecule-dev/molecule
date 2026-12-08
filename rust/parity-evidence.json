@@ -2161,12 +2161,17 @@
         "case": "memory_contract_and_lru_eviction",
         "mode": "contract",
         "path": "rust/crates/cache/tests/cache_contract.rs"
+      },
+      {
+        "case": "bonded_cache_dispatches_native_loaders_and_preserves_cached_null",
+        "mode": "contract",
+        "path": "rust/crates/cache/tests/cache_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/cache.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-cache-memcached": {
     "checks": [

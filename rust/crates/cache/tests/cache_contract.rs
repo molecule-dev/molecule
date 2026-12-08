@@ -1,10 +1,110 @@
 use std::num::NonZeroUsize;
+use std::sync::{
+    Arc,
+    atomic::{AtomicUsize, Ordering},
+};
 use std::time::Duration;
 
-use molecule_api::cache::{Cache, CacheError, Options, get_or_set, read};
+use molecule_api::{
+    bond::Registry,
+    cache::{
+        BoundCache, CACHE, Cache, CacheError, CacheFuture, CacheLoader, Options, get_or_set, read,
+    },
+};
 use molecule_api_cache::{Memcached, Memory, Redis};
 use serde_json::{Value, json};
 use uuid::Uuid;
+
+#[derive(Default)]
+struct ReadThrough {
+    native_calls: AtomicUsize,
+    cache: Memory,
+}
+
+impl Cache for ReadThrough {
+    fn get<'a>(&'a self, key: &'a str) -> CacheFuture<'a, Option<Value>> {
+        self.cache.get(key)
+    }
+
+    fn set<'a>(&'a self, key: &'a str, value: Value, options: Options) -> CacheFuture<'a, ()> {
+        self.cache.set(key, value, options)
+    }
+
+    fn delete<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
+        self.cache.delete(key)
+    }
+
+    fn invalidate_tag<'a>(&'a self, tag: &'a str) -> CacheFuture<'a, ()> {
+        self.cache.invalidate_tag(tag)
+    }
+
+    fn clear(&self) -> CacheFuture<'_, ()> {
+        self.cache.clear()
+    }
+
+    fn ping(&self) -> CacheFuture<'_, ()> {
+        self.cache.ping()
+    }
+
+    fn get_or_set_value<'a>(
+        &'a self,
+        key: &'a str,
+        options: Options,
+        load: CacheLoader<'a>,
+    ) -> CacheFuture<'a, Value> {
+        self.native_calls.fetch_add(1, Ordering::Relaxed);
+        self.cache.get_or_set_value(key, options, load)
+    }
+}
+
+#[tokio::test]
+async fn bonded_cache_dispatches_native_loaders_and_preserves_cached_null() {
+    let registry = Registry::default();
+    let cache = BoundCache::new(&registry);
+    assert!(!cache.has_provider());
+    assert!(matches!(
+        cache.get::<Value>("fixture").await,
+        Err(CacheError::MissingProvider)
+    ));
+    let native = Arc::new(ReadThrough::default());
+    registry.bond(CACHE, native.clone());
+    assert!(cache.has_provider());
+    let loaded = cache
+        .get_or_set("rust-fixture", tagged("rust-scope"), || async {
+            Ok(Value::Null)
+        })
+        .await
+        .unwrap();
+    assert_eq!(loaded, Value::Null);
+    assert!(cache.has("rust-fixture").await.unwrap());
+    assert_eq!(
+        cache.get::<Value>("rust-fixture").await.unwrap(),
+        Some(Value::Null)
+    );
+    let hit = cache
+        .get_or_set::<Value, _>("rust-fixture", Options::default(), || async {
+            panic!("cached null must skip the loader")
+        })
+        .await
+        .unwrap();
+    assert_eq!(hit, Value::Null);
+    assert_eq!(native.native_calls.load(Ordering::Relaxed), 2);
+    assert!(cache.delete("rust-fixture").await.unwrap());
+    registry.bond(CACHE, Arc::new(Memory::default()));
+    let error = cache
+        .get_or_set::<Value, _>("rust-failed", Options::default(), || async {
+            Err(CacheError::Unavailable)
+        })
+        .await;
+    assert_eq!(error, Err(CacheError::Unavailable));
+    assert!(!cache.has("rust-failed").await.unwrap());
+    cache
+        .set("rust-fixture", 42, Options::default())
+        .await
+        .unwrap();
+    assert_eq!(cache.get::<u32>("rust-fixture").await.unwrap(), Some(42));
+    assert_eq!(native.native_calls.load(Ordering::Relaxed), 2);
+}
 
 fn tagged(tag: &str) -> Options {
     Options {
