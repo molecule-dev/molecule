@@ -3,10 +3,13 @@
 import asyncio
 import hmac
 import json
+import os
+import shutil
+import subprocess
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.slack_notifications import SlackNotifications
 from molecule_api.bonds.sqlite import SQLitePool
@@ -74,6 +77,9 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
             content = await reader.readexactly(int(headers["content-length"]))
             kind = path.split("/")[1]
             records[kind] = headers, content
+            if kind == "slack-timeout":
+                await reader.read()
+                return
             reply = "503 Unavailable" if kind == "slack" else "200 OK"
             writer.write(
                 f"HTTP/1.1 {reply}\r\nContent-Length: 0\r\nConnection: close\r\n\r\n".encode()
@@ -124,6 +130,70 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
             "timestamp"
         ].endswith("Z")
         assert json.loads(records["slack"][1]) == {"text": "*Molecule*\nRelease"}
+
+        slow = SlackNotifications(f"{origin}/slack-timeout/{test_token}", timeout=0.05)
+        try:
+            timeout = await slow.send({"subject": "Molecule", "body": "Release"})
+            assert not timeout["success"] and "Timeout" in timeout["error"]
+            assert test_token not in timeout["error"]
+        finally:
+            await slow.close()
+        node = shutil.which("node")
+        source = (
+            Path(__file__).resolve().parents[2]
+            / "packages/api/bonds/notifications/slack/src/provider.ts"
+        )
+        if node is not None and source.is_file():
+            reference = await asyncio.to_thread(
+                subprocess.run,
+                [
+                    node,
+                    "--input-type=module",
+                    "-e",
+                    """
+                import { readFileSync } from 'node:fs';
+                import { registerHooks } from 'node:module';
+                registerHooks({ resolve(name, context, next) {
+                  return name === './secrets.js' ? next('data:text/javascript,export{}', context)
+                    : next(name, context);
+                }});
+                const { createProvider } = await import(process.argv[1]);
+                const { destination } = JSON.parse(readFileSync(0, 'utf8'));
+                const payload = { subject: 'Molecule', body: 'Release', metadata: { attempt: 1 } };
+                const failure = await createProvider({ webhookUrl: destination + '/slack' }).send(payload);
+                const success = await createProvider({ webhookUrl: destination + '/slack-accepted' }).send(payload);
+                const missing = await createProvider({ webhookUrl: '' }).send(payload);
+                console.log(JSON.stringify({ failure, success, missing }));
+                """,
+                    source.as_uri(),
+                ],
+                input=json.dumps({"destination": origin}),
+                env={**os.environ, "NO_PROXY": "127.0.0.1"},
+                capture_output=True,
+                text=True,
+                check=True,
+                timeout=15,
+            )
+            payload = {
+                "subject": "Molecule",
+                "body": "Release",
+                "metadata": {"attempt": 1},
+            }
+            monkeypatch.setenv(
+                "NOTIFICATIONS_SLACK_WEBHOOK_URL", origin + "/slack-accepted"
+            )
+            accepted = SlackNotifications()
+            missing = SlackNotifications("")
+            try:
+                assert {
+                    "failure": await slack.send(payload),
+                    "success": await accepted.send(payload),
+                    "missing": await missing.send(payload),
+                } == json.loads(reference.stdout)
+                assert records["slack"][1] == records["slack-accepted"][1]
+            finally:
+                await accepted.close()
+                await missing.close()
     assert (
         not webhook._http._endpoint._transports
         and not slack._http._endpoint._transports
@@ -131,7 +201,8 @@ async def test_configured_webhook_and_slack_wire_and_provider_lifetime(
     assert test_token not in caplog.text and signed_secret not in caplog.text
 
 
-async def test_unconfigured_outbound_notification_bonds_return_failures():
+async def test_unconfigured_outbound_notification_bonds_return_failures(monkeypatch):
+    monkeypatch.delenv("NOTIFICATIONS_SLACK_WEBHOOK_URL", raising=False)
     payload = {"subject": "Not sent", "body": "No destination"}
     for provider in [WebhookNotifications(), SlackNotifications()]:
         try:

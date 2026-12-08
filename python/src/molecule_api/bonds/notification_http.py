@@ -12,10 +12,18 @@ class NotificationHttp:
         self._endpoint = PrivateEndpoint(timeout)
 
     async def post(
-        self, name: str, body: bytes, headers: dict[str, str] | None = None
+        self,
+        name: str,
+        body: bytes,
+        headers: dict[str, str] | None = None,
+        *,
+        missing_url_message: str | None = None,
     ) -> NotificationResult:
         if not self._url:
-            return {"success": False, "error": f"{name} URL not configured."}
+            return {
+                "success": False,
+                "error": missing_url_message or f"{name} URL not configured.",
+            }
         try:
             response = await self._endpoint.post(
                 self._url, body, headers, read_body=False

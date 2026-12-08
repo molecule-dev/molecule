@@ -4753,12 +4753,12 @@
     ]
   },
   "@molecule/api-notifications-slack": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/slack_notifications.py", "python/src/molecule_api/bonds/notification_http.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
       {
         "path": "python/tests/test_outbound_notifications.py",
-        "case": "Slack text rendering, HTTP status, private endpoint path, and deferred configuration against a local receiver",
+        "case": "original TypeScript wire and result comparison for success, HTTP failure, and absent configuration on a local receiver, plus timeout handling, environment and explicit URL selection, and credential redaction",
         "mode": "stub-server"
       }
     ]

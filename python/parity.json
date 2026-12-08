@@ -7151,11 +7151,11 @@
         "@molecule/api-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_outbound_notifications.py",
-          "case": "Slack text rendering, HTTP status, private endpoint path, and deferred configuration against a local receiver",
+          "case": "original TypeScript wire and result comparison for success, HTTP failure, and absent configuration on a local receiver, plus timeout handling, environment and explicit URL selection, and credential redaction",
           "mode": "stub-server"
         }
       ],
