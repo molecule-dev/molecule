@@ -134,7 +134,21 @@ async fn mailpit_captures_smtp_delivery_with_mime_and_recipients() {
     .unwrap();
     client.verify().await.unwrap();
     let subject = format!("rust-{}", Uuid::new_v4());
-    let sent = client.send_mail(message(&subject)).await.unwrap();
+    let mut threading_headers = http::HeaderMap::new();
+    threading_headers.insert(
+        "in-reply-to",
+        "<rust-original@example.test>".parse().unwrap(),
+    );
+    threading_headers.insert(
+        "references",
+        "<rust-initial@example.test> <rust-original@example.test>"
+            .parse()
+            .unwrap(),
+    );
+    let sent = client
+        .send_mail_with_headers(message(&subject), threading_headers)
+        .await
+        .unwrap();
     assert_eq!(sent.accepted.len(), 3);
     assert!(
         sent.response
@@ -148,11 +162,26 @@ async fn mailpit_captures_smtp_delivery_with_mime_and_recipients() {
         .unwrap();
     assert!(output.status.success());
     let inbox: Value = serde_json::from_slice(&output.stdout).unwrap();
-    assert!(inbox["messages"].as_array().is_some_and(|messages| {
-        messages
-            .iter()
-            .any(|message| message["Subject"] == subject && message["Attachments"] == 1)
-    }));
+    let captured = inbox["messages"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|message| message["Subject"] == subject)
+        .unwrap();
+    assert_eq!(captured["Attachments"], 1);
+    let id = captured["ID"].as_str().unwrap();
+    let url = format!("http://127.0.0.1:{dashboard}/api/v1/message/{id}/raw");
+    let raw = reqwest::get(url)
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .text()
+        .await
+        .unwrap()
+        .to_ascii_lowercase();
+    assert!(raw.contains("in-reply-to: <rust-original@example.test>"));
+    assert!(raw.contains("references: <rust-initial@example.test> <rust-original@example.test>"));
     client.disconnect().await;
     assert_eq!(client.verify().await, Err(EmailError::Disconnected));
 }

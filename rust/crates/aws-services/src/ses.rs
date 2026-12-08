@@ -1,10 +1,10 @@
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use http::Method;
+use http::{HeaderMap, Method};
 use molecule_api::{
     email::{EmailError, EmailTransport, Message, SendFuture, SendResult},
     http::HttpError,
 };
-use molecule_api_email::render_mime;
+use molecule_api_email::render_mime_with_headers;
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -73,9 +73,13 @@ struct SendResponse {
 
 impl EmailTransport for Ses {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
+        self.send_mail_with_headers(message, HeaderMap::new())
+    }
+
+    fn send_mail_with_headers(&self, message: Message, headers: HeaderMap) -> SendFuture<'_> {
         Box::pin(async move {
             let client_id = format!("<{}@molecule.local>", Uuid::new_v4());
-            let email = render_mime(message, &client_id)?;
+            let email = render_mime_with_headers(message, &client_id, &headers)?;
             let request = SendRequest {
                 from_email_address: &email.from,
                 destination: Destination {

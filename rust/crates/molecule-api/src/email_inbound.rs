@@ -3,14 +3,17 @@
 use std::{collections::BTreeMap, fmt, sync::Arc};
 
 use async_trait::async_trait;
+use base64::{Engine, engine::general_purpose::STANDARD};
 use chrono::{DateTime, Utc};
-use http::HeaderMap;
+use http::{HeaderMap, HeaderName, HeaderValue};
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
 use crate::{
     bond::{Category, MissingBond, Registry},
-    email::EmailError,
+    email::{
+        Address, Attachment as OutboundAttachment, Content, EMAILS, EmailError, Message, Recipients,
+    },
 };
 
 pub const EMAILS_INBOUND: Category<dyn InboundEmailProvider> = Category::new("emails-inbound");
@@ -166,4 +169,82 @@ pub fn provider(
     bonds: &Registry,
 ) -> std::result::Result<Arc<dyn InboundEmailProvider>, MissingBond> {
     bonds.require(EMAILS_INBOUND)
+}
+
+/// Send an inbound reply using the configured outbound email transport.
+pub async fn dispatch_bonded_reply(
+    bonds: &Registry,
+    original: &InboundEmail,
+    reply: Reply,
+) -> Result<ReplyResult> {
+    let delivery = bonds.get(EMAILS).ok_or(InboundError::NotConfigured)?;
+    let from = reply
+        .from
+        .or_else(|| original.to.first().cloned())
+        .filter(|from| !from.is_empty())
+        .ok_or(InboundError::InvalidReply)?;
+    let mut headers = HeaderMap::new();
+    if let Some(message_id) = &original.message_id {
+        let reply_id = format!("<{message_id}>");
+        let mut references = original
+            .references
+            .iter()
+            .flatten()
+            .map(|reference| format!("<{reference}>"))
+            .collect::<Vec<_>>();
+        references.push(reply_id.clone());
+        headers.insert("in-reply-to", as_header(&reply_id)?);
+        headers.insert("references", as_header(&references.join(" "))?);
+    }
+    for (key, value) in reply.headers.into_iter().flatten() {
+        let key = HeaderName::from_bytes(key.as_bytes()).map_err(|_| InboundError::InvalidReply)?;
+        headers.insert(key, as_header(&value)?);
+    }
+    let attachments = reply
+        .attachments
+        .into_iter()
+        .flatten()
+        .map(|attachment| {
+            let bytes = STANDARD
+                .decode(&attachment.content_base64)
+                .map_err(|_| InboundError::InvalidReply)?;
+            Ok(OutboundAttachment {
+                filename: attachment.name,
+                content: Content::Bytes(bytes),
+                content_type: Some(attachment.content_type),
+                encoding: None,
+                cid: attachment.content_id,
+            })
+        })
+        .collect::<Result<Vec<_>>>()?;
+
+    let result = delivery
+        .send_mail_with_headers(
+            Message {
+                from: Address::Plain(from),
+                to: Recipients::One(Address::Plain(original.from.clone())),
+                cc: None,
+                bcc: None,
+                reply_to: None,
+                subject: reply
+                    .subject
+                    .unwrap_or_else(|| format!("Re: {}", original.subject)),
+                text: reply.text_body,
+                html: reply.html_body,
+                attachments,
+                subject_key: None,
+                text_key: None,
+                html_key: None,
+            },
+            headers,
+        )
+        .await
+        .map_err(InboundError::Delivery)?;
+    Ok(ReplyResult {
+        id: result.message_id.unwrap_or_default(),
+    })
+}
+
+fn as_header(value: &str) -> Result<HeaderValue> {
+    HeaderValue::from_str(value).map_err(|_| InboundError::InvalidReply)
 }

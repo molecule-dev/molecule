@@ -16,7 +16,17 @@ pub fn render_mime(
     message: molecule_api::email::Message,
     message_id: &str,
 ) -> Result<MimeEnvelope, molecule_api::email::EmailError> {
-    let encoded = smtp::mime_message(message, message_id)?;
+    render_mime_with_headers(message, message_id, &http::HeaderMap::new())
+}
+
+/// Render MIME with additional validated headers while retaining the SMTP envelope.
+pub fn render_mime_with_headers(
+    message: molecule_api::email::Message,
+    message_id: &str,
+    headers: &http::HeaderMap,
+) -> Result<MimeEnvelope, molecule_api::email::EmailError> {
+    let mut encoded = smtp::mime_message(message, message_id)?;
+    smtp::apply_headers(&mut encoded, headers)?;
     let envelope = encoded.envelope();
     let from = envelope
         .from()

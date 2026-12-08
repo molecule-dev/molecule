@@ -1,0 +1,29 @@
+[package]
+name = "molecule-api-email-inbound-ses"
+version = "0.1.0"
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+
+[dependencies]
+async-trait.workspace = true
+base64.workspace = true
+chrono.workspace = true
+http.workspace = true
+indexmap.workspace = true
+mail-parser = { version = "=0.11.9", features = ["full_encoding"] }
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
+openssl = "=0.10.82"
+regex-lite.workspace = true
+reqwest.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+url.workspace = true
+
+[dev-dependencies]
+axum.workspace = true
+molecule-api-aws-services = { path = "../aws-services", version = "=0.1.0" }
+tokio.workspace = true
+
+[lints]
+workspace = true

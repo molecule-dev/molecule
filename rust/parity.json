@@ -3559,6 +3559,11 @@
           "mode": "stub-server",
           "case": "inbound_mailgun_reply_reuses_mailgun_mime_and_retains_threading_headers",
           "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs"
+        },
+        {
+          "case": "ses_inbound_reply_retains_threading_in_signed_outbound_ses_request",
+          "mode": "stub-server",
+          "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs"
         }
       ],
       "implementation": [
@@ -3642,7 +3647,30 @@
         "@molecule/api-emails-inbound",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "sns_checks_rsa_versions_canonical_order_and_publisher_pin",
+          "mode": "contract",
+          "path": "rust/crates/email-inbound-ses/src/signature.rs"
+        },
+        {
+          "case": "ses_parses_mime_and_metadata_and_preserves_signed_subscription_fields",
+          "mode": "contract",
+          "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs"
+        },
+        {
+          "case": "ses_inbound_reply_retains_threading_in_signed_outbound_ses_request",
+          "mode": "stub-server",
+          "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email-inbound-ses/src/lib.rs",
+        "rust/crates/email-inbound-ses/src/signature.rs",
+        "rust/crates/email-inbound-ses/src/notification.rs",
+        "rust/crates/email-inbound-ses/src/mime.rs"
+      ]
     },
     "@molecule/api-emails-mailgun": {
       "group": "bonds",
