@@ -8,7 +8,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | ai | 7 | 0 | 7 | 0 |
 | bonds | 277 | 65 | 212 | 0 |
 | ci | 1 | 0 | 1 | 0 |
-| core | 101 | 89 | 12 | 0 |
+| core | 101 | 90 | 11 | 0 |
 | infrastructure | 6 | 1 | 5 | 0 |
 | locales | 37 | 37 | 0 | 0 |
 | middleware | 7 | 7 | 0 | 0 |
@@ -16,7 +16,7 @@ Run `python3 go/scripts/parity.py` from the repository root to regenerate this s
 | staging | 1 | 0 | 1 | 0 |
 | testing | 2 | 0 | 2 | 0 |
 | utilities | 34 | 10 | 24 | 0 |
-| **All packages** | 524 | 220 | 304 | 0 |
+| **All packages** | 524 | 221 | 303 | 0 |
 
 Evidence modes count packages and may overlap.
 
@@ -25,7 +25,7 @@ Evidence modes count packages and may overlap.
 | --- | ---: |
 | browser-e2e | 5 |
 | client-e2e | 29 |
-| contract | 358 |
+| contract | 359 |
 | local-live | 185 |
 | stub-server | 194 |
 | vendor-live | 104 |

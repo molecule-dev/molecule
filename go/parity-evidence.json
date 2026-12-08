@@ -10464,9 +10464,11 @@
     ]
   },
   "@molecule/api-search": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/core/search/search.go"
+      "go/core/search/search.go",
+      "go/core/search/service.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -10485,6 +10487,29 @@
         "mode": "stub-server",
         "path": "go/bonds/search/meilisearch/meili_test.go",
         "case": "TestBulkIndexDistinguishesUnconfirmedTasks"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/search/search_test.go",
+        "case": "TestSearchWireShapes"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestMeilisearchLive",
+        "receipt": "go/evidence/local-live-search-68a04c4b49.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestSearchSQLiteScopedSwap",
+        "receipt": "go/evidence/local-live-search-68a04c4b49.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive",
+        "receipt": "go/evidence/local-live-search-68a04c4b49.json"
       }
     ]
   },
