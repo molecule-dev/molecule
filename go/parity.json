@@ -5367,9 +5367,38 @@
       "source": "packages/api/utilities/formula-engine",
       "version": "1.0.4",
       "dependencies": [],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/formulaengine/formula_test.go",
+          "case": "TestFormulaPublicEvaluation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/formulaengine/formula_test.go",
+          "case": "TestReferencesAndFormulaBudgets"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/formulaengine/formula_test.go",
+          "case": "TestSheetIncrementalRecomputeAndCycles"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/formulaengine/formula_test.go",
+          "case": "TestSheetConcurrentAccessAndClock"
+        }
+      ],
+      "implementation": [
+        "go/utilities/formulaengine/parser.go",
+        "go/utilities/formulaengine/evaluator.go",
+        "go/utilities/formulaengine/functions.go",
+        "go/utilities/formulaengine/math.go",
+        "go/utilities/formulaengine/sheet.go",
+        "go/utilities/formulaengine/references.go",
+        "go/utilities/formulaengine/value.go"
+      ]
     },
     "@molecule/api-fx-rates": {
       "group": "core",
