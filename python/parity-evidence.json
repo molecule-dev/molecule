@@ -255,7 +255,7 @@
   "@molecule/api-staging-docker-compose": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/docker_compose_staging.py"],
-    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_docker_compose_staging.py", "case": "isolated branch environment files and exact fallback port hash, Compose config, readiness, health, logs, scoped listing and teardown", "mode": "contract"}, {"path": "python/evidence/local-docker-compose-staging.json", "case": "native Compose validation and a real PostgreSQL and fixture web service lifecycle through published loopback ports", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-9d7c40b2.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule merge c9073d07 and draft head 9d7c40b2.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-515901fb.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle on Molecule merge 348be1fd from draft head 515901fb.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-8cd47dd8.json", "case": "Checksum-verified hosted live PostgreSQL Compose lifecycle from Molecule draft head 8cd47dd8.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-32331ca5.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.", "mode": "local-live"}, {"path": "python/evidence/hosted-docker-compose-77eb9de8.json", "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.", "mode": "local-live"}]
   },
   "@molecule/api-code-sandbox-docker": {
     "status": "partial",
@@ -2159,6 +2159,11 @@
       {
         "path": "python/evidence/browser-e2e-hosted-779cd3c8.json",
         "case": "GitHub Actions Chromium passed nine browser and CLI checks and all six scaffold cases across three live setups for backend d51a720b and CLI merge ef5547d8 from draft head 779cd3c8, with zero browser errors or unexpected API 5xx responses.",
+        "mode": "browser-e2e"
+      },
+      {
+        "path": "python/evidence/browser-e2e-hosted-2ce866d7.json",
+        "case": "Checksum-verified hosted Chromium at backend 77eb9de8 and mlcl draft head 2ce866d7. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
         "mode": "browser-e2e"
       },
       {

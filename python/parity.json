@@ -11172,6 +11172,11 @@
           "mode": "browser-e2e"
         },
         {
+          "path": "python/evidence/browser-e2e-hosted-2ce866d7.json",
+          "case": "Checksum-verified hosted Chromium at backend 77eb9de8 and mlcl draft head 2ce866d7. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
+          "mode": "browser-e2e"
+        },
+        {
           "path": "python/evidence/browser-e2e-hosted-120b5f00.json",
           "case": "Checksum-verified hosted Chromium at Molecule 32331ca5 and mlcl draft head 120b5f00. Nine browser and CLI checks and six generated Playwright cases passed across three live service configurations with zero uncaught page errors or unexpected API 5xx responses.",
           "mode": "browser-e2e"
@@ -11636,6 +11641,11 @@
         {
           "path": "python/evidence/hosted-docker-compose-32331ca5.json",
           "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 32331ca5.",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/hosted-docker-compose-77eb9de8.json",
+          "case": "Checksum-verified hosted PostgreSQL Compose lifecycle from Molecule draft head 77eb9de8.",
           "mode": "local-live"
         }
       ],
