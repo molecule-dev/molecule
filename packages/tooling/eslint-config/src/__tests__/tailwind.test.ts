@@ -167,6 +167,11 @@ describe('loadTailwindOracle', () => {
   it('gives a workspace without Tailwind no oracle, and one on Tailwind 3 a strict answer', async () => {
     const none = await workspace({ dependencies: { react: '19.2.0' } }, {})
     await expect(loadTailwindOracle(none, NOWHERE)).resolves.toBeNull()
+    // Even when a sibling workspace in the same monorepo hoisted @tailwindcss/node, a workspace
+    // that neither declares Tailwind nor imports it in a stylesheet (such as a backend api/
+    // workspace or a non-Tailwind web app) must still get no oracle.
+    const apiInMonorepo = await workspace({ dependencies: { '@molecule/api-bond': '1.0.5' } }, {})
+    await expect(loadTailwindOracle(apiInMonorepo, RESOLVE_FROM)).resolves.toBeNull()
     const nativeWind = await workspace(
       { devDependencies: { nativewind: '4.2.7', tailwindcss: '3.4.19' } },
       {},

@@ -369,6 +369,22 @@ export async function tailwindOracleForStylesheets(stylesheets, resolveFrom) {
  */
 export async function loadTailwindOracle(configUrl, resolveFrom = configUrl) {
   const workspace = fileURLToPath(new URL('.', configUrl))
+  const manifest = readManifest(configUrl)
+  const declared = ['dependencies', 'devDependencies', 'peerDependencies'].some((section) =>
+    Object.keys(manifest?.[section] ?? {}).some(
+      (name) =>
+        name === 'tailwindcss' ||
+        name === 'nativewind' ||
+        name.startsWith('@tailwindcss/') ||
+        name.startsWith('@molecule/app-ui-tailwind'),
+    ),
+  )
+  const sources = findStylesheets(workspace)
+  // A workspace that neither declares Tailwind/NativeWind nor imports it in a stylesheet has no
+  // Tailwind build of its own, even when a sibling workspace in the same monorepo hoisted
+  // `@tailwindcss/node` into a parent `node_modules/`.
+  if (!declared && sources.length === 0) return null
+
   const require = createRequire(resolveFrom)
   let hasTailwind4 = true
   try {
@@ -378,16 +394,8 @@ export async function loadTailwindOracle(configUrl, resolveFrom = configUrl) {
     hasTailwind4 = false
   }
   if (!hasTailwind4) {
-    const manifest = readManifest(configUrl)
-    const declared = ['dependencies', 'devDependencies', 'peerDependencies'].some((section) =>
-      Object.keys(manifest?.[section] ?? {}).some(
-        (name) =>
-          name === 'tailwindcss' || name === 'nativewind' || name.startsWith('@tailwindcss/'),
-      ),
-    )
     return declared ? { strict: true } : null
   }
-  const sources = findStylesheets(workspace)
   const stylesheets = sources.length
     ? sources.map((source) => ({
         css: readFileSync(source, 'utf8'),
