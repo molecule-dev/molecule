@@ -10,6 +10,8 @@
 // Side-effect import: registers this bond's secret definitions so the
 // runtime registry is populated even when provider.js is imported directly
 // (not through the package barrel).
+import { randomUUID } from 'node:crypto'
+
 import './secrets.js'
 import type { EnqueuedTaskPromise, Hit, RecordAny, SearchParams } from 'meilisearch'
 import { Meilisearch } from 'meilisearch'
@@ -38,58 +40,45 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
   const apiKey = options?.apiKey ?? process.env.MEILISEARCH_API_KEY ?? ''
   const taskTimeoutMs = options?.taskTimeoutMs ?? 30_000
 
-  const client = new Meilisearch({ host, apiKey })
+  if (taskTimeoutMs < 0) throw new RangeError('Meilisearch task timeout cannot be negative')
+  const client = new Meilisearch({ host, apiKey, requestInit: { redirect: 'error' } })
 
   /**
-   * Awaits a Meilisearch task and surfaces task-level failures as errors.
-   *
-   * Meilisearch write operations are asynchronous tasks; the client's
-   * `waitTask()` RESOLVES even when the task ends in `status: 'failed'`
-   * (it only rejects on HTTP/timeout errors). Without this check a failed
-   * indexing task would be silently reported as success.
-   *
-   * @param taskPromise - The enqueued task promise from a write operation.
-   * @param operation - Human-readable operation label for the error message.
+   * Awaits a write task, keeping service diagnostics out of public errors.
+   * @param taskPromise - The task enqueued by the SDK.
+   * @param acceptExisting - Whether a duplicate index is an idempotent success.
    */
-  const awaitTask = async (taskPromise: EnqueuedTaskPromise, operation: string): Promise<void> => {
-    const task = await taskPromise.waitTask({ timeout: taskTimeoutMs })
-    if (task.status === 'failed') {
-      const detail = task.error ? `${task.error.code}: ${task.error.message}` : 'unknown task error'
-      throw new Error(`Meilisearch ${operation} failed — ${detail}`)
+  const awaitTask = async (
+    taskPromise: EnqueuedTaskPromise,
+    acceptExisting = false,
+  ): Promise<void> => {
+    const task = await taskPromise.waitTask({ timeout: taskTimeoutMs }).catch((_error) => {
+      // Meilisearch SDK errors can include request data and upstream text.
+      throw new Error('Meilisearch task request failed.')
+    })
+    if (task.status === 'succeeded') return
+    if (acceptExisting && task.status === 'failed' && task.error?.code === 'index_already_exists') {
+      return
     }
+    throw new Error('Meilisearch did not complete its task.')
   }
 
   return {
     async createIndex(name: string, schema?: IndexSchema): Promise<void> {
-      await awaitTask(client.createIndex(name, { primaryKey: 'id' }), `createIndex('${name}')`)
+      await awaitTask(client.createIndex(name, { primaryKey: 'id' }), true)
 
       if (schema) {
-        const index = client.index(name)
+        const index = client.index(encodeURIComponent(name))
         const updates: Array<Promise<unknown>> = []
 
         if (schema.searchableFields?.length) {
-          updates.push(
-            awaitTask(
-              index.updateSearchableAttributes(schema.searchableFields),
-              `updateSearchableAttributes('${name}')`,
-            ),
-          )
+          updates.push(awaitTask(index.updateSearchableAttributes(schema.searchableFields)))
         }
         if (schema.filterableFields?.length) {
-          updates.push(
-            awaitTask(
-              index.updateFilterableAttributes(schema.filterableFields),
-              `updateFilterableAttributes('${name}')`,
-            ),
-          )
+          updates.push(awaitTask(index.updateFilterableAttributes(schema.filterableFields)))
         }
         if (schema.sortableFields?.length) {
-          updates.push(
-            awaitTask(
-              index.updateSortableAttributes(schema.sortableFields),
-              `updateSortableAttributes('${name}')`,
-            ),
-          )
+          updates.push(awaitTask(index.updateSortableAttributes(schema.sortableFields)))
         }
 
         await Promise.all(updates)
@@ -97,23 +86,21 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
     },
 
     async deleteIndex(name: string): Promise<void> {
-      await awaitTask(client.deleteIndex(name), `deleteIndex('${name}')`)
+      await awaitTask(client.deleteIndex(encodeURIComponent(name)))
     },
 
     async index(indexName: string, id: string, document: Record<string, unknown>): Promise<void> {
-      const index = client.index(indexName)
-      await awaitTask(
-        index.addDocuments([{ id, ...document }], { primaryKey: 'id' }),
-        `index('${indexName}', '${id}')`,
-      )
+      const index = client.index(encodeURIComponent(indexName))
+      await awaitTask(index.addDocuments([{ id, ...document }], { primaryKey: 'id' }))
     },
 
     async bulkIndex(indexName: string, documents: IndexDocument[]): Promise<BulkIndexResult> {
-      const index = client.index(indexName)
+      const index = client.index(encodeURIComponent(indexName))
+      if (!documents.length) return { indexed: 0, failed: 0, errors: {} }
       const docs = documents.map((d) => ({ id: d.id, ...d.document }))
 
       try {
-        await awaitTask(index.addDocuments(docs, { primaryKey: 'id' }), `bulkIndex('${indexName}')`)
+        await awaitTask(index.addDocuments(docs, { primaryKey: 'id' }))
         return { indexed: documents.length, failed: 0, errors: {} }
       } catch (error: unknown) {
         const message = error instanceof Error ? error.message : 'Unknown error'
@@ -126,10 +113,14 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
     },
 
     async search(indexName: string, query: SearchQuery): Promise<SearchResult> {
-      const index = client.index(indexName)
+      const index = client.index(encodeURIComponent(indexName))
       const page = query.page ?? 1
       const perPage = query.perPage ?? 20
+      if (!Number.isInteger(page) || !Number.isInteger(perPage) || page < 1 || perPage < 0) {
+        throw new RangeError('Invalid search page or perPage')
+      }
       const startTime = Date.now()
+      const marker = query.highlight ? randomUUID().replaceAll('-', '') : undefined
 
       const params: SearchParams = {
         limit: perPage,
@@ -140,9 +131,11 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
       }
 
       if (query.filters) {
-        const filterParts = Object.entries(query.filters).map(
-          ([field, value]) => `${field} = "${escapeFilterValue(value)}"`,
-        )
+        const filterParts = Object.entries(query.filters).map(([field, value]) => {
+          if (!/^[\p{L}\p{N}_.-]+$/u.test(field))
+            throw new Error('Invalid Meilisearch filter field')
+          return `${field} = "${escapeFilterValue(value)}"`
+        })
         params.filter = filterParts
       }
 
@@ -150,10 +143,10 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
         params.sort = query.sort.map((s) => `${s.field}:${s.direction}`)
       }
 
-      if (query.highlight) {
+      if (marker) {
         params.attributesToHighlight = ['*']
-        params.highlightPreTag = '<em>'
-        params.highlightPostTag = '</em>'
+        params.highlightPreTag = `${marker}[`
+        params.highlightPostTag = `${marker}]`
       }
 
       if (query.facets?.length) {
@@ -183,11 +176,18 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
           document,
         }
 
-        if (query.highlight && _formatted) {
+        if (marker && _formatted) {
           const highlights: Record<string, string[]> = {}
           for (const [field, value] of Object.entries(_formatted)) {
-            if (typeof value === 'string' && value.includes('<em>')) {
-              highlights[field] = [value]
+            if (typeof value === 'string' && value.includes(`${marker}[`)) {
+              highlights[field] = [
+                value
+                  .replaceAll('&', '&amp;')
+                  .replaceAll('<', '&lt;')
+                  .replaceAll('>', '&gt;')
+                  .replaceAll(`${marker}[`, '<em>')
+                  .replaceAll(`${marker}]`, '</em>'),
+              ]
             }
           }
           if (Object.keys(highlights).length) {
@@ -222,8 +222,8 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
     },
 
     async delete(indexName: string, id: string): Promise<void> {
-      const index = client.index(indexName)
-      await awaitTask(index.deleteDocument(id), `delete('${indexName}', '${id}')`)
+      const index = client.index(encodeURIComponent(indexName))
+      await awaitTask(index.deleteDocument(encodeURIComponent(id)))
     },
 
     async suggest(
@@ -231,7 +231,7 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
       queryText: string,
       options?: SuggestOptions,
     ): Promise<Suggestion[]> {
-      const index = client.index(indexName)
+      const index = client.index(encodeURIComponent(indexName))
       const limit = options?.limit ?? 10
 
       const params: SearchParams = { limit, showRankingScore: true }
@@ -248,9 +248,9 @@ export const createProvider = (options?: MeilisearchOptions): SearchProvider => 
     },
 
     async getDocument(indexName: string, id: string): Promise<Record<string, unknown> | null> {
-      const index = client.index(indexName)
+      const index = client.index(encodeURIComponent(indexName))
       try {
-        const doc = await index.getDocument(id)
+        const doc = await index.getDocument(encodeURIComponent(id))
         const { id: _id, ...rest } = doc as Record<string, unknown>
         return rest
       } catch (error: unknown) {

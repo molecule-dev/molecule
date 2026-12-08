@@ -10775,16 +10775,16 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_meilisearch.py",
-          "case": "Docker Meilisearch lifecycle, settings, indexing tasks and batch failures, pagination, quoted filter values, sorting, facets, suggestions, highlighting and absent document handling",
+          "case": "Original Meilisearch SDK and Python access the same live Docker index. They agree on idempotent creation, reads and writes across runtimes, task and batch failures, escaped filter values, safe highlighting, pagination, facets, suggestions, and deletion.",
           "mode": "local-live"
         },
         {
           "path": "python/tests/test_meilisearch.py",
-          "case": "authenticated requests and sanitized task and document errors from a loopback stub",
+          "case": "Both original SDK and Python send identical authenticated requests, reject a failed task without exposing the receiver error message, and percent-encode a document identifier.",
           "mode": "stub-server"
         },
         {
