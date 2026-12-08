@@ -4971,6 +4971,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-model-hosting-koyeb"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-model-hosting-runpod"
 version = "0.1.0"
 dependencies = [

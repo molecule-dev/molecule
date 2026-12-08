@@ -4964,6 +4964,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-model-hosting-koyeb": {
+    "checks": [
+      {
+        "case": "koyeb_serves_updates_scales_lists_and_deletes_only_its_app",
+        "mode": "stub-server",
+        "path": "rust/crates/model-hosting-koyeb/tests/koyeb_contract.rs"
+      },
+      {
+        "case": "koyeb_validates_private_auth_before_writes_and_bounds_pending_polling",
+        "mode": "stub-server",
+        "path": "rust/crates/model-hosting-koyeb/tests/koyeb_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/model-hosting-koyeb/src/lib.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-model-hosting-runpod": {
     "checks": [
       {
