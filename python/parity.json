@@ -8730,7 +8730,7 @@
         "@molecule/api-queue",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_queue.py",
@@ -8741,6 +8741,11 @@
           "path": "python/tests/test_queue.py",
           "case": "fail-fast error on Redis outage without exposing connection details",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_queue.py",
+          "case": "Original BullMQ 5.81.3 and Python produce and acknowledge each other's messages on one live Redis queue, including older raw jobs. The worker preserves attempts, deduplication and attributes, redacts persisted subscriber failures, and retries both exceptions and negative acknowledgements.",
+          "mode": "local-live"
         }
       ],
       "implementation": [

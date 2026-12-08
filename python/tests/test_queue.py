@@ -1,8 +1,11 @@
 """Check queue access, message settlement, and both local queue providers."""
 
 import asyncio
+import json
 import os
+import subprocess
 from datetime import UTC
+from pathlib import Path
 from uuid import uuid4
 
 import pytest
@@ -434,3 +437,161 @@ async def test_sqs_local_broker_contract_for_batch_visibility_fifo_and_redrive(
                 await provider.delete_queue(queue_name)
         finally:
             await provider.close()
+
+
+
+async def test_original_redis_bond_consumes_and_produces_on_live_broker():
+    url = os.getenv("MOLECULE_TEST_REDIS_URL")
+    dependencies = os.getenv("MOLECULE_TEST_REDIS_QUEUE_JS_DIR")
+    if not url or not dependencies:
+        pytest.skip("Live Redis and the pinned Node BullMQ client are required")
+    from molecule_api.bonds.redis_queue import RedisQueues
+
+    prefix = f"queue-cross-runtime:{uuid4().hex}"
+    private = uuid4().hex
+    provider = RedisQueues(url, prefix=prefix)
+    name = "shared"
+    script = """
+        import { readFileSync } from 'node:fs';
+        import { registerHooks } from 'node:module';
+        import { resolve } from 'node:path';
+        import { pathToFileURL } from 'node:url';
+        const { url, prefix, name, action, dependencies, privateValue } = JSON.parse(readFileSync(0, 'utf8'));
+        const root = pathToFileURL(process.cwd() + '/');
+        const packages = {
+          '@molecule/api-bond': 'infrastructure/bond',
+          '@molecule/api-secrets': 'core/secrets',
+        };
+        registerHooks({
+          resolve(name, context, next) {
+            if (name === 'bullmq') {
+              return next(name, {...context, parentURL: pathToFileURL(resolve(dependencies, 'package.json')).href});
+            }
+            if (Object.hasOwn(packages, name)) {
+              return next(new URL('packages/api/' + packages[name] + '/src/index.ts', root).href, context);
+            }
+            if (name.startsWith('.') && name.endsWith('.js') &&
+                context.parentURL?.startsWith(root.href)) return next(name.slice(0, -3) + '.ts', context);
+            return next(name, context);
+          },
+        });
+        const { Queue } = await import('bullmq');
+        const { createProvider } = await import('./packages/api/bonds/queue/redis/src/provider.ts');
+        const provider = createProvider({url, prefix});
+        const snapshot = ({id, body, attributes, receiveCount, receiptHandle, sentTimestamp}) =>
+          ({id, body, attributes: attributes ?? null, receiveCount, receiptHandle, timestamp: sentTimestamp instanceof Date});
+        try {
+          await provider.ping();
+          const queue = await provider.createQueue(name);
+          if (action === 'peek') {
+            const empty = await queue.receive({maxMessages: 0});
+            const [incoming] = await queue.receive({maxMessages: 1});
+            await incoming.nack();
+            const [unchanged] = await queue.receive({maxMessages: 1});
+            await unchanged.ack();
+            const added = await queue.sendBatch([
+              {id: 'node-message', body: {origin: 'node'}, attributes: {count: 2}},
+            ]);
+            const duplicate = await queue.send({body: 'ignored', deduplicationId: 'node-message'});
+            const raw = new Queue(name, {connection: {url}, prefix});
+            try {
+              await raw.add('legacy', {old: true}, {jobId: 'legacy-node'});
+            } finally {
+              await raw.close();
+            }
+            console.log(JSON.stringify({
+              empty, incoming: snapshot(incoming), unchanged: snapshot(unchanged), added,
+              duplicate, size: await queue.size(), queues: await provider.listQueues(),
+            }));
+          } else {
+            const deliveries = [];
+            const raw = new Queue(name, {connection: {url}, prefix});
+            let stop;
+            let timer;
+            try {
+              await new Promise((resolve, reject) => {
+                timer = setTimeout(() => reject(new Error('Worker retry did not complete')), 8000);
+                stop = queue.subscribe(async (message) => {
+                  deliveries.push(snapshot(message));
+                  if (message.receiveCount === 1) throw new Error(privateValue);
+                  if (message.receiveCount === 2) {
+                    const firstFailure = await raw.getJob('python-worker');
+                    if (firstFailure?.failedReason !== 'The Redis queue subscriber failed.') {
+                      reject(new Error('BullMQ exposed the subscriber diagnostic'));
+                      return;
+                    }
+                    await message.nack();
+                  } else {
+                    await message.ack();
+                    resolve();
+                  }
+                });
+              });
+            } finally {
+              clearTimeout(timer);
+              stop?.();
+              await raw.close();
+            }
+            console.log(JSON.stringify(deliveries));
+          }
+        } finally {
+          await provider.close();
+        }
+    """
+
+    async def original(action):
+        run = await asyncio.to_thread(
+            subprocess.run,
+            ["node", "--input-type=module", "-e", script],
+            cwd=Path(__file__).resolve().parents[2],
+            input=json.dumps({
+                "url": url, "dependencies": dependencies, "prefix": prefix,
+                "name": name, "action": action, "privateValue": private,
+            }),
+            capture_output=True,
+            text=True,
+            timeout=20,
+            check=True,
+        )
+        return json.loads(run.stdout)
+
+    queue = await provider.create_queue(name)
+    try:
+        assert await queue.send({
+            "id": "python-message", "body": {"origin": "python"}, "attributes": {"active": True}
+        }) == "python-message"
+        direct = await original("peek")
+        expected = {
+            "id": "python-message",
+            "body": {"origin": "python"},
+            "attributes": {"active": True},
+            "receiveCount": 1,
+            "receiptHandle": "python-message",
+            "timestamp": True,
+        }
+        assert direct == {
+            "empty": [], "incoming": expected, "unchanged": expected,
+            "added": ["node-message"], "duplicate": "node-message", "size": 2, "queues": [name],
+        }
+        received = {message.id: message for message in await queue.receive()}
+        assert set(received) == {"node-message", "legacy-node"}
+        assert received["node-message"].body == {"origin": "node"}
+        assert received["node-message"].attributes == {"count": 2}
+        assert received["legacy-node"].body == {"old": True}
+        assert received["legacy-node"].attributes is None
+        for message in received.values():
+            await message.ack()
+
+        await queue.send({"id": "python-worker", "body": "retry", "attributes": {"kind": "example"}})
+        deliveries = await original("worker")
+        assert deliveries == [
+            {
+                "id": "python-worker", "body": "retry", "attributes": {"kind": "example"},
+                "receiveCount": count, "receiptHandle": "python-worker", "timestamp": True,
+            }
+            for count in (1, 2, 3)
+        ]
+        assert await queue.size() == 0
+    finally:
+        await provider.delete_queue(name)
+        await provider.close()
