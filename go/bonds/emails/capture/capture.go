@@ -10,7 +10,9 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/activity"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
@@ -27,11 +29,33 @@ type Config struct {
 	Sink           activity.Sink
 	Delegate       emails.Transport
 	IncludePayload bool
+	Registry       *bond.Registry
 }
 
 func New(config Config) *Provider { return &Provider{config: &config} }
 
-func (p *Provider) RecordsActivity() bool { return p.config != nil && p.config.Sink != nil }
+func (p *Provider) RecordsActivity() bool { return p.sink() != nil }
+
+func (p *Provider) sink() activity.Sink {
+	if p.config == nil {
+		return nil
+	}
+	if p.config.Sink != nil {
+		return p.config.Sink
+	}
+	sink, _ := activity.GetSink(p.config.Registry)
+	return sink
+}
+
+// ActivitySinkError classifies a capture failure without exposing event data.
+type ActivitySinkError struct{}
+
+func (ActivitySinkError) Error() string { return "email activity could not be recorded" }
+
+// EmailDeliveryError classifies a transport failure without exposing the provider response.
+type EmailDeliveryError struct{}
+
+func (EmailDeliveryError) Error() string { return "email delivery failed" }
 
 // SendMail records the configured activity or stores a snapshot in memory.
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
@@ -59,7 +83,7 @@ func captured(message emails.Message, id string) emails.Result {
 
 func (p *Provider) send(ctx context.Context, message emails.Message) (emails.Result, error) {
 	id := uuid.New()
-	result := captured(message, "captured-"+id)
+	result := captured(emails.Message{To: message.To}, "captured-"+id)
 	var err error
 	status := activity.Captured
 	if p.config.Delegate != nil {
@@ -73,6 +97,7 @@ func (p *Provider) send(ctx context.Context, message emails.Message) (emails.Res
 		Timestamp: time.Now().UTC().Format("2006-01-02T15:04:05.000Z"), Result: map[string]string{"messageId": result.MessageID}}
 	if err != nil {
 		event.Result = map[string]string{"error": "Email delivery failed."}
+		p.reportFailure(ctx, "send", EmailDeliveryError{})
 	}
 	if p.config.IncludePayload {
 		event.Summary = message.Subject
@@ -84,9 +109,18 @@ func (p *Provider) send(ctx context.Context, message emails.Message) (emails.Res
 			Text    string `json:"text,omitempty"`
 			HTML    string `json:"html,omitempty"`
 		}{message.Subject, message.Text, message.HTML}
+		if err == nil {
+			event.Result = emails.Result{Accepted: slices.Clone(result.Accepted), Rejected: slices.Clone(result.Rejected), MessageID: result.MessageID}
+		}
 	}
-	activity.Record(ctx, p.config.Sink, event)
+	if sink := p.sink(); sink != nil && ctx.Err() == nil && !activity.Record(ctx, sink, event) {
+		p.reportFailure(ctx, "record", ActivitySinkError{})
+	}
 	return result, err
+}
+
+func (p *Provider) reportFailure(ctx context.Context, operation string, cause error) {
+	analytics.TrackBondFailure(ctx, p.config.Registry, analytics.BondFailure{Bond: "emails-capture", Operation: operation, Cause: cause})
 }
 
 // Messages returns an isolated snapshot of captured mail.

@@ -55,7 +55,7 @@ func Setup(registry *bond.Registry, config Config) error {
 	tee := mode == "tee"
 	include := config.IncludePayload
 	if err := install[emails.Transport, *emailcapture.Provider](registry, emails.Category, tee, func(delegate emails.Transport) emails.Transport {
-		return emailcapture.New(emailcapture.Config{Sink: sink, Delegate: delegate, IncludePayload: include})
+		return emailcapture.New(emailcapture.Config{Sink: sink, Delegate: delegate, IncludePayload: include, Registry: registry})
 	}); err != nil {
 		return err
 	}
