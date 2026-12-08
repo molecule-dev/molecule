@@ -145,7 +145,7 @@
   "@molecule/api-project-archive-object-storage": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/object_storage_archive.py", "python/src/molecule_api/bonds/archive_artifact.py"],
-    "checks": [{"path": "python/tests/test_object_storage_archive.py", "case": "two-way interop with published TypeScript format-3 archives, manifest and part digest validation, read-back failure and cleanup, storage limits, and app registry wiring", "mode": "contract"}, {"path": "python/tests/test_object_storage_archive.py", "case": "live verified archive publication, status, restore, and removal on Garage", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_object_storage_archive.py", "case": "two-way interop with published TypeScript format-3 archives, manifest and part digest validation, read-back failure and cleanup, storage limits, and app registry wiring", "mode": "contract"}, {"path": "python/evidence/local-garage-project-archive-object-storage.json", "case": "live verified archive publication, status, restore, and removal on Garage", "mode": "local-live"}]
   },
   "@molecule/api-project-archive": {
     "status": "verified",
@@ -180,7 +180,7 @@
   "@molecule/api-deploy-target-s3": {
     "status": "partial",
     "implementation": ["python/src/molecule_api/bonds/s3_deploy_target.py", "python/src/molecule_api/bonds/s3_uploads.py"],
-    "checks": [{"path": "python/tests/test_deploy_target.py", "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup", "mode": "local-live"}]
+    "checks": [{"path": "python/evidence/local-garage-deploy-target-s3.json", "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup", "mode": "local-live"}]
   },
   "@molecule/api-payroll-tax-us": {
     "status": "verified",
@@ -435,7 +435,7 @@
     "implementation": ["python/src/molecule_api/bonds/s3_uploads.py", "python/src/molecule_api/bonds/private_aws.py"],
     "checks": [
       {"path": "python/tests/test_upload_bonds.py", "case": "signed real boto3 requests, object metadata and absence, multipart abort, Object Lock configuration probing, and checksum and retention headers", "mode": "stub-server"},
-      {"path": "python/tests/test_upload_bonds.py", "case": "live authenticated Garage S3 multipart upload, metadata lookup, streamed readback, and deletion", "mode": "local-live"}
+      {"path": "python/evidence/local-garage-uploads-s3.json", "case": "live authenticated Garage S3 multipart upload, metadata lookup, streamed readback, and deletion", "mode": "local-live"}
     ]
   },
   "@molecule/api-resource-firmware": {

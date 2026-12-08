@@ -424,6 +424,35 @@ def validate_live_receipt(relative: str, mode: str) -> None:
             ]
         ):
             raise ValueError(f"Invalid Typesense verification data: {relative}")
+    elif receipt.get("service") == "garage-s3":
+        expected = {
+            "test_s3_live_streams_to_a_local_compatible_service": [
+                "authenticated-multipart-upload",
+                "metadata-lookup",
+                "byte-exact-readback",
+                "object-deletion",
+            ],
+            "test_project_archive_in_live_s3_storage": [
+                "archive-publication",
+                "manifest-validation",
+                "archive-restore",
+                "archive-removal",
+            ],
+            "test_s3_deploy_target_live": [
+                "release-publication",
+                "duplicate-release-refusal",
+                "manifest-lookup",
+                "selective-release-removal",
+            ],
+        }.get(case)
+        if (
+            receipt.keys() != common | {"service", "serviceVersion", "image"}
+            or mode != "local-live"
+            or not re.fullmatch(r"\d+\.\d+\.\d+", receipt["serviceVersion"])
+            or not re.fullmatch(r"dxflrs/garage@sha256:[0-9a-f]{64}", receipt["image"])
+            or operations != expected
+        ):
+            raise ValueError(f"Invalid Garage S3 verification data: {relative}")
     elif (vendor := receipt.get("vendor")) in {"open-meteo", "ecb"}:
         expected = {
             "open-meteo": (

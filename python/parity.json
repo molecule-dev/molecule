@@ -3708,7 +3708,7 @@
       "status": "partial",
       "evidence": [
         {
-          "path": "python/tests/test_deploy_target.py",
+          "path": "python/evidence/local-garage-deploy-target-s3.json",
           "case": "live Garage static release publication and selective removal, conditional writes, manifest-last ordering, MIME and hash metadata, validation, cancellation, and failed-upload cleanup",
           "mode": "local-live"
         }
@@ -8284,7 +8284,7 @@
           "mode": "contract"
         },
         {
-          "path": "python/tests/test_object_storage_archive.py",
+          "path": "python/evidence/local-garage-project-archive-object-storage.json",
           "case": "live verified archive publication, status, restore, and removal on Garage",
           "mode": "local-live"
         }
@@ -11398,7 +11398,7 @@
           "mode": "stub-server"
         },
         {
-          "path": "python/tests/test_upload_bonds.py",
+          "path": "python/evidence/local-garage-uploads-s3.json",
           "case": "live authenticated Garage S3 multipart upload, metadata lookup, streamed readback, and deletion",
           "mode": "local-live"
         }
