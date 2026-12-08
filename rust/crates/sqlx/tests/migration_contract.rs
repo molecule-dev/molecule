@@ -176,6 +176,50 @@ async fn sqlite_migrates_shared_postgres_defaults_without_changing_quoted_litera
 }
 
 #[tokio::test]
+async fn sqlite_migrations_apply_conditional_columns_in_statement_order() {
+    let fixture = Fixture::new();
+    let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    let table = format!("\"{};fixture\"", fixture.namespace);
+    fixture.write(
+        "010.sql",
+        &format!(
+            "CREATE TABLE IF NOT EXISTS {table} (id INTEGER PRIMARY KEY, label TEXT);
+            ALTER TABLE {table} ADD COLUMN IF NOT EXISTS \"LABEL\" TEXT;
+            ALTER TABLE {table} DROP COLUMN IF EXISTS \"absent\";
+            ALTER TABLE {table} ADD COLUMN IF NOT EXISTS [temporary] TEXT DEFAULT 'rust-temporary';
+            ALTER TABLE {table} DROP COLUMN IF EXISTS `temporary`;
+            ALTER TABLE {table} DROP COLUMN IF EXISTS [temporary];
+            ALTER TABLE {table} ADD COLUMN IF NOT EXISTS `temporary` TEXT DEFAULT 'rust-final';
+            INSERT INTO {table} (id, label) VALUES (1, 'ALTER TABLE not_a_statement;');"
+        ),
+    );
+    let summary = db.migrate(&fixture.load()).await.unwrap();
+    assert_eq!(summary.applied, [format!("{}/010.sql", fixture.namespace)]);
+    let select = format!("SELECT label, temporary FROM {table}");
+    let result = db.query(&select, &[]).await.unwrap();
+    assert_eq!(result.rows[0]["temporary"], Cell::Text("rust-final".into()));
+    assert_eq!(
+        result.rows[0]["label"],
+        Cell::Text("ALTER TABLE not_a_statement;".into())
+    );
+
+    fixture.write(
+        "020.sql",
+        &format!(
+            "UPDATE {table} SET label = 'rust-rolled-back';
+             ALTER TABLE \"{}-missing\" DROP COLUMN IF EXISTS id;",
+            fixture.namespace
+        ),
+    );
+    let error = db.migrate(&fixture.load()).await.unwrap_err();
+    assert!(matches!(error, MigrationError::WriteFile { file, .. } if file.ends_with("/020.sql")));
+    assert_eq!(db.query(&select, &[]).await.unwrap().rows, result.rows);
+    db.close().await;
+}
+
+#[tokio::test]
 #[ignore = "requires an isolated PostgreSQL database in MOLECULE_TEST_POSTGRESQL_URL"]
 async fn postgres_migrations_serialize_file_replay_and_roll_back_a_failed_script() {
     let fixture = Fixture::new();

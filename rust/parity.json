@@ -4481,6 +4481,11 @@
           "case": "sqlite_migrations_adopt_typescript_ledger_with_explicit_directory_evidence",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "sqlite_migrations_apply_conditional_columns_in_statement_order",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/migration_contract.rs"
         }
       ],
       "implementation": [

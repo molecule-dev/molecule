@@ -1,7 +1,7 @@
-use std::borrow::Cow;
 use std::ops::Range;
 
 mod sqlite;
+pub(crate) use self::sqlite::apply as apply_sqlite;
 
 pub(crate) const POSTGRES_LEDGER: &str = r#"
     SELECT pg_advisory_xact_lock(hashtextextended('_molecule_migrations', 0));
@@ -26,17 +26,16 @@ pub(crate) enum Dialect {
     Sqlite,
 }
 
-impl Dialect {
-    pub fn prepare(self, sql: &str) -> Cow<'_, str> {
-        match self {
-            Self::Postgres => Cow::Borrowed(sql),
-            Self::Sqlite => sqlite::translate(sql),
-        }
-    }
+pub(crate) async fn apply_postgres(
+    connection: &mut sqlx::PgConnection,
+    sql: &str,
+) -> Result<(), sqlx::Error> {
+    sqlx::Executor::execute(connection, sqlx::raw_sql(sql)).await?;
+    Ok(())
 }
 
 macro_rules! implement_migrator {
-    ($provider:ident, $begin:literal, $setup:path, $dialect:ident, $clock:literal) => {
+    ($provider:ident, $begin:literal, $setup:path, $dialect:ident, $clock:literal, $apply:path) => {
         impl molecule_api::database::migration::Migrator for $provider {
             fn migrate<'a>(
                 &'a self,
@@ -119,10 +118,7 @@ macro_rules! implement_migrator {
                         let sql = transaction_body(&migration.sql, Dialect::$dialect).ok_or_else(
                             || MigrationError::InvalidTransaction { file: key.clone() },
                         )?;
-                        let sql = Dialect::$dialect.prepare(sql);
-                        sqlx::Executor::execute(&mut *transaction, sqlx::raw_sql(sql.as_ref()))
-                            .await
-                            .map_err(fail)?;
+                        $apply(&mut transaction, sql).await.map_err(fail)?;
                         sqlx::query(RECORD)
                             .bind(&key)
                             .bind(plan.namespace().unwrap_or_default())
@@ -205,6 +201,10 @@ pub(crate) fn transaction_body(sql: &str, dialect: Dialect) -> Option<&str> {
 }
 
 fn mask(sql: &str, dialect: Dialect) -> String {
+    mask_tokens(sql, dialect, false)
+}
+
+fn mask_tokens(sql: &str, dialect: Dialect, retain_identifiers: bool) -> String {
     let bytes = sql.as_bytes();
     let mut masked = bytes.to_vec();
     let mut cursor = 0;
@@ -248,7 +248,9 @@ fn mask(sql: &str, dialect: Dialect) -> String {
             _ => None,
         };
         if let Some(end) = skip {
-            masked[cursor..end].fill(b' ');
+            if !retain_identifiers || !matches!(bytes[cursor], b'"' | b'`' | b'[') {
+                masked[cursor..end].fill(b' ');
+            }
             cursor = end;
         } else {
             cursor += 1;
