@@ -6,3 +6,4 @@ The build gives Tailwind every class the app's class-map calls return and stops 
 The build loads the Tailwind bond's theme without the list of every value a primitive can return, so the stylesheet holds no class the app never calls.
 `classMapCandidatesPlugin` is exported from `/class-map` for a config that builds its own plugin list.
 The app's `typescript` is a peer: the build reads the app's source with it.
+A declaration file (`.d.ts`) is left out of what Tailwind scans, so a class name that a type only mentions is not built into the stylesheet.

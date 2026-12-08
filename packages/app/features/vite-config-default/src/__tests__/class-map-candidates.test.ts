@@ -35,8 +35,13 @@ const stylesheet = "@import 'tailwindcss';\n@import '@molecule/app-ui-tailwind/b
 const SETUP = "import { getClassMap } from '@molecule/app-ui'\nconst cm = getClassMap()\n"
 const seen = `${SETUP}export const card = cm.cn(cm.surface, cm.opacity(40), cm.sp('p', 4))\n`
 const unseen = `${SETUP}export const card = cm.cn(cm.surface, cm.opacity(40), cm.opacity(level))\n`
-/** A spacing step only the bond's list of every value a primitive can return gives: no call in the fixture names it. */
+/** A step only the bond's list of every value a primitive can return gives: no call in the fixture names it. */
 const listed = classMap.sp('p', 72)
+/**
+ * A declaration file of an app colour that is spelled like a class of another colour. Its name is
+ * taken from the bond, so this file writes no class name of its own.
+ */
+const appColours = `declare module '@molecule/app-ui' {\n  interface AppColors {\n    '${classMap.bgColor('primary')}': true\n  }\n}\n`
 
 /** The classes the bond reads in the fixture's card. */
 const classesOf = (source: string): readonly string[] =>
@@ -204,6 +209,17 @@ describe("the classes of an app's class-map calls in a real build", () => {
     expect(rules).toContain(classMap.opacity(40))
     // A step only the list gives, which no call names, is not written.
     expect(rules).not.toContain(listed)
+  })
+
+  it('keep out of the stylesheet a class that a declaration file only mentions', async () => {
+    // An app colour an app declares for the type checker is spelled like a class of another colour,
+    // and Tailwind reads every word of a file it scans as a possible class.
+    const root = await fixture({ 'src/app-colors.d.ts': `export {}\n${appColours}` })
+    await build(config(root))
+    const rules = classRules(await builtStylesheet(root))
+    expect(rules).not.toContain(classMap.bgColor('primary'))
+    // A class a call names is still written.
+    expect(rules).toContain(classMap.opacity(40))
   })
 
   it('leave the base stylesheet in place when the stylesheet does not name it by its package name', async () => {
@@ -374,5 +390,19 @@ describe('a dev server', () => {
     expect(classRules(await settled(server, `.${classMap.opacity(40)}`))).toContain(
       classMap.opacity(40),
     )
+  }, 30_000)
+
+  it('leaves a declaration file out of what Tailwind scans once it has appeared', async () => {
+    const root = await fixture()
+    const server = await serve(root)
+    // The stylesheet is compiled here, so what is left out shows as a rule that is not written.
+    const mentioned = classMap.bgColor('primary')
+    expect(classRules(await settled(server, `.${classMap.opacity(40)}`))).not.toContain(mentioned)
+    await writeFile(join(root, 'src/app-colors.d.ts'), appColours)
+    // A call changes beside it, so the stylesheet is handed out again with the new file read.
+    await writeFile(join(root, 'src/card.ts'), seen.replace('cm.opacity(40)', 'cm.opacity(45)'))
+    const rules = classRules(await settled(server, `.${classMap.opacity(45)}`))
+    expect(rules).toContain(classMap.opacity(45))
+    expect(rules).not.toContain(mentioned)
   }, 30_000)
 })

@@ -20,6 +20,12 @@
  * A dev server re-reads a file that changes and rewrites the small stylesheet, and Tailwind
  * rebuilds when a stylesheet it imports changes.
  *
+ * It also tells that stylesheet to leave the app's declaration files (`.d.ts`) out of what Tailwind
+ * scans. They hold types only, and Tailwind reads every word of a file it scans as a possible class:
+ * an app colour an app declares for the type checker (`'bg-tertiary': true` in `src/app-colors.d.ts`)
+ * is spelled like a class of another colour, and would get a rule of its own that nothing uses.
+ * A Tailwind older than 4.1 cannot be told, and is left to scan them.
+ *
  * @module
  */
 
@@ -119,11 +125,15 @@ interface Reader {
   readonly bond: Bond
 }
 
-/** What the files gave: the classes, the calls the build cannot see, and the files to watch. */
+/**
+ * What the files gave: the classes, the calls the build cannot see, the files to watch, and the
+ * declaration files Tailwind must not scan.
+ */
 interface Collected {
   readonly classes: readonly string[]
   readonly problems: readonly Problem[]
   readonly watched: readonly string[]
+  readonly declarations: readonly string[]
 }
 
 /** `size:mtime`, which changes whenever a file does. */
@@ -177,8 +187,31 @@ function dependencyClosure(moleculeDir: string, declared: readonly string[]): st
   return directories
 }
 
-/** The stylesheet that tells Tailwind the classes. */
-function sourcesheet(classes: readonly string[]): string {
+/** A declaration file: types only, which no build runs and no scanner needs to read. */
+const DECLARATION = /\.d\.ts$/
+
+/**
+ * Whether the Tailwind the app installs can be told to leave a file out of what it scans
+ * (`@source not`, which Tailwind 4.1 brought).
+ */
+function tailwindExcludes(root: string): boolean {
+  try {
+    const manifest = JSON.parse(
+      readFileSync(
+        createRequire(join(root, 'package.json')).resolve('tailwindcss/package.json'),
+        'utf8',
+      ),
+    ) as { version?: string }
+    const [major, minor] = (manifest.version ?? '').split('.').map(Number)
+    return major === 4 && minor >= 1
+  } catch (_error) {
+    // A Tailwind the app does not resolve from here is not told anything.
+    return false
+  }
+}
+
+/** The stylesheet that tells Tailwind the classes, and the files it must not scan. */
+function sourcesheet(classes: readonly string[], excluded: readonly string[]): string {
   const lines: string[] = []
   for (let index = 0; index < classes.length; index += PER_LINE) {
     const text = classes
@@ -187,8 +220,10 @@ function sourcesheet(classes: readonly string[]): string {
       .join(' ')
     lines.push(`@source inline("${text}");`)
   }
+  for (const file of excluded)
+    lines.push(`@source not "${file.split(sep).join('/').replace(/"/g, '\\"')}";`)
   return [
-    "/* The classes of this app's class-map calls. Written by @molecule/app-vite-config-default at each build; do not edit. */",
+    "/* The classes of this app's class-map calls, and the files Tailwind must not scan. Written by @molecule/app-vite-config-default at each build; do not edit. */",
     ...lines,
     '',
   ].join('\n')
@@ -224,6 +259,8 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
   let compiled = false
   // True when the installed bond ships the theme without the list of every value a primitive can return.
   let themed = false
+  // True when the installed Tailwind can be told to leave a file out of what it scans.
+  let excluding = false
   // The stylesheet written for the app, and what it last said.
   let written = ''
   let sources = ''
@@ -309,8 +346,12 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
         readOne(file, shown(store, file), declarations)
       }
     }
-    for (const file of filesUnder(root, inScope)) {
-      readOne(file, shown(root, file))
+    // A declaration file holds types only, and Tailwind would read a name in it as a class: an app
+    // colour an app declares there (`'bg-tertiary': true`) is spelled like a class of another colour.
+    const declarations: string[] = []
+    for (const file of filesUnder(root, (path) => inScope(path) || DECLARATION.test(path))) {
+      if (DECLARATION.test(file)) declarations.push(file)
+      else readOne(file, shown(root, file))
       // Every app file is watched, so that a change in any of them makes the dev server read it again.
       watched.add(file)
     }
@@ -318,12 +359,21 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
       // A package file is watched only while it gives a class or a problem.
       if (!file.startsWith(root) && read.get(file)?.classes.length) watched.add(file)
     }
-    return { classes: [...classes], problems, watched: [...watched] }
+    return {
+      classes: [...classes],
+      problems,
+      watched: [...watched],
+      declarations: excluding ? declarations : [],
+    }
   }
 
   /** Writes the stylesheet when its classes changed; Tailwind rebuilds when a stylesheet it imports changes. */
-  const write = (file: string, classes: readonly string[]): void => {
-    const text = sourcesheet(classes)
+  const write = (
+    file: string,
+    classes: readonly string[],
+    declarations: readonly string[],
+  ): void => {
+    const text = sourcesheet(classes, declarations)
     if (text === written) return
     mkdirSync(dirname(file), { recursive: true })
     writeFileSync(file, text)
@@ -356,12 +406,13 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
       )
       // The theme without the list ships with the bond that can read the calls.
       themed = existsSync(join(bondOf(options.moleculeDir), 'theme.css'))
+      excluding = tailwindExcludes(root)
     },
 
     async transform(code, id) {
       if (!running || id.includes('/.vite/') || !STYLESHEET.test(id) || !TAILWIND_ENTRY.test(code))
         return
-      const { classes, problems, watched } = await collect()
+      const { classes, problems, watched, declarations } = await collect()
       if (problems.length > 0) throw new Error(message(problems))
       stylesheets.add(id)
       for (const file of watched) this.addWatchFile(file)
@@ -371,14 +422,15 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
       if (themed && code.includes('@molecule/app-ui-tailwind/base.css')) {
         code = code.replace(BOND_BASE, BOND_THEME)
       }
-      if (classes.length === 0) return code === entry ? undefined : { code, map: null }
+      if (classes.length === 0 && declarations.length === 0)
+        return code === entry ? undefined : { code, map: null }
       if (compiled) {
-        write(sources, classes)
+        write(sources, classes, declarations)
         // On the first line, so no line of the stylesheet moves.
         return { code: `@import "${sources.split(sep).join('/')}";${code}`, map: null }
       }
       // Another Tailwind pipeline compiles the stylesheet as it is handed: the classes go into it.
-      return { code: `${code}\n${sourcesheet(classes)}`, map: null }
+      return { code: `${code}\n${sourcesheet(classes, declarations)}`, map: null }
     },
 
     watchChange(id, change) {
@@ -389,7 +441,7 @@ export function classMapCandidatesPlugin(options: ClassMapCandidatesOptions): Pl
       // A dev environment has the module graph; a build environment does not.
       if (
         change.event === 'update' ||
-        !inScope(id) ||
+        (!inScope(id) && !DECLARATION.test(id)) ||
         !environment ||
         !('moduleGraph' in environment)
       )
