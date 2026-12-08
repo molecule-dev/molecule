@@ -99,12 +99,59 @@
         "case": "autodetect_dispatches_in_configured_order",
         "mode": "contract",
         "path": "rust/crates/agent-transcript/tests/markdown_contract.rs"
+      },
+      {
+        "case": "autodetect_filters_harnesses_and_uses_markdown_only_as_a_fallback",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/claude_code_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/agent-transcript/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-claude-code": {
+    "checks": [
+      {
+        "case": "claude_code_matches_typescript_terminal_export_prose_and_inline_file_diffs",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/claude_code_contract.rs"
+      },
+      {
+        "case": "claude_code_matches_typescript_jsonl_and_skips_sidechains_and_torn_records",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/claude_code_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/claude_code.rs",
+      "rust/crates/agent-transcript/src/claude_export.rs"
+    ],
+    "status": "verified"
+  },
+  "@molecule/api-agent-transcript-cline": {
+    "checks": [
+      {
+        "case": "cline_matches_typescript_task_transcript_and_deduplicates_approval",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/cline_contract.rs"
+      },
+      {
+        "case": "roo_matches_typescript_search_replace_and_incomplete_diff",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/cline_contract.rs"
+      },
+      {
+        "case": "cline_exports_patch_replacements_and_refuses_other_transcript_shapes",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/cline_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/cline.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-codex": {
     "checks": [
@@ -156,6 +203,29 @@
     ],
     "status": "verified"
   },
+  "@molecule/api-agent-transcript-gemini-cli": {
+    "checks": [
+      {
+        "case": "gemini_cli_replays_typescript_log_and_legacy_session",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/gemini_cli_contract.rs"
+      },
+      {
+        "case": "gemini_cli_normalizes_bare_and_wrapped_checkpoint_user_and_tool_turns",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/gemini_cli_contract.rs"
+      },
+      {
+        "case": "gemini_cli_validates_format_preserves_prose_and_replays_ordered_overwrites",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/gemini_cli_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/gemini_cli.rs"
+    ],
+    "status": "verified"
+  },
   "@molecule/api-agent-transcript-markdown-chat": {
     "checks": [
       {
@@ -200,6 +270,29 @@
       "rust/crates/agent-transcript/src/patch.rs"
     ],
     "status": "partial"
+  },
+  "@molecule/api-agent-transcript-pi": {
+    "checks": [
+      {
+        "case": "pi_matches_typescript_session_branch_and_successful_edit_shapes",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/pi_contract.rs"
+      },
+      {
+        "case": "pi_follows_the_branch_ending_at_the_last_entry_and_ignores_torn_json",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/pi_contract.rs"
+      },
+      {
+        "case": "pi_reads_completed_stream_messages_and_rejects_foreign_headers",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/pi_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/agent-transcript/src/pi.rs"
+    ],
+    "status": "verified"
   },
   "@molecule/api-ai": {
     "checks": [

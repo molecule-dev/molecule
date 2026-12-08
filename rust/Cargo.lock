@@ -3489,6 +3489,7 @@ name = "molecule-api-agent-transcripts"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "indexmap",
  "molecule-api",
  "regex-lite",
  "serde",

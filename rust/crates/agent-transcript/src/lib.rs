@@ -1,21 +1,33 @@
 //! Transcript readers for explicit inputs.
 
 mod aider;
+mod claude_code;
+mod claude_export;
+mod cline;
 mod codex;
 mod copilot;
 mod cursor;
+mod gemini_cli;
 mod markdown;
 mod molecule_ide;
 mod opencode;
 mod patch;
+mod pi;
 
 pub use aider::{AiderReader, EditBlock, edit_blocks};
+pub use claude_code::{ClaudeCodeReader, looks_like_session_jsonl, read_session_jsonl};
+pub use claude_export::{looks_like_export_text, read_export_text};
+pub use cline::{
+    ClineReader, Replacement, looks_like_ui_messages, read_ui_messages, replacements_of,
+};
 pub use codex::CodexReader;
 pub use copilot::CopilotReader;
 pub use cursor::CursorReader;
+pub use gemini_cli::{GeminiCliReader, looks_like_gemini_session, part_text, read_gemini_session};
 pub use markdown::{ASSISTANT_NAMES, ChatStyle, MarkdownChat, USER_NAMES, chat_style};
 pub use molecule_ide::MoleculeIdeReader;
 pub use opencode::OpenCodeReader;
+pub use pi::{PiReader, looks_like_pi_session, read_pi_session};
 
 use std::sync::Arc;
 
@@ -67,12 +79,41 @@ impl AutoDetect {
         Self { readers, labels }
     }
 
+    /// Include only readers for recognized application and CLI exports.
+    pub fn harnesses() -> Self {
+        Self::new(harness_readers())
+    }
+
     fn reader(&self, input: Input<'_>) -> Option<&dyn TranscriptReader> {
         self.readers
             .iter()
             .find(|reader| reader.detect(input))
             .map(Arc::as_ref)
     }
+}
+
+impl Default for AutoDetect {
+    fn default() -> Self {
+        let mut readers = harness_readers();
+        readers.push(Arc::new(MarkdownChat));
+        Self::new(readers)
+    }
+}
+
+/// Readers in the same priority order as the TypeScript native harness provider.
+pub fn harness_readers() -> Vec<Arc<dyn TranscriptReader>> {
+    vec![
+        Arc::new(ClaudeCodeReader),
+        Arc::new(CodexReader),
+        Arc::new(MoleculeIdeReader),
+        Arc::new(GeminiCliReader),
+        Arc::new(ClineReader),
+        Arc::new(OpenCodeReader),
+        Arc::new(PiReader),
+        Arc::new(CopilotReader),
+        Arc::new(CursorReader),
+        Arc::new(AiderReader),
+    ]
 }
 
 impl TranscriptReader for AutoDetect {
