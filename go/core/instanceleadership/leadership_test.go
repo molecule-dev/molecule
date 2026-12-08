@@ -6,6 +6,8 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 type lockSession struct {
@@ -30,6 +32,13 @@ func TestElectionHeartbeatAndShutdown(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	var registry, unrelated bond.Registry
+	if _, err := LeadershipState(&registry); !errors.Is(err, ErrUnbonded) {
+		t.Fatalf("unconfigured leadership lookup returned the wrong error: %v", err)
+	}
+	if err := SetProvider(&registry, election); err != nil || !HasProvider(&registry) || HasProvider(&unrelated) {
+		t.Fatalf("leadership provider was not isolated to its application: %v", err)
+	}
 	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 	defer cancel()
 	started := make(chan struct{})
@@ -45,7 +54,10 @@ func TestElectionHeartbeatAndShutdown(t *testing.T) {
 		stops.Add(1)
 		return nil
 	}}
-	if election.State() != Follower || election.Acquire(ctx, hooks) != nil || election.Acquire(ctx, hooks) != nil {
+	if state, err := LeadershipState(&registry); err != nil || state != Follower {
+		t.Fatalf("new leadership provider did not begin as a follower: %v", err)
+	}
+	if AcquireLeadership(ctx, &registry, hooks) != nil || AcquireLeadership(ctx, &registry, hooks) != nil {
 		t.Fatal("election did not start as a single follower")
 	}
 	select {
@@ -56,10 +68,10 @@ func TestElectionHeartbeatAndShutdown(t *testing.T) {
 	for session.checks.Load() < 2 && ctx.Err() == nil {
 		time.Sleep(5 * time.Millisecond)
 	}
-	if !election.IsLeader() || session.checks.Load() < 2 {
+	if leader, err := IsLeader(&registry); err != nil || !leader || session.checks.Load() < 2 {
 		t.Fatal("leadership heartbeat stalled during application startup")
 	}
-	if err := election.Release(ctx); err != nil || election.State() != Stopped || !session.closed.Load() ||
+	if err := ReleaseLeadership(ctx, &registry); err != nil || election.State() != Stopped || !session.closed.Load() ||
 		opens.Load() != 1 || starts.Load() != 1 || stops.Load() != 1 {
 		t.Fatal("release did not cancel once, run cleanup, and close the dedicated session")
 	}

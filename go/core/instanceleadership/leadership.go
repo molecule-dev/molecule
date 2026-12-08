@@ -6,6 +6,8 @@ import (
 	"errors"
 	"sync"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "instance-leadership"
@@ -41,6 +43,58 @@ type Provider interface {
 	IsLeader() bool
 	State() State
 	Release(context.Context) error
+}
+
+var ErrUnbonded = errors.New("instance leadership provider is not configured")
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if registry != nil {
+		if provider, ok := bond.Get[Provider](registry, Category); ok {
+			return provider, nil
+		}
+	}
+	return nil, ErrUnbonded
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, err := GetProvider(registry)
+	return err == nil
+}
+
+func IsLeader(registry *bond.Registry) (bool, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return false, err
+	}
+	return provider.IsLeader(), nil
+}
+
+func LeadershipState(registry *bond.Registry) (State, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Stopped, err
+	}
+	return provider.State(), nil
+}
+
+func AcquireLeadership(ctx context.Context, registry *bond.Registry, hooks Hooks) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.Acquire(ctx, hooks)
+}
+
+func ReleaseLeadership(ctx context.Context, registry *bond.Registry) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.Release(ctx)
 }
 
 type Config struct {

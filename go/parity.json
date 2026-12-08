@@ -7023,7 +7023,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -14324,8 +14324,13 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/core/scheduler/scheduler_test.go",
+          "case": "TestSchedulerRegistryAndTaskLifecycle"
+        },
         {
           "mode": "contract",
           "path": "go/bonds/scheduler/inprocess/inprocess_test.go",

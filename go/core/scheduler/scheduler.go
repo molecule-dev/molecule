@@ -3,7 +3,10 @@ package scheduler
 
 import (
 	"context"
+	"errors"
 	"time"
+
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 const Category = "scheduler"
@@ -41,4 +44,80 @@ type Provider interface {
 // window after a successful run. A skipped run reports false without an error.
 type RunLock interface {
 	RunExclusive(ctx context.Context, name string, hold time.Duration, run func(context.Context) error) (bool, error)
+}
+
+var ErrUnbonded = errors.New("scheduler provider is not configured")
+
+func SetProvider(registry *bond.Registry, provider Provider) error {
+	return bond.Replace(registry, Category, provider)
+}
+
+func GetProvider(registry *bond.Registry) (Provider, error) {
+	if provider, found := GetOptionalProvider(registry); found {
+		return provider, nil
+	}
+	return nil, ErrUnbonded
+}
+
+func GetOptionalProvider(registry *bond.Registry) (Provider, bool) {
+	if registry == nil {
+		return nil, false
+	}
+	return bond.Get[Provider](registry, Category)
+}
+
+func HasProvider(registry *bond.Registry) bool {
+	_, found := GetOptionalProvider(registry)
+	return found
+}
+
+func Schedule(registry *bond.Registry, task Task) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	return provider.Schedule(task)
+}
+
+func Unschedule(registry *bond.Registry, name string) (bool, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return false, err
+	}
+	return provider.Unschedule(name), nil
+}
+
+func GetStatus(registry *bond.Registry, name string) (Status, bool, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return Status{}, false, err
+	}
+	status, found := provider.Status(name)
+	return status, found, nil
+}
+
+func GetAllStatuses(registry *bond.Registry) ([]Status, error) {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return nil, err
+	}
+	return provider.Statuses(), nil
+}
+
+func Start(registry *bond.Registry) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	provider.Start()
+	return nil
+}
+
+func Stop(registry *bond.Registry) error {
+	provider, err := GetProvider(registry)
+	if err != nil {
+		return err
+	}
+	provider.Stop()
+	return nil
 }

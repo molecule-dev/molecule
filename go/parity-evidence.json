@@ -4082,7 +4082,7 @@
     ]
   },
   "@molecule/api-instance-leadership": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/instanceleadership/leadership.go"
     ],
@@ -9144,11 +9144,16 @@
     ]
   },
   "@molecule/api-scheduler": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/core/scheduler/scheduler.go"
     ],
     "checks": [
+      {
+        "mode": "contract",
+        "path": "go/core/scheduler/scheduler_test.go",
+        "case": "TestSchedulerRegistryAndTaskLifecycle"
+      },
       {
         "mode": "contract",
         "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
