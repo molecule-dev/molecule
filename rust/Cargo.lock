@@ -5211,6 +5211,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-model-hosting-cloud-run"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "http",
+ "jsonwebtoken",
+ "molecule-api",
+ "molecule-api-http",
+ "openssl",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-model-hosting-docker"
 version = "0.1.0"
 dependencies = [

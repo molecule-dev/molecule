@@ -103,7 +103,22 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "agent_run_bonds_are_application_local_and_report_missing_configuration",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/agent_run_contract.rs"
+        },
+        {
+          "case": "agent_run_tasks_serialize_separately_from_credentials_and_artifacts",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/agent_run_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/agent_run.rs"
+      ]
     },
     "@molecule/api-agent-runtime-claude-code": {
       "group": "bonds",
@@ -1822,7 +1837,22 @@
       "dependencies": [
         "@molecule/api-ai"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "ai_tools_redact_log_values_without_changing_json_versions_or_source_code",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/ai_tools_redaction_contract.rs"
+        },
+        {
+          "case": "ai_tools_scrub_exact_run_credentials_and_detect_added_redaction_masks",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/ai_tools_redaction_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/molecule-api/src/ai_tools.rs"
+      ]
     },
     "@molecule/api-ai-translation": {
       "group": "core",
@@ -7778,7 +7808,23 @@
         "@molecule/api-model-hosting",
         "@molecule/api-secrets"
       ],
-      "status": "unported"
+      "status": "partial",
+      "evidence": [
+        {
+          "case": "cloud_run_signs_service_account_assertions_and_scopes_lifecycle_writes",
+          "mode": "stub-server",
+          "path": "rust/crates/model-hosting-cloud-run/tests/cloud_run_contract.rs"
+        },
+        {
+          "case": "cloud_run_rejects_oversized_gpu_before_contacting_the_management_api",
+          "mode": "stub-server",
+          "path": "rust/crates/model-hosting-cloud-run/tests/cloud_run_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/model-hosting-cloud-run/src/lib.rs",
+        "rust/crates/model-hosting-cloud-run/src/tokens.rs"
+      ]
     },
     "@molecule/api-model-hosting-docker": {
       "group": "bonds",

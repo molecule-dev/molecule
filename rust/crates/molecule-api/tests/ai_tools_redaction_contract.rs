@@ -1,0 +1,55 @@
+use molecule_api::{
+    agent_run::Credentials,
+    ai_tools::{
+        added_redaction_mask, redact_run_output, redact_secrets, redact_secrets_in_code,
+        shell_quote, strip_control_chars,
+    },
+    secrets::SecretValue,
+};
+
+#[test]
+fn ai_tools_redact_log_values_without_changing_json_versions_or_source_code() {
+    let dump = "PORT=8080\r\nwarn: DATABASE_URL=postgres://synthetic\n{ \"apiToken\": \"synthetic\" }\n'apiKey': 'truncated\n@fixture/app-auth: \"1.2.0\"\n";
+    assert_eq!(
+        redact_secrets(dump),
+        "PORT=8080\r\nwarn: DATABASE_URL=[REDACTED]\n{ \"apiToken\": \"[REDACTED]\" }\n'apiKey': '[REDACTED]'\n@fixture/app-auth: \"1.2.0\"\n"
+    );
+    let source = "export DB_PWD=synthetic\nconst TEST_PASSWORD = 'fixture'\n      <Input auth={authClient} autoComplete=\"current-password\" />\n  passwordLabel: 'Choose a password'";
+    assert_eq!(
+        redact_secrets_in_code(source),
+        source.replace("DB_PWD=synthetic", "DB_PWD=[REDACTED]")
+    );
+    assert_eq!(
+        redact_secrets("author='alice'\nauth={client}\npassword: \"new-password\""),
+        "author='alice'\nauth={client}\npassword: \"new-password\""
+    );
+    assert_eq!(
+        redact_secrets("\"@fixture/app-auth\": \"1.2.0\"\nauthors: 'Ada'"),
+        "\"@fixture/app-auth\": \"1.2.0\"\nauthors: 'Ada'"
+    );
+}
+
+#[test]
+fn ai_tools_scrub_exact_run_credentials_and_detect_added_redaction_masks() {
+    let credentials = Credentials::from([
+        ("SHORT".into(), SecretValue::new("rust-fixture")),
+        ("LONG".into(), SecretValue::new("rust-fixture-suffix")),
+    ]);
+    assert_eq!(
+        redact_run_output(
+            "fixture: rust-fixture-suffix, then rust-fixture\0\nAPI_TOKEN=some-value",
+            &credentials
+        ),
+        "fixture: [REDACTED], then [REDACTED]\nAPI_TOKEN=[REDACTED]"
+    );
+    assert_eq!(
+        added_redaction_mask("A=[REDACTED] B='[REDACTED]'", "A=[REDACTED]"),
+        Some("'[REDACTED]'")
+    );
+    assert_eq!(added_redaction_mask("prose [REDACTED] literal", ""), None);
+    assert_eq!(strip_control_chars("t\t\0\n"), "t\t\n");
+    assert_eq!(
+        shell_quote("rust it’s 'safe'"),
+        "'rust it’s '\\''safe'\\'''"
+    );
+}
