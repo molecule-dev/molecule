@@ -12,6 +12,8 @@ use uuid::Uuid;
 
 use crate::bond::Category;
 
+pub mod sqlite_syntax;
+
 /// The core database category.
 pub const DATABASE: Category<dyn Database> = Category::new("database");
 

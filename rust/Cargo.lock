@@ -4124,6 +4124,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "molecule-api-database-d1"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "axum",
+ "chrono",
+ "http",
+ "molecule-api",
+ "molecule-api-http",
+ "molecule-api-sqlx",
+ "serde",
+ "serde_json",
+ "tokio",
+ "url",
+]
+
+[[package]]
 name = "molecule-api-device-auth-token"
 version = "0.1.0"
 dependencies = [

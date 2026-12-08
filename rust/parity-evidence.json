@@ -2063,6 +2063,26 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-database-d1": {
+    "checks": [
+      {
+        "case": "d1_rest_contract_runs_sqlite_with_real_reordered_parameters_and_normalized_rows",
+        "mode": "stub-server",
+        "path": "rust/crates/database-d1/tests/d1_contract.rs"
+      },
+      {
+        "case": "d1_refuses_bad_arity_and_classifies_remote_errors_without_statement_or_values",
+        "mode": "stub-server",
+        "path": "rust/crates/database-d1/tests/d1_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/database-d1/src/lib.rs",
+      "rust/crates/database-d1/src/rest.rs",
+      "rust/crates/molecule-api/src/database/sqlite_syntax.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-database-mysql": {
     "checks": [
       {
