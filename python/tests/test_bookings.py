@@ -6,7 +6,6 @@ from datetime import UTC, datetime
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.http import ApiError
@@ -170,3 +169,38 @@ def test_booking_routes_availability_lifecycle_owner_and_pagination(resource_dat
             ).status_code
             == 409
         )
+
+
+async def test_booking_routes_match_original_sqlite_resource(compare_mounted_resource):
+    booking = {
+        "resourceType": "appointment",
+        "resourceId": "blue",
+        "startTime": "2027-03-04T10:00:00.000Z",
+        "duration": 90,
+        "notes": "Fixture window",
+        "metadata": {"source": "fixture"},
+    }
+    availability = "/availability/appointment/blue?date=2027-03-04&duration=60"
+    cases = [
+        ["GET", "", "none", None],
+        ["GET", availability, "owner", None],
+        ["POST", "", "owner", {**booking, "duration": 0}],
+        ["POST", "", "owner", booking],
+        ["GET", "/:id", "owner", None],
+        ["GET", "/:id", "observer", None],
+        ["GET", "", "observer", None],
+        ["GET", "?status=pending&page=1&limit=1", "owner", None],
+        ["POST", "", "observer", booking],
+        ["GET", availability, "owner", None],
+        ["POST", "/:id/confirm", "owner", None],
+        ["PUT", "/:id/reschedule", "owner", {"startTime": "2027-03-04T18:00:00.000Z"}],
+        ["POST", "/:id/cancel", "owner", {"reason": "Changed plans"}],
+        ["POST", "/:id/complete", "owner", None],
+        ["GET", availability, "owner", None],
+        ["POST", "", "owner", booking],
+        ["POST", "/:id/confirm", "owner", None],
+        ["POST", "/:id/complete", "owner", None],
+        ["GET", "/:id", "owner", None],
+        ["PUT", "/:id/reschedule", "owner", {"startTime": booking["startTime"]}],
+    ]
+    await compare_mounted_resource("booking", None, "bookings.sql", BOOKING, cases)

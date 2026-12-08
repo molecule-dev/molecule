@@ -27,7 +27,11 @@ export function toBooking(row: BookingRow): Booking {
   if (row.notes) booking.notes = row.notes
   if (row.metadata) {
     try {
-      booking.metadata = JSON.parse(row.metadata) as Record<string, unknown>
+      const metadata: unknown =
+        typeof row.metadata === 'string' ? JSON.parse(row.metadata) : row.metadata
+      if (metadata && typeof metadata === 'object' && !Array.isArray(metadata)) {
+        booking.metadata = metadata as Record<string, unknown>
+      }
     } catch (_error) {
       /* ignore malformed JSON — missing metadata is non-fatal, booking is still usable */
     }

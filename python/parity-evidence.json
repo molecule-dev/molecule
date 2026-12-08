@@ -3228,7 +3228,7 @@
     ]
   },
   "@molecule/api-resource-booking": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/server.py",
       "python/src/molecule_api/resources/bookings.py",
@@ -3237,8 +3237,13 @@
     "checks": [
       {
         "path": "python/tests/test_bookings.py",
-        "case": "authenticated availability, booking lifecycle, date boundaries, cancellation metadata, and owner scoping on SQLite and PostgreSQL",
+        "case": "Original Express and SQLite routes match FastAPI across 20 authenticated availability, booking lifecycle, date boundary, cancellation metadata, and owner scoping requests on SQLite and live PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "packages/api/resources/booking/src/__tests__/utilities.test.ts",
+        "case": "Legacy JSON strings and metadata already decoded by the original database bond both survive booking row conversion",
+        "mode": "contract"
       },
       {
         "path": "python/tests/test_bookings.py",
@@ -4391,7 +4396,7 @@
     ]
   },
   "@molecule/api-resource-event-type": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/event_types.py",
       "python/src/molecule_api/schemas/event_types.sql"
@@ -4400,6 +4405,11 @@
       {
         "path": "python/tests/test_event_types.py",
         "case": "Host catalog, public active slug, private malformed IDs and owner-checked rules on SQLite and PostgreSQL, with atomic rule replacement, structured body and date errors, and direct TypeScript comparison of date rollover, input validation and buffered UTC slots",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_event_types.py",
+        "case": "Original Express and SQLite routes match FastAPI across 21 catalog, public slug, availability, validation, and account-isolation requests with SQLite and live PostgreSQL",
         "mode": "local-live"
       }
     ]

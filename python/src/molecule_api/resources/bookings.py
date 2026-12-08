@@ -59,7 +59,11 @@ def _stamp(value: str | datetime) -> datetime:
 
 
 def _end_time(start: datetime, duration: int) -> datetime:
-    if 1 <= duration <= 2**31 - 1:
+    if duration < 1:
+        raise ApiError(
+            400, "booking.error.invalidDuration", "Duration must be at least 1 minute"
+        )
+    if duration <= 2**31 - 1:
         try:
             return start + timedelta(minutes=duration)
         except OverflowError:

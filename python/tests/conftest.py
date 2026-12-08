@@ -4,6 +4,7 @@ import asyncio
 import ipaddress
 import json
 import os
+import secrets
 import shutil
 import ssl
 from datetime import UTC, datetime, timedelta
@@ -16,7 +17,6 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
-
 from molecule_api.bonds.sqlite import SQLitePool
 
 
@@ -71,7 +71,6 @@ async def resource_database(request):
     if not url:
         pytest.skip("MOLECULE_TEST_POSTGRESQL_URL is required for live resource checks")
     import asyncpg
-
     from molecule_api.bonds.postgresql import PostgreSQLPool
 
     connection = await asyncpg.connect(url)
@@ -125,7 +124,174 @@ def run_original_provider():
 @pytest.fixture
 def run_original_database(run_original_provider):
     async def run(provider, program, payload, *, fixtures=()):
-        package_path = "utilities/database-remote" if provider == "remote" else f"bonds/database/{provider}"
-        return await run_original_provider(package_path, program, payload, fixtures=fixtures)
+        package_path = (
+            "utilities/database-remote"
+            if provider == "remote"
+            else f"bonds/database/{provider}"
+        )
+        return await run_original_provider(
+            package_path, program, payload, fixtures=fixtures
+        )
 
     return run
+
+
+@pytest.fixture
+def compare_mounted_resource(resource_database, run_original_provider):
+    async def compare(resource, router, schema, feature, cases):
+        fixtures = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
+        if not fixtures:
+            pytest.skip(
+                "The original Express and SQLite resource fixtures are required"
+            )
+        from httpx import ASGITransport, AsyncClient
+        from molecule_api.bond import BondRegistry
+        from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
+        from molecule_api.server import USER, create_app
+
+        prefix = f"/api/{resource}s"
+        schema_file = (
+            Path(__file__).resolve().parents[1] / "src/molecule_api/schemas" / schema
+        )
+        reference = await run_original_provider(
+            f"resources/{resource}",
+            """
+            const sqlite = await import('@molecule/api-database-sqlite');
+            const database = await import('@molecule/api-database');
+            const {default: express} = await import('express');
+            const pool = sqlite.createPool({path: ':memory:'});
+            database.setPool(pool);
+            database.setStore(sqlite.createStore(pool));
+            for (const command of sqlite.translateDdlToSqlite(data.schema).split(';')) {
+              if (command.trim()) await pool.query(command);
+            }
+            const personas = {
+              owner: '11111111-2222-4555-8222-111111111111',
+              observer: '22222222-3333-4555-8222-222222222222',
+            };
+            const app = express();
+            app.use(express.json());
+            app.use((req, res, next) => {
+              const userId = personas[req.get('x-fixture-persona')];
+              if (userId) res.locals.session = {userId};
+              next();
+            });
+            if (data.router) {
+              app.use(data.prefix, provider[data.router]());
+            } else {
+              for (const route of provider.routes) {
+                const middlewares = (route.middlewares ?? []).map(name => {
+                  if (name !== 'authenticate') throw new Error('Unknown fixture middleware ' + name);
+                  return (_req, res, next) => {
+                    if (res.locals.session) next();
+                    else res.status(401).json({error: 'Unauthorized'});
+                  };
+                });
+                app[route.method]('/api' + route.path, ...middlewares,
+                  provider.requestHandlerMap[route.handler]);
+              }
+            }
+            const server = app.listen(0, '127.0.0.1');
+            await new Promise((resolve, reject) => {
+              server.once('listening', resolve);
+              server.once('error', reject);
+            });
+            let id = '';
+            const result = [];
+            try {
+              for (const [method, path, persona, body] of data.cases) {
+                const headers = {'x-fixture-persona': persona};
+                if (body !== null) headers['content-type'] = 'application/json';
+                const response = await fetch(
+                  'http://127.0.0.1:' + server.address().port + data.prefix + path.replace(':id', id),
+                  {method, headers, body: body !== null ? JSON.stringify(body) : undefined},
+                );
+                const document = response.status === 204 ? null : await response.json();
+                if (method === 'POST' && path === '' && response.status === 201) id = document.id;
+                result.push([response.status, document]);
+              }
+            } finally {
+              await new Promise(resolve => server.close(resolve));
+              await pool.end();
+            }
+            process.stdout.write(JSON.stringify(result));
+            """,
+            {
+                "schema": schema_file.read_text(),
+                "cases": cases,
+                "prefix": prefix,
+                "router": router,
+            },
+            fixtures=(fixtures,),
+        )
+
+        key = secrets.token_hex(32)
+        bonds = BondRegistry()
+        bonds.bond("database", resource_database)
+        bonds.bond("jwt", JwtSessionTokens(key, key, "HS256"))
+        bonds.bond("password", BcryptPassword(4))
+        app = create_app(bonds, [USER, feature])
+        actual = []
+        async with (
+            app.router.lifespan_context(app),
+            AsyncClient(
+                transport=ASGITransport(app=app), base_url="http://fixture.test"
+            ) as client,
+        ):
+            actors = {"none": {}}
+            for persona in ("owner", "observer"):
+                signup = await client.post(
+                    "/api/users",
+                    json={
+                        "username": f"{resource}-fixture-{persona}",
+                        "password": "valid-password",
+                    },
+                )
+                assert signup.status_code == 201
+                actors[persona] = {
+                    "Authorization": "Bearer " + signup.json()["accessToken"]
+                }
+            client.cookies.clear()
+            identifier = ""
+            for method, path, persona, body in cases:
+                response = await client.request(
+                    method,
+                    prefix + path.replace(":id", identifier),
+                    headers=actors[persona],
+                    json=body,
+                )
+                document = None if response.status_code == 204 else response.json()
+                if method == "POST" and not path and response.status_code == 201:
+                    identifier = document["id"]
+                actual.append([response.status_code, document])
+        for request, observed, expected in zip(cases, actual, reference, strict=True):
+            assert _normalize_resource_fixture(observed) == _normalize_resource_fixture(
+                expected
+            ), tuple(request[:3])
+
+    return compare
+
+
+def _normalize_resource_fixture(value):
+    if isinstance(value, list):
+        if len(value) == 2 and value[0] == 401:
+            return [401]
+        return [_normalize_resource_fixture(item) for item in value]
+    if isinstance(value, dict):
+        return {
+            name: _normalize_resource_fixture(item)
+            for name, item in value.items()
+            if name
+            not in {
+                "id",
+                "owner_id",
+                "medication_id",
+                "user_id",
+                "created_at",
+                "updated_at",
+                "userId",
+                "createdAt",
+                "updatedAt",
+            }
+        }
+    return value

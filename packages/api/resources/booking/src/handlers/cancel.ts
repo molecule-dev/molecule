@@ -61,19 +61,20 @@ export async function cancel(req: MoleculeRequest, res: MoleculeResponse): Promi
     }
 
     const now = new Date().toISOString()
-    const metadata: Record<string, unknown> = row.metadata ? JSON.parse(row.metadata) : {}
+    const metadata = { ...toBooking(row).metadata }
     if (input?.reason) metadata.cancellationReason = input.reason
+    const savedMetadata = Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null
 
     await updateById('bookings', row.id, {
       status: 'cancelled',
-      metadata: Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null,
+      metadata: savedMetadata,
       updatedAt: now,
     })
 
     const updatedRow: BookingRow = {
       ...row,
       status: 'cancelled',
-      metadata: Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null,
+      metadata: savedMetadata,
       updatedAt: now,
     }
 

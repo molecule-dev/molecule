@@ -11,8 +11,6 @@ from tempfile import TemporaryDirectory
 
 import pytest
 from fastapi.testclient import TestClient
-from pydantic import ValidationError
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.resources.event_types import (
@@ -24,6 +22,7 @@ from molecule_api.resources.event_types import (
     generate_slots,
 )
 from molecule_api.server import EVENT_TYPE, USER, create_app
+from pydantic import ValidationError
 
 
 def test_event_type_routes_and_atomic_replacement(resource_database):
@@ -338,3 +337,60 @@ async def test_event_type_validation_and_slot_generation_match_typescript():
         else []
         for case in slots
     ] == expected["slots"]
+
+
+async def test_event_type_routes_match_original_sqlite_resource(
+    compare_mounted_resource,
+):
+    event = {
+        "name": "Fixture meeting",
+        "slug": "fixture-meeting",
+        "location_kind": "custom",
+        "location_value": {"type": "call"},
+        "buffer_before_minutes": 5,
+        "buffer_after_minutes": 10,
+    }
+    published = "/by-slug/fixture-meeting"
+    availability = published + "/availability"
+    rules = "/availability/rules"
+    monday = {
+        "day_of_week": 1,
+        "start_minute": 540,
+        "end_minute": 660,
+        "timezone": "UTC",
+    }
+    cases = [
+        ["GET", "", "none", None],
+        [
+            "POST",
+            "",
+            "owner",
+            {"name": "", "slug": "-invalid", "duration_minutes": "30"},
+        ],
+        ["POST", "", "owner", event],
+        ["GET", "", "owner", None],
+        ["GET", published, "none", None],
+        ["GET", "/:id", "owner", None],
+        ["GET", "/:id", "observer", None],
+        ["PUT", "/:id", "observer", {"is_active": False}],
+        ["DELETE", "/:id", "observer", None],
+        ["GET", availability, "none", None],
+        ["GET", availability + "?date=not-a-date", "none", None],
+        ["PUT", rules, "owner", [monday, {**monday, "day_of_week": 3}]],
+        ["GET", rules, "owner", None],
+        ["GET", rules, "observer", None],
+        ["GET", availability + "?date=2027-02-01", "none", None],
+        ["GET", availability + "?date=2027-02-02", "none", None],
+        ["PUT", "/:id", "owner", {"is_active": False}],
+        ["GET", published, "none", None],
+        ["GET", "", "owner", None],
+        ["DELETE", "/:id", "owner", None],
+        ["GET", "", "owner", None],
+    ]
+    await compare_mounted_resource(
+        "event-type",
+        "createEventTypeRouter",
+        "event_types.sql",
+        EVENT_TYPE,
+        cases,
+    )
