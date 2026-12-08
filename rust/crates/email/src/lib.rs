@@ -4,11 +4,13 @@ mod capture;
 mod mailgun;
 mod resend;
 mod sendgrid;
+mod sendmail;
 
 pub use capture::Capture;
 pub use mailgun::{Mailgun, MailgunOptions};
 pub use resend::{Resend, ResendOptions};
 pub use sendgrid::{SendGrid, SendGridOptions};
+pub use sendmail::{Sendmail, SendmailConfig};
 mod smtp;
 
 pub use smtp::{Authentication, Security, Smtp, SmtpConfig};

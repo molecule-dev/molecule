@@ -586,7 +586,16 @@ jobs:
         env:
           MOLECULE_TEST_SMTP_PORT: ${{ job.services.mailpit.ports[1025] }}
           MOLECULE_TEST_MAILPIT_PORT: ${{ job.services.mailpit.ports[8025] }}
-        run: cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
+          MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
+        run: |
+          cargo +stable test -p molecule-api-email --locked --test email_contract -- --ignored
+          cat > "$RUNNER_TEMP/rust-mailpit-sendmail" <<'SH'
+          #!/bin/sh
+          exec docker exec -i "$MOLECULE_TEST_MAILPIT_CONTAINER" /mailpit sendmail -S 127.0.0.1:1025 "$@"
+          SH
+          chmod 700 "$RUNNER_TEMP/rust-mailpit-sendmail"
+          export MOLECULE_TEST_SENDMAIL_PATH="$RUNNER_TEMP/rust-mailpit-sendmail"
+          cargo +stable test -p molecule-api-email --locked --test sendmail_contract sendmail_submits_real_mime_to_isolated_mailpit -- --ignored --exact
       - name: Run live RabbitMQ contract
         working-directory: rust
         env:

@@ -4065,7 +4065,27 @@
         "@molecule/api-bond",
         "@molecule/api-emails"
       ],
-      "status": "unported"
+      "status": "verified",
+      "evidence": [
+        {
+          "case": "sendmail_passes_a_private_mime_message_and_full_envelope",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/sendmail_contract.rs"
+        },
+        {
+          "case": "sendmail_classifies_exit_timeout_and_missing_binary_without_stderr",
+          "mode": "contract",
+          "path": "rust/crates/email/tests/sendmail_contract.rs"
+        },
+        {
+          "case": "sendmail_submits_real_mime_to_isolated_mailpit",
+          "mode": "local-live",
+          "path": "rust/crates/email/tests/sendmail_contract.rs"
+        }
+      ],
+      "implementation": [
+        "rust/crates/email/src/sendmail.rs"
+      ]
     },
     "@molecule/api-emails-ses": {
       "group": "bonds",
