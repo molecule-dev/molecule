@@ -5779,9 +5779,30 @@
         "@molecule/api-image",
         "@molecule/api-image-sharp"
       ],
-      "status": "unported",
-      "evidence": [],
-      "implementation": []
+      "status": "partial",
+      "evidence": [
+        {
+          "mode": "contract",
+          "path": "go/utilities/imagecompositor/composite_test.go",
+          "case": "TestCompositingMatchesTypeScriptPixels"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/imagecompositor/composite_test.go",
+          "case": "TestCompositeHTTPBufferContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/imagecompositor/composite_test.go",
+          "case": "TestCompositeRejectsMalformedMasksAndResourceLimits"
+        }
+      ],
+      "implementation": [
+        "go/utilities/imagecompositor/composite.go",
+        "go/utilities/imagecompositor/color.go",
+        "go/utilities/imagecompositor/raster.go",
+        "go/utilities/imagecompositor/handler.go"
+      ]
     },
     "@molecule/api-image-jimp": {
       "group": "bonds",

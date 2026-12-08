@@ -9803,5 +9803,31 @@
         "receipt": "go/evidence/local-live-image-f11cb669c9.json"
       }
     ]
+  },
+  "@molecule/api-image-compositor": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/imagecompositor/composite.go",
+      "go/utilities/imagecompositor/color.go",
+      "go/utilities/imagecompositor/raster.go",
+      "go/utilities/imagecompositor/handler.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestCompositingMatchesTypeScriptPixels"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestCompositeHTTPBufferContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/imagecompositor/composite_test.go",
+        "case": "TestCompositeRejectsMalformedMasksAndResourceLimits"
+      }
+    ]
   }
 }
