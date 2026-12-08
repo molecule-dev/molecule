@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "6f3eaa5bbd41ebcdcfd6d21e27adf33562298ad3",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-08T01:08:59Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/translation/llm/llm_test.go",
+      "case": "TestOpenAIProtectedTranslationLive",
+      "status": "passed"
+    }
+  ]
+}

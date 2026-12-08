@@ -2110,7 +2110,8 @@
         {
           "mode": "vendor-live",
           "path": "go/bonds/translation/llm/llm_test.go",
-          "case": "TestOpenAIProtectedTranslationLive"
+          "case": "TestOpenAIProtectedTranslationLive",
+          "receipt": "go/evidence/vendor-live-openai-translation-6f3eaa5bbd.json"
         }
       ],
       "implementation": [
