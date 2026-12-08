@@ -94,8 +94,12 @@ export async function reserve(req: MoleculeRequest, res: MoleculeResponse): Prom
       return { status: 201, data: reservation.data! } as const
     })
     if (result.status !== 201) {
+      const options = { defaultValue: result.message }
       res.status(result.status).json({
-        error: t(result.key, undefined, { defaultValue: result.message }),
+        error:
+          result.status === 404
+            ? t('inventory.error.stockNotFound', undefined, options)
+            : t('inventory.error.insufficientAvailable', undefined, options),
         errorKey: result.key,
       })
       return

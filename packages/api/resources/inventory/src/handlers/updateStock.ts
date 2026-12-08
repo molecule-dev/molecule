@@ -58,8 +58,15 @@ export async function updateStock(req: MoleculeRequest, res: MoleculeResponse): 
     res.json(stock)
   } catch (error) {
     if (error instanceof StockAdjustmentError) {
+      const options = { defaultValue: error.message }
+      const message =
+        error.key === 'inventory.error.insufficientStock'
+          ? t('inventory.error.insufficientStock', undefined, options)
+          : error.key === 'inventory.error.insufficientStockSet'
+            ? t('inventory.error.insufficientStockSet', undefined, options)
+            : t('inventory.error.invalidAdjustment', undefined, options)
       res.status(error.status).json({
-        error: t(error.key, undefined, { defaultValue: error.message }),
+        error: message,
         errorKey: error.key,
       })
       return

@@ -75,8 +75,11 @@ export async function settle(
   } catch (error) {
     logger.error(`Failed to ${operation} reservation`, { reservationId, error })
     const key = confirm ? 'inventory.error.confirmFailed' : 'inventory.error.releaseFailed'
+    const options = { defaultValue: `Failed to ${operation} reservation` }
     res.status(500).json({
-      error: t(key, undefined, { defaultValue: `Failed to ${operation} reservation` }),
+      error: confirm
+        ? t('inventory.error.confirmFailed', undefined, options)
+        : t('inventory.error.releaseFailed', undefined, options),
       errorKey: key,
     })
   }
