@@ -7,6 +7,7 @@ license.workspace = true
 
 [dependencies]
 async-trait.workspace = true
+base64.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-http = { path = "../http", version = "=0.1.0" }
 reqwest.workspace = true
@@ -17,6 +18,7 @@ tokio.workspace = true
 uuid.workspace = true
 
 [dev-dependencies]
+axum.workspace = true
 molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 
 [lints]

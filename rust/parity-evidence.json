@@ -7374,6 +7374,24 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-search-elasticsearch": {
+    "checks": [
+      {
+        "case": "elasticsearch_index_protocol_scopes_mapping_crud_and_partial_bulk_outcomes",
+        "mode": "stub-server",
+        "path": "rust/crates/search/tests/elasticsearch_contract.rs"
+      },
+      {
+        "case": "elasticsearch_search_protocol_preserves_browse_facets_highlights_and_autocomplete",
+        "mode": "stub-server",
+        "path": "rust/crates/search/tests/elasticsearch_contract.rs"
+      }
+    ],
+    "implementation": [
+      "rust/crates/search/src/elasticsearch.rs"
+    ],
+    "status": "partial"
+  },
   "@molecule/api-search-meilisearch": {
     "checks": [
       {

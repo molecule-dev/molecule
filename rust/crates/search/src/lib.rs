@@ -1,4 +1,4 @@
-//! Search providers for Meilisearch and Typesense.
+//! Search providers for Elasticsearch, Meilisearch, Typesense, and SQL databases.
 
 pub mod database;
 
@@ -8,9 +8,11 @@ use molecule_api::search::{Document, SearchError, SearchQuery, SearchResult};
 use molecule_api_http::{ServiceClient as Http, accepted, body, json, send};
 use serde_json::Value;
 
+mod elasticsearch;
 mod meilisearch;
 mod typesense;
 
+pub use elasticsearch::{Elasticsearch, ElasticsearchAuth, ElasticsearchOptions};
 pub use meilisearch::Meilisearch;
 pub use typesense::Typesense;
 
