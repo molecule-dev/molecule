@@ -70,6 +70,12 @@ struct Providers {
     named: IndexMap<String, ErasedProvider>,
 }
 
+pub(crate) enum DefaultProvider<T: ?Sized> {
+    Missing,
+    Ambiguous,
+    Selected(Arc<T>),
+}
+
 /// A missing provider required by a consumer or startup validation.
 #[derive(Debug, Eq, PartialEq)]
 pub struct MissingBond {
@@ -166,6 +172,34 @@ impl Registry {
             .as_ref()?
             .downcast_ref::<Arc<T>>()
             .cloned()
+    }
+
+    pub(crate) fn default_or_only_named<T: ?Sized + Send + Sync + 'static>(
+        &self,
+        category: Category<T>,
+    ) -> DefaultProvider<T> {
+        let providers = self.providers.read().expect("bond registry lock poisoned");
+        let Some(category) = providers.get(&category.key()) else {
+            return DefaultProvider::Missing;
+        };
+        if let Some(provider) = category
+            .singleton
+            .as_ref()
+            .and_then(|provider| provider.downcast_ref::<Arc<T>>())
+        {
+            return DefaultProvider::Selected(provider.clone());
+        }
+        if category.named.len() > 1 {
+            return DefaultProvider::Ambiguous;
+        }
+        category
+            .named
+            .values()
+            .next()
+            .and_then(|provider| provider.downcast_ref::<Arc<T>>())
+            .map_or(DefaultProvider::Missing, |provider| {
+                DefaultProvider::Selected(provider.clone())
+            })
     }
 
     /// Retrieve a provider by its category and name.

@@ -379,6 +379,25 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-ai-agents": {
+    "status": "verified",
+    "implementation": [
+      "rust/crates/molecule-api/src/ai_agents.rs",
+      "rust/crates/molecule-api/src/bond.rs"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_agents_contract.rs",
+        "case": "agent_bonds_handle_direct_and_named_defaults_ambiguity_and_explicit_precedence"
+      },
+      {
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_agents_contract.rs",
+        "case": "swappable_agent_result_preserves_the_public_wire_shape"
+      }
+    ]
+  },
   "@molecule/api-ai-alibaba": {
     "checks": [
       {

@@ -6,6 +6,7 @@ pub mod activity;
 pub mod agent_run;
 pub mod agent_transcript;
 pub mod ai;
+pub mod ai_agents;
 pub mod ai_decisions;
 pub mod ai_image_generation;
 pub mod ai_speech;
