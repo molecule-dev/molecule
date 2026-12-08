@@ -150,6 +150,55 @@ describe('the calls the reader writes', () => {
       expect([...refused(["cm.bgColor('tile-present')"], declared).keys()]).toEqual([0])
     },
   )
+
+  it(
+    'take the conditions, the widths, the ranges and the fallbacks the flagship apps needed, and refuse what is no value of them',
+    { timeout: 120_000 },
+    () => {
+      const taken = [
+        "cm.when({ group: 'hover', name: 'reaction' }).textColor('primary')",
+        "cm.when({ descendants: 'button' }).minH({ px: 44 })",
+        "cm.when({ children: 'button' }).flexShrink(0)",
+        'cm.when({ children: true }).flexShrink(0)',
+        "cm.when({ from: { px: 480 } }).textSize('6xl')",
+        "cm.when({ below: { px: 420 } }).display('block')",
+        "cm.when({ on: 'hover', important: true }).bgColor('surface-secondary')",
+        'cm.gridTemplate([{ min: 0, max: { fr: 1 } }, { px: 320 }])',
+        "cm.gridTemplate(['max-content', 'min-content', { min: 'auto', max: 'max-content' }])",
+        "cm.gridAutoTracks({ min: 0, max: { fr: 1 } }, 'y')",
+        "cm.bgGradient({ to: 'bottom-right', stops: [{ color: 'primary' }] })",
+        "cm.bgGradient({ angle: 160, stops: [{ color: 'primary', alpha: 8, at: 100 }, { color: 'transparent' }] })",
+        "cm.bgGradient({ angle: 45, stops: [{ color: { var: '--glow', fallback: 'white' } }] })",
+        "cm.bgImage('https://example.com/a.png')",
+        "cm.textColor({ var: '--color-on-warning', fallback: '#2a1c00' })",
+        "cm.sp('pb', { safeArea: 'bottom' })",
+        'cm.hideScrollbar',
+        "cm.outlineStyle('dashed')",
+        'cm.grayscale()',
+        'cm.grayscale(30)',
+        'cm.borderWidth({ px: 1.5 })',
+        'cm.verticalAlign({ px: -3 })',
+      ]
+      expect(
+        Object.fromEntries([...refused(taken)].map(([at, message]) => [taken[at], message])),
+      ).toEqual({})
+      // A gradient runs by its angle or by its side, never both and never neither. A least of a
+      // track is nothing, its content or a length: not a number. A fallback is a colour the theme
+      // holds in every build: not one of the palette, and not a variable. The outline removed is
+      // the member that gives its width.
+      const notTaken = [
+        'cm.bgGradient({ stops: [{ color: "primary" }] })',
+        'cm.bgGradient({ angle: 135, to: "top", stops: [{ color: "primary" }] })',
+        'cm.gridTemplate([{ min: 1, max: { fr: 1 } }])',
+        'cm.textColor({ var: "--x", fallback: "emerald-500" })',
+        'cm.textColor({ var: "--x", fallback: { var: "--y" } })',
+        'cm.outlineStyle("none")',
+        'cm.when({ from: { px: "480" } })',
+        'cm.when({ descendants: true })',
+      ]
+      expect([...refused(notTaken).keys()]).toEqual(notTaken.map((_, at) => at))
+    },
+  )
 })
 
 /** The interface's source, where its documentation shows the declaration an app writes. */

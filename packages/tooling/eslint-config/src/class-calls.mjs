@@ -86,6 +86,15 @@ const MAX_DECLARATIONS = 200
  *   not declared in `src/app-fonts.d.ts`.
  * @property {ComposerKeeps} composerKeeps Whether the composer leaves a list as it stands.
  * @property {DrawsNothing} drawsNothing Whether a class draws nothing on its own.
+ * @property {((tokens: string[]) => string[]) | undefined} foldClassPhrases The list with the
+ *   classes a member returns as several of them (`cm.hideScrollbar()`) as the one text that stands
+ *   for the call, where they all stand in it; `undefined` where the bond cannot say.
+ */
+
+/**
+ * The classes a member returns as several of them, each list a text that stands for its call.
+ *
+ * @typedef {{ member: string, classes: string[], extra?: string[] }} ClassPhrase
  */
 
 /**
@@ -212,7 +221,7 @@ function familyNameOf(token) {
 /**
  * The bond's reading, for one workspace.
  *
- * @param {{ classCallSource: (token: string, colours?: ReadonlySet<string>, same?: unknown, app?: object) => (string | null), COLOR_NAMES?: unknown, DRAWS_NOTHING?: unknown }} bond - The bond the workspace installs.
+ * @param {{ classCallSource: (token: string, colours?: ReadonlySet<string>, same?: unknown, app?: object) => (string | null), COLOR_NAMES?: unknown, DRAWS_NOTHING?: unknown, foldClassPhrases?: unknown }} bond - The bond the workspace installs.
  * @param {Set<string> | null} defined - The colours the workspace's build defines.
  * @param {DeclaredNames} names - What the workspace declares in the files under its `src`.
  * @param {((tokens: string[]) => string) | null} compose - The class map's composer with its
@@ -232,6 +241,11 @@ function forWorkspace(bond, defined, names, compose, same) {
   const nothing = new Set(Array.isArray(bond.DRAWS_NOTHING) ? bond.DRAWS_NOTHING.map(String) : [])
   return {
     classCallSource: (token) => bond.classCallSource(token, colours, same ?? undefined, app),
+    // The classes a member returns as several of them are read where they all stand in a list.
+    foldClassPhrases:
+      typeof bond.foldClassPhrases === 'function'
+        ? (tokens) => bond.foldClassPhrases(tokens)
+        : undefined,
     undeclaredColours(tokens) {
       if (!defined) return null
       const missing = new Set()

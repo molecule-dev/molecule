@@ -154,7 +154,17 @@ function oneMixSpace(css) {
  *   - a length of zero with its unit and without (`0px 12px` is `0 12px`);
  *   - a colour mixed towards transparent in one space and in another;
  *   - a number with a zero that changes nothing (`--tw-leading: 1.0` is `1`);
+ *   - a filter's share as a number and as its percent (`grayscale(0.3)` is `grayscale(30%)`);
+ *   - a colour written `rgb(` and `rgba(` (`rgb(0,0,0,0.04)` is `rgba(0,0,0,0.04)`);
+ *   - the whitespace after a comma (`minmax(0, 1fr)` is `minmax(0,1fr)`);
  *   - a string in double quotes and in single ones (`content: ""` is `content: ''`).
+ *
+ * @remarks
+ * Each of those is one value by what CSS defines, not by what a build happens to output: a share
+ * given to a filter is a number where 1 is the whole, or the same as a percent; `rgb()` and
+ * `rgba()` are one function under two names; whitespace after a comma separates values and nothing
+ * else. Chromium 156 was asked too (2026-12-08): each pair computes to the same style, and renders
+ * the same pixels, while a share one percent off, or an alpha one hundredth off, does not.
  *
  * @param {string} css - The CSS of one class.
  * @returns {string} The CSS with each of those values as the other writes it.
@@ -167,7 +177,13 @@ function alike(css) {
       .replace(/\b0px\b/g, '0')
       .replace(/(?<![\w.])(-?\d+\.\d+)(?![\d.])(?=\s*[;,)\s]|$)/g, (_, number) =>
         String(Number(number)),
-      ),
+      )
+      .replace(/\brgb\(/g, 'rgba(')
+      .replace(
+        /\b(grayscale|brightness|contrast|invert|sepia|saturate|opacity)\((\d*\.?\d+)\)/g,
+        (_, name, number) => `${name}(${Number((Number(number) * 100).toFixed(4))}%)`,
+      )
+      .replace(/,\s+/g, ','),
   )
   // What the first step left in quotes is each string: one in double quotes is written as it is
   // in single ones, where a single quote inside is escaped.

@@ -125,6 +125,32 @@ describe('loadTailwindOracle', () => {
     expect(oracle.sameRule('content-["a"]', "content-['b']")).toBe(false)
     expect(oracle.sameRule('leading-[1.0]', 'leading-[1]')).toBe(true)
     expect(oracle.sameRule('leading-[1.5]', 'leading-[1]')).toBe(false)
+    // A filter's share as a number is the same share as a percent, and `rgb()` is `rgba()`. Each
+    // pair was asked of Chromium 156 (2026-12-08): the same computed style and the same pixels.
+    expect(oracle.sameRule('grayscale-[0.3]', 'grayscale-30')).toBe(true)
+    expect(oracle.sameRule('grayscale-[0.3]', 'grayscale-31')).toBe(false)
+    expect(
+      oracle.sameRule(
+        'shadow-[0_8px_30px_rgb(0,0,0,0.04)]',
+        'shadow-[0_8px_30px_rgba(0,0,0,0.04)]',
+      ),
+    ).toBe(true)
+    expect(
+      oracle.sameRule(
+        'shadow-[0_8px_30px_rgb(0,0,0,0.04)]',
+        'shadow-[0_8px_30px_rgba(0,0,0,0.05)]',
+      ),
+    ).toBe(false)
+    // The whitespace after a comma separates values and is nothing of its own.
+    expect(oracle.sameRule('auto-rows-fr', 'auto-rows-[minmax(0,1fr)]')).toBe(true)
+    expect(oracle.sameRule('auto-rows-fr', 'auto-rows-[1fr]')).toBe(false)
+    // A class written to win by a `!` after it, as Tailwind 4 writes it, is the one Tailwind 3
+    // wrote with it in front; and neither is the class without it.
+    expect(oracle.sameRule('!text-sm', 'text-sm!')).toBe(true)
+    expect(oracle.sameRule('text-sm', 'text-sm!')).toBe(false)
+    // A text in quotes is not touched by either: a comma and an `rgb(` inside it are its own.
+    expect(oracle.sameRule("content-['a, b']", "content-['a,b']")).toBe(false)
+    expect(oracle.sameRule("content-['rgb(1)']", "content-['rgba(1)']")).toBe(false)
     // The CSS of one class is the build's answer itself.
     expect(oracle.ruleOf('shrink-0')).toBe('.shrink-0 {\n  flex-shrink: 0;\n}\n')
     expect(oracle.ruleOf('chart-tooltip')).toBeNull()

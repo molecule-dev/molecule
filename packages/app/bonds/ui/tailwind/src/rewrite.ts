@@ -34,6 +34,59 @@ export interface ClassListCalls {
 }
 
 /**
+ * A member that returns several classes, read where all of them stand together in a class list.
+ * `extra` holds classes that are written beside them and are left out with them: a declaration
+ * no browser in use honours (`-ms-overflow-style`, which only Internet Explorer and the old Edge had).
+ */
+export interface ClassPhrase {
+  readonly member: string
+  readonly classes: readonly string[]
+  readonly extra?: readonly string[]
+}
+
+/** The class phrases of the Tailwind class map. */
+export const CLASS_PHRASES: readonly ClassPhrase[] = [
+  {
+    member: 'hideScrollbar',
+    classes: classMap.hideScrollbar.split(/\s+/),
+    extra: ['[-ms-overflow-style:none]'],
+  },
+]
+
+/** A phrase's classes as the one text that stands for them in a class list. */
+const phraseText = (phrase: ClassPhrase): string => phrase.classes.join(' ')
+
+/**
+ * Reads a list of class names with each phrase of {@link CLASS_PHRASES} that is in it as the one
+ * text that stands for its call: the phrase's classes in the order its member writes them, where
+ * the first of them stood. The classes it leaves out go with them.
+ *
+ * @param tokens - The class names of a list, in order.
+ * @returns The class names, each phrase as one of them.
+ */
+export function foldClassPhrases(tokens: readonly string[]): readonly string[] {
+  // Where a phrase stands, and the places it takes with it.
+  const stands = new Map<number, string>()
+  const leftOut = new Set<number>()
+  for (const phrase of CLASS_PHRASES) {
+    const found = phrase.classes.map((own) =>
+      tokens.findIndex((token, at) => token === own && !leftOut.has(at)),
+    )
+    // The phrase is in the list where each of its classes is.
+    if (found.includes(-1)) continue
+    for (const at of found) leftOut.add(at)
+    for (const own of phrase.extra ?? []) {
+      const at = tokens.findIndex((token, index) => token === own && !leftOut.has(index))
+      if (at !== -1) leftOut.add(at)
+    }
+    stands.set(Math.min(...found), phraseText(phrase))
+  }
+  return tokens.flatMap((token, at) =>
+    stands.has(at) ? [stands.get(at) ?? ''] : leftOut.has(at) ? [] : [token],
+  )
+}
+
+/**
  * Classes the Tailwind build accepts that draw nothing on their own: the switches of Tailwind 3,
  * which turned its transform and filter utilities on.
  *
@@ -140,6 +193,8 @@ function writtenArgs(call: ParsedPrimitive): string[] | null {
  * @returns The call as source text, or `null` when the interface takes no such call.
  */
 export function callSource(call: ParsedPrimitive): string | null {
+  // The classes a member returns as several are one call of its own.
+  if (call.phrase === true) return `cm.${call.method}()`
   const args = writtenArgs(call)
   if (args === null) return null
   // A member that is a class of its own is read, not called.
@@ -175,10 +230,20 @@ export function classCallOf(
   same?: SameRule,
   app?: AppNames,
 ): ParsedPrimitive | null {
+  // A member that returns several classes, read where they all stand in the list.
+  const phrase = CLASS_PHRASES.find((candidate) => phraseText(candidate) === token)
+  if (phrase) return { method: phrase.member, args: [], condition: {}, phrase: true }
   for (const parsed of primitiveReadings(token, colours, app)) {
     const out = emitted(parsed)
     if (out === null) continue
-    if (out === token || out === token.replaceAll('[color:var(', '[var(')) return parsed
+    // A colour in brackets with its type written out (`border-[color:var(--line)]`) is the class
+    // without it, as is a gradient with its own (`bg-[image:linear-gradient(…)]`).
+    if (
+      out === token ||
+      out === token.replaceAll('[color:var(', '[var(') ||
+      out === token.replace('[image:', '[')
+    )
+      return parsed
     if (same?.(token, out) === true) return parsed
   }
   return null
@@ -201,8 +266,12 @@ export function classCallOf(
  * classCallSource('bg-[var(--chart-color)]') // "cm.bgColor({ var: '--chart-color' })"
  * classCallSource('bg-accent', new Set(['accent'])) // "cm.bgColor('accent')"
  * classCallSource('flex-shrink-0', undefined, sameRule) // "cm.flexShrink(0)"
+ * classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden') // "cm.hideScrollbar()"
  * ```
  *
+ * @remarks
+ * The classes a member returns as several of them ({@link CLASS_PHRASES}) are read where they all
+ * stand in one class list, as the one call that returns them.
  * @param token - One class, with any conditions.
  * @param colours - The colours of the caller's workspace the table does not name, such as the ones
  *   its stylesheet declares (`--color-accent`); without them a class naming one is left unread.
@@ -229,6 +298,8 @@ export function classCallSource(
  * ```ts
  * classListCalls('bg-surface rounded-xl hover:bg-primary/10')
  * // { calls: ["cm.bgColor('surface')", "cm.cornerRadius('xl')", "cm.when({ on: 'hover' }).bgColor('primary', 10)"], unread: [] }
+ * classListCalls('overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden')
+ * // { calls: ["cm.overflow('auto', 'x')", "cm.hideScrollbar()"], unread: [] }
  * ```
  * @param classList - The class list: one or more classes separated by spaces.
  * @param colours - The colours of the caller's workspace the table does not name.
@@ -245,7 +316,9 @@ export function classListCalls(
 ): ClassListCalls {
   const calls: string[] = []
   const unread: string[] = []
-  for (const token of classList.split(/\s+/).filter(Boolean)) {
+  // The classes a member returns as several of them are read where they all stand here.
+  const tokens = foldClassPhrases(classList.split(/\s+/).filter(Boolean))
+  for (const token of tokens) {
     const call = classCallSource(token, colours, same, app)
     if (call) calls.push(call)
     else unread.push(token)

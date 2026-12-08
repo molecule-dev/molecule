@@ -62,6 +62,18 @@ export type Fraction =
  */
 export type Measure = { px: number } | { rem: number } | { em: number }
 
+/** An edge of the window a device keeps clear: a notch, a curved corner, a home bar. */
+export type SafeAreaEdge = 'top' | 'bottom' | 'left' | 'right'
+
+/**
+ * The room the system keeps clear at one edge of the window, as a length for padding and
+ * margins (`sp('pb', { safeArea: 'bottom' })`). The system sets it; it is `0` where it keeps
+ * nothing clear.
+ */
+export interface SafeAreaInset {
+  readonly safeArea: SafeAreaEdge
+}
+
 /**
  * A whole number. A percentage is a whole number of percent: `50`, never `0.5`. A fraction
  * written as a literal does not compile (`cm.opacity(0.5)`); a number held in a variable is
@@ -348,11 +360,22 @@ export type HexColor = `#${string}`
 
 /**
  * A colour a shadow or a gradient stop takes: written as red, green and blue, as a hex number, as
- * a role of the theme (read from the theme's variable for it), from a CSS variable, or as one of
- * `black` and `white`.
+ * a role of the theme or a colour the app adds ({@link AppColors}; each read from the theme's
+ * variable for it), from a CSS variable, or as one of the colours that are the same in any theme:
+ * `black`, `white`, `transparent` (nothing shown: a stop that fades out), `current` (the element's
+ * own text colour) and `inherit`.
  */
 export type EffectColor =
-  RgbColor | HexColor | ThemeColorRole | CssColorVariable | 'black' | 'white'
+  | RgbColor
+  | HexColor
+  | ThemeColorRole
+  | keyof AppColors
+  | CssColorVariable
+  | 'black'
+  | 'white'
+  | 'transparent'
+  | 'current'
+  | 'inherit'
 
 /**
  * One shadow an element casts: how far it falls to the right and down, how far its edge blurs
@@ -394,22 +417,47 @@ export interface BoxShadow {
 export interface GradientStop {
   readonly color: EffectColor
   readonly at?: number
+  /** How much of the colour the band shows, in percent of a whole: `50` is half. */
+  readonly alpha?: number
 }
 
-/** A background that blends from one colour to another along a line: the stops, and the line's angle in degrees, clockwise from pointing up (`135` runs to the bottom right). */
-export interface LinearGradient {
-  readonly angle: number
-  readonly stops: readonly GradientStop[]
-}
+/** Where a gradient line ends: an edge of the element, or a corner. */
+export type GradientSide =
+  'top' | 'right' | 'bottom' | 'left' | 'top-right' | 'bottom-right' | 'bottom-left' | 'top-left'
+
+/**
+ * A background that blends from one colour to another along a line: the stops, and where the
+ * line runs. Either its angle in degrees, clockwise from pointing up (`135` runs to the bottom
+ * right), or the edge or corner it runs to (`to: 'bottom-right'`: the line follows the element's
+ * shape, where an angle does not); never both.
+ */
+export type LinearGradient =
+  | {
+      readonly angle: number
+      readonly to?: undefined
+      readonly stops: readonly GradientStop[]
+    }
+  | {
+      readonly angle?: undefined
+      readonly to: GradientSide
+      readonly stops: readonly GradientStop[]
+    }
 
 /**
  * A colour read where the element sits, from a CSS variable: one the theme sets for each mode, or
  * one an element sets for itself (`style={{ '--chart-color': color }}`). Web only: a platform
- * without CSS variables has no value to read there, and shows none.
+ * without CSS variables has no value to read there, and shows none. `fallback` is the colour
+ * shown where the variable is set to nothing.
  */
 export interface CssColorVariable {
   /** The variable's name, starting with `--`. */
   readonly var: string
+  /**
+   * The colour shown where the variable is set to nothing: one the theme holds in every build,
+   * such as a role of it (`'surface'`), `white`, or a hex number (`'#2a1c00'`). Left out, the
+   * element shows no colour of its own where the variable names nothing.
+   */
+  readonly fallback?: Exclude<ThemeColor, PaletteColor | CssColorVariable>
 }
 
 /**
@@ -546,11 +594,36 @@ export type SnapAlign = 'start' | 'end' | 'center'
 /** Whether a scrolling container must stop at each child it snaps to, or may pass over several. */
 export type SnapStrictness = 'mandatory' | 'proximity'
 
+/** The least a grid track may be: nothing (`0`, so that it may shrink below what it holds), its content, or a length. */
+export type GridTrackMin =
+  0 | 'auto' | 'min-content' | 'max-content' | Measure | { percent: number }
+/** The most a grid track may take: its content, a length, or a share of the free room. */
+export type GridTrackMax =
+  'auto' | 'min-content' | 'max-content' | Measure | { percent: number } | { fr: number }
+
 /**
- * One track of a grid: content-sized (`'auto'`), a share of the free room (`{ fr: 1 }`), or a
- * length with its unit (`{ px: 320 }`, `{ percent: 30 }`).
+ * A grid track with a least and a most. `{ min: 0, max: { fr: 1 } }` is a share of the free
+ * room that may shrink below what it holds (`minmax(0, 1fr)`), so that a long word or a wide
+ * child cannot push the track past its share.
  */
-export type GridTrack = 'auto' | { fr: number } | Measure | { percent: number }
+export interface GridTrackRange {
+  readonly min: GridTrackMin
+  readonly max: GridTrackMax
+}
+
+/**
+ * One track of a grid: content-sized (`'auto'`, `'min-content'`, `'max-content'`), a share of
+ * the free room (`{ fr: 1 }`), a length with its unit (`{ px: 320 }`, `{ percent: 30 }`), or a
+ * range of a least and a most ({@link GridTrackRange}).
+ */
+export type GridTrack =
+  | 'auto'
+  | 'min-content'
+  | 'max-content'
+  | { fr: number }
+  | Measure
+  | { percent: number }
+  | GridTrackRange
 
 /** The timing curve of a transition. */
 export type Ease = 'linear' | 'in' | 'out' | 'in-out'
@@ -571,6 +644,13 @@ export type Cursor =
   | 'crosshair'
   | 'grab'
   | 'grabbing'
+  /** Resizing along an axis: `ew` sideways, `ns` up and down, and so on through the diagonals. */
+  | 'ew-resize'
+  | 'ns-resize'
+  | 'nesw-resize'
+  | 'nwse-resize'
+  | 'col-resize'
+  | 'row-resize'
   | 'none'
 
 /** How content fills a box of another shape. */
@@ -624,6 +704,11 @@ export interface StyleCondition {
   on?: ElementState | readonly ElementState[]
   /** The state of the group around it. */
   group?: GroupState
+  /**
+   * The group is the ancestor marked with this name, where groups sit inside one another.
+   * Web only, as {@link group}; a platform marks an ancestor by name as it best can.
+   */
+  name?: string
   /** The state of the form control before it. */
   peer?: PeerState
   /** Only as the first child of its parent. */
@@ -636,18 +721,26 @@ export interface StyleCondition {
   rtl?: boolean
   /** Only on a printed page. */
   print?: boolean
-  /** Only from this screen width up. */
-  from?: ResponsiveBreakpoint
-  /** Only below this screen width. */
-  below?: ResponsiveBreakpoint
+  /** Only from this screen width up: a step of the theme's scale, or a width of the app's own. */
+  from?: ResponsiveBreakpoint | { px: number }
+  /** Only below this screen width: a step of the theme's scale, or a width of the app's own. */
+  below?: ResponsiveBreakpoint | { px: number }
   /** Only for a part of the element the platform draws for it. */
   part?: 'placeholder' | 'selection' | 'marker' | 'before' | 'after'
   /**
-   * Only for each direct child of the element, as a style of the child's own. Web only: a
-   * platform that cannot style one element from another shows the children as they are, so an
-   * app that targets it gives each child the style.
+   * Only for each direct child of the element, as a style of the child's own; with a name, only
+   * for the children of that kind (`'button'`). Web only: a platform that cannot style one
+   * element from another shows the children as they are, so an app that targets it gives each
+   * child the style.
    */
-  children?: boolean
+  children?: boolean | string
+  /**
+   * Only for everything inside the element, at any depth, as a style of its own; with a name,
+   * only for the elements of that kind (`'button'`, `'h2'`). Web only, as {@link children}.
+   */
+  descendants?: string
+  /** Over any other style of the element that says otherwise, wherever that one comes from. Web only; a platform without an override shows the style an app would show on it. */
+  important?: boolean
 }
 
 // ============================================================================
@@ -780,6 +873,11 @@ export interface UIClassMapPrimitives {
    * columns. Web only; as {@link gridColumns}.
    */
   gridAutoTracks(size: GridTrack, axis?: 'x' | 'y'): string
+  /**
+   * The room between the borders of a table's cells, `value` steps of the spacing scale or a
+   * length, where each cell draws its own ({@link tableBorders} `'separate'`). Web only.
+   */
+  borderSpacing(value: SpacingScale | Measure): string
   /** Whether the borders of a table's cells share one line (`collapse`, the usual) or each cell draws its own with room between. Web only. */
   tableBorders(value: 'collapse' | 'separate'): string
   /**
@@ -809,6 +907,25 @@ export interface UIClassMapPrimitives {
   order(value: number | 'first' | 'last' | 'none'): string
   /** Where grid children sit inside their cells, on both axes. Web only. */
   placeItems(value: 'start' | 'center' | 'end' | 'stretch'): string
+  /** Where each grid child sits inside its cell, along the row axis, as the child asks for itself. Web only. */
+  justifyItems(value: 'start' | 'center' | 'end' | 'stretch'): string
+  /** Where this element sits inside its grid cell, along the row axis. Web only. */
+  justifySelf(value: 'auto' | 'start' | 'center' | 'end' | 'stretch'): string
+  /** Whether the element's width and height take in its border and padding (`'border'`, the usual for controls) or only its content (`'content'`). */
+  boxSizing(value: 'border' | 'content'): string
+  /**
+   * Whether the element is shown: `'hidden'` keeps its room in the layout, unlike
+   * {@link display} `'hidden'`, which takes none. Web only; a platform without an invisible
+   * element that keeps its room leaves an empty space of the same size.
+   */
+  visibility(value: 'visible' | 'hidden' | 'collapse'): string
+  /**
+   * Whether a scrolling element glides to where the user sends it (`'smooth'`) or jumps
+   * (`'auto'`). Web only; a platform that always glides shows `'auto'` gliding.
+   */
+  scrollBehavior(value: 'auto' | 'smooth'): string
+  /** No scrollbar is drawn on a scrolling element, while it still scrolls. */
+  hideScrollbar: string
 
   // ---- Spacing ----
 
@@ -820,16 +937,18 @@ export interface UIClassMapPrimitives {
    * cm.sp('p', 3) // padding on every side
    * cm.sp('pr', 2) // padding on the right
    * cm.sp('mb', { px: -1 }) // a margin of one pixel the other way
+   * cm.sp('pb', { safeArea: 'bottom' }) // the room a device keeps clear below
    * ```
    */
-  sp(property: SpacingProperty, scale: SpacingScale | Measure): string
+  sp(property: SpacingProperty, scale: SpacingScale | Measure | SafeAreaInset): string
   /**
    * A margin at one step of the spacing scale. A negative step pulls the element
-   * past its parent's edge; `'auto'` gives it the free room.
+   * past its parent's edge; `'auto'` gives it the free room. `'ms'` and `'me'` are the sides as
+   * the text's direction reads them: where it reads right to left, they swap.
    */
   sp(
-    property: 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr',
-    scale: SpacingScale | NegativeSpacingScale | Measure | 'auto',
+    property: 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr' | 'ms' | 'me',
+    scale: SpacingScale | NegativeSpacingScale | Measure | SafeAreaInset | 'auto',
   ): string
   /**
    * A style object resolved from several spacing values, for the `style` prop. A
@@ -921,9 +1040,12 @@ export interface UIClassMapPrimitives {
   tabularNumbers: string
   /** Smoother letter edges on light text on a dark background, and the reverse. Web only. */
   antialiased: string
-  /** How an inline element sits against the text around it. */
+  /**
+   * How an inline element sits against the text around it, or by what length it is raised
+   * (`{ px: -3 }` lowers it by three pixels).
+   */
   verticalAlign(
-    value: 'baseline' | 'top' | 'middle' | 'bottom' | 'text-top' | 'text-bottom',
+    value: 'baseline' | 'top' | 'middle' | 'bottom' | 'text-top' | 'text-bottom' | Measure,
   ): string
   /** The element's text is upright, whatever it inherits. */
   notItalic: string
@@ -957,8 +1079,8 @@ export interface UIClassMapPrimitives {
   /** Every corner is a full curve: a circle on a square, a pill on a row. */
   roundedFull: string
   /**
-   * The thickness of the border in whole pixels, on every side or only on `side`. The theme's
-   * default width when `width` is left out; `0` removes the border.
+   * The thickness of the border in whole pixels or as a length (`{ px: 1.5 }`), on every side or
+   * only on `side`. The theme's default width when `width` is left out; `0` removes the border.
    *
    * @example
    * ```tsx
@@ -967,7 +1089,7 @@ export interface UIClassMapPrimitives {
    * cm.borderWidth(2, 'bottom') // a 2 px line under the element only
    * ```
    */
-  borderWidth(width?: number, side?: BorderSide | 'x' | 'y'): string
+  borderWidth(width?: number | Measure, side?: BorderSide | 'x' | 'y'): string
   /** How the border is drawn. */
   borderStyle(value: 'solid' | 'dashed' | 'dotted' | 'double' | 'hidden' | 'none'): string
   /** Lines between the children of a column or a row, the theme's width (1 px) or `width` pixels. Colour comes from {@link dividerColor}. Web only; a platform without them shows no lines. */
@@ -990,6 +1112,8 @@ export interface UIClassMapPrimitives {
   ringOffsetColor(color: ThemeColor): string
   /** An outline around the element, `value` whole pixels thick (1 when left out) or a length; `none` removes the platform's own. Web only. */
   outline(value?: number | Measure | 'none' | 'hidden'): string
+  /** How the outline is drawn, where there is one ({@link outline} gives its width, and `'none'` removes it). Web only. */
+  outlineStyle(value: 'solid' | 'dashed' | 'dotted' | 'double'): string
   /** A gap, `width` whole pixels wide, between the border and the outline; a negative value puts the outline inside. Web only. */
   outlineOffset(width: number): string
   /**
@@ -1038,6 +1162,8 @@ export interface UIClassMapPrimitives {
    * without gradients shows the first stop's colour flat.
    */
   bgGradient(gradient: LinearGradient): string
+  /** A picture shown behind the element, from its address; it repeats and is cut to the element unless {@link bgRepeat}, {@link bgSize} and {@link bgPosition} say otherwise. */
+  bgImage(url: string): string
   /**
    * A style the app defines by this name, for an effect no primitive expresses: on the web a
    * rule of its stylesheet. `name` is one the app declares in {@link AppStyles}; an app built
@@ -1053,8 +1179,8 @@ export interface UIClassMapPrimitives {
   backdropBlur(value?: BlurSize | Measure): string
   /** Brightens (`percent` above 100) or dims the element, by a whole percentage. Web only. */
   brightness(percent: Whole): string
-  /** Removes the element's colour. Web only. */
-  grayscale: string
+  /** Removes `percent` of the element's colour, as a whole percentage: `100` (the whole) when left out, `50` half. Web only. */
+  grayscale(percent?: Whole): string
   /** Swaps the element's light and dark colours. Web only. */
   invert: string
 
@@ -1070,8 +1196,21 @@ export interface UIClassMapPrimitives {
   animation(value: Animation): string
   /** Scales the element by a whole percentage of its size (`110` is 10% larger), or by a ratio (`{ ratio: 0.98 }` is 2% smaller). */
   scale(value: number | { ratio: number }): string
-  /** Turns the element by a whole number of degrees. */
+  /** Turns the element by a whole number of degrees, about the axis that faces the viewer. */
   rotate(degrees: number): string
+  /** Turns the element by a whole number of degrees about the line it reads along (a card flipping away at the top). */
+  rotateX(degrees: number): string
+  /** Turns the element by a whole number of degrees about the line it stacks along (a card flipping away at the side). */
+  rotateY(degrees: number): string
+  /** Leans the element sideways by a whole number of degrees. Web only; a platform without a skew shows it upright. */
+  skewX(degrees: number): string
+  /** Leans the element up or down by a whole number of degrees. Web only; as {@link skewX}. */
+  skewY(degrees: number): string
+  /**
+   * The element's turned children keep their depth, so one turned away is seen from behind
+   * inside it. Web only; a platform that flattens turned children shows them flat.
+   */
+  preserve3d: string
   /** Moves the element sideways from where the layout puts it. */
   translateX(value: SignedLength): string
   /** Moves the element up or down from where the layout puts it. */

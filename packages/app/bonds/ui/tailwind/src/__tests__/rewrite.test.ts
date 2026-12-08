@@ -16,6 +16,7 @@ import {
   classCallSource,
   classListCalls,
   DRAWS_NOTHING,
+  foldClassPhrases,
 } from '../rewrite.js'
 
 /** What a call returns through the real class map. */
@@ -104,6 +105,58 @@ describe('classCallSource', () => {
     )
     expect(classCallSource('hover:text-[var(--link)]')).toBe(
       "cm.when({ on: 'hover' }).textColor({ var: '--link' })",
+    )
+  })
+
+  it('reads a colour with the colour shown where its variable names nothing', () => {
+    expect(classCallSource('text-[var(--color-on-warning,#2a1c00)]')).toBe(
+      "cm.textColor({ var: '--color-on-warning', fallback: '#2a1c00' })",
+    )
+    expect(classCallSource('bg-[var(--color-surface-container-lowest,white)]')).toBe(
+      "cm.bgColor({ var: '--color-surface-container-lowest', fallback: 'white' })",
+    )
+    // A variable as that colour is not one the call takes: the class is left as it is.
+    expect(classCallSource('bg-[var(--color-journal-bg,var(--mol-color-surface))]')).toBeNull()
+  })
+
+  it("reads the conditions of a named group, of children of one kind, of a width of the app's own, and of the class that wins", () => {
+    expect(classCallSource('group-hover/reaction:text-primary')).toBe(
+      "cm.when({ group: 'hover', name: 'reaction' }).textColor('primary')",
+    )
+    expect(classCallSource('[&_button]:min-h-[44px]')).toBe(
+      "cm.when({ descendants: 'button' }).minH({ px: 44 })",
+    )
+    expect(classCallSource('[&>button]:rounded-lg')).toBe(
+      "cm.when({ children: 'button' }).cornerRadius('lg')",
+    )
+    expect(classCallSource('min-[480px]:text-6xl')).toBe(
+      "cm.when({ from: { px: 480 } }).textSize('6xl')",
+    )
+    expect(classCallSource('hover:text-5xl!')).toBe(
+      "cm.when({ on: 'hover', important: true }).textSize('5xl')",
+    )
+    // A selector that is no condition of this interface is left unread.
+    expect(classCallSource('[&_summary::-webkit-details-marker]:hidden')).toBeNull()
+    expect(classCallSource('[&>a:first-child]:mr-4')).toBeNull()
+  })
+
+  it('reads a gradient by the side it runs to, with a stop at a share of a whole, and a picture', () => {
+    expect(
+      classCallSource(
+        'bg-[linear-gradient(to_bottom_right,var(--color-primary),var(--color-error))]',
+      ),
+    ).toBe(
+      "cm.bgGradient({ to: 'bottom-right', stops: [{ color: 'primary' }, { color: 'error' }] })",
+    )
+    expect(
+      classCallSource(
+        'bg-[image:linear-gradient(160deg,var(--color-background)_0%,color-mix(in_oklab,var(--color-primary)_8%,transparent)_100%)]',
+      ),
+    ).toBe(
+      "cm.bgGradient({ angle: 160, stops: [{ color: 'background', at: 0 }, { color: 'primary', alpha: 8, at: 100 }] })",
+    )
+    expect(classCallSource("bg-[url('https://example.com/a.png')]")).toBe(
+      "cm.bgImage('https://example.com/a.png')",
     )
   })
 
@@ -286,6 +339,36 @@ describe('classListCalls', () => {
   it('reads an empty list as no calls', () => {
     expect(classListCalls('  ')).toEqual({ calls: [], unread: [] })
   })
+
+  it('reads the classes a member returns as several of them as its one call, where they all stand in the list', () => {
+    // In either order, where the first of them stood; a class no browser in use honours goes with them.
+    expect(
+      foldClassPhrases([
+        'flex',
+        '[-ms-overflow-style:none]',
+        '[&::-webkit-scrollbar]:hidden',
+        'p-4',
+        '[scrollbar-width:none]',
+      ]),
+    ).toEqual(['flex', '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden', 'p-4'])
+    expect(classCallSource('[scrollbar-width:none] [&::-webkit-scrollbar]:hidden')).toBe(
+      'cm.hideScrollbar()',
+    )
+    expect(
+      classListCalls(
+        'overflow-x-auto [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+      ),
+    ).toEqual({ calls: ["cm.overflow('auto', 'x')", 'cm.hideScrollbar()'], unread: [] })
+    // Half of them is no phrase: each class is left to its own reading.
+    expect(foldClassPhrases(['flex', '[scrollbar-width:none]'])).toEqual([
+      'flex',
+      '[scrollbar-width:none]',
+    ])
+    expect(foldClassPhrases(['flex', '[-ms-overflow-style:none]'])).toEqual([
+      'flex',
+      '[-ms-overflow-style:none]',
+    ])
+  })
 })
 
 describe('a class under another spelling', () => {
@@ -313,9 +396,32 @@ describe('a class under another spelling', () => {
         token,
       ).toBeNull()
       expect(
-        classCallOf(token, undefined, () => false),
+        classCallSource(token, undefined, () => false),
         token,
       ).toBeNull()
+    }
+  })
+
+  it('is read for the spellings the flagship apps still wrote, where the build says so, and left unread where it does not', () => {
+    const one = () => true
+    const spellings: readonly [string, string][] = [
+      ['grayscale-[0.3]', 'cm.grayscale(30)'],
+      ['-rotate-[60deg]', 'cm.rotate(-60)'],
+      ['auto-rows-fr', 'cm.gridAutoTracks({ min: 0, max: { fr: 1 } })'],
+      ['[overflow-wrap:anywhere]', "cm.wordBreak('anywhere')"],
+      ['!text-sm', "cm.when({ important: true }).textSize('sm')"],
+      [
+        'shadow-[0_8px_30px_rgb(0,0,0,0.04)]',
+        'cm.shadow({ x: 0, y: 8, blur: 30, color: { rgb: [0, 0, 0], alpha: 0.04 } })',
+      ],
+    ]
+    for (const [token, call] of spellings) {
+      expect(classCallSource(token, undefined, one), token).toBe(call)
+      expect(
+        classCallSource(token, undefined, () => false),
+        token,
+      ).toBeNull()
+      expect(classCallSource(token), token).toBeNull()
     }
   })
 

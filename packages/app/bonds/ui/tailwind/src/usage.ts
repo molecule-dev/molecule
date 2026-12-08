@@ -167,6 +167,7 @@ const WRITTEN_BY_HAND: Readonly<Record<string, readonly ArgSpec[]>> = {
   stack: [{ kind: 'spacing' }],
   hiddenBelow: [BREAKPOINTS],
   hiddenFrom: [BREAKPOINTS],
+  hideScrollbar: [],
 }
 /** A call that shows how each is written. */
 const WRITTEN_EXAMPLE: Readonly<Record<string, string>> = {
@@ -174,8 +175,12 @@ const WRITTEN_EXAMPLE: Readonly<Record<string, string>> = {
   stack: 'stack(4)',
   hiddenBelow: "hiddenBelow('md')",
   hiddenFrom: "hiddenFrom('md')",
+  hideScrollbar: 'hideScrollbar()',
 }
-/** What each key of a condition takes; the six switches take `true` or `false`. */
+/**
+ * What each key of a condition takes; the switches take `true` or `false`. A name of a group, a
+ * tag of an element and a width of the app's own are the app's to write out.
+ */
 const CONDITION_DOMAIN: Readonly<Record<string, readonly (string | boolean)[]>> = {
   ...CONDITION_VALUES,
   first: [true, false],
@@ -184,6 +189,7 @@ const CONDITION_DOMAIN: Readonly<Record<string, readonly (string | boolean)[]>> 
   rtl: [true, false],
   print: [true, false],
   children: [true, false],
+  important: [true, false],
 }
 const SCRIPT = /<script\b[^>]*>([\s\S]*?)<\/script>/g
 
@@ -719,6 +725,15 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
     for (const [key, item] of entries) {
       // What the key is given: as written, or every value it takes.
       const listed = item.kind === 'list' ? valuesOf(item, undefined) : null
+      // A width of the app's own, as `{ px: 480 }`: that width, and no step of the scale.
+      const only = item.kind === 'object' && item.entries.length === 1 ? item.entries[0] : undefined
+      const width =
+        only?.[0] === 'px' &&
+        only[1].kind === 'value' &&
+        typeof only[1].value === 'number' &&
+        Number.isFinite(only[1].value)
+          ? [{ px: only[1].value }]
+          : null
       const given: readonly unknown[] | null =
         item.kind === 'value'
           ? [item.value]
@@ -729,7 +744,7 @@ function conditionsOf(argument: Argument): readonly (readonly StyleCondition[])[
             : // Several states written as a list are one value: all of them at once.
               item.kind === 'list' && listed !== null && listed.length > 0
               ? [listed[0][0]]
-              : (CONDITION_DOMAIN[key] ?? null)
+              : (width ?? CONDITION_DOMAIN[key] ?? null)
       if (given === null) return null
       conditions = conditions.flatMap((held) => given.map((value) => ({ ...held, [key]: value })))
       if (conditions.length > MAX_VALUES) return null

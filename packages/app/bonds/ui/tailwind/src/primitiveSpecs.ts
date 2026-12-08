@@ -15,6 +15,7 @@ import type {
   ElementState,
   Fraction,
   PaletteColor,
+  ResponsiveBreakpoint,
   SpacingProperty,
   SpacingScale,
   StyleCondition,
@@ -237,15 +238,23 @@ void paletteIsWhole
 export const COLOR_NAMES = [...THEME_COLORS, ...PALETTE_COLORS]
 /** A few palette colours, to try a primitive with. */
 export const PALETTE_SAMPLE = ['slate-50', 'emerald-500', 'rose-950'] as const
-/** The keys of a condition whose value is one of a fixed set of names. */
+/**
+ * The keys of a condition whose value is one of a fixed set of names. A switch is left out, and
+ * so is a key whose value is any name the app gives (`name`, `descendants`) or a width of its own.
+ */
 export type NamedConditionKey = Exclude<
   keyof StyleCondition,
-  'first' | 'last' | 'dark' | 'rtl' | 'print' | 'children'
+  'first' | 'last' | 'dark' | 'rtl' | 'print' | 'important' | 'children' | 'name' | 'descendants'
 >
-/** The names one such key takes: `on` takes a state, or several. */
+/**
+ * The names one such key takes: `on` a state, or several; `from` and `below` a step of the theme's
+ * scale (a width of the app's own, `{ px: 480 }`, is a value and not a name, so no list has it).
+ */
 export type ConditionValue<K extends keyof StyleCondition> = K extends 'on'
   ? ElementState
-  : NonNullable<StyleCondition[K]>
+  : K extends 'from' | 'below'
+    ? ResponsiveBreakpoint
+    : NonNullable<StyleCondition[K]>
 
 /**
  * The names each key of a condition takes. The reading of a class, the check a development
@@ -358,6 +367,8 @@ export type ArgSpec =
   | { readonly kind: 'track' }
   /** Text as it is given, written in brackets in quotes (`content-['…']`). */
   | { readonly kind: 'quoted' }
+  /** The address of a picture, written in brackets in quotes (`bg-[url('https://…/a.png')]`). */
+  | { readonly kind: 'url' }
   /** A number always written in brackets (`aspect-[1.5]`): the utility has no bare numbers. */
   | { readonly kind: 'bracket' }
   /** A font family the app declares, written as the theme writes one (`font-handwriting`) or in quotes (`font-['Inter']`). */
@@ -600,6 +611,10 @@ const LAYOUT_SPECS = {
     args: [{ kind: 'track' }, optional(side('suffix', { y: 'rows', x: 'cols' }), 'y')],
   }),
   tableBorders: classes({ collapse: 'border-collapse', separate: 'border-separate' }),
+  borderSpacing: entry({
+    utility: 'border-spacing',
+    args: [{ kind: 'one', of: [{ kind: 'spacing' }, { kind: 'measure' }] }],
+  }),
   snapType: classes({ both: 'snap-both', x: 'snap-x', y: 'snap-y', none: 'snap-none' }),
   snapAlign: entry({ utility: 'snap', args: [named('start', 'end', 'center')] }),
   snapStrictness: entry({ utility: 'snap', args: [named('mandatory', 'proximity')] }),
@@ -624,6 +639,17 @@ const LAYOUT_SPECS = {
     args: [{ kind: 'one', of: [named('first', 'last', 'none'), { kind: 'integer' }] }],
   }),
   placeItems: entry({ utility: 'place-items', args: [named('start', 'center', 'end', 'stretch')] }),
+  justifyItems: entry({
+    utility: 'justify-items',
+    args: [named('start', 'center', 'end', 'stretch')],
+  }),
+  justifySelf: entry({
+    utility: 'justify-self',
+    args: [named('auto', 'start', 'center', 'end', 'stretch')],
+  }),
+  boxSizing: classes({ border: 'box-border', content: 'box-content' }),
+  visibility: classes({ visible: 'visible', hidden: 'invisible', collapse: 'collapse' }),
+  scrollBehavior: classes({ auto: 'scroll-auto', smooth: 'scroll-smooth' }),
 } satisfies Record<string, PrimitiveSpec>
 
 // ---- Size ----
@@ -883,7 +909,15 @@ const TYPOGRAPHY_SPECS = {
   antialiased: flag('antialiased'),
   verticalAlign: entry({
     utility: 'align',
-    args: [named('baseline', 'top', 'middle', 'bottom', 'text-top', 'text-bottom')],
+    args: [
+      {
+        kind: 'one',
+        of: [
+          named('baseline', 'top', 'middle', 'bottom', 'text-top', 'text-bottom'),
+          { kind: 'measure' },
+        ],
+      },
+    ],
   }),
   textTruncate: flag('truncate'),
   notItalic: flag('not-italic'),
@@ -958,7 +992,7 @@ const SURFACE_SPECS = {
   borderWidth: entry({
     utility: 'border',
     args: [
-      optional({ kind: 'integer' }, 1),
+      optional({ kind: 'one', of: [{ kind: 'integer' }, { kind: 'measure' }] }, 1),
       optional({ kind: 'side', place: 'infix', options: BORDER_SIDES }, ''),
     ],
   }),
@@ -1034,6 +1068,12 @@ const SURFACE_SPECS = {
       ),
     ],
   }),
+  outlineStyle: classes({
+    solid: 'outline-solid',
+    dashed: 'outline-dashed',
+    dotted: 'outline-dotted',
+    double: 'outline-double',
+  }),
   outlineOffset: entry({
     utility: 'outline-offset',
     args: [{ kind: 'signedInteger' }],
@@ -1084,6 +1124,7 @@ const SURFACE_SPECS = {
   }),
   bgAttachment: classes({ fixed: 'bg-fixed', local: 'bg-local', scroll: 'bg-scroll' }),
   bgGradient: entry({ utility: 'bg', args: [{ kind: 'gradient' }] }),
+  bgImage: entry({ utility: 'bg', args: [{ kind: 'url' }] }),
 
   // ---- Effects ----
 
@@ -1096,7 +1137,8 @@ const SURFACE_SPECS = {
     args: [optional({ kind: 'one', of: [BLUR, { kind: 'measure' }] }, 'default')],
   }),
   brightness: entry({ utility: 'brightness', args: [{ kind: 'percent' }] }),
-  grayscale: flag('grayscale'),
+  // The whole of the colour removed (`grayscale`) unless a percentage is given.
+  grayscale: entry({ utility: 'grayscale', args: [optional({ kind: 'percent' }, 100)] }),
   invert: flag('invert'),
 
   // ---- Motion ----
@@ -1132,6 +1174,11 @@ const SURFACE_SPECS = {
     args: [{ kind: 'one', of: [{ kind: 'integer' }, { kind: 'bracketNumber' }] }],
   }),
   rotate: entry({ utility: 'rotate', args: [{ kind: 'signedInteger' }], negative: true }),
+  rotateX: entry({ utility: 'rotate-x', args: [{ kind: 'signedInteger' }], negative: true }),
+  rotateY: entry({ utility: 'rotate-y', args: [{ kind: 'signedInteger' }], negative: true }),
+  skewX: entry({ utility: 'skew-x', args: [{ kind: 'signedInteger' }], negative: true }),
+  skewY: entry({ utility: 'skew-y', args: [{ kind: 'signedInteger' }], negative: true }),
+  preserve3d: flag('transform-3d'),
   translateX: entry({ utility: 'translate-x', args: [{ kind: 'signedLength' }], negative: true }),
   translateY: entry({ utility: 'translate-y', args: [{ kind: 'signedLength' }], negative: true }),
   transformOrigin: entry({
@@ -1168,6 +1215,12 @@ const SURFACE_SPECS = {
         'crosshair',
         'grab',
         'grabbing',
+        'ew-resize',
+        'ns-resize',
+        'nesw-resize',
+        'nwse-resize',
+        'col-resize',
+        'row-resize',
         'none',
       ),
     ],
@@ -1222,8 +1275,8 @@ export const PRIMITIVE_SPECS = {
   ...SURFACE_SPECS,
 } satisfies Record<PrimitiveName, PrimitiveSpec>
 
-/** The members of the interface this table provides; `when`, `sp`, `stack`, `hiddenBelow`, `hiddenFrom` and `appStyle` are written by hand. */
+/** The members of the interface this table provides; `when`, `sp`, `stack`, `hideScrollbar`, `hiddenBelow`, `hiddenFrom` and `appStyle` are written by hand. */
 type PrimitiveName = Exclude<
   keyof UIClassMapPrimitives,
-  'when' | 'sp' | 'stack' | 'hiddenBelow' | 'hiddenFrom' | 'appStyle'
+  'when' | 'sp' | 'stack' | 'hideScrollbar' | 'hiddenBelow' | 'hiddenFrom' | 'appStyle'
 >

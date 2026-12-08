@@ -96,6 +96,43 @@ describe('the class-map calls of a file', () => {
     ).toEqual(['border-b', 'border-primary/20', 'shadow'])
   })
 
+  it("gives the classes of the room kept clear at an edge, of a hidden scrollbar, of a width of the app's own, of children of one kind, and of the class written as the one that wins", () => {
+    const used = read(
+      'Nav.tsx',
+      `${SETUP}export const nav = cm.cn(
+  cm.sp('pb', { safeArea: 'bottom' }),
+  cm.hideScrollbar,
+  cm.when({ from: { px: 480 } }).textSize('6xl'),
+  cm.when({ below: { px: 420 } }).displayBlock,
+  cm.when({ descendants: 'button' }).minH({ px: 44 }),
+  cm.when({ children: 'button' }).shrink0,
+  cm.when({ group: 'hover', name: 'reaction' }).textColor('primary'),
+  cm.when({ important: true }).textSize('5xl'),
+  cm.bgGradient({ to: 'bottom-right', stops: [{ color: 'primary' }] }),
+  cm.bgImage('https://example.com/a.png'),
+  cm.textColor({ var: '--color-on-warning', fallback: '#2a1c00' }),
+)
+`,
+    )
+    // A width of the app's own is that width, never a step of the theme's scale.
+    expect(used.classes).not.toContain('sm:text-6xl')
+    same(used.classes, [
+      'pb-[env(safe-area-inset-bottom)]',
+      '[scrollbar-width:none]',
+      '[&::-webkit-scrollbar]:hidden',
+      'min-[480px]:text-6xl',
+      'max-[420px]:block',
+      '[&_button]:min-h-[44px]',
+      '[&>button]:shrink-0',
+      'group-hover/reaction:text-primary',
+      'text-5xl!',
+      'bg-[linear-gradient(to_bottom_right,var(--color-primary))]',
+      "bg-[url('https://example.com/a.png')]",
+      'text-[var(--color-on-warning,#2a1c00)]',
+    ])
+    expect(used.unseen).toEqual([])
+  })
+
   it('follows the map under another name, through a getter, a namespace import and a member taken out', () => {
     expect(
       classes(

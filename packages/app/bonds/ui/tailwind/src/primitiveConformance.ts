@@ -101,6 +101,7 @@ interface KindValues {
   readonly track: GridTrack
   readonly tracks: readonly GridTrack[]
   readonly quoted: string
+  readonly url: string
   readonly font: keyof AppFonts
   readonly boxShadow: BoxShadow | readonly BoxShadow[]
   readonly gradient: LinearGradient

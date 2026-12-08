@@ -13,6 +13,7 @@
 import type {
   Measure,
   NegativeSpacingScale,
+  SafeAreaInset,
   SpacingOverrides,
   SpacingProperty,
   SpacingScale,
@@ -22,7 +23,7 @@ import type {
 
 import {
   checkSpacing,
-  conditionPrefix,
+  conditionAround,
   emitPrimitive,
   type PrimitiveName,
   rejected,
@@ -93,10 +94,10 @@ type MarginProperty = 'm' | 'mx' | 'my' | 'mt' | 'mb' | 'ml' | 'mr' | 'ms' | 'me
  * values has no class to put a condition in front of, and comes back as it is.
  */
 function spUnder(prefix: string): UIClassMapPrimitives['sp'] {
-  function sp(property: SpacingProperty, scale: SpacingScale | Measure): string
+  function sp(property: SpacingProperty, scale: SpacingScale | Measure | SafeAreaInset): string
   function sp(
     property: MarginProperty,
-    scale: SpacingScale | NegativeSpacingScale | Measure | 'auto',
+    scale: SpacingScale | NegativeSpacingScale | Measure | SafeAreaInset | 'auto',
   ): string
   function sp(overrides: SpacingOverrides): Record<string, string>
   /**
@@ -108,12 +109,15 @@ function spUnder(prefix: string): UIClassMapPrimitives['sp'] {
    */
   function sp(
     propertyOrOverrides: SpacingProperty | SpacingOverrides,
-    scale?: SpacingScale | NegativeSpacingScale | Measure | 'auto',
+    scale?: SpacingScale | NegativeSpacingScale | Measure | SafeAreaInset | 'auto',
   ): string | Record<string, string> {
     if (typeof propertyOrOverrides !== 'string') return spStyle(propertyOrOverrides)
     checkSpacing(propertyOrOverrides, scale ?? 0)
     if (scale === 'auto') return `${prefix}${propertyOrOverrides}-auto`
     if (typeof scale === 'object') {
+      // The room the system keeps clear at an edge, as the web reads it where the element sits.
+      if ('safeArea' in scale)
+        return `${prefix}${propertyOrOverrides}-[env(safe-area-inset-${scale.safeArea})]`
       const [unit] = Object.keys(scale)
       const amount = unit === undefined ? 0 : scale[unit as keyof Measure]
       // A minus stays inside the brackets, and no second one goes in front.
@@ -167,28 +171,44 @@ export interface HandWrittenPrimitives {
 }
 
 /**
+ * The classes that leave a scrolling element without a scrollbar: the one CSS has for every
+ * browser, and the one the browsers of WebKit and Blink keep beside it.
+ */
+const HIDE_SCROLLBAR = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+
+/**
  * Builds the primitives for a class map.
  *
- * @param hand - The three primitives whose classes are written out by hand.
+ * @param hand - The members whose classes are written out by hand.
  * @returns The primitives with no condition, which `when` narrows to those under one.
  */
 export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimitives {
+  // One view for each condition: what stands in front of the classes, and whether each wins.
   const views = new Map<string, UIClassMapPrimitives>()
-  const under = (prefix: string): UIClassMapPrimitives => {
-    const cached = views.get(prefix)
+  const under = (prefix: string, important: boolean): UIClassMapPrimitives => {
+    const cached = views.get(`${prefix}\u0000${important}`)
     if (cached) return cached
+    const suffix = important ? '!' : ''
     const emit = (method: PrimitiveName, ...args: unknown[]): string => {
       const written = emitPrimitive(PRIMITIVE_SPECS[method], args)
       // A class for an argument the member does not take gets no rule, so a development build says so.
-      return written === null ? rejected(method, args) : prefix + written
+      return written === null ? rejected(method, args) : prefix + written + suffix
     }
+    // Several classes, each one under the condition.
+    const every = (classes: string): string =>
+      classes.replace(/\S+/g, (className) => prefix + className + suffix)
     const view: UIClassMapPrimitives = {
-      when: (condition: StyleCondition) => under(prefix + conditionPrefix(condition)),
+      when: (condition: StyleCondition) => {
+        const around = conditionAround(condition)
+        return under(prefix + around.prefix, important || around.important)
+      },
       sp: spUnder(prefix),
       // The stack is several classes, and each one goes under the condition.
-      stack: (scale) => hand.stack(scale).replace(/\S+/g, (className) => prefix + className),
-      hiddenBelow: (breakpoint) => prefix + hand.hiddenBelow(breakpoint),
-      hiddenFrom: (breakpoint) => prefix + hand.hiddenFrom(breakpoint),
+      stack: (scale) => every(hand.stack(scale)),
+      hiddenBelow: (breakpoint) => every(hand.hiddenBelow(breakpoint)),
+      hiddenFrom: (breakpoint) => every(hand.hiddenFrom(breakpoint)),
+      // No scrollbar is drawn on a scrolling element, while it still scrolls.
+      hideScrollbar: every(HIDE_SCROLLBAR),
 
       // ---- Colour ----
 
@@ -235,6 +255,7 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       gridTemplate: (tracks, axis) => emit('gridTemplate', tracks, axis),
       gridAutoTracks: (size, axis) => emit('gridAutoTracks', size, axis),
       tableBorders: (value) => emit('tableBorders', value),
+      borderSpacing: (value) => emit('borderSpacing', value),
       snapType: (axis) => emit('snapType', axis),
       snapAlign: (edge) => emit('snapAlign', edge),
       snapStrictness: (value) => emit('snapStrictness', value),
@@ -244,6 +265,11 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       columnEnd: (column) => emit('columnEnd', column),
       order: (value) => emit('order', value),
       placeItems: (value) => emit('placeItems', value),
+      justifyItems: (value) => emit('justifyItems', value),
+      justifySelf: (value) => emit('justifySelf', value),
+      boxSizing: (value) => emit('boxSizing', value),
+      visibility: (value) => emit('visibility', value),
+      scrollBehavior: (value) => emit('scrollBehavior', value),
       mxAuto: emit('mxAuto'),
 
       // ---- Size ----
@@ -304,6 +330,7 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       ringInset: emit('ringInset'),
       ringOffset: (width) => emit('ringOffset', width),
       outline: (value) => emit('outline', value),
+      outlineStyle: (value) => emit('outlineStyle', value),
       outlineOffset: (width) => emit('outlineOffset', width),
       opacity: (percent) => emit('opacity', percent),
       mixBlend: (value) => emit('mixBlend', value),
@@ -318,15 +345,16 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       bgRepeat: (value) => emit('bgRepeat', value),
       bgAttachment: (value) => emit('bgAttachment', value),
       bgGradient: (gradient) => emit('bgGradient', gradient),
+      bgImage: (url) => emit('bgImage', url),
       // A style of the app's own is its name, under a condition like any class.
-      appStyle: (name) => prefix + name,
+      appStyle: (name) => prefix + name + suffix,
 
       // ---- Effects ----
 
       blur: (value) => emit('blur', value),
       backdropBlur: (value) => emit('backdropBlur', value),
       brightness: (percent) => emit('brightness', percent),
-      grayscale: emit('grayscale'),
+      grayscale: (percent) => emit('grayscale', percent),
       invert: emit('invert'),
 
       // ---- Motion ----
@@ -337,6 +365,11 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       animation: (value) => emit('animation', value),
       scale: (value) => emit('scale', value),
       rotate: (degrees) => emit('rotate', degrees),
+      rotateX: (degrees) => emit('rotateX', degrees),
+      rotateY: (degrees) => emit('rotateY', degrees),
+      skewX: (degrees) => emit('skewX', degrees),
+      skewY: (degrees) => emit('skewY', degrees),
+      preserve3d: emit('preserve3d'),
       translateX: (value) => emit('translateX', value),
       translateY: (value) => emit('translateY', value),
       transformOrigin: (value) => emit('transformOrigin', value),
@@ -356,8 +389,8 @@ export function createPrimitives(hand: HandWrittenPrimitives): UIClassMapPrimiti
       objectPosition: (value) => emit('objectPosition', value),
       listStyle: (value) => emit('listStyle', value),
     }
-    views.set(prefix, view)
+    views.set(`${prefix}\u0000${important}`, view)
     return view
   }
-  return under('')
+  return under('', false)
 }

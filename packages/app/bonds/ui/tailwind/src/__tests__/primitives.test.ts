@@ -55,6 +55,19 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.bgColor('tile-absent'), className: 'bg-tile-absent' },
   { call: (p) => p.bgColor({ var: '--chart-color' }), className: 'bg-[var(--chart-color)]' },
   { call: (p) => p.bgColor({ var: '--panel' }, 60), className: 'bg-[var(--panel)]/60' },
+  // With the colour shown where the variable is set to nothing.
+  {
+    call: (p) => p.textColor({ var: '--color-on-warning', fallback: '#2a1c00' }),
+    className: 'text-[var(--color-on-warning,#2a1c00)]',
+  },
+  {
+    call: (p) => p.bgColor({ var: '--color-panel', fallback: 'surface' }),
+    className: 'bg-[var(--color-panel,var(--color-surface))]',
+  },
+  {
+    call: (p) => p.bgColor({ var: '--color-lowest', fallback: 'white' }),
+    className: 'bg-[var(--color-lowest,white)]',
+  },
   { call: (p) => p.borderColor({ var: '--line' }, 'top'), className: 'border-t-[var(--line)]' },
   { call: (p) => p.gradientFrom({ var: '--brand-from' }), className: 'from-[var(--brand-from)]' },
   { call: (p) => p.textColor('primary', 50), className: 'text-primary/50' },
@@ -128,6 +141,21 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.gridAutoTracks({ px: 180 }), className: 'auto-rows-[180px]' },
   { call: (p) => p.gridAutoTracks('auto', 'x'), className: 'auto-cols-auto' },
   { call: (p) => p.tableBorders('collapse'), className: 'border-collapse' },
+  { call: (p) => p.borderSpacing(0), className: 'border-spacing-0' },
+  { call: (p) => p.borderSpacing({ px: 4 }), className: 'border-spacing-[4px]' },
+  {
+    call: (p) => p.gridTemplate(['max-content', { fr: 1 }]),
+    className: 'grid-cols-[max-content_1fr]',
+  },
+  {
+    call: (p) => p.gridTemplate([{ min: 0, max: { fr: 1 } }, { px: 320 }]),
+    className: 'grid-cols-[minmax(0,1fr)_320px]',
+  },
+  {
+    call: (p) => p.gridAutoTracks({ min: 0, max: { fr: 1 } }, 'y'),
+    className: 'auto-rows-[minmax(0,1fr)]',
+  },
+  { call: (p) => p.gridAutoTracks('max-content', 'x'), className: 'auto-cols-[max-content]' },
   { call: (p) => p.snapType('both'), className: 'snap-both' },
   { call: (p) => p.snapType('x'), className: 'snap-x' },
   { call: (p) => p.snapAlign('start'), className: 'snap-start' },
@@ -141,6 +169,20 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.order(2), className: 'order-2' },
   { call: (p) => p.order('none'), className: 'order-none' },
   { call: (p) => p.placeItems('center'), className: 'place-items-center' },
+  { call: (p) => p.justifyItems('center'), className: 'justify-items-center' },
+  { call: (p) => p.justifySelf('end'), className: 'justify-self-end' },
+  { call: (p) => p.boxSizing('border'), className: 'box-border' },
+  { call: (p) => p.boxSizing('content'), className: 'box-content' },
+  { call: (p) => p.visibility('hidden'), className: 'invisible' },
+  { call: (p) => p.visibility('visible'), className: 'visible' },
+  { call: (p) => p.visibility('collapse'), className: 'collapse' },
+  { call: (p) => p.scrollBehavior('smooth'), className: 'scroll-smooth' },
+  { call: (p) => p.scrollBehavior('auto'), className: 'scroll-auto' },
+  // Two classes: the one CSS has for every browser, and the one WebKit and Blink keep beside it.
+  {
+    call: (p) => p.hideScrollbar,
+    className: '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden',
+  },
 
   // Spacing
 
@@ -152,6 +194,12 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.sp('mx', 'auto'), className: 'mx-auto' },
   { call: (p) => p.sp('mb', { px: -1 }), className: 'mb-[-1px]' },
   { call: (p) => p.sp('p', { rem: 1.5 }), className: 'p-[1.5rem]' },
+  // The room the system keeps clear at an edge of the window.
+  {
+    call: (p) => p.sp('pb', { safeArea: 'bottom' }),
+    className: 'pb-[env(safe-area-inset-bottom)]',
+  },
+  { call: (p) => p.sp('mt', { safeArea: 'top' }), className: 'mt-[env(safe-area-inset-top)]' },
   { call: (p) => p.stack(4), className: 'flex flex-col items-stretch gap-4' },
   { call: (p) => p.mxAuto, className: 'mx-auto' },
 
@@ -247,6 +295,7 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.tabularNumbers, className: 'tabular-nums' },
   { call: (p) => p.antialiased, className: 'antialiased' },
   { call: (p) => p.verticalAlign('middle'), className: 'align-middle' },
+  { call: (p) => p.verticalAlign({ px: -3 }), className: 'align-[-3px]' },
   { call: (p) => p.notItalic, className: 'not-italic' },
   { call: (p) => p.textWrap('balance'), className: 'text-balance' },
   { call: (p) => p.textWrap('pretty'), className: 'text-pretty' },
@@ -282,6 +331,7 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.borderWidth(2, 'bottom'), className: 'border-b-2' },
   { call: (p) => p.borderWidth(undefined, 'top'), className: 'border-t' },
   { call: (p) => p.borderWidth(0, 'y'), className: 'border-y-0' },
+  { call: (p) => p.borderWidth({ px: 1.5 }), className: 'border-[1.5px]' },
   { call: (p) => p.borderStyle('dashed'), className: 'border-dashed' },
   { call: (p) => p.divider('y'), className: 'divide-y' },
   { call: (p) => p.divider('y', 2), className: 'divide-y-2' },
@@ -348,6 +398,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.outline('none'), className: 'outline-none' },
   { call: (p) => p.outline('hidden'), className: 'outline-hidden' },
   { call: (p) => p.outline(2), className: 'outline-2' },
+  { call: (p) => p.outlineStyle('dashed'), className: 'outline-dashed' },
+  { call: (p) => p.outlineStyle('solid'), className: 'outline-solid' },
   { call: (p) => p.outlineOffset(2), className: 'outline-offset-2' },
   { call: (p) => p.outlineOffset(-1), className: '-outline-offset-1' },
   { call: (p) => p.opacity(50), className: 'opacity-50' },
@@ -373,6 +425,33 @@ const GOLDEN: readonly Golden[] = [
       }),
     className: 'bg-[linear-gradient(135deg,#667eea_0%,var(--chart-to))]',
   },
+  // A line by the side it runs to, and a stop at a share of a whole.
+  {
+    call: (p) =>
+      p.bgGradient({
+        to: 'bottom-right',
+        stops: [{ color: 'primary' }, { color: 'tile-absent' }],
+      }),
+    className:
+      'bg-[linear-gradient(to_bottom_right,var(--color-primary),var(--color-tile-absent))]',
+  },
+  {
+    call: (p) =>
+      p.bgGradient({
+        angle: 160,
+        stops: [
+          { color: 'background', at: 0 },
+          { color: 'primary', alpha: 8, at: 100 },
+          { color: 'transparent' },
+        ],
+      }),
+    className:
+      'bg-[linear-gradient(160deg,var(--color-background)_0%,color-mix(in_oklab,var(--color-primary)_8%,transparent)_100%,transparent)]',
+  },
+  {
+    call: (p) => p.bgImage('https://example.com/a.png'),
+    className: "bg-[url('https://example.com/a.png')]",
+  },
   // A style the app defines for itself is its name, as the app's stylesheet defines it.
   { call: (p) => p.appStyle('dot-grid'), className: 'dot-grid' },
   { call: (p) => p.bgRepeat('no-repeat'), className: 'bg-no-repeat' },
@@ -391,7 +470,8 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.brightness(75), className: 'brightness-75' },
   { call: (p) => p.transition('width'), className: 'transition-[width]' },
   { call: (p) => p.transition('stroke-dashoffset'), className: 'transition-[stroke-dashoffset]' },
-  { call: (p) => p.grayscale, className: 'grayscale' },
+  { call: (p) => p.grayscale(), className: 'grayscale' },
+  { call: (p) => p.grayscale(30), className: 'grayscale-30' },
   { call: (p) => p.invert, className: 'invert' },
 
   // Motion
@@ -408,6 +488,11 @@ const GOLDEN: readonly Golden[] = [
   { call: (p) => p.scale({ ratio: -1 }), className: 'scale-[-1]' },
   { call: (p) => p.rotate(45), className: 'rotate-45' },
   { call: (p) => p.rotate(-90), className: '-rotate-90' },
+  { call: (p) => p.rotateX(15), className: 'rotate-x-15' },
+  { call: (p) => p.rotateY(-20), className: '-rotate-y-20' },
+  { call: (p) => p.skewX(6), className: 'skew-x-6' },
+  { call: (p) => p.skewY(-2), className: '-skew-y-2' },
+  { call: (p) => p.preserve3d, className: 'transform-3d' },
   { call: (p) => p.translateX(4), className: 'translate-x-4' },
   { call: (p) => p.translateX('full'), className: 'translate-x-full' },
   { call: (p) => p.translateY('-full'), className: '-translate-y-full' },
@@ -419,6 +504,8 @@ const GOLDEN: readonly Golden[] = [
 
   { call: (p) => p.cursor('pointer'), className: 'cursor-pointer' },
   { call: (p) => p.cursor('not-allowed'), className: 'cursor-not-allowed' },
+  { call: (p) => p.cursor('ns-resize'), className: 'cursor-ns-resize' },
+  { call: (p) => p.cursor('col-resize'), className: 'cursor-col-resize' },
   { call: (p) => p.cursorPointer, className: 'cursor-pointer' },
   { call: (p) => p.pointerEvents('none'), className: 'pointer-events-none' },
   { call: (p) => p.pointerEventsAuto, className: 'pointer-events-auto' },
@@ -517,6 +604,7 @@ describe('the class each call writes', () => {
         ...Object.keys(PRIMITIVE_SPECS),
         'sp',
         'stack',
+        'hideScrollbar',
         'hiddenBelow',
         'hiddenFrom',
         'appStyle',
@@ -773,9 +861,10 @@ describe('reading a class back', () => {
   it("reads a class under another spelling as the class the table writes, for the caller's build to vouch for", () => {
     expect(parsePrimitive('z-[60]')).toEqual({ method: 'zIndex', args: [60], condition: {} })
     expect(parsePrimitive('z-[-1]')).toEqual({ method: 'zIndex', args: [-1], condition: {} })
+    // A whole number of pixels, where the member takes a length, is the class as it is written.
     expect(parsePrimitive('border-l-[3px]')).toEqual({
       method: 'borderWidth',
-      args: [3, 'left'],
+      args: [{ px: 3 }, 'left'],
       condition: {},
     })
     expect(parsePrimitive('rotate-[-6deg]')).toEqual({
@@ -798,6 +887,22 @@ describe('reading a class back', () => {
       args: ['top', 'full'],
       condition: {},
     })
+    // A spelling of a spelling: a minus in front of a bracket is the value negated inside it.
+    expect(parsePrimitive('-rotate-[60deg]')).toEqual({
+      method: 'rotate',
+      args: [-60],
+      condition: {},
+    })
+    expect(parsePrimitive('[overflow-wrap:anywhere]')).toEqual({
+      method: 'wordBreak',
+      args: ['anywhere'],
+      condition: {},
+    })
+    expect(parsePrimitive('auto-rows-fr')).toEqual({
+      method: 'gridAutoTracks',
+      args: [{ min: 0, max: { fr: 1 } }],
+      condition: {},
+    })
     // Every side together is the utility's own `m`.
     expect(parsePrimitive('scroll-m-8')).toEqual({
       method: 'scrollMargin',
@@ -809,6 +914,44 @@ describe('reading a class back', () => {
       args: ['foreground-tertiary'],
       condition: { part: 'placeholder' },
     })
+    expect(parsePrimitive('justify-self-end')).toEqual({
+      method: 'justifySelf',
+      args: ['end'],
+      condition: {},
+    })
+    expect(parsePrimitive('lg:justify-items-center')).toEqual({
+      method: 'justifyItems',
+      args: ['center'],
+      condition: { from: 'lg' },
+    })
+    expect(parsePrimitive('lg:invisible')).toEqual({
+      method: 'visibility',
+      args: ['hidden'],
+      condition: { from: 'lg' },
+    })
+    expect(parsePrimitive('hover:grayscale-0')).toEqual({
+      method: 'grayscale',
+      args: [0],
+      condition: { on: 'hover' },
+    })
+    expect(parsePrimitive('outline-dashed')).toEqual({
+      method: 'outlineStyle',
+      args: ['dashed'],
+      condition: {},
+    })
+    // The outline's own `none` is the outline removed, the member that gives its width.
+    expect(parsePrimitive('outline-none')).toEqual({
+      method: 'outline',
+      args: ['none'],
+      condition: {},
+    })
+    expect(parsePrimitive('cursor-ns-resize')).toEqual({
+      method: 'cursor',
+      args: ['ns-resize'],
+      condition: {},
+    })
+    expect(parsePrimitive('-skew-y-2')).toEqual({ method: 'skewY', args: [-2], condition: {} })
+    expect(parsePrimitive('rotate-x-90')).toEqual({ method: 'rotateX', args: [90], condition: {} })
   })
 
   it('writes the class again from what it read, for every class the table can emit', () => {
@@ -817,6 +960,85 @@ describe('reading a class back', () => {
 
   it('writes the fleet classes again exactly', () => {
     expect(FLEET.filter((className) => writeAgain(className) !== className)).toEqual([])
+  })
+
+  it('reads a gradient by the side it runs to and with a stop at a share of a whole, a picture, a colour with its fallback, and the room kept clear at an edge', () => {
+    expect(
+      parsePrimitive(
+        'bg-[linear-gradient(to_bottom_right,var(--color-primary),var(--color-error))]',
+      ),
+    ).toEqual({
+      method: 'bgGradient',
+      args: [
+        {
+          to: 'bottom-right',
+          stops: [{ color: 'primary' }, { color: 'error' }],
+        },
+      ],
+      condition: {},
+    })
+    expect(
+      parsePrimitive(
+        'bg-[image:linear-gradient(160deg,var(--color-background)_0%,color-mix(in_oklab,var(--color-primary)_8%,transparent)_100%)]',
+      ),
+    ).toEqual({
+      method: 'bgGradient',
+      args: [
+        {
+          angle: 160,
+          stops: [
+            { color: 'background', at: 0 },
+            { color: 'primary', alpha: 8, at: 100 },
+          ],
+        },
+      ],
+      condition: {},
+    })
+    // A colour blended towards another is not a share of a whole: the build writes it its own way.
+    expect(
+      parsePrimitive(
+        'bg-[linear-gradient(45deg,color-mix(in_oklab,var(--color-primary)_18%,white),white)]',
+      ),
+    ).toBeNull()
+    expect(parsePrimitive("bg-[url('https://example.com/a.png')]")).toEqual({
+      method: 'bgImage',
+      args: ['https://example.com/a.png'],
+      condition: {},
+    })
+    expect(parsePrimitive('text-[var(--color-on-warning,#2a1c00)]')).toEqual({
+      method: 'textColor',
+      args: [{ var: '--color-on-warning', fallback: '#2a1c00' }],
+      condition: {},
+    })
+    expect(parsePrimitive('bg-[var(--color-panel,var(--color-surface))]')).toEqual({
+      method: 'bgColor',
+      args: [{ var: '--color-panel', fallback: 'surface' }],
+      condition: {},
+    })
+    // The fallback is a colour the call can give again; one it cannot is left unread.
+    expect(parsePrimitive('bg-[var(--panel,oklch(0.5 0.1 200))]')).toBeNull()
+    expect(parsePrimitive('pb-[env(safe-area-inset-bottom)]')).toEqual({
+      method: 'sp',
+      args: ['pb', { safeArea: 'bottom' }],
+      condition: {},
+    })
+    // The room kept clear is one edge's: a property of two sides does not take it.
+    expect(parsePrimitive('py-[env(safe-area-inset-bottom)]')).toBeNull()
+    expect(parsePrimitive('grid-cols-[minmax(0,1.2fr)_260px]')).toEqual({
+      method: 'gridTemplate',
+      args: [[{ min: 0, max: { fr: 1.2 } }, { px: 260 }]],
+      condition: {},
+    })
+    expect(parsePrimitive('md:grid-cols-[minmax(0,1fr)_minmax(0,auto)]')).toEqual({
+      method: 'gridTemplate',
+      args: [
+        [
+          { min: 0, max: { fr: 1 } },
+          { min: 0, max: 'auto' },
+        ],
+      ],
+      condition: { from: 'md' },
+    })
   })
 
   it('reads a shadow described by its parts', () => {
@@ -1022,6 +1244,71 @@ describe('conditions', () => {
     )
     expect(classMap.when({ on: 'hover' }).translateY(0)).toBe('hover:translate-y-0')
   })
+
+  it("name the group, pick out children of one kind, start from a width of the app's own, and write the class as the one that wins", () => {
+    expect(classMap.when({ group: 'hover', name: 'reaction' }).textColor('primary')).toBe(
+      'group-hover/reaction:text-primary',
+    )
+    expect(classMap.when({ peer: 'checked', name: 'terms' }).opacity(100)).toBe(
+      'peer-checked/terms:opacity-100',
+    )
+    expect(classMap.when({ children: 'button' }).shrink0).toBe('[&>button]:shrink-0')
+    expect(classMap.when({ descendants: 'button' }).minH({ px: 44 })).toBe(
+      '[&_button]:min-h-[44px]',
+    )
+    expect(classMap.when({ from: { px: 480 } }).textSize('6xl')).toBe('min-[480px]:text-6xl')
+    expect(classMap.when({ below: { px: 420 } }).displayBlock).toBe('max-[420px]:block')
+    // As Tailwind 4 writes it, after the class; and each class of a member that gives several.
+    expect(classMap.when({ important: true }).textSize('5xl')).toBe('text-5xl!')
+    expect(classMap.when({ on: 'hover', important: true }).bgColor('surface-secondary')).toBe(
+      'hover:bg-surface-secondary!',
+    )
+    expect(classMap.when({ important: true }).hideScrollbar).toBe(
+      '[scrollbar-width:none]! [&::-webkit-scrollbar]:hidden!',
+    )
+    expect(classMap.when({ important: true }).appStyle('dot-grid')).toBe('dot-grid!')
+    expect(classMap.when({ important: true }).when({ important: true }).gap(2)).toBe('gap-2!')
+    // The same classes, read back.
+    expect(parsePrimitive('group-hover/reaction:text-primary')).toEqual({
+      method: 'textColor',
+      args: ['primary'],
+      condition: { group: 'hover', name: 'reaction' },
+    })
+    expect(parsePrimitive('[&_button]:min-h-[44px]')).toEqual({
+      method: 'minH',
+      args: [{ px: 44 }],
+      condition: { descendants: 'button' },
+    })
+    expect(parsePrimitive('[&>button]:shrink-0')).toEqual({
+      method: 'flexShrink',
+      args: [0],
+      condition: { children: 'button' },
+    })
+    expect(parsePrimitive('min-[480px]:text-6xl')).toEqual({
+      method: 'textSize',
+      args: ['6xl'],
+      condition: { from: { px: 480 } },
+    })
+    expect(parsePrimitive('!text-sm')).toEqual({
+      method: 'textSize',
+      args: ['sm'],
+      condition: { important: true },
+    })
+    expect(parsePrimitive('hover:text-5xl!')).toEqual({
+      method: 'textSize',
+      args: ['5xl'],
+      condition: { on: 'hover', important: true },
+    })
+    // A width of the app's own is a condition of the display, not the member of the scale's steps.
+    expect(parsePrimitive('min-[480px]:hidden')).toEqual({
+      method: 'display',
+      args: ['hidden'],
+      condition: { from: { px: 480 } },
+    })
+    // A selector that is no condition of this interface.
+    expect(parsePrimitive('[&_summary::-webkit-details-marker]:hidden')).toBeNull()
+    expect(parsePrimitive('[&>a:first-child]:mr-4')).toBeNull()
+  })
 })
 
 describe('a whole percentage', () => {
@@ -1116,7 +1403,28 @@ describe('an argument a member does not take', () => {
       "cm.when({ on: 'mouseover' }): 'mouseover' is not a value 'on' takes. It takes 'hover', 'focus', 'focus-visible', 'focus-within', 'active', 'disabled', 'enabled', 'open'.",
     )
     expect(() => classMap.when({ colour: 'dark' } as StyleCondition)).toThrowError(
-      "cm.when({ colour: 'dark' }): 'colour' is not a condition. A condition has on, group, peer, first, last, dark, rtl, print, from, below, part and children.",
+      "cm.when({ colour: 'dark' }): 'colour' is not a condition. A condition has on, group, name, peer, first, last, dark, rtl, print, from, below, part, children, descendants and important.",
+    )
+    expect(() => classMap.when({ children: 'button p' } as StyleCondition)).toThrowError(
+      "cm.when({ children: 'button p' }): 'button p' is not a value 'children' takes. It takes true, or the tag of an element, such as 'button'.",
+    )
+    expect(() => classMap.when({ descendants: 'a:hover' } as StyleCondition)).toThrowError(
+      "cm.when({ descendants: 'a:hover' }): 'a:hover' is not a value 'descendants' takes. It takes true, or the tag of an element, such as 'button'.",
+    )
+    expect(() => classMap.when({ from: { px: 0 } } as StyleCondition)).toThrowError(
+      "cm.when({ from: { px: 0 } }): { px: 0 } is not a value 'from' takes. It takes 'sm', 'md', 'lg', 'xl', or a width of the app's own as { px: 480 }.",
+    )
+    expect(() => classMap.when({ important: 'yes' } as unknown as StyleCondition)).toThrowError(
+      "cm.when({ important: 'yes' }): 'yes' is not a value 'important' takes. It takes true.",
+    )
+    expect(() => classMap.when({ name: 'reaction' } as StyleCondition)).toThrowError(
+      "cm.when({ name: 'reaction' }): a name is written with 'group' or 'peer'. It takes a name beside one of them.",
+    )
+  })
+
+  it('stops a padding that is given the room kept clear at an edge, where it is not one side', () => {
+    expect(() => classMap.sp('py', { safeArea: 'bottom' })).toThrowError(
+      "cm.sp('py', { safeArea: 'bottom' }): { safeArea: 'bottom' } is not a value it takes (argument 2 of 2). It takes a number with its unit, or the room kept clear at an edge for one side of it (such as 'pb' or 'mt').",
     )
   })
 

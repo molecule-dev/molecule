@@ -121,6 +121,39 @@ const withSwitch = (): Record<string, unknown> => ({
   },
 })
 
+/** The classes `cm.hideScrollbar()` returns, and the one written beside them that no browser in use honours. */
+const SCROLLBAR = '[scrollbar-width:none] [&::-webkit-scrollbar]:hidden'
+const SCROLLBAR_CLASSES = ['[scrollbar-width:none]', '[&::-webkit-scrollbar]:hidden']
+const LEGACY_SCROLLBAR = '[-ms-overflow-style:none]'
+
+/**
+ * The reading of a workspace whose class map returns several classes for one member
+ * (`cm.hideScrollbar()`): where they all stand in one class list, the list is read as that call.
+ */
+const withPhrases = (): Record<string, unknown> => {
+  const all = [...CLASSES, ...SCROLLBAR_CLASSES, LEGACY_SCROLLBAR]
+  return {
+    'molecule-local': {
+      ...settings['molecule-local'],
+      tailwind: {
+        isClass: (token: string) => all.includes(token),
+        isUtilityPrefix: (fragment: string) => all.some((name) => name.startsWith(fragment)),
+      },
+      classCallSource: (token: string) =>
+        token === SCROLLBAR ? 'cm.hideScrollbar()' : (CALLS[token] ?? null),
+      foldClassPhrases: (tokens: string[]) => {
+        const found = SCROLLBAR_CLASSES.map((own) => tokens.indexOf(own))
+        if (found.includes(-1)) return tokens
+        const first = Math.min(...found)
+        const legacy = tokens.indexOf(LEGACY_SCROLLBAR)
+        return tokens.flatMap((token, at) =>
+          at === first ? [SCROLLBAR] : found.includes(at) || at === legacy ? [] : [token],
+        )
+      },
+    },
+  }
+}
+
 /**
  * The reading of a workspace whose app loads font families by name, as its build turns `font-[…]`
  * into CSS; the families not yet declared are named undeclared.
@@ -205,6 +238,66 @@ ruleTester.run('no-raw-class-names (the calls, and the fix)', noRawClassNames, {
       errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
       output:
         "import { getClassMap } from '@molecule/app-ui'\nfunction Badge() {\n  const cm = getClassMap()\n  return <div className={cm.cn('', cm.flex())} />\n}",
+    },
+    {
+      name: 'a switch of Tailwind 3 beside names that are not classes of the build is taken out of the string as it is written, and the names stay',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  return <div className="glass-panel transform" />\n}',
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
+      output:
+        'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge() {\n  return <div className="glass-panel" />\n}',
+    },
+    {
+      name: 'a switch of Tailwind 3 in the text of a template is taken out with the space that parted it from the hole, and reported once',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge({ size }) {\n  return <div className={`transform ${size}`} />\n}",
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Badge({ size }) {\n  return <div className={`${size}`} />\n}",
+    },
+    {
+      name: 'a switch of Tailwind 3 given to the DOM as a name is named and left: the DOM takes no name that is empty',
+      code: "import { getClassMap } from '@molecule/app-ui'\nfunction Badge(el) {\n  el.classList.add('transform')\n}",
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
+    },
+    {
+      name: 'the whitespace at the edge of the string stays for the value beside it, as the switch is taken out',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge({ tone }) {\n  return <div className={" transform" + tone} />\n}',
+      options: tailwindMode,
+      settings: withSwitch(),
+      errors: [{ messageId: 'drawsNothing', data: { text: 'transform', fragment: 'transform' } }],
+      output:
+        'import { getClassMap } from \'@molecule/app-ui\'\nfunction Badge({ tone }) {\n  return <div className={" " + tone} />\n}',
+    },
+    {
+      name: 'the classes a member returns as several of them are read, where they all stand in the list, as its one call; the class no browser in use honours goes with them',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Pane() {\n  const cm = getClassMap()\n  return <div className="flex [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-4" />\n}',
+      options: tailwindMode,
+      settings: withPhrases(),
+      errors: [
+        calls(
+          'flex [scrollbar-width:none] [&::-webkit-scrollbar]:hidden gap-4',
+          'cm.cn(cm.flex(), cm.hideScrollbar(), cm.gap(4))',
+        ),
+      ],
+      output:
+        "import { getClassMap } from '@molecule/app-ui'\nfunction Pane() {\n  const cm = getClassMap()\n  return <div className={cm.cn(cm.flex(), cm.hideScrollbar(), cm.gap(4))} />\n}",
+    },
+    {
+      name: 'half of those classes is no phrase: each is left as it is, and named on its own',
+      code: 'import { getClassMap } from \'@molecule/app-ui\'\nfunction Pane() {\n  const cm = getClassMap()\n  return <div className="flex [scrollbar-width:none]" />\n}',
+      options: tailwindMode,
+      settings: withPhrases(),
+      errors: [
+        {
+          messageId: 'tailwindPartly',
+          data: { text: '[scrollbar-width:none]', calls: 'cm.flex()' },
+        },
+      ],
     },
     {
       name: 'a font family the app has not declared is named with the declaration that makes the call compile, and nothing is written',

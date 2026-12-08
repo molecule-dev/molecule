@@ -11,7 +11,7 @@
  * @module
  */
 
-import type { ElementState, Measure, StyleCondition } from '@molecule/app-ui'
+import type { ElementState, Measure, SafeAreaInset, StyleCondition } from '@molecule/app-ui'
 
 import {
   type ArgSpec,
@@ -142,8 +142,8 @@ function readLength(spec: ArgSpec, text: string, keywords: readonly string[]): u
 const COLOR_NAME = /^[a-z][a-z0-9-]*$/
 /** The name of a CSS variable a colour is read from. */
 const CSS_VARIABLE = /^--[\w-]+$/
-/** A class that reads its colour from a CSS variable: `bg-[var(--chart-color)]`, with or without the type hint. */
-const CSS_VARIABLE_CLASS = /^\[(?:color:)?var\((--[\w-]+)\)\]$/
+/** A class that reads its colour from a CSS variable: `bg-[var(--chart-color)]`, with or without the type hint, and with the colour shown where the variable names nothing (`text-[var(--color-on-warning,#2a1c00)]`). */
+const CSS_VARIABLE_CLASS = /^\[(?:color:)?var\((--[\w-]+)(?:,([^\]]+))?\)\]$/
 
 /** Whether a value is a colour read from a CSS variable. */
 function colorVariableOf(value: unknown): string | undefined {
@@ -156,18 +156,37 @@ function colorVariableOf(value: unknown): string | undefined {
     : undefined
 }
 
+/** The sizes of a track that are one word: sized by what it holds, or by what there is room for. */
+const TRACK_WORDS = new Set(['auto', 'min-content', 'max-content'])
+
 /**
- * A grid track as the class writes it: `auto`, a share of the free room (`1.5fr`), or a number
- * with its unit (`320px`, `30%`); `null` for anything else.
+ * A grid track as the class writes it: `auto`, a share of the free room (`1.5fr`), a number with
+ * its unit (`320px`, `30%`), the least and most it may take (`minmax(0,1fr)`); `null` for anything
+ * else.
  */
 function writeTrack(track: unknown): string | null {
-  if (track === 'auto') return 'auto'
+  if (typeof track === 'string') return TRACK_WORDS.has(track) ? track : null
   if (!isRecord(track)) return null
+  if ('min' in track || 'max' in track) {
+    const min = writeTrackBound(track.min)
+    const max = writeTrackBound(track.max)
+    return min !== null && max !== null ? `minmax(${min},${max})` : null
+  }
   const [key] = Object.keys(track)
   const amount = key === undefined ? undefined : track[key]
   if (typeof amount !== 'number' || !Number.isFinite(amount)) return null
   if (key === 'fr') return `${amount}fr`
   return key !== undefined && key in UNITS ? `${amount}${UNITS[key as Unit]}` : null
+}
+
+/**
+ * The least or the most a track may take, as the class writes it: nothing (`0`), so that the
+ * track may shrink below what it holds.
+ */
+function writeTrackBound(bound: unknown): string | null {
+  if (typeof bound === 'number') return bound === 0 ? '0' : null
+  if (bound === 'auto' || bound === 'min-content' || bound === 'max-content') return bound
+  return writeTrack(bound)
 }
 
 /** A grid track as the class writes it inside a template: `1.5fr`, `320px`, `30%`, `auto`. */
@@ -179,12 +198,23 @@ const TRACK = /^(-?\d+(?:\.\d+)?)(fr|%|px|rem|em)$/
  */
 function readTrack(text: string): unknown {
   const inner = text.startsWith('[') && text.endsWith(']') ? text.slice(1, -1) : text
-  if (inner === 'auto') return 'auto'
+  const range = inner.match(/^minmax\(([^,]+),([^,]+)\)$/)
+  if (range) {
+    const min = readTrackBound(range[1])
+    const max = readTrackBound(range[2])
+    return min === INVALID || max === INVALID ? INVALID : { min, max }
+  }
+  if (TRACK_WORDS.has(inner)) return inner
   const track = inner.match(TRACK)
   if (!track) return INVALID
   if (track[2] === 'fr') return { fr: Number(track[1]) }
   const unit = (Object.entries(UNITS) as [Unit, string][]).find(([, suffix]) => suffix === track[2])
   return unit ? { [unit[0]]: Number(track[1]) } : INVALID
+}
+
+/** The least or the most a track may take, read back into what {@link writeTrackBound} takes. */
+function readTrackBound(text: string): unknown {
+  return text === '0' ? 0 : readTrack(text)
 }
 
 /** A name the theme writes a family after (`font-handwriting`). */
@@ -200,25 +230,45 @@ export interface AppNames {
   readonly styles?: ReadonlySet<string>
 }
 
+/** The colours that are the same in any theme, written as they are named. */
+const SAME_COLOURS: readonly string[] = ['black', 'white', 'transparent', 'current', 'inherit']
+
+/**
+ * A CSS variable's fallback colour as the class writes it: a hex number and the colours that are
+ * the same in any theme as they are named, any other by the theme's variable for it; `null` for a
+ * value that is no colour.
+ */
+function fallbackColorText(color: unknown): string | null | undefined {
+  if (color === undefined) return undefined
+  if (typeof color !== 'string') return null
+  if (color.startsWith('#')) return color
+  if (SAME_COLOURS.includes(color)) return color
+  return COLOR_NAME.test(color) ? `var(--color-${color})` : null
+}
+
 /**
  * A colour a shadow or a gradient stop takes, as the class writes it: as red, green and blue, a
- * hex number, `black` or `white`, the theme's variable for one of its roles, or a variable read
- * where the element sits.
+ * hex number, the colours that are the same in any theme, or the theme's variable for one of its
+ * roles or for a colour the app adds; and a variable read where the element sits.
  */
 function writeEffectColor(color: unknown): string | null {
   if (typeof color === 'string')
     return color.startsWith('#')
       ? color
-      : color === 'black' || color === 'white'
+      : SAME_COLOURS.includes(color)
         ? color
-        : (THEME_COLORS as readonly string[]).includes(color)
+        : // A colour the app adds is known to the app alone, spelled as the theme's are.
+          COLOR_NAME.test(color)
           ? `var(--color-${color})`
           : null
   if (!isRecord(color)) return null
-  if ('var' in color)
-    return typeof color.var === 'string' && CSS_VARIABLE.test(color.var)
-      ? `var(${color.var})`
-      : null
+  if ('var' in color) {
+    if (typeof color.var !== 'string' || !CSS_VARIABLE.test(color.var)) return null
+    const fallback = fallbackColorText(color.fallback)
+    return fallback === null
+      ? null
+      : `var(${color.var}${fallback === undefined ? '' : `,${fallback}`})`
+  }
   if ('rgb' in color && Array.isArray(color.rgb)) {
     const [red, green, blue] = color.rgb
     if (![red, green, blue].every((share) => typeof share === 'number' && Number.isFinite(share)))
@@ -230,11 +280,25 @@ function writeEffectColor(color: unknown): string | null {
   return null
 }
 
+/** A colour written by its name, a hex number or the theme's variable for it, read back as the call gives it. */
+function readNamedColor(text: string, app?: AppNames): unknown {
+  if (SAME_COLOURS.includes(text)) return text
+  if (/^#[\da-fA-F]{3,8}$/.test(text)) return text
+  const variable = text.match(/^var\(\s*(--[\w-]+)\s*\)$/)
+  if (!variable) return INVALID
+  // The theme's variable for one of its roles, or for a colour the app adds, names that colour; any other is read as it is.
+  const name = variable[1].replace(/^--color-/, '')
+  return name !== variable[1] &&
+    ((THEME_COLORS as readonly string[]).includes(name) || app?.colours?.has(name) === true)
+    ? name
+    : { var: variable[1] }
+}
+
 /** The same colour, read back into what {@link writeEffectColor} takes; else {@link INVALID}. */
-function readEffectColor(text: string): unknown {
+function readEffectColor(text: string, app?: AppNames): unknown {
   const written = text.trim()
-  if (written === 'black' || written === 'white') return written
-  if (/^#[\da-fA-F]{3,8}$/.test(written)) return written
+  const named = readNamedColor(written, app)
+  if (named !== INVALID) return named
   // As commas or as spaces between the numbers, as a class writes its underscores.
   const rgb = written.match(
     /^rgba?\(\s*(\d+)\s*[, ]\s*(\d+)\s*[, ]\s*(\d+)\s*(?:[, ]\s*([\d.]+)\s*)?\)$/,
@@ -246,13 +310,11 @@ function readEffectColor(text: string): unknown {
     if (rgb[4] !== undefined) color.alpha = Number(rgb[4])
     return color
   }
-  const variable = written.match(/^var\(\s*(--[\w-]+)\s*\)$/)
-  if (!variable) return INVALID
-  // The theme's variable for one of its roles names that role; any other is read as it is.
-  const role = variable[1].replace(/^--color-/, '')
-  return role !== variable[1] && (THEME_COLORS as readonly string[]).includes(role)
-    ? role
-    : { var: variable[1] }
+  // A variable with the colour shown where it names nothing: `var(--chart-color,#1a1a2e)`.
+  const withFallback = written.match(/^var\(\s*(--[\w-]+)\s*,\s*(.+?)\s*\)$/)
+  if (!withFallback) return INVALID
+  const fallback = readNamedColor(withFallback[2], app)
+  return fallback === INVALID ? INVALID : { var: withFallback[1], fallback }
 }
 
 /** A shadow's length as the class writes it: a number of pixels, and nothing for zero. */
@@ -309,7 +371,7 @@ const MIX_TOWARDS_TRANSPARENT = /^color-mix\(in [\w-]+,\s*(.*?) (\d+(?:\.\d+)?)%
  * One shadow as the class writes it, read back into what {@link writeShadowLayer} takes: the two
  * offsets always, the blur and the spread when the class has them, the colour when it names one.
  */
-function readShadowLayer(text: string): unknown {
+function readShadowLayer(text: string, app?: AppNames): unknown {
   const parts = text.split('_')
   const inset = parts[0] === 'inset'
   if (inset) parts.shift()
@@ -332,7 +394,7 @@ function readShadowLayer(text: string): unknown {
   const colorText = parts.join(' ')
   if (colorText !== '') {
     const mix = colorText.match(MIX_TOWARDS_TRANSPARENT)
-    const color = readEffectColor(mix ? mix[1] : colorText)
+    const color = readEffectColor(mix ? mix[1] : colorText, app)
     if (color === INVALID) return INVALID
     layer.color = color
     if (mix) {
@@ -364,42 +426,79 @@ function splitTopLevel(text: string): string[] {
   return items
 }
 
-/** A gradient along a line as the class writes it: `linear-gradient(135deg,#667eea_0%,#764ba2_100%)`. */
+/** The space the web mixes a gradient stop's colour towards transparent in. */
+const STOP_MIX_SPACE = 'oklab'
+
+/** A stop's colour mixed towards transparent, as a class writes it: the colour, and its share of a whole. */
+const STOP_TOWARDS_TRANSPARENT = /^color-mix\(in [\w-]+,\s*(.*?) (\d+(?:\.\d+)?)%,\s*transparent\)$/
+
+/**
+ * A gradient along a line as the class writes it: `linear-gradient(135deg,#667eea_0%,#764ba2_100%)`,
+ * by its angle or by the side it runs to.
+ */
 function writeGradient(gradient: unknown): string | null {
-  if (
-    !isRecord(gradient) ||
-    typeof gradient.angle !== 'number' ||
-    !Number.isFinite(gradient.angle) ||
-    !Array.isArray(gradient.stops) ||
-    !gradient.stops.length
-  )
-    return null
+  if (!isRecord(gradient) || !Array.isArray(gradient.stops) || !gradient.stops.length) return null
+  const { angle, to } = gradient
+  let line: string | null = null
+  if (typeof angle === 'number' && Number.isFinite(angle)) line = `${angle}deg`
+  // The spaces of the gradient's own text are underscores inside a class.
+  else if (typeof to === 'string' && GRADING_SIDE.test(to)) line = `to_${to.replaceAll('-', '_')}`
+  if (line === null) return null
   const stops = gradient.stops.map((stop: unknown) => {
     if (!isRecord(stop)) return null
     const color = writeEffectColor(stop.color)
     if (color === null) return null
-    return typeof stop.at === 'number' && Number.isFinite(stop.at) ? `${color}_${stop.at}%` : color
+    const shown =
+      stop.alpha === undefined
+        ? color
+        : isAlpha(stop.alpha)
+          ? `color-mix(in_${STOP_MIX_SPACE},${color}_${stop.alpha}%,transparent)`
+          : null
+    if (shown === null) return null
+    return typeof stop.at === 'number' && Number.isFinite(stop.at) ? `${shown}_${stop.at}%` : shown
   })
   if (stops.some((stop) => stop === null)) return null
-  return `linear-gradient(${gradient.angle}deg,${stops.join(',')})`
+  return `linear-gradient(${line},${stops.join(',')})`
 }
 
 /** The same gradient, read back into what {@link writeGradient} takes; else {@link INVALID}. */
-function readGradient(text: string): unknown {
-  const outer = text.match(/^\[linear-gradient\((.+)\)\]$/)
+function readGradient(text: string, app?: AppNames): unknown {
+  // With the type written out (`[image:linear-gradient(…)]`) or left to the build to see.
+  const outer = text.match(/^\[(?:image:)?linear-gradient\((.+)\)\]$/)
   if (!outer) return INVALID
-  const [angle, ...rest] = splitTopLevel(outer[1])
-  const degrees = angle.match(/^(-?\d+(?:\.\d+)?)deg$/)
-  if (!degrees || !rest.length) return INVALID
+  // The underscores inside the class are the spaces of the gradient's own text.
+  const [line, ...rest] = splitTopLevel(outer[1].replaceAll('_', ' ')).map((part) => part.trim())
+  let gradient: { angle: number } | { to: string }
+  const degrees = line.match(/^(-?\d+(?:\.\d+)?)deg$/)
+  if (degrees) gradient = { angle: Number(degrees[1]) }
+  else {
+    // `to`, then the side the line runs to, or the two it runs between (`to bottom right`).
+    const side = line.match(/^to (?<sides>[a-z ]+)$/)
+    const sides = side?.groups?.sides.split(/\s+/) ?? []
+    const to = sides.join('-')
+    if (!side || !GRADING_SIDE.test(to)) return INVALID
+    gradient = { to }
+  }
+  if (!rest.length) return INVALID
   const stops = rest.map((stop) => {
-    const at = stop.match(/^(.*)_(-?\d+(?:\.\d+)?)%$/)
-    const color = readEffectColor(at ? at[1] : stop)
+    const at = stop.match(/^(.*) (-?\d+(?:\.\d+)?)%$/)
+    const written = (at ? at[1] : stop).match(STOP_TOWARDS_TRANSPARENT)
+    const color = readEffectColor(written ? written[1] : at ? at[1] : stop, app)
     if (color === INVALID) return INVALID
-    return at ? { color, at: Number(at[2]) } : { color }
+    const read: Record<string, unknown> = { color }
+    if (written) {
+      if (!/^\d+$/.test(written[2])) return INVALID
+      read.alpha = Number(written[2])
+    }
+    if (at) read.at = Number(at[2])
+    return read
   })
   if (stops.some((stop) => stop === INVALID)) return INVALID
-  return { angle: Number(degrees[1]), stops }
+  return { ...gradient, stops }
 }
+
+/** The side or corner a gradient line runs to, as {@link GradientSide} names it. */
+const GRADING_SIDE = /^(?:(?:top|bottom|left|right)|(?:top|bottom)-(?:right|left))$/
 
 /** A number in brackets, as the class writes it (`[1.5]`, `[12.5%]`, `[320px]`). */
 const IN_BRACKETS = /^\[(-?\d+(?:\.\d+)?)(%|px|rem|em|fr)?\]$/
@@ -416,7 +515,15 @@ const HEX_COLOR = /^#([\da-fA-F]{3,4}|[\da-fA-F]{6}|[\da-fA-F]{8})$/
  */
 function writeColor(value: unknown): Written | null {
   const variable = colorVariableOf(value)
-  if (variable !== undefined) return { text: `[var(${variable})]`, negative: false }
+  if (variable !== undefined) {
+    const fallback = fallbackColorText(isRecord(value) ? value.fallback : undefined)
+    return fallback === null
+      ? null
+      : {
+          text: `[var(${variable}${fallback === undefined ? '' : `,${fallback}`})]`,
+          negative: false,
+        }
+  }
   // An app's own colour is known to the app alone (`AppColors` declares it to the compiler);
   // any name spelled as the theme's are is written, for a bond to answer with its own class.
   if (typeof value !== 'string') return null
@@ -485,6 +592,11 @@ function write(spec: ArgSpec, value: unknown): Written | null {
       // The text as it is, in brackets and in quotes; a quote inside is escaped the way the class escapes it.
       if (typeof value !== 'string' || /['\\]/.test(value)) return null
       return { text: `['${value}']`, negative: false }
+    }
+    case 'url': {
+      // The address as it is, in brackets and in quotes; whitespace in it would end the class.
+      if (typeof value !== 'string' || /['\\\s]/.test(value) || !value) return null
+      return { text: `[url('${value}')]`, negative: false }
     }
     case 'font': {
       // A family the theme names is written as the theme writes one; one loaded by name, in
@@ -637,6 +749,10 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>, app?: 
       const match = text.match(/^\['([^'\\]*)'\]$/)
       return match ? match[1] : INVALID
     }
+    case 'url': {
+      const match = text.match(/^\[url\('([^'\\\s]+)'\)\]$/)
+      return match ? match[1] : INVALID
+    }
     case 'font': {
       const quoted = text.match(/^\['([^'\\]*)'\]$/)
       // A family in quotes may have a space in its name, which the class writes as an underscore.
@@ -651,12 +767,12 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>, app?: 
     case 'boxShadow': {
       if (!text.startsWith('[') || !text.endsWith(']')) return INVALID
       // A colour of a shadow has commas of its own, so the layers are split between them only.
-      const layers = splitTopLevel(text.slice(1, -1)).map(readShadowLayer)
+      const layers = splitTopLevel(text.slice(1, -1)).map((layer) => readShadowLayer(layer, app))
       if (!layers.length || layers.some((layer) => layer === INVALID)) return INVALID
       return layers.length === 1 ? layers[0] : layers
     }
     case 'gradient':
-      return readGradient(text)
+      return readGradient(text, app)
     case 'radii': {
       const inner = text.match(/^\[(\S+)_(\S+)_(\S+)_(\S+)\]$/)
       if (!inner) return INVALID
@@ -679,15 +795,18 @@ function read(spec: ArgSpec, text: string, colours?: ReadonlySet<string>, app?: 
     case 'color': {
       // `bg-[var(--chart-color)]` and `bg-[color:var(--chart-color)]` read from a variable.
       const variable = text.match(CSS_VARIABLE_CLASS)
+      if (variable) {
+        if (variable[2] === undefined) return { var: variable[1] }
+        const fallback = readNamedColor(variable[2], app)
+        return fallback === INVALID ? INVALID : { var: variable[1], fallback }
+      }
       // `text-[#1a1a2e]` is a colour written out.
       const hex = text.match(/^\[#([\da-fA-F]{3,8})\]$/)
-      return variable
-        ? { var: variable[1] }
-        : hex
-          ? `#${hex[1]}`
-          : COLOR_SET.has(text) || colours?.has(text) || app?.colours?.has(text) === true
-            ? text
-            : INVALID
+      return hex
+        ? `#${hex[1]}`
+        : COLOR_SET.has(text) || colours?.has(text) || app?.colours?.has(text) === true
+          ? text
+          : INVALID
     }
     case 'ratio': {
       const match = text.match(/^\[(\d+)\/(\d+)\]$/)
@@ -840,6 +959,8 @@ function takes(arg: ArgSpec | OptionalArg): string {
       return "a list of grid tracks: 'auto', { fr: 1 }, { px: 320 }"
     case 'quoted':
       return 'text with no quote and no backslash in it'
+    case 'url':
+      return "the address of a picture, with no whitespace, quote or backslash in it: 'https://example.com/a.png'"
     case 'font':
       return "a font family the app declares in AppFonts, such as 'Inter' or 'handwriting'"
     case 'boxShadow':
@@ -926,11 +1047,24 @@ export function rejected(method: PrimitiveName, args: readonly unknown[]): strin
  * In a development build, stops `sp` for a property it does not have, a step off the spacing
  * scale, or `'auto'` on a padding. A number with its unit is written as it is given.
  */
-export function checkSpacing(property: string, scale: number | 'auto' | Measure): void {
+export function checkSpacing(
+  property: string,
+  scale: number | 'auto' | Measure | SafeAreaInset,
+): void {
   if (!isDevelopment()) return
   const accepted = `a padding (${PADDING_PROPERTIES.map((name) => `'${name}'`).join(', ')}) or a margin (${MARGIN_PROPERTIES.map((name) => `'${name}'`).join(', ')})`
   if (!PADDING_PROPERTIES.includes(property) && !MARGIN_PROPERTIES.includes(property)) {
     reject('sp', [property, scale], 0, accepted)
+  }
+  if (typeof scale === 'object' && 'safeArea' in scale) {
+    // The room the system keeps clear is one edge's, so a property of one side takes it.
+    if (ONE_SIDE_PROPERTIES.includes(property)) return
+    reject(
+      'sp',
+      [property, scale],
+      1,
+      "a number with its unit, or the room kept clear at an edge for one side of it (such as 'pb' or 'mt')",
+    )
   }
   if (typeof scale === 'object') {
     const [unit] = Object.keys(scale)
@@ -964,34 +1098,124 @@ export function checkSpacing(property: string, scale: number | 'auto' | Measure)
 
 // ---- Conditions ----
 
-/** The value of a condition's key as the class writes it: a name, a switch, or several states. */
-type ConditionValue = string | boolean | readonly string[]
+/** The value of a condition's key as the class writes it: a name, a switch, several states, or a width. */
+type ConditionValue = string | boolean | readonly string[] | { readonly px: number }
 
-/** Writes a condition key's value in front of a class. */
-const WRITE_CONDITION: Record<keyof StyleCondition, (value: ConditionValue) => string> = {
+/** The name an app gives a group, or the tag of an element its children or descendants have (`button`). */
+const GROUP_NAME = /^[\w-]+$/
+const ELEMENT_TAG = /^[a-z][a-z0-9-]*$/
+
+/** A screen width as a class writes it: from it up (`min-[480px]:`), or below it (`max-[480px]:`). */
+function widthPrefix(value: string | { readonly px: number }, below: boolean): string {
+  return typeof value === 'string'
+    ? `${below ? 'max-' : ''}${value}:`
+    : `${below ? 'max' : 'min'}-[${value.px}px]:`
+}
+
+/** The name of the group or the peer a condition is written for, where it has one. */
+const withName = (condition: StyleCondition): string =>
+  condition.name === undefined ? '' : `/${condition.name}`
+
+/** Writes a condition key's value in front of a class. A key that is written elsewhere says nothing here. */
+const WRITE_CONDITION: Record<
+  keyof StyleCondition,
+  (value: ConditionValue, condition: StyleCondition) => string
+> = {
   // Several states all hold at once: `disabled:hover:`.
   on: (value) =>
     [value]
       .flat()
       .map((state) => `${state}:`)
       .join(''),
-  group: (value) => `group-${value}:`,
-  peer: (value) => `peer-${value}:`,
+  // The group is the one marked with the condition's name, where groups sit inside one another.
+  group: (value, condition) => `group-${value}${withName(condition)}:`,
+  // Written with `group` or `peer`.
+  name: () => '',
+  peer: (value, condition) => `peer-${value}${withName(condition)}:`,
   first: () => 'first:',
   last: () => 'last:',
   dark: () => 'dark:',
   rtl: () => 'rtl:',
   print: () => 'print:',
-  from: (value) => `${value}:`,
-  below: (value) => `max-${value}:`,
+  from: (value) => widthPrefix(value as string | { readonly px: number }, false),
+  below: (value) => widthPrefix(value as string | { readonly px: number }, true),
   part: (value) => `${value}:`,
-  children: () => '[&>*]:',
+  // Every direct child, or only the children of that kind.
+  children: (value) => (value === true ? '[&>*]:' : `[&>${value}]:`),
+  descendants: (value) => `[&_${value}]:`,
+  // Written after the class.
+  important: () => '',
 }
 
 /** The values each key of a condition takes, by key. */
 const CONDITION_OPTIONS: Readonly<Record<string, readonly string[]>> = CONDITION_VALUES
 /** The keys that are switches. */
-const CONDITION_FLAGS = new Set(['first', 'last', 'dark', 'rtl', 'print', 'children'])
+const CONDITION_FLAGS = new Set(['first', 'last', 'dark', 'rtl', 'print', 'important'])
+/** A width of the app's own: a number of pixels. */
+const isWidth = (value: unknown): value is { readonly px: number } =>
+  isRecord(value) &&
+  Object.keys(value).length === 1 &&
+  typeof value.px === 'number' &&
+  Number.isFinite(value.px) &&
+  value.px > 0
+
+/** What a key of a condition takes, for a message. */
+function conditionTakes(key: keyof StyleCondition): string {
+  const options = CONDITION_OPTIONS[key]
+  if (options === undefined)
+    return key === 'name'
+      ? "a name, such as 'reaction', beside 'group' or 'peer'"
+      : key === 'children' || key === 'descendants'
+        ? "true, or the tag of an element, such as 'button'"
+        : 'true'
+  const names = options.map((name) => `'${name}'`).join(', ')
+  return key === 'from' || key === 'below'
+    ? `${names}, or a width of the app's own as { px: 480 }`
+    : names
+}
+
+/**
+ * Whether a key of a condition is one, and its value one it takes: `true` where both are; `'value'`
+ * where the key is a condition and the value is not one it takes; `false` where the key is not a
+ * condition at all.
+ */
+function conditionHolds(key: string, value: unknown): true | 'value' | false {
+  if (!Object.hasOwn(WRITE_CONDITION, key)) return false
+  if (CONDITION_FLAGS.has(key)) return typeof value === 'boolean' ? true : 'value'
+  if (value === true) return key === 'children' ? true : 'value'
+  const taken = conditionValueHolds(key, value)
+  return taken === true ? true : 'value'
+}
+
+/**
+ * Whether a value is one its key takes, where the key is one of names, states, widths or tags;
+ * `null` where it is not.
+ */
+function conditionValueHolds(key: string, value: unknown): boolean | null {
+  switch (key) {
+    case 'on':
+      return Array.isArray(value)
+        ? // Several states, each one the key takes.
+          value.length > 0 &&
+            value.every(
+              (state) => typeof state === 'string' && CONDITION_OPTIONS.on.includes(state),
+            )
+        : typeof value === 'string' && CONDITION_OPTIONS.on.includes(value)
+    case 'group':
+    case 'peer':
+    case 'part':
+      return typeof value === 'string' && CONDITION_OPTIONS[key].includes(value)
+    case 'from':
+    case 'below':
+      return typeof value === 'string' ? CONDITION_OPTIONS[key].includes(value) : isWidth(value)
+    case 'name':
+      return typeof value === 'string' && GROUP_NAME.test(value)
+    case 'children':
+    case 'descendants':
+      return typeof value === 'string' && ELEMENT_TAG.test(value)
+  }
+  return null
+}
 
 /** In a development build, a key or a value the interface does not have stops the call. */
 function checkCondition(condition: StyleCondition): void {
@@ -999,20 +1223,22 @@ function checkCondition(condition: StyleCondition): void {
   for (const [key, value] of Object.entries(condition)) {
     // A key that is missing or false says nothing, the same as in the class.
     if (value === undefined || value === false) continue
-    const options = CONDITION_OPTIONS[key]
-    const taken = CONDITION_FLAGS.has(key)
-      ? typeof value === 'boolean'
-      : options === undefined
-        ? false
-        : key === 'on' && Array.isArray(value)
-          ? // Several states, each one the key takes.
-            value.length > 0 && value.every((state) => options.includes(state))
-          : options.includes(value as string)
-    if (taken) continue
+    const holds = conditionHolds(key, value)
+    if (holds === true) continue
     throw new Error(
-      options
-        ? `cm.when({ ${key}: ${show(value)} }): ${show(value)} is not a value '${key}' takes. It takes ${options.map((name) => `'${name}'`).join(', ')}.`
-        : `cm.when({ ${key}: ${show(value)} }): '${key}' is not a condition. A condition has ${listed(Object.keys(WRITE_CONDITION))}.`,
+      holds === false
+        ? `cm.when({ ${key}: ${show(value)} }): '${key}' is not a condition. A condition has ${listed(Object.keys(WRITE_CONDITION))}.`
+        : `cm.when({ ${key}: ${show(value)} }): ${show(value)} is not a value '${key}' takes. It takes ${conditionTakes(key as keyof StyleCondition)}.`,
+    )
+  }
+  // A name marks the group or the peer it is written with; alone, nothing would carry it.
+  if (
+    condition.name !== undefined &&
+    condition.group === undefined &&
+    condition.peer === undefined
+  ) {
+    throw new Error(
+      `cm.when({ name: ${show(condition.name)} }): a name is written with 'group' or 'peer'. It takes a name beside one of them.`,
     )
   }
 }
@@ -1022,20 +1248,33 @@ const listed = (names: readonly string[]): string =>
   names.length > 1 ? `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}` : names[0]
 
 /**
+ * Writes a condition around a class, in the order its keys are given.
+ *
+ * @param condition - The situation the style applies in.
+ * @returns What is written in front of the class, and whether it is written as the one that wins.
+ */
+export function conditionAround(condition: StyleCondition): {
+  readonly prefix: string
+  readonly important: boolean
+} {
+  checkCondition(condition)
+  let prefix = ''
+  const entries = Object.entries(condition) as [keyof StyleCondition, ConditionValue][]
+  for (const [key, value] of entries) {
+    if (value === undefined || value === false) continue
+    prefix += WRITE_CONDITION[key](value, condition)
+  }
+  return { prefix, important: condition.important === true }
+}
+
+/**
  * Writes a condition in front of a class, in the order its keys are given.
  *
  * @param condition - The situation the style applies in.
  * @returns The class prefix, empty for no condition.
  */
 export function conditionPrefix(condition: StyleCondition): string {
-  checkCondition(condition)
-  let prefix = ''
-  const entries = Object.entries(condition) as [keyof StyleCondition, ConditionValue][]
-  for (const [key, value] of entries) {
-    if (value === undefined || value === false) continue
-    prefix += WRITE_CONDITION[key](value)
-  }
-  return prefix
+  return conditionAround(condition).prefix
 }
 
 /** The names of a key of a condition, the longer first, so `focus-within` is read before `focus`. */
@@ -1047,25 +1286,64 @@ const longestFirst = (values: readonly string[]): string =>
  * part is named after the key of the condition it is written under.
  */
 const named = (key: keyof typeof CONDITION_VALUES): string => longestFirst(CONDITION_VALUES[key])
+/** A screen width of the app's own, as a class writes it: `[480px]`. */
+const WIDTH = String.raw`\[\d+(?:\.\d+)?px\]`
+/** The same, as a whole class part. */
+const WIDTH_PART = new RegExp(`^${WIDTH}$`)
+/** The tag of an element, as a class names the children or the descendants it picks out. */
+const TAG = '[a-z][a-z0-9-]*'
 const CONDITION = new RegExp(
-  `^(?:(?:group-(?<group>${named('group')}))|(?:peer-(?<peer>${named('peer')}))` +
-    `|(?:max-(?<below>${named('below')}))` +
-    `|(?<children>\\[&>\\*\\])` +
+  `^(?:(?:group-(?<group>${named('group')})(?:\\/(?<groupName>[\\w-]+))?)` +
+    `|(?:peer-(?<peer>${named('peer')})(?:\\/(?<peerName>[\\w-]+))?)` +
+    `|(?:max-(?<below>${named('below')}|${WIDTH}))` +
+    `|(?<children>\\[&>\\*\\]|\\[&>(?<child>${TAG})\\]|\\[&_(?<descendant>${TAG})\\])` +
     `|(?<state>first|last|dark|rtl|print|${named('on')}|${named('part')})` +
-    `|(?<from>${named('from')})):`,
+    `|(?<from>${named('from')}|min-(?<fromWidth>${WIDTH}))):`,
 )
 /** The keys that are read from a state written in the class. */
 const FLAG_STATES = new Set(['first', 'last', 'dark', 'rtl', 'print'])
-/** The key each condition prefix is written under, and its value. */
-function readCondition(match: RegExpMatchArray): [keyof StyleCondition, string | boolean] {
-  const { group, peer, below, children, state, from } = match.groups ?? {}
-  if (group) return ['group', group]
-  if (peer) return ['peer', peer]
-  if (below) return ['below', below]
-  if (children) return ['children', true]
-  if (state && FLAG_STATES.has(state)) return [state as 'first', true]
-  if (state && CONDITION_OPTIONS.part.includes(state)) return ['part', state]
-  return from ? ['from', from] : ['on', state ?? '']
+/** One key a condition prefix is written under, and its value. */
+type ReadCondition = [keyof StyleCondition, string | boolean | { readonly px: number }]
+/** A step of the theme's scale as it was read, or a width of the app's own as a number of pixels. */
+function widthOf(written: string): string | { readonly px: number } {
+  return WIDTH_PART.test(written) ? { px: Number(written.slice(1, -3)) } : written
+}
+/** The keys each condition prefix is written under, and their values: a named group writes two. */
+function readCondition(match: RegExpMatchArray): ReadCondition[] {
+  const {
+    group,
+    groupName,
+    peer,
+    peerName,
+    below,
+    children,
+    child,
+    descendant,
+    state,
+    from,
+    fromWidth,
+  } = match.groups ?? {}
+  if (group)
+    return groupName === undefined
+      ? [['group', group]]
+      : [
+          ['group', group],
+          ['name', groupName],
+        ]
+  if (peer)
+    return peerName === undefined
+      ? [['peer', peer]]
+      : [
+          ['peer', peer],
+          ['name', peerName],
+        ]
+  if (below) return [['below', widthOf(below)]]
+  if (descendant) return [['descendants', descendant]]
+  if (children) return child === undefined ? [['children', true]] : [['children', child]]
+  if (state && FLAG_STATES.has(state)) return [[state as 'first', true]]
+  if (state && CONDITION_OPTIONS.part.includes(state)) return [['part', state]]
+  if (fromWidth) return [['from', widthOf(fromWidth)]]
+  return from ? [['from', from]] : [['on', state ?? '']]
 }
 
 /**
@@ -1073,27 +1351,41 @@ function readCondition(match: RegExpMatchArray): [keyof StyleCondition, string |
  *
  * @param className - The class.
  * @returns The condition, with its keys in the order written, and the class without it; or
- *   `null` when a prefix is not a condition this interface has.
+ *   `null` when a prefix is not a condition this interface has. A class written as the one that
+ *   wins, by a `!` after it or, as Tailwind 3 wrote it, in front of it, has `important`.
  */
-function splitCondition(
-  className: string,
-): { readonly condition: StyleCondition; readonly rest: string } | null {
+function splitCondition(className: string): {
+  readonly condition: StyleCondition
+  readonly rest: string
+  readonly important: boolean
+} | null {
   const condition: StyleCondition = {}
   let rest = className
   for (;;) {
     const match = rest.match(CONDITION)
     if (!match) break
-    const [key, value] = readCondition(match)
-    if (Object.hasOwn(condition, key)) {
-      // An element may be in two states at once (`disabled:hover:`): `on` holds both, in order.
-      if (key !== 'on') return null
-      condition.on = [[condition.on as string].flat(), value as string].flat() as ElementState[]
-    } else Object.assign(condition, { [key]: value })
+    for (const [key, value] of readCondition(match)) {
+      if (Object.hasOwn(condition, key)) {
+        // An element may be in two states at once (`disabled:hover:`): `on` holds both, in order.
+        if (key !== 'on') return null
+        condition.on = [[condition.on as string].flat(), value as string].flat() as ElementState[]
+      } else Object.assign(condition, { [key]: value })
+    }
     rest = rest.slice(match[0].length)
+  }
+  let important = false
+  if (rest.startsWith('!')) {
+    important = true
+    rest = rest.slice(1)
   }
   // A prefix that is left over, such as `[&:nth-child(2)]:`, is not a condition of this interface.
   if (/^(\w[\w-]*|\[[^\]]*\]):/.test(rest)) return null
-  return { condition, rest }
+  if (rest.endsWith('!')) {
+    important = true
+    rest = rest.slice(0, -1)
+  }
+  if (important) condition.important = true
+  return { condition, rest, important }
 }
 
 // ---- Reading a class back ----
@@ -1273,10 +1565,15 @@ function readSpec(
 const SPACING_PROPERTY = /^(p|px|py|pt|pb|pl|pr|m|mx|my|mt|mb|ml|mr|me|ms)-(.+)$/
 /** A spacing property with a number and its unit: `mb-[4px]`, `mb-[-1px]`, `-mb-[1px]`. */
 const SPACING_MEASURE = /^\[(-?\d+(?:\.\d+)?)(px|rem|em)\]$/
+/** The room the system keeps clear at one edge of the window: `pb-[env(safe-area-inset-bottom)]`. */
+const SAFE_AREA = /^\[env\(safe-area-inset-(top|bottom|left|right)\)\]$/
+/** The properties of one side: the ones that can take the room kept clear at an edge. */
+const ONE_SIDE_PROPERTIES = ['pt', 'pb', 'pl', 'pr', 'mt', 'mb', 'ml', 'mr']
 
 /**
- * Reads `p-3`, `-mt-2`, `mx-auto` and `mb-[4px]` into the call of `sp` that writes them. A
- * negative step is written as a minus in front of the class, a negative measure inside the brackets.
+ * Reads `p-3`, `-mt-2`, `mx-auto`, `mb-[4px]` and `pb-[env(safe-area-inset-bottom)]` into the call
+ * of `sp` that writes them. A negative step is written as a minus in front of the class, a
+ * negative measure inside the brackets.
  */
 function readSpacing(token: string): readonly unknown[] | null {
   let negative = false
@@ -1290,6 +1587,12 @@ function readSpacing(token: string): readonly unknown[] | null {
   const [, property, value] = match
   const margin = property.startsWith('m')
   if (value === 'auto') return margin && !negative ? [property, 'auto'] : null
+  const safe = value.match(SAFE_AREA)
+  if (safe) {
+    return !negative && ONE_SIDE_PROPERTIES.includes(property)
+      ? [property, { safeArea: safe[1] }]
+      : null
+  }
   const measure = value.match(SPACING_MEASURE)
   if (measure) {
     const amount = Number(measure[1])
@@ -1309,6 +1612,8 @@ export interface ParsedPrimitive {
   readonly args: readonly unknown[]
   /** The situation the style applies in; its keys are in the order the class writes them. */
   readonly condition: StyleCondition
+  /** Set where the classes are several that one member returns, read where they stand together. */
+  readonly phrase?: true
 }
 
 /**
@@ -1348,7 +1653,12 @@ export function primitiveReadings(
   const own = readTable(className, colours, app)
   if (own) return [own]
   const readings: ParsedPrimitive[] = []
-  for (const other of spellingsOf(className)) {
+  // A spelling of a spelling is one too: `-rotate-[60deg]` is `rotate-[-60deg]`, which is `-rotate-60`.
+  const first = spellingsOf(className)
+  const tried = new Set<string>()
+  for (const other of [...first, ...first.flatMap(spellingsOf)]) {
+    if (tried.has(other)) continue
+    tried.add(other)
     const parsed = readTable(other, colours, app)
     if (parsed) readings.push(parsed)
   }
@@ -1368,11 +1678,12 @@ function readTable(
   if (app?.styles?.has(rest)) return { method: 'appStyle', args: [rest], condition }
   const keys = Object.keys(condition)
   const only = (key: keyof StyleCondition): boolean => keys.length === 1 && keys[0] === key
-  // Hiding from a width, or below it, is a member of its own.
-  if (rest === 'hidden' && only('from')) {
+  // Hiding from a step of the theme's scale, or below it, is a member of its own; a width of the
+  // app's own is a condition of the display.
+  if (rest === 'hidden' && only('from') && typeof condition.from === 'string') {
     return { method: 'hiddenFrom', args: [condition.from], condition: {} }
   }
-  if (rest === 'hidden' && only('below')) {
+  if (rest === 'hidden' && only('below') && typeof condition.below === 'string') {
     return { method: 'hiddenBelow', args: [condition.below], condition: {} }
   }
   const spacing = readSpacing(rest)
@@ -1404,12 +1715,13 @@ const FULL = /^(top|bottom|left|right|start|end|inset)-full$/
 function spellingsOf(token: string): readonly string[] {
   const split = splitCondition(token)
   if (!split) return []
-  const { rest } = split
-  // What stands in front of the class: its conditions, as written.
-  const head = token.slice(0, token.length - rest.length)
+  const { rest, important } = split
+  // What stands around the class: its conditions in front, as written, and the mark that it wins.
+  const head = token.slice(0, token.length - rest.length - (important ? 1 : 0))
+  const tail = important ? '!' : ''
   const out: string[] = []
   const add = (other: string): void => {
-    if (other !== rest && !out.includes(other)) out.push(head + other)
+    if (other !== rest && !out.includes(other)) out.push(head + other + tail)
   }
   for (const [older, now] of [
     ['flex-shrink-', 'shrink-'],
@@ -1453,6 +1765,12 @@ function spellingsOf(token: string): readonly string[] {
   // A font family by its property and variable, as the family's own class writes it.
   const family = rest.match(/^\[font-family:var\(--font-([\w-]+)\)\]$/)
   if (family) add(`font-${family[1]}`)
+  // A line that may break inside a long word, by the property CSS gives it, as the class writes it.
+  const wrap = rest.match(/^\[overflow-wrap:(anywhere|break-word)\]$/)
+  if (wrap) add(`wrap-${wrap[1]}`)
+  // A full share of the free room, as the grid's own rows and columns write it (`auto-rows-fr`).
+  const fullShare = rest.match(/^(auto-(?:rows|cols))-fr$/)
+  if (fullShare) add(`${fullShare[1]}-[minmax(0,1fr)]`)
   return out
 }
 
@@ -1486,6 +1804,7 @@ const KIND_SAMPLE: Record<ArgSpec['kind'], readonly unknown[]> = {
   track: ['auto', { px: 180 }],
   tracks: [[{ fr: 1 }, { px: 320 }]],
   quoted: ['', 'a'],
+  url: ['https://example.com/a.png'],
   // A family of the app's is the app's to declare: no name can be tried for it.
   font: [],
   boxShadow: [

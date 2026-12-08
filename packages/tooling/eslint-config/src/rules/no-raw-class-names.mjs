@@ -125,6 +125,17 @@
  * the comparison did not see: the state that shows it is not on a route it visits. So a hole of a
  * template and an element of a list keep the whitespace of each edge that has something beside it.
  *
+ * A member that returns several classes (`cm.hideScrollbar()`) is read where all of them stand in
+ * one class list: the list `[scrollbar-width:none] [&::-webkit-scrollbar]:hidden` is that call, and
+ * a class written beside them that no browser in use honours (`[-ms-overflow-style:none]`) goes
+ * with them. Which members those are comes from `foldClassPhrases` in the same settings.
+ *
+ * A class that draws nothing on its own (`transform`, a switch of Tailwind 3) is left out of the
+ * calls. Alone in a string, the string is emptied; beside names that are not classes of the build
+ * (`'glass-panel transform'`), or in the text of a template between its holes, it is taken out of
+ * the string as the string is written. Found 2026-12-08: three strings of one flagship app held
+ * `transform` beside a name of the app's own, and had no fix.
+ *
  * The composer is written only where it leaves the list as it stands. A Tailwind app's startup
  * registers a class merger that drops an earlier class a later one conflicts with, and a list an
  * element shows as it stands was never merged: `pt-6` before `p-4` loses its padding, an app's own
@@ -723,6 +734,9 @@ export const noRawClassNames = {
     // Whether the class map's composer leaves a list of classes as it stands, when the workspace
     // has that reading; where it does not say, nothing merges and the composer only joins.
     const composerKeeps = context.settings['molecule-local']?.composerKeeps
+    // The classes a member returns as several of them (`cm.hideScrollbar()`), where the workspace
+    // has that reading: a list with all of them in it has them as the one text that stands for the call.
+    const foldClassPhrases = context.settings['molecule-local']?.foldClassPhrases
     if (tailwindMode && !oracle?.isClass) {
       throw new Error(
         "molecule-local/no-raw-class-names is set to classes: 'tailwind' without a Tailwind oracle. Load one with loadTailwindOracle and pass it as settings['molecule-local'].tailwind, or build the config with moleculeEslintConfig.",
@@ -732,6 +746,11 @@ export const noRawClassNames = {
     const isTest = TEST.test(context.filename) || TEST.test(context.physicalFilename)
     /** Nodes whose whole value is class text (a template's `class={…}` expression). */
     const forced = new WeakMap()
+    /**
+     * The strings judged to a report of their own while a template with holes was read as one
+     * list: when it is not, each of its parts is judged again, and these are not reported twice.
+     */
+    const ownReport = new WeakSet()
     const STRONG = { kind: 'strong' }
     const WEAK = { kind: 'weak' }
     // Class text by the name of what holds it (`chipClass`, `function tileClass()`). A name says
@@ -739,7 +758,20 @@ export const noRawClassNames = {
     // returned by a function named for a class is a state's name in one app.
     const NAMED = { kind: 'strong', named: true }
 
-    const isClass = (token) => oracle?.isClass(token) ?? false
+    const isClass = (token) =>
+      // The classes a member returns as several of them are one where the call that returns them is.
+      /\s/.test(token)
+        ? typeof classCallSource === 'function' && classCallSource(token) !== null
+        : (oracle?.isClass(token) ?? false)
+    /**
+     * The class names of a list, each phrase of several classes as the one text that stands for its
+     * call, where they all stand in the list.
+     *
+     * @param {string[]} tokens - The class names, in order.
+     * @returns {string[]} The class names of the list as it is read.
+     */
+    const fold = (tokens) =>
+      typeof foldClassPhrases === 'function' ? foldClassPhrases(tokens).map(String) : tokens
     // Whether a loosely placed string looks like a class list: with the workspace's own build to
     // ask, every token a class that build turns into CSS (a bare word like `flex` beside a utility
     // is one); without one, every token shaped like a utility.
@@ -759,15 +791,19 @@ export const noRawClassNames = {
     function judge(node, text, verdict) {
       const trimmed = text.trim()
       if (!trimmed || !verdict) return null
+      const own = () => {
+        ownReport.add(node)
+        return 'reported'
+      }
       if (verdict.token) {
         if (tailwindMode && isClass(verdict.token)) report(node, 'tailwind', verdict.token)
-        return 'reported'
+        return own()
       }
       // A long or multi-line string where class text only may sit is prose or markup.
       if (verdict.kind === 'weak' && (trimmed.length > 400 || /\n/.test(trimmed))) return null
       const tokens = verdict.selector
         ? selectorTokens(trimmed)
-        : trimmed.split(/\s+/).filter(Boolean)
+        : fold(trimmed.split(/\s+/).filter(Boolean))
       const offenders = offendersOf(tokens, verdict)
       if (!offenders.length) return null
       const shown = tailwindMode ? offenders.join(' ') : trimmed
@@ -776,7 +812,7 @@ export const noRawClassNames = {
       // Inside markup and a selector even the calls are not named: no call stands in their place.
       if (verdict.markup || verdict.selector) {
         report(node, kind, shown)
-        return 'reported'
+        return own()
       }
       // A colour the app defines but has not declared would not compile as a call: it is named
       // before anything is written, with the declaration that makes the calls compile.
@@ -792,7 +828,7 @@ export const noRawClassNames = {
             declare: undeclared.map((colour) => `'${colour}': true`).join('; '),
           },
         })
-        return 'reported'
+        return own()
       }
       // A font family the app has not declared is named the same way.
       const undeclaredFamilies =
@@ -810,24 +846,32 @@ export const noRawClassNames = {
               .join('; '),
           },
         })
-        return 'reported'
+        return own()
       }
-      // A string of classes that each draw nothing is named for removal. A string on its own is
-      // emptied: with no call to write, nothing stands in its place, and it drew nothing.
+      // A string of classes that each draw nothing is named for removal: the classes are taken out
+      // of the string as it is written. A string on its own is left empty: with no call to write,
+      // nothing stands in its place, and it drew nothing. The whitespace at an edge stays where
+      // something stands beside the string.
       if (offenders.every(drawsNothing)) {
-        const alone =
-          node.type === 'Literal' &&
-          typeof node.value === 'string' &&
-          node.value.trim().split(/\s+/).filter(Boolean).every(drawsNothing)
         context.report({
           node,
           messageId: 'drawsNothing',
           data: { text: shown, fragment: shown },
-          fix: alone
-            ? (fixer) => fixer.replaceText(node, node.raw.startsWith('"') ? '""' : "''")
-            : null,
+          fix: withoutTokens(node, offenders),
         })
-        return 'reported'
+        return own()
+      }
+      // A class that draws nothing beside names that are not classes of the build (`'glass-panel
+      // transform'`): the class is taken out of the string as it is written, and the names stay.
+      const nothing = offenders.filter(drawsNothing)
+      if (nothing.length && offenders.filter(isClass).every(drawsNothing)) {
+        context.report({
+          node,
+          messageId: 'drawsNothing',
+          data: { text: nothing.join(' '), fragment: nothing.join(' ') },
+          fix: withoutTokens(node, nothing),
+        })
+        return own()
       }
       return { tokens, offenders, shown, kind }
     }
@@ -868,6 +912,60 @@ export const noRawClassNames = {
     /** Report a class list, or a class name built from text, at the node it sits on. */
     function report(node, messageId, text) {
       context.report({ node, messageId, data: { text, fragment: text } })
+    }
+
+    /**
+     * Whether a string is the name the DOM is given (`classList.add('transform')`): it takes none
+     * that is empty, so a fix must not empty it.
+     */
+    function domTakesName(node) {
+      const member = node.parent?.type === 'CallExpression' ? node.parent.callee : node
+      return (
+        member.type === 'MemberExpression' &&
+        methodCallee(member) &&
+        member.object.type === 'MemberExpression' &&
+        !member.object.computed &&
+        member.object.property.type === 'Identifier' &&
+        member.object.property.name === 'classList' &&
+        ['add', 'remove', 'toggle', 'replace'].includes(member.property.name)
+      )
+    }
+
+    /**
+     * The fix that takes class names out of a string as the string is written, so its quotes and
+     * the rest of its text stay. A name goes with the whitespace after it where text follows that;
+     * last in the string, with the whitespace before it where text stands before that. The
+     * whitespace at an edge of the string stays, for whatever stands beside the string.
+     *
+     * @param {import('estree').Node} node - The string literal, or the text of a template between its holes.
+     * @param {string[]} drop - The class names to take out, as the string spells them.
+     * @returns {((fixer: import('eslint').Rule.RuleFixer) => import('eslint').Rule.Fix[]) | null} The fix; `null`
+     *   where the node is no string as it is written, the names are not spelled as given, or the
+     *   string is a name the DOM is given (`classList.add('transform')`), which takes none that is empty.
+     */
+    const withoutTokens = (node, drop) => {
+      if (node.type !== 'Literal' && node.type !== 'TemplateElement') return null
+      if (node.type === 'Literal' && typeof node.value !== 'string') return null
+      // The DOM throws on a name that is empty: there the class is left for a hand to take out.
+      if (domTakesName(node)) return null
+      const text = sourceCode.getText(node)
+      let out = text
+      for (const name of drop) {
+        if (/\s/.test(name)) return null
+        const word = name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+        // The name as a whole word: no other class name starts or continues with it.
+        const at = out.search(new RegExp(`(?<![\\w!.-])${word}(?![\\w-])`))
+        if (at === -1) return null
+        const end = at + name.length
+        const before = out.slice(0, at)
+        // The whitespace after the name, where text stands past it.
+        const run = out.slice(end).match(/^\s+(?=\S)/)?.[0].length ?? 0
+        // What the string holds before the name, without its opening quote or a template's mark.
+        const led = /\S/.test(before.replace(/^["'`{]+/, ''))
+        const from = run === 0 && led ? before.search(/\s+$/) : at
+        out = `${out.slice(0, from)}${out.slice(end + run)}`
+      }
+      return out === text ? null : (fixer) => [fixer.replaceTextRange(node.range, out)]
     }
 
     /**
@@ -2346,7 +2444,7 @@ export const noRawClassNames = {
         if (node.expressions.length && rewriteTemplate(node, classify(node))) return
         for (const quasi of node.quasis) {
           const text = quasi.value.cooked ?? quasi.value.raw
-          if (text.trim()) check(quasi, text, classify(quasi))
+          if (text.trim() && !ownReport.has(quasi)) check(quasi, text, classify(quasi))
           reportTemplateAttributes(node, text)
         }
         if (!tailwindMode || !node.expressions.length) return

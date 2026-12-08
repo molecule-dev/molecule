@@ -220,6 +220,7 @@ export async function moleculeEslintConfig(configUrl, { generatedResourceClients
           undeclaredFonts: reader?.undeclaredFonts,
           composerKeeps: reader?.composerKeeps,
           drawsNothing: reader?.drawsNothing,
+          foldClassPhrases: reader?.foldClassPhrases,
         },
       },
       rules: {
