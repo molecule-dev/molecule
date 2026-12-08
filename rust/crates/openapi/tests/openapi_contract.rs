@@ -3,11 +3,11 @@ use axum::{
     http::{Method, Request, StatusCode, header},
 };
 use molecule_api_openapi::{
-    BuildError, Builder, HandlerOptions, HttpMethod, Info, JsonSchema, RequestPayload,
-    RequestValidator, ResponseSpec, Route, Schema, Section, Spec, normalize_path, resolve_ref,
-    router,
+    BuildError, Builder, HandlerOptions, HttpMethod, Info, JsonSchema, Operation, RequestPayload,
+    RequestSource, RequestValidator, ResponseSpec, Route, Schema, Section, Spec, normalize_path,
+    resolve_ref, router, serde_source,
 };
-use serde::Serialize;
+use serde::{Deserialize, Deserializer, Serialize};
 use serde_json::{Value, json};
 use tower::ServiceExt;
 
@@ -298,4 +298,147 @@ fn openapi_validation_refuses_external_schema_resolution() {
         RequestValidator::new(&doc, operation),
         Err(BuildError::InvalidSchema)
     ));
+}
+
+#[derive(Deserialize, JsonSchema, Serialize)]
+struct QueryPage {
+    #[serde(default = "default_page", deserialize_with = "query_page")]
+    #[schemars(with = "u32", range(min = 1))]
+    page: u32,
+}
+
+fn default_page() -> u32 {
+    1
+}
+
+fn query_page<'de, D: Deserializer<'de>>(input: D) -> Result<u32, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Input {
+        Number(u32),
+        Text(String),
+    }
+    match Input::deserialize(input)? {
+        Input::Number(value) => Ok(value),
+        Input::Text(value) => value.parse().map_err(serde::de::Error::custom),
+    }
+}
+
+#[test]
+fn openapi_operation_preserves_typed_request_defaults_and_published_schema_constraints() {
+    let mut builder = Builder::new(spec()).unwrap();
+    let mut route = Route::new(HttpMethod::Get, "/rust-source");
+    route.request.query = Some(builder.parameter_object::<QueryPage>());
+    route.operation.source = RequestSource {
+        query: Some(serde_source::<QueryPage>),
+        ..RequestSource::default()
+    };
+    builder.add(route).unwrap();
+    let document = builder.build().unwrap();
+    let operation = &document.spec().paths["/rust-source"].operations[&HttpMethod::Get];
+    let validator = RequestValidator::new(&document, operation).unwrap();
+    for (query, expected) in [(json!({}), 1), (json!({"page": "7", "private": true}), 7)] {
+        let valid = validator
+            .validate(RequestPayload {
+                query: Some(serde_json::from_value(query).unwrap()),
+                ..RequestPayload::default()
+            })
+            .unwrap();
+        assert_eq!(
+            valid.query.unwrap(),
+            serde_json::from_value::<serde_json::Map<String, Value>>(json!({"page":expected}))
+                .unwrap()
+        );
+    }
+    for value in ["rust-private-input", "0"] {
+        let invalid = validator
+            .validate(RequestPayload {
+                query: Some(serde_json::from_value(json!({"page":value})).unwrap()),
+                ..RequestPayload::default()
+            })
+            .unwrap_err();
+        assert_eq!(invalid[0].section, Section::Query);
+        assert_eq!(invalid[0].path, "page");
+        assert!(!invalid[0].message.contains("rust-private-input"));
+    }
+    let wire = serde_json::to_value(document).unwrap();
+    assert!(wire["paths"]["/rust-source"]["get"].get("source").is_none());
+}
+
+#[test]
+fn openapi_document_sets_a_preconverted_operation_and_keeps_other_methods() {
+    let mut builder = Builder::new(spec()).unwrap();
+    builder
+        .add(Route::new(HttpMethod::Get, "/rust/:id"))
+        .unwrap();
+    let mut doc = builder.build().unwrap();
+    assert!(
+        doc.set_operation("/rust/:id", HttpMethod::Patch, Operation::default())
+            .unwrap()
+            .is_none()
+    );
+    let old = doc
+        .set_operation(
+            "/rust/{id}",
+            HttpMethod::Patch,
+            Operation {
+                summary: Some("Change the record".into()),
+                ..Operation::default()
+            },
+        )
+        .unwrap();
+    assert_eq!(old.unwrap().responses["200"].description, "OK");
+    let methods = &doc.spec().paths["/rust/{id}"].operations;
+    assert_eq!(
+        methods[&HttpMethod::Patch].summary.as_deref(),
+        Some("Change the record")
+    );
+    assert!(methods.contains_key(&HttpMethod::Get));
+}
+
+#[test]
+fn openapi_source_retains_object_rules_and_accepts_parameterized_content_types() {
+    let mut builder = Builder::new(spec()).unwrap();
+    let mut route = Route::new(HttpMethod::Post, "/rust-schema");
+    route.request.query = Some(
+        Schema::try_from(json!({
+            "type":"object", "additionalProperties":false,
+            "properties":{"search":{"type":"string"}},
+        }))
+        .unwrap(),
+    );
+    route.request.headers = Some(
+        Schema::try_from(json!({
+            "type":"object", "additionalProperties":false,
+            "properties":{"X-Rust-Request":{"type":"string"}}, "required":["X-Rust-Request"],
+        }))
+        .unwrap(),
+    );
+    route.request.body = Some(Schema::try_from(json!({"type":"string"})).unwrap());
+    route.request.body_content_type = Some("application/vnd.rust+json".into());
+    builder.add(route).unwrap();
+    let doc = builder.build().unwrap();
+    let operation = &doc.spec().paths["/rust-schema"].operations[&HttpMethod::Post];
+    let validator = RequestValidator::for_content_type(
+        &doc,
+        operation,
+        Some("Application/vnd.rust+json; charset=UTF-8"),
+    )
+    .unwrap();
+    let mut input = RequestPayload {
+        headers: Some(serde_json::from_value(json!({"x-rust-request":"fixture"})).unwrap()),
+        query: Some(serde_json::from_value(json!({"search":"rust"})).unwrap()),
+        body: Some(json!("rust-fixture")),
+        ..RequestPayload::default()
+    };
+    assert!(validator.validate(input.clone()).is_ok());
+    input
+        .query
+        .as_mut()
+        .unwrap()
+        .insert("extra".into(), Value::Bool(true));
+    let issues = validator.validate(input).unwrap_err();
+    assert_eq!(issues.len(), 1);
+    assert_eq!(issues[0].section, Section::Query);
+    assert_eq!(issues[0].code, "unrecognized_keys");
 }

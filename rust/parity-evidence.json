@@ -6958,13 +6958,28 @@
         "case": "openapi_validation_refuses_external_schema_resolution",
         "mode": "contract",
         "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "openapi_document_sets_a_preconverted_operation_and_keeps_other_methods",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "openapi_operation_preserves_typed_request_defaults_and_published_schema_constraints",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
+      },
+      {
+        "case": "openapi_source_retains_object_rules_and_accepts_parameterized_content_types",
+        "mode": "contract",
+        "path": "rust/crates/openapi/tests/openapi_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/openapi/src/lib.rs",
       "rust/crates/openapi/src/validation.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-paracrine": {
     "checks": [

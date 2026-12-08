@@ -1,4 +1,5 @@
 use jsonschema::{Draft, ValidationError, Validator, error::ValidationErrorKind};
+use serde::de::DeserializeOwned;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value, json};
 
@@ -36,6 +37,41 @@ pub struct ValidationIssue {
     pub code: String,
 }
 
+pub type SectionSource = fn(Section, Value) -> Result<Value, ValidationIssue>;
+
+/// Typed parsers attached to an operation and omitted from the published document.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct RequestSource {
+    pub params: Option<SectionSource>,
+    pub query: Option<SectionSource>,
+    pub headers: Option<SectionSource>,
+    pub body: Option<SectionSource>,
+}
+
+/// Apply a Rust request type's deserialization, defaults, and serialization contract.
+pub fn serde_source<T: DeserializeOwned + Serialize>(
+    section: Section,
+    value: Value,
+) -> Result<Value, ValidationIssue> {
+    let invalid = |path| ValidationIssue {
+        section,
+        path,
+        message: "Invalid request field".into(),
+        code: "invalid_type".into(),
+    };
+    let parsed = serde_path_to_error::deserialize::<_, T>(value).map_err(|error| {
+        invalid(
+            error
+                .path()
+                .iter()
+                .map(ToString::to_string)
+                .collect::<Vec<_>>()
+                .join("."),
+        )
+    })?;
+    serde_json::to_value(parsed).map_err(|_| invalid(String::new()))
+}
+
 /// A compiled OpenAPI request validator. Documents and references are resolved locally.
 pub struct RequestValidator {
     params: Option<Validator>,
@@ -43,6 +79,7 @@ pub struct RequestValidator {
     headers: Option<Validator>,
     body: Option<Validator>,
     body_required: bool,
+    source: RequestSource,
 }
 
 impl RequestValidator {
@@ -56,16 +93,43 @@ impl RequestValidator {
         content_type: Option<&str>,
     ) -> Result<Self, BuildError> {
         let root = serde_json::to_value(document).map_err(|_| BuildError::Encoding)?;
-        let params = compile_optional(&root, parameter_as_object(operation, Location::Path))?;
-        let query = compile_optional(&root, parameter_as_object(operation, Location::Query))?;
-        let headers = compile_optional(&root, parameter_as_object(operation, Location::Header))?;
+        let params = compile_optional(
+            &root,
+            operation
+                .source_schemas
+                .params
+                .as_ref()
+                .map(|schema| schema.as_value().clone())
+                .or_else(|| parameter_as_object(operation, Location::Path)),
+        )?;
+        let query = compile_optional(
+            &root,
+            operation
+                .source_schemas
+                .query
+                .as_ref()
+                .map(|schema| schema.as_value().clone())
+                .or_else(|| parameter_as_object(operation, Location::Query)),
+        )?;
+        let headers = match &operation.source_schemas.headers {
+            Some(headers) => Some(canonical_header_schema(headers.as_value().clone())?),
+            None => parameter_as_object(operation, Location::Header),
+        };
+        let headers = compile_optional(&root, headers)?;
         let body_required = operation
             .request_body
             .as_ref()
             .is_some_and(|body| body.required);
         let body = if let Some(body) = &operation.request_body {
             let media = match content_type {
-                Some(content_type) => body.content.get(content_type),
+                Some(content_type) => {
+                    let media = content_type.split(';').next().unwrap_or_default().trim();
+                    body.content.iter().find_map(|(content_type, definition)| {
+                        content_type
+                            .eq_ignore_ascii_case(media)
+                            .then_some(definition)
+                    })
+                }
                 None => body
                     .content
                     .get(super::JSON)
@@ -82,6 +146,7 @@ impl RequestValidator {
             headers,
             body,
             body_required,
+            source: operation.source,
         })
     }
 
@@ -90,12 +155,23 @@ impl RequestValidator {
         mut request: RequestPayload,
     ) -> Result<RequestPayload, Vec<ValidationIssue>> {
         let mut issues = Vec::new();
-        for (section, validator, input) in [
-            (Section::Params, self.params.as_ref(), &mut request.params),
-            (Section::Query, self.query.as_ref(), &mut request.query),
+        for (section, validator, source, input) in [
+            (
+                Section::Params,
+                self.params.as_ref(),
+                self.source.params,
+                &mut request.params,
+            ),
+            (
+                Section::Query,
+                self.query.as_ref(),
+                self.source.query,
+                &mut request.query,
+            ),
             (
                 Section::Headers,
                 self.headers.as_ref(),
+                self.source.headers,
                 &mut request.headers,
             ),
         ] {
@@ -105,15 +181,29 @@ impl RequestValidator {
             } else {
                 object
             };
-            let value = Value::Object(object);
-            collect(validator, &value, section, &mut issues);
-            if let Value::Object(value) = value {
-                *input = Some(value);
+            match apply_source(source, Value::Object(object), section, &mut issues) {
+                Some(value @ Value::Object(_)) => {
+                    collect(validator, &value, section, &mut issues);
+                    if let Value::Object(value) = value {
+                        *input = Some(value);
+                    }
+                }
+                Some(_) if issues.len() < MAX_ISSUES => issues.push(ValidationIssue {
+                    section,
+                    path: String::new(),
+                    message: "Invalid request section".into(),
+                    code: "invalid_type".into(),
+                }),
+                _ => {}
             }
+        }
+        if let Some(source) = self.source.body {
+            let value = request.body.take().unwrap_or(Value::Null);
+            request.body = apply_source(Some(source), value, Section::Body, &mut issues);
         }
         if let Some(value) = &request.body {
             collect(self.body.as_ref(), value, Section::Body, &mut issues);
-        } else if self.body_required && issues.len() < MAX_ISSUES {
+        } else if self.source.body.is_none() && self.body_required && issues.len() < MAX_ISSUES {
             issues.push(ValidationIssue {
                 section: Section::Body,
                 path: String::new(),
@@ -125,6 +215,44 @@ impl RequestValidator {
             Ok(request)
         } else {
             Err(issues)
+        }
+    }
+}
+
+fn canonical_header_schema(mut schema: Value) -> Result<Value, BuildError> {
+    if let Some(properties) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        for (key, value) in std::mem::take(properties) {
+            if properties.insert(key.to_ascii_lowercase(), value).is_some() {
+                return Err(BuildError::InvalidSchema);
+            }
+        }
+    }
+    if let Some(required) = schema.get_mut("required").and_then(Value::as_array_mut) {
+        for name in required {
+            if let Some(text) = name.as_str() {
+                *name = Value::String(text.to_ascii_lowercase());
+            }
+        }
+    }
+    Ok(schema)
+}
+
+fn apply_source(
+    source: Option<SectionSource>,
+    value: Value,
+    section: Section,
+    issues: &mut Vec<ValidationIssue>,
+) -> Option<Value> {
+    let Some(source) = source else {
+        return Some(value);
+    };
+    match source(section, value) {
+        Ok(value) => Some(value),
+        Err(issue) => {
+            if issues.len() < MAX_ISSUES {
+                issues.push(issue);
+            }
+            None
         }
     }
 }

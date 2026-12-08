@@ -2,7 +2,10 @@
 
 mod validation;
 
-pub use validation::{RequestPayload, RequestValidator, Section, ValidationIssue};
+pub use validation::{
+    RequestPayload, RequestSource, RequestValidator, Section, SectionSource, ValidationIssue,
+    serde_source,
+};
 
 use std::{
     collections::BTreeMap,
@@ -85,6 +88,24 @@ pub struct Document {
 impl Document {
     pub fn spec(&self) -> &Spec {
         &self.spec
+    }
+
+    /// Set one operation while keeping the path's other methods and metadata.
+    pub fn set_operation(
+        &mut self,
+        path: &str,
+        method: HttpMethod,
+        operation: Operation,
+    ) -> Result<Option<Operation>, BuildError> {
+        let path = checked_path(path)?;
+        let operation = operation.with_valid_responses()?;
+        Ok(self
+            .spec
+            .paths
+            .entry(path)
+            .or_default()
+            .operations
+            .insert(method, operation))
     }
 }
 
@@ -188,6 +209,23 @@ pub struct Operation {
     pub security: Option<Vec<SecurityRequirement>>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub deprecated: Option<bool>,
+    #[serde(skip)]
+    pub source: RequestSource,
+    #[serde(skip)]
+    pub source_schemas: RequestSpec,
+}
+
+impl Operation {
+    fn with_valid_responses(mut self) -> Result<Self, BuildError> {
+        if self.responses.is_empty() {
+            self.responses
+                .insert("200".to_owned(), ResponseSpec::status("OK"));
+        }
+        if self.responses.keys().any(|code| !valid_status(code)) {
+            return Err(BuildError::InvalidResponse);
+        }
+        Ok(self)
+    }
 }
 
 #[derive(Clone, Debug, Default, Serialize, Deserialize)]
@@ -202,7 +240,7 @@ pub struct PathItem {
     pub operations: BTreeMap<HttpMethod, Operation>,
 }
 
-#[derive(Default)]
+#[derive(Clone, Debug, Default)]
 pub struct RequestSpec {
     pub params: Option<Schema>,
     pub query: Option<Schema>,
@@ -232,36 +270,30 @@ impl Route {
     pub fn into_operation(self) -> Result<Operation, BuildError> {
         let mut operation = self.operation;
         for (location, schema) in [
-            (Location::Path, self.request.params),
-            (Location::Query, self.request.query),
-            (Location::Header, self.request.headers),
+            (Location::Path, &self.request.params),
+            (Location::Query, &self.request.query),
+            (Location::Header, &self.request.headers),
         ] {
             if let Some(schema) = schema {
                 operation
                     .parameters
-                    .extend(parameter_schema(location, &schema)?);
+                    .extend(parameter_schema(location, schema)?);
             }
         }
-        if let Some(body) = self.request.body {
+        if let Some(body) = &self.request.body {
             let content_type = self
                 .request
                 .body_content_type
+                .clone()
                 .unwrap_or_else(|| JSON.to_owned());
             operation.request_body = Some(RequestBody {
                 required: true,
-                content: media(content_type, body),
-                description: self.request.body_description,
+                content: media(content_type, body.clone()),
+                description: self.request.body_description.clone(),
             });
         }
-        if operation.responses.is_empty() {
-            operation
-                .responses
-                .insert("200".to_owned(), ResponseSpec::status("OK"));
-        }
-        if operation.responses.keys().any(|code| !valid_status(code)) {
-            return Err(BuildError::InvalidResponse);
-        }
-        Ok(operation)
+        operation.source_schemas = self.request;
+        operation.with_valid_responses()
     }
 }
 

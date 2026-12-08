@@ -9382,7 +9382,7 @@
       "source": "packages/api/utilities/openapi",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "openapi_draft_31_routes_resolve_generated_component_references",
@@ -9406,6 +9406,21 @@
         },
         {
           "case": "openapi_validation_refuses_external_schema_resolution",
+          "mode": "contract",
+          "path": "rust/crates/openapi/tests/openapi_contract.rs"
+        },
+        {
+          "case": "openapi_document_sets_a_preconverted_operation_and_keeps_other_methods",
+          "mode": "contract",
+          "path": "rust/crates/openapi/tests/openapi_contract.rs"
+        },
+        {
+          "case": "openapi_operation_preserves_typed_request_defaults_and_published_schema_constraints",
+          "mode": "contract",
+          "path": "rust/crates/openapi/tests/openapi_contract.rs"
+        },
+        {
+          "case": "openapi_source_retains_object_rules_and_accepts_parameterized_content_types",
           "mode": "contract",
           "path": "rust/crates/openapi/tests/openapi_contract.rs"
         }
