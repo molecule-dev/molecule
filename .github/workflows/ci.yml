@@ -156,6 +156,12 @@ jobs:
         run: test -z "$(gofmt -l .)"
       - name: Check concurrent Sprites WebSocket shutdown
         run: go test -race -count=50 ./bonds/codesandbox/sprites
+      - name: Pull the pinned Docker sandbox fixture
+        run: docker pull alpine@sha256:49340b346798875b5592e5d420241f2f9cfba5f47e62ebb1446a1b34734e898f
+      - name: Verify live Docker sandbox and durable volume contracts
+        env:
+          MOLECULE_TEST_DOCKER_SANDBOX: '1'
+        run: go test -race -count=1 -v -run '^TestLiveDocker(Sandbox|Volumes)$' ./bonds/codesandbox/docker
       - name: Verify providers and HTTP contracts
         run: go test -race -count=1 ./...
       - name: Check Go module metadata

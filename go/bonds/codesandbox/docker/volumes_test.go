@@ -73,7 +73,7 @@ func TestLiveDockerVolumes(t *testing.T) {
 	}
 	scope := "go-volume-" + uuid.New()[:12]
 	name := scope + "-data"
-	provider, err := New(Config{Scope: scope, BaseImage: "alpine:3.22"})
+	provider, err := New(Config{Scope: scope, BaseImage: volumeInitImage})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +94,7 @@ func TestLiveDockerVolumes(t *testing.T) {
 	if err != nil || !exists {
 		t.Fatalf("confirm owned volume: %v", err)
 	}
-	other, err := New(Config{Scope: scope + "-other", BaseImage: "alpine:3.22"})
+	other, err := New(Config{Scope: scope + "-other", BaseImage: volumeInitImage})
 	if err != nil {
 		t.Fatal(err)
 	}

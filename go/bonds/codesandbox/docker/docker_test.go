@@ -151,10 +151,10 @@ func TestEngineLifecycleContract(t *testing.T) {
 
 func TestLiveDockerSandbox(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_DOCKER_SANDBOX") != "1" {
-		t.Skip("set MOLECULE_TEST_DOCKER_SANDBOX=1 with a local Docker Engine and cached alpine:3.22")
+		t.Skip("set MOLECULE_TEST_DOCKER_SANDBOX=1 with a local Docker Engine and the pinned Alpine image")
 	}
 	scope := "go-docker-" + uuid.New()[:12]
-	provider, err := New(Config{Scope: scope, BaseImage: "alpine:3.22"})
+	provider, err := New(Config{Scope: scope, BaseImage: volumeInitImage})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,7 +229,7 @@ func TestLiveDockerSandbox(t *testing.T) {
 	if len(list) != 1 || list[0].ID != handle.ID() {
 		t.Fatal("scoped listing did not return the matching sandbox")
 	}
-	other, err := New(Config{Scope: scope + "-other", BaseImage: "alpine:3.22"})
+	other, err := New(Config{Scope: scope + "-other", BaseImage: volumeInitImage})
 	check("initialize independent scope", err)
 	if _, err := other.Get(ctx, handle.ID()); !errors.Is(err, codesandbox.ErrNotFound) {
 		t.Fatal("independent scope could inspect the sandbox")
