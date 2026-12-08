@@ -2692,6 +2692,28 @@
       }
     ]
   },
+  "@molecule/api-database-remote": {
+    "status": "partial",
+    "implementation": [
+      "go/utilities/databaseremote/types.go",
+      "go/utilities/databaseremote/target.go",
+      "go/utilities/databaseremote/open.go",
+      "go/utilities/databaseremote/query.go",
+      "go/utilities/databaseremote/catalog.go"
+    ],
+    "checks": [
+      {
+        "mode": "contract",
+        "path": "go/utilities/databaseremote/remote_test.go",
+        "case": "TestRemoteConnectionPolicy"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/databaseremote/remote_test.go",
+        "case": "TestRemoteSQLiteContract"
+      }
+    ]
+  },
   "@molecule/api-database-sqlite": {
     "status": "partial",
     "implementation": [
