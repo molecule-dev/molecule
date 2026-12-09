@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "runtimeCommit": "a2222b49f6a16284ff81ef66318c36d0d74473f2",
+  "hostedJob": "https://github.com/molecule-dev/molecule/actions/runs/48216259218/job/148004749844",
+  "scope": "The hosted PostgreSQL resource step passed the authenticated Follow contract. The local recheck includes the newer exact pagination and localization assertions.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/follow/tests/follow_contract.rs",
+          "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "localRechecks": [
+    "rust/evidence/follow-tag-native-routes-live.json"
+  ]
+}

@@ -9834,7 +9834,8 @@
       {
         "case": "postgres_follow_idempotence_pagination_and_viewer_scope",
         "mode": "local-live",
-        "path": "rust/crates/follow/tests/follow_contract.rs"
+        "path": "rust/crates/follow/tests/follow_contract.rs",
+        "receipt": "rust/evidence/postgres-follow-routes-hosted-live.json"
       },
       {
         "case": "Injected follow creation, public follower listing and removal in all four scaffold cases",

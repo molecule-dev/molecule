@@ -39,5 +39,8 @@
         }
       ]
     }
-  }
+  },
+  "localRechecks": [
+    "rust/evidence/follow-tag-native-routes-live.json"
+  ]
 }
