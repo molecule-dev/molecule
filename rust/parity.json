@@ -7204,7 +7204,7 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions",
@@ -7222,6 +7222,24 @@
           "mode": "vendor-live",
           "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs",
           "receipt": "rust/evidence/mapbox-searchbox-live.json"
+        },
+        {
+          "case": "mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions",
+          "mode": "contract",
+          "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs",
+          "receipt": "rust/evidence/mapbox-published-typescript-contract.json"
+        },
+        {
+          "case": "mapbox_live_forward_and_reverse_geocoding_returns_public_results",
+          "mode": "vendor-live",
+          "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs",
+          "receipt": "rust/evidence/mapbox-geocoding-live-credential-recheck.json"
+        },
+        {
+          "case": "mapbox_live_search_box_returns_public_suggestions",
+          "mode": "vendor-live",
+          "path": "rust/crates/geolocation-mapbox/tests/mapbox_contract.rs",
+          "receipt": "rust/evidence/mapbox-searchbox-live-credential-recheck.json"
         }
       ],
       "implementation": [
@@ -15826,7 +15844,8 @@
         {
           "case": "sqlite_history_serializes_appends_and_enforces_parent_ownership",
           "mode": "contract",
-          "path": "rust/crates/version-history/tests/version_history_contract.rs"
+          "path": "rust/crates/version-history/tests/version_history_contract.rs",
+          "receipt": "rust/evidence/version-history-published-typescript-contract.json"
         },
         {
           "case": "postgres_history_serializes_appends_and_enforces_parent_ownership",
