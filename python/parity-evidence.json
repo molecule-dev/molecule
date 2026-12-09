@@ -3302,7 +3302,7 @@
     ]
   },
   "@molecule/api-resource-order": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/server.py",
       "python/src/molecule_api/resources/orders.py",
@@ -3318,6 +3318,11 @@
         "path": "python/tests/test_orders.py",
         "case": "competing merchant transitions append one event, legacy item positions migrate, and separate product rows cannot inherit another product's variant price",
         "mode": "contract"
+      },
+      {
+        "path": "python/tests/test_orders.py",
+        "case": "all seven original Express routes match FastAPI for catalog pricing, monetary and JSON fields, order history, merchant authorization, cancellation and refund on live SQLite and PostgreSQL; simultaneous transitions append one event",
+        "mode": "local-live"
       }
     ]
   },

@@ -1,9 +1,10 @@
-import { create as dbCreate, findById, findMany, updateById } from '@molecule/api-database'
+import { findById, findMany } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { canDriveOrderLifecycle } from '../authorizers/index.js'
+import { persistOrderStatus } from '../persistence.js'
 import type { CancelOrderInput, OrderItemRow, OrderRow, OrderStatus } from '../types.js'
 import { BUYER_ALLOWED_TRANSITIONS, STATUS_TRANSITIONS } from '../types.js'
 import { assembleOrder, ORDER_ITEMS_IN_ORDER } from '../utilities.js'
@@ -79,23 +80,21 @@ export async function cancel(req: MoleculeRequest, res: MoleculeResponse): Promi
       return
     }
 
-    const now = new Date().toISOString()
-
-    await updateById('orders', orderRow.id, {
-      status: 'cancelled',
-      updatedAt: now,
-    })
-
-    const metadata: Record<string, unknown> = {}
-    if (input?.reason) metadata.reason = input.reason
-
-    await dbCreate('order_events', {
-      orderId: orderRow.id,
-      status: 'cancelled',
-      metadata: Object.keys(metadata).length > 0 ? JSON.stringify(metadata) : null,
-    })
-
-    const updatedRow: OrderRow = { ...orderRow, status: 'cancelled', updatedAt: now }
+    const metadata = input?.reason ? { reason: input.reason } : undefined
+    const updatedRow = await persistOrderStatus(orderRow, 'cancelled', metadata)
+    if (!updatedRow) {
+      res.status(409).json({
+        error: t(
+          'order.error.cannotCancel',
+          { status: orderRow.status },
+          {
+            defaultValue: "Order cannot be cancelled from '{{status}}' status",
+          },
+        ),
+        errorKey: 'order.error.cannotCancel',
+      })
+      return
+    }
     const itemRows = await findMany<OrderItemRow>('order_items', {
       where: [{ field: 'orderId', operator: '=' as const, value: orderRow.id }],
       orderBy: [...ORDER_ITEMS_IN_ORDER],

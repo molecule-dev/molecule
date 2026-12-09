@@ -6,7 +6,6 @@ from importlib.resources import files
 from uuid import uuid4
 
 from fastapi.testclient import TestClient
-
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.http import ApiError
@@ -17,6 +16,113 @@ from molecule_api.resources.orders import (
     set_order_merchant_authorizer,
 )
 from molecule_api.server import ORDER, PRODUCT, USER, create_app
+
+
+async def test_original_order_routes(compare_mounted_resource):
+    first = "aaaaaaaa-2222-4555-8222-111111111111"
+    second = "bbbbbbbb-3333-4555-8222-222222222222"
+    variant = "cccccccc-4444-4555-8222-333333333333"
+    order = {
+        "items": [
+            {
+                "productId": first,
+                "variantId": variant,
+                "name": "Large",
+                "price": 1,
+                "quantity": 2,
+            },
+            {
+                "productId": second,
+                "variantId": variant,
+                "name": "Second",
+                "price": 1,
+                "quantity": 1,
+            },
+        ],
+        "shippingAddress": {"city": "Tallinn", "country": "EE"},
+        "billingAddress": {"city": "Tartu", "country": "EE"},
+        "discount": 20,
+        "tax": 14.99,
+        "shipping": 2,
+        "notes": "Fixture order",
+    }
+    await compare_mounted_resource(
+        "order",
+        None,
+        ("orders.sql", "products.sql"),
+        ORDER,
+        [
+            ["POST", "", "none", order],
+            [
+                "POST",
+                "",
+                "owner",
+                {
+                    "items": [
+                        {
+                            "name": "Missing",
+                            "productId": "dddddddd-5555-4555-8222-444444444444",
+                            "price": 1,
+                            "quantity": 1,
+                        }
+                    ]
+                },
+            ],
+            ["POST", "", "owner", order, "order"],
+            ["GET", "/:order", "owner", None],
+            ["GET", "/:order", "observer", None],
+            ["GET", "?status=pending&limit=1", "owner", None],
+            ["PUT", "/:order/status", "moderator", {"status": "confirmed"}],
+            ["PUT", "/:order/status", "owner", {"status": "confirmed"}],
+            ["PUT", "/:order/status", "moderator", {"status": "shipped"}],
+            *[
+                [
+                    "PUT",
+                    "/:order/status",
+                    "moderator",
+                    {"status": stage, "metadata": {"stage": stage}},
+                ]
+                for stage in ("confirmed", "processing", "shipped", "delivered")
+            ],
+            ["POST", "/:order/refund", "owner", {"amount": 10}],
+            ["POST", "/:order/refund", "moderator", {"amount": 9000}],
+            [
+                "POST",
+                "/:order/refund",
+                "moderator",
+                {"amount": 14.5, "reason": "Fixture credit"},
+            ],
+            ["GET", "/:order/history", "owner", None],
+            ["GET", "/:order/history", "moderator", None],
+            ["POST", "", "owner", order, "cancelled"],
+            ["POST", "/:cancelled/cancel", "observer", None],
+            ["POST", "/:cancelled/cancel", "owner", {"reason": "Fixture cancellation"}],
+            ["GET", "/:cancelled/history", "owner", None],
+        ],
+        generated_timestamps=("refundedAt",),
+        same_database_engine=True,
+        additional_features=(PRODUCT,),
+        fixture_rows=(
+            (
+                "products",
+                {"id": first, "name": "First product", "slug": "first", "price": 1599},
+            ),
+            (
+                "products",
+                {
+                    "id": second,
+                    "name": "Second product",
+                    "slug": "second",
+                    "price": 599,
+                },
+            ),
+            (
+                "product_variants",
+                {"id": variant, "productId": first, "name": "Large", "price": 1299},
+            ),
+        ),
+        order_merchant_after=7,
+    )
 
 
 def _bonds(database):
@@ -115,6 +221,55 @@ async def test_competing_merchant_transitions_create_one_event(resource_database
             "pending",
             "confirmed",
         ]
+
+
+async def test_original_competing_order_transitions_append_one_event(
+    run_original_resource_database,
+):
+    result = await run_original_resource_database(
+        "order",
+        r"""
+        try {
+          const owner = '11111111-2222-4555-8222-111111111111';
+          const merchant = '22222222-3333-4555-8222-222222222222';
+          const createResponse = {
+            locals:{session:{userId:owner}}, status(code) { this.code=code; return this; },
+            json(body) { this.body=body; return this; },
+          };
+          await provider.create({body:{items:[{productId:'standalone',name:'Line',price:1.005,quantity:2}]}},createResponse);
+          let entered = 0;
+          let release;
+          const bothReady = new Promise(resolve => { release = resolve; });
+          provider.setOrderMerchantAuthorizer(async () => {
+            if (++entered === 2) release();
+            await bothReady;
+            return true;
+          });
+          const transition = async () => {
+            const response = {
+              code:200, locals:{session:{userId:merchant}}, status(code) { this.code=code; return this; },
+              json(body) { this.body=body; return this; },
+            };
+            await provider.updateStatus({params:{id:createResponse.body.id},body:{status:'confirmed'}},response);
+            return response.code;
+          };
+          const statuses = (await Promise.all([transition(),transition()])).sort();
+          const history = await database.findMany('order_events', {
+            orderBy:[{field:'createdAt',direction:'asc'}],
+          });
+          console.log(JSON.stringify({statuses, history:history.map(row => row.status),
+            createStatus:createResponse.code, subtotal:createResponse.body.subtotal}));
+        } finally { await pool.end(); }
+        """,
+        "orders.sql",
+        {},
+    )
+    assert result == {
+        "statuses": [200, 409],
+        "history": ["pending", "confirmed"],
+        "createStatus": 201,
+        "subtotal": 2.02,
+    }
 
 
 def test_order_routes_use_catalog_amounts_and_require_merchant_approval(

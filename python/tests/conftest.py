@@ -281,6 +281,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         original_scaffold_features=(),
         additional_features=(),
         fixture_rows=(),
+        order_merchant_after=None,
     ):
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
@@ -294,7 +295,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
               owner: '11111111-2222-4555-8222-111111111111',
               observer: '22222222-3333-4555-8222-222222222222',
             };
-            if (data.moderation || data.permission) personas.moderator = '33333333-4444-4555-8222-333333333333';
+            if (data.moderation || data.permission || data.merchantAfter !== null) personas.moderator = '33333333-4444-4555-8222-333333333333';
             if (data.canonicalParticipants) personas.outsider = '44444444-5555-4555-8222-444444444444';
             if (data.publicProfiles) {
               const {create, findMany} = await import('@molecule/api-database');
@@ -378,7 +379,10 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             const ids = {...personas};
             const result = [];
             try {
-              for (const [method, path, persona, raw, capture] of data.cases) {
+              for (const [index, [method, path, persona, raw, capture]] of data.cases.entries()) {
+                if (index === data.merchantAfter) {
+                  provider.setOrderMerchantAuthorizer((_row, userId) => userId === personas.moderator);
+                }
                 const body = raw && !Array.isArray(raw) && typeof raw === 'object'
                   ? Object.fromEntries(Object.entries(raw).map(([key, value]) =>
                       [key, typeof value === 'string' && value.startsWith(':') ? ids[value.slice(1)] ?? value : value]))
@@ -418,6 +422,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 "scaffoldRouter": original_scaffold_router,
                 "scaffoldFeatures": original_scaffold_features,
                 "rows": fixture_rows,
+                "merchantAfter": order_merchant_after,
             },
             same_database_engine=same_database_engine,
         )
@@ -441,7 +446,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         ):
             actors = {"none": {}}
             personas = ["owner", "observer"]
-            if moderation_bond or administration_permission:
+            if moderation_bond or administration_permission or order_merchant_after is not None:
                 personas.append("moderator")
             if canonical_participants:
                 personas.append("outsider")
@@ -486,7 +491,15 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                         for key, value in fields.items()
                     },
                 )
-            for method, path, persona, body, *capture in cases:
+            for index, (method, path, persona, body, *capture) in enumerate(cases):
+                if index == order_merchant_after:
+                    from molecule_api.resources.orders import (
+                        set_order_merchant_authorizer,
+                    )
+
+                    set_order_merchant_authorizer(
+                        bonds, lambda _row, user_id, _request: user_id == identifiers["moderator"]
+                    )
                 path_with_ids = re.sub(
                     r":([a-z][a-z0-9]*)\b",
                     lambda match: identifiers.get(match[1], match[0]),
