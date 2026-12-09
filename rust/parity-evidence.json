@@ -3190,6 +3190,14 @@
         "case": "postgres_rejects_commit_after_an_aborted_transaction",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium verified the complete auth journey and Redis CRUD on SQLite and PostgreSQL after the session revocation repair",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48310979186/job/148327938941",
+        "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+        "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
       }
     ],
     "implementation": [
@@ -3580,6 +3588,14 @@
         "case": "postgres_rejects_commit_after_an_aborted_transaction",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium verified the complete auth journey and Redis CRUD on SQLite and PostgreSQL after the session revocation repair",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48310979186/job/148327938941",
+        "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+        "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
       }
     ],
     "implementation": [
@@ -3825,6 +3841,14 @@
         "runtimeCommit": "d67d2dfb7b2111cb8f27fdd0a08105c4c8257a98",
         "url": "https://github.com/molecule-dev/mlcl/blob/02445c735e5891b721d8896bc62f43c60dea76ae/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-runtime-d67d2df-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium verified the complete auth journey and Redis CRUD on SQLite and PostgreSQL after the session revocation repair",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48310979186/job/148327938941",
+        "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+        "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
       }
     ],
     "implementation": [
@@ -5834,6 +5858,14 @@
         "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
         "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-runtime-ad3e171-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium verified the complete auth journey and Redis CRUD on SQLite and PostgreSQL after the session revocation repair",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48310979186/job/148327938941",
+        "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+        "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
       }
     ],
     "implementation": [
@@ -11596,6 +11628,14 @@
         "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
         "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-runtime-ad3e171-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium verified the complete auth journey and Redis CRUD on SQLite and PostgreSQL after the session revocation repair",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48310979186/job/148327938941",
+        "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+        "url": "https://github.com/molecule-dev/mlcl/blob/115ae1ce1f08ce6e2151182f858f9a363818fe8d/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-isolated-frontend-hosted.json"
       }
     ],
     "implementation": [
