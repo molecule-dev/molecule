@@ -11306,7 +11306,7 @@
     ]
   },
   "@molecule/api-project-archive-external-state-motherduck": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/projectarchive/motherduck/motherduck.go"
     ],
@@ -11326,6 +11326,17 @@
         "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
         "case": "TestMotherDuckParquetArchiveRoundTripWithLocalDuckDB",
         "receipt": "go/evidence/local-live-media-and-parquet-5ebfdb88d0.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckArchiveNativeCommandProtocol"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/motherduck/motherduck_test.go",
+        "case": "TestMotherDuckArchiveNativeCommandProtocol",
+        "receipt": "go/evidence/local-live-motherduck-archive-protocol-cb9aca97d6.json"
       }
     ]
   },
