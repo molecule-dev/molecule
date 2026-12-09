@@ -900,6 +900,19 @@ jobs:
           entry="$fixture/node_modules/@molecule/api-project-archive-external-state-duckdb/dist/index.js"
           test -f "$entry"
           printf 'MOLECULE_TEST_DUCKDB_ARCHIVE_TS_ENTRY=%s\n' "$entry" >> "$GITHUB_ENV"
+      - name: Install published PostgreSQL and MySQL archive references
+        run: |
+          fixture="$RUNNER_TEMP/go-relational-archive"
+          mkdir -p "$fixture"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-project-archive-external-state-postgresql@1.0.5 \
+            @molecule/api-project-archive-external-state-mysql@1.0.5
+          postgres="$fixture/node_modules/@molecule/api-project-archive-external-state-postgresql/dist/index.js"
+          mysql="$fixture/node_modules/@molecule/api-project-archive-external-state-mysql/dist/index.js"
+          test -f "$postgres"
+          test -f "$mysql"
+          printf 'MOLECULE_TEST_ARCHIVE_POSTGRES_TS_ENTRY=%s\nMOLECULE_TEST_ARCHIVE_MYSQL_TS_ENTRY=%s\n' \
+            "$postgres" "$mysql" >> "$GITHUB_ENV"
       - name: Install pinned BullMQ cron runtime
         run: |
           MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"
@@ -1030,6 +1043,9 @@ jobs:
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
           MOLECULE_TEST_CLOUDFLARE_D1: '1'
+          MOLECULE_TEST_ARCHIVE_DOCKER: '1'
+          MOLECULE_TEST_ARCHIVE_POSTGRES_CONTAINER: ${{ job.services.postgres.id }}
+          MOLECULE_TEST_ARCHIVE_MYSQL_CONTAINER: ${{ job.services.mysql.id }}
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff

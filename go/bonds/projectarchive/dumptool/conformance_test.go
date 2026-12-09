@@ -139,7 +139,8 @@ func TestPostgreSQLProjectDatabaseSnapshotLive(t *testing.T) {
 		t.Fatal("invalid isolated PostgreSQL URL")
 	}
 	hostURL.Host = net.JoinHostPort("127.0.0.1", "5432")
-	p, err := postgresql.New(postgresql.Config{Run: dockerTool(t, "codex-molecule-go-postgres-1"),
+	container := archiveContainer(t, "MOLECULE_TEST_ARCHIVE_POSTGRES_CONTAINER", "codex-molecule-go-postgres-1")
+	p, err := postgresql.New(postgresql.Config{Run: dockerTool(t, container),
 		DatabaseURLs: func(context.Context, string) ([]string, error) { return []string{hostURL.String()}, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -163,17 +164,32 @@ func TestPostgreSQLProjectDatabaseSnapshotLive(t *testing.T) {
 	if err != nil || len(snapshot.Parts) != 1 || !bytes.HasPrefix(snapshot.Parts[0].Content, []byte("PGDMP")) {
 		t.Fatalf("expected a native PostgreSQL dump: %v", err)
 	}
-	if _, err := db.Exec(ctx, "UPDATE notes SET text='go-changed'"); err != nil {
-		t.Fatal("could not update isolated PostgreSQL fixture")
+	change := func(t *testing.T) {
+		t.Helper()
+		if _, err := db.Exec(t.Context(), "UPDATE notes SET text='go-changed'"); err != nil {
+			t.Fatal("could not update isolated PostgreSQL fixture")
+		}
 	}
+	verify := func(t *testing.T) {
+		t.Helper()
+		var value string
+		var count int64
+		if err := db.QueryRow(t.Context(), "SELECT text, note_count() FROM current_notes").Scan(&value, &count); err != nil || value != "go-postgresql-fixture" || count != 1 {
+			t.Fatal("restored PostgreSQL rows, view or routine did not match the snapshot")
+		}
+	}
+	change(t)
 	if err := p.Restore(ctx, restoreInput(t, snapshot)); err != nil {
 		t.Fatalf("could not restore isolated PostgreSQL snapshot: %v", err)
 	}
-	var value string
-	var count int64
-	if err := db.QueryRow(ctx, "SELECT text, note_count() FROM current_notes").Scan(&value, &count); err != nil || value != "go-postgresql-fixture" || count != 1 {
-		t.Fatal("restored PostgreSQL rows, view or routine did not match the snapshot")
-	}
+	verify(t)
+	t.Run("PublishedTypeScriptRoundTrip", func(t *testing.T) {
+		verifyRelationalReference(t, relationalReference{
+			entry: "MOLECULE_TEST_ARCHIVE_POSTGRES_TS_ENTRY", factory: "createPostgresqlExternalStateProvider",
+			container: container, uri: hostURL.String(), tools: []string{"pg_dump", "pg_restore"},
+			bindings: []string{"PGHOST", "PGPORT", "PGUSER", "PGPASSWORD", "PGSSLMODE"},
+		}, p, snapshot, change, verify)
+	})
 }
 
 func TestMySQLProjectDatabaseSnapshotLive(t *testing.T) {
@@ -211,7 +227,8 @@ func TestMySQLProjectDatabaseSnapshotLive(t *testing.T) {
 	defer db.Close()
 	host := *address
 	host.Host = net.JoinHostPort("127.0.0.1", "3306")
-	p, err := mysql.New(mysql.Config{Run: dockerTool(t, "codex-molecule-go-mysql-1"),
+	container := archiveContainer(t, "MOLECULE_TEST_ARCHIVE_MYSQL_CONTAINER", "codex-molecule-go-mysql-1")
+	p, err := mysql.New(mysql.Config{Run: dockerTool(t, container),
 		DatabaseURLs: func(context.Context, string) ([]string, error) { return []string{host.String()}, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -235,20 +252,34 @@ func TestMySQLProjectDatabaseSnapshotLive(t *testing.T) {
 	if !bytes.Contains(data, []byte("TRIGGER")) || !bytes.Contains(data, []byte("PROCEDURE")) || !bytes.Contains(data, []byte("EVENT")) {
 		t.Fatal("native MySQL archive omitted procedural schema metadata")
 	}
-	if _, err := db.Exec(ctx, "UPDATE notes SET text='go-changed'"); err != nil {
-		t.Fatal("could not update isolated MySQL fixture")
+	change := func(t *testing.T) {
+		t.Helper()
+		if _, err := db.Exec(t.Context(), "UPDATE notes SET text='go-changed'"); err != nil {
+			t.Fatal("could not update isolated MySQL fixture")
+		}
 	}
+	verify := func(t *testing.T) {
+		t.Helper()
+		query, err := db.Query(t.Context(), "SELECT text FROM notes")
+		if err != nil || len(query.Values) != 1 || textValue(query.Values[0][0]) != "go-trigger:go-mysql-fixture" {
+			t.Fatal("restored MySQL row did not match snapshot")
+		}
+		procedures, err := db.Query(t.Context(), "SELECT count(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=DATABASE() AND ROUTINE_NAME='note_count'")
+		if err != nil || len(procedures.Values) != 1 || procedures.Values[0][0] != int64(1) {
+			t.Fatal("MySQL routine was not restored")
+		}
+	}
+	change(t)
 	if err := p.Restore(ctx, restoreInput(t, snapshot)); err != nil {
 		t.Fatalf("MySQL snapshot restore failed: %v", err)
 	}
-	query, err := db.Query(ctx, "SELECT text FROM notes")
-	if err != nil || len(query.Values) != 1 || textValue(query.Values[0][0]) != "go-trigger:go-mysql-fixture" {
-		t.Fatal("restored MySQL row did not match snapshot")
-	}
-	procedures, err := db.Query(ctx, "SELECT count(*) FROM information_schema.ROUTINES WHERE ROUTINE_SCHEMA=DATABASE() AND ROUTINE_NAME='note_count'")
-	if err != nil || len(procedures.Values) != 1 || procedures.Values[0][0] != int64(1) {
-		t.Fatal("MySQL routine was not restored")
-	}
+	verify(t)
+	t.Run("PublishedTypeScriptRoundTrip", func(t *testing.T) {
+		verifyRelationalReference(t, relationalReference{
+			entry: "MOLECULE_TEST_ARCHIVE_MYSQL_TS_ENTRY", factory: "createMysqlExternalStateProvider",
+			container: container, uri: host.String(), tools: []string{"mysqldump", "mysql"}, bindings: []string{"MYSQL_PWD"},
+		}, p, snapshot, change, verify)
+	})
 }
 
 func textValue(value any) string {
