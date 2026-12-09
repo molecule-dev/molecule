@@ -11,6 +11,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 const DefaultServicesURL = "https://api.molecule.dev/api/v1/services"
@@ -56,8 +57,9 @@ func (Client) String() string     { return "Molecule hosted service client" }
 func (c Client) GoString() string { return c.String() }
 
 type ServiceError struct {
-	Status int
-	Key    string
+	Status     int
+	Key        string
+	RetryAfter *time.Duration
 }
 
 func (e *ServiceError) Error() string {
@@ -115,8 +117,12 @@ func Post[T any](ctx context.Context, client Client, path string, input any) (T,
 	if ctx.Err() != nil {
 		return zero, ctx.Err()
 	}
+	if response.Status < 100 || response.Status > 599 {
+		return zero, &ServiceError{Status: http.StatusBadGateway}
+	}
 	if response.Status < 200 || response.Status > 299 {
-		return zero, &ServiceError{Status: response.Status, Key: ErrorKey(response.Body)}
+		return zero, &ServiceError{Status: response.Status, Key: ErrorKey(response.Body),
+			RetryAfter: vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now())}
 	}
 	if err != nil {
 		return zero, &ServiceError{Status: http.StatusBadGateway}

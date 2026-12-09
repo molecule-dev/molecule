@@ -5,19 +5,21 @@ import (
 	"context"
 	"errors"
 	"net/http"
-	"time"
 
-	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/webcontent"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
-type Config struct {
-	APIKey, ServicesURL string
-	Timeout             time.Duration
-	Client              httpclient.Client
-}
+// Config configures the endpoint and its project credential.
+type Config hostedwire.Config
+
+func (c Config) String() string   { return hostedwire.Config(c).String() }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the project key accepted by this provider.
+func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretDefinitions() }
 
 type ServiceError = hostedwire.ServiceError
 
