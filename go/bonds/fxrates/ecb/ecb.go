@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"net/http"
+	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -25,10 +26,17 @@ const pivot = "EUR"
 type Config struct {
 	BaseURL, DailyPath, HistoricalPath string
 	Timeout, CacheTTL                  time.Duration
-	Client                             httpclient.Client
-	Cache                              cache.Provider
-	Clock                              func() time.Time
+	// DisableLocalCache keeps only one-second shared reuse when Cache is supplied.
+	DisableLocalCache bool
+	Client            httpclient.Client `json:"-"`
+	Cache             cache.Provider    `json:"-"`
+	Clock             func() time.Time  `json:"-"`
 }
+
+// Provider implements dated ECB reference quotes and conversions.
+type Provider struct{ *fxrates.Client }
+
+var _ fxrates.Provider = (*Provider)(nil)
 
 type provider struct {
 	transport   vendorwire.Transport
@@ -37,7 +45,7 @@ type provider struct {
 	historyPath string
 }
 
-func New(cfg Config) (*fxrates.Client, error) {
+func New(cfg Config) (*Provider, error) {
 	if cfg.BaseURL == "" {
 		cfg.BaseURL = "https://www.ecb.europa.eu/stats/eurofxref"
 	}
@@ -56,11 +64,42 @@ func New(cfg Config) (*fxrates.Client, error) {
 	if err != nil {
 		return nil, err
 	}
-	memo, err := fxwire.NewCache("ecb:"+cfg.BaseURL+":"+cfg.DailyPath+":"+cfg.HistoricalPath, cfg.CacheTTL, cfg.Cache, cfg.Clock)
+	if cfg.CacheTTL < 0 {
+		return nil, errors.New("ECB rates: invalid cache lifetime")
+	}
+	key := "ecb:" + cfg.BaseURL + ":" + cfg.DailyPath + ":" + cfg.HistoricalPath
+	var memo fxwire.Cache
+	if cfg.DisableLocalCache {
+		memo = fxwire.NewSharedCache(key, cfg.Cache)
+	} else {
+		memo, err = fxwire.NewCache(key, cfg.CacheTTL, cfg.Cache, cfg.Clock)
+		if err != nil {
+			return nil, err
+		}
+	}
+	client, err := fxrates.New(&provider{transport, memo, "/" + strings.TrimLeft(cfg.DailyPath, "/"), "/" + strings.TrimLeft(cfg.HistoricalPath, "/")})
 	if err != nil {
 		return nil, err
 	}
-	return fxrates.New(&provider{transport, memo, "/" + strings.TrimLeft(cfg.DailyPath, "/"), "/" + strings.TrimLeft(cfg.HistoricalPath, "/")})
+	return &Provider{Client: client}, nil
+}
+
+// NewFromEnv uses ECB_FX_BASE_URL when the caller leaves the endpoint unset.
+func NewFromEnv(cfg Config) (*Provider, error) {
+	if cfg.BaseURL == "" {
+		cfg.BaseURL = os.Getenv("ECB_FX_BASE_URL")
+	}
+	return New(cfg)
+}
+
+// ComputeRate returns target units per source unit using the EUR pivot.
+func ComputeRate(snapshot fxrates.DailyRates, from, to string) (float64, error) {
+	return snapshot.CrossRate(from, to)
+}
+
+// Convert applies the reference rate to the amount with caller-selected unit scales.
+func (p *Provider) Convert(ctx context.Context, amount int64, from, to string, options fxrates.Options) (int64, error) {
+	return fxwire.ConvertReference(ctx, p.Client, amount, from, to, options)
 }
 
 func (p *provider) Daily(ctx context.Context, options fxrates.Options) (fxrates.DailyRates, error) {
@@ -68,7 +107,7 @@ func (p *provider) Daily(ctx context.Context, options fxrates.Options) (fxrates.
 	if err != nil {
 		return fxrates.DailyRates{}, err
 	}
-	if options.AsOf.IsZero() || !options.AsOf.Before(latest[0].AsOf) {
+	if options.AsOf.IsZero() || options.AsOf.UTC().Format(time.DateOnly) == latest[0].AsOf.Format(time.DateOnly) {
 		return latest[0], nil
 	}
 	history, err := p.snapshots(ctx, "history", p.historyPath)

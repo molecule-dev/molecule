@@ -63,6 +63,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"weather-open-meteo", "bonds/weather/openmeteo"},
 		{"calendar-google", "bonds/calendar/google"}, {"calendar-microsoft", "bonds/calendar/microsoft"},
 		{"equity-prices-iex", "bonds/equityprices/iex"},
+		{"fx-rates-ecb", "bonds/fxrates/ecb"},
 		{"equity-prices-alpha-vantage", "bonds/equityprices/alphavantage"}, {"equity-prices-polygon", "bonds/equityprices/polygon"},
 		{"uptime-fetch", "bonds/uptime/fetch"}, {"uptime-molecule", "bonds/uptime/molecule"},
 		{"feature-flags-database", "bonds/featureflags/database"},
@@ -139,6 +140,10 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "rate-limit-redis" {
 					// The rate-limit core imports server-only HTTP middleware.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
+				}
+				if name == "fx-rates-ecb" {
+					// The in-process cache initializes before the ECB provider.
+					guarded = guarded || strings.Contains(string(output), "molecule cache-memory is server-only")
 				}
 				if name == "payments-stripe" {
 					guarded = guarded || strings.Contains(string(output), "molecule payments is server-only")
