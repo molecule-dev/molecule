@@ -127,7 +127,28 @@ impl Redis {
         limit: Options,
         read: impl Fn(&str) -> Option<SecretValue>,
     ) -> Result<Self, RateLimitError> {
-        let client = options.client(&read)?;
+        let (client, prefix, fail_mode) = Self::connection_settings(options, &read)?;
+        Self::open_client(client, prefix, fail_mode, limit).await
+    }
+
+    /// Configure a limiter without dialing Redis until the first operation.
+    /// An unavailable server is handled by the configured failure policy from the first decision.
+    pub fn lazy_with_settings(
+        options: RedisOptions,
+        limit: Options,
+        read: impl Fn(&str) -> Option<SecretValue>,
+    ) -> Result<Self, RateLimitError> {
+        let (client, prefix, fail_mode) = Self::connection_settings(options, &read)?;
+        let connection = ConnectionManager::new_lazy_with_config(client, manager_config())
+            .map_err(|_| RateLimitError::Unavailable)?;
+        Ok(Self::from_manager(connection, prefix, fail_mode, limit))
+    }
+
+    fn connection_settings(
+        options: RedisOptions,
+        read: &impl Fn(&str) -> Option<SecretValue>,
+    ) -> Result<(Client, String, FailMode), RateLimitError> {
+        let client = options.client(read)?;
         let prefix = options.key_prefix.unwrap_or_else(|| "rl:".to_owned());
         let fail_mode = options.fail_mode.unwrap_or_else(|| {
             if read("REDIS_RATE_LIMIT_FAIL_MODE").is_some_and(|mode| mode.expose() == "open") {
@@ -136,7 +157,7 @@ impl Redis {
                 FailMode::Closed
             }
         });
-        Self::open_client(client, prefix, fail_mode, limit).await
+        Ok((client, prefix, fail_mode))
     }
 
     async fn open_client(
@@ -145,19 +166,25 @@ impl Redis {
         fail_mode: FailMode,
         options: Options,
     ) -> Result<Self, RateLimitError> {
-        let config = ConnectionManagerConfig::new()
-            .set_connection_timeout(Some(Duration::from_secs(3)))
-            .set_response_timeout(Some(Duration::from_secs(2)));
-        let connection = ConnectionManager::new_with_config(client, config)
+        let connection = ConnectionManager::new_with_config(client, manager_config())
             .await
             .map_err(|_| RateLimitError::Unavailable)?;
-        Ok(Self {
+        Ok(Self::from_manager(connection, prefix, fail_mode, options))
+    }
+
+    fn from_manager(
+        connection: ConnectionManager,
+        prefix: String,
+        fail_mode: FailMode,
+        options: Options,
+    ) -> Self {
+        Self {
             connection,
             prefix,
             fail_mode,
             options: RwLock::new(options),
             logger: Arc::new(Console),
-        })
+        }
     }
 
     /// Send backend error reports to the application's structured logger.
@@ -225,6 +252,12 @@ impl Redis {
             limit,
         )
     }
+}
+
+fn manager_config() -> ConnectionManagerConfig {
+    ConnectionManagerConfig::new()
+        .set_connection_timeout(Some(Duration::from_secs(3)))
+        .set_response_timeout(Some(Duration::from_secs(2)))
 }
 
 #[async_trait]

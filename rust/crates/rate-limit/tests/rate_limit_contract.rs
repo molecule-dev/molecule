@@ -1,4 +1,5 @@
 use std::num::{NonZeroU16, NonZeroU32, NonZeroUsize};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -18,6 +19,7 @@ use molecule_api::secrets::SecretValue;
 use molecule_api_rate_limit::{FailMode, Memory, Redis, RedisOptions};
 use redis::AsyncCommands;
 use serde_json::{Value, json};
+use tokio::net::{TcpListener, TcpStream};
 use tower::ServiceExt;
 use uuid::Uuid;
 
@@ -260,6 +262,95 @@ async fn axum_throttle_headers_and_refunds_follow_response_completion() {
         serde_json::from_slice::<Value>(&body).unwrap()["errorKey"],
         "rateLimit.error.tooManyRequests"
     );
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated local Redis fixture in REDIS_URL"]
+async fn redis_lazy_limiter_applies_startup_failure_policy_and_recovers_live() {
+    let url = std::env::var("REDIS_URL").expect("set the local Redis URL");
+    let mut url = redis::parse_redis_url(&url).expect("configure a valid Redis test endpoint");
+    assert_eq!(url.scheme(), "redis");
+    let upstream = (
+        url.host_str()
+            .expect("configure a Redis TCP host")
+            .to_owned(),
+        url.port().unwrap_or(6379),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    url.set_host(Some("127.0.0.1")).unwrap();
+    url.set_port(Some(listener.local_addr().unwrap().port()))
+        .unwrap();
+    let online = Arc::new(AtomicBool::new(false));
+    let accepts = Arc::new(AtomicUsize::new(0));
+    let forward = {
+        let online = online.clone();
+        let accepts = accepts.clone();
+        tokio::spawn(async move {
+            while let Ok((mut request, _)) = listener.accept().await {
+                accepts.fetch_add(1, Ordering::Relaxed);
+                if online.load(Ordering::Acquire) {
+                    let upstream = upstream.clone();
+                    tokio::spawn(async move {
+                        if let Ok(mut redis) = TcpStream::connect(upstream).await {
+                            // Closing either side normally terminates its fixture connection.
+                            let _closed =
+                                tokio::io::copy_bidirectional(&mut request, &mut redis).await;
+                        }
+                    });
+                }
+            }
+        })
+    };
+    let prefix = format!("rust-rate-limit-recover-{}:", Uuid::new_v4());
+    let logs = Arc::new(LogRecords::default());
+    let build = |policy| {
+        Redis::lazy_with_settings(
+            RedisOptions {
+                url: Some(SecretValue::new(url.as_str())),
+                key_prefix: Some(prefix.clone()),
+                fail_mode: Some(policy),
+                ..RedisOptions::default()
+            },
+            limits(60_000, 4),
+            |_| None,
+        )
+        .unwrap()
+        .with_logger(logs.clone())
+    };
+    let closed = build(FailMode::Closed);
+    let open = build(FailMode::Open);
+    tokio::task::yield_now().await;
+    assert_eq!(accepts.load(Ordering::Relaxed), 0);
+    let key = "rust-first-request";
+    let (denied, admitted) = tokio::time::timeout(Duration::from_secs(20), async {
+        tokio::join!(
+            closed.check(key),
+            open.consume(key, NonZeroU32::MIN, Override::default())
+        )
+    })
+    .await
+    .unwrap();
+    assert!(!denied.unwrap().allowed);
+    assert!(admitted.unwrap().allowed);
+    assert!(accepts.load(Ordering::Relaxed) > 0);
+    assert_eq!(logs.0.lock().unwrap().len(), 2);
+
+    online.store(true, Ordering::Release);
+    tokio::time::timeout(Duration::from_secs(20), async {
+        while !closed.check(key).await.unwrap().allowed {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+        while open.reset(key).await.is_err() {
+            tokio::time::sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .unwrap();
+    assert_eq!(consume(&open, key, 1).await.remaining, 3);
+    assert_eq!(closed.remaining(key).await.unwrap(), 3);
+    closed.reset(key).await.unwrap();
+    assert_eq!(open.remaining(key).await.unwrap(), 4);
+    forward.abort();
 }
 
 #[tokio::test]
