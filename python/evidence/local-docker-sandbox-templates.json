@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "1623eb1d3e5b0a818ab852ffb45b0d51af0a1e54",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+  "test": "python/tests/test_docker_sandbox.py::test_live_docker_templates_capture_workspace_and_preserve_image_ownership",
+  "operations": [
+    "volume-capture",
+    "template-restore",
+    "foreign-scope-isolation",
+    "original-template-inspection",
+    "in-use-template-protection",
+    "capacity",
+    "egress-failure-classification",
+    "template-cleanup"
+  ],
+  "result": "passed"
+}

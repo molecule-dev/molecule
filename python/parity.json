@@ -3137,22 +3137,35 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_docker_sandbox.py",
-          "case": "live Docker socket, scoped container and volume lifecycle, real loopback preview, command exit status and separate streams, binary files, tar transfer, passive reads, and explicit failure or cold restart when cgroups cannot enforce a requested feature",
+          "case": "live Docker socket, scoped container and volume lifecycle, real loopback preview, binary files, tar transfer, passive reads, interactive terminal I/O, resize, process termination, and explicit failure or cold restart when cgroups cannot enforce a requested feature",
           "mode": "local-live"
         },
         {
           "path": "python/evidence/local-docker-sandbox.json",
           "case": "secret-free live Docker Engine sandbox lifecycle with a pinned CPU image",
           "mode": "local-live"
+        },
+        {
+          "path": "python/evidence/local-docker-sandbox-templates.json",
+          "case": "Live Docker Engine volume capture and restoration, template metadata from the original TypeScript provider, image ownership, and capacity measurement",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_docker_sandbox.py",
+          "case": "Docker registry push and fetch against a loopback receiver, retry adoption after a transport error, and firewall verdicts requiring both witnesses",
+          "mode": "stub-server"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/docker_sandbox.py",
-        "python/src/molecule_api/bonds/docker_sandbox_engine.py"
+        "python/src/molecule_api/bonds/docker_sandbox_engine.py",
+        "python/src/molecule_api/bonds/docker_spawn.py",
+        "python/src/molecule_api/bonds/docker_templates.py",
+        "python/src/molecule_api/bonds/docker_egress.py"
       ]
     },
     "@molecule/api-code-sandbox-e2b": {
