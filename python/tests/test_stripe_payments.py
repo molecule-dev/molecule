@@ -3,17 +3,22 @@
 import asyncio
 import json
 import logging
+import os
 from dataclasses import dataclass, field
 from secrets import token_urlsafe
-from urllib.parse import parse_qs
+from time import time
+from urllib.parse import parse_qs, urlsplit
 from uuid import uuid4
 
 import httpx
 import pytest
 from fastapi import FastAPI, Request
-
-from molecule_api.bonds.stripe_payments import StripePayments
-from molecule_api.bonds.stripe_webhooks import SIGNATURE_HEADER, sign_webhook
+from molecule_api.bonds.stripe_payments import StripePayments, normalize_subscription
+from molecule_api.bonds.stripe_webhooks import (
+    SIGNATURE_HEADER,
+    normalize_subscription_status,
+    sign_webhook,
+)
 from molecule_api.http import ApiError
 from molecule_api.project import from_environment
 from molecule_api.server import PAYMENT
@@ -33,6 +38,10 @@ class StripeReceiver:
     item_period: bool = True
     cancel_at_period_end: bool = False
     quantity: int = 1
+    wire_headers: list = field(default_factory=list, repr=False)
+    private_diagnostic: bool = True
+    card_mode: str = "default"
+    charge_mode: str = "succeeded"
 
     def subscription(self):
         price = {"product": "prod_service", "id": self.price}
@@ -45,7 +54,12 @@ class StripeReceiver:
             "metadata": {"userId": self.owner},
             "items": {"data": [item]},
         }
-        (item if self.item_period else body)["current_period_end"] = NOW + 3600
+        (item if self.item_period else body).update(
+            {
+                "current_period_start": NOW - 3600,
+                "current_period_end": NOW + 3600,
+            }
+        )
         return body
 
     def respond(self, method, path, fields):
@@ -56,12 +70,16 @@ class StripeReceiver:
             return 200, {"id": "cs_stub", "url": "https://stripe.example.test/checkout"}
         if path == "/v1/checkout/sessions/cs_stub" and method == "GET":
             return 200, {
+                "id": "cs_stub",
+                "url": None,
                 "mode": "subscription",
                 "status": "complete",
                 "subscription": "sub_stub",
                 "client_reference_id": self.owner,
             }
         if path == "/v1/subscriptions/sub_stub":
+            if method == "DELETE":
+                self.subscription_status = "canceled"
             if method == "POST":
                 if "items[0][price]" in fields:
                     self.price = fields["items[0][price]"][0]
@@ -87,6 +105,76 @@ class StripeReceiver:
             }
         if path == "/v1/payment_methods/pm_stub/detach" and method == "POST":
             return 200, {"id": "pm_stub", "customer": None}
+        if path == "/v1/customers/cus_stub" and method == "GET":
+            if self.card_mode == "lookup-error":
+                return 404, {
+                    "error": {
+                        "type": "invalid_request_error",
+                        "message": "Missing customer",
+                    }
+                }
+            default = {"id": "pm_default"} if self.card_mode == "default" else None
+            return 200, {
+                "id": "cus_stub",
+                "invoice_settings": {"default_payment_method": default},
+            }
+        if path == "/v1/payment_methods":
+            return 200, {
+                "data": [] if self.card_mode == "missing" else [{"id": "pm_fallback"}]
+            }
+        if path == "/v1/payment_intents":
+            if self.charge_mode == "declined":
+                return 402, {
+                    "error": {
+                        "type": "card_error",
+                        "code": "card_declined",
+                        "decline_code": "insufficient_funds",
+                        "message": "Fixture declined the card.",
+                        "payment_intent": {
+                            "id": "pi_stub",
+                            "status": "requires_payment_method",
+                        },
+                    }
+                }
+            return 200, {
+                "id": "pi_stub",
+                "status": self.charge_mode,
+                "amount_received": int(fields["amount"][0]),
+                "last_payment_error": {"message": "Fixture requires authentication."},
+            }
+        if path == "/v1/invoiceitems":
+            return 200, {"id": "ii_stub", "amount": int(fields["amount"][0])}
+        if path == "/v1/accounts" and method == "POST":
+            return 200, {"id": "acct_stub"}
+        if path == "/v1/account_links":
+            return 200, {
+                "url": "https://stripe.example.test/onboarding",
+                "expires_at": NOW,
+            }
+        if path == "/v1/transfers":
+            return 200, {
+                "id": "tr_stub",
+                "amount": int(fields["amount"][0]),
+                "currency": fields["currency"][0],
+                "destination": {"id": fields["destination"][0]},
+                "transfer_group": fields["transfer_group"][0],
+            }
+        if path == "/v1/payouts":
+            return 200, {
+                "id": "po_stub",
+                "amount": int(fields["amount"][0]),
+                "currency": fields["currency"][0],
+                "status": "pending",
+                "arrival_date": NOW + 86400,
+            }
+        if path == "/v1/accounts/acct_stub":
+            return 200, {
+                "id": "acct_stub",
+                "type": "express",
+                "charges_enabled": True,
+                "payouts_enabled": False,
+                "requirements": {"currently_due": ["business_profile.url"]},
+            }
         return 404, {"error": {"message": self.api_key}}
 
 
@@ -99,26 +187,38 @@ async def stripe_stub(monkeypatch):
     async def accept(reader, writer):
         try:
             lines = (await reader.readuntil(b"\r\n\r\n")).decode().split("\r\n")
-            method, path, _ = lines[0].split(" ", 2)
-            headers = dict(line.split(": ", 1) for line in lines[1:] if line)
-            length = int(headers.get("Content-Length", 0))
+            method, target, _ = lines[0].split(" ", 2)
+            path = urlsplit(target).path
+            headers = {
+                name.lower(): value
+                for name, value in (line.split(": ", 1) for line in lines[1:] if line)
+            }
+            length = int(headers.get("content-length", 0))
             body = await reader.readexactly(length) if length else b""
-            if headers.get("Authorization") != f"Bearer {stub.api_key}":
+            if headers.get("authorization") != f"Bearer {stub.api_key}":
                 status, result = 401, {}
             elif (
                 method == "POST"
-                and headers.get("Content-Type") != "application/x-www-form-urlencoded"
+                and headers.get("content-type") != "application/x-www-form-urlencoded"
             ):
                 status, result = 400, {}
             else:
-                fields = parse_qs(body.decode())
+                fields = {**parse_qs(urlsplit(target).query), **parse_qs(body.decode())}
                 stub.calls.append(
-                    (method, path, fields, headers.get("Idempotency-Key"))
+                    (method, path, fields, headers.get("idempotency-key"))
+                )
+                stub.wire_headers.append(
+                    (headers.get("stripe-account"), headers.get("stripe-version"))
                 )
                 status, result = stub.respond(method, path, fields)
             payload = json.dumps(result).encode()
+            diagnostic = (
+                f"X-Private-Diagnostic: {stub.api_key}\r\n"
+                if stub.private_diagnostic
+                else ""
+            )
             writer.write(
-                f"HTTP/1.1 {status} Stub\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\nX-Private-Diagnostic: {stub.api_key}\r\nConnection: close\r\n\r\n".encode()
+                f"HTTP/1.1 {status} Stub\r\nContent-Type: application/json\r\nContent-Length: {len(payload)}\r\n{diagnostic}Connection: close\r\n\r\n".encode()
                 + payload,
             )
             await writer.drain()
@@ -249,6 +349,262 @@ async def test_saved_card_setup_and_detach(stripe_stub):
         assert await stripe.detach_payment_method("pm_stub")
     finally:
         await stripe.close()
+
+
+async def test_stripe_sdk_and_python_match_managed_payments_and_connect(
+    stripe_stub,
+    run_original_provider,
+):
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original Stripe dependencies are unavailable")
+    stub = stripe_stub
+    stub.private_diagnostic = False
+    webhook_secret = token_urlsafe(32)
+    clock = time()
+    api = StripePayments(
+        secret_key=stub.api_key,
+        webhook_secret=webhook_secret,
+        endpoint=stub.origin,
+        clock=lambda: clock,
+    )
+    now = int(clock)
+    signed_events = []
+    for event_type in (
+        "account.updated",
+        "payout.created",
+        "transfer.created",
+        "application_fee.refunded",
+        "billing.unknown",
+    ):
+        raw_body = json.dumps(
+            {
+                "type": event_type,
+                "data": {
+                    "object": {"id": "stripe_fixture_resource", "account": "acct_stub"}
+                },
+            }
+        )
+        signed_events.append(
+            (
+                raw_body,
+                {
+                    "stripe-signature": [
+                        sign_webhook(raw_body.encode(), webhook_secret, now)
+                    ],
+                    "stripe-account": ["acct_header"],
+                },
+            )
+        )
+
+    async def original(program, **options):
+        return await run_original_provider(
+            "bonds/payments/stripe",
+            """
+            process.env.STRIPE_SECRET_KEY = data.key;
+            process.env.STRIPE_WEBHOOK_SECRET = data.signing;
+            const client = provider.getClient();
+            client._setApiField('host', '127.0.0.1');
+            client._setApiField('protocol', 'http');
+            client._setApiField('port', data.port);
+            client._setApiField('maxNetworkRetries', 0);
+            """
+            + program,
+            {
+                "key": stub.api_key,
+                "port": urlsplit(stub.origin).port,
+                "signing": webhook_secret,
+                **options,
+            },
+            fixtures=[fixture],
+        )
+
+    try:
+        account_operations = await original(
+            """
+            const output = [];
+            output.push(await provider.createConnectedAccount({type: 'express', country: 'US',
+              email: 'fixture@example.test', businessProfile: {name: 'Example company',
+              supportEmail: 'support@example.test'}, metadata: {reference: 'fixture'}, idempotencyKey: 'account-1'}));
+            output.push(await provider.createAccountLink({accountId: 'acct_stub', type: 'account_onboarding',
+              returnUrl: 'https://app.example.test/return', refreshUrl: 'https://app.example.test/refresh',
+              idempotencyKey: 'link-1'}));
+            output.push(await provider.createTransfer({amount: 125, currency: 'usd', destination: 'acct_stub',
+              sourceTransaction: 'ch_stub', transferGroup: 'group-1', idempotencyKey: 'transfer-1'}));
+            output.push(await provider.createPayout({accountId: 'acct_stub', amount: 45, currency: 'usd',
+              method: 'standard', metadata: {source: 'fixture'}, idempotencyKey: 'payout-1'}));
+            output.push(await provider.getAccountStatus('acct_stub'));
+            output.push(await provider.reportUsageOverage({customerId: 'cus_stub', amountCents: 25.5,
+              priceId: 'price_usage', subscriptionId: 'sub_stub', description: 'Fixture metering',
+              metadata: {reference: 'usage-1'}, idempotencyKey: 'overage-1'}));
+            output.push(data.events.map(([body, headers]) => provider.processConnectWebhook(headers, body)));
+            console.log(JSON.stringify(output));
+            """,
+            events=signed_events,
+        )
+        native_wire, native_headers = stub.calls.copy(), stub.wire_headers.copy()
+        stub.calls.clear()
+        stub.wire_headers.clear()
+        assert [
+            await api.create_connected_account(
+                "express",
+                "US",
+                "fixture@example.test",
+                business_profile={
+                    "name": "Example company",
+                    "supportEmail": "support@example.test",
+                },
+                metadata={"reference": "fixture"},
+                idempotency_key="account-1",
+            ),
+            await api.create_account_link(
+                "acct_stub",
+                "https://app.example.test/return",
+                "https://app.example.test/refresh",
+                "account_onboarding",
+                idempotency_key="link-1",
+            ),
+            await api.create_transfer(
+                125,
+                "usd",
+                "acct_stub",
+                source_transaction="ch_stub",
+                transfer_group="group-1",
+                idempotency_key="transfer-1",
+            ),
+            await api.create_payout(
+                "acct_stub",
+                45,
+                "usd",
+                method="standard",
+                metadata={"source": "fixture"},
+                idempotency_key="payout-1",
+            ),
+            await api.get_account_status("acct_stub"),
+            await api.report_usage_overage(
+                "cus_stub",
+                25.5,
+                "price_usage",
+                subscription_id="sub_stub",
+                description="Fixture metering",
+                metadata={"reference": "usage-1"},
+                idempotency_key="overage-1",
+            ),
+            [
+                await api.process_connect_webhook(headers, body)
+                for body, headers in signed_events
+            ],
+        ] == account_operations
+        assert stub.calls == native_wire
+        assert stub.wire_headers == native_headers
+        assert ("acct_stub", "2026-07-29.dahlia") in native_headers
+        stub.calls.clear()
+        stub.wire_headers.clear()
+        direct = await original(
+            """
+            const calls = [];
+            calls.push(await provider.createCheckoutSession({
+              priceId: 'price_monthly', quantity: 2.8, customerId: 'cus_stub',
+              successUrl: 'https://app.example.test/success', cancelUrl: 'https://app.example.test/cancel',
+              clientReferenceId: 'fixture-user', metadata: {userId: 'fixture-user'}, idempotencyKey: 'checkout-1',
+            }));
+            calls.push(await provider.getCheckoutSession('cs_stub'));
+            const subscription = await provider.getSubscription('sub_stub');
+            calls.push(subscription, provider.normalizeSubscription(subscription));
+            calls.push(['active','trialing','unpaid','unknown'].map(provider.normalizeSubscriptionStatus));
+            calls.push(await provider.updateSubscription('sub_stub', {
+              cancel_at_period_end: true, items: [{id:'si_stub', price:'price_team', quantity: 6}],
+            }));
+            calls.push(await provider.createPortalSession({
+              customerId:'cus_stub', returnUrl:'https://app.example.test/billing',
+            }));
+            calls.push(await provider.cancelSubscription('sub_stub'));
+            console.log(JSON.stringify(calls));
+            """,
+        )
+        native_wire = stub.calls.copy()
+        stub.calls.clear()
+        stub.wire_headers.clear()
+        stub.subscription_status = "active"
+        stub.cancel_at_period_end = False
+        results = [
+            await api.create_checkout_session(
+                "price_monthly",
+                "https://app.example.test/success",
+                "https://app.example.test/cancel",
+                quantity=2.8,
+                customer_id="cus_stub",
+                client_reference_id="fixture-user",
+                metadata={"userId": "fixture-user"},
+                idempotency_key="checkout-1",
+            ),
+            await api.get_checkout_session("cs_stub"),
+        ]
+        subscription = await api.get_subscription("sub_stub")
+        results.extend(
+            [
+                subscription,
+                normalize_subscription(subscription),
+                [
+                    normalize_subscription_status(name)
+                    for name in ("active", "trialing", "unpaid", "unknown")
+                ],
+                await api.update_stripe_subscription(
+                    "sub_stub",
+                    {
+                        "cancel_at_period_end": True,
+                        "items": [
+                            {"id": "si_stub", "price": "price_team", "quantity": 6}
+                        ],
+                    },
+                ),
+                await api.create_customer_portal_session(
+                    "cus_stub", "https://app.example.test/billing"
+                ),
+                await api.cancel_stripe_subscription("sub_stub"),
+            ]
+        )
+        assert results == direct
+        assert stub.calls == native_wire
+
+        for card, outcome in (
+            ("default", "succeeded"),
+            ("fallback", "requires_action"),
+            ("lookup-error", "declined"),
+            ("missing", "failed"),
+        ):
+            stub.card_mode, stub.charge_mode = card, outcome
+            stub.calls.clear()
+            stub.wire_headers.clear()
+            expected = await original(
+                """
+                const result = await provider.chargeOffSession({
+                  customerId: 'cus_stub', amountCents: 25.5,
+                  description: 'Fixture top-up', metadata: {reference: 'topup'},
+                  idempotencyKey: 'reusable-charge-fixture',
+                });
+                console.log(JSON.stringify(result));
+                """
+            )
+            expected_wire = stub.calls.copy()
+            stub.calls.clear()
+            actual = await api.charge_off_session(
+                "cus_stub",
+                25.5,
+                description="Fixture top-up",
+                metadata={"reference": "topup"},
+                idempotency_key="reusable-charge-fixture",
+            )
+            assert actual == expected, (card, outcome)
+            assert stub.calls == expected_wire
+            assert actual["amountCents"] == (26 if outcome == "succeeded" else 0)
+        body, _ = signed_events[0]
+        with pytest.raises(RuntimeError, match="authentication failed"):
+            await api.process_connect_webhook(
+                {SIGNATURE_HEADER: "invalid-header"}, body
+            )
+    finally:
+        await api.close()
 
 
 async def test_signed_stripe_webhook_and_configuration_failure(monkeypatch):

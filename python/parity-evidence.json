@@ -6131,10 +6131,10 @@
     ]
   },
   "@molecule/api-payments-stripe": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/bonds/stripe_payments.py", "python/src/molecule_api/bonds/stripe_webhooks.py", "python/src/molecule_api/bonds/private_endpoint.py"],
     "checks": [
-      {"path": "python/tests/test_stripe_payments.py", "case": "credential-safe Stripe form requests, account-bound checkout, quantity idempotency, verified subscription and price normalization, changes and cancellation from SQL records, billing portal, and saved-card operations", "mode": "stub-server"},
+      {"path": "python/tests/test_stripe_payments.py", "case": "The original Stripe SDK and Python use the same authenticated loopback receiver and API version for checkout, subscriptions, billing portal, Connect onboarding, account-scoped payouts, transfers, metered invoice items, and off-session payments. They send the same form fields, scoped headers and idempotency keys, and agree on settlement, authentication, declines and missing cards.", "mode": "stub-server"},
       {"path": "python/tests/test_stripe_payments.py", "case": "ASGI raw-body signature enforcement, transaction identity, canceled status, and missing-key response", "mode": "contract"}
     ]
   },

@@ -8442,11 +8442,11 @@
         "@molecule/api-proxy-agent",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_stripe_payments.py",
-          "case": "credential-safe Stripe form requests, account-bound checkout, quantity idempotency, verified subscription and price normalization, changes and cancellation from SQL records, billing portal, and saved-card operations",
+          "case": "The original Stripe SDK and Python use the same authenticated loopback receiver and API version for checkout, subscriptions, billing portal, Connect onboarding, account-scoped payouts, transfers, metered invoice items, and off-session payments. They send the same form fields, scoped headers and idempotency keys, and agree on settlement, authentication, declines and missing cards.",
           "mode": "stub-server"
         },
         {

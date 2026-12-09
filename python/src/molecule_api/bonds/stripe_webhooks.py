@@ -130,6 +130,14 @@ def period_iso(value: object) -> str | None:
         return None
 
 
+def normalize_subscription_status(raw_status: object) -> SubscriptionStatus:
+    return (
+        _SUBSCRIPTION_STATUSES.get(raw_status, "unknown")
+        if isinstance(raw_status, str)
+        else "unknown"
+    )
+
+
 def normalize_subscription_event(event: Mapping[str, object]) -> WebhookEvent:
     """Normalize a subscription event after verifying the signature on its raw bytes."""
     event_type = event.get("type")
@@ -144,11 +152,7 @@ def normalize_subscription_event(event: Mapping[str, object]) -> WebhookEvent:
     first = _object(items[0]) if isinstance(items, list) and items else {}
     price = _object(first.get("price"))
     raw_status = subscription.get("status")
-    status = (
-        _SUBSCRIPTION_STATUSES.get(raw_status, "unknown")
-        if isinstance(raw_status, str)
-        else "unknown"
-    )
+    status = normalize_subscription_status(raw_status)
     data: WebhookSubscription = {
         "status": status,
         "isActive": is_active_status(status),
