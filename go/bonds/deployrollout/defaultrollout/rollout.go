@@ -15,6 +15,20 @@ var _ deployrollout.Provider = Provider{}
 
 func (Provider) Name() string { return "default" }
 
+// DescribeRolloutResult summarizes a multi-replica rollout for an operator.
+func DescribeRolloutResult(outcome deployrollout.Outcome, replicas int) string {
+	if replicas <= 1 {
+		return ""
+	}
+	retired := len(outcome.Retired)
+	copies := "copies"
+	if retired == 1 {
+		copies = "copy"
+	}
+	return fmt.Sprintf("Running %d copies of this app. Replaced %d old %s one at a time. Each was told to finish its requests first.",
+		replicas, retired, copies)
+}
+
 var errNotServing = errors.New("instance is not serving")
 
 func identities(instances []deployrollout.Instance) (map[string]struct{}, error) {
@@ -48,7 +62,7 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 	if prober, ok := p.(deployrollout.ServingProbe); ok {
 		probe = prober.IsServing
 	}
-	if policy.Soak > 0 && probe == nil && policy.Replicas > 1 {
+	if policy.Soak > 0 && probe == nil {
 		return deployrollout.Outcome{}, fmt.Errorf("%w: soak needs a serving probe", deployrollout.ErrInput)
 	}
 
@@ -92,6 +106,9 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 	if lister, ok := p.(deployrollout.Lister); ok && policy.Resume {
 		if listed, listErr := lister.List(ctx); listErr == nil && len(listed) == policy.Replicas {
 			if _, invalid := identities(listed); invalid == nil && allServing(ctx, listed, probe) {
+				if hooks.canceled(ctx) {
+					return abort(deployrollout.Canceled, deployrollout.Instance{}, cancellation(ctx))
+				}
 				out.Upstreams = append(out.Upstreams, listed...)
 				hooks.progress("Rollout is already complete.")
 				return out, nil
@@ -137,6 +154,9 @@ func (Provider) Run(ctx context.Context, opts deployrollout.Options) (deployroll
 		hooks.progress("A new instance is ready and serving.")
 	}
 
+	if hooks.canceled(ctx) {
+		return abort(deployrollout.Canceled, deployrollout.Instance{}, cancellation(ctx))
+	}
 	if len(out.Upstreams) == 0 || len(current) == 0 {
 		return out, nil
 	}

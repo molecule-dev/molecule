@@ -188,6 +188,43 @@ func TestRolloutRetirementFailuresAndCancellation(t *testing.T) {
 	}
 }
 
+func TestRolloutCancelsAfterTheLastCopyJoins(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	provider := newFixture()
+	out, err := (Provider{}).Run(ctx, deployrollout.Options{
+		Provider: provider,
+		Policy:   deployrollout.Policy{Replicas: 2, DisableResume: true},
+		Hooks:    deployrollout.Hooks{Progress: func(string) { cancel() }},
+	})
+	expectAbort(t, err, deployrollout.Canceled, "")
+	if !errors.Is(err, context.Canceled) || !reflect.DeepEqual(out.RolledBack, []string{"copy-0"}) || provider.serving["copy-0"] {
+		t.Fatal("cancellation returned success or left a tentative copy in service")
+	}
+}
+
+func TestRolloutResumeWithFailedListingAndSummary(t *testing.T) {
+	provider := newFixture("go-old")
+	provider.fail["list/"] = errFixture
+	out, err := (Provider{}).Run(t.Context(), deployrollout.Options{
+		Provider: provider,
+		Current:  provider.listed,
+		Policy:   deployrollout.Policy{Replicas: 2},
+	})
+	if err != nil || len(out.Retired) != 1 || len(out.Upstreams) != 1 {
+		t.Fatalf("a failed optional listing prevented the rollout: %v", err)
+	}
+	if text := DescribeRolloutResult(out, 2); text != "Running 2 copies of this app. Replaced 1 old copy one at a time. Each was told to finish its requests first." {
+		t.Fatal("the rollout summary changed its wording or singular count")
+	}
+	if text := DescribeRolloutResult(out, 1); text != "" {
+		t.Fatal("a single-copy rollout unexpectedly produced a summary")
+	}
+	if text := DescribeRolloutResult(deployrollout.Outcome{}, 3); text != "Running 3 copies of this app. Replaced 0 old copies one at a time. Each was told to finish its requests first." {
+		t.Fatal("the rollout summary changed its wording or plural count")
+	}
+}
+
 func TestInPlaceRolloutCapacityAndRollback(t *testing.T) {
 	ctx := context.Background()
 	f := newFixture("a", "b", "c")
@@ -244,5 +281,21 @@ func TestInPlaceRolloutSoakAndPolicy(t *testing.T) {
 	past := -time.Second
 	if _, err := ResolvePolicy(deployrollout.Policy{Drain: &past}, 3); !errors.Is(err, deployrollout.ErrInput) {
 		t.Fatalf("accepted negative duration: %v", err)
+	}
+}
+
+func TestRolloutSoakStartsOnTheFirstPositiveProbe(t *testing.T) {
+	clock := time.Time{}
+	hooks := prepareHooks(deployrollout.Hooks{
+		Now: func() time.Time { return clock },
+		Sleep: func(_ context.Context, interval time.Duration) error {
+			clock = clock.Add(interval)
+			return nil
+		},
+	})
+	policy := ResolvedPolicy{Soak: time.Second, SoakProbe: time.Second, SoakGrace: time.Second}
+	probe := func(context.Context, deployrollout.Instance) (bool, error) { return true, nil }
+	if healthy, err := hooks.soak(t.Context(), deployrollout.Instance{ID: "go-replica"}, probe, policy); err != nil || !healthy {
+		t.Fatalf("soak failed to count its initial observation: %v", err)
 	}
 }

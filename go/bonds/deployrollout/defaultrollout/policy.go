@@ -131,6 +131,7 @@ func (h runHooks) soak(ctx context.Context, machine deployrollout.Instance, prob
 	}
 	deadline := h.Now().Add(policy.SoakGrace)
 	var healthySince time.Time
+	var observingHealthy bool
 	for {
 		if h.canceled(ctx) {
 			return false, context.Canceled
@@ -138,10 +139,11 @@ func (h runHooks) soak(ctx context.Context, machine deployrollout.Instance, prob
 		working, err := probe(ctx, machine)
 		now := h.Now()
 		if err != nil || !working {
-			healthySince = time.Time{}
+			observingHealthy = false
 		} else {
-			if healthySince.IsZero() {
+			if !observingHealthy {
 				healthySince = now
+				observingHealthy = true
 			}
 			if now.Sub(healthySince) >= policy.Soak {
 				return true, nil
