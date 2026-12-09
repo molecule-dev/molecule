@@ -258,27 +258,9 @@ fn configured_jwt(
     profile: Profile,
     config: &dyn ConfigProvider,
 ) -> Result<Arc<dyn JwtProvider>, Error> {
-    let private = config
-        .get("JWT_PRIVATE_KEY")
-        .filter(|key| !key.expose().is_empty());
-    let public = config
-        .get("JWT_PUBLIC_KEY")
-        .filter(|key| !key.expose().is_empty());
-    if private.is_some() || public.is_some() {
-        let private = private.ok_or(Error::InvalidRsaSessionKey)?;
-        let algorithm = match config.get("JWT_ALGORITHM") {
-            Some(value) if !value.expose().is_empty() => value
-                .expose()
-                .parse()
-                .map_err(|_| Error::InvalidRsaSessionKey)?,
-            _ => Algorithm::RS256,
-        };
-        let provider = JsonWebToken::rsa(
-            algorithm,
-            Some(private.expose()),
-            public.as_ref().map(SecretValue::expose),
-        )
-        .map_err(|_| Error::InvalidRsaSessionKey)?;
+    if let Some(provider) =
+        JsonWebToken::configured_rsa(config).map_err(|_| Error::InvalidRsaSessionKey)?
+    {
         return Ok(Arc::new(provider));
     }
     let signing_key = config.get(SESSION_KEY).ok_or(Error::InvalidSessionKey)?;
