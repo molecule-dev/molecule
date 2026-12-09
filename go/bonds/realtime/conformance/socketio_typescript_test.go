@@ -3,10 +3,12 @@ package conformance
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http/httptest"
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 	"time"
 
@@ -55,6 +57,7 @@ const {createSocketioProvider} = await import(pathToFileURL(entry));
 const client = createSocketioProvider({path:'/go-socket.io',transports:[transport]});
 const owner = await client.connect(address,{autoReconnect:false,auth:{marker:'go-room-member'}});
 const outsider = await client.connect(address,{autoReconnect:false,auth:{marker:'go-outsider'}});
+let stage = 'join';
 try {
   const waitFor = async condition => {
     for (let attempt=0; attempt<200; attempt++) {
@@ -73,19 +76,26 @@ try {
   owner.on('go-left-ack', value => { left=value; });
   outsider.on('go-server-reply', () => { leaked=true; });
   await owner.joinRoom(room);
+  stage = 'denial';
   await assert.rejects(() => outsider.joinRoom(room), /not authorized/);
+  stage = 'presence';
   await waitFor(() => present.get(room)?.length===1);
   assert.ok(present.get(room)[0].clientId);
+  stage = 'delivery';
   owner.sendTo(room,'go-client-message',{message:'go-published-client'});
   await waitFor(() => incoming !== undefined);
   assert.deepEqual(incoming,{message:'go-published-client'});
   assert.equal(leaked,false);
+  stage = 'leave';
   await owner.leaveRoom(room);
   owner.send('go-left-control',{});
   await waitFor(() => left !== undefined);
   assert.equal(left,true);
   assert.deepEqual(owner.getPresence(room),[]);
   process.stdout.write('go-published-client-passed');
+} catch {
+  process.stderr.write('go-fixture-stage:' + stage);
+  process.exitCode = 1;
 } finally {
   owner.disconnect();
   outsider.disconnect();
@@ -97,6 +107,14 @@ try {
 			node.Env = []string{"PATH=" + os.Getenv("PATH")}
 			output, err := node.Output()
 			if err != nil || string(output) != "go-published-client-passed" {
+				var failure *exec.ExitError
+				if errors.As(err, &failure) {
+					for _, stage := range []string{"join", "denial", "presence", "delivery", "leave"} {
+						if strings.Contains(string(failure.Stderr), "go-fixture-stage:"+stage) {
+							t.Fatalf("published Molecule Socket.IO journey failed on %s during %s", transport, stage)
+						}
+					}
+				}
 				t.Fatalf("published Molecule Socket.IO journey failed on %s: %v", transport, err)
 			}
 			select {
