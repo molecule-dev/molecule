@@ -12784,12 +12784,30 @@
         "case": "tasks_never_overlap_and_finished_failures_are_reflected_in_status",
         "mode": "contract",
         "path": "rust/crates/scheduler/tests/scheduler_contract.rs"
+      },
+      {
+        "case": "scheduler_bond_preserves_registration_order_disabled_status_and_restart",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs",
+        "receipt": "rust/evidence/scheduler-default-published-typescript-contract.json"
+      },
+      {
+        "case": "replaced_and_unscheduled_staggers_never_create_orphan_timers",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs",
+        "receipt": "rust/evidence/scheduler-default-published-typescript-contract.json"
+      },
+      {
+        "case": "tasks_never_overlap_and_finished_failures_are_reflected_in_status",
+        "mode": "contract",
+        "path": "rust/crates/scheduler/tests/scheduler_contract.rs",
+        "receipt": "rust/evidence/scheduler-default-published-typescript-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/scheduler/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-scheduler-postgresql": {
     "checks": [
