@@ -26,20 +26,35 @@ pub(crate) fn parse(
     let document = Document::parse_with_options(body, options)
         .map_err(|_| ParseError::new("Malformed XML feed", Some(format)))?;
     let root = document.root_element();
-    match (format, root.tag_name().name()) {
-        (FeedFormat::Rss, "rss") => rss(root, sanitize),
-        (FeedFormat::Atom, "feed") => Ok(atom(root, sanitize)),
+    let parsed = match (format, root.tag_name().name()) {
+        (FeedFormat::Rss, "rss") => child(root, "channel")
+            .map_or_else(|| empty_feed(format), |channel| rss(channel, sanitize)),
+        (FeedFormat::Atom, "feed") => atom(root, sanitize),
         (FeedFormat::Rdf, "RDF") => rdf(root, sanitize),
-        _ => Err(ParseError::new(
-            "Feed root does not match the selected format",
-            Some(format),
-        )),
+        _ => empty_feed(format),
+    };
+    Ok(parsed)
+}
+
+fn empty_feed(format: FeedFormat) -> ParsedFeed {
+    ParsedFeed {
+        feed: NormalizedFeed {
+            title: String::new(),
+            description: None,
+            link: None,
+            feed_url: None,
+            language: None,
+            updated_at: None,
+            author: None,
+            copyright: None,
+            image_url: None,
+            format,
+        },
+        items: Vec::new(),
     }
 }
 
-fn rss(root: Node<'_, '_>, sanitize: bool) -> Result<ParsedFeed, ParseError> {
-    let channel = child(root, "channel")
-        .ok_or_else(|| ParseError::new("RSS channel is missing", Some(FeedFormat::Rss)))?;
+fn rss(channel: Node<'_, '_>, sanitize: bool) -> ParsedFeed {
     let updated = text(channel, "lastBuildDate");
     let published = text(channel, "pubDate");
     let feed = NormalizedFeed {
@@ -68,7 +83,7 @@ fn rss(root: Node<'_, '_>, sanitize: bool) -> Result<ParsedFeed, ParseError> {
     let items = children(channel, "item")
         .map(|item| rss_item(item, sanitize))
         .collect();
-    Ok(ParsedFeed { feed, items })
+    ParsedFeed { feed, items }
 }
 
 fn rss_item(node: Node<'_, '_>, sanitize: bool) -> FeedItem {
@@ -179,22 +194,9 @@ fn atom_author(node: Node<'_, '_>) -> Option<String> {
         .or_else(|| node_text(person))
 }
 
-fn rdf(root: Node<'_, '_>, sanitize: bool) -> Result<ParsedFeed, ParseError> {
-    let channel = child(root, "channel")
-        .ok_or_else(|| ParseError::new("RDF channel is missing", Some(FeedFormat::Rdf)))?;
-    let build = namespace_text(channel, DC, "date").or_else(|| text(channel, "lastBuildDate"));
-    let feed = NormalizedFeed {
-        title: text(channel, "title").unwrap_or_default(),
-        description: text(channel, "description"),
-        link: text(channel, "link"),
-        feed_url: None,
-        language: namespace_text(channel, DC, "language").or_else(|| text(channel, "language")),
-        updated_at: to_iso_date(build.as_deref()),
-        author: namespace_text(channel, DC, "creator").or_else(|| text(channel, "managingEditor")),
-        copyright: namespace_text(channel, DC, "rights").or_else(|| text(channel, "copyright")),
-        image_url: None,
-        format: FeedFormat::Rdf,
-    };
+fn rdf(root: Node<'_, '_>, sanitize: bool) -> ParsedFeed {
+    let feed =
+        child(root, "channel").map_or_else(|| empty_feed(FeedFormat::Rdf).feed, rdf_metadata);
     let items = children(root, "item")
         .map(|node| {
             let published = namespace_text(node, DC, "date").or_else(|| text(node, "pubDate"));
@@ -218,7 +220,23 @@ fn rdf(root: Node<'_, '_>, sanitize: bool) -> Result<ParsedFeed, ParseError> {
             item
         })
         .collect();
-    Ok(ParsedFeed { feed, items })
+    ParsedFeed { feed, items }
+}
+
+fn rdf_metadata(channel: Node<'_, '_>) -> NormalizedFeed {
+    let build = namespace_text(channel, DC, "date").or_else(|| text(channel, "lastBuildDate"));
+    NormalizedFeed {
+        title: text(channel, "title").unwrap_or_default(),
+        description: text(channel, "description"),
+        link: text(channel, "link"),
+        feed_url: None,
+        language: namespace_text(channel, DC, "language").or_else(|| text(channel, "language")),
+        updated_at: to_iso_date(build.as_deref()),
+        author: namespace_text(channel, DC, "creator").or_else(|| text(channel, "managingEditor")),
+        copyright: namespace_text(channel, DC, "rights").or_else(|| text(channel, "copyright")),
+        image_url: None,
+        format: FeedFormat::Rdf,
+    }
 }
 
 fn enclosure(

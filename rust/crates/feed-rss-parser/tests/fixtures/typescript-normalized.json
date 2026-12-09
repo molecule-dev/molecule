@@ -1,0 +1,191 @@
+{
+  "blog-rss-2.0.xml": {
+    "feed": {
+      "title": "Example Engineering Blog",
+      "description": "Posts about software engineering, architecture, and operations.",
+      "link": "https://example.com/blog/",
+      "language": "en-US",
+      "updatedAt": "2026-04-28T14:00:00.000Z",
+      "author": "blog@example.com (Editorial Team)",
+      "copyright": "(c) 2026 Example Corp",
+      "imageUrl": "https://example.com/blog/logo.png",
+      "feedUrl": "https://example.com/blog/feed.xml",
+      "format": "rss-2.0"
+    },
+    "items": [
+      {
+        "id": "https://example.com/blog/posts/bond-system",
+        "title": "Designing the Bond System",
+        "link": "https://example.com/blog/posts/bond-system",
+        "summary": "A short summary of the bond system: <em>swappable</em> at runtime.",
+        "content": "<p>The bond system separates contracts from providers.</p><p>Here is more content.</p>",
+        "author": "Pat Doe",
+        "publishedAt": "2026-04-26T09:30:00.000Z",
+        "categories": [
+          "architecture",
+          "typescript"
+        ]
+      },
+      {
+        "id": "tag:example.com,2026:posts/versioning",
+        "title": "Versioning Strategy",
+        "link": "https://example.com/blog/posts/versioning",
+        "summary": "How we version Molecule packages.",
+        "author": "Sam Lee",
+        "publishedAt": "2026-04-23T12:00:00.000Z",
+        "categories": [
+          "release"
+        ]
+      }
+    ]
+  },
+  "github-releases-atom.xml": {
+    "feed": {
+      "title": "Release notes from example",
+      "description": "Latest releases of the example project.",
+      "link": "https://github.com/example/example/releases",
+      "feedUrl": "https://github.com/example/example/releases.atom",
+      "language": "en-US",
+      "updatedAt": "2026-04-28T15:00:00.000Z",
+      "imageUrl": "https://github.com/example.png",
+      "format": "atom-1.0"
+    },
+    "items": [
+      {
+        "id": "tag:github.com,2008:Repository/1234567/v2.0.0",
+        "title": "v2.0.0 — Major Release",
+        "link": "https://github.com/example/example/releases/tag/v2.0.0",
+        "content": "<h2>Highlights</h2><ul><li>Faster cold start</li></ul>",
+        "author": "release-bot",
+        "publishedAt": "2026-04-28T14:55:00.000Z",
+        "updatedAt": "2026-04-28T15:00:00.000Z",
+        "categories": [
+          "release"
+        ]
+      },
+      {
+        "id": "tag:github.com,2008:Repository/1234567/v1.9.0",
+        "title": "v1.9.0",
+        "link": "https://github.com/example/example/releases/tag/v1.9.0",
+        "summary": "Bug fixes and minor improvements.",
+        "author": "release-bot",
+        "publishedAt": "2026-04-15T09:55:00.000Z",
+        "updatedAt": "2026-04-15T10:00:00.000Z"
+      }
+    ]
+  },
+  "jsonfeed-1.1.json": {
+    "feed": {
+      "title": "JSON Feed Example",
+      "description": "Sample JSON Feed for tests.",
+      "link": "https://example.org/",
+      "feedUrl": "https://example.org/feed.json",
+      "language": "en",
+      "author": "Editorial Team",
+      "imageUrl": "https://example.org/icon.png",
+      "format": "json-feed"
+    },
+    "items": [
+      {
+        "id": "https://example.org/posts/2026-04-28",
+        "title": "JSON Feed at a Glance",
+        "link": "https://example.org/posts/2026-04-28",
+        "summary": "An overview of JSON Feed.",
+        "content": "<p>JSON Feed is a simple syndication format.</p>",
+        "author": "Pat Doe",
+        "publishedAt": "2026-04-28T13:00:00.000Z",
+        "updatedAt": "2026-04-28T14:00:00.000Z",
+        "categories": [
+          "formats",
+          "rss"
+        ],
+        "enclosures": [
+          {
+            "url": "https://example.org/audio/episode.mp3",
+            "type": "audio/mpeg",
+            "length": 1234567,
+            "title": "Episode audio",
+            "durationSeconds": 1800
+          }
+        ]
+      },
+      {
+        "id": "post-2",
+        "title": "Untitled Note",
+        "content": "Just a quick note.",
+        "publishedAt": "2026-04-26T12:00:00.000Z"
+      }
+    ]
+  },
+  "podcast-itunes.xml": {
+    "feed": {
+      "title": "The Molecule Show",
+      "description": "Conversations about composable systems.",
+      "link": "https://podcast.example.com/",
+      "language": "en-US",
+      "updatedAt": "2026-04-28T18:00:00.000Z",
+      "author": "Pat Doe",
+      "imageUrl": "https://podcast.example.com/cover.jpg",
+      "feedUrl": "https://podcast.example.com/feed.xml",
+      "format": "rss-2.0"
+    },
+    "items": [
+      {
+        "id": "podcast-42",
+        "title": "Episode 42 — Bonds, Bonds, Bonds",
+        "link": "https://podcast.example.com/ep/42",
+        "summary": "A deep dive on the bond system.",
+        "author": "Pat Doe",
+        "publishedAt": "2026-04-28T17:30:00.000Z",
+        "enclosures": [
+          {
+            "url": "https://podcast.example.com/audio/ep-42.mp3",
+            "type": "audio/mpeg",
+            "length": 60000000,
+            "durationSeconds": 6150
+          }
+        ]
+      },
+      {
+        "id": "podcast-41",
+        "title": "Episode 41 — Composability",
+        "link": "https://podcast.example.com/ep/41",
+        "summary": "Why composability beats vertical integration.",
+        "publishedAt": "2026-04-21T17:00:00.000Z",
+        "enclosures": [
+          {
+            "url": "https://podcast.example.com/audio/ep-41.mp3",
+            "type": "audio/mpeg",
+            "length": 50000000,
+            "durationSeconds": 3600
+          }
+        ]
+      }
+    ]
+  },
+  "rdf-1.0.xml": {
+    "feed": {
+      "title": "RDF Sample Feed",
+      "description": "An RSS 1.0 / RDF sample feed.",
+      "link": "https://example.org/",
+      "language": "en",
+      "updatedAt": "2026-04-28T15:30:00.000Z",
+      "copyright": "(c) 2026 Example Org",
+      "format": "rdf-1.0"
+    },
+    "items": [
+      {
+        "id": "https://example.org/posts/welcome",
+        "title": "Welcome",
+        "link": "https://example.org/posts/welcome",
+        "summary": "First post.",
+        "content": "<p>Hi there!</p>",
+        "author": "Sam Lee",
+        "publishedAt": "2026-04-28T15:00:00.000Z",
+        "categories": [
+          "introduction"
+        ]
+      }
+    ]
+  }
+}

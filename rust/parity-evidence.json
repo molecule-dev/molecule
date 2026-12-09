@@ -4751,14 +4751,30 @@
         "case": "feed_metadata_uses_source_whitespace_and_numeric_coercion",
         "mode": "contract",
         "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
+      },
+      {
+        "case": "upstream_rss_atom_rdf_and_json_fixtures_match_the_typescript_parser",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
+      },
+      {
+        "case": "feed_html_cleanup_is_idempotent_and_preserves_relative_links",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
+      },
+      {
+        "case": "empty_xml_metadata_preserves_the_selected_format_and_rdf_items",
+        "mode": "contract",
+        "path": "rust/crates/feed-rss-parser/tests/parser_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/feed-rss-parser/src/lib.rs",
       "rust/crates/feed-rss-parser/src/json_feed.rs",
-      "rust/crates/feed-rss-parser/src/xml.rs"
+      "rust/crates/feed-rss-parser/src/xml.rs",
+      "rust/crates/feed-rss/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-flights": {
     "checks": [

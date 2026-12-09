@@ -1,7 +1,85 @@
+use std::collections::BTreeMap;
+
 use molecule_api_feed_rss_parser::{
-    FeedFormat, ParseOptions, detect_feed_format, parse_feed, parse_itunes_duration, sanitize_html,
-    synthesize_item_id,
+    FeedFormat, ParseOptions, ParsedFeed, detect_feed_format, parse_feed, parse_itunes_duration,
+    sanitize_html, synthesize_item_id,
 };
+
+#[test]
+fn upstream_rss_atom_rdf_and_json_fixtures_match_the_typescript_parser() {
+    // These are the original inputs from the TypeScript package, including feeds
+    // with stale weekdays. The snapshot is from its pinned fast-xml-parser 5.12.1.
+    macro_rules! upstream {
+        ($name:literal) => {
+            include_str!(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../../packages/api/utilities/feed-rss-parser/src/__tests__/fixtures/",
+                $name
+            ))
+        };
+    }
+    let original = [
+        ("blog-rss-2.0.xml", upstream!("blog-rss-2.0.xml")),
+        (
+            "github-releases-atom.xml",
+            upstream!("github-releases-atom.xml"),
+        ),
+        ("jsonfeed-1.1.json", upstream!("jsonfeed-1.1.json")),
+        ("podcast-itunes.xml", upstream!("podcast-itunes.xml")),
+        ("rdf-1.0.xml", upstream!("rdf-1.0.xml")),
+    ];
+    let expected: BTreeMap<String, ParsedFeed> =
+        serde_json::from_str(include_str!("fixtures/typescript-normalized.json")).unwrap();
+    assert_eq!(expected.len(), original.len());
+    for (name, body) in original {
+        let parsed = parse_feed(body, ParseOptions::default()).unwrap();
+        assert_eq!(parsed, expected[name], "fixture {name}");
+    }
+}
+
+#[test]
+fn feed_html_cleanup_is_idempotent_and_preserves_relative_links() {
+    let html = r#"<p>Rust release</p><script>ignored</script><style>ignored</style>
+        <a href="/rust-notes" onclick="ignored">notes</a><a href="javascript:void(0)">plain</a>"#;
+    let cleaned = sanitize_html(Some(html)).unwrap();
+    assert!(cleaned.contains("<p>Rust release</p>"));
+    assert!(cleaned.contains(r#"<a href="/rust-notes">notes</a>"#));
+    assert!(cleaned.contains(">plain</a>"));
+    for stripped in ["<script", "<style", "onclick", "javascript:", "ignored"] {
+        assert!(!cleaned.contains(stripped));
+    }
+    assert_eq!(
+        sanitize_html(Some(&cleaned)).as_deref(),
+        Some(cleaned.as_str())
+    );
+}
+
+#[test]
+fn empty_xml_metadata_preserves_the_selected_format_and_rdf_items() {
+    let rss = parse_feed("<rss version=\"2.0\"/>", ParseOptions::default()).unwrap();
+    assert_eq!(rss.feed.format, FeedFormat::Rss);
+    assert!(rss.feed.title.is_empty() && rss.items.is_empty());
+
+    let rdf = parse_feed(
+        "<RDF><item><title>Rust notes</title><link>https://example.test/rust</link></item></RDF>",
+        ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(rdf.feed.format, FeedFormat::Rdf);
+    assert!(rdf.feed.title.is_empty());
+    assert_eq!(rdf.items[0].id, "https://example.test/rust");
+
+    let forced_atom = parse_feed(
+        "<rss><channel><title>Ignored</title></channel></rss>",
+        ParseOptions {
+            format: Some(FeedFormat::Atom),
+            ..ParseOptions::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(forced_atom.feed.format, FeedFormat::Atom);
+    assert!(forced_atom.feed.title.is_empty() && forced_atom.items.is_empty());
+}
 
 #[test]
 fn rss_and_atom_normalize_namespaces_enclosures_dates_and_source_order() {

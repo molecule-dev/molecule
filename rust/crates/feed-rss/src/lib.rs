@@ -193,17 +193,31 @@ pub fn assert_feed_shape(feed: &Feed, format: Format) -> Result<(), FeedError> {
 }
 
 fn date(value: &str) -> Option<DateTime<Utc>> {
-    DateTime::parse_from_rfc3339(value.trim())
-        .or_else(|_| DateTime::parse_from_rfc2822(value.trim()))
+    let value = value.trim();
+    DateTime::parse_from_rfc3339(value)
+        .or_else(|_| DateTime::parse_from_rfc2822(value))
+        .or_else(|error| {
+            // Several feeds have a stale weekday next to an otherwise valid date.
+            // Web clients use the calendar date and offset in that case.
+            if let Some((weekday, rest)) = value.split_once(',')
+                && ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"]
+                    .iter()
+                    .any(|day| weekday.eq_ignore_ascii_case(day))
+            {
+                DateTime::parse_from_rfc2822(rest.trim_start())
+            } else {
+                Err(error)
+            }
+        })
         .ok()
         .map(|date| date.with_timezone(&Utc))
         .or_else(|| {
-            NaiveDateTime::parse_from_str(value.trim(), "%Y-%m-%dT%H:%M:%S%.f")
+            NaiveDateTime::parse_from_str(value, "%Y-%m-%dT%H:%M:%S%.f")
                 .ok()
                 .map(|date| date.and_utc())
         })
         .or_else(|| {
-            NaiveDate::parse_from_str(value.trim(), "%Y-%m-%d")
+            NaiveDate::parse_from_str(value, "%Y-%m-%d")
                 .ok()
                 .and_then(|date| date.and_hms_opt(0, 0, 0))
                 .map(|date| date.and_utc())
