@@ -19,9 +19,9 @@ use molecule_api::middleware::upload::{
     accepts_type, create_upload_parser, format_byte_limit,
 };
 use molecule_api::uploads::{
-    FileStream, ReceiveUploadsError, SendUploadOptions, UPLOADS, Upload, UploadError,
-    UploadProvider, UploadedFile, get_provider, has_provider, receive_uploads, send_upload,
-    set_provider,
+    FileStream, ReceiveUploadsError, RefusalValue, SendUploadOptions, UPLOADS, Upload, UploadError,
+    UploadProvider, UploadRefusal, UploadedFile, get_provider, has_provider, receive_uploads,
+    send_upload, set_provider,
 };
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -38,6 +38,7 @@ struct Storage {
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     deletions: Mutex<Vec<String>>,
     fail_next_delete: AtomicBool,
+    refusal: Mutex<Option<UploadRefusal>>,
     started: Notify,
     cancelled: Notify,
 }
@@ -46,6 +47,9 @@ struct Storage {
 impl UploadProvider for Storage {
     async fn upload(&self, mut upload: Upload) -> Result<UploadedFile, UploadError> {
         let count = self.calls.fetch_add(1, Ordering::SeqCst);
+        if let Some(refusal) = self.refusal.lock().unwrap().take() {
+            return Err(refusal.into());
+        }
         let mut bytes = Vec::new();
         self.started.notify_one();
         tokio::select! {
@@ -374,6 +378,54 @@ async fn explicit_upload_discard_forgets_successes_and_retries_failed_deletions(
     assert_eq!(
         *store.deletions.lock().unwrap(),
         ["rust-file-0", "rust-file-0"]
+    );
+    assert!(store.files.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn storage_policy_refusals_return_checked_status_and_translated_details() {
+    assert!(
+        UploadRefusal::new("rust.upload.policy", "Unactionable response")
+            .with_status(StatusCode::INTERNAL_SERVER_ERROR)
+            .is_err()
+    );
+    let store = Arc::new(Storage::default());
+    *store.refusal.lock().unwrap() = Some(
+        UploadRefusal::new(
+            "rust.upload.policy",
+            "{{name}} requires {{count}} declarations.",
+        )
+        .with_status(StatusCode::UNPROCESSABLE_ENTITY)
+        .unwrap()
+        .with_value("name", RefusalValue::Text("rust-fixture".to_owned()))
+        .with_value("count", RefusalValue::Number(2.into())),
+    );
+    let app = mounted(
+        Router::new().route("/file", post(|| async { StatusCode::CREATED })),
+        store.clone(),
+        UploadOptions::new("photo"),
+    );
+    let response = app
+        .oneshot(request(
+            "/file",
+            &[file_part(
+                "photo",
+                "rust-policy.txt",
+                "text/plain",
+                "rust document",
+            )],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        read(response).await,
+        (
+            StatusCode::UNPROCESSABLE_ENTITY,
+            json!({
+                "error": "rust-fixture requires 2 declarations.",
+                "errorKey": "rust.upload.policy"
+            })
+        )
     );
     assert!(store.files.lock().unwrap().is_empty());
 }

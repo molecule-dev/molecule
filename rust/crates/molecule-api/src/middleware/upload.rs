@@ -21,7 +21,9 @@ use tokio_util::sync::CancellationToken;
 use crate::bond::{Category, MissingBond, Registry};
 use crate::i18n::{Interpolation, TranslateOptions, Values, translate};
 use crate::logger::{Entry, LOGGER, Level};
-use crate::uploads::{UPLOADS, Upload, UploadError, UploadProvider, UploadedFile, is_active_type};
+use crate::uploads::{
+    UPLOADS, Upload, UploadError, UploadProvider, UploadRefusal, UploadedFile, is_active_type,
+};
 
 pub const DEFAULT_MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 pub const DEFAULT_MAX_FIELDS: usize = 20;
@@ -336,6 +338,7 @@ enum ReceiptError {
     General(Failure),
     UnexpectedFile(String),
     ActiveType(String),
+    ProviderRefusal(Box<UploadRefusal>),
 }
 
 impl From<Failure> for ReceiptError {
@@ -386,6 +389,20 @@ impl ReceiptError {
                     "uploads.error.fileTypeBlocked",
                     &format!("Files of type {media_type} cannot be uploaded."),
                     &Values::from([("type".to_owned(), Interpolation::Text(media_type.clone()))]),
+                )
+            }
+            Self::ProviderRefusal(refusal) => {
+                let values = refusal
+                    .values
+                    .into_iter()
+                    .map(|(name, value)| (name, Interpolation::from(value)))
+                    .collect();
+                translated_answer(
+                    registry,
+                    refusal.status,
+                    &refusal.error_key,
+                    &refusal.default_value,
+                    &values,
                 )
             }
         }
@@ -556,7 +573,7 @@ async fn store_file(
     mime_type: String,
     options: &UploadOptions,
     batch: Arc<UploadBatch>,
-) -> Result<(), Failure> {
+) -> Result<(), ReceiptError> {
     let filename = part.file_name().map(|name| {
         name.rsplit(['/', '\\'])
             .next()
@@ -613,20 +630,24 @@ async fn store_file(
         let file = match stored {
             Ok(file) => file,
             Err(error) => {
-                return Err(failed_stream.unwrap_or(match error {
-                    UploadError::RefusedType => Failure::InvalidType,
-                    UploadError::TooLarge => Failure::FileTooLarge,
-                    _ => Failure::Storage,
-                }));
+                if let Some(error) = failed_stream {
+                    return Err(error.into());
+                }
+                return Err(match error {
+                    UploadError::RefusedType => Failure::InvalidType.into(),
+                    UploadError::Refused(refusal) => ReceiptError::ProviderRefusal(refusal),
+                    UploadError::TooLarge => Failure::FileTooLarge.into(),
+                    _ => Failure::Storage.into(),
+                });
             }
         };
         if let Some(error) = failed_stream {
             batch.delete(&file.id).await;
-            return Err(error);
+            return Err(error.into());
         }
         if !complete.load(Ordering::Acquire) {
             batch.delete(&file.id).await;
-            return Err(Failure::Storage);
+            return Err(Failure::Storage.into());
         }
         {
             let mut files = lock(&batch.files);
@@ -636,7 +657,7 @@ async fn store_file(
             }
         }
         batch.delete(&file.id).await;
-        Err(Failure::Storage)
+        Err(Failure::Storage.into())
     })
     .await
     .map_err(|_| Failure::Storage)?

@@ -125,7 +125,7 @@ impl Mirror {
                     Ok(Some(false)) => Presence::Missing,
                     Ok(None) => Presence::Unknown,
                     Err(error) => {
-                        self.report(&copy.target, Operation::Head, error);
+                        self.report(&copy.target, Operation::Head, &error);
                         Presence::Unknown
                     }
                 },
@@ -167,7 +167,7 @@ impl Mirror {
         copies
     }
 
-    fn report(&self, target: &str, operation: Operation, error: UploadError) {
+    fn report(&self, target: &str, operation: Operation, error: &UploadError) {
         report(&self.report, target, operation, error);
     }
 
@@ -181,7 +181,7 @@ impl Mirror {
                         Some(target) => target.provider.delete_file(&copy.id).await,
                         None => Err(UploadError::InvalidConfiguration),
                     };
-                    if let Err(error) = result {
+                    if let Err(error) = &result {
                         self.report(&copy.target, operation, error);
                     }
                     (target.is_none_or(|target| target.required), result)
@@ -238,7 +238,7 @@ impl UploadProvider for Mirror {
                 match outcome {
                     Ok(file) => completed.add(index, target, file),
                     Err(error) => {
-                        self.report(&target.name, Operation::Upload, error);
+                        self.report(&target.name, Operation::Upload, &error);
                         answers.push((index, error));
                         if target.required {
                             cancel.cancel();
@@ -256,9 +256,12 @@ impl UploadProvider for Mirror {
             .iter()
             .filter(|(index, _)| self.targets[*index].required)
             .min_by_key(|(index, error)| (*error == UploadError::Aborted, *index))
-            .map(|(_, error)| *error);
-        let reported_error =
-            || required_error.or_else(|| failures.first().map(|(_, error)| *error));
+            .map(|(_, error)| error);
+        let reported_error = || {
+            required_error
+                .or_else(|| failures.first().map(|(_, error)| error))
+                .cloned()
+        };
         let failure = match transferred {
             _ if upload.cancel.is_cancelled() => Some(UploadError::Aborted),
             Err(PumpFailure::Cancelled) => reported_error().or(Some(UploadError::Aborted)),
@@ -268,7 +271,7 @@ impl UploadProvider for Mirror {
             Ok(_) if completed.files.is_empty() => {
                 reported_error().or(Some(UploadError::Unavailable))
             }
-            Ok(_) => required_error,
+            Ok(_) => required_error.cloned(),
         };
         if let Some(error) = failure {
             completed.release().await?;
@@ -316,7 +319,7 @@ impl UploadProvider for Mirror {
                 Ok(Some(file)) => return Ok(Some(file)),
                 Ok(None) => {}
                 Err(error) => {
-                    self.report(&copy.target, Operation::Get, error);
+                    self.report(&copy.target, Operation::Get, &error);
                     first.get_or_insert(error);
                 }
             }
@@ -342,7 +345,7 @@ impl UploadProvider for Mirror {
     async fn ping(&self) -> Result<(), UploadError> {
         let results = join_all(self.targets.iter().map(|target| async {
             let result = target.provider.ping().await;
-            if let Err(error) = result {
+            if let Err(error) = &result {
                 self.report(&target.name, Operation::Ping, error);
             }
             (target.required, result)
@@ -461,18 +464,23 @@ impl Drop for Rollback {
 
 async fn undo(copy: &Completed, notify: &Option<TargetReporter>) -> Result<(), UploadError> {
     let result = copy.provider.delete_file(&copy.file.id).await;
-    if let Err(error) = result {
+    if let Err(error) = &result {
         report(notify, &copy.name, Operation::Abort, error);
     }
     result
 }
 
-fn report(notify: &Option<TargetReporter>, target: &str, operation: Operation, error: UploadError) {
+fn report(
+    notify: &Option<TargetReporter>,
+    target: &str,
+    operation: Operation,
+    error: &UploadError,
+) {
     if let Some(notify) = notify {
         let event = TargetFailure {
             target: target.to_owned(),
             operation,
-            error,
+            error: error.clone(),
         };
         let _ = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| notify(event)));
     }

@@ -15994,6 +15994,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "storage_policy_refusals_return_checked_status_and_translated_details",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
           "case": "upload_routes_validate_active_types_and_refuse_before_storage_by_default",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/upload_contract.rs"
@@ -16053,6 +16058,7 @@
       "implementation": [
         "rust/crates/molecule-api/src/uploads.rs",
         "rust/crates/molecule-api/src/uploads/download.rs",
+        "rust/crates/molecule-api/src/uploads/refusal.rs",
         "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
     },

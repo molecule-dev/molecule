@@ -1,8 +1,10 @@
 //! Upload streams, cancellation, and portable storage operations.
 
 mod download;
+mod refusal;
 
 pub use download::{INLINE_UPLOAD_TYPES, SendUploadOptions, is_inline_upload_type, send_upload};
+pub use refusal::{InvalidRefusalStatus, RefusalValue, UploadRefusal};
 
 use std::fmt;
 use std::pin::Pin;
@@ -97,10 +99,11 @@ pub struct UploadedFile {
 }
 
 /// Upload errors distinguish a deliberate cancellation from a failed transfer.
-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+#[derive(Clone, Debug, Eq, PartialEq)]
 pub enum UploadError {
     InvalidConfiguration,
     RefusedType,
+    Refused(Box<UploadRefusal>),
     TooLarge,
     Aborted,
     CleanupFailed,
@@ -115,6 +118,7 @@ impl fmt::Display for UploadError {
         formatter.write_str(match self {
             Self::InvalidConfiguration => "invalid upload configuration",
             Self::RefusedType => "upload type is refused",
+            Self::Refused(_) => "upload refused by storage policy",
             Self::TooLarge => "upload exceeds the configured size limit",
             Self::Aborted => "upload aborted",
             Self::CleanupFailed => "upload cleanup failed",
@@ -127,6 +131,12 @@ impl fmt::Display for UploadError {
 }
 
 impl std::error::Error for UploadError {}
+
+impl From<UploadRefusal> for UploadError {
+    fn from(refusal: UploadRefusal) -> Self {
+        Self::Refused(Box::new(refusal))
+    }
+}
 
 /// Normalize a declared MIME type by removing parameters.
 pub fn base_upload_type(mime_type: &str) -> String {
