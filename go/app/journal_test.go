@@ -75,6 +75,15 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("protected journal entry persisted plaintext or lacked ciphertext")
 	}
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
+	service := journal.New(store, cipher, clock)
+	limited, err := service.ExportEntries(t.Context(), ownerID, 1)
+	if err != nil || len(limited) != 1 || limited[0].ID != first.ID || limited[0].Body != first.Body {
+		t.Fatal("direct journal export did not honor the owner and limit")
+	}
+	all, err := service.ExportEntries(t.Context(), ownerID, 0)
+	if err != nil || len(all) != 2 || all[0].ID != first.ID || all[1].ID != second.ID {
+		t.Fatal("direct journal export did not preserve owner scope and date order")
+	}
 	withoutEncryption := journal.New(store, nil, clock)
 	if _, err := withoutEncryption.Read(t.Context(), ownerID, first.ID); !errors.Is(err, journal.ErrEncryption) {
 		t.Fatal("missing encryption provider did not fail closed on a protected row")

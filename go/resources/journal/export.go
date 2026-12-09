@@ -38,20 +38,36 @@ func (s *Service) Export(ctx context.Context, user, format string) (Download, er
 		return Download{}, ErrNotFound
 	}
 	format = strings.ToLower(format)
-	switch format {
-	case "json", "csv", "txt":
-	default:
+	if !validFormat(format) {
 		return Download{}, ErrFormat
 	}
 	now := s.clock().UTC()
+	records, err := s.ExportEntries(ctx, user, 0)
+	if err != nil {
+		return Download{}, err
+	}
+	return FormatExport(records, format, now)
+}
+
+// ExportEntries reads a consistent owner-scoped snapshot. A zero limit uses
+// the default of 10,000 entries, which is also the maximum.
+func (s *Service) ExportEntries(ctx context.Context, user string, limit int) ([]ExportRecord, error) {
+	if !uuid.Valid(user) {
+		return nil, ErrNotFound
+	}
+	if limit == 0 {
+		limit = maxExportEntries
+	}
+	limit = min(maxExportEntries, max(1, limit))
 	records := make([]ExportRecord, 0)
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		if err := lockOwner(ctx, tx, user); err != nil {
 			return err
 		}
-		const size = 100
+		const pageSize = 100
 		var budget int
-		for offset := 0; offset < maxExportEntries; offset += size {
+		for offset := 0; offset < limit; offset += pageSize {
+			size := min(pageSize, limit-offset)
 			entries, err := s.page(ctx, tx, user, size, offset)
 			if err != nil {
 				return err
@@ -70,16 +86,24 @@ func (s *Service) Export(ctx context.Context, user, format string) (Download, er
 		return nil
 	})
 	if err != nil {
-		return Download{}, err
+		return nil, err
 	}
-	return formatExport(records, format, now)
+	return records, nil
 }
 
-func formatExport(records []ExportRecord, format string, now time.Time) (Download, error) {
+func validFormat(format string) bool { return format == "json" || format == "csv" || format == "txt" }
+
+// FormatExport encodes journal records as JSON, CSV or plain text.
+func FormatExport(records []ExportRecord, format string, now time.Time) (Download, error) {
+	format = strings.ToLower(format)
+	now = now.UTC()
 	out := Download{Name: "journal-" + now.Format(time.DateOnly) + "." + format}
 	stamp := resourcewire.Time(now)
 	switch format {
 	case "json":
+		if records == nil {
+			records = []ExportRecord{}
+		}
 		out.ContentType = "application/json; charset=utf-8"
 		value := struct {
 			ExportedAt string         `json:"exported_at"`
@@ -128,6 +152,8 @@ func formatExport(records []ExportRecord, format string, now time.Time) (Downloa
 			text.WriteString("\n-----\n")
 		}
 		out.Body = []byte(text.String())
+	default:
+		return Download{}, ErrFormat
 	}
 	return out, nil
 }

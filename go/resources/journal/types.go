@@ -3,6 +3,7 @@ package journal
 
 import (
 	"errors"
+	"math"
 	"strings"
 	"time"
 	"unicode"
@@ -47,6 +48,23 @@ func (m Mood) Score() int {
 }
 
 func MoodByScore(score int) Mood { return moods[min(5, max(1, score))-1] }
+
+// LevelByScore rounds a raw score to its closest mood. An absent or invalid
+// score has the neutral mood.
+func LevelByScore(score *float64) Mood {
+	if score == nil || math.IsNaN(*score) {
+		return Neutral
+	}
+	return MoodByScore(int(math.Round(min(5, max(1, *score)))))
+}
+
+// NormalizeScore maps the range 1 to 5 onto the range 0 to 1 for charts.
+func NormalizeScore(score *float64) float64 {
+	if score == nil || math.IsNaN(*score) {
+		return 0.5
+	}
+	return min(1, max(0, (*score-1)/4))
+}
 
 type Entry struct {
 	ID        string   `json:"id"`
