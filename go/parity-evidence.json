@@ -12410,7 +12410,8 @@
     "implementation": [
       "go/resources/cart/cart.go",
       "go/app/cart.go",
-      "go/resources/cart/totals.go"
+      "go/resources/cart/totals.go",
+      "go/resources/cart/browser_js.go"
     ],
     "checks": [
       {
@@ -12450,6 +12451,23 @@
         "mode": "contract",
         "path": "go/resources/cart/totals_test.go",
         "case": "TestCartTotalsRejectInvalidInput"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-cart"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
       }
     ]
   },
@@ -13066,7 +13084,8 @@
       "go/resources/invoice/types.go",
       "go/resources/invoice/catalog.go",
       "go/resources/invoice/accounting.go",
-      "go/app/invoices.go"
+      "go/app/invoices.go",
+      "go/resources/invoice/browser_js.go"
     ],
     "checks": [
       {
@@ -13095,6 +13114,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-invoice"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-invoice"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/invoices_test.go",
+        "case": "TestSQLiteInvoiceHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/invoices_test.go",
+        "case": "TestPostgreSQLInvoiceHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
       }
     ]
   },
@@ -13476,7 +13512,8 @@
     "implementation": [
       "go/resources/order/order.go",
       "go/resources/order/types.go",
-      "go/app/orders.go"
+      "go/app/orders.go",
+      "go/resources/order/browser_js.go"
     ],
     "checks": [
       {
@@ -13494,6 +13531,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-order"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-order"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_test.go",
+        "case": "TestSQLiteOrdersHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/orders_test.go",
+        "case": "TestPostgreSQLOrdersHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
       }
     ]
   },
@@ -13502,7 +13556,8 @@
     "implementation": [
       "go/resources/payment/plans.go",
       "go/resources/payment/records.go",
-      "go/app/payment_records.go"
+      "go/app/payment_records.go",
+      "go/resources/payment/browser_js.go"
     ],
     "checks": [
       {
@@ -13520,6 +13575,23 @@
         "path": "go/app/payment_records_test.go",
         "case": "TestPostgreSQLPaymentRecords",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-payment"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_records_test.go",
+        "case": "TestSQLitePaymentRecords",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_records_test.go",
+        "case": "TestPostgreSQLPaymentRecords",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
       }
     ]
   },
@@ -13527,7 +13599,8 @@
     "status": "partial",
     "implementation": [
       "go/resources/paymentmethod/paymentmethod.go",
-      "go/app/payment_methods.go"
+      "go/app/payment_methods.go",
+      "go/resources/paymentmethod/browser_js.go"
     ],
     "checks": [
       {
@@ -13555,6 +13628,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-payment-method"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-payment-method"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestSQLitePaymentMethodsHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/payment_methods_test.go",
+        "case": "TestPostgreSQLPaymentMethodsHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
       }
     ]
   },
@@ -13562,7 +13652,8 @@
     "status": "partial",
     "implementation": [
       "go/resources/product/product.go",
-      "go/app/products.go"
+      "go/app/products.go",
+      "go/resources/product/browser_js.go"
     ],
     "checks": [
       {
@@ -13580,6 +13671,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-product"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-product"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/products_test.go",
+        "case": "TestSQLiteProductsHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/products_test.go",
+        "case": "TestPostgreSQLProductsHTTP",
+        "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
       }
     ]
   },
