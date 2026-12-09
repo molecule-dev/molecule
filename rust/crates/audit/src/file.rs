@@ -7,7 +7,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::Utc;
+use chrono::{NaiveDate, Utc};
 use molecule_api::audit::{
     AuditEntry, AuditError, AuditProvider, AuditQuery, AuditRecord, ExportFormat, PaginatedResult,
 };
@@ -38,14 +38,17 @@ pub struct FileAudit {
 
 struct Storage {
     options: FileOptions,
-    access: Mutex<()>,
+    active: Mutex<Option<(NaiveDate, PathBuf)>>,
 }
 
 impl FileAudit {
     /// Open a local append-only store in an application-controlled directory.
     pub fn new(options: FileOptions) -> Result<Self, AuditError> {
         let prefix = &options.prefix;
-        if prefix.is_empty()
+        if !prefix
+            .as_bytes()
+            .first()
+            .is_some_and(u8::is_ascii_alphanumeric)
             || prefix.len() > 128
             || !prefix
                 .bytes()
@@ -56,19 +59,21 @@ impl FileAudit {
         Ok(Self {
             inner: Arc::new(Storage {
                 options,
-                access: Mutex::new(()),
+                active: Mutex::new(None),
             }),
         })
     }
 
     async fn on_disk<T: Send + 'static>(
         &self,
-        operation: impl FnOnce(&Storage) -> Result<T, AuditError> + Send + 'static,
+        operation: impl FnOnce(&Storage, &mut Option<(NaiveDate, PathBuf)>) -> Result<T, AuditError>
+        + Send
+        + 'static,
     ) -> Result<T, AuditError> {
         let inner = Arc::clone(&self.inner);
         tokio::task::spawn_blocking(move || {
-            let _access = inner.access.lock().unwrap_or_else(PoisonError::into_inner);
-            operation(&inner)
+            let mut active = inner.active.lock().unwrap_or_else(PoisonError::into_inner);
+            operation(&inner, &mut active)
         })
         .await
         .map_err(|_| AuditError::Unavailable)?
@@ -81,13 +86,17 @@ impl AuditProvider for FileAudit {
         let record = make_record(entry);
         let mut bytes = serde_json::to_vec(&record).map_err(|_| AuditError::CorruptRecord)?;
         bytes.push(b'\n');
-        self.on_disk(move |storage| storage.append(&record, &bytes).map_err(io_unavailable))
-            .await
+        self.on_disk(move |storage, active| {
+            storage
+                .append(active, &record, &bytes)
+                .map_err(io_unavailable)
+        })
+        .await
     }
 
     async fn query(&self, query: AuditQuery) -> Result<PaginatedResult<AuditRecord>, AuditError> {
         let page = Pagination::from(&query);
-        let records = self.on_disk(move |storage| storage.read(&query)).await?;
+        let records = self.on_disk(move |storage, _| storage.read(&query)).await?;
         let total = records.len() as u64;
         let offset = usize::try_from(page.offset()).unwrap_or(usize::MAX);
         let data = records
@@ -99,18 +108,32 @@ impl AuditProvider for FileAudit {
     }
 
     async fn export(&self, query: AuditQuery, format: ExportFormat) -> Result<Vec<u8>, AuditError> {
-        let records = self.on_disk(move |storage| storage.read(&query)).await?;
+        let records = self.on_disk(move |storage, _| storage.read(&query)).await?;
         export(&records, format)
     }
 }
 
 impl Storage {
-    fn append(&self, record: &AuditRecord, bytes: &[u8]) -> io::Result<()> {
+    fn append(
+        &self,
+        active: &mut Option<(NaiveDate, PathBuf)>,
+        record: &AuditRecord,
+        bytes: &[u8],
+    ) -> io::Result<()> {
         let date = record.timestamp.date_naive();
         let base = format!("{}-{date}", self.options.prefix);
-        let path = self.options.directory.join(format!("{base}.ndjson"));
+        let path = active
+            .as_ref()
+            .filter(|(previous, _)| *previous == date)
+            .map_or_else(
+                || self.options.directory.join(format!("{base}.ndjson")),
+                |(_, path)| path.clone(),
+            );
         let mut file = writable(&path, false)?;
-        if file.metadata()?.len() >= self.options.max_file_size.get() {
+        let length = file.metadata()?.len();
+        if length > 0
+            && length.saturating_add(bytes.len() as u64) > self.options.max_file_size.get()
+        {
             let timestamp = Utc::now().timestamp_millis();
             for suffix in 0..100u32 {
                 let name = if suffix == 0 {
@@ -118,15 +141,22 @@ impl Storage {
                 } else {
                     format!("{base}-{timestamp}-{suffix}.ndjson")
                 };
-                match writable(&self.options.directory.join(name), true) {
-                    Ok(mut rotated) => return rotated.write_all(bytes),
+                let path = self.options.directory.join(name);
+                match writable(&path, true) {
+                    Ok(mut rotated) => {
+                        rotated.write_all(bytes)?;
+                        *active = Some((date, path));
+                        return Ok(());
+                    }
                     Err(error) if error.kind() == io::ErrorKind::AlreadyExists => {}
                     Err(error) => return Err(error),
                 }
             }
             return Err(io::ErrorKind::AlreadyExists.into());
         }
-        file.write_all(bytes)
+        file.write_all(bytes)?;
+        *active = Some((date, path));
+        Ok(())
     }
 
     fn read(&self, query: &AuditQuery) -> Result<Vec<AuditRecord>, AuditError> {
@@ -137,30 +167,35 @@ impl Storage {
         };
         let prefix = format!("{}-", self.options.prefix);
         let mut records = Vec::new();
-        for candidate in directory {
-            let candidate = candidate.map_err(io_unavailable)?;
+        for candidate in directory.flatten() {
             let name = candidate.file_name();
             if !name
                 .to_str()
                 .is_some_and(|name| name.starts_with(&prefix) && name.ends_with(".ndjson"))
-                || !candidate.file_type().map_err(io_unavailable)?.is_file()
+                || !candidate.file_type().is_ok_and(|kind| kind.is_file())
             {
                 continue;
             }
             let mut options = OpenOptions::new();
             options.read(true);
             no_follow(&mut options);
-            let reader = BufReader::new(options.open(candidate.path()).map_err(io_unavailable)?);
-            for line in reader.lines() {
-                let line = line.map_err(io_unavailable)?;
-                if let Ok(record) = serde_json::from_str::<AuditRecord>(&line) {
-                    if matches(&record, query) {
-                        records.push(record);
-                    }
+            let Ok(file) = options.open(candidate.path()) else {
+                continue;
+            };
+            for line in BufReader::new(file).split(b'\n').map_while(Result::ok) {
+                if let Ok(record) = serde_json::from_slice::<AuditRecord>(&line)
+                    && matches(&record, query)
+                {
+                    records.push(record);
                 }
             }
         }
-        records.sort_by(|a, b| b.timestamp.cmp(&a.timestamp).then_with(|| a.id.cmp(&b.id)));
+        records.sort_by(|a, b| {
+            b.timestamp
+                .timestamp_millis()
+                .cmp(&a.timestamp.timestamp_millis())
+                .then_with(|| b.id.cmp(&a.id))
+        });
         Ok(records)
     }
 }

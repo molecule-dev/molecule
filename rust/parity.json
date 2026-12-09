@@ -2899,6 +2899,11 @@
           "path": "rust/crates/audit/tests/audit_contract.rs"
         },
         {
+          "case": "file_audit_rotates_before_overflow_and_reads_past_bad_lines",
+          "mode": "contract",
+          "path": "rust/crates/audit/tests/audit_contract.rs"
+        },
+        {
           "case": "file_audit_validates_paths_reports_missing_writes_and_exports_inert_csv",
           "mode": "contract",
           "path": "rust/crates/audit/tests/audit_contract.rs"

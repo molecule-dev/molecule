@@ -276,6 +276,68 @@ async fn file_audit_rotates_and_reads_existing_ndjson_without_losing_concurrent_
 }
 
 #[tokio::test]
+async fn file_audit_rotates_before_overflow_and_reads_past_bad_lines() {
+    let directory = Scratch::new();
+    let file = FileAudit::new(FileOptions {
+        directory: directory.0.clone(),
+        max_file_size: NonZeroU64::new(600).unwrap(),
+        prefix: "rust-audit".to_owned(),
+    })
+    .unwrap();
+    let base = directory.0.join(format!(
+        "rust-audit-{}.ndjson",
+        chrono::Utc::now().date_naive()
+    ));
+    let initial = [vec![b'x'; 579], vec![b'\n']].concat();
+    fs::write(&base, &initial).unwrap();
+    for actor in ["rust-actor-first", "rust-actor-second"] {
+        file.log(event("rust-rotate", actor, "create"))
+            .await
+            .unwrap();
+    }
+    let log_files = fs::read_dir(&directory.0)
+        .unwrap()
+        .collect::<Result<Vec<_>, _>>()
+        .unwrap();
+    assert_eq!(log_files.len(), 2);
+    assert_eq!(fs::read(&base).unwrap(), initial);
+    let rotated = log_files
+        .into_iter()
+        .find(|entry| entry.path() != base)
+        .unwrap();
+    assert_eq!(
+        fs::read_to_string(rotated.path()).unwrap().lines().count(),
+        2
+    );
+    assert!(rotated.metadata().unwrap().len() <= 600);
+
+    let legacy = directory.0.join("rust-audit-2025-01-01.ndjson");
+    let mut bytes = Vec::new();
+    for id in ["rust-alpha", "rust-zulu"] {
+        bytes.extend_from_slice(
+            &serde_json::to_vec(&json!({
+                "id":id,"actor":"rust-legacy","action":"create","resource":"rust-legacy",
+                "timestamp":"2025-01-01T11:30:00.000Z",
+            }))
+            .unwrap(),
+        );
+        bytes.extend_from_slice(&[b'\n', 0xff, b'\n']);
+    }
+    fs::write(legacy, bytes).unwrap();
+    let records = file.query(AuditQuery::default()).await.unwrap();
+    assert_eq!(records.total, 4);
+    assert_eq!(records.data[2].id, "rust-zulu");
+    assert_eq!(records.data[3].id, "rust-alpha");
+    assert!(matches!(
+        FileAudit::new(FileOptions {
+            prefix: ".rust-hidden".to_owned(),
+            ..FileOptions::default()
+        }),
+        Err(AuditError::InvalidOptions)
+    ));
+}
+
+#[tokio::test]
 async fn file_audit_validates_paths_reports_missing_writes_and_exports_inert_csv() {
     let directory = Scratch::new();
     let invalid = FileAudit::new(FileOptions {
