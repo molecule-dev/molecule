@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/mail"
@@ -13,6 +14,7 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/emails/capture"
 	"github.com/molecule-dev/molecule/go/core/config"
@@ -23,17 +25,31 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaultbonds"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
+	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/device"
 )
 
 func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
-	ctx := t.Context()
-	pool, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "go-portable-bonds.sqlite"))
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-portable-bonds.sqlite"))
 	if err != nil {
 		t.Fatal(err)
 	}
+	testPortableDefaults(t, pool)
+}
+
+func TestPortableDefaultsWirePostgreSQLSessionsAndServer(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+	testPortableDefaults(t, pool)
+}
+
+func testPortableDefaults(t *testing.T, pool database.Pool) {
+	t.Helper()
+	ctx := t.Context()
 	t.Cleanup(func() { _ = pool.Close() })
 	now := time.Date(2026, time.December, 7, 23, 59, 59, 0, time.UTC)
 	bindings := map[string]string{
@@ -42,7 +58,7 @@ func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
 	}
 	stores, ok := pool.(database.Stores)
 	if !ok {
-		t.Fatal("SQLite pool does not expose its data store")
+		t.Fatal("database pool does not expose its data store")
 	}
 	store := stores.DataStore()
 	registry, err := defaultbonds.NewPortable(defaultbonds.PortableOptions{Env: bindings, Pool: pool, Store: store, Clock: func() time.Time { return now }})
@@ -62,12 +78,13 @@ func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
 	if err != nil {
 		t.Fatal("portable device service is missing")
 	}
-	const fixtureTables = `CREATE TABLE users (id TEXT PRIMARY KEY); CREATE TABLE devices (
+	for _, statement := range []string{`CREATE TABLE users (id TEXT PRIMARY KEY)`, `CREATE TABLE devices (
 		id TEXT PRIMARY KEY, "userId" TEXT NOT NULL REFERENCES users(id), name TEXT NOT NULL,
-		"createdAt" TEXT NOT NULL, "updatedAt" TEXT NOT NULL
-	)`
-	if _, err := pool.Exec(ctx, fixtureTables); err != nil {
-		t.Fatal("could not create portable device fixtures")
+		"createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+	)`} {
+		if _, err := pool.Exec(ctx, statement); err != nil {
+			t.Fatal("could not create portable device fixtures")
+		}
 	}
 	userID := uuid.New()
 	if _, err := pool.Exec(ctx, `INSERT INTO users (id) VALUES ($1)`, userID); err != nil {
@@ -134,14 +151,23 @@ func TestPortableDefaultsWireSQLiteSessionsAndServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	r := httptest.NewRequestWithContext(ctx, http.MethodPost, "/api/go-cookie", strings.NewReader(`{"id":"go-value"}`))
+	live := httptest.NewServer(server)
+	t.Cleanup(live.Close)
+	r, err := http.NewRequestWithContext(ctx, http.MethodPost, live.URL+"/api/go-cookie", strings.NewReader(`{"id":"go-value"}`))
+	if err != nil {
+		t.Fatal(err)
+	}
 	r.Header.Set("Content-Type", "application/json")
 	r.Header.Set("Origin", "https://app.example.test")
-	response := httptest.NewRecorder()
-	server.ServeHTTP(response, r)
-	if response.Code != http.StatusOK || response.Body.String() != `{"id":"go-value"}` ||
-		!strings.HasPrefix(response.Header().Get("Set-Cookie"), "go-session=s%3Afixture.") || response.Header().Get("Access-Control-Allow-Origin") != "https://app.example.test" {
-		t.Fatalf("portable middleware chain was not operational, status %d", response.Code)
+	response, err := live.Client().Do(r)
+	if err != nil {
+		t.Fatal("could not reach the portable HTTP server")
+	}
+	defer response.Body.Close()
+	body, err := io.ReadAll(io.LimitReader(response.Body, 1024))
+	if err != nil || response.StatusCode != http.StatusOK || string(body) != `{"id":"go-value"}` ||
+		!strings.HasPrefix(response.Header.Get("Set-Cookie"), "go-session=s%3Afixture.") || response.Header.Get("Access-Control-Allow-Origin") != "https://app.example.test" {
+		t.Fatalf("portable middleware chain was not operational, status %d", response.StatusCode)
 	}
 }
 
