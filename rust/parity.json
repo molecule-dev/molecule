@@ -15012,6 +15012,14 @@
           "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
           "url": "https://github.com/molecule-dev/mlcl/blob/6e7099deddec2cfcd9955720c937559a703fbd64/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-scaffold-unit-before-services-hosted.json"
+        },
+        {
+          "case": "Hosted and independent Chromium ran the generated Vite and Axum account journeys on SQLite and PostgreSQL while reporting generated frontend unit suites",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48321448001/job/148364970269",
+          "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+          "url": "https://github.com/molecule-dev/mlcl/blob/8f96a7adfd6d680365c6da11ac1b26a0698ac04d/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-scaffold-header-diagnostic-hosted.json"
         }
       ],
       "implementation": [
