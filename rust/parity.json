@@ -14000,7 +14000,7 @@
         "@molecule/api-permissions",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_status_page_roles_snapshots_incidents_and_cascading_delete",

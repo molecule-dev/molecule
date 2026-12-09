@@ -103,7 +103,14 @@ async fn current_user_renews_aged_verified_sessions_and_preserves_the_credential
         "username":format!("rust-refresh-{}",Uuid::new_v4().simple()), "password":Uuid::new_v4().to_string(),
     })).await;
     assert_eq!(status, StatusCode::CREATED);
-    let original = member["accessToken"].as_str().unwrap();
+    let issued = member["accessToken"].as_str().unwrap();
+    let mut claims = jwt::verify(&registry, issued, Default::default())
+        .unwrap()
+        .claims;
+    claims.remove("exp");
+    claims.insert("roles".into(), json!(["rust-session-role"]));
+    let original = jwt::sign(&registry, claims, Default::default()).unwrap();
+    let original = original.as_str();
     let old_claims = jwt::verify(&registry, original, Default::default())
         .unwrap()
         .claims;
@@ -125,7 +132,7 @@ async fn current_user_renews_aged_verified_sessions_and_preserves_the_credential
     let new_claims = jwt::verify(&registry, renewed, Default::default())
         .unwrap()
         .claims;
-    for key in ["id", "userId", "deviceId"] {
+    for key in ["id", "userId", "deviceId", "roles"] {
         assert_eq!(new_claims[key], old_claims[key]);
     }
     assert!(new_claims["iat"].as_i64().unwrap() > old_claims["iat"].as_i64().unwrap());

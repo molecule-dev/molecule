@@ -10816,7 +10816,7 @@
       "rust/crates/status-page/src/store.rs",
       "rust/crates/status-page/src/types.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-subscriber": {
     "checks": [

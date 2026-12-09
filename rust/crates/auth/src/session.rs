@@ -7,7 +7,7 @@ use molecule_api::config::CONFIG;
 use molecule_api::jwt::{self, JwtError, SignOptions, VerifyOptions};
 use molecule_api::middleware::cookies::Cookies;
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value};
 use uuid::Uuid;
 
 const DEFAULT_SESSION_REFRESH_AGE: Duration = Duration::from_secs(30 * 60);
@@ -20,6 +20,8 @@ pub(crate) struct Claims {
     pub(crate) device_id: Uuid,
     iat: i64,
     exp: i64,
+    #[serde(flatten)]
+    pub(crate) additional: Map<String, Value>,
 }
 
 pub(crate) struct Credential {
@@ -63,7 +65,8 @@ impl Sessions {
         user_id: Uuid,
         device_id: Uuid,
     ) -> Result<(Claims, String), JwtError> {
-        self.issue_for(Uuid::new_v4(), user_id, device_id).await
+        self.issue_for(Uuid::new_v4(), user_id, device_id, Map::new())
+            .await
     }
 
     pub(crate) async fn refresh(
@@ -77,7 +80,9 @@ impl Sessions {
         if age <= self.refresh_age {
             return Ok(None);
         }
-        self.issue_for(claims.id, claims.user_id, claims.device_id)
+        let mut additional = claims.additional.clone();
+        additional.remove("nbf");
+        self.issue_for(claims.id, claims.user_id, claims.device_id, additional)
             .await
             .map(Some)
     }
@@ -87,6 +92,7 @@ impl Sessions {
         id: Uuid,
         user_id: Uuid,
         device_id: Uuid,
+        additional: Map<String, Value>,
     ) -> Result<(Claims, String), JwtError> {
         let iat = Utc::now().timestamp();
         let claims = Claims {
@@ -97,6 +103,7 @@ impl Sessions {
             exp: iat
                 .checked_add(i64::from(self.lifetime))
                 .ok_or(JwtError::InvalidClaims)?,
+            additional,
         };
         let Value::Object(mut payload) =
             serde_json::to_value(&claims).map_err(|_| JwtError::InvalidClaims)?

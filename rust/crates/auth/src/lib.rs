@@ -10,7 +10,9 @@ mod session;
 mod store;
 
 pub use api_key::{ApiKey, ApiKeys, IssuedKey};
-pub use resource::{ResourceUser, authenticate_resource, can_manage_resource};
+pub use resource::{
+    ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
+};
 pub use routes::{
     Auth, AuthConfig, AuthenticatedSession, AuthenticationError, PasswordResetEmail, StartupError,
 };

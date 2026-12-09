@@ -20,7 +20,9 @@ use molecule_api::{
     },
     resource::Error,
 };
-use molecule_api_auth::{Auth, ResourceUser, authenticate_resource, can_manage_resource};
+use molecule_api_auth::{
+    Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
+};
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -163,6 +165,7 @@ impl App {
         &self,
         user: Option<&ResourceUser>,
         claims: Option<&TrustedStatusClaims>,
+        signed: Option<&VerifiedResourceClaims>,
     ) -> bool {
         let Some(ResourceUser(user)) = user else {
             return false;
@@ -176,7 +179,8 @@ impl App {
                         .permissions
                         .iter()
                         .any(|permission| matches!(permission.as_str(), "admin" | MANAGE_STATUS)))
-        }) {
+        }) || signed.is_some_and(|claims| signed_status_admin(claims, *user))
+        {
             return true;
         }
         can_manage_resource(&self.registry, *user, STATUS_RESOURCE).await
@@ -196,6 +200,24 @@ impl App {
     }
 }
 
+fn signed_status_admin(claims: &VerifiedResourceClaims, user: Uuid) -> bool {
+    let included = |key, permitted: &[&str]| {
+        claims
+            .get(user, key)
+            .and_then(Value::as_array)
+            .is_some_and(|values| {
+                values
+                    .iter()
+                    .filter_map(Value::as_str)
+                    .any(|value| permitted.contains(&value))
+            })
+    };
+    claims.get(user, "isAdmin").and_then(Value::as_bool) == Some(true)
+        || claims.get(user, "role").and_then(Value::as_str) == Some("admin")
+        || included("roles", &["admin"])
+        || included("permissions", &["admin", MANAGE_STATUS])
+}
+
 async fn require_admin(
     State(state): State<App>,
     request: Request,
@@ -206,7 +228,11 @@ async fn require_admin(
         return Err(Error::unauthorized());
     }
     if !state
-        .admin(user, request.extensions().get::<TrustedStatusClaims>())
+        .admin(
+            user,
+            request.extensions().get::<TrustedStatusClaims>(),
+            request.extensions().get::<VerifiedResourceClaims>(),
+        )
         .await
     {
         return Err(state.forbidden());
@@ -325,11 +351,13 @@ async fn enforce(
     state: &App,
     user: Option<Extension<ResourceUser>>,
     claims: Option<Extension<TrustedStatusClaims>>,
+    signed: Option<Extension<VerifiedResourceClaims>>,
 ) -> Result<(), Error> {
     if state
         .admin(
             user.as_ref().map(|Extension(user)| user),
             claims.as_ref().map(|Extension(claims)| claims),
+            signed.as_ref().map(|Extension(claims)| claims),
         )
         .await
     {
@@ -343,9 +371,10 @@ async fn create_service(
     State(state): State<App>,
     user: Option<Extension<ResourceUser>>,
     claims: Option<Extension<TrustedStatusClaims>>,
+    signed: Option<Extension<VerifiedResourceClaims>>,
     body: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    enforce(&state, user, claims).await?;
+    enforce(&state, user, claims, signed).await?;
     let input: ServiceInput = state.input(body.value, &["groupName"])?;
     let service = state.store.create_service(&input).await.map_err(|_| {
         state.failed(
@@ -368,9 +397,10 @@ async fn update_service(
     Path(id): Path<String>,
     user: Option<Extension<ResourceUser>>,
     claims: Option<Extension<TrustedStatusClaims>>,
+    signed: Option<Extension<VerifiedResourceClaims>>,
     body: JsonBody<Value>,
 ) -> Result<Json<Value>, Error> {
-    enforce(&state, user, claims).await?;
+    enforce(&state, user, claims, signed).await?;
     let id = id.parse().map_err(|_| state.not_found(false))?;
     let failure = || {
         state.failed(
@@ -420,8 +450,9 @@ async fn delete_service(
     Path(id): Path<String>,
     user: Option<Extension<ResourceUser>>,
     claims: Option<Extension<TrustedStatusClaims>>,
+    signed: Option<Extension<VerifiedResourceClaims>>,
 ) -> Result<Json<Value>, Error> {
-    enforce(&state, user, claims).await?;
+    enforce(&state, user, claims, signed).await?;
     let id: Uuid = id.parse().map_err(|_| state.not_found(false))?;
     if !state.store.delete_service(id).await.map_err(|_| {
         state.failed(
@@ -442,9 +473,10 @@ async fn create_incident(
     State(state): State<App>,
     user: Option<Extension<ResourceUser>>,
     claims: Option<Extension<TrustedStatusClaims>>,
+    signed: Option<Extension<VerifiedResourceClaims>>,
     body: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Value>), Error> {
-    enforce(&state, user, claims).await?;
+    enforce(&state, user, claims, signed).await?;
     let input: IncidentInput = state.input(body.value, &["description"])?;
     let incident = state.store.create_incident(&input).await.map_err(|_| {
         state.failed(
@@ -470,9 +502,10 @@ async fn update_incident(
     Path(id): Path<String>,
     user: Option<Extension<ResourceUser>>,
     claims: Option<Extension<TrustedStatusClaims>>,
+    signed: Option<Extension<VerifiedResourceClaims>>,
     body: JsonBody<Value>,
 ) -> Result<Json<Value>, Error> {
-    enforce(&state, user, claims).await?;
+    enforce(&state, user, claims, signed).await?;
     let id: Uuid = id.parse().map_err(|_| state.not_found(true))?;
     let failure = || {
         state.failed(

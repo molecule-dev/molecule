@@ -253,7 +253,19 @@ impl Auth {
         headers: &HeaderMap,
         method: &Method,
     ) -> Result<AuthenticatedSession, AuthenticationError> {
-        let credential = authenticate(&self.0, headers, method)
+        let credential = self.verified_credential(headers, method).await?;
+        Ok(AuthenticatedSession {
+            user_id: credential.claims.user_id,
+            device_id: credential.claims.device_id,
+        })
+    }
+
+    pub(crate) async fn verified_credential(
+        &self,
+        headers: &HeaderMap,
+        method: &Method,
+    ) -> Result<Credential, AuthenticationError> {
+        authenticate(&self.0, headers, method)
             .await
             .map_err(|error| {
                 if error.0 == StatusCode::UNAUTHORIZED {
@@ -261,11 +273,7 @@ impl Auth {
                 } else {
                     AuthenticationError::Unavailable
                 }
-            })?;
-        Ok(AuthenticatedSession {
-            user_id: credential.claims.user_id,
-            device_id: credential.claims.device_id,
-        })
+            })
     }
 
     /// Add the user resource routes to the API router mounted under `/api`.

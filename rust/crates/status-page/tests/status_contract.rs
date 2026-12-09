@@ -9,9 +9,11 @@ use chrono::{TimeZone, Utc};
 use molecule_api::{
     bond::Registry,
     database::{Database, Parameter},
+    jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
     permissions::{CreateRole, PERMISSIONS, Permission, PermissionsProvider},
 };
 use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_permissions_custom::CustomPermissions;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_status_page::{StatusPage, StatusStore, TrustedStatusClaims};
@@ -181,6 +183,24 @@ async fn contract(database: Arc<dyn Database>) {
     )
     .await;
     assert_eq!(denied.0, StatusCode::FORBIDDEN);
+    let signer = JsonWebToken::hmac(Algorithm::HS256, &session_key).unwrap();
+    let mut granted = signer
+        .verify(&viewer_token, VerifyOptions::default())
+        .unwrap()
+        .claims;
+    granted.remove("exp");
+    granted.insert("permissions".to_owned(), json!(["status:manage"]));
+    let operator = signer.sign(granted, SignOptions::default()).unwrap();
+    let (granted, body) = call(
+        &app,
+        "PATCH",
+        &service_path,
+        Some(&operator),
+        json!({"groupName":"rust-edge"}),
+    )
+    .await;
+    assert_eq!(granted, StatusCode::OK);
+    assert_eq!(body["props"]["groupName"], "rust-edge");
     let patched = call(
         &app,
         "PATCH",
