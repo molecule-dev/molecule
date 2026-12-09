@@ -265,8 +265,42 @@ async fn memory_queue_contract_and_expired_receipts() {
         .pop()
         .unwrap();
     assert_eq!(first.id, retry.id);
-    assert_eq!(first.ack().await, Err(QueueError::InvalidReceipt));
+    first.ack().await.unwrap();
+    assert_eq!(queue.size().await.unwrap(), 1);
     retry.ack().await.unwrap();
+    assert_eq!(queue.size().await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn closing_a_memory_queue_resolves_pending_receives_without_a_delivery() {
+    let provider = Memory::default();
+    let name = QueueName::new("rust-pending-receive").unwrap();
+    let queue = provider.queue(name.clone()).await.unwrap();
+    let receive = queue.receive(ReceiveOptions {
+        wait: Duration::from_secs(60),
+        ..ReceiveOptions::default()
+    });
+    tokio::pin!(receive);
+    tokio::select! {
+        biased;
+        _ = &mut receive => panic!("empty queue completed before it was closed"),
+        () = tokio::task::yield_now() => {}
+    }
+    provider.delete_queue(name).await.unwrap();
+    assert!(
+        tokio::time::timeout(Duration::from_secs(1), receive)
+            .await
+            .unwrap()
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        queue
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
 }
 
 #[tokio::test]
@@ -421,7 +455,8 @@ async fn memory_queue_preserves_creation_options_retention_and_delivery_counts()
         .unwrap();
     assert_eq!(first.id, second.id);
     assert_eq!(second.receive_count, Some(2));
-    assert_eq!(first.ack().await, Err(QueueError::InvalidReceipt));
+    first.ack().await.unwrap();
+    assert_eq!(immediate.size().await.unwrap(), 1);
     second.ack().await.unwrap();
 
     let queue = provider
@@ -620,9 +655,9 @@ async fn memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_de
     tokio::time::advance(Duration::from_secs(1)).await;
     let second = queue.receive(lease).await.unwrap().pop().unwrap();
     assert_eq!(first.id, second.id);
-    assert_eq!(first.ack().await, Err(QueueError::InvalidReceipt));
+    first.ack().await.unwrap();
     tokio::time::advance(Duration::from_secs(1)).await;
-    assert_eq!(second.ack().await, Err(QueueError::InvalidReceipt));
+    second.ack().await.unwrap();
     let terminal = dead_queue
         .receive(ReceiveOptions::default())
         .await

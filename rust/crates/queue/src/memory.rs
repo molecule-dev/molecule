@@ -530,7 +530,10 @@ impl Queue for MemoryQueue {
                 tokio::pin!(changed);
                 changed.as_mut().enable();
                 let now = Instant::now();
-                let (deliveries, next) = self.take(options, now)?;
+                let (deliveries, next) = match self.take(options, now) {
+                    Err(QueueError::Closed) => return Ok(Vec::new()),
+                    outcome => outcome?,
+                };
                 if !deliveries.is_empty() || now >= deadline {
                     return Ok(deliveries);
                 }
@@ -604,14 +607,14 @@ impl MemoryReceipt {
         redelivery_delay: Duration,
     ) -> QueueFuture<'static, ()> {
         Box::pin(async move {
-            let (exhausted, settled) = {
+            let exhausted = {
                 let mut state = self
                     .shared
                     .state
                     .lock()
                     .expect("memory queue lock poisoned");
                 if state.closed {
-                    return Err(QueueError::Closed);
+                    return Ok(());
                 }
                 let now = Instant::now();
                 let retry_visible = if matches!(disposition, Disposition::Retry) {
@@ -628,7 +631,6 @@ impl MemoryReceipt {
                     self.shared.fifo,
                 );
                 let entry = state.inflight.remove(&self.receipt);
-                let settled = entry.is_some();
                 if let Some(mut entry) = entry {
                     match disposition {
                         Disposition::Ack => {}
@@ -644,11 +646,10 @@ impl MemoryReceipt {
                         Disposition::Reject | Disposition::Retry => exhausted.push(entry),
                     }
                 }
-                (exhausted, settled)
+                exhausted
             };
             self.shared.change.notify_waiters();
-            self.shared.route_dead_letters(exhausted)?;
-            settled.then_some(()).ok_or(QueueError::InvalidReceipt)
+            self.shared.route_dead_letters(exhausted)
         })
     }
 }
