@@ -6566,10 +6566,26 @@
           "mode": "contract",
           "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
           "case": "TestNativePDFDecryptsSyntheticDocument"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+          "case": "TestNativePDFMatchesTypeScriptInvoiceFixture"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+          "case": "TestNativePDFCancellationAndLimits"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/document-text-pdfjs"
         }
       ],
       "implementation": [
-        "go/bonds/documenttext/pdfjs/pdf.go"
+        "go/bonds/documenttext/pdfjs/pdf.go",
+        "go/bonds/documenttext/pdfjs/browser_js.go"
       ]
     },
     "@molecule/api-drug-database": {

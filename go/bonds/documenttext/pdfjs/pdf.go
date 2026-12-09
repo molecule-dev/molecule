@@ -9,9 +9,15 @@ import (
 
 	"github.com/ledongthuc/pdf"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
-const defaultMaxBytes = 32 << 20
+const (
+	MaxTextChars     = documenttext.MaxTextChars
+	MaxPages         = documenttext.MaxPages
+	MaxPasswordChars = documenttext.MaxPasswordChars
+	defaultMaxBytes  = 32 << 20
+)
 
 type Config struct {
 	MaxTextChars int
@@ -43,7 +49,7 @@ func New(config Config) (*Provider, error) {
 func (*Provider) Name() string { return "pdfjs" }
 
 func (p *Provider) Extract(ctx context.Context, input documenttext.Input, options documenttext.Options) (out documenttext.Result, err error) {
-	if documenttext.Validate(input, options) != nil || len(input.Data) > p.config.MaxPDFBytes {
+	if p == nil || documenttext.Validate(input, options) != nil || len(input.Data) > p.config.MaxPDFBytes {
 		return documenttext.Result{}, documenttext.ErrInput
 	}
 	if err := ctx.Err(); err != nil {
@@ -51,7 +57,11 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 	}
 	defer func() {
 		if recover() != nil {
-			out, err = documenttext.Result{}, documenttext.ErrPDF
+			out = documenttext.Result{}
+			err = ctx.Err()
+			if err == nil {
+				err = documenttext.ErrPDF
+			}
 		}
 	}()
 	var password func() string
@@ -63,7 +73,10 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 			return next
 		}
 	}
-	reader, err := pdf.NewReaderEncrypted(bytes.NewReader(input.Data), int64(len(input.Data)), password)
+	reader, err := pdf.NewReaderEncrypted(contextReader{ctx: ctx, data: bytes.NewReader(input.Data)}, int64(len(input.Data)), password)
+	if ctxErr := ctx.Err(); ctxErr != nil {
+		return documenttext.Result{}, ctxErr
+	}
 	if errors.Is(err, pdf.ErrInvalidPassword) {
 		return documenttext.Result{}, documenttext.ErrPassword
 	}
@@ -75,6 +88,9 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 		limit = p.config.MaxPages
 	}
 	count := reader.NumPage()
+	if err := ctx.Err(); err != nil {
+		return documenttext.Result{}, err
+	}
 	if count < 1 {
 		return documenttext.Result{}, documenttext.ErrPDF
 	}
@@ -84,17 +100,38 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 			return documenttext.Result{}, err
 		}
 		page := reader.Page(number)
+		if err := ctx.Err(); err != nil {
+			return documenttext.Result{}, err
+		}
 		if page.V.IsNull() {
 			return documenttext.Result{}, documenttext.ErrPDF
 		}
 		raw, err := page.GetPlainText(nil)
+		if ctxErr := ctx.Err(); ctxErr != nil {
+			return documenttext.Result{}, ctxErr
+		}
 		if err != nil {
 			return documenttext.Result{}, documenttext.ErrPDF
 		}
 		pages = append(pages, documenttext.Page{PageNumber: number, Text: strings.TrimPrefix(raw, "\n")})
 	}
-	return documenttext.DocumentText(pages, count, p.config.MaxTextChars, options.IncludePages == nil || *options.IncludePages,
-		metadata(reader)), nil
+	info := metadata(reader)
+	if err := ctx.Err(); err != nil {
+		return documenttext.Result{}, err
+	}
+	return documenttext.DocumentText(pages, count, p.config.MaxTextChars, options.IncludePages == nil || *options.IncludePages, info), nil
+}
+
+type contextReader struct {
+	ctx  context.Context
+	data *bytes.Reader
+}
+
+func (reader contextReader) ReadAt(buffer []byte, offset int64) (int, error) {
+	if err := reader.ctx.Err(); err != nil {
+		return 0, err
+	}
+	return reader.data.ReadAt(buffer, offset)
 }
 
 func metadata(reader *pdf.Reader) (value *documenttext.Info) {
@@ -103,7 +140,7 @@ func metadata(reader *pdf.Reader) (value *documenttext.Info) {
 	}()
 	dict := reader.Trailer().Key("Info")
 	field := func(name string) string {
-		text, _ := documenttext.Prefix(strings.TrimSpace(dict.Key(name).Text()), 2000)
+		text, _ := documenttext.Prefix(strings.TrimFunc(dict.Key(name).Text(), validation.JavaScriptWhitespace), 2000)
 		return text
 	}
 	info := documenttext.Info{Title: field("Title"), Author: field("Author"), Subject: field("Subject"),
