@@ -1,0 +1,259 @@
+use std::{
+    collections::BTreeMap,
+    process::Command,
+    sync::{Arc, Mutex},
+};
+
+use async_trait::async_trait;
+use molecule_api::{
+    bond::Registry,
+    logger::{Entry, LOGGER, Logger},
+    secrets::{
+        ConfigStatus, Definition, Definitions, ProvisionOptions, Provisioned, Provisioners,
+        SecretError, SecretValue, SecretValues, SecretsProvider, ServiceHealth, ServiceProvisioner,
+        config_report, has_provider, is_configured, log_config_report, provider, resolve_all,
+        set_provider, sync_to_command,
+    },
+};
+use serde_json::{Map, Value, json};
+
+#[derive(Default)]
+struct FixtureProvider {
+    requests: Mutex<Vec<Vec<String>>>,
+    reject: bool,
+}
+
+#[async_trait]
+impl SecretsProvider for FixtureProvider {
+    fn name(&self) -> &'static str {
+        "rust-fixture"
+    }
+
+    async fn get_many(&self, keys: &[String]) -> Result<SecretValues, SecretError> {
+        self.requests.lock().unwrap().push(keys.to_vec());
+        if self.reject {
+            return Err(SecretError::Missing("rust-private-fixture".to_owned()));
+        }
+        Ok(BTreeMap::from([
+            (
+                "RUST_DECLARED_SECRET".to_owned(),
+                Some(SecretValue::new("rust-only-synthetic-fixture")),
+            ),
+            (
+                "RUST_UNREQUESTED_SECRET".to_owned(),
+                Some(SecretValue::new("rust-other-synthetic-fixture")),
+            ),
+        ]))
+    }
+
+    async fn is_available(&self) -> bool {
+        !self.reject
+    }
+}
+
+#[derive(Default)]
+struct Log(Mutex<Vec<Map<String, Value>>>);
+
+impl Logger for Log {
+    fn emit(&self, event: Entry<'_>) {
+        self.0.lock().unwrap().push(event.fields.clone());
+    }
+}
+
+#[tokio::test]
+async fn secrets_resolve_declared_and_explicit_keys_without_forwarding_unrequested_values() {
+    let registry = Registry::default();
+    let separate = Registry::default();
+    let fixture = Arc::new(FixtureProvider::default());
+    assert!(!has_provider(&registry));
+    set_provider(&registry, fixture.clone()).unwrap();
+    assert!(has_provider(&registry));
+    assert_eq!(provider(&registry).unwrap().name(), "rust-fixture");
+    assert!(!has_provider(&separate));
+
+    let catalog = Definitions::default();
+    catalog.register(Definition::required(
+        "RUST_DECLARED_SECRET",
+        "Rust scope fixture",
+    ));
+    let all = resolve_all(&registry, &catalog, None).await.unwrap();
+    assert!(all["RUST_DECLARED_SECRET"].is_some());
+    assert!(!all.contains_key("RUST_UNREQUESTED_SECRET"));
+    let keys = [
+        "RUST_DECLARED_SECRET".to_owned(),
+        "RUST_DECLARED_SECRET".to_owned(),
+        "RUST_MISSING_SECRET".to_owned(),
+    ];
+    let scoped = resolve_all(&registry, &catalog, Some(&keys)).await.unwrap();
+    assert_eq!(scoped.len(), 2);
+    assert!(scoped["RUST_DECLARED_SECRET"].is_some());
+    assert!(scoped["RUST_MISSING_SECRET"].is_none());
+    assert!(
+        resolve_all(&registry, &catalog, Some(&[]))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(fixture.requests.lock().unwrap().len(), 2);
+    assert!(
+        is_configured(
+            &registry,
+            &catalog.get_many(&["RUST_DECLARED_SECRET".to_owned()])
+        )
+        .await
+        .unwrap()
+    );
+
+    let mut child = Command::new("rust-fixture");
+    sync_to_command(&registry, &mut child, &keys).await.unwrap();
+    assert_eq!(
+        child
+            .get_envs()
+            .map(|(name, _)| name.to_str().unwrap())
+            .collect::<Vec<_>>(),
+        ["RUST_DECLARED_SECRET"]
+    );
+}
+
+struct FixtureProvisioner {
+    service: &'static str,
+    definitions: Vec<Definition>,
+}
+
+#[async_trait]
+impl ServiceProvisioner for FixtureProvisioner {
+    fn service(&self) -> &str {
+        self.service
+    }
+
+    fn display_name(&self) -> &str {
+        self.service
+    }
+
+    fn secrets(&self) -> &[Definition] {
+        &self.definitions
+    }
+
+    fn setup_instructions(&self) -> &str {
+        "This fixture uses an isolated sandbox."
+    }
+
+    async fn is_configured(&self) -> Result<bool, SecretError> {
+        Ok(true)
+    }
+
+    async fn setup(&self, options: ProvisionOptions<'_>) -> Result<Provisioned, SecretError> {
+        if !options.sandbox || !options.non_interactive {
+            return Err(SecretError::Unsupported);
+        }
+        Ok(Provisioned {
+            secrets: BTreeMap::new(),
+            message: Some("rust-provisioning-fixture".to_owned()),
+        })
+    }
+
+    async fn validate(&self) -> Result<ServiceHealth, SecretError> {
+        Ok(ServiceHealth {
+            service: self.service.to_owned(),
+            healthy: true,
+            latency: None,
+            error: None,
+        })
+    }
+}
+
+#[tokio::test]
+async fn service_provisioners_are_application_scoped_and_find_declared_secret_owners() {
+    let registry = Registry::default();
+    let provisioners = Provisioners::new(&registry);
+    assert!(provisioners.all().is_empty());
+    assert!(registry.validate_bonds().is_ok());
+    let definitions = Definitions::default();
+    let requested = Definition::required("RUST_FIXTURE_ACCOUNT", "Isolated fixture account");
+    definitions.register_many([requested.clone()]);
+    let first: Arc<dyn ServiceProvisioner> = Arc::new(FixtureProvisioner {
+        service: "rust-messaging",
+        definitions: vec![requested.clone()],
+    });
+    let second: Arc<dyn ServiceProvisioner> = Arc::new(FixtureProvisioner {
+        service: "rust-storage",
+        definitions: vec![requested],
+    });
+    provisioners.register(first.clone()).unwrap();
+    provisioners.register(second.clone()).unwrap();
+    let providers = provisioners.all();
+    assert_eq!(
+        providers
+            .iter()
+            .map(|provider| provider.service())
+            .collect::<Vec<_>>(),
+        ["rust-messaging", "rust-storage"]
+    );
+    assert!(Arc::ptr_eq(
+        &provisioners.get("rust-storage").unwrap(),
+        &second
+    ));
+    assert!(Arc::ptr_eq(
+        &provisioners.for_secret("RUST_FIXTURE_ACCOUNT").unwrap(),
+        &first
+    ));
+    assert!(provisioners.for_secret("RUST_NONEXISTENT").is_none());
+    assert!(
+        Provisioners::new(&Registry::default())
+            .get("rust-storage")
+            .is_none()
+    );
+    assert!(second.is_configured().await.unwrap());
+    assert!(second.validate().await.unwrap().healthy);
+    let result = second
+        .setup(ProvisionOptions {
+            sandbox: true,
+            non_interactive: true,
+            ..ProvisionOptions::default()
+        })
+        .await
+        .unwrap();
+    assert!(result.secrets.is_empty());
+}
+
+#[tokio::test]
+async fn secret_presence_report_logs_only_failure_kind_for_provider_lookup_errors() {
+    let registry = Registry::default();
+    let log = Arc::new(Log::default());
+    registry.bond(LOGGER, log.clone());
+    set_provider(
+        &registry,
+        Arc::new(FixtureProvider {
+            reject: true,
+            ..FixtureProvider::default()
+        }),
+    )
+    .unwrap();
+    let catalog = Definitions::default();
+    let key = "RUST_CONFIGURATION_REPORT_FIXTURE";
+    catalog.register(Definition::required(key, "Rust report fixture"));
+    let report = config_report(&registry, &catalog, Some(&[key.to_owned()])).await;
+    assert!(!report.ok);
+    assert_eq!(report.entries[0].status, ConfigStatus::Missing);
+    assert_eq!(
+        log.0.lock().unwrap().as_slice(),
+        [json!({"kind":"missing"}).as_object().unwrap().clone()]
+    );
+    let logged = log_config_report(&registry, report);
+    assert!(!logged.ok);
+    let captured = log.0.lock().unwrap();
+    assert_eq!(
+        captured[1],
+        json!({"key":key,"description":"Rust report fixture"})
+            .as_object()
+            .unwrap()
+            .clone()
+    );
+    assert_eq!(
+        captured[2],
+        json!({"configured":0,"total":1,"requiredMissing":1})
+            .as_object()
+            .unwrap()
+            .clone()
+    );
+}

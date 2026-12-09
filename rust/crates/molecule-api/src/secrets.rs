@@ -1,17 +1,25 @@
 //! Explicit secret access and value-free configuration reports.
 
+mod provision;
+
+pub use provision::{
+    ProvisionOptions, Provisioned, Provisioners, SERVICE_PROVISIONERS, ServiceHealth,
+    ServiceProvisioner,
+};
+
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::fmt;
 use std::process::Command;
-use std::sync::RwLock;
+use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use indexmap::IndexMap;
 use regex_lite::Regex;
 use serde::Serialize;
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
-use crate::bond::{Category, Registry};
+use crate::bond::{AlreadyBonded, Category, Registry};
 use crate::http::HttpError;
 use crate::logger::{Console, Entry, LOGGER, Level, Logger};
 
@@ -195,6 +203,12 @@ impl Definitions {
             .insert(definition.key.clone(), definition);
     }
 
+    pub fn register_many(&self, definitions: impl IntoIterator<Item = Definition>) {
+        for definition in definitions {
+            self.register(definition);
+        }
+    }
+
     pub fn get(&self, key: &str) -> Option<Definition> {
         self.0
             .read()
@@ -209,6 +223,16 @@ impl Definitions {
             .expect("secret definition registry lock poisoned")
             .values()
             .cloned()
+            .collect()
+    }
+
+    pub fn get_many(&self, keys: &[String]) -> Vec<Definition> {
+        let definitions = self
+            .0
+            .read()
+            .expect("secret definition registry lock poisoned");
+        keys.iter()
+            .filter_map(|key| definitions.get(key).cloned())
             .collect()
     }
 }
@@ -255,15 +279,30 @@ pub fn environment(key: &str) -> Option<SecretValue> {
     std::env::var(key).ok().map(SecretValue::new)
 }
 
+pub fn set_provider(
+    registry: &Registry,
+    provider: Arc<dyn SecretsProvider>,
+) -> Result<(), AlreadyBonded> {
+    registry.register(SECRETS, provider).map(|_| ())
+}
+
+pub fn provider(registry: &Registry) -> Option<Arc<dyn SecretsProvider>> {
+    registry.get(SECRETS)
+}
+
+pub fn has_provider(registry: &Registry) -> bool {
+    registry.is_bonded(SECRETS)
+}
+
 pub async fn get(registry: &Registry, key: &str) -> Result<Option<SecretValue>, SecretError> {
-    if let Some(provider) = registry.get(SECRETS) {
+    if let Some(provider) = provider(registry) {
         return provider.get(key).await;
     }
     Ok(environment(key))
 }
 
 pub async fn get_many(registry: &Registry, keys: &[String]) -> Result<SecretValues, SecretError> {
-    if let Some(provider) = registry.get(SECRETS) {
+    if let Some(provider) = provider(registry) {
         return provider.get_many(keys).await;
     }
     Ok(keys
@@ -285,13 +324,45 @@ pub async fn sync_to_command(
     command: &mut Command,
     keys: &[String],
 ) -> Result<(), SecretError> {
-    let secrets = get_many(registry, keys).await?;
-    command.envs(
-        secrets
-            .iter()
-            .filter_map(|(name, value)| Some((name, value.as_ref()?.expose()))),
-    );
+    if !keys.is_empty() {
+        let secrets = get_many(registry, keys).await?;
+        command.envs(
+            keys.iter()
+                .filter_map(|key| Some((key, secrets.get(key)?.as_ref()?.expose()))),
+        );
+    }
     Ok(())
+}
+
+/// Resolve explicitly requested keys, or all registered definitions, in a single provider call.
+pub async fn resolve_all(
+    registry: &Registry,
+    definitions: &Definitions,
+    keys: Option<&[String]>,
+) -> Result<SecretValues, SecretError> {
+    let selected = keys.map_or_else(
+        || {
+            Cow::Owned(
+                definitions
+                    .all()
+                    .into_iter()
+                    .map(|definition| definition.key)
+                    .collect(),
+            )
+        },
+        Cow::Borrowed,
+    );
+    if selected.is_empty() {
+        return Ok(BTreeMap::new());
+    }
+    let mut values = get_many(registry, &selected).await?;
+    let mut resolved = BTreeMap::new();
+    for key in selected.iter() {
+        resolved
+            .entry(key.clone())
+            .or_insert_with(|| values.remove(key).flatten());
+    }
+    Ok(resolved)
 }
 
 pub async fn validate(
@@ -326,24 +397,35 @@ pub async fn validate(
     Ok(results)
 }
 
+pub async fn is_configured(
+    registry: &Registry,
+    definitions: &[Definition],
+) -> Result<bool, SecretError> {
+    Ok(validate(registry, definitions)
+        .await?
+        .iter()
+        .all(|validation| validation.valid))
+}
+
 /// Report only presence and declared metadata, even when the provider returns real values.
 pub async fn config_report(
     registry: &Registry,
     definitions: &Definitions,
     keys: Option<&[String]>,
 ) -> ConfigReport {
-    let selected = keys.map_or_else(
-        || definitions.all(),
-        |keys| keys.iter().filter_map(|key| definitions.get(key)).collect(),
-    );
+    let selected = keys.map_or_else(|| definitions.all(), |keys| definitions.get_many(keys));
     let mut entries = Vec::with_capacity(selected.len());
     for definition in selected {
         // A report can fall back to environment metadata even when the provider is offline.
         let value = match get(registry, &definition.key).await {
             Ok(value) => value.or_else(|| environment(&definition.key)),
             Err(error) => {
-                let fields =
-                    Map::from_iter([("error".to_owned(), Value::String(error.to_string()))]);
+                let kind = match error {
+                    SecretError::Http(_) => "provider_http_failure",
+                    SecretError::Missing(_) => "missing",
+                    SecretError::Unsupported => "unsupported",
+                };
+                let fields = Map::from_iter([("kind".to_owned(), Value::String(kind.to_owned()))]);
                 let event = Entry {
                     level: Level::Debug,
                     message: "Secret configuration report used the process environment after a provider lookup failed.",
@@ -383,4 +465,61 @@ pub async fn config_report(
         missing_required,
         missing_optional,
     }
+}
+
+/// Emit configuration presence and declared setup metadata without looking up secret values.
+pub fn log_config_report(registry: &Registry, report: ConfigReport) -> ConfigReport {
+    let console = Console;
+    let bonded = registry.get(LOGGER);
+    let logger = bonded.as_deref().unwrap_or(&console);
+    for entry in &report.missing_required {
+        let mut fields = Map::from_iter([
+            ("key".to_owned(), json!(entry.key)),
+            ("description".to_owned(), json!(entry.description)),
+        ]);
+        if let Some(url) = &entry.help_url {
+            fields.insert("helpUrl".to_owned(), json!(url));
+        }
+        logger.emit(Entry {
+            level: Level::Warn,
+            message: "Required secret is not set.",
+            fields: &fields,
+        });
+    }
+    if !report.missing_optional.is_empty() {
+        let keys = report
+            .missing_optional
+            .iter()
+            .map(|entry| &entry.key)
+            .collect::<Vec<_>>();
+        let fields = Map::from_iter([("keys".to_owned(), json!(keys))]);
+        logger.emit(Entry {
+            level: Level::Info,
+            message: "Optional secrets are not set.",
+            fields: &fields,
+        });
+    }
+    let fields = Map::from_iter([
+        (
+            "configured".to_owned(),
+            json!(
+                report
+                    .entries
+                    .iter()
+                    .filter(|entry| entry.status != ConfigStatus::Missing)
+                    .count()
+            ),
+        ),
+        ("total".to_owned(), json!(report.entries.len())),
+        (
+            "requiredMissing".to_owned(),
+            json!(report.missing_required.len()),
+        ),
+    ]);
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "Secret configuration report.",
+        fields: &fields,
+    });
+    report
 }
