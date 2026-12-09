@@ -83,7 +83,11 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
         ..TrustedTagClaims::default()
     }));
     let name = format!("{fixture} display");
-    let tag_input = json!({"name":name,"color":"#123abc","description":"rust fixture"});
+    let tag_input = json!({
+        "name": format!("\u{FEFF}{name}\u{FEFF}"),
+        "color": "#123abc",
+        "description": "rust fixture",
+    });
     assert_eq!(
         call(&app, "POST", "/tags", None, tag_input.clone()).await.0,
         StatusCode::UNAUTHORIZED
@@ -103,7 +107,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
         "POST",
         "/tags",
         Some(&admin_token),
-        json!({"name":" "}),
+        json!({"name":" \u{FEFF}\t"}),
     )
     .await;
     assert_eq!(name_status, StatusCode::BAD_REQUEST);
@@ -130,6 +134,8 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     };
     assert_eq!(tag["slug"], base);
     assert_eq!(other["slug"], numbered);
+    assert_eq!(tag["name"], name);
+    assert_eq!(other["name"], name);
     let tag_id: Uuid = tag["id"].as_str().unwrap().parse().unwrap();
     let tag_path = format!("/tags/{tag_id}");
     assert_eq!(call(&app, "GET", &tag_path, None, Value::Null).await.1, tag);

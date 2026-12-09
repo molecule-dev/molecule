@@ -13,7 +13,7 @@ use molecule_api::{
     i18n::{TranslateOptions, translate},
     middleware::{
         body::JsonBody,
-        validation::{coerce_number, query_values},
+        validation::{coerce_number, query_values, trim_coercion_whitespace},
     },
     resource::Error,
 };
@@ -182,11 +182,8 @@ async fn create(
     State(app): State<App>,
     JsonBody { value: body, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Record>), Error> {
-    let name = body
-        .get("name")
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim();
+    let name =
+        trim_coercion_whitespace(body.get("name").and_then(Value::as_str).unwrap_or_default());
     if name.is_empty() {
         return Err(app.error(
             StatusCode::BAD_REQUEST,
