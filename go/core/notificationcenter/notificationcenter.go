@@ -61,6 +61,8 @@ type Query struct {
 	Limit, Offset int
 	Read          *bool
 	Type          string
+	// LimitSet distinguishes an explicit zero-result page from the default limit.
+	LimitSet bool `json:"-"`
 }
 
 type Page struct {

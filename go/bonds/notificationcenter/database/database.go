@@ -25,12 +25,15 @@ type Provider struct {
 	notifications, preferences string
 	store                      database.TransactionalDataStore
 	clock                      func() time.Time
+	notificationUpdatedAt      bool
+	preferencesCreatedAt       bool
+	preferencesUpdatedAt       bool
 }
 
 var _ center.Provider = (*Provider)(nil)
 
-// Open initializes the notification schema and keeps pool ownership with the caller.
-func Open(ctx context.Context, pool database.Pool, config Config) (*Provider, error) {
+// New uses notification tables already installed by the application.
+func New(config Config) (*Provider, error) {
 	if config.Table == "" {
 		config.Table = "notifications"
 	}
@@ -41,17 +44,28 @@ func Open(ctx context.Context, pool database.Pool, config Config) (*Provider, er
 		return nil, errors.New("notificationcenter: invalid or conflicting table names")
 	}
 	if config.Store == nil {
-		if provider, ok := pool.(database.Stores); ok {
-			config.Store, _ = provider.DataStore().(database.TransactionalDataStore)
-		}
-	}
-	if config.Store == nil {
 		return nil, errors.New("notificationcenter: transactional data store is required")
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	p := &Provider{notifications: config.Table, preferences: config.PreferencesTable, store: config.Store, clock: config.Clock}
+	return &Provider{notifications: config.Table, preferences: config.PreferencesTable, store: config.Store, clock: config.Clock}, nil
+}
+
+// Open initializes the notification schema and keeps pool ownership with the caller.
+func Open(ctx context.Context, pool database.Pool, config Config) (*Provider, error) {
+	if pool == nil {
+		return nil, errors.New("notificationcenter: database pool is required to initialize its schema")
+	}
+	if config.Store == nil {
+		if provider, ok := pool.(database.Stores); ok {
+			config.Store, _ = provider.DataStore().(database.TransactionalDataStore)
+		}
+	}
+	p, err := New(config)
+	if err != nil {
+		return nil, err
+	}
 	if err := p.migrate(ctx, pool); err != nil {
 		return nil, err
 	}
@@ -80,12 +94,19 @@ func (p *Provider) send(ctx context.Context, store database.DataStore, userID st
 		return center.Notification{}, err
 	}
 	now := p.clock().UTC()
-	result, err := store.Create(ctx, p.notifications, database.Record{"id": uuid.New(), "user_id": userID,
+	values := database.Record{"id": uuid.New(), "user_id": userID,
 		"type": notice.Type, "title": notice.Title, "body": notice.Body, "read": false, "data": data, "channels": channels,
-		"created_at": now, "updated_at": now,
-	})
+		"created_at": now,
+	}
+	if p.notificationUpdatedAt {
+		values["updated_at"] = now
+	}
+	result, err := store.Create(ctx, p.notifications, values)
 	if err != nil {
 		return center.Notification{}, err
+	}
+	if result.Data == nil {
+		return decode(values)
 	}
 	return decode(result.Data)
 }
@@ -115,6 +136,8 @@ func (p *Provider) GetAll(ctx context.Context, userID string, query center.Query
 	limit := 50
 	if query.Limit != 0 {
 		limit = min(500, max(1, query.Limit))
+	} else if query.LimitSet {
+		limit = 0
 	}
 	offset := max(0, query.Offset)
 	where := owner(userID)
@@ -123,6 +146,10 @@ func (p *Provider) GetAll(ctx context.Context, userID string, query center.Query
 	}
 	if query.Type != "" {
 		where = append(where, equal("type", query.Type))
+	}
+	if limit == 0 {
+		total, err := p.store.Count(ctx, p.notifications, where)
+		return center.Page{Items: []center.Notification{}, Total: total, Offset: offset}, err
 	}
 	rows, err := p.store.FindMany(ctx, p.notifications, database.FindOptions{Where: where, Limit: &limit, Offset: offset,
 		Order: []database.Order{{Field: "created_at", Descending: true}, {Field: "id"}},
@@ -205,14 +232,18 @@ func (p *Provider) SetPreferences(ctx context.Context, userID string, patch cent
 		values["channels"] = encoded
 	}
 	now := p.clock().UTC()
-	insert := database.Record{"id": uuid.New(), "user_id": userID, "email": true, "push": true, "sms": false, "channels": "{}",
-		"created_at": now, "updated_at": now,
-	}
+	insert := database.Record{"id": uuid.New(), "user_id": userID, "email": true, "push": true, "sms": false, "channels": "{}"}
 	for field, value := range values {
 		insert[field] = value
 	}
-	if len(values) != 0 {
-		values["updated_at"] = now
+	if p.preferencesCreatedAt {
+		insert["created_at"] = now
+	}
+	if p.preferencesUpdatedAt {
+		insert["updated_at"] = now
+		if len(values) != 0 {
+			values["updated_at"] = now
+		}
 	}
 	for range 3 {
 		// A partial patch is one UPDATE, including when a racing request just

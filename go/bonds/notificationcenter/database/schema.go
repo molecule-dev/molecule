@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -34,5 +35,31 @@ func (p *Provider) migrate(ctx context.Context, pool database.Pool) (err error) 
 			return fmt.Errorf("notificationcenter: initialize schema: %w", err)
 		}
 	}
+	notificationColumns, err := columns(ctx, tx, p.notifications, notifications)
+	if err != nil {
+		return err
+	}
+	preferenceColumns, err := columns(ctx, tx, p.preferences, preferences)
+	if err != nil {
+		return err
+	}
+	p.notificationUpdatedAt = slices.Contains(notificationColumns, "updated_at")
+	p.preferencesCreatedAt = slices.Contains(preferenceColumns, "created_at")
+	p.preferencesUpdatedAt = slices.Contains(preferenceColumns, "updated_at")
 	return tx.Commit(ctx)
+}
+
+func columns(ctx context.Context, tx database.Transaction, name, quoted string) ([]string, error) {
+	if inspector, ok := tx.(database.SchemaInspector); ok {
+		return inspector.TableColumns(ctx, name)
+	}
+	rows, err := tx.Query(ctx, "SELECT * FROM "+quoted+" WHERE 1 = 0")
+	if err != nil {
+		return nil, err
+	}
+	names := make([]string, 0, len(rows.Fields))
+	for _, field := range rows.Fields {
+		names = append(names, field.Name)
+	}
+	return names, nil
 }
