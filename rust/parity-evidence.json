@@ -9312,6 +9312,16 @@
         "case": "proxy_agent_resolves_late_app_config_and_serves_absolute_http_requests",
         "mode": "contract",
         "path": "rust/crates/http/tests/proxy_agent_contract.rs"
+      },
+      {
+        "case": "proxy_sdk_options_are_absent_for_direct_targets_and_select_only_the_matching_transport",
+        "mode": "contract",
+        "path": "rust/crates/http/tests/proxy_agent_contract.rs"
+      },
+      {
+        "case": "proxy_agent_authenticates_http_requests_and_honors_socket_pooling",
+        "mode": "stub-server",
+        "path": "rust/crates/http/tests/proxy_agent_contract.rs"
       }
     ]
   },
