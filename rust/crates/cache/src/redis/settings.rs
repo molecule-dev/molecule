@@ -1,7 +1,23 @@
 use std::{num::NonZeroU16, time::Duration};
 
-use molecule_api::{cache::CacheError, secrets::SecretValue};
+use molecule_api::{
+    cache::CacheError,
+    secrets::{Definition, Definitions, SecretValue},
+};
 use redis::{Client, IntoConnectionInfo, aio::ConnectionManagerConfig};
+
+/// Publish the optional connection URL in the application's secret configuration report.
+pub fn register_redis_definitions(definitions: &Definitions) {
+    const LOCAL_URL: &str = "redis://localhost:6379";
+    let mut definition = Definition::required(
+        "REDIS_URL",
+        "Redis connection URL — Redis connection string (redis:// or rediss:// for TLS). molecule.dev runs a Redis inside your app's container automatically (dev and production) — set this only to use an external/managed Redis; locally, the Docker Compose default works. Provisioned automatically in molecule.dev sandboxes.",
+    );
+    definition.required = false;
+    definition.example = Some(LOCAL_URL.to_owned());
+    definition.default = Some(SecretValue::new(LOCAL_URL));
+    definitions.register(definition);
+}
 
 /// Redis connection settings. Explicit addresses override ambient connection variables.
 #[derive(Clone, Default)]

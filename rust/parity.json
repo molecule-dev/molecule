@@ -3278,6 +3278,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "redis_rejected_expiration_preserves_value_and_tag_membership",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs"
+        },
+        {
           "case": "redis_live_contract",
           "mode": "local-live",
           "path": "rust/crates/cache/tests/cache_contract.rs",
@@ -3285,7 +3290,9 @@
         }
       ],
       "implementation": [
-        "rust/crates/cache/src/redis.rs"
+        "rust/crates/cache/src/redis.rs",
+        "rust/crates/cache/src/redis/settings.rs",
+        "rust/crates/cache/src/lifecycle.rs"
       ]
     },
     "@molecule/api-calendar": {

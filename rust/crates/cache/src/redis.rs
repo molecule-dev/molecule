@@ -1,6 +1,6 @@
 mod settings;
 
-pub use settings::RedisOptions;
+pub use settings::{RedisOptions, register_redis_definitions};
 
 use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
@@ -75,6 +75,11 @@ impl Redis {
         crate::lifecycle::register_cache(self, registry)
     }
 
+    /// Queue readiness and shutdown if the application's lifecycle is bonded later.
+    pub fn register_lifecycle_deferred(self: &Arc<Self>, registry: &Registry) -> [Unregister; 2] {
+        crate::lifecycle::register_cache_deferred(self, registry)
+    }
+
     fn connection(&self) -> Result<ConnectionManager, CacheError> {
         self.connection
             .lock()
@@ -141,7 +146,7 @@ impl Cache for Redis {
                 .ttl
                 .filter(|ttl| !ttl.is_zero())
                 .map(|ttl| {
-                    u64::try_from(ttl.as_millis().max(1)).map_err(|_| CacheError::InvalidExpiration)
+                    i64::try_from(ttl.as_millis().max(1)).map_err(|_| CacheError::InvalidExpiration)
                 })
                 .transpose()?
                 .unwrap_or(0);
@@ -149,12 +154,12 @@ impl Cache for Redis {
             let lua = Script::new(&format!(
                 "{DETACH}{}",
                 r#"
-                detach(KEYS[1], KEYS[2])
                 if ARGV[1] ~= '0' then
                     redis.call('SET', KEYS[1], ARGV[2], 'PX', ARGV[1])
                 else
                     redis.call('SET', KEYS[1], ARGV[2])
                 end
+                detach(KEYS[1], KEYS[2])
                 for i = 3, #ARGV do
                     redis.call('SADD', ARGV[i], KEYS[1])
                     redis.call('SADD', KEYS[2], ARGV[i])

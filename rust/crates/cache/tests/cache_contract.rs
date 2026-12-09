@@ -10,10 +10,12 @@ use molecule_api::{
     cache::{
         BoundCache, CACHE, Cache, CacheError, CacheFuture, CacheLoader, Options, get_or_set, read,
     },
-    process_lifecycle::{PROCESS_LIFECYCLE, ProcessLifecycle},
-    secrets::SecretValue,
+    process_lifecycle::{LifecycleClient, PROCESS_LIFECYCLE, ProcessLifecycle},
+    secrets::{Definitions, SecretValue},
 };
-use molecule_api_cache::{Memcached, MemcachedOptions, Memory, Redis, RedisOptions};
+use molecule_api_cache::{
+    Memcached, MemcachedOptions, Memory, Redis, RedisOptions, register_redis_definitions,
+};
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -279,6 +281,10 @@ async fn memory_cache_honors_cleanup_configuration_and_stops_it_on_close() {
 async fn redis_live_contract() {
     let url = std::env::var("REDIS_URL").expect("set the isolated Redis URL");
     let prefix = format!("rust-{}", Uuid::new_v4());
+    let definitions = Definitions::default();
+    register_redis_definitions(&definitions);
+    let definition = definitions.get("REDIS_URL").unwrap();
+    assert!(!definition.required && definition.default.is_some());
     let cache = Redis::open(&url, &prefix).await.unwrap();
     let ambient = RedisOptions::default().raw_client().unwrap();
     let connection_info = ambient.get_connection_info();
@@ -317,9 +323,11 @@ async fn redis_live_contract() {
     let lazy = Arc::new(Redis::lazy(options, &prefix).unwrap());
     let registry = Registry::default();
     assert!(lazy.register_lifecycle(&registry).is_none());
+    let _registrations = lazy.register_lifecycle_deferred(&registry);
     let lifecycle = Arc::new(Lifecycle::default());
-    registry.bond(PROCESS_LIFECYCLE, lifecycle.clone());
-    let _registrations = lazy.register_lifecycle(&registry).unwrap();
+    LifecycleClient::new(&registry)
+        .set_provider(lifecycle.clone())
+        .unwrap();
     assert!(lifecycle.run_warmup().await.ok);
     lifecycle.mark_ready();
     assert!(!lifecycle.readiness().await.ready);
@@ -351,6 +359,58 @@ async fn redis_live_contract() {
     cache_contract(&cache, &sibling, Duration::from_millis(150)).await;
     assert_eq!(cache.ping().await, Err(CacheError::Unavailable));
     assert!(cache.get("recent").await.unwrap().is_none());
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated Redis backing service in REDIS_URL"]
+async fn redis_rejected_expiration_preserves_value_and_tag_membership() {
+    let url = std::env::var("REDIS_URL").expect("set the isolated Redis URL");
+    let prefix = format!("rust-{}", Uuid::new_v4());
+    let cache = Redis::open(&url, &prefix).await.unwrap();
+    let key = "rust-renewal";
+    let tag = "rust-existing-tag";
+    cache
+        .set(
+            key,
+            json!("original"),
+            Options {
+                tags: vec![tag.to_owned()],
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        cache
+            .set(
+                key,
+                json!("outside supported range"),
+                Options {
+                    ttl: Some(Duration::from_millis(u64::MAX)),
+                    ..Options::default()
+                }
+            )
+            .await,
+        Err(CacheError::InvalidExpiration)
+    );
+    assert!(
+        cache
+            .set(
+                key,
+                json!("invalid Redis expiry"),
+                Options {
+                    ttl: Some(Duration::from_millis(i64::MAX as u64)),
+                    ..Options::default()
+                }
+            )
+            .await
+            .is_err()
+    );
+    assert_eq!(cache.get(key).await.unwrap(), Some(json!("original")));
+    cache.invalidate_tag(tag).await.unwrap();
+    assert!(!cache.has(key).await.unwrap());
+    cache.clear().await.unwrap();
+    cache.close().await.unwrap();
 }
 
 #[tokio::test]
