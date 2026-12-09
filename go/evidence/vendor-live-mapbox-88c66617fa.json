@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "88c66617fa53e63ef1efc064ec10f8ffe418aa6e",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T01:01:07Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+      "case": "TestMapboxGeocodingLive/autocomplete",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+      "case": "TestMapboxGeocodingLive/forward",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+      "case": "TestMapboxGeocodingLive/reverse",
+      "status": "passed"
+    }
+  ]
+}

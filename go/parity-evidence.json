@@ -5480,9 +5480,11 @@
     ]
   },
   "@molecule/api-geolocation-mapbox": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/geolocation/mapbox/mapbox.go"
+      "go/bonds/geolocation/mapbox/mapbox.go",
+      "go/bonds/geolocation/mapbox/browser_js.go",
+      "go/bonds/geolocation/mapbox/secrets.go"
     ],
     "checks": [
       {
@@ -5495,6 +5497,34 @@
         "path": "go/bonds/geolocation/conformance/geolocation_test.go",
         "case": "TestGeolocationVendorsLive/mapbox",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+        "case": "TestMapboxCredentialAndOptionalWireFields"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/geolocation-mapbox"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+        "case": "TestMapboxGeocodingLive/autocomplete",
+        "receipt": "go/evidence/vendor-live-mapbox-88c66617fa.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+        "case": "TestMapboxGeocodingLive/forward",
+        "receipt": "go/evidence/vendor-live-mapbox-88c66617fa.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/geolocation/mapbox/mapbox_test.go",
+        "case": "TestMapboxGeocodingLive/reverse",
+        "receipt": "go/evidence/vendor-live-mapbox-88c66617fa.json"
       }
     ]
   },
