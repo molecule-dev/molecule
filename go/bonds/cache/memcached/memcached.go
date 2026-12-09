@@ -2,9 +2,13 @@
 package memcached
 
 import (
+	"bufio"
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"math"
+	"net"
 	"time"
 
 	"github.com/bradfitz/gomemcache/memcache"
@@ -42,11 +46,12 @@ func New(cfg Config) (cache.Provider, error) {
 		client.Timeout = 2 * time.Second
 	}
 	client.MaxIdleConns = cfg.MaxIdleConns
+	storage := backend{client: client, servers: &servers}
 	var provider cache.Provider
 	if cfg.TypeScriptPrefix == "" {
-		provider, err = versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
+		provider, err = versioned.New(storage, cfg.Namespace, cfg.DefaultTTL)
 	} else if len(addresses) == 1 {
-		provider, err = newTypeScriptStore(backend{client}, cfg.TypeScriptPrefix, cfg.DefaultTTL)
+		provider, err = newTypeScriptStore(storage, cfg.TypeScriptPrefix, cfg.DefaultTTL)
 	} else {
 		err = errors.New("cache memcached: TypeScript namespace sharing requires a single server")
 	}
@@ -61,7 +66,10 @@ func RegisterLifecycleIntegration(lifecycle processlifecycle.CacheRegistrar, pro
 	return versioned.RegisterLifecycle(lifecycle, provider, "Memcached answers a cache read")
 }
 
-type backend struct{ client *memcache.Client }
+type backend struct {
+	client  *memcache.Client
+	servers *memcache.ServerList
+}
 
 func (b backend) Read(ctx context.Context, key string) ([]byte, bool, error) {
 	if err := ctx.Err(); err != nil {
@@ -118,9 +126,35 @@ func (b backend) Remove(ctx context.Context, key string) (bool, error) {
 }
 
 func (b backend) Ping(ctx context.Context) error {
-	if err := ctx.Err(); err != nil {
+	ctx, cancel := context.WithTimeout(ctx, b.client.Timeout)
+	defer cancel()
+	return b.servers.Each(func(address net.Addr) error {
+		return probe(ctx, address)
+	})
+}
+
+func probe(ctx context.Context, address net.Addr) error {
+	// Use a dedicated connection so cancellation cannot disrupt pooled cache operations.
+	var dialer net.Dialer
+	connection, err := dialer.DialContext(ctx, address.Network(), address.String())
+	if err != nil {
 		return err
 	}
-	return b.client.Ping()
+	defer connection.Close()
+	cancelRead := context.AfterFunc(ctx, func() { _ = connection.Close() })
+	defer cancelRead()
+	_, err = io.WriteString(connection, "version\r\n")
+	if err == nil {
+		var line []byte
+		line, err = bufio.NewReader(connection).ReadSlice('\n')
+		if err == nil && (!bytes.HasPrefix(line, []byte("VERSION ")) || !bytes.HasSuffix(line, []byte("\r\n")) || len(line) <= 10) {
+			err = errors.New("cache memcached: invalid readiness response")
+		}
+	}
+	if cause := ctx.Err(); cause != nil {
+		return cause
+	}
+	return err
 }
+
 func (b backend) Close() error { return b.client.Close() }
