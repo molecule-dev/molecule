@@ -5,6 +5,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -27,6 +30,35 @@ func TestWorkspacePath(t *testing.T) {
 	}
 	if path, err := workspacePath("go-dir/./go-file", false); err != nil || path != "/workspace/go-dir/go-file" {
 		t.Fatalf("relative path resolved to %q: %v", path, err)
+	}
+}
+
+func TestDescriptorReportsObservedSandboxState(t *testing.T) {
+	provider, err := New(Config{Scope: "go-descriptor", PreviewPorts: []int{8080}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	created := time.Date(2026, 12, 9, 0, 0, 0, 0, time.UTC)
+	state := inspection{Created: created}
+	state.Config.Image = "go-fixture-image"
+	state.NetworkSettings.Ports = map[string][]struct{ HostIP, HostPort string }{
+		"8080/tcp": {{"127.0.0.1", "18080"}, {"0.0.0.0", "18081"}, {"127.0.0.1", "not-a-port"}},
+		"8081/tcp": {{"127.0.0.1", "18082"}},
+	}
+	idle := provider.descriptor(state)
+	if idle.CreatedAt != created || !idle.StartedAt.IsZero() || idle.TemplateRef != "go-fixture-image" || len(idle.Ports) != 0 {
+		t.Fatal("descriptor lost creation metadata or reported an unstarted sandbox as reachable")
+	}
+	state.State.Running = true
+	state.State.StartedAt = created.Add(time.Second)
+	active := provider.descriptor(state)
+	want := []codesandbox.PortMapping{{SandboxPort: 8080, Host: "127.0.0.1", Port: 18080}}
+	if active.StartedAt != state.State.StartedAt || !slices.Equal(active.Ports, want) {
+		t.Fatal("descriptor exposed a transport outside the configured loopback preview")
+	}
+	state.State.Paused = true
+	if paused := provider.descriptor(state); len(paused.Ports) != 0 {
+		t.Fatal("a paused sandbox reported active preview mappings")
 	}
 }
 
@@ -350,5 +382,80 @@ func TestLiveDockerSandbox(t *testing.T) {
 	check("delete disposable sandbox", provider.Destroy(ctx, handle.ID()))
 	if _, err := provider.Describe(ctx, handle.ID()); !errors.Is(err, codesandbox.ErrNotFound) {
 		t.Fatal("destroyed sandbox still exists")
+	}
+}
+
+func TestLiveDockerPreviewDescriptor(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_DOCKER_SANDBOX") != "1" {
+		t.Skip("set MOLECULE_TEST_DOCKER_SANDBOX=1 with a local Docker Engine and the pinned Alpine image")
+	}
+	const guest = 18080
+	scope := "go-docker-ports-" + uuid.New()[:12]
+	provider, err := New(Config{Scope: scope, BaseImage: volumeInitImage, PreviewPorts: []int{guest}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := provider.RemovePreviewNetwork(cleanup); err != nil && !errors.Is(err, codesandbox.ErrNotFound) {
+			t.Error("could not remove the fixture preview network")
+		}
+	})
+	handle, err := provider.Create(t.Context(), codesandbox.Create{ProjectID: scope})
+	if err != nil {
+		t.Fatalf("could not create a loopback-only Docker preview sandbox: %v", err)
+	}
+	t.Cleanup(func() {
+		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := provider.Destroy(cleanup, handle.ID()); err != nil {
+			t.Error("could not remove the scoped preview sandbox")
+		}
+	})
+	observed, err := provider.Describe(t.Context(), handle.ID())
+	if err != nil || observed.CreatedAt.IsZero() || observed.StartedAt.IsZero() || observed.TemplateRef != volumeInitImage ||
+		len(observed.Ports) != 1 || observed.Ports[0].SandboxPort != guest || observed.Ports[0].Host != "127.0.0.1" {
+		t.Fatal("the Docker descriptor did not report the actual loopback preview or startup metadata")
+	}
+	address, err := handle.PreviewURL(guest)
+	if err != nil || address != fmt.Sprintf("http://127.0.0.1:%d", observed.Ports[0].Port) {
+		t.Fatal("the preview URL did not match the observed Docker host port")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	closed := make(chan error, 1)
+	go func() {
+		command := fmt.Sprintf("busybox nc -l -p %d -e /bin/cat", guest)
+		result, err := handle.Exec(ctx, command, codesandbox.ExecOptions{})
+		if err == nil && result.ExitCode != 0 {
+			err = errors.New("fixture echo server exited unsuccessfully")
+		}
+		closed <- err
+	}()
+	var connection net.Conn
+	for connection == nil {
+		connection, err = new(net.Dialer).DialContext(ctx, "tcp", strings.TrimPrefix(address, "http://"))
+		if err != nil {
+			select {
+			case err := <-closed:
+				t.Fatalf("the sandbox fixture stopped before its preview was reachable: %v", err)
+			case <-ctx.Done():
+				t.Fatal("could not reach the guest through its observed Docker port")
+			case <-time.After(25 * time.Millisecond):
+			}
+		}
+	}
+	defer connection.Close()
+	const payload = "go-live-preview"
+	reply := make([]byte, len(payload))
+	if err := connection.SetDeadline(time.Now().Add(2 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := io.WriteString(connection, payload); err != nil {
+		t.Fatal("could not send the loopback fixture payload")
+	}
+	if _, err := io.ReadFull(connection, reply); err != nil || string(reply) != payload {
+		t.Fatal("the observed Docker port did not reach the fixture workload")
 	}
 }

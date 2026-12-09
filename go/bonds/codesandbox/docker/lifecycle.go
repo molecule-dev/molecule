@@ -19,9 +19,13 @@ type inspectedMount struct{ Type, Name, Destination string }
 
 type inspection struct {
 	ID      string
+	Image   string
 	Created time.Time
-	Config  struct{ Labels map[string]string }
-	State   struct {
+	Config  struct {
+		Image  string
+		Labels map[string]string
+	}
+	State struct {
 		Running   bool
 		Paused    bool
 		StartedAt time.Time
@@ -73,9 +77,9 @@ func (p *Provider) descriptor(value inspection) codesandbox.Descriptor {
 	if value.State.Running && !value.State.Paused {
 		status = codesandbox.Running
 	}
-	started := value.State.StartedAt
-	if started.IsZero() {
-		started = value.Created
+	template := value.Config.Image
+	if template == "" {
+		template = value.Image
 	}
 	metadata := make(map[string]string)
 	for key, label := range labels {
@@ -84,7 +88,30 @@ func (p *Provider) descriptor(value inspection) codesandbox.Descriptor {
 		}
 	}
 	return codesandbox.Descriptor{ID: value.ID, ProjectID: labels[labelProject], Status: status, Labels: metadata,
-		StartedAt: started, EndsAt: expires, Template: labels[labelTemplate], VolumeName: labels[labelVolume]}
+		CreatedAt: value.Created, StartedAt: value.State.StartedAt, EndsAt: expires,
+		Template: labels[labelTemplate], TemplateRef: template, VolumeName: labels[labelVolume], Ports: p.previewMappings(value)}
+}
+
+func (p *Provider) previewMappings(value inspection) []codesandbox.PortMapping {
+	ports := []codesandbox.PortMapping{}
+	if !value.State.Running || value.State.Paused {
+		return ports
+	}
+	seen := make(map[codesandbox.PortMapping]bool)
+	for _, guest := range p.config.PreviewPorts {
+		for _, binding := range value.NetworkSettings.Ports[strconv.Itoa(guest)+"/tcp"] {
+			hostPort, err := strconv.Atoi(binding.HostPort)
+			if err != nil || hostPort < 1 || hostPort > 65535 || binding.HostIP != "127.0.0.1" {
+				continue
+			}
+			mapping := codesandbox.PortMapping{SandboxPort: guest, Host: binding.HostIP, Port: hostPort}
+			if !seen[mapping] {
+				ports = append(ports, mapping)
+				seen[mapping] = true
+			}
+		}
+	}
+	return ports
 }
 
 func (p *Provider) deadline(value inspection) time.Time {
@@ -169,9 +196,9 @@ func (s *sandbox) PreviewURL(port int) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	for _, binding := range value.NetworkSettings.Ports[strconv.Itoa(port)+"/tcp"] {
-		if number, err := strconv.Atoi(binding.HostPort); err == nil && number > 0 && number <= 65535 && binding.HostIP == "127.0.0.1" {
-			return "http://127.0.0.1:" + binding.HostPort, nil
+	for _, binding := range s.provider.previewMappings(value) {
+		if binding.SandboxPort == port {
+			return "http://" + binding.Host + ":" + strconv.Itoa(binding.Port), nil
 		}
 	}
 	return "", codesandbox.ErrUnsupported

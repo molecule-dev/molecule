@@ -114,15 +114,26 @@ type Query struct {
 	Status    Status
 }
 
+// PortMapping is the observed route from the caller to a sandbox's listening port.
+type PortMapping struct {
+	SandboxPort int    `json:"sandboxPort"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+}
+
 type Descriptor struct {
-	ID         string
-	ProjectID  string
-	Status     Status
-	Labels     map[string]string
-	StartedAt  time.Time
-	EndsAt     time.Time
-	Template   string
-	VolumeName string
+	ID        string
+	ProjectID string
+	Status    Status
+	Labels    map[string]string
+	CreatedAt time.Time
+	// StartedAt is zero when the provider has no recorded start.
+	StartedAt   time.Time
+	EndsAt      time.Time
+	Template    string
+	TemplateRef string
+	VolumeName  string
+	Ports       []PortMapping
 }
 
 type ExecOptions struct {
