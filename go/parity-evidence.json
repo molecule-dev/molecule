@@ -9587,7 +9587,7 @@
     ]
   },
   "@molecule/api-ocr-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/ocr/molecule/molecule.go",
       "go/internal/hostedwire/client.go",
@@ -9614,6 +9614,11 @@
         "mode": "stub-server",
         "path": "go/internal/hostedwire/client_test.go",
         "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ocr/molecule/molecule_test.go",
+        "case": "TestHostedOCRImageFormatsAndContentType"
       }
     ]
   },
@@ -17069,6 +17074,17 @@
         "path": "go/bonds/weather/openweather/openweather_test.go",
         "case": "TestOpenWeatherCurrentProductCredentialLive",
         "receipt": "go/evidence/vendor-live-openweather-f25ab61226.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOneCallCredentialScopeRejectsRedirectAndNoncanonicalPort"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/weather/openweather/openweather_test.go",
+        "case": "TestOpenWeatherCurrentProductCredentialLive",
+        "receipt": "go/evidence/vendor-live-openweather-standard-8c513d5147.json"
       }
     ]
   },
@@ -20445,16 +20461,27 @@
     ]
   },
   "@molecule/api-screenshots-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/screenshots/molecule/molecule.go",
-      "go/internal/screenshotwire/plan.go"
+      "go/internal/screenshotwire/plan.go",
+      "go/bonds/screenshots/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/screenshots/molecule/molecule_test.go",
         "case": "TestHostedScreenshotWireBudgetAndMetadata"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/screenshots/molecule/molecule_test.go",
+        "case": "TestHostedScreenshotJPEGMetadataAndCredentialScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/screenshots-molecule"
       }
     ]
   },
