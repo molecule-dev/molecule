@@ -174,6 +174,109 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
     server.abort();
 }
 
+#[tokio::test]
+async fn axiom_logger_shutdown_drains_once_and_keeps_the_inner_logger_open() {
+    let (received, mut reports) = mpsc::unbounded_channel();
+    let app = Router::new().route(
+        "/v1/datasets/rust-dataset/ingest",
+        post(move |payload: String| {
+            let received = received.clone();
+            async move {
+                received.send(payload).unwrap();
+                Json(json!({"ingested":1,"failed":0}))
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (provider, worker) = Axiom::start(Options {
+        token: "rust-fixture-token".into(),
+        dataset: "rust-dataset".into(),
+        api_endpoint: endpoint,
+        flush_interval: Duration::from_secs(60),
+        ..Options::default()
+    })
+    .unwrap();
+    let inner = Arc::new(LocalLogs::default());
+    let logger = AxiomLogger::new(
+        Arc::new(provider),
+        LoggerOptions {
+            inner: Some(inner.clone()),
+            ..LoggerOptions::default()
+        },
+    );
+    let fields = Properties::new();
+    let emit = |message| {
+        logger.emit(Entry {
+            level: Level::Info,
+            message,
+            fields: &fields,
+        })
+    };
+    emit("rust-drained-log");
+    logger.shutdown(Duration::from_secs(2)).await.unwrap();
+    let drained: Value = serde_json::from_str(reports.try_recv().unwrap().trim()).unwrap();
+    assert_eq!(drained["message"], "rust-drained-log");
+    worker.unwrap().await.unwrap().unwrap();
+    emit("rust-local-after-shutdown");
+    logger.shutdown(Duration::from_secs(2)).await.unwrap();
+    assert!(reports.try_recv().is_err());
+    assert_eq!(inner.0.lock().unwrap().len(), 2);
+    server.abort();
+}
+
+#[tokio::test]
+async fn axiom_logger_shutdown_deadline_aborts_the_live_transport_worker() {
+    let seen = Arc::new(tokio::sync::Notify::new());
+    let app = Router::new().route(
+        "/v1/datasets/rust-dataset/ingest",
+        post({
+            let seen = seen.clone();
+            move || {
+                let seen = seen.clone();
+                async move {
+                    seen.notify_one();
+                    std::future::pending::<StatusCode>().await
+                }
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (provider, worker) = Axiom::start(Options {
+        token: "rust-fixture-token".into(),
+        dataset: "rust-dataset".into(),
+        api_endpoint: endpoint,
+        batch_size: NonZeroUsize::new(1).unwrap(),
+        timeout: Duration::from_secs(10),
+        ..Options::default()
+    })
+    .unwrap();
+    let logger = AxiomLogger::new(
+        Arc::new(provider),
+        LoggerOptions {
+            inner: None,
+            ..LoggerOptions::default()
+        },
+    );
+    logger.emit(Entry {
+        level: Level::Error,
+        message: "rust-log-in-flight",
+        fields: &Properties::new(),
+    });
+    tokio::time::timeout(Duration::from_secs(2), seen.notified())
+        .await
+        .unwrap();
+    assert_eq!(
+        logger.shutdown(Duration::from_millis(30)).await,
+        Err(AnalyticsError::Transport(HttpError::TimedOut))
+    );
+    assert!(worker.unwrap().await.unwrap_err().is_cancelled());
+    server.abort();
+}
+
 async fn ingest(
     State(state): State<Fixture>,
     headers: HeaderMap,
@@ -258,7 +361,6 @@ async fn axiom_log_live_rust_sandbox_record() {
         message: "rust-axiom-logger-conformance",
         fields: &fields,
     });
-    logger.flush().await.unwrap();
-    drop(logger);
+    logger.shutdown(Duration::from_secs(5)).await.unwrap();
     worker.unwrap().await.unwrap().unwrap();
 }

@@ -10,8 +10,8 @@ use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Proper
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Console, Entry, Level, Logger};
 use serde_json::Value;
-use tokio::sync::{mpsc, oneshot};
-use tokio::task::JoinHandle;
+use tokio::sync::{mpsc, oneshot, watch};
+use tokio::task::{AbortHandle, JoinHandle};
 
 use crate::ingest::Ingest;
 
@@ -76,6 +76,13 @@ impl Options {
 pub struct Axiom {
     records: Option<mpsc::Sender<Command>>,
     stamp: Properties,
+    lifecycle: Option<IngestLifecycle>,
+}
+
+struct IngestLifecycle {
+    shutdown: watch::Sender<bool>,
+    result: watch::Receiver<Option<Result<(), HttpError>>>,
+    abort: AbortHandle,
 }
 
 enum Command {
@@ -95,6 +102,7 @@ impl Axiom {
                 Self {
                     records: None,
                     stamp: options.stamp,
+                    lifecycle: None,
                 },
                 None,
             ));
@@ -107,16 +115,30 @@ impl Axiom {
         }
         let ingest = Ingest::new(&options)?;
         let (records, receiver) = mpsc::channel(options.queue_size.get());
-        let worker = tokio::spawn(run(
-            ingest,
-            receiver,
-            options.batch_size,
-            options.flush_interval,
-        ));
+        let (shutdown, stopping) = watch::channel(false);
+        let (report, result) = watch::channel(None);
+        let worker = tokio::spawn(async move {
+            let result = run(
+                ingest,
+                receiver,
+                stopping,
+                options.batch_size,
+                options.flush_interval,
+            )
+            .await;
+            report.send_replace(Some(result));
+            result
+        });
+        let lifecycle = IngestLifecycle {
+            shutdown,
+            result,
+            abort: worker.abort_handle(),
+        };
         Ok((
             Self {
                 records: Some(records),
                 stamp: options.stamp,
+                lifecycle: Some(lifecycle),
             },
             Some(worker),
         ))
@@ -127,10 +149,43 @@ impl Axiom {
         self.records.is_some()
     }
 
+    /// Stop accepting remote events and drain the worker within the requested deadline.
+    pub async fn shutdown(&self, deadline: Duration) -> Result<(), AnalyticsError> {
+        let Some(lifecycle) = &self.lifecycle else {
+            return Ok(());
+        };
+        lifecycle.shutdown.send_replace(true);
+        let mut result = lifecycle.result.clone();
+        match tokio::time::timeout(deadline, async {
+            let value = result
+                .wait_for(Option::is_some)
+                .await
+                .map_err(|_| HttpError::Unavailable)?;
+            value.expect("worker completed")
+        })
+        .await
+        {
+            Ok(outcome) => outcome.map_err(AnalyticsError::Transport),
+            Err(_) => {
+                lifecycle.abort.abort();
+                // Wait for the worker process to release its in-flight request and queue.
+                while result.changed().await.is_ok() {}
+                Err(AnalyticsError::Transport(HttpError::TimedOut))
+            }
+        }
+    }
+
     fn emit(&self, fields: Properties) -> Result<(), AnalyticsError> {
         let Some(records) = &self.records else {
             return Ok(());
         };
+        if self
+            .lifecycle
+            .as_ref()
+            .is_some_and(|lifecycle| *lifecycle.shutdown.borrow())
+        {
+            return Ok(());
+        }
         let mut record = self.stamp.clone();
         record.extend(
             fields
@@ -168,6 +223,7 @@ impl Axiom {
 async fn run(
     ingest: Ingest,
     mut commands: mpsc::Receiver<Command>,
+    mut stopping: watch::Receiver<bool>,
     size: NonZeroUsize,
     interval: Duration,
 ) -> Result<(), HttpError> {
@@ -178,6 +234,7 @@ async fn run(
     let mut failure = None;
     loop {
         tokio::select! {
+            _ = stopping.changed(), if !commands.is_closed() => commands.close(),
             command = commands.recv() => match command {
                 Some(Command::Event(event)) => {
                     batch.push(event);
@@ -325,6 +382,11 @@ impl AxiomLogger {
 
     pub async fn flush(&self) -> Result<(), AnalyticsError> {
         self.provider.flush().await
+    }
+
+    /// Drain the remote worker without stopping the inner logger.
+    pub async fn shutdown(&self, deadline: Duration) -> Result<(), AnalyticsError> {
+        self.provider.shutdown(deadline).await
     }
 }
 
