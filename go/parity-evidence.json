@@ -2508,7 +2508,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/aivideo/minimax/minimax.go",
-      "go/bonds/aivideo/minimax/request.go"
+      "go/bonds/aivideo/minimax/request.go",
+      "go/bonds/aivideo/minimax/browser_js.go"
     ],
     "checks": [
       {
@@ -2526,6 +2527,16 @@
         "path": "go/bonds/aivideo/minimax/minimax_test.go",
         "case": "TestMiniMaxVideoLive",
         "receipt": "go/evidence/vendor-live-minimax-video-dee361bc7a.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aivideo/minimax/minimax_test.go",
+        "case": "TestMiniMaxVideoCredentialRedaction"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-video-generation-minimax"
       }
     ]
   },
