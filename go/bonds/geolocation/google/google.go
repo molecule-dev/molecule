@@ -3,6 +3,7 @@ package google
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"os"
 	"slices"
@@ -17,10 +18,11 @@ import (
 )
 
 type Config struct {
-	APIKey, BaseURL, Language, Region string
-	Timeout                           time.Duration
-	Client                            httpclient.Client
-	Clock                             func() time.Time
+	APIKey                    string `json:"-"`
+	BaseURL, Language, Region string
+	Timeout                   time.Duration
+	Client                    httpclient.Client `json:"-"`
+	Clock                     func() time.Time  `json:"-"`
 }
 
 type Provider struct {
@@ -32,20 +34,32 @@ type Provider struct {
 var _ geolocation.Autocompleter = (*Provider)(nil)
 var _ geolocation.TimezoneProvider = (*Provider)(nil)
 
+const officialAPI = "https://maps.googleapis.com"
+
+// ErrRequestDenied reports a rejection by the configured Google Maps project.
+var ErrRequestDenied = errors.New("google maps: vendor denied the request")
+
+func (Config) String() string        { return "Google Maps geolocation configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Google Maps geolocation provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
+	deploymentURL := strings.TrimRight(os.Getenv("GOOGLE_MAPS_BASE_URL"), "/")
+	config.BaseURL = strings.TrimRight(config.BaseURL, "/")
+	if config.BaseURL == "" {
+		config.BaseURL = deploymentURL
+	}
+	if config.BaseURL == "" {
+		config.BaseURL = officialAPI
+	}
+	if config.APIKey == "" && config.Client == nil && (config.BaseURL == deploymentURL || config.BaseURL == officialAPI) {
 		config.APIKey = os.Getenv("GOOGLE_MAPS_API_KEY")
-	}
-	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("GOOGLE_MAPS_BASE_URL")
-	}
-	if config.BaseURL == "" {
-		config.BaseURL = "https://maps.googleapis.com"
 	}
 	if config.Clock == nil {
 		config.Clock = time.Now
 	}
-	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -99,6 +113,8 @@ func (p *Provider) fetch(ctx context.Context, endpoint string, parameters url.Va
 		return data, nil
 	case "OVER_QUERY_LIMIT", "OVER_DAILY_LIMIT":
 		return response{}, geolocation.ErrRateLimit
+	case "REQUEST_DENIED":
+		return response{}, errors.Join(geolocation.ErrUpstream, ErrRequestDenied)
 	default:
 		return response{}, geolocation.ErrUpstream
 	}

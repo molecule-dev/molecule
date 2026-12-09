@@ -1,12 +1,16 @@
 package conformance_test
 
 import (
+	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -71,6 +75,83 @@ func TestGoogleWire(t *testing.T) {
 	if err != nil || tz.ID != "Europe/Tallinn" || tz.RawOffset != 7200 {
 		t.Fatalf("Google timezone did not normalize: %+v %v", tz, err)
 	}
+}
+
+func TestGoogleCredentialScopeAndRedirects(t *testing.T) {
+	const key = "go-test-google-maps-key"
+	var outsiderCalls atomic.Int32
+	outsider := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		outsiderCalls.Add(1)
+		w.WriteHeader(http.StatusForbidden)
+	}))
+	defer outsider.Close()
+	var approvedCalls atomic.Int32
+	approved := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		approvedCalls.Add(1)
+		if r.URL.Query().Get("key") != key {
+			t.Error("the configured Google Maps origin did not receive its project key")
+		}
+		http.Redirect(w, r, outsider.URL+r.URL.RequestURI(), http.StatusTemporaryRedirect)
+	}))
+	defer approved.Close()
+	t.Setenv("GOOGLE_MAPS_API_KEY", key)
+	t.Setenv("GOOGLE_MAPS_BASE_URL", approved.URL)
+	other, err := google.New(google.Config{BaseURL: outsider.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := other.Geocode(t.Context(), "Tallinn"); !errors.Is(err, geolocation.ErrMissingKey) || outsiderCalls.Load() != 0 {
+		t.Fatal("an unrelated Google Maps origin inherited the deployment key")
+	}
+	provider, err := google.New(google.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Geocode(t.Context(), "Tallinn"); !errors.Is(err, geolocation.ErrUpstream) || approvedCalls.Load() != 1 || outsiderCalls.Load() != 0 {
+		t.Fatal("a credentialed Google Maps redirect reached another origin")
+	}
+	config := google.Config{APIKey: key}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), key) || strings.Contains(fmt.Sprintf("%+v %#v", config, provider), key) {
+		t.Fatal("Google Maps configuration formatting exposed the project key")
+	}
+}
+
+func TestGoogleMapsLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_GOOGLE_MAPS") != "1" || os.Getenv("GOOGLE_MAPS_API_KEY") == "" {
+		t.Skip("requires an opted-in Google Maps project key")
+	}
+	provider, err := google.New(google.Config{BaseURL: "https://maps.googleapis.com", Timeout: 10 * time.Second})
+	if err != nil {
+		t.Fatal("could not set up the configured live Google Maps client")
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 40*time.Second)
+	defer cancel()
+	check := func(t *testing.T, err error, matched bool) {
+		t.Helper()
+		switch {
+		case errors.Is(err, google.ErrRequestDenied):
+			t.Fatal("Google Maps returned REQUEST_DENIED for the configured key")
+		case errors.Is(err, geolocation.ErrRateLimit):
+			t.Fatal("Google Maps reported a quota or rate limit")
+		case err != nil:
+			t.Fatal("Google Maps did not complete the live request")
+		case !matched:
+			t.Fatal("Google Maps did not return the expected public fixture")
+		}
+	}
+	t.Run("geocode", func(t *testing.T) {
+		result, err := provider.Geocode(ctx, "Tallinn, Estonia")
+		check(t, err, len(result) > 0 && result[0].Components.CountryCode == "EE")
+	})
+	t.Run("places", func(t *testing.T) {
+		result, err := provider.Autocomplete(ctx, "Tallinn", geolocation.AutocompleteOptions{Countries: []string{"ee"}, Limit: 1})
+		check(t, err, len(result) == 1 && result[0].PlaceID != "")
+	})
+	t.Run("timezone", func(t *testing.T) {
+		result, err := provider.Timezone(ctx, tallinn)
+		check(t, err, result.ID == "Europe/Tallinn")
+	})
 }
 
 func TestMapboxWire(t *testing.T) {
