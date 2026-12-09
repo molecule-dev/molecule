@@ -2,7 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
@@ -20,7 +20,6 @@ use molecule_api_auth::{
     Auth, ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
 };
 use molecule_api_utilities::slug::slugify;
-use serde::Deserialize;
 use serde_json::{Value, json};
 use url::Url;
 use uuid::Uuid;
@@ -29,6 +28,8 @@ use crate::{
     ProductStore,
     store::{Fields, Record, column, optional_int, optional_text, slug_options},
 };
+
+const MAX_SAFE_PRICE: i64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Debug, Default)]
 pub struct TrustedProductClaims {
@@ -166,6 +167,14 @@ impl App {
         )
     }
 
+    fn invalid_name(&self) -> Error {
+        self.error(
+            StatusCode::BAD_REQUEST,
+            "product.error.invalidName",
+            "Product name is invalid",
+        )
+    }
+
     fn name<'a>(&self, body: &'a Value, variant: bool) -> Result<&'a str, Error> {
         let name = body
             .get("name")
@@ -183,12 +192,12 @@ impl App {
             };
             return Err(self.error(StatusCode::BAD_REQUEST, key, fallback));
         }
-        if name.chars().count() > 255 || !variant && slugify(name, &slug_options()).is_empty() {
-            return Err(self.error(
-                StatusCode::BAD_REQUEST,
-                "product.error.invalidName",
-                "Product name is invalid",
-            ));
+        Ok(name)
+    }
+
+    fn bounded_name<'a>(&self, name: &'a str) -> Result<&'a str, Error> {
+        if name.chars().count() > 255 {
+            return Err(self.invalid_name());
         }
         Ok(name)
     }
@@ -225,9 +234,7 @@ impl App {
                 None
             } else {
                 Some(
-                    value
-                        .as_i64()
-                        .filter(|item| (0..=i64::from(i32::MAX)).contains(item))
+                    nonnegative_integer(value, i64::from(i32::MAX))
                         .ok_or_else(|| self.invalid())?,
                 )
             };
@@ -238,9 +245,7 @@ impl App {
                 None
             } else {
                 Some(
-                    value
-                        .as_i64()
-                        .filter(|item| (0..=9_007_199_254_740_991).contains(item))
+                    nonnegative_integer(value, MAX_SAFE_PRICE)
                         .ok_or_else(|| self.invalid_price())?,
                 )
             };
@@ -268,6 +273,11 @@ impl App {
     }
 }
 
+fn nonnegative_integer(value: &Value, maximum: i64) -> Option<i64> {
+    let number = value.as_f64()?;
+    (number.fract() == 0.0 && (0.0..=maximum as f64).contains(&number)).then_some(number as i64)
+}
+
 fn safe_image(value: &str) -> bool {
     Url::parse(value).is_ok_and(|url| {
         matches!(url.scheme(), "http" | "https")
@@ -282,8 +292,16 @@ async fn create(
     JsonBody { value: body, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Record>), Error> {
     let name = app.name(&body, false)?;
-    if body.get("price").is_none() {
+    if body
+        .get("price")
+        .and_then(|value| nonnegative_integer(value, MAX_SAFE_PRICE))
+        .is_none()
+    {
         return Err(app.invalid_price());
+    }
+    let name = app.bounded_name(name)?;
+    if slugify(name, &slug_options()).is_empty() {
+        return Err(app.invalid_name());
     }
     let mut fields = app.fields(&body, false)?;
     fields.push((column("name"), Parameter::Text(name)));
@@ -302,8 +320,9 @@ async fn update(
 ) -> Result<Json<Record>, Error> {
     let id = app.id(&id)?;
     let mut fields = app.fields(&body, false)?;
-    if body.get("name").is_some() {
-        fields.push((column("name"), Parameter::Text(app.name(&body, false)?)));
+    if let Some(name) = body.get("name") {
+        let name = app.bounded_name(name.as_str().ok_or_else(|| app.invalid())?)?;
+        fields.push((column("name"), Parameter::Text(name)));
     }
     let record = app
         .store
@@ -314,25 +333,31 @@ async fn update(
     Ok(Json(record))
 }
 
-#[derive(Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct Filter {
-    status: Option<String>,
-    page: Option<String>,
-    per_page: Option<String>,
-}
-
-async fn list(State(app): State<App>, Query(filter): Query<Filter>) -> Result<Json<Value>, Error> {
-    let page = Page::from_query(
-        filter.page.as_deref(),
-        None,
-        NonZeroU32::MIN,
-        NonZeroU32::MAX,
-    )
-    .limit
-    .get();
+async fn list(State(app): State<App>, RawQuery(query): RawQuery) -> Result<Json<Value>, Error> {
+    let mut status: Option<String> = None;
+    let mut page = None;
+    let mut per_page = None;
+    for (key, value) in url::form_urlencoded::parse(query.as_deref().unwrap_or_default().as_bytes())
+    {
+        match key.as_ref() {
+            "status" => {
+                if let Some(previous) = &mut status {
+                    previous.push(',');
+                    previous.push_str(&value);
+                } else {
+                    status = Some(value.into_owned());
+                }
+            }
+            "page" if page.is_none() => page = Some(value),
+            "perPage" if per_page.is_none() => per_page = Some(value),
+            _ => {}
+        }
+    }
+    let page = Page::from_query(page.as_deref(), None, NonZeroU32::MIN, NonZeroU32::MAX)
+        .limit
+        .get();
     let mut pagination = Page::from_query(
-        filter.per_page.as_deref(),
+        per_page.as_deref(),
         None,
         NonZeroU32::new(20).expect("positive default page size"),
         NonZeroU32::new(100).expect("positive maximum page size"),
@@ -340,7 +365,7 @@ async fn list(State(app): State<App>, Query(filter): Query<Filter>) -> Result<Js
     pagination.offset = (page - 1).saturating_mul(pagination.limit.get());
     let data = app
         .store
-        .list(filter.status.as_deref(), pagination)
+        .list(status.as_deref(), pagination)
         .await
         .map_err(|_| app.failed("product.error.listFailed", "Failed to list products"))?;
     Ok(Json(
@@ -378,7 +403,7 @@ async fn list_variants(
     let failed = || {
         app.failed(
             "product.error.listVariantsFailed",
-            "Failed to list variants",
+            "Failed to list product variants",
         )
     };
     if app.store.read(id).await.map_err(|_| failed())?.is_none() {
@@ -394,19 +419,23 @@ async fn create_variant(
     JsonBody { value: body, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Record>), Error> {
     let id = app.id(&id)?;
-    let name = app.name(&body, true)?;
+    let failed = || {
+        app.failed(
+            "product.error.createVariantFailed",
+            "Failed to create product variant",
+        )
+    };
+    if app.store.read(id).await.map_err(|_| failed())?.is_none() {
+        return Err(app.missing());
+    }
+    let name = app.bounded_name(app.name(&body, true)?)?;
     let mut fields = app.fields(&body, true)?;
     fields.push((column("name"), Parameter::Text(name)));
     let variant = app
         .store
         .add_variant(id, fields)
         .await
-        .map_err(|_| {
-            app.failed(
-                "product.error.createVariantFailed",
-                "Failed to create product variant",
-            )
-        })?
+        .map_err(|_| failed())?
         .ok_or_else(|| app.missing())?;
     Ok((StatusCode::CREATED, Json(variant)))
 }

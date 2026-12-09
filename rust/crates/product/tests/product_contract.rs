@@ -84,7 +84,7 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
 
     let name = format!("{fixture} Product");
     let input = json!({
-        "name":name, "price":1499, "inventory":4,
+        "name":name, "price":1499.0, "inventory":4.0,
         "imageUrl":"https://catalog.example.test/rust-product.png",
     });
     assert_eq!(
@@ -113,6 +113,16 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     .await;
     assert_eq!(code, StatusCode::BAD_REQUEST);
     assert_eq!(response["errorKey"], "product.error.invalidPrice");
+    for (input, key) in [
+        (json!({"name":"  "}), "product.error.nameRequired"),
+        (json!({"name":".."}), "product.error.invalidPrice"),
+        (json!({"name":"..","price":0}), "product.error.invalidName"),
+    ] {
+        let (status, response) =
+            call(&operator, "POST", "/products", Some(&admin_token), input).await;
+        assert_eq!(status, StatusCode::BAD_REQUEST);
+        assert_eq!(response["errorKey"], key);
+    }
 
     let signer = JsonWebToken::hmac(Algorithm::HS256, &auth_key).unwrap();
     let mut signed = signer
@@ -161,17 +171,19 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
     let variants = format!("{path}/variants");
 
     assert_eq!(call(&app, "GET", &path, None, Value::Null).await.1, product);
+    let changed_name = "  rust catalog name  ";
     let updated = call(&operator, "PATCH", &path, Some(&admin_token),
-        json!({"status":"active","inventory":null,"price":1899,"description":"rust catalog product"})).await;
+        json!({"name":changed_name,"status":"active","inventory":null,"price":1899,"description":"rust catalog product"})).await;
     assert_eq!(updated.0, StatusCode::OK);
     assert_eq!(updated.1["status"], "active");
     assert_eq!(updated.1["price"], 1899);
+    assert_eq!(updated.1["name"], changed_name);
     assert!(updated.1["inventory"].is_null());
     assert_eq!(updated.1["slug"], base);
     let (status, list) = call(
         &app,
         "GET",
-        "/products?status=active&page=1&perPage=100",
+        "/products?status=active&page=1next&page=2&perPage=100plus&perPage=1",
         None,
         Value::Null,
     )
@@ -215,6 +227,10 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
         call(&app, "GET", &variants, None, Value::Null).await.1,
         json!([created])
     );
+    let (status, response) =
+        call(&operator, "POST", &variants, Some(&admin_token), json!({})).await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(response["errorKey"], "product.error.variantNameRequired");
 
     let (deleted, in_flight_variant) = tokio::join!(
         call(&operator, "DELETE", &path, Some(&admin_token), Value::Null),
@@ -249,6 +265,10 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
             .0,
         StatusCode::NOT_FOUND
     );
+    let (status, response) =
+        call(&operator, "POST", &variants, Some(&admin_token), json!({})).await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(response["errorKey"], "product.error.notFound");
     let deleted = db
         .query(
             "SELECT \"deletedAt\" FROM products WHERE id = $1",
