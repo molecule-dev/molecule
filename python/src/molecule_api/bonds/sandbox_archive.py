@@ -1,17 +1,20 @@
 """Read bounded sandbox imports and strip privileged archive metadata."""
 
 import asyncio
-import io
 import tarfile
-from collections.abc import AsyncIterable
+from collections.abc import AsyncIterable, AsyncIterator
+from contextlib import asynccontextmanager
 from pathlib import PurePosixPath
+from tempfile import SpooledTemporaryFile
+from typing import BinaryIO
+
+_MEMORY_LIMIT = 4 * 1024 * 1024
 
 
-def _sanitize(data: bytearray, limit: int) -> bytes:
-    clean = io.BytesIO()
+def _sanitize(data: BinaryIO, clean: BinaryIO, limit: int) -> None:
     total = 0
     with (
-        tarfile.open(fileobj=io.BytesIO(data), mode="r:*") as source,
+        tarfile.open(fileobj=data, mode="r:*") as source,
         tarfile.open(fileobj=clean, mode="w") as output,
     ):
         for member in source:
@@ -37,13 +40,34 @@ def _sanitize(data: bytearray, limit: int) -> bytes:
             output.addfile(
                 safe, source.extractfile(member) if member.isfile() else None
             )
-    return clean.getvalue()
+
+
+@asynccontextmanager
+async def safe_import_archive(
+    archive: AsyncIterable[bytes], limit: int
+) -> AsyncIterator[BinaryIO]:
+    """Spool a validated plain tar so callers can stream it without a large byte buffer."""
+    with (
+        SpooledTemporaryFile(max_size=_MEMORY_LIMIT) as raw,
+        SpooledTemporaryFile(max_size=_MEMORY_LIMIT) as clean,
+    ):
+        size = 0
+        async for chunk in archive:
+            size += len(chunk)
+            if size > limit:
+                raise ValueError("Sandbox archive exceeds the transfer byte limit")
+            raw.write(chunk)
+        raw.seek(0)
+        worker = asyncio.create_task(asyncio.to_thread(_sanitize, raw, clean, limit))
+        try:
+            await asyncio.shield(worker)
+        except asyncio.CancelledError:
+            await asyncio.gather(worker, return_exceptions=True)
+            raise
+        clean.seek(0)
+        yield clean
 
 
 async def read_safe_import(archive: AsyncIterable[bytes], limit: int) -> bytes:
-    data = bytearray()
-    async for chunk in archive:
-        if len(data) + len(chunk) > limit:
-            raise ValueError("Sandbox archive exceeds the transfer byte limit")
-        data.extend(chunk)
-    return await asyncio.to_thread(_sanitize, data, limit)
+    async with safe_import_archive(archive, limit) as data:
+        return data.read()

@@ -3178,16 +3178,23 @@
         "@molecule/api-code-sandbox",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_e2b_sandbox.py",
-          "case": "pinned E2B SDK against a loopback receiver for authenticated create and destroy, memory-preserving timeout defaults, egress and mount wire fields, pipelined command exit, binary files, and scoped listing",
+          "case": "The pinned E2B SDK uses the loopback control plane for authenticated provisioning, persistent-volume mounts, memory-preserving pause defaults, network policy updates, and destruction. Fixture egress witnesses cover open, filtered, and inconclusive observations and probe cleanup.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_e2b_sandbox.py",
+          "case": "Command streaming and application-owned PTYs cover input, early output, split UTF-8, resize and termination. Passive reads reconstruct a sandbox-scoped handle through the encrypted-store interface. Snapshot serialization, paused-volume protection, rooted tar exchange and bounded signed-read disposal are exercised.",
+          "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/e2b_sandbox.py"
+        "python/src/molecule_api/bonds/e2b_sandbox.py",
+        "python/src/molecule_api/bonds/e2b_process.py",
+        "python/src/molecule_api/bonds/sandbox_archive.py"
       ]
     },
     "@molecule/api-code-sandbox-flyio": {
