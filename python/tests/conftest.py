@@ -235,7 +235,9 @@ _ORIGINAL_RESOURCE_DATABASE = r"""
 
 @pytest.fixture
 def run_original_resource_database(resource_database, run_original_provider):
-    async def run(resource, program, schema, payload, *, same_database_engine=True):
+    async def run(
+        resource, program, schema, payload, *, same_database_engine=True, entry="index"
+    ):
         fixtures = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
         if not fixtures:
             pytest.skip("The original Molecule resource fixtures are required")
@@ -257,6 +259,7 @@ def run_original_resource_database(resource_database, run_original_provider):
                     "postgresUrl": postgres_url,
                 },
                 fixtures=(fixtures,),
+                entry=entry,
             )
 
     return run

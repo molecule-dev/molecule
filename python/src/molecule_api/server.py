@@ -140,6 +140,7 @@ from molecule_api.resources.templates import TemplateRoutes, Templates
 from molecule_api.resources.threads import ThreadRoutes, Threads
 from molecule_api.resources.trash import RestoreCallbacks, Trash, TrashRoutes
 from molecule_api.resources.two_factor import UserTwoFactor
+from molecule_api.resources.user_accounts import UserAccounts
 from molecule_api.resources.users import UserRoutes
 from molecule_api.resources.version_history import VersionRoutes, Versions
 from molecule_api.resources.wiki_pages import WikiPageRoutes, WikiPages
@@ -969,21 +970,20 @@ def create_app(
                 else None
             )
             oauth = OAuth(bonds)
-            app.include_router(
-                UserRoutes(
-                    store,
-                    sessions,
-                    passwords,
-                    two_factor,
-                    password_reset,
-                    rate_limit,
-                    oauth=oauth if oauth.has_providers() else None,
-                    oauth_origin=oauth_origin,
-                    payment_bonds=bonds if Payments(bonds).get_providers() else None,
-                    device_service=device_service,
-                ).router(),
-                prefix="/api",
+            user_routes = UserRoutes(
+                store,
+                sessions,
+                passwords,
+                two_factor,
+                password_reset,
+                rate_limit,
+                oauth=oauth if oauth.has_providers() else None,
+                oauth_origin=oauth_origin,
+                payment_bonds=bonds if Payments(bonds).get_providers() else None,
+                device_service=device_service,
             )
+            app.state.user_accounts = UserAccounts(user_routes)
+            app.include_router(user_routes.router(), prefix="/api")
         if DEVICE in selected:
             app.include_router(
                 DeviceRoutes(store, sessions, device_service).router(), prefix="/api"

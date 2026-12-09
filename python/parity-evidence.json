@@ -2022,13 +2022,16 @@
     ]
   },
   "@molecule/api-resource-user": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/users.py",
       "python/src/molecule_api/resources/password_reset.py",
       "python/src/molecule_api/resources/two_factor.py",
       "python/src/molecule_api/resources/user_oauth.py",
-      "python/src/molecule_api/resources/user_payments.py"
+      "python/src/molecule_api/resources/user_payments.py",
+      "python/src/molecule_api/resources/user_accounts.py",
+      "python/src/molecule_api/resources/user_profiles.py",
+      "python/src/molecule_api/resources/user_provisioning.py"
     ],
     "checks": [
       {
@@ -2055,6 +2058,16 @@
         "path": "python/tests/test_user_payments.py",
         "case": "owner-scoped hosted checkout and portal, subscription and receipt verification, payment ownership, signed notification handling, refund and renewal gates, and immediate plan cache invalidation on SQLite and PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_user_provisioning.py",
+        "case": "Original user provisioning and public profile projection match against SQLite and PostgreSQL, including passwordless accounts and unchanged existing credentials. Account helpers use the live auth and device services, interrupted credential writes remain recoverable, and concurrent completion writes a credential once.",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_user_provisioning.py",
+        "case": "Original TypeScript and ASGI report identical validation errors on unadapted sign-up and login envelopes and invalid username prefixes without writing an account.",
+        "mode": "contract"
       },
       {
         "mode": "client-e2e",

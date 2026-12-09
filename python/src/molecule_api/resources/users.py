@@ -1,5 +1,6 @@
 """User and session routes for password-based Molecule projects."""
 
+import json
 import logging
 import re
 from collections.abc import Awaitable, Callable
@@ -33,7 +34,7 @@ from molecule_api.security import PasswordProvider
 from molecule_api.session import Session, Sessions, unauthorized
 from molecule_api.validation import is_email
 
-_USERNAME = re.compile(r"[A-Za-z0-9._-]+")
+USERNAME_RE = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _LOGGER = logging.getLogger(__name__)
 _PUBLIC_COLUMNS = (
     "id",
@@ -97,7 +98,7 @@ class _Profile(BaseModel):
         )
         if "username" in fields:
             name = (fields["username"] or "").strip()[:255]
-            if not name or not _USERNAME.fullmatch(name):
+            if name and not USERNAME_RE.fullmatch(name):
                 raise _error(
                     400,
                     "usernameInvalid",
@@ -144,12 +145,57 @@ class PasswordUpdate(BaseModel):
     newPassword: str | None = None
 
 
+async def _check_credential_envelope(request: Request, route: str) -> None:
+    try:
+        raw = await request.json()
+    except (ValueError, RecursionError):
+        return
+    if not isinstance(raw, dict):
+        return
+    if route == "signup":
+        nested = raw.get("user")
+        if (
+            not raw.get("password")
+            and isinstance(nested, dict)
+            and "password" in nested
+        ):
+            raise _error(
+                400,
+                "bodyNestedUnderUser",
+                'This body nests its fields under "user"; send username, email and password at the top level.',
+            )
+        return
+    if {"username", "email", "password", "passwordResetToken"} & raw.keys():
+        return
+    for key, value in raw.items():
+        if (
+            isinstance(value, dict)
+            and any(
+                isinstance(value.get(field), str) for field in ("username", "email")
+            )
+            and any(
+                isinstance(value.get(field), str)
+                for field in ("password", "passwordResetToken")
+            )
+        ):
+            envelope = json.dumps(key, ensure_ascii=False)
+            raise _error(
+                400,
+                "credentialsNested",
+                f"This login endpoint reads credentials at the top level, but this body nests them under {envelope}. "
+                "Set loginEndpoint to the route that unwraps this envelope, or use createRequestHandler "
+                f"with mapRequest to unwrap req.body[{envelope}] before handlers.logIn.",
+            )
+
+
 class _UserRoute(APIRoute):
     def get_route_handler(self) -> Callable[[Request], Awaitable[Response]]:
         endpoint = super().get_route_handler()
 
         async def handle(request: Request) -> Response:
             try:
+                if self.name in {"signup", "login"}:
+                    await _check_credential_envelope(request, self.name)
                 response = await endpoint(request)
             except ApiError as error:
                 if headers := getattr(request.state, "auth_limit_headers", None):
