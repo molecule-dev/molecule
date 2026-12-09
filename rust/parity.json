@@ -10699,7 +10699,7 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "bounded_parallel_warmup_and_readiness_streak",
@@ -10710,10 +10710,16 @@
           "case": "shutdown_runs_ordered_hooks_once_and_keeps_liveness_during_drain",
           "mode": "contract",
           "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
+        },
+        {
+          "case": "scoped_lifecycle_registrations_queue_replay_and_unregister_upon_replacement",
+          "mode": "contract",
+          "path": "rust/crates/process-lifecycle/tests/lifecycle_contract.rs"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/process_lifecycle.rs"
+        "rust/crates/molecule-api/src/process_lifecycle.rs",
+        "rust/crates/molecule-api/src/process_lifecycle/client.rs"
       ]
     },
     "@molecule/api-process-lifecycle-express": {
