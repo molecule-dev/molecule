@@ -17463,6 +17463,11 @@
           "mode": "local-live",
           "path": "rust/crates/uptime/src/fetch.rs",
           "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
+        },
+        {
+          "case": "fetch_uptime_uses_scoped_dns_without_trusting_unapproved_answers",
+          "mode": "stub-server",
+          "path": "rust/crates/uptime/tests/uptime_contract.rs"
         }
       ],
       "implementation": [
