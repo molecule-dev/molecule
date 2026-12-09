@@ -41,6 +41,7 @@
     }
   },
   "localRechecks": [
-    "rust/evidence/follow-tag-native-routes-live.json"
+    "rust/evidence/follow-tag-native-routes-live.json",
+    "rust/evidence/audit-database-scoped-tables-local.json"
   ]
 }

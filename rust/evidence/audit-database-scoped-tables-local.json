@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "99e84d5fb4489b78e0d9783952dfa3f2f65e6171",
+  "sourceTree": "1ef389056088192011e95dd62b6861f5f3709785",
+  "verifiedAt": "2026-12-09T05:41:06Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "A registry-backed audit bond exercised the default table and a uniquely scoped application table on both databases. Each passed typed inserts, filters, datetime boundaries, pagination, and CSV and JSON exports. The export kept both matching rows even with an out-of-range page, and the default table retained only its own entries after the custom table was removed.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_audit_bond_persists_and_filters_legacy_record_shape",
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_audit_bond_persists_and_filters_legacy_record_shape",
+          "path": "rust/crates/audit/tests/audit_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}
