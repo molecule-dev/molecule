@@ -1,3 +1,4 @@
+use std::collections::BTreeMap;
 use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::{
     Arc,
@@ -442,6 +443,49 @@ async fn memcached_live_contract() {
     cache.clear().await.unwrap();
     assert!(!second.has("shared").await.unwrap());
     second.close().await.unwrap();
+
+    let entries = [
+        ("rust-a-batch", vec!["rust-tag-clear", "rust-tag-both"], 1),
+        ("rust-y-batch", vec!["rust-tag-both"], 2),
+        ("rust-z-batch", Vec::new(), 3),
+    ];
+    for (key, tags, value) in entries {
+        cache
+            .set(
+                key,
+                json!(value),
+                Options {
+                    tags: tags.into_iter().map(str::to_owned).collect(),
+                    ..Options::default()
+                },
+            )
+            .await
+            .unwrap();
+    }
+    let keys = (0..130)
+        .map(|index| format!("rust-missing-batch-{index:04}"))
+        .chain(
+            [
+                "rust-a-batch",
+                "rust-y-batch",
+                "rust-z-batch",
+                "rust-z-batch",
+            ]
+            .map(str::to_owned),
+        )
+        .collect::<Vec<_>>();
+    let mut expected = BTreeMap::from([
+        ("rust-a-batch".to_owned(), json!(1)),
+        ("rust-y-batch".to_owned(), json!(2)),
+        ("rust-z-batch".to_owned(), json!(3)),
+    ]);
+    assert_eq!(cache.get_many(&keys).await.unwrap(), expected);
+    cache.invalidate_tag("rust-tag-clear").await.unwrap();
+    expected.remove("rust-a-batch");
+    assert_eq!(cache.get_many(&keys).await.unwrap(), expected);
+    cache.clear().await.unwrap();
+    assert!(cache.get_many(&keys).await.unwrap().is_empty());
+
     cache_contract(&cache, &sibling, Duration::from_secs(2)).await;
 }
 

@@ -1,5 +1,6 @@
 mod settings;
 
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
@@ -19,6 +20,8 @@ use uuid::Uuid;
 use crate::namespace;
 pub use settings::MemcachedOptions;
 use settings::Settings;
+
+const GET_BATCH_SIZE: usize = 128;
 
 #[derive(Serialize, Deserialize)]
 struct Entry {
@@ -99,51 +102,21 @@ impl Memcached {
 impl Cache for Memcached {
     fn get<'a>(&'a self, key: &'a str) -> CacheFuture<'a, Option<Value>> {
         Box::pin(async move {
-            let key = digest(key);
-            let found = self
-                .run(move |client, namespace| {
-                    let epoch: Option<String> = client
-                        .get(&format!("{namespace}epoch"))
-                        .map_err(|_| CacheError::Unavailable)?;
-                    let Some(epoch) = epoch.filter(|epoch| Uuid::parse_str(epoch).is_ok()) else {
-                        return Ok(None);
-                    };
-                    let Some(raw) = client
-                        .get::<Vec<u8>>(&format!("{namespace}{epoch}:data:{key}"))
-                        .map_err(|_| CacheError::Unavailable)?
-                    else {
-                        return Ok(None);
-                    };
-                    let entry: Entry =
-                        serde_json::from_slice(&raw).map_err(|_| CacheError::InvalidEncoding)?;
-                    if entry.tags.is_empty() {
-                        return Ok(Some(entry.value));
-                    }
-                    let tag_namespace = format!("{namespace}{epoch}:tag:");
-                    if entry
-                        .tags
-                        .iter()
-                        .any(|(key, _)| !key.starts_with(&tag_namespace))
-                    {
-                        return Ok(None);
-                    }
-                    let tags = entry
-                        .tags
-                        .iter()
-                        .map(|(key, _)| key.as_str())
-                        .collect::<Vec<_>>();
-                    let active = client
-                        .gets::<String>(&tags)
-                        .map_err(|_| CacheError::Unavailable)?;
-                    Ok(entry
-                        .tags
-                        .iter()
-                        .all(|(key, expected)| active.get(key) == Some(expected))
-                        .then_some(entry.value))
-                })
+            let mut values = self.get_many(&[key.to_owned()]).await?;
+            Ok(values.remove(key))
+        })
+    }
+
+    fn get_many<'a>(&'a self, keys: &'a [String]) -> CacheFuture<'a, BTreeMap<String, Value>> {
+        Box::pin(async move {
+            if keys.is_empty() {
+                return Ok(BTreeMap::new());
+            }
+            let keys = keys.to_vec();
+            Ok(self
+                .run(move |client, namespace| read_entries(&client, &namespace, keys))
                 .await
-                .unwrap_or_default();
-            Ok(found)
+                .unwrap_or_default())
         })
     }
 
@@ -239,6 +212,71 @@ impl Cache for Memcached {
             Ok(())
         })
     }
+}
+
+fn read_entries(
+    client: &Client,
+    namespace: &str,
+    input: Vec<String>,
+) -> Result<BTreeMap<String, Value>, CacheError> {
+    let epoch = client
+        .get::<String>(&format!("{namespace}epoch"))
+        .map_err(|_| CacheError::Unavailable)?;
+    let Some(epoch) = epoch.filter(|epoch| Uuid::parse_str(epoch).is_ok()) else {
+        return Ok(BTreeMap::new());
+    };
+    let keys = input
+        .into_iter()
+        .map(|key| {
+            let storage = format!("{namespace}{epoch}:data:{}", digest(&key));
+            (key, storage)
+        })
+        .collect::<BTreeMap<_, _>>();
+    let tag_namespace = format!("{namespace}{epoch}:tag:");
+    let mut raw = HashMap::new();
+    let storage_keys = keys.values().map(String::as_str).collect::<Vec<_>>();
+    for batch in storage_keys.chunks(GET_BATCH_SIZE) {
+        raw.extend(
+            client
+                .gets::<Vec<u8>>(batch)
+                .map_err(|_| CacheError::Unavailable)?,
+        );
+    }
+    let entries = keys
+        .into_iter()
+        .filter_map(|(key, storage)| {
+            let entry: Entry = serde_json::from_slice(raw.get(&storage)?).ok()?;
+            entry
+                .tags
+                .iter()
+                .all(|(tag, _)| tag.starts_with(&tag_namespace))
+                .then_some((key, entry))
+        })
+        .collect::<Vec<_>>();
+    let tags = entries
+        .iter()
+        .flat_map(|(_, entry)| entry.tags.iter().map(|(name, _)| name.as_str()))
+        .collect::<BTreeSet<_>>()
+        .into_iter()
+        .collect::<Vec<_>>();
+    let mut active = HashMap::new();
+    for batch in tags.chunks(GET_BATCH_SIZE) {
+        active.extend(
+            client
+                .gets::<String>(batch)
+                .map_err(|_| CacheError::Unavailable)?,
+        );
+    }
+    Ok(entries
+        .into_iter()
+        .filter_map(|(key, entry)| {
+            let valid = entry
+                .tags
+                .iter()
+                .all(|(tag, generation)| active.get(tag) == Some(generation));
+            valid.then_some((key, entry.value))
+        })
+        .collect())
 }
 
 fn digest(value: &str) -> String {
