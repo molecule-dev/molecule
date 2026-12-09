@@ -9999,12 +9999,17 @@
         "@molecule/api-realtime",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_firmware.py",
           "case": "live SQLite and PostgreSQL firmware release, owner and fleet scope, transactional command creation and rollback, scoped device authorization, and duplicate-safe progress reports",
           "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_firmware.py",
+          "case": "Original Express and FastAPI match all eight mounted routes on SQLite and PostgreSQL, including validation envelopes, owner and device scope, private status responses, concurrent duplicate reports, and rollback after a later fixture command is rejected.",
+          "mode": "contract"
         }
       ],
       "implementation": [

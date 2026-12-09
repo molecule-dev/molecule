@@ -7,14 +7,19 @@ from urllib.parse import urlsplit
 from fastapi import APIRouter, Request, Response
 from pydantic import (
     BaseModel,
+    BeforeValidator,
     Field,
     StringConstraints,
-    ValidationError,
     field_validator,
 )
 
-from molecule_api.http import ApiError, json_response, parse_resource_input
+from molecule_api.http import ApiError, json_response
 from molecule_api.rate_limit import RateLimitProvider
+from molecule_api.request_validation import (
+    coerce_numeric_query,
+    validate_body,
+    validate_query,
+)
 from molecule_api.resources.device_tokens import DeviceTokens
 from molecule_api.resources.firmware import (
     Firmware,
@@ -31,13 +36,21 @@ from molecule_api.session import Sessions
 
 FirmwareDeviceAuthorizer = Callable[[Request], Awaitable[FirmwareDeviceIdentity | None]]
 Nonempty = Annotated[str, StringConstraints(min_length=1)]
+Integer = Annotated[int, BeforeValidator(coerce_numeric_query)]
+
+
+class FirmwareError(ApiError):
+    def response(self):
+        response = json_response({"error": str(self)}, self.status)
+        response.headers.update(self.headers or {})
+        return response
 
 
 class FirmwareFields(BaseModel):
     release_notes: str = ""
     download_url: str | None = None
     checksum: str | None = None
-    file_size: Annotated[int, Field(ge=0)] = 0
+    file_size: Annotated[Integer, Field(ge=0)] = 0
 
     @field_validator("download_url")
     @classmethod
@@ -68,8 +81,8 @@ class UpdateFirmware(FirmwareFields):
 
 
 class FirmwarePage(BaseModel):
-    page: Annotated[int, Field(gt=0, le=2**31 - 1)] = 1
-    limit: Annotated[int, Field(gt=0, le=500)] = 50
+    page: Annotated[Integer, Field(gt=0)] = 1
+    limit: Annotated[Integer, Field(gt=0, le=500)] = 50
 
 
 class FirmwareList(FirmwarePage):
@@ -115,26 +128,16 @@ def device_token_authorizer(
     return authorize
 
 
-def _query[T: FirmwarePage](model: type[T], request: Request) -> T:
-    try:
-        return model.model_validate(dict(request.query_params))
-    except ValidationError:
-        raise ApiError(
-            400, "validation.error.invalidInput", "Invalid firmware filters."
-        ) from None
+async def _query[T: FirmwarePage](model: type[T], request: Request) -> T:
+    return cast(T, (await validate_query(model)(request)).query)
 
 
 async def _body[T: BaseModel](request: Request, model: type[T]) -> T:
-    return await parse_resource_input(
-        request,
-        model,
-        validation_key="validation.error.invalidInput",
-        message="Invalid firmware request.",
-    )
+    return cast(T, (await validate_body(model)(request)).body)
 
 
-def _missing() -> ApiError:
-    return ApiError(404, "firmware.notFound", "Firmware version not found.")
+def _missing() -> FirmwareError:
+    return FirmwareError(404, "firmware.notFound", "Firmware version not found.")
 
 
 class FirmwareRoutes:
@@ -149,6 +152,14 @@ class FirmwareRoutes:
         self._sessions = sessions
         self._authorize_device = authorize_device
         self._rate_limit = rate_limit
+
+    async def _owner(self, request: Request) -> str:
+        try:
+            return (await self._sessions.authenticate(request)).user_id
+        except ApiError as error:
+            if error.status != 401:
+                raise
+            raise FirmwareError(401, "auth.unauthorized", "Unauthorized") from None
 
     def router(self) -> APIRouter:
         router = APIRouter(prefix="/firmware")
@@ -173,8 +184,8 @@ class FirmwareRoutes:
         return router
 
     async def list_firmware(self, request: Request) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
-        filters = _query(FirmwareList, request)
+        filters = await _query(FirmwareList, request)
+        owner = await self._owner(request)
         result = await self._firmware.list_firmware_for_owner(
             owner,
             device_type=filters.device_type,
@@ -185,7 +196,7 @@ class FirmwareRoutes:
         return json_response(result)
 
     async def get_firmware(self, request: Request, firmware_id: str) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
+        owner = await self._owner(request)
         if (
             row := await self._firmware.get_firmware_for_owner(owner, firmware_id)
         ) is None:
@@ -193,16 +204,16 @@ class FirmwareRoutes:
         return json_response(row)
 
     async def create_firmware(self, request: Request) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
         body = await _body(request, CreateFirmware)
+        owner = await self._owner(request)
         row = await self._firmware.create_firmware_for_owner(
             owner, cast(FirmwareCreate, body.model_dump())
         )
         return json_response(row, 201)
 
     async def update_firmware(self, request: Request, firmware_id: str) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
         body = await _body(request, UpdateFirmware)
+        owner = await self._owner(request)
         row = await self._firmware.update_firmware_for_owner(
             owner, firmware_id, body.model_dump(exclude_unset=True)
         )
@@ -211,7 +222,7 @@ class FirmwareRoutes:
         return json_response(row)
 
     async def publish_firmware(self, request: Request, firmware_id: str) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
+        owner = await self._owner(request)
         if (
             row := await self._firmware.publish_firmware_for_owner(owner, firmware_id)
         ) is None:
@@ -219,8 +230,8 @@ class FirmwareRoutes:
         return json_response(row)
 
     async def list_rollouts(self, request: Request) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
-        filters = _query(RolloutList, request)
+        filters = await _query(RolloutList, request)
+        owner = await self._owner(request)
         result = await self._firmware.list_rollouts_for_owner(
             owner,
             firmware_id=filters.firmware_id,
@@ -231,8 +242,8 @@ class FirmwareRoutes:
         return json_response(result)
 
     async def create_rollout(self, request: Request) -> Response:
-        owner = (await self._sessions.authenticate(request)).user_id
         body = await _body(request, CreateRollout)
+        owner = await self._owner(request)
         try:
             result = await self._firmware.create_rollout_for_owner(
                 owner,
@@ -245,12 +256,12 @@ class FirmwareRoutes:
             if error.reason == "not_found":
                 raise _missing() from None
             if error.reason == "not_published":
-                raise ApiError(
+                raise FirmwareError(
                     400,
                     "firmware.notPublished",
                     "Firmware must be published before rollout.",
                 ) from None
-            raise ApiError(
+            raise FirmwareError(
                 400,
                 "firmware.rolloutTargetsRequired",
                 "At least one owned device id or a fleet with members is required.",
@@ -265,21 +276,25 @@ class FirmwareRoutes:
         )
         identity = await self._authorize_device(request)
         if identity is None:
-            raise ApiError(
+            raise FirmwareError(
                 401, "devices.invalidToken", "Invalid device token.", headers=headers
             )
+        try:
+            body = await _body(request, DeviceReport)
+        except ApiError as error:
+            error.headers = {**headers, **(error.headers or {})}
+            raise
         if identity.device_id != device_id:
-            raise ApiError(
+            raise FirmwareError(
                 403,
                 "devices.tokenMismatch",
                 "Token does not match device.",
                 headers=headers,
             )
-        body = await _body(request, DeviceReport)
         if not await self._firmware.record_rollout_device_status(
             identity, rollout_id, body.status, body.error_message
         ):
-            raise ApiError(
+            raise FirmwareError(
                 404,
                 "firmware.taskNotFound",
                 "Firmware update task not found.",
