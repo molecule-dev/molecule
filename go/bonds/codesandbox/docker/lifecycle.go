@@ -15,6 +15,8 @@ import (
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 )
 
+type inspectedMount struct{ Type, Name, Destination string }
+
 type inspection struct {
 	ID      string
 	Created time.Time
@@ -32,6 +34,7 @@ type inspection struct {
 	NetworkSettings struct {
 		Ports map[string][]struct{ HostIP, HostPort string }
 	}
+	Mounts []inspectedMount
 }
 
 func (p *Provider) inspect(ctx context.Context, id string) (inspection, error) {
@@ -208,6 +211,80 @@ func (s *sandbox) Wake(ctx context.Context) error {
 		}
 	}
 	return err
+}
+
+func (s *sandbox) Hibernate(ctx context.Context) (codesandbox.Hibernation, error) {
+	if err := s.Sleep(ctx); err != nil {
+		if !errors.Is(err, codesandbox.ErrUnsupported) {
+			return codesandbox.Hibernation{}, err
+		}
+		before, err := s.usable(ctx, false)
+		if err != nil {
+			return codesandbox.Hibernation{}, err
+		}
+		volume := before.Config.Labels[labelVolume]
+		persistent := volume != "" && slices.ContainsFunc(before.Mounts, func(mount inspectedMount) bool {
+			return mount.Type == "volume" && mount.Name == volume && mount.Destination == "/workspace"
+		})
+		if !persistent {
+			return codesandbox.Hibernation{}, codesandbox.ErrUnsupported
+		}
+		// The daemon explicitly reported that freezing is unavailable. An owned
+		// stopped container can still retain its workspace for a subsequent start.
+		_, err = s.provider.api(ctx, httpclient.Request{Method: http.MethodPost,
+			URL: "/containers/" + s.id + "/stop", Query: url.Values{"t": {"2"}}}, nil)
+		if err != nil && ctx.Err() != nil {
+			return codesandbox.Hibernation{}, err
+		}
+		current, check := s.provider.inspect(ctx, s.id)
+		if check != nil {
+			return codesandbox.Hibernation{}, errors.Join(err, check)
+		}
+		if current.State.Paused {
+			return codesandbox.Hibernation{ProcessesPreserved: true, Mechanism: "pause"}, nil
+		}
+		if current.State.Running {
+			return codesandbox.Hibernation{}, errors.Join(err, codesandbox.ErrUpstream)
+		}
+		return codesandbox.Hibernation{Mechanism: "stop", Detail: "Docker freezer unavailable"}, nil
+	}
+	current, err := s.provider.inspect(ctx, s.id)
+	if err != nil {
+		return codesandbox.Hibernation{}, err
+	}
+	switch {
+	case current.State.Paused:
+		return codesandbox.Hibernation{ProcessesPreserved: true, Mechanism: "pause"}, nil
+	case !current.State.Running:
+		return codesandbox.Hibernation{Mechanism: "stop"}, nil
+	default:
+		return codesandbox.Hibernation{}, codesandbox.ErrUpstream
+	}
+}
+
+func (s *sandbox) Resume(ctx context.Context) (codesandbox.Hibernation, error) {
+	before, err := s.usable(ctx, false)
+	if err != nil {
+		return codesandbox.Hibernation{}, err
+	}
+	if err := s.Wake(ctx); err != nil {
+		return codesandbox.Hibernation{}, err
+	}
+	current, err := s.provider.inspect(ctx, s.id)
+	if err != nil {
+		return codesandbox.Hibernation{}, err
+	}
+	if !current.State.Running || current.State.Paused {
+		return codesandbox.Hibernation{}, codesandbox.ErrUpstream
+	}
+	if before.State.Running && !before.State.StartedAt.IsZero() && before.State.StartedAt.Equal(current.State.StartedAt) {
+		mechanism := "running"
+		if before.State.Paused {
+			mechanism = "unpause"
+		}
+		return codesandbox.Hibernation{ProcessesPreserved: true, Mechanism: mechanism}, nil
+	}
+	return codesandbox.Hibernation{Mechanism: "start"}, nil
 }
 
 func (s *sandbox) KeepAlive(ctx context.Context, duration time.Duration) error {

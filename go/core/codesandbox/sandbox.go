@@ -165,6 +165,23 @@ type Sandbox interface {
 	DeleteFile(context.Context, string) error
 }
 
+// Hibernation reports whether the provider preserved the running process tree.
+type Hibernation struct {
+	ProcessesPreserved bool   `json:"processesPreserved"`
+	Mechanism          string `json:"mechanism"`
+	Detail             string `json:"detail,omitempty"`
+}
+
+// Hibernator reports the actual cost of suspending a sandbox.
+type Hibernator interface {
+	Hibernate(context.Context) (Hibernation, error)
+}
+
+// Resumer reports whether applications kept running across the last wake.
+type Resumer interface {
+	Resume(context.Context) (Hibernation, error)
+}
+
 // RestrictedNetwork is implemented only by sandboxes with provider-enforced
 // outbound rules that can be checked from inside the guest before a credential
 // is delivered. A caller should treat either method returning an error as a

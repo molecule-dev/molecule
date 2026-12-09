@@ -35,9 +35,14 @@ func TestEngineLifecycleContract(t *testing.T) {
 	id := strings.Repeat("a", 64)
 	endpoint := "/containers/" + id
 	var paused atomic.Bool
+	var running atomic.Bool
+	var freezer atomic.Bool
+	var workspaceVolume atomic.Bool
+	var starts, stops atomic.Int32
 	var limitsSupported atomic.Bool
 	var updates atomic.Int32
 	limitsSupported.Store(true)
+	freezer.Store(true)
 	deadline := time.Now().Add(time.Hour).UTC()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -75,11 +80,20 @@ func TestEngineLifecycleContract(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_ = json.NewEncoder(w).Encode(map[string]string{"Id": id})
 		case "POST " + endpoint + "/start":
+			starts.Add(1)
+			running.Store(true)
 			w.WriteHeader(http.StatusNoContent)
 		case "GET " + endpoint + "/json":
+			labels := map[string]string{labelScope: scope, labelProject: scope, labelDeadline: deadline.Format(time.RFC3339Nano)}
+			var mounts []inspectedMount
+			if workspaceVolume.Load() {
+				labels[labelVolume] = "go-fixture-workspace"
+				mounts = []inspectedMount{{"volume", "go-fixture-workspace", "/workspace"}}
+			}
 			_ = json.NewEncoder(w).Encode(map[string]any{
-				"Id": id, "State": map[string]bool{"Running": true, "Paused": paused.Load()},
-				"Config": map[string]any{"Labels": map[string]string{labelScope: scope, labelProject: scope, labelDeadline: deadline.Format(time.RFC3339Nano)}},
+				"Id": id, "State": map[string]any{"Running": running.Load(), "Paused": paused.Load(),
+					"StartedAt": deadline.Add(time.Duration(starts.Load()) * time.Second)},
+				"Config": map[string]any{"Labels": labels}, "Mounts": mounts,
 			})
 		case "POST " + endpoint + "/update":
 			var requested map[string]int64
@@ -92,7 +106,16 @@ func TestEngineLifecycleContract(t *testing.T) {
 			updates.Add(1)
 			_, _ = w.Write([]byte(`{"Warnings":[]}`))
 		case "POST " + endpoint + "/pause":
+			if !freezer.Load() {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = w.Write([]byte(`{"message":"freezer not supported"}`))
+				return
+			}
 			paused.Store(true)
+			w.WriteHeader(http.StatusNoContent)
+		case "POST " + endpoint + "/stop":
+			stops.Add(1)
+			running.Store(false)
 			w.WriteHeader(http.StatusNoContent)
 		case "POST " + endpoint + "/unpause":
 			paused.Store(false)
@@ -146,6 +169,25 @@ func TestEngineLifecycleContract(t *testing.T) {
 	desc, err = provider.Describe(ctx, handle.ID())
 	if err != nil || desc.Status != codesandbox.Running || !desc.EndsAt.Equal(deadline) {
 		t.Fatalf("resumed descriptor changed its lifetime or state: %+v, %v", desc, err)
+	}
+	hibernator := handle.(codesandbox.Hibernator)
+	resumer := handle.(codesandbox.Resumer)
+	if outcome, err := hibernator.Hibernate(ctx); err != nil || !outcome.ProcessesPreserved || outcome.Mechanism != "pause" {
+		t.Fatalf("pause did not report process preservation: %+v, %v", outcome, err)
+	}
+	if outcome, err := resumer.Resume(ctx); err != nil || !outcome.ProcessesPreserved || outcome.Mechanism != "unpause" {
+		t.Fatalf("resume did not report the same Docker process tree: %+v, %v", outcome, err)
+	}
+	freezer.Store(false)
+	if _, err := hibernator.Hibernate(ctx); !errors.Is(err, codesandbox.ErrUnsupported) || stops.Load() != 0 || !running.Load() {
+		t.Fatal("the stop fallback could discard the ephemeral workspace")
+	}
+	workspaceVolume.Store(true)
+	if outcome, err := hibernator.Hibernate(ctx); err != nil || outcome.ProcessesPreserved || outcome.Mechanism != "stop" || stops.Load() != 1 {
+		t.Fatalf("persistent stop did not report a process restart: %+v, %v", outcome, err)
+	}
+	if outcome, err := resumer.Resume(ctx); err != nil || outcome.ProcessesPreserved || outcome.Mechanism != "start" || starts.Load() != 2 {
+		t.Fatalf("stopped sandbox incorrectly reported process recovery: %+v, %v", outcome, err)
 	}
 }
 
