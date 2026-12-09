@@ -5,7 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
-	"strconv"
+	"net/url"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/article"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var articleSchema = []string{
@@ -135,13 +136,13 @@ func (h handlers) listArticles(w http.ResponseWriter, r *http.Request) {
 	viewer, _ := h.auth.authenticate(r)
 	w.Header().Set("Cache-Control", "no-store")
 	q := r.URL.Query()
-	author := strings.TrimSpace(q.Get("authorId"))
+	author := articleQueryString(q, "authorId")
 	if author == "" {
-		author = strings.TrimSpace(q.Get("author"))
+		author = articleQueryString(q, "author")
 	}
 	limit, offset := articlePaging(r)
-	result, err := h.articles.List(r.Context(), article.Filter{ViewerID: viewer.UserID, AuthorID: author, FavoritedBy: strings.TrimSpace(q.Get("favoritedBy")),
-		Tag: strings.TrimSpace(q.Get("tag")), Status: strings.TrimSpace(q.Get("status")), Query: q.Get("q"), Limit: limit, Offset: offset})
+	result, err := h.articles.List(r.Context(), article.Filter{ViewerID: viewer.UserID, AuthorID: author, FavoritedBy: articleQueryString(q, "favoritedBy"),
+		Tag: articleQueryString(q, "tag"), Status: articleQueryString(q, "status"), Query: articleQueryString(q, "q"), Limit: limit, Offset: offset})
 	articleResponse(w, 200, result, err, "listFailed", "Failed to list articles")
 }
 
@@ -155,7 +156,7 @@ func (h handlers) articleFeed(w http.ResponseWriter, r *http.Request, viewer ide
 func (h handlers) articleTags(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Cache-Control", "no-store")
 	var cap *int
-	if limit, err := strconv.Atoi(strings.TrimSpace(r.URL.Query().Get("limit"))); err == nil {
+	if limit, ok := validation.QueryDecimalPrefixValue(r.URL.Query().Get("limit")); ok {
 		cap = &limit
 	}
 	result, err := h.articles.Tags(r.Context(), cap)
@@ -189,37 +190,33 @@ func (h handlers) favoriteArticle(w http.ResponseWriter, r *http.Request, viewer
 }
 
 func parseArticle(w http.ResponseWriter, r *http.Request, create bool) (article.Input, bool) {
-	var fields map[string]json.RawMessage
-	var in article.Input
-	if !httpmiddleware.ParseJSON(r, w, &fields) {
-		return in, false
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return article.Input{}, false
 	}
-	if create {
-		delete(fields, "preserveSlug")
-	}
-	for _, field := range []struct {
-		name   string
-		target any
-	}{
-		{"title", &in.Title}, {"description", &in.Description}, {"body", &in.Body}, {"tagList", &in.TagList},
-		{"status", &in.Status}, {"metadata", &in.Metadata}, {"preserveSlug", &in.PreserveSlug},
-	} {
-		if value, ok := fields[field.name]; ok && (string(value) == "null" || json.Unmarshal(value, field.target) != nil) {
-			articleResponse(w, 400, nil, article.Invalid(field.name+": Invalid input"), "", "")
-			return in, false
-		}
+	in, err := article.DecodeInput(raw, create)
+	if err != nil {
+		articleResponse(w, 400, nil, err, "", "")
+		return article.Input{}, false
 	}
 	return in, true
 }
 
 func articlePaging(r *http.Request) (int, int) {
 	query := r.URL.Query()
-	limit, err := strconv.Atoi(strings.TrimSpace(query.Get("limit")))
-	if err != nil {
+	limit, valid := validation.QueryDecimalPrefixValue(query.Get("limit"))
+	if !valid {
 		limit = 20
 	}
-	offset, _ := strconv.Atoi(strings.TrimSpace(query.Get("offset")))
+	offset := validation.QueryDecimalPrefix(query.Get("offset"))
 	return max(1, limit), max(0, offset)
+}
+
+func articleQueryString(values url.Values, key string) string {
+	if list := values[key]; len(list) == 1 {
+		return strings.TrimFunc(list[0], validation.JavaScriptWhitespace)
+	}
+	return ""
 }
 
 func articleResponse(w http.ResponseWriter, status int, result any, err error, suffix, message string) {

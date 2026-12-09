@@ -64,6 +64,12 @@ func JavaScriptWhitespace(value rune) bool {
 // QueryDecimalPrefix parses the leading signed decimal of an HTTP query value.
 // Absent digits produce zero and overflow is bounded by the platform integer range.
 func QueryDecimalPrefix(raw string) int {
+	value, _ := QueryDecimalPrefixValue(raw)
+	return value
+}
+
+// QueryDecimalPrefixValue distinguishes an absent number from an explicit zero.
+func QueryDecimalPrefixValue(raw string) (int, bool) {
 	value := strings.TrimLeftFunc(raw, JavaScriptWhitespace)
 	start := 0
 	if strings.HasPrefix(value, "+") || strings.HasPrefix(value, "-") {
@@ -74,10 +80,10 @@ func QueryDecimalPrefix(raw string) int {
 		end++
 	}
 	if end == start {
-		return 0
+		return 0, false
 	}
 	integer, _ := strconv.ParseInt(value[:end], 10, strconv.IntSize)
-	return int(integer)
+	return int(integer), true
 }
 
 var decimalQueryNumber = regexp.MustCompile(`^[+-]?(?:[0-9]+(?:\.[0-9]*)?|\.[0-9]+)(?:[eE][+-]?[0-9]+)?$`)

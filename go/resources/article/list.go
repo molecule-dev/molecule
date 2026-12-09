@@ -10,6 +10,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/user"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 	"golang.org/x/text/collate"
 	"golang.org/x/text/language"
 )
@@ -36,7 +37,7 @@ func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 			where = append(where, eq("status", Published))
 		}
 	default:
-		return page, Invalid(": Invalid publication state")
+		return page, Invalid(invalidFilterStatus)
 	}
 	if author != "" {
 		if !uuid.Valid(author) {
@@ -61,7 +62,7 @@ func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 		}
 		where = append(where, inIDs("id", matches))
 	}
-	if query := strings.TrimSpace(filter.Query); query != "" {
+	if query := strings.TrimFunc(filter.Query, validation.JavaScriptWhitespace); query != "" {
 		matches := make(map[string]struct{})
 		for _, field := range []string{"title", "description", "body", "tagList"} {
 			condition := database.Condition{Field: field, Operator: database.ContainsFold, Value: query}

@@ -2,11 +2,8 @@
 package article
 
 import (
-	"encoding/json"
 	"errors"
 	"slices"
-	"strings"
-	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/resources/user"
 )
@@ -109,26 +106,23 @@ func (in Input) fields(create bool) (map[string]any, []string, error) {
 	} {
 		if field.value == nil {
 			if create && field.nonempty {
-				return nil, nil, Invalid(field.name + ": Required")
+				return nil, nil, Invalid(field.name + ": " + invalidType("string", nil))
 			}
 			continue
 		}
-		value := *field.value
-		if field.nonempty {
-			value = strings.TrimSpace(value)
-		}
-		if field.nonempty && value == "" || len(utf16.Encode([]rune(value))) > field.max {
-			return nil, nil, Invalid(field.name + ": Invalid length")
+		value, issue := normalizeText(*field.value, field.nonempty, field.max)
+		if issue != "" {
+			return nil, nil, Invalid(field.name + ": " + issue)
 		}
 		values[field.name] = value
 	}
 	if in.Status != nil && *in.Status != Draft && *in.Status != Published {
-		return nil, nil, Invalid("status: Invalid publication state")
+		return nil, nil, Invalid("status: " + invalidStatus)
 	}
 	if in.Metadata != nil {
-		encoded, err := json.Marshal(in.Metadata)
-		if err != nil || len(utf16.Encode([]rune(string(encoded)))) > 16_384 {
-			return nil, nil, Invalid("metadata: metadata must be at most 16 KB serialized")
+		encoded, err := encodeMetadata(in.Metadata)
+		if err != nil {
+			return nil, nil, err
 		}
 		values["metadata"] = string(encoded)
 	}
@@ -140,8 +134,8 @@ func (in Input) fields(create bool) (map[string]any, []string, error) {
 	}
 	tags := make([]string, 0, len(*in.TagList))
 	for _, tag := range *in.TagList {
-		tag = strings.TrimSpace(tag)
-		if tag == "" || len(utf16.Encode([]rune(tag))) > 50 {
+		tag, issue := normalizeText(tag, true, 50)
+		if issue != "" {
 			return nil, nil, Invalid("tagList: Invalid tag length")
 		}
 		if !slices.Contains(tags, tag) {

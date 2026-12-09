@@ -72,16 +72,41 @@ func articleHTTP(t *testing.T, pool database.Pool) {
 	if got := decode(f.call(200, "GET", path+"/go-legacy", "", "").Body.Bytes()); got.Status != article.Published || got.PublishedAt == nil || *got.PublishedAt != got.CreatedAt {
 		t.Fatal("legacy rows were made private or lost timestamp fallback")
 	}
+	invalid := func(method, url, request, want string) {
+		t.Helper()
+		var failure struct {
+			Error, ErrorKey string
+		}
+		if json.Unmarshal(f.call(400, method, url, author, request).Body.Bytes(), &failure) != nil ||
+			failure.ErrorKey != "article.error.validationFailed" || failure.Error != want {
+			t.Fatalf("article validation did not match the source error shape: %+v", failure)
+		}
+	}
 	f.call(401, "POST", path, "", `{"title":"Go denied","body":"Go body"}`)
-	f.call(400, "POST", path, author, `{"title":"Go missing body"}`)
-	f.call(400, "POST", path, author, `{"title":"Go invalid tag","body":"Text","tagList":[" "]}`)
-	f.call(400, "POST", path, author, `{"title":"Go invalid metadata","body":"Text","metadata":null}`)
-	f.call(400, "GET", path+"?status=unknown", "", "")
+	invalid("POST", path, `{}`, "title: Invalid input: expected string, received undefined, body: Invalid input: expected string, received undefined")
+	invalid("POST", path, `null`, ": Invalid input: expected object, received null")
+	invalid("POST", path, `{"metadata":[],"status":0,"tagList":[null," "],"body":false,"description":3,"title":" "}`,
+		`title: Too small: expected string to have >=1 characters, description: Invalid input: expected string, received number, body: Invalid input: expected string, received boolean, tagList.0: Invalid input: expected string, received null, tagList.1: Too small: expected string to have >=1 characters, status: Invalid option: expected one of "draft"|"published", metadata: Invalid input: expected record, received array`)
+	invalid("GET", path+"?status=unknown", "", `: Invalid option: expected one of "draft"|"published"|"all"`)
+	if result := page(path+"?status=draft&status=unknown&limit=0junk", ""); result.Total != 1 || result.Limit != 1 {
+		t.Fatal("repeated status or numeric-prefix pagination did not match the article contract")
+	}
+	longTitle := strings.Repeat("😀", 300)
+	metadataText := strings.Repeat("<", 10000)
+	unicodeEntry := decode(f.call(201, "POST", path, author, `{"title":"`+longTitle+`","body":"\ufeffGo Unicode text\ufeff",`+
+		`"status":"draft","tagList":["\ufeffgo-tag\ufeff"],"metadata":{"text":"`+metadataText+`"},"preserveSlug":0}`).Body.Bytes())
+	if unicodeEntry.Title != longTitle || unicodeEntry.Body != "Go Unicode text" || !slices.Equal(unicodeEntry.TagList, []string{"go-tag"}) ||
+		unicodeEntry.Metadata["text"] != metadataText {
+		t.Fatal("Unicode normalization, JavaScript metadata size, or unknown-field stripping changed")
+	}
+	f.call(204, "DELETE", path+"/"+unicodeEntry.Slug, author, "")
 	draft := decode(f.call(201, "POST", path, author, `{"title":" Feed ","body":" A go-draft ","status":"draft","tagList":["go-secret"],"metadata":{"label":"go-meta"}}`).Body.Bytes())
 	if draft.Slug != "feed-2" || draft.AuthorID != authorID || draft.Author == nil || draft.Author.ID != authorID || draft.PublishedAt != nil || draft.Body != "A go-draft" || draft.Metadata["label"] != "go-meta" {
 		t.Fatal("draft creation lost timestamp, identity, slug reservation or metadata")
 	}
 	draftPath := path + "/" + draft.Slug
+	invalid("PUT", draftPath, `{"metadata":null,"preserveSlug":0,"status":"go-invalid"}`,
+		`status: Invalid option: expected one of "draft"|"published", preserveSlug: Invalid input, metadata: Invalid input: expected record, received null`)
 	f.call(404, "GET", draftPath, "", "")
 	f.call(404, "PUT", draftPath, reader, `{"body":"go-forbidden"}`)
 	f.call(404, "DELETE", draftPath, reader, "")
