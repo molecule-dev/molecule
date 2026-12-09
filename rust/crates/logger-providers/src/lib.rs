@@ -9,7 +9,7 @@ use std::{
     io::{self, Write},
     path::Path,
     sync::{
-        Arc, Mutex, OnceLock,
+        Arc, LazyLock, Mutex, OnceLock,
         atomic::{AtomicU8, Ordering},
     },
 };
@@ -22,6 +22,12 @@ use molecule_api::{
 use serde_json::{Map, Value, json};
 
 pub use activity::ConsoleActivity;
+
+static PINO_HOST: LazyLock<Option<String>> = LazyLock::new(|| {
+    hostname::get()
+        .ok()
+        .map(|name| name.to_string_lossy().into_owned())
+});
 
 /// Complete lines are delivered as one operation so concurrent writers cannot interleave records.
 pub trait Destination: Send + Sync {
@@ -463,6 +469,11 @@ fn format_line(
             fields.insert("time".into(), Value::from(now.timestamp_millis()));
             fields.insert("pid".into(), Value::from(std::process::id()));
             fields.insert("msg".into(), Value::from(entry.message));
+            if let Some(host) = PINO_HOST.as_deref() {
+                fields
+                    .entry("hostname".to_owned())
+                    .or_insert_with(|| Value::from(host));
+            }
             if let Some(name) = name {
                 fields.insert("name".into(), Value::from(name));
             }

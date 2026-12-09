@@ -349,6 +349,12 @@ fn pino_uses_the_explicit_destination_and_preserves_instance_and_target_levels()
     let record: Value = serde_json::from_str(&output[0].1).unwrap();
     assert_eq!(record["name"], "rust-pino");
     assert_eq!(record["level"], 50);
+    assert_eq!(record["pid"], std::process::id());
+    assert!(
+        record["hostname"]
+            .as_str()
+            .is_some_and(|host| !host.is_empty())
+    );
     assert_eq!(record["phase"], "rust-fixture");
     assert!(alternate.records.lock().unwrap().is_empty());
 
