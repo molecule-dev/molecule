@@ -423,6 +423,18 @@
         "case": "anthropic_truncation_overload_and_cancellation_keep_usage_and_redact_errors",
         "mode": "stub-server",
         "path": "rust/crates/ai-anthropic/tests/anthropic_contract.rs"
+      },
+      {
+        "case": "ai_core_distinguishes_missing_and_ambiguous_defaults_in_each_application",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_core_contract.rs",
+        "receipt": "rust/evidence/ai-defaults-deepseek-image-typescript-contract.json"
+      },
+      {
+        "case": "ai_core_accepts_only_finite_nonnegative_image_token_ceilings",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/ai_core_contract.rs",
+        "receipt": "rust/evidence/ai-defaults-deepseek-image-typescript-contract.json"
       }
     ],
     "implementation": [
@@ -768,6 +780,12 @@
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/47828422386/job/146660657187",
         "runtimeCommit": "5a165fe03760104a75fb761bceb2e30635a87fdb",
         "url": "https://github.com/molecule-dev/mlcl/blob/4ceaba3fdac73c6dcbd3e105edaa02a9080d3279/scripts/verify-rust-backend.mjs"
+      },
+      {
+        "case": "deepseek_prices_supported_images_only_on_native_endpoints_after_alias_resolution",
+        "mode": "contract",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/ai-defaults-deepseek-image-typescript-contract.json"
       }
     ],
     "implementation": [
