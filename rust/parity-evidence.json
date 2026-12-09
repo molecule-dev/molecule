@@ -3193,6 +3193,11 @@
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs",
         "receipt": "rust/evidence/mysql-store-mutations-live.json"
+      },
+      {
+        "case": "mysql_environment_opens_the_configured_isolated_database",
+        "mode": "local-live",
+        "path": "rust/crates/sqlx/tests/database_contract.rs"
       }
     ],
     "implementation": [

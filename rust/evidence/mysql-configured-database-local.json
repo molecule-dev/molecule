@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d81c95439020ef4e3966a5d36dc80f81c687fe64",
+  "sourceTree": "48e5bc770c83cfc2584147e281815451d44cc1dc",
+  "verifiedAt": "2026-12-09T01:58:00Z",
+  "environment": "molecule local Docker Compose",
+  "isolationPrefix": "rust-",
+  "services": {
+    "MySQL": {
+      "cases": [
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "mysql_environment_opens_the_configured_isolated_database",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "mysql_bindings_session_modes_errors_and_rollback",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "scope": "Connected via the MySQL environment configuration to the isolated MySQL 8.4 container. Verified native prepared parameters, session modes, rollback, and error classification in the same rust-prefixed database."
+}
