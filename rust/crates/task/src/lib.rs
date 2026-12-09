@@ -2,6 +2,7 @@
 
 mod routes;
 mod store;
+mod validation;
 
 use std::num::NonZeroU32;
 

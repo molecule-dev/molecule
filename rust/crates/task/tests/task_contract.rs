@@ -9,6 +9,7 @@ use axum::{
 use molecule_api::{
     bond::Registry,
     database::{Database, Parameter},
+    i18n::{I18N, TranslateOptions, Translator, Values},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_password_bcrypt::Bcrypt;
@@ -72,6 +73,127 @@ async fn register(api: &Router) -> (Uuid, String) {
     )
 }
 
+struct FixtureTranslations;
+
+impl Translator for FixtureTranslations {
+    fn translate(&self, key: &str, _: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        format!("rust-task-locale {key}")
+    }
+}
+
+async fn assert_body_validation(app: &Router, token: Option<&str>, task: &str) {
+    let issue = |field, code, message| json!({"field":field,"code":code,"message":message});
+    let cases = [
+        (
+            "POST",
+            "/tasks",
+            json!({"title":7,"description":null,"parent_id":"rust-invalid-id","priority":3.5,"due_date":false,"due_time":19,"recurrence_rule":[],"position":"0"}),
+            vec![
+                issue(
+                    "title",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                issue(
+                    "description",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+                issue("parent_id", "invalid_format", "Invalid UUID"),
+                issue(
+                    "priority",
+                    "invalid_type",
+                    "Invalid input: expected int, received number",
+                ),
+                issue(
+                    "due_date",
+                    "invalid_type",
+                    "Invalid input: expected string, received boolean",
+                ),
+                issue(
+                    "due_time",
+                    "invalid_type",
+                    "Invalid input: expected string, received number",
+                ),
+                issue(
+                    "recurrence_rule",
+                    "invalid_type",
+                    "Invalid input: expected string, received array",
+                ),
+                issue(
+                    "position",
+                    "invalid_type",
+                    "Invalid input: expected number, received string",
+                ),
+            ],
+        ),
+        (
+            "PUT",
+            task,
+            json!({"title":"","description":null,"priority":0,"is_completed":"no"}),
+            vec![
+                issue(
+                    "title",
+                    "too_small",
+                    "Too small: expected string to have >=1 characters",
+                ),
+                issue(
+                    "description",
+                    "invalid_type",
+                    "Invalid input: expected string, received null",
+                ),
+                issue(
+                    "priority",
+                    "too_small",
+                    "Too small: expected number to be >=1",
+                ),
+                issue(
+                    "is_completed",
+                    "invalid_type",
+                    "Invalid input: expected boolean, received string",
+                ),
+            ],
+        ),
+        (
+            "POST",
+            "/tasks/reorder",
+            json!({"tasks":[{},null,{"id":"rust-invalid-id","position":[]}]}),
+            vec![
+                issue(
+                    "tasks.0.id",
+                    "invalid_type",
+                    "Invalid input: expected string, received undefined",
+                ),
+                issue(
+                    "tasks.0.position",
+                    "invalid_type",
+                    "Invalid input: expected number, received undefined",
+                ),
+                issue(
+                    "tasks.1",
+                    "invalid_type",
+                    "Invalid input: expected object, received null",
+                ),
+                issue("tasks.2.id", "invalid_format", "Invalid UUID"),
+                issue(
+                    "tasks.2.position",
+                    "invalid_type",
+                    "Invalid input: expected number, received array",
+                ),
+            ],
+        ),
+    ];
+    for (method, path, payload, errors) in cases {
+        assert_eq!(
+            call(app, method, path, token, payload).await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed","errors":errors})
+            )
+        );
+    }
+}
+
 async fn assert_contract(db: Arc<dyn Database>) {
     let seed = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
     let auth = Auth::with_password_provider(
@@ -83,9 +205,10 @@ async fn assert_contract(db: Arc<dyn Database>) {
     .await
     .unwrap();
     let store = TaskStore::open(db.clone()).await.unwrap();
+    let registry = Arc::new(Registry::default());
     let app = auth
         .router()
-        .merge(Tasks::new(store, auth, Arc::new(Registry::default())).router());
+        .merge(Tasks::new(store, auth, registry.clone()).router());
     let (owner, token) = register(&app).await;
     let (other, other_token) = register(&app).await;
     let as_owner = Some(token.as_str());
@@ -112,6 +235,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
     assert!(parent.get("owner_id").is_none());
     let id = parent["id"].as_str().unwrap();
     let path = format!("/tasks/{id}");
+    assert_body_validation(&app, as_owner, &path).await;
     let title = format!("rust-{}", "💚".repeat(995));
     let (status, child) = call(
         &app,
@@ -119,7 +243,7 @@ async fn assert_contract(db: Arc<dyn Database>) {
         "/tasks",
         as_owner,
         json!({
-            "title":title,"parent_id":id,"priority":3,"position":1.5
+            "title":title,"parent_id":id,"priority":3.0,"position":1.5
         }),
     )
     .await;
@@ -320,6 +444,45 @@ async fn assert_contract(db: Arc<dyn Database>) {
         call(&app, "GET", &path, as_owner, Value::Null).await.0,
         StatusCode::NOT_FOUND
     );
+    registry.bond(I18N, Arc::new(FixtureTranslations));
+    for (method, route, token, body, status, key) in [
+        (
+            "GET",
+            "/tasks",
+            None,
+            Value::Null,
+            StatusCode::UNAUTHORIZED,
+            "resource.error.unauthorized",
+        ),
+        (
+            "GET",
+            "/tasks?limit=0",
+            as_owner,
+            Value::Null,
+            StatusCode::BAD_REQUEST,
+            "validation.failed",
+        ),
+        (
+            "POST",
+            "/tasks",
+            as_owner,
+            json!({"title":null}),
+            StatusCode::BAD_REQUEST,
+            "validation.failed",
+        ),
+        (
+            "GET",
+            &path,
+            as_other,
+            Value::Null,
+            StatusCode::NOT_FOUND,
+            "task.notFound",
+        ),
+    ] {
+        let (returned_status, returned_body) = call(&app, method, route, token, body).await;
+        assert_eq!(returned_status, status);
+        assert_eq!(returned_body["error"], format!("rust-task-locale {key}"));
+    }
     for user in [owner, other] {
         db.query(
             "DELETE FROM tasks WHERE owner_id=$1",

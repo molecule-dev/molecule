@@ -13,17 +13,16 @@ use molecule_api::{
     bond::Registry,
     database::DatabaseError,
     i18n::{TranslateOptions, translate},
-    middleware::{
-        body::JsonBody,
-        validation::{ValidationIssue, coerce_number, query_values},
-    },
+    middleware::validation::{ValidatedBody, ValidationIssue, coerce_number, query_values},
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
-use serde::Deserialize;
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use crate::{CreateTask, DateFilter, ListTasks, Position, TaskPatch, TaskStore};
+use crate::{
+    DateFilter, ListTasks, TaskStore,
+    validation::{CreateSchema, PatchSchema, ReorderSchema, parse_uuid},
+};
 
 #[derive(Clone)]
 struct Resource {
@@ -49,22 +48,27 @@ impl Tasks {
             .route("/tasks", get(list).post(create))
             .route("/tasks/reorder", post(reorder))
             .route("/tasks/{id}", get(read).put(update).delete(remove))
-            .route_layer(middleware::from_fn_with_state(self.auth.clone(), authorize))
+            .route_layer(middleware::from_fn_with_state(
+                (self.auth.clone(), self.resource.registry.clone()),
+                authorize,
+            ))
+            .layer(Extension(self.resource.registry.clone()))
             .with_state(self.resource.clone())
     }
 }
 
-async fn authorize(state: State<Auth>, request: Request, next: Next) -> Response {
-    match authenticate_resource(state, request, next).await {
+async fn authorize(
+    State((auth, registry)): State<(Auth, Arc<Registry>)>,
+    request: Request,
+    next: Next,
+) -> Response {
+    match authenticate_resource(State(auth), request, next).await {
         Ok(response) => response,
         Err(error) => {
             let response = error.into_response();
             if response.status() == StatusCode::UNAUTHORIZED {
-                return (
-                    StatusCode::UNAUTHORIZED,
-                    Json(json!({"error":"Unauthorized."})),
-                )
-                    .into_response();
+                let message = localized(&registry, "resource.error.unauthorized", "Unauthorized.");
+                return (StatusCode::UNAUTHORIZED, Json(json!({"error":message}))).into_response();
             }
             response
         }
@@ -75,7 +79,7 @@ type ApiResult = Result<Response, Failure>;
 
 enum Failure {
     NotFound(String),
-    Invalid(Vec<Value>),
+    Invalid(String, Vec<ValidationIssue>),
     Unavailable,
 }
 
@@ -89,24 +93,35 @@ impl IntoResponse for Failure {
     fn into_response(self) -> Response {
         match self {
             Self::NotFound(message) => (StatusCode::NOT_FOUND, Json(json!({"error":message}))).into_response(),
-            Self::Invalid(errors) => (StatusCode::BAD_REQUEST, Json(json!({"error":"Validation failed","errors":errors}))).into_response(),
+            Self::Invalid(message, errors) => (StatusCode::BAD_REQUEST, Json(json!({"error":message,"errors":errors}))).into_response(),
             Self::Unavailable => (StatusCode::INTERNAL_SERVER_ERROR,
                 Json(json!({"error":"Something went wrong.","errorKey":"resource.error.unknownError"}))).into_response(),
         }
     }
 }
 
+fn localized(registry: &Registry, key: &str, fallback: &str) -> String {
+    translate(
+        registry,
+        key,
+        None,
+        TranslateOptions {
+            default_value: Some(fallback),
+            ..TranslateOptions::default()
+        },
+    )
+}
+
 impl Resource {
     fn missing(&self) -> Failure {
-        Failure::NotFound(translate(
-            &self.registry,
-            "task.notFound",
-            None,
-            TranslateOptions {
-                default_value: Some("Task not found"),
-                ..TranslateOptions::default()
-            },
-        ))
+        Failure::NotFound(localized(&self.registry, "task.notFound", "Task not found"))
+    }
+
+    fn invalid(&self, issues: Vec<ValidationIssue>) -> Failure {
+        Failure::Invalid(
+            localized(&self.registry, "validation.failed", "Validation failed"),
+            issues,
+        )
     }
 
     fn id(&self, value: &str) -> Result<Uuid, Failure> {
@@ -115,51 +130,26 @@ impl Resource {
 }
 
 #[derive(Default)]
-struct Validation(Vec<Value>);
+struct Validation(Vec<ValidationIssue>);
 
 impl Validation {
     fn add(&mut self, field: &str, code: &'static str, message: impl Into<String>) {
-        self.0
-            .push(json!({"field":field,"code":code,"message":message.into()}));
+        self.0.push(ValidationIssue::new(field, message, code));
     }
 
-    fn text(&mut self, name: &str, value: Option<&str>, minimum: usize, maximum: usize) {
-        let Some(value) = value else { return };
-        let length = value.chars().count();
-        if length < minimum {
-            self.add(
-                name,
-                "too_small",
-                format!("Too small: expected string to have >={minimum} characters"),
-            );
-        } else if length > maximum {
-            self.add(
-                name,
-                "too_big",
-                format!("Too big: expected string to have <={maximum} characters"),
-            );
-        }
-    }
-
-    fn finish(self) -> Result<(), Failure> {
+    fn finish(self) -> Result<(), Vec<ValidationIssue>> {
         if self.0.is_empty() {
             Ok(())
         } else {
-            Err(Failure::Invalid(self.0))
+            Err(self.0)
         }
     }
 }
 
-fn list_query(query: &Map<String, Value>) -> Result<ListTasks, Failure> {
+fn list_query(query: &Map<String, Value>) -> Result<ListTasks, Vec<ValidationIssue>> {
     let mut issues = Validation::default();
     let parent_id = query_text(query, "parent_id", &mut issues).map(|value| {
-        let parsed = Uuid::parse_str(value).ok().filter(|uuid| {
-            value.len() == 36
-                && (uuid.is_nil()
-                    || uuid.is_max()
-                    || (uuid.get_variant() == uuid::Variant::RFC4122
-                        && (1..=8).contains(&uuid.get_version_num())))
-        });
+        let parsed = parse_uuid(value);
         if parsed.is_none() {
             issues.add("parent_id", "invalid_format", "Invalid UUID");
         }
@@ -213,11 +203,9 @@ fn query_text<'a>(
     if let Some(text) = value.as_str() {
         Some(text)
     } else {
-        issues.0.push(json!(ValidationIssue::expected(
-            field,
-            "string",
-            Some(value)
-        )));
+        issues
+            .0
+            .push(ValidationIssue::expected(field, "string", Some(value)));
         None
     }
 }
@@ -272,29 +260,21 @@ fn integer_query(
     None
 }
 
-#[derive(Deserialize)]
-struct Reorder {
-    tasks: Vec<Position>,
-}
-
 async fn list(
     State(resource): State<Resource>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     RawQuery(query): RawQuery,
 ) -> ApiResult {
-    let query = list_query(&query_values(query.as_deref().unwrap_or_default()))?;
+    let query = list_query(&query_values(query.as_deref().unwrap_or_default()))
+        .map_err(|issues| resource.invalid(issues))?;
     Ok(Json(resource.store.list(user, &query).await?).into_response())
 }
 
 async fn create(
     State(resource): State<Resource>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<CreateTask>,
+    ValidatedBody(value): ValidatedBody<CreateSchema>,
 ) -> ApiResult {
-    let mut issues = Validation::default();
-    issues.text("title", Some(&value.title), 1, 1000);
-    issues.text("description", value.description.as_deref(), 0, 10_000);
-    issues.finish()?;
     Ok((
         StatusCode::CREATED,
         Json(resource.store.create(user, &value).await?),
@@ -319,27 +299,8 @@ async fn update(
     State(resource): State<Resource>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<TaskPatch>,
+    ValidatedBody(value): ValidatedBody<PatchSchema>,
 ) -> ApiResult {
-    let mut issues = Validation::default();
-    issues.text("title", value.title.as_deref(), 1, 1000);
-    if value.description.as_ref().is_some_and(Option::is_none) {
-        issues.add(
-            "description",
-            "invalid_type",
-            "Invalid input: expected string, received null",
-        );
-    }
-    issues.text(
-        "description",
-        value
-            .description
-            .as_ref()
-            .and_then(|value| value.as_deref()),
-        0,
-        10_000,
-    );
-    issues.finish()?;
     let task = resource
         .store
         .update(user, resource.id(&id)?, &value)
@@ -362,17 +323,8 @@ async fn remove(
 async fn reorder(
     State(resource): State<Resource>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<Reorder>,
+    ValidatedBody(positions): ValidatedBody<ReorderSchema>,
 ) -> ApiResult {
-    if value.tasks.is_empty() {
-        let mut issues = Validation::default();
-        issues.add(
-            "tasks",
-            "too_small",
-            "Too small: expected array to have >=1 items",
-        );
-        issues.finish()?;
-    }
-    let updated = resource.store.reorder(user, &value.tasks).await?;
+    let updated = resource.store.reorder(user, &positions).await?;
     Ok(Json(json!({"updated":updated})).into_response())
 }
