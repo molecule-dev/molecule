@@ -15135,6 +15135,16 @@
           "case": "sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transaction",
           "mode": "contract",
           "path": "rust/crates/search/tests/database_search_contract.rs"
+        },
+        {
+          "case": "sqlite_search_can_share_and_roll_back_the_callers_transaction",
+          "mode": "contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
+        },
+        {
+          "case": "sqlite_search_keeps_combining_marks_and_private_use_letters_in_prefixes",
+          "mode": "contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
         }
       ],
       "implementation": [
