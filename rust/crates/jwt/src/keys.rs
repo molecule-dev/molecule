@@ -1,8 +1,12 @@
 //! Explicit creation and storage of RSA signing material.
 
-use std::{fs, io, io::Write as _, path::Path};
+use std::{
+    fs,
+    io::{self, Read as _, Write as _},
+    path::{Component, Path},
+};
 
-use molecule_api::jwt::JwtError;
+use molecule_api::jwt::{Algorithm, JwtError};
 use rand::rngs::OsRng;
 use rsa::{
     RsaPrivateKey,
@@ -11,7 +15,10 @@ use rsa::{
 use tempfile::NamedTempFile;
 use zeroize::Zeroizing;
 
-use crate::MIN_RSA_BITS;
+use crate::{JsonWebToken, MAX_KEY_BYTES, MIN_RSA_BITS};
+
+const PRIVATE_PEM: &str = "jwt_private_key.pem";
+const PUBLIC_PEM: &str = "jwt_public_key.pem";
 
 pub struct RsaKeyPair {
     private: Zeroizing<String>,
@@ -50,8 +57,8 @@ impl RsaKeyPair {
             options.mode(0o700);
         }
         options.create(directory)?;
-        let private_path = directory.join("jwt_private_key.pem");
-        let public_path = directory.join("jwt_public_key.pem");
+        let private_path = directory.join(PRIVATE_PEM);
+        let public_path = directory.join(PUBLIC_PEM);
         let private = staged_key(directory, self.private_pem())?;
         let public = staged_key(directory, self.public_pem())?;
         public
@@ -70,6 +77,51 @@ fn staged_key(directory: &Path, pem: &str) -> io::Result<NamedTempFile> {
     file.write_all(pem.as_bytes())?;
     file.as_file().sync_all()?;
     Ok(file)
+}
+
+pub(crate) fn configured_signer(
+    root: &Path,
+    profile: &str,
+    algorithm: Algorithm,
+    configured_public: Option<&str>,
+) -> Result<JsonWebToken, JwtError> {
+    let mut profile_path = Path::new(profile).components();
+    if !matches!(profile_path.next(), Some(Component::Normal(name)) if name == profile)
+        || profile_path.next().is_some()
+    {
+        return Err(JwtError::InvalidKey);
+    }
+    let directory = root.join(profile);
+    let private = read_pem(&directory.join(PRIVATE_PEM))
+        .map_err(|_| JwtError::InvalidKey)?
+        .ok_or(JwtError::InvalidKey)?;
+    let public = if configured_public.is_none() {
+        read_pem(&directory.join(PUBLIC_PEM)).map_err(|_| JwtError::InvalidKey)?
+    } else {
+        None
+    };
+    JsonWebToken::rsa(
+        algorithm,
+        Some(private.as_str()),
+        configured_public.or_else(|| public.as_ref().map(|key| key.as_str())),
+    )
+}
+
+fn read_pem(path: &Path) -> io::Result<Option<Zeroizing<String>>> {
+    match fs::metadata(path) {
+        Ok(metadata) if metadata.is_file() && metadata.len() <= MAX_KEY_BYTES as u64 => {}
+        Ok(_) => return Err(io::ErrorKind::InvalidData.into()),
+        Err(error) if error.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(error) => return Err(error),
+    }
+    let mut contents = Zeroizing::new(String::new());
+    fs::File::open(path)?
+        .take(MAX_KEY_BYTES as u64 + 1)
+        .read_to_string(&mut contents)?;
+    if contents.len() > MAX_KEY_BYTES {
+        return Err(io::ErrorKind::InvalidData.into());
+    }
+    Ok(Some(contents))
 }
 
 pub(crate) fn unescape_pem(pem: &str) -> Option<Zeroizing<String>> {

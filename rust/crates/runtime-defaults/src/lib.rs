@@ -90,9 +90,8 @@ impl fmt::Display for Error {
             Self::InvalidSessionKey => {
                 formatter.write_str("JWT_HMAC_SECRET must contain a valid persistent HS256 key")
             }
-            Self::InvalidRsaSessionKey => formatter.write_str(
-                "JWT_PRIVATE_KEY and optional JWT_PUBLIC_KEY must match a supported RSA JWT algorithm",
-            ),
+            Self::InvalidRsaSessionKey => formatter
+                .write_str("Set valid RSA session keys through JWT_PRIVATE_KEY or JWT_KEYS_DIR"),
             Self::InvalidCookieKey => {
                 formatter.write_str("SESSION_SECRET is not a valid cookie signing key")
             }

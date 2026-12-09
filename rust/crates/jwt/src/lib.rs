@@ -3,7 +3,7 @@
 mod keys;
 mod webcrypto;
 
-use std::time::Duration;
+use std::{path::Path, time::Duration};
 
 use chrono::Utc;
 use jsonwebtoken::{
@@ -119,8 +119,8 @@ impl JsonWebToken {
         })
     }
 
-    /// Resolve an explicitly configured RSA signer, deriving the public key when omitted.
-    /// Missing RSA keys allow the caller to choose its default. Invalid keys fail startup.
+    /// Resolve a configured RSA signer from inline PEM or `JWT_KEYS_DIR/{NODE_ENV}`.
+    /// An omitted public key is derived, and invalid explicit configuration fails startup.
     pub fn configured_rsa(config: &dyn ConfigProvider) -> Result<Option<Self>, JwtError> {
         let private = config
             .get("JWT_PRIVATE_KEY")
@@ -128,23 +128,34 @@ impl JsonWebToken {
         let public = config
             .get("JWT_PUBLIC_KEY")
             .filter(|key| !key.expose().is_empty());
-        let private = match private {
-            Some(private) => private,
-            None if public.is_some() => return Err(JwtError::InvalidKey),
-            None => return Ok(None),
-        };
+        let directory = config
+            .get("JWT_KEYS_DIR")
+            .filter(|path| !path.expose().is_empty());
+        if private.is_none() && directory.is_none() {
+            return if public.is_some() {
+                Err(JwtError::InvalidKey)
+            } else {
+                Ok(None)
+            };
+        }
         let algorithm = config
             .get("JWT_ALGORITHM")
             .filter(|value| !value.expose().is_empty())
             .map(|value| value.expose().parse())
             .transpose()?
             .unwrap_or(Algorithm::RS256);
-        Self::rsa(
-            algorithm,
-            Some(private.expose()),
-            public.as_ref().map(SecretValue::expose),
-        )
-        .map(Some)
+        let public = public.as_ref().map(SecretValue::expose);
+        if let Some(private) = private {
+            return Self::rsa(algorithm, Some(private.expose()), public).map(Some);
+        }
+        let directory = directory.ok_or(JwtError::InvalidKey)?;
+        let profile = config.get("NODE_ENV");
+        let profile = profile
+            .as_ref()
+            .map(SecretValue::expose)
+            .filter(|name| !name.is_empty())
+            .unwrap_or("development");
+        keys::configured_signer(Path::new(directory.expose()), profile, algorithm, public).map(Some)
     }
 
     /// Build an in-memory RSA signer for an explicitly requested local fixture.

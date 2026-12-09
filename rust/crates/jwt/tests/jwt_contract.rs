@@ -12,6 +12,7 @@ use chrono::Utc;
 use hmac::{Hmac, Mac};
 use molecule_api::{
     bond::Registry,
+    config::{ConfigProvider, Values},
     jwt::{self, Algorithm, Claims, JWT, JwtError, JwtProvider, SignOptions, VerifyOptions},
     secrets::SecretValue,
 };
@@ -26,6 +27,18 @@ use sha2::Sha256;
 use zeroize::Zeroizing;
 
 const FIXTURE_SECRET: &[u8] = b"rust-jwt-loopback-fixture-key-never-for-production";
+
+struct SigningConfig(Values);
+
+impl ConfigProvider for SigningConfig {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.clone()
+    }
+}
 
 #[test]
 fn rsa_pair_persists_restricted_pem_and_loads_escaped_configuration() {
@@ -75,6 +88,55 @@ fn rsa_pair_persists_restricted_pem_and_loads_escaped_configuration() {
             .claims["scope"],
         "rust-key-storage"
     );
+}
+
+#[test]
+fn configured_rsa_restores_mounted_keys_and_rejects_incomplete_configuration() {
+    let scratch = tempfile::Builder::new()
+        .prefix("rust-jwt-mount-")
+        .tempdir()
+        .unwrap();
+    let mut config = SigningConfig(Values::from([
+        (
+            "JWT_KEYS_DIR".to_owned(),
+            SecretValue::new(scratch.path().to_str().unwrap()),
+        ),
+        ("NODE_ENV".to_owned(), SecretValue::new("production")),
+        ("JWT_ALGORITHM".to_owned(), SecretValue::new("RS512")),
+    ]));
+    assert!(matches!(
+        JsonWebToken::configured_rsa(&config),
+        Err(JwtError::InvalidKey)
+    ));
+    let pair = RsaKeyPair::generate().unwrap();
+    let mounted = scratch.path().join("production");
+    pair.write_to(&mounted).unwrap();
+    let signer = JsonWebToken::configured_rsa(&config).unwrap().unwrap();
+    let token = signer
+        .sign(
+            claims(json!({"sub":"rust-key-mount"})),
+            SignOptions::default(),
+        )
+        .unwrap();
+    fs::remove_file(mounted.join("jwt_public_key.pem")).unwrap();
+    let reopened = JsonWebToken::configured_rsa(&config).unwrap().unwrap();
+    let restored = reopened.verify(&token, VerifyOptions::default()).unwrap();
+    assert_eq!(restored.header.algorithm, Algorithm::RS512);
+    assert_eq!(restored.claims["sub"], "rust-key-mount");
+
+    config
+        .0
+        .insert("NODE_ENV".to_owned(), SecretValue::new("../production"));
+    assert!(matches!(
+        JsonWebToken::configured_rsa(&config),
+        Err(JwtError::InvalidKey)
+    ));
+    config.0.insert(
+        "JWT_PRIVATE_KEY".to_owned(),
+        SecretValue::new(pair.private_pem()),
+    );
+    let inline = JsonWebToken::configured_rsa(&config).unwrap().unwrap();
+    assert!(inline.verify(&token, VerifyOptions::default()).is_ok());
 }
 
 fn claims(value: Value) -> Claims {
