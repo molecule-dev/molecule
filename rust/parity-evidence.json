@@ -12995,7 +12995,7 @@
         "case": "brave_live_search_returns_ranked_public_documentation",
         "mode": "vendor-live",
         "path": "rust/crates/web-search/tests/web_search_contract.rs",
-        "receipt": "rust/evidence/brave-search-live.json"
+        "receipt": "rust/evidence/brave-ranking-configured-live.json"
       }
     ],
     "implementation": [
