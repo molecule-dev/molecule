@@ -10,6 +10,7 @@ import (
 	"encoding/json"
 	"errors"
 	"regexp"
+	"sync"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/cache/internal/operations"
@@ -35,6 +36,9 @@ type Provider struct {
 	backend   Backend
 	namespace string
 	ttl       time.Duration
+	mu        sync.RWMutex
+	closed    bool
+	closeErr  error
 }
 
 type value struct {
@@ -43,6 +47,7 @@ type value struct {
 }
 
 var validNamespace = regexp.MustCompile(`^[A-Za-z0-9._-]{1,80}$`)
+var errClosed = errors.New("cache: provider is closed")
 
 var _ cache.Provider = (*Provider)(nil)
 
@@ -99,6 +104,11 @@ func (p *Provider) prefix(ctx context.Context) (string, error) {
 
 // Get resolves the current namespace and ignores values from invalidated tags.
 func (p *Provider) Get(ctx context.Context, key string) ([]byte, bool, error) {
+	release, err := p.begin()
+	if err != nil {
+		return nil, false, err
+	}
+	defer release()
 	prefix, err := p.prefix(ctx)
 	if err != nil {
 		return nil, false, err
@@ -135,6 +145,11 @@ func (p *Provider) Set(ctx context.Context, key string, data []byte, options cac
 	if options.NoExpiration {
 		return errors.New("cache: entries in a versioned namespace require an expiration")
 	}
+	release, err := p.begin()
+	if err != nil {
+		return err
+	}
+	defer release()
 	prefix, err := p.prefix(ctx)
 	if err != nil {
 		return err
@@ -161,6 +176,11 @@ func (p *Provider) Set(ctx context.Context, key string, data []byte, options cac
 
 // Delete removes a key from the current namespace.
 func (p *Provider) Delete(ctx context.Context, key string) (bool, error) {
+	release, err := p.begin()
+	if err != nil {
+		return false, err
+	}
+	defer release()
 	prefix, err := p.prefix(ctx)
 	if err != nil {
 		return false, err
@@ -170,16 +190,49 @@ func (p *Provider) Delete(ctx context.Context, key string) (bool, error) {
 
 // InvalidateTag publishes a new generation for a tag.
 func (p *Provider) InvalidateTag(ctx context.Context, tag string) error {
-	return p.backend.Write(ctx, p.namespace+"tag:"+digest(tag), []byte(rand.Text()), 0)
+	return p.replaceEpoch(ctx, p.namespace+"tag:"+digest(tag))
 }
 
 // Clear invalidates this provider namespace without affecting other projects.
 func (p *Provider) Clear(ctx context.Context) error {
-	return p.backend.Write(ctx, p.namespace+"generation", []byte(rand.Text()), 0)
+	return p.replaceEpoch(ctx, p.namespace+"generation")
+}
+
+func (p *Provider) replaceEpoch(ctx context.Context, key string) error {
+	release, err := p.begin()
+	if err != nil {
+		return err
+	}
+	defer release()
+	return p.backend.Write(ctx, key, []byte(rand.Text()), 0)
 }
 
 // Ping checks remote reachability.
-func (p *Provider) Ping(ctx context.Context) error { return p.backend.Ping(ctx) }
+func (p *Provider) Ping(ctx context.Context) error {
+	release, err := p.begin()
+	if err != nil {
+		return err
+	}
+	defer release()
+	return p.backend.Ping(ctx)
+}
+
+func (p *Provider) begin() (func(), error) {
+	p.mu.RLock()
+	if p.closed {
+		p.mu.RUnlock()
+		return nil, errClosed
+	}
+	return p.mu.RUnlock, nil
+}
 
 // Close releases native connections owned by this provider.
-func (p *Provider) Close() error { return p.backend.Close() }
+func (p *Provider) Close() error {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if !p.closed {
+		p.closed = true
+		p.closeErr = p.backend.Close()
+	}
+	return p.closeErr
+}

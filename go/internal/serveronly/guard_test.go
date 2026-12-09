@@ -27,6 +27,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"event-type", "resources/eventtype"},
 		{"status-page", "resources/statuspage"},
 		{"cache-memory", "bonds/cache/memory"},
+		{"cache-memcached", "bonds/cache/memcached"},
+		{"cache-redis", "bonds/cache/redis"},
 		{"rate-limit-redis", "bonds/ratelimit/redis"},
 		{"emails-capture", "bonds/emails/capture"},
 		{"sms-capture", "bonds/sms/capture"}, {"push-capture", "bonds/pushnotifications/capture"},

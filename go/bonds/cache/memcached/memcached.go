@@ -5,50 +5,53 @@ import (
 	"context"
 	"errors"
 	"math"
-	"net"
-	"strings"
 	"time"
 
 	"github.com/bradfitz/gomemcache/memcache"
 
 	"github.com/molecule-dev/molecule/go/bonds/cache/internal/versioned"
 	"github.com/molecule-dev/molecule/go/core/cache"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
-
-// Config configures an explicitly namespaced Memcached connection.
-type Config struct {
-	Servers    []string
-	Namespace  string
-	DefaultTTL time.Duration
-	Timeout    time.Duration
-}
 
 // Open constructs and probes a Memcached cache.
 func Open(ctx context.Context, cfg Config) (cache.Provider, error) {
-	if len(cfg.Servers) == 0 {
-		return nil, errors.New("cache memcached: a server is required")
+	provider, err := New(cfg)
+	if err != nil {
+		return nil, err
 	}
-	addresses := make([]string, len(cfg.Servers))
-	for i, address := range cfg.Servers {
-		address = strings.TrimSpace(address)
-		if _, _, err := net.SplitHostPort(address); err != nil {
-			return nil, errors.New("cache memcached: server must be host:port")
-		}
-		addresses[i] = address
+	if err := provider.Ping(ctx); err != nil {
+		return nil, errors.Join(err, provider.Close())
 	}
-	client := memcache.New(addresses...)
+	return provider, nil
+}
+
+// New constructs a namespaced cache without opening a Memcached connection.
+func New(cfg Config) (cache.Provider, error) {
+	addresses, err := serverAddresses(cfg)
+	if err != nil {
+		return nil, err
+	}
+	var servers memcache.ServerList
+	if err := servers.SetServers(addresses...); err != nil {
+		return nil, errors.New("cache memcached: could not resolve a configured server")
+	}
+	client := memcache.NewFromSelector(&servers)
 	client.Timeout = cfg.Timeout
-	if client.Timeout <= 0 {
+	if client.Timeout == 0 {
 		client.Timeout = 2 * time.Second
 	}
+	client.MaxIdleConns = cfg.MaxIdleConns
 	provider, err := versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
-	if err == nil {
-		err = provider.Ping(ctx)
-	}
 	if err != nil {
 		return nil, errors.Join(err, client.Close())
 	}
 	return provider, nil
+}
+
+// RegisterLifecycleIntegration registers the Memcached probe and shutdown hook.
+func RegisterLifecycleIntegration(lifecycle processlifecycle.CacheRegistrar, provider cache.Provider) (func(), error) {
+	return versioned.RegisterLifecycle(lifecycle, provider, "Memcached answers a cache read")
 }
 
 type backend struct{ client *memcache.Client }

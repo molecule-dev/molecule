@@ -102,7 +102,14 @@ type ShutdownReport struct {
 	Hooks           []StepReport `json:"hooks"`
 }
 
+// CacheRegistrar is the subset used by caches to register their optional lifecycle hooks.
+type CacheRegistrar interface {
+	RegisterReadinessCheck(Check) (func(), error)
+	RegisterShutdownHook(ShutdownHook) (func(), error)
+}
+
 type Provider interface {
+	CacheRegistrar
 	State() State
 	MarkReady()
 	IsDraining() bool
@@ -110,11 +117,9 @@ type Provider interface {
 	BeginRequest() func()
 	InFlightRequests() int
 	WaitForRequestsToDrain(context.Context) bool
-	RegisterReadinessCheck(Check) (func(), error)
 	RegisterLivenessCheck(Check) (func(), error)
 	RegisterWarmupStep(WarmupStep) (func(), error)
 	RegisterDrainHook(DrainHook) (func(), error)
-	RegisterShutdownHook(ShutdownHook) (func(), error)
 	RunWarmup(context.Context) (WarmupReport, error)
 	IsWarm() bool
 	RunDrainHooks(context.Context, string) ([]StepReport, error)

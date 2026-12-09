@@ -10,38 +10,38 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/cache/internal/versioned"
 	"github.com/molecule-dev/molecule/go/core/cache"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
-
-// Config configures a Redis URL and an explicit application namespace.
-type Config struct {
-	URL        string
-	Namespace  string
-	DefaultTTL time.Duration
-}
 
 // Open constructs and probes a Redis cache. Use an application-specific
 // namespace for isolation even when all apps share one Redis database.
 func Open(ctx context.Context, cfg Config) (cache.Provider, error) {
-	options, err := native.ParseURL(cfg.URL)
+	provider, err := New(cfg)
 	if err != nil {
-		return nil, errors.New("cache redis: invalid Redis URL")
+		return nil, err
 	}
-	options.ContextTimeoutEnabled = true
-	if options.DialTimeout == 0 {
-		options.DialTimeout = 2 * time.Second
+	if err := provider.Ping(ctx); err != nil {
+		return nil, errors.Join(err, provider.Close())
 	}
-	if options.ReadTimeout == 0 {
-		options.ReadTimeout = 2 * time.Second
+	return provider, nil
+}
+
+// New constructs an application-scoped cache that connects on its first operation.
+func New(cfg Config) (cache.Provider, error) {
+	client, err := NewClient(cfg)
+	if err != nil {
+		return nil, err
 	}
-	client := native.NewClient(options)
 	provider, err := versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
-	if err == nil {
-		err = provider.Ping(ctx)
-	}
 	if err != nil {
 		return nil, errors.Join(err, client.Close())
 	}
 	return provider, nil
+}
+
+// RegisterLifecycleIntegration registers the Redis probe and shutdown hook.
+func RegisterLifecycleIntegration(lifecycle processlifecycle.CacheRegistrar, provider cache.Provider) (func(), error) {
+	return versioned.RegisterLifecycle(lifecycle, provider, "Redis answers a cache read")
 }
 
 type backend struct{ client *native.Client }

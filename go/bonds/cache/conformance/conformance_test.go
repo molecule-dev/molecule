@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"crypto/rand"
+	"errors"
 	"os"
 	"strings"
 	"sync"
@@ -14,7 +15,9 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/cache/memcached"
 	"github.com/molecule-dev/molecule/go/bonds/cache/memory"
 	"github.com/molecule-dev/molecule/go/bonds/cache/redis"
+	lifecycle "github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
 	"github.com/molecule-dev/molecule/go/core/cache"
+	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 )
 
 type openCache func(context.Context, string) (cache.Provider, error)
@@ -64,6 +67,65 @@ func TestMemcachedLive(t *testing.T) {
 	exercise(t, func(ctx context.Context, namespace string) (cache.Provider, error) {
 		return memcached.Open(ctx, memcached.Config{Servers: strings.Split(raw, ","), Namespace: namespace, DefaultTTL: 2 * time.Minute})
 	}, true)
+}
+
+func TestRemoteCacheLifecycleLive(t *testing.T) {
+	redisURL, servers := os.Getenv("REDIS_URL"), os.Getenv("MEMCACHED_SERVERS")
+	if redisURL == "" || servers == "" {
+		t.Skip("set REDIS_URL and MEMCACHED_SERVERS for live cache lifecycle checks")
+	}
+	for _, backend := range []struct {
+		name     string
+		open     func(string) (cache.Provider, error)
+		register func(processlifecycle.CacheRegistrar, cache.Provider) (func(), error)
+	}{
+		{"redis", func(namespace string) (cache.Provider, error) {
+			return redis.New(redis.Config{URL: redisURL, Namespace: namespace})
+		}, redis.RegisterLifecycleIntegration},
+		{"memcached", func(namespace string) (cache.Provider, error) {
+			return memcached.New(memcached.Config{Servers: strings.Split(servers, ","), Namespace: namespace})
+		}, memcached.RegisterLifecycleIntegration},
+	} {
+		t.Run(backend.name, func(t *testing.T) {
+			ctx := t.Context()
+			provider, err := backend.open("go-cache-lifecycle-" + strings.ToLower(rand.Text()))
+			if err != nil {
+				t.Fatal("could not initialize the scoped cache provider")
+			}
+			t.Cleanup(func() { _ = provider.Close() })
+			process, err := lifecycle.New(lifecycle.Config{ConsecutiveProbes: 1})
+			if err != nil {
+				t.Fatal(err)
+			}
+			release, err := backend.register(process, provider)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Cleanup(release)
+			process.MarkReady()
+			if _, err := process.RunWarmup(ctx); err != nil {
+				t.Fatal(err)
+			}
+			if ready := process.IsReady(ctx); !ready.Ready || len(ready.Checks) != 1 || !ready.Checks[0].OK || ready.Checks[0].Critical {
+				t.Fatal("the live cache did not report non-critical readiness")
+			}
+			if _, err := process.RegisterShutdownHook(processlifecycle.ShutdownHook{Name: "database", Order: 30, Run: func(ctx context.Context) error {
+				if provider.Ping(ctx) == nil {
+					return errors.New("cache remained open during database shutdown")
+				}
+				return nil
+			}}); err != nil {
+				t.Fatal(err)
+			}
+			shutdown, err := process.RunShutdownHooks(ctx, "go-cache-proof")
+			if err != nil || len(shutdown.Hooks) != 2 || shutdown.Hooks[0].Name != "cache" || !shutdown.Hooks[0].OK || !shutdown.Hooks[1].OK {
+				t.Fatal("the cache did not shut down before the rest of the application")
+			}
+			if err := provider.Close(); err != nil || provider.Ping(ctx) == nil {
+				t.Fatal("later calls reopened a shut-down cache")
+			}
+		})
+	}
 }
 
 func exercise(t *testing.T, open openCache, shared bool) {
