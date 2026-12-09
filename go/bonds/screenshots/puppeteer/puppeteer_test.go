@@ -18,6 +18,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/screenshots/puppeteer"
 	"github.com/molecule-dev/molecule/go/core/screenshots"
+	"github.com/molecule-dev/molecule/go/internal/screenshotwire"
 )
 
 func TestChromiumLiveScreenshotPNGJPEGEgress(t *testing.T) {
@@ -80,5 +81,45 @@ func TestChromiumLiveScreenshotPNGJPEGEgress(t *testing.T) {
 	}
 	if width, height, ok := puppeteer.ImageDimensions(data); !ok || width != 80 || height != 300 {
 		t.Fatalf("decoded screenshot dimensions = %dx%d, %t", width, height, ok)
+	}
+}
+
+func TestChromiumLiveScreenshotFullPageLimits(t *testing.T) {
+	executable := os.Getenv("MOLECULE_TEST_CHROMIUM_EXECUTABLE")
+	if executable == "" {
+		t.Skip("set MOLECULE_TEST_CHROMIUM_EXECUTABLE to run the real Chromium fixture")
+	}
+	provider, err := puppeteer.New(puppeteer.Config{
+		Executable: executable, Timeout: 20 * time.Second,
+		DisableSandbox: os.Getenv("MOLECULE_TEST_CHROMIUM_NO_SANDBOX") == "1",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	page := func(claim string) screenshots.Source {
+		return screenshots.Source{HTML: fmt.Sprintf(`<!doctype html><script>
+Object.defineProperty(document.documentElement,'scrollHeight',{value:%s});
+</script><main>go-full-page</main>`, claim)}
+	}
+	for _, fixture := range []struct {
+		claim  string
+		height int
+	}{
+		{"1000000", screenshotwire.MaxFullPage},
+		{"Infinity", 24},
+		{"'go-not-a-number'", 24},
+	} {
+		capture, err := provider.Capture(t.Context(), page(fixture.claim), &screenshots.Options{Width: 16, Height: 24, FullPage: true})
+		if err != nil {
+			t.Fatal(err)
+		}
+		width, height, ok := puppeteer.ImageDimensions(capture)
+		if !ok || width != 16 || height != fixture.height {
+			t.Fatalf("full-page geometry for %s returned %dx%d, want 16x%d", fixture.claim, width, height, fixture.height)
+		}
+	}
+	_, err = provider.Capture(t.Context(), page("1000000"), &screenshots.Options{Width: 3840, Height: 32, Scale: 3, FullPage: true})
+	if !errors.Is(err, screenshotwire.ErrLarge) {
+		t.Fatalf("untrusted DOM measurement exceeded the raster budget: %v", err)
 	}
 }

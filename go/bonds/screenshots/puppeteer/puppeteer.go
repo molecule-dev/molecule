@@ -55,11 +55,17 @@ func (p *Provider) Capture(ctx context.Context, source screenshots.Source, optio
 			params.Format, params.Quality = page.CaptureScreenshotFormatJpeg, &quality
 		}
 		if plan.FullPage {
-			metrics, err := cdp.Call(ctx, target, page.GetLayoutMetrics, cdp.Empty{})
-			if err != nil || metrics.CSSContentSize == nil || math.IsNaN(metrics.CSSContentSize.Height) || math.IsInf(metrics.CSSContentSize.Height, 0) {
+			claimed, err := chromedp.Run(ctx, chromedp.Evaluate[*float64](`(() => {
+				const height = document.documentElement?.scrollHeight;
+				return Number.isFinite(height) ? height : null;
+			})()`))
+			if err != nil {
 				return nil, browsercapture.ErrRender
 			}
-			height := int(min(max(metrics.CSSContentSize.Height, 1), screenshotwire.MaxFullPage))
+			height := plan.Height
+			if claimed != nil && !math.IsNaN(*claimed) && !math.IsInf(*claimed, 0) {
+				height = int(min(max(*claimed, 1), screenshotwire.MaxFullPage))
+			}
 			if !screenshotwire.WithinBudget(plan.Width, height, plan.Scale) {
 				return nil, screenshotwire.ErrLarge
 			}

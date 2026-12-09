@@ -932,7 +932,7 @@ jobs:
           chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
           test -x "$chromium"
           MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
-            go test -race -count=1 -v -run '^TestChromium(LiveScreenshotPNGJPEGEgress|PopplerPDFLive)$' \
+            go test -race -count=1 -v -run '^TestChromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive)$' \
               ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer
       - name: Prepare the TypeScript fixture client
         run: |
