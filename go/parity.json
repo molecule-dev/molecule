@@ -5220,10 +5220,29 @@
           "path": "go/utilities/canvasrender/canvas_test.go",
           "case": "TestCanvasChromiumPNGAndPDFLive",
           "receipt": "go/evidence/local-live-canvas-chromium-8057f17c8b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasChromiumPNGAndPDFLive",
+          "receipt": "go/evidence/local-live-canvas-interoperability-01cd170d8d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/canvasrender/canvas_test.go",
+          "case": "TestCanvasHTTPContract/published_handler",
+          "receipt": "go/evidence/local-live-canvas-interoperability-01cd170d8d.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/canvas-render"
         }
       ],
       "implementation": [
-        "go/utilities/canvasrender/canvas.go"
+        "go/utilities/canvasrender/canvas.go",
+        "go/utilities/canvasrender/http.go",
+        "go/utilities/canvasrender/browser_js.go"
       ]
     },
     "@molecule/api-channel": {
@@ -15973,6 +15992,12 @@
           "path": "go/bonds/pdf/puppeteer/pdf_test.go",
           "case": "TestChromiumPopplerPDFLive",
           "receipt": "go/evidence/local-live-chromium-page-limits-07fb786439.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+          "case": "TestChromiumPopplerPDFLive",
+          "receipt": "go/evidence/local-live-canvas-interoperability-01cd170d8d.json"
         }
       ],
       "implementation": [
@@ -19957,6 +19982,30 @@
           "path": "go/app/firmware_test.go",
           "case": "TestPostgreSQLFirmwareHTTP",
           "receipt": "go/evidence/local-live-firmware-retry-76f4a38c1f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestPostgreSQLFirmwareHTTP",
+          "receipt": "go/evidence/local-live-firmware-interop-01cd170d8d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestPostgreSQLFirmwareHTTP/published_interoperability",
+          "receipt": "go/evidence/local-live-firmware-interop-01cd170d8d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestSQLiteFirmwareHTTP",
+          "receipt": "go/evidence/local-live-firmware-interop-01cd170d8d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/resources/firmware/request_test.go",
+          "case": "TestPublishedFirmwareValidationWire",
+          "receipt": "go/evidence/local-live-firmware-interop-01cd170d8d.json"
         }
       ],
       "implementation": [
