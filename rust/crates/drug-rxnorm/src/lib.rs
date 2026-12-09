@@ -13,6 +13,7 @@ use molecule_api::{
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use reqwest::{Method, RequestBuilder, Url};
 use serde::{Deserialize, de::DeserializeOwned};
+use serde_json::Value;
 
 const DEFAULT_ENDPOINT: &str = "https://rxnav.nlm.nih.gov/REST";
 const SOURCE: &str = "rxnorm";
@@ -90,18 +91,15 @@ impl DrugDatabase for RxNorm {
             group
                 .concept_group
                 .into_iter()
-                .flat_map(|group| group.concept_properties)
+                .flatten()
+                .flat_map(|group| group.concept_properties.into_iter().flatten())
                 .filter_map(Concept::into_match)
                 .collect()
         }))
     }
 
     async fn get_drug(&self, id: &DrugId) -> Result<Option<DrugDetail>, DrugDatabaseError> {
-        let response: Properties = match self.concept(id, "properties.json", &[]).await {
-            Ok(response) => response,
-            Err(DrugDatabaseError::Http(HttpError::Rejected(404))) => return Ok(None),
-            Err(error) => return Err(error),
-        };
+        let response: Properties = self.concept(id, "properties.json", &[]).await?;
         let Some(mut matched) = response.properties.and_then(Concept::into_match) else {
             return Ok(None);
         };
@@ -170,10 +168,13 @@ impl DrugDatabase for RxNorm {
         Ok(response
             .ndc_group
             .and_then(|group| group.ndc_list)
-            .map(|list| list.ndc)
+            .and_then(|list| list.ndc)
             .unwrap_or_default()
             .into_iter()
-            .filter(|value| !value.is_empty())
+            .filter_map(|value| match value {
+                Value::String(code) if !code.is_empty() => Some(code),
+                _ => None,
+            })
             .collect())
     }
 }
@@ -214,16 +215,16 @@ struct Related {
 #[derive(Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 struct Group {
-    #[serde(default)]
-    concept_group: Vec<ConceptGroup>,
+    concept_group: Option<Vec<ConceptGroup>>,
 }
 
 impl Group {
     fn records<'a>(&'a self, types: &'a [&str]) -> impl Iterator<Item = &'a Concept> + 'a {
         self.concept_group
             .iter()
+            .flatten()
             .filter(move |group| nonempty(&group.tty).is_some_and(|tty| types.contains(&tty)))
-            .flat_map(|group| &group.concept_properties)
+            .flat_map(|group| group.concept_properties.iter().flatten())
     }
 
     fn first_name(&self, types: &[&str]) -> Option<String> {
@@ -238,8 +239,7 @@ impl Group {
 #[serde(rename_all = "camelCase")]
 struct ConceptGroup {
     tty: Option<String>,
-    #[serde(default)]
-    concept_properties: Vec<Concept>,
+    concept_properties: Option<Vec<Concept>>,
 }
 
 #[derive(Deserialize)]
@@ -280,32 +280,27 @@ struct NdcGroup {
 
 #[derive(Deserialize)]
 struct NdcList {
-    #[serde(default)]
-    ndc: Vec<String>,
+    ndc: Option<Vec<Value>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Interactions {
-    #[serde(default)]
-    full_interaction_type_group: Vec<InteractionGroup>,
+    full_interaction_type_group: Option<Vec<InteractionGroup>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InteractionGroup {
     source_name: Option<String>,
-    #[serde(default)]
-    full_interaction_type: Vec<InteractionEntry>,
+    full_interaction_type: Option<Vec<InteractionEntry>>,
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct InteractionEntry {
-    #[serde(default)]
-    min_concept: Vec<Concept>,
-    #[serde(default)]
-    interaction_pair: Vec<InteractionPair>,
+    min_concept: Option<Vec<Concept>>,
+    interaction_pair: Option<Vec<InteractionPair>>,
 }
 
 #[derive(Deserialize)]
@@ -313,8 +308,7 @@ struct InteractionEntry {
 struct InteractionPair {
     description: Option<String>,
     severity: Option<String>,
-    #[serde(default)]
-    interaction_concept: Vec<InteractionConcept>,
+    interaction_concept: Option<Vec<InteractionConcept>>,
 }
 
 #[derive(Deserialize)]
@@ -326,21 +320,23 @@ struct InteractionConcept {
 impl Interactions {
     fn into_records(self) -> Vec<DrugInteraction> {
         let mut records = Vec::new();
-        for group in self.full_interaction_type_group {
+        for group in self.full_interaction_type_group.into_iter().flatten() {
             let sources = nonempty(&group.source_name)
                 .map(str::to_owned)
                 .into_iter()
                 .collect::<Vec<_>>();
-            for entry in group.full_interaction_type {
+            for entry in group.full_interaction_type.into_iter().flatten() {
                 let involved = entry
                     .min_concept
                     .into_iter()
+                    .flatten()
                     .filter_map(concept_id)
                     .collect::<Vec<_>>();
-                for pair in entry.interaction_pair {
+                for pair in entry.interaction_pair.into_iter().flatten() {
                     let mut ids = pair
                         .interaction_concept
                         .into_iter()
+                        .flatten()
                         .filter_map(|concept| concept.min_concept_item)
                         .filter_map(concept_id)
                         .collect::<Vec<_>>();

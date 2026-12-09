@@ -109,14 +109,24 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
         Some("Unrelated brand")
     );
     assert!(
-        get_drug(&registry, &DrugId::from("404"))
+        get_drug(&registry, &DrugId::from("99"))
             .await
             .unwrap()
             .is_none()
     );
+    assert!(matches!(
+        get_drug(&registry, &DrugId::from("404")).await,
+        Err(DrugDatabaseError::Http(HttpError::Rejected(404)))
+    ));
     assert_eq!(
         get_ndcs(&registry, &DrugId::from("12")).await.unwrap(),
         ["00000000001"]
+    );
+    assert!(
+        get_ndcs(&registry, &DrugId::from("13"))
+            .await
+            .unwrap()
+            .is_empty()
     );
     let matched = check_interactions(&registry, &[DrugId::from("12"), DrugId::from("34")])
         .await
@@ -130,6 +140,12 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
     assert_eq!(matched[0].sources, ["Fixture catalog"]);
     assert_eq!(matched[1].severity, Severity::Low);
     assert_eq!(matched[1].drug_ids, matched[0].drug_ids);
+    assert!(
+        check_interactions(&registry, &[DrugId::from("12"), DrugId::from("99")])
+            .await
+            .unwrap()
+            .is_empty()
+    );
     for status in ["404", "410", "503"] {
         assert!(
             check_interactions(&registry, &[DrugId::from("12"), DrugId::from(status)])
@@ -187,6 +203,7 @@ async fn search(
     }
     Json(json!({"drugGroup":{"conceptGroup":[
         {"tty":"IN","conceptProperties":[{"rxcui":"12","name":"Generic fixture","tty":"IN"}]},
+        {"tty":"MIN","conceptProperties":null},
         {"tty":"SBD","conceptProperties":[{"rxcui":"13","name":"Brand fixture","tty":"SBD"}]}
     ]}}))
     .into_response()
@@ -205,19 +222,22 @@ async fn concept(
             Json(json!({"properties":{"rxcui":"13","name":"Unrelated brand","tty":"BN"}}))
                 .into_response()
         }
+        ("99", "properties.json") => Json(json!({"properties":null})).into_response(),
         ("12", "related.json")
             if query.get("tty").map(String::as_str) == Some("IN SBD SCD DF BN") =>
         {
             Json(json!({"relatedGroup":{"conceptGroup":[
                 {"tty":"DF","conceptProperties":[{"name":"Oral Tablet"}]},
+                {"tty":"PIN","conceptProperties":null},
                 {"tty":"IN","conceptProperties":[{"rxcui":"34","name":"Ingredient fixture"}]},
                 {"tty":"BN","conceptProperties":[{"name":"Brand fixture"}]}
             ]}}))
             .into_response()
         }
         ("12", "ndcs.json") => {
-            Json(json!({"ndcGroup":{"ndcList":{"ndc":["00000000001",""]}}})).into_response()
+            Json(json!({"ndcGroup":{"ndcList":{"ndc":["00000000001","",null,12,{"code":"rust-unexpected"}]}}})).into_response()
         }
+        ("13", "ndcs.json") => Json(json!({"ndcGroup":{"ndcList":{"ndc":null}}})).into_response(),
         ("13", "related.json") => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         _ => StatusCode::NOT_FOUND.into_response(),
     }
@@ -232,11 +252,12 @@ async fn interactions(Query(query): Query<BTreeMap<String, String>>) -> Response
                     {"severity":" Severe ","description":"Fixture report","interactionConcept":[
                         {"minConceptItem":{"rxcui":"12"}},{"minConceptItem":{"rxcui":"34"}}
                     ]},
-                    {"severity":"minor"}
+                    {"severity":"minor","interactionConcept":null}
                 ]
-            }]
-        }]}))
+            }, {"minConcept":null, "interactionPair":null}]
+        }, {"fullInteractionType":null}]}))
         .into_response(),
+        Some("12 99") => Json(json!({"fullInteractionTypeGroup":null})).into_response(),
         Some("12 404") => StatusCode::NOT_FOUND.into_response(),
         Some("12 410") => StatusCode::GONE.into_response(),
         Some("12 503") => StatusCode::SERVICE_UNAVAILABLE.into_response(),
