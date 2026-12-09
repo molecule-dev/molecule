@@ -1,4 +1,4 @@
-// Package opencompat implements the OpenAI-compatible chat-completions protocol.
+// Package opencompat implements OpenAI-compatible chat and Responses protocols.
 package opencompat
 
 import (
@@ -15,22 +15,34 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
-// Config chooses the provider's chat-completions endpoint and model options.
+// API selects the wire protocol of a configured endpoint.
+type API string
+
+const (
+	ChatCompletions API = "chat-completions"
+	Responses       API = "responses"
+)
+
+// Config chooses the provider's endpoint and model options.
 type Config struct {
-	Name, Endpoint, APIKey, DefaultModel string
-	AllowAnonymous                       bool
-	IncludeUsage                         bool
-	UseCompletionTokenLimit              bool
-	ModelAliases                         map[string]string
-	Retry                                RetryPolicy
-	OnRateLimit                          func(ai.RateLimitEvent)
-	StreamTimeouts                       StreamTimeouts
-	OnStreamStall                        func(ai.StreamStallEvent)
-	Timeout                              time.Duration
-	Client                               httpclient.StreamingClient
+	Name, Endpoint, DefaultModel string
+	APIKey                       string `json:"-"`
+	API                          API
+	MaxTokens                    int
+	AllowAnonymous               bool
+	IncludeUsage                 bool
+	UseCompletionTokenLimit      bool
+	ModelAliases                 map[string]string
+	Retry                        RetryPolicy
+	OnRateLimit                  func(ai.RateLimitEvent)
+	StreamTimeouts               StreamTimeouts
+	OnStreamStall                func(ai.StreamStallEvent)
+	Timeout                      time.Duration
+	Client                       httpclient.StreamingClient `json:"-"`
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
@@ -51,6 +63,20 @@ func New(cfg Config) (*Provider, error) {
 		cfg.APIKey == "" && !cfg.AllowAnonymous {
 		return nil, ai.ErrProviderConfig
 	}
+	if cfg.API == "" {
+		cfg.API = ChatCompletions
+	}
+	if cfg.API != ChatCompletions && cfg.API != Responses || cfg.MaxTokens < 0 {
+		return nil, ai.ErrProviderConfig
+	}
+	if cfg.API == Responses {
+		if _, err := hostedwire.BaseURL(cfg.Endpoint); err != nil {
+			return nil, ai.ErrProviderConfig
+		}
+		if cfg.MaxTokens == 0 {
+			cfg.MaxTokens = 4096
+		}
+	}
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 2 * time.Minute
 	}
@@ -62,13 +88,14 @@ func New(cfg Config) (*Provider, error) {
 		return nil, err
 	}
 	if cfg.Client == nil {
-		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host, Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20})
+		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host,
+			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses})
 		if err != nil {
 			return nil, err
 		}
 	}
 	cfg.ModelAliases = maps.Clone(cfg.ModelAliases)
-	nativeDeepSeek := cfg.Name == "deepseek" && address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.deepseek.com") &&
+	nativeDeepSeek := cfg.API == ChatCompletions && cfg.Name == "deepseek" && address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.deepseek.com") &&
 		(address.Port() == "" || address.Port() == "443") && (address.EscapedPath() == "/chat/completions" || address.EscapedPath() == "/v1/chat/completions")
 	return &Provider{cfg: cfg, client: cfg.Client, host: address.Hostname(), nativeDeepSeek: nativeDeepSeek}, nil
 }
@@ -115,7 +142,7 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if input.RequestID == "" {
 		input.RequestID = uuid.New()
 	}
-	input, err := (ai.Config{DefaultModel: p.cfg.DefaultModel}).Apply(input)
+	input, err := (ai.Config{DefaultModel: p.cfg.DefaultModel, MaxTokens: p.cfg.MaxTokens}).Apply(input)
 	if err != nil {
 		return err
 	}
@@ -128,10 +155,10 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	defer cancel()
 	metadata := ai.Meta{RequestID: input.RequestID, Endpoint: p.host}
 	if input.NonStreaming {
-		var decoded chunk
+		var decoded json.RawMessage
 		var response httpclient.Response
 		err := p.retry(ctx, input, model, func() (int, http.Header, func(), error) {
-			value, reply, err := httpclient.JSON[chunk](ctx, p.client, request)
+			value, reply, err := httpclient.JSON[json.RawMessage](ctx, p.client, request)
 			decoded, response = value, reply
 			return reply.Status, reply.Header, nil, err
 		})
@@ -142,15 +169,8 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 			}
 			return errors.Join(ai.ErrProvider, err)
 		}
-		state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState)}
-		state.meta.TraceID = traceID(response.Header)
-		if err = state.accept(decoded); err != nil {
-			return err
-		}
-		if !state.finished {
-			return ai.ErrIncomplete
-		}
-		return state.done()
+		metadata.TraceID = traceID(response.Header)
+		return p.complete(decoded, input, model, metadata, emit)
 	}
 	streamContext, cancelStream := context.WithCancelCause(ctx)
 	defer cancelStream(nil)
@@ -181,21 +201,52 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	if err != nil || kind != "text/event-stream" {
 		return errors.New("ai: provider did not return an SSE stream")
 	}
-	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState)}
-	state.meta.TraceID = traceID(response.Header)
-	if p.cfg.StreamTimeouts == (StreamTimeouts{}) {
-		return state.read(response.Body)
+	metadata.TraceID = traceID(response.Header)
+	var watch *streamWatch
+	consumer := emit
+	if p.cfg.StreamTimeouts != (StreamTimeouts{}) {
+		watch = newStreamWatch(p.cfg.StreamTimeouts, cancelStream, ai.StreamStallEvent{
+			Provider: p.cfg.Name, Model: model, Attempt: attempts, Phase: ai.BeforeContent,
+		})
+		consumer = func(event ai.Event) error { return watch.deliver(event, emit) }
 	}
-	watch := newStreamWatch(p.cfg.StreamTimeouts, cancelStream, ai.StreamStallEvent{
-		Provider: p.cfg.Name, Model: model, Attempt: attempts, Phase: ai.BeforeContent,
-	})
-	state.emit = func(event ai.Event) error { return watch.deliver(event, emit) }
-	err = state.read(response.Body)
-	if stalled := watch.finish(); stalled != nil {
-		ai.ReportStreamStall(p.cfg.OnStreamStall, *stalled)
-		return errors.Join(ai.ErrStreamStalled, err)
+	if p.cfg.API == Responses {
+		state := newResponsesState(input, model, metadata, consumer)
+		err = state.read(response.Body)
+	} else {
+		state := streamState{meta: metadata, emit: consumer, tools: make(map[int]*toolState)}
+		err = state.read(response.Body)
+	}
+	if watch != nil {
+		if stalled := watch.finish(); stalled != nil {
+			ai.ReportStreamStall(p.cfg.OnStreamStall, *stalled)
+			return errors.Join(ai.ErrStreamStalled, err)
+		}
 	}
 	return err
+}
+
+func (p *Provider) complete(decoded json.RawMessage, input ai.Chat, model string, metadata ai.Meta, emit ai.Emit) error {
+	if p.cfg.API == Responses {
+		var response responsesEnvelope
+		if json.Unmarshal(decoded, &response) != nil {
+			return ai.ErrProvider
+		}
+		state := newResponsesState(input, model, metadata, emit)
+		return state.complete(response)
+	}
+	var response chunk
+	if json.Unmarshal(decoded, &response) != nil {
+		return ai.ErrProvider
+	}
+	state := streamState{meta: metadata, emit: emit, tools: make(map[int]*toolState)}
+	if err := state.accept(response); err != nil {
+		return err
+	}
+	if !state.finished {
+		return ai.ErrIncomplete
+	}
+	return state.done()
 }
 
 func traceID(header http.Header) string {
@@ -208,18 +259,25 @@ func traceID(header http.Header) string {
 }
 
 func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, error) {
+	if input.MaxTokens < 0 || strings.TrimSpace(model) != model || model == "" {
+		return httpclient.Request{}, errors.New("ai: invalid model or token limit")
+	}
+	if len(input.RequestID) > 128 || strings.ContainsAny(input.RequestID, "\r\n\x00") {
+		return httpclient.Request{}, errors.New("ai: invalid request identity")
+	}
+	if p.cfg.API == Responses {
+		body, err := responsesBody(input, model)
+		if err != nil {
+			return httpclient.Request{}, err
+		}
+		return p.postRequest(input, body), nil
+	}
 	messages, err := history(input.Messages)
 	if err != nil {
 		return httpclient.Request{}, err
 	}
 	if input.System != "" {
 		messages = append([]map[string]any{{"role": ai.System, "content": input.System}}, messages...)
-	}
-	if input.MaxTokens < 0 || strings.TrimSpace(model) != model || model == "" {
-		return httpclient.Request{}, errors.New("ai: invalid model or token limit")
-	}
-	if len(input.RequestID) > 128 || strings.ContainsAny(input.RequestID, "\r\n\x00") {
-		return httpclient.Request{}, errors.New("ai: invalid request identity")
 	}
 	payload := make(map[string]any, len(input.ExtraBody)+8)
 	for key, value := range input.ExtraBody {
@@ -304,6 +362,10 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 			payload["tool_choice"] = choice.Mode
 		}
 	}
+	return p.postRequest(input, payload), nil
+}
+
+func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient.Request {
 	header := make(http.Header)
 	if p.cfg.APIKey != "" {
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
@@ -314,7 +376,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 	if !input.NonStreaming {
 		header.Set("Accept", "text/event-stream")
 	}
-	return httpclient.Request{URL: p.cfg.Endpoint, Method: http.MethodPost, Body: payload, Header: header, Timeout: p.cfg.Timeout}, nil
+	return httpclient.Request{URL: p.cfg.Endpoint, Method: http.MethodPost, Body: payload, Header: header, Timeout: p.cfg.Timeout}
 }
 
 func history(input []ai.Message) ([]map[string]any, error) {

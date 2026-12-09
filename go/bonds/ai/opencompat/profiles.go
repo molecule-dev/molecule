@@ -2,6 +2,7 @@ package opencompat
 
 import (
 	"errors"
+	"net/url"
 	"os"
 	"strings"
 	"time"
@@ -22,7 +23,7 @@ type Profile struct {
 	Anonymous            bool
 }
 
-// Profiles returns the native chat-completions configurations ported by this bond.
+// Profiles returns the default endpoint configurations ported by this bond.
 func Profiles() []Profile {
 	return []Profile{
 		{Name: "openai", BaseURL: "https://api.openai.com", Path: "/v1/chat/completions", DefaultModel: "gpt-6-luna",
@@ -65,6 +66,17 @@ func Configuration(name string) (Config, error) {
 			}
 		}
 		path := profile.Path
+		api := ChatCompletions
+		if name == "openai" {
+			base = strings.TrimSuffix(strings.TrimRight(base, "/"), "/v1")
+			address, err := url.Parse(base)
+			if err != nil || address.Hostname() == "" {
+				return Config{}, errors.New("ai: invalid OpenAI endpoint")
+			}
+			if address.Scheme == "https" && strings.EqualFold(address.Hostname(), "api.openai.com") {
+				api, path = Responses, "/v1/responses"
+			}
+		}
 		if configured := os.Getenv(profile.PathBinding); configured != "" {
 			path = configured
 		}
@@ -77,7 +89,7 @@ func Configuration(name string) (Config, error) {
 				model = configured
 			}
 		}
-		configured := Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model,
+		configured := Config{Name: name, Endpoint: strings.TrimRight(base, "/") + path, APIKey: key, DefaultModel: model, API: api,
 			AllowAnonymous: profile.Anonymous, IncludeUsage: profile.IncludeUsage, UseCompletionTokenLimit: profile.CompletionTokenLimit}
 		if name == "deepseek" {
 			configured.Retry.MaxRetries = 3
