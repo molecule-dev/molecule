@@ -25,18 +25,7 @@ async fn sqlite_search_contract() {
 #[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_search_contract() {
-    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
-        .expect("configure the isolated search database");
-    assert!(
-        address
-            .rsplit_once('/')
-            .is_some_and(|(_, name)| name.starts_with("rust-"))
-    );
-    let database: Arc<dyn Database> = Arc::new(
-        Postgres::open(&address, FailureReporter::default())
-            .await
-            .unwrap(),
-    );
+    let database = postgres_database().await;
     let registry = Registry::default();
     assert!(matches!(
         DatabaseSearch::postgres_from_registry(&registry, PostgresSearchOptions::default()),
@@ -60,18 +49,7 @@ async fn postgres_search_contract() {
 #[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_preserves_legacy_metadata_and_optional_text_index() {
-    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
-        .expect("configure the isolated search database");
-    assert!(
-        address
-            .rsplit_once('/')
-            .is_some_and(|(_, name)| name.starts_with("rust-"))
-    );
-    let database: Arc<dyn Database> = Arc::new(
-        Postgres::open(&address, FailureReporter::default())
-            .await
-            .unwrap(),
-    );
+    let database = postgres_database().await;
     let nonce = Uuid::new_v4().simple().to_string();
     let prefix = format!("rust_{}_", &nonce[..12]);
     let table = format!("{prefix}catalogue");
@@ -126,6 +104,89 @@ async fn postgres_preserves_legacy_metadata_and_optional_text_index() {
         .await
         .unwrap();
     outcome.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
+async fn postgres_bulk_upserts_once_and_retries_failed_batches_in_order() {
+    let database = postgres_database().await;
+    let nonce = Uuid::new_v4().simple().to_string();
+    let prefix = format!("rust_{}_", &nonce[..12]);
+    let index = "catalogue";
+    let table = format!("{prefix}{index}");
+    let counts = format!("{prefix}batch_counts");
+    let record = format!("{prefix}record_batch");
+    let provider = DatabaseSearch::postgres(
+        database.clone(),
+        PostgresSearchOptions {
+            language: "pg_catalog.simple".into(),
+            table_prefix: prefix,
+            ..PostgresSearchOptions::default()
+        },
+    )
+    .unwrap();
+    let outcome = {
+        let (database, provider) = (database.clone(), provider.clone());
+        let (counts, record) = (counts.clone(), record.clone());
+        tokio::spawn(async move {
+            provider.create_index(index, None).await.unwrap();
+            for statement in [
+                format!("CREATE TABLE {counts} (rows BIGINT NOT NULL)"),
+                format!("CREATE FUNCTION {record}() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN INSERT INTO {counts} SELECT count(*) FROM inserted; RETURN NULL; END; $$"),
+                format!("CREATE TRIGGER observe_batch AFTER INSERT ON {table} REFERENCING NEW TABLE AS inserted FOR EACH STATEMENT EXECUTE FUNCTION {record}()"),
+                format!("ALTER TABLE {table} ADD CHECK (id <> 'rust-rejected')"),
+            ] {
+                database.query(&statement, &[]).await.unwrap();
+            }
+            let document = |id: &str, title: &str| IndexDocument {
+                id: id.into(),
+                document: object(json!({"title": title})),
+            };
+            let result = provider.bulk_index(index, &[
+                document("rust-one", "Rust radish"),
+                document("rust-two", "Rust carrots"),
+            ]).await.unwrap();
+            assert_eq!((result.indexed, result.failed), (2, 0));
+            let batches = database.query(&format!("SELECT rows FROM {counts}"), &[]).await.unwrap();
+            assert_eq!(batches.rows.len(), 1);
+            assert_eq!(batches.rows[0].get("rows"), Some(&Cell::Integer(2)));
+            let query = SearchQuery { text: "radish".into(), ..SearchQuery::default() };
+            assert_eq!(provider.search(index, &query).await.unwrap().hits[0].id, "rust-one");
+
+            let result = provider.bulk_index(index, &[
+                document("rust-one", "First update"),
+                document("rust-rejected", "Rejected row"),
+                document("rust-one", "Last update"),
+            ]).await.unwrap();
+            assert_eq!((result.indexed, result.failed), (2, 1));
+            assert!(result.errors.contains_key("rust-rejected"));
+            assert_eq!(provider.get_document(index, "rust-one").await.unwrap(), Some(object(json!({"title":"Last update"}))));
+            assert!(provider.get_document(index, "rust-rejected").await.unwrap().is_none());
+        }).await
+    };
+    provider.delete_index(index).await.unwrap();
+    for statement in [
+        format!("DROP FUNCTION IF EXISTS {record}()"),
+        format!("DROP TABLE IF EXISTS {counts}"),
+    ] {
+        database.query(&statement, &[]).await.unwrap();
+    }
+    outcome.unwrap();
+}
+
+async fn postgres_database() -> Arc<dyn Database> {
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure the isolated search database");
+    assert!(
+        address
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    )
 }
 
 async fn contract(database_search: Arc<dyn SearchProvider>, index: &str) {

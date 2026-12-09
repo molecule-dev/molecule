@@ -20,7 +20,7 @@ use molecule_api::{
         SearchProvider, SearchQuery, SearchResult, SuggestOptions, Suggestion,
     },
 };
-use serde_json::{Map, Value};
+use serde_json::{Map, Value, json};
 
 #[derive(Clone)]
 pub struct PostgresSearchOptions {
@@ -74,14 +74,14 @@ impl DatabaseSearch {
         database: Arc<dyn Database>,
         options: PostgresSearchOptions,
     ) -> Result<Self, SearchError> {
-        if options.language.is_empty()
-            || options.table_prefix.is_empty()
+        if options.table_prefix.is_empty()
             || options.table_prefix.len() > 35
-            || options.language.len() > 63
-            || !options
-                .language
-                .bytes()
-                .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            || !options.language.splitn(2, '.').all(|part| {
+                (1..=63).contains(&part.len())
+                    && part
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || byte == b'_')
+            })
         {
             return Err(SearchError::InvalidConfiguration);
         }
@@ -312,7 +312,7 @@ impl SearchProvider for DatabaseSearch {
 
     async fn index(&self, name: &str, id: &str, document: &Document) -> Result<(), SearchError> {
         let tables = self.tables(name)?;
-        if id.is_empty() || id.len() > 4096 {
+        if !valid_document_id(id) {
             return Err(SearchError::InvalidInput);
         }
         let serialized = Value::Object(document.clone());
@@ -347,8 +347,49 @@ impl SearchProvider for DatabaseSearch {
         name: &str,
         documents: &[IndexDocument],
     ) -> Result<BulkIndexResult, SearchError> {
-        self.tables(name)?;
+        let tables = self.tables(name)?;
         let mut result = BulkIndexResult::default();
+        if documents.is_empty() {
+            return Ok(result);
+        }
+        if let Backend::Postgres(options) = &self.backend
+            && documents.iter().all(|entry| valid_document_id(&entry.id))
+        {
+            let batch = Value::Array(
+                documents
+                    .iter()
+                    .map(|entry| {
+                        json!({
+                            "id": entry.id,
+                            "document": entry.document,
+                            "content": full_text(&entry.document),
+                        })
+                    })
+                    .collect(),
+            );
+            let sql = format!(
+                r#"INSERT INTO "{}" (id,document,search_vector,content)
+                SELECT id,document,to_tsvector($2::regconfig,content),content
+                FROM jsonb_to_recordset($1) AS batch(id TEXT,document JSONB,content TEXT)
+                ON CONFLICT(id) DO UPDATE SET document=excluded.document,
+                    search_vector=excluded.search_vector,content=excluded.content"#,
+                tables.docs
+            );
+            if self
+                .database
+                .query(
+                    &sql,
+                    &[Parameter::Json(&batch), Parameter::Text(&options.language)],
+                )
+                .await
+                .is_ok()
+            {
+                result.indexed = documents.len();
+                return Ok(result);
+            }
+            // The failed statement leaves the batch untouched. Retry in input order
+            // so duplicate IDs and row-level errors retain their individual results.
+        }
         for document in documents {
             match self.index(name, &document.id, &document.document).await {
                 Ok(()) => result.indexed += 1,
@@ -410,6 +451,10 @@ impl SearchProvider for DatabaseSearch {
             .transpose()
             .map_err(SearchFailure::error)
     }
+}
+
+fn valid_document_id(id: &str) -> bool {
+    (1..=4096).contains(&id.len())
 }
 
 fn sanitize(value: &str) -> String {
