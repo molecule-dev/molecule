@@ -5,7 +5,7 @@ use std::{
 
 use futures_util::stream;
 use molecule_api::{
-    ai::{AI, AiProvider, Chat, ChatStream, Content, Event},
+    ai::{AI, AiClient, AiProvider, Chat, ChatStream, Content, Event, ProviderError},
     bond::Registry,
     config::{CONFIG, ConfigProvider, Values},
     database::{Cell, DATABASE, Database, Parameter},
@@ -20,6 +20,7 @@ use molecule_api_ai_pipelines::{
     quiz::{self, Difficulty, Generate, QuestionType, Response},
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use serde_json::json;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -225,7 +226,7 @@ async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_
             message: "rust-synthetic-sensitive-value".into(),
             error_key: None,
         })],
-        answer("{\"scores\":{},\"reasoning\":\"no actual verdict\"}"),
+        answer("{\"scores\":[],\"reasoning\":\"no actual verdict\"}"),
         answer(
             "\x60\x60\x60json\n{\"scores\":{\"spam\":0.95,\"pii\":0.9},\"reasoning\":\"Review\"}\n\x60\x60\x60",
         ),
@@ -241,7 +242,8 @@ async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_
             ..Input::default()
         },
     )
-    .await;
+    .await
+    .unwrap();
     assert_eq!(
         (flagged.action, flagged.flagged, flagged.errored),
         (Action::Flag, true, Some(true))
@@ -260,7 +262,8 @@ async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_
             ..Input::default()
         },
     )
-    .await;
+    .await
+    .unwrap();
     assert_eq!(
         (blocked.action, blocked.errored),
         (Action::Block, Some(true))
@@ -273,7 +276,8 @@ async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_
             ..Input::default()
         },
     )
-    .await;
+    .await
+    .unwrap();
     assert_eq!(
         (normal.action, normal.matched_category, normal.errored),
         (Action::Flag, Some(Category::Pii), None)
@@ -297,6 +301,71 @@ async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_
             .any(|log| log.0 == Level::Warn && log.1.contains("audit"))
     );
     assert!(!format!("{logs:?}").contains("rust-synthetic-sensitive-value"));
+}
+
+#[tokio::test]
+async fn moderation_classifies_ordered_coercible_scores_and_distinguishes_invalid_categories() {
+    let fixture = Arc::new(Fixture::new([
+        answer(
+            r#"{"scores":{"spam":"0.9","hate":true,"pii":[0.8],"safe":"not a number","violence":"Infinity","illegal":-1},"reasoning":false}"#,
+        ),
+        answer(r#"{"scores":{},"reasoning":"no category exceeded zero"}"#),
+        answer(
+            r#"{"scores":{"safe":0,"rust-invalid":0.4},"reasoning":"rust-synthetic-sensitive-value"}"#,
+        ),
+    ]));
+    let registry = Registry::default();
+    registry.bond_named(AI, "rust-classifier", fixture);
+    assert_eq!(
+        serde_json::to_value(
+            moderation::classify(&registry, "rust-fixture")
+                .await
+                .unwrap()
+        )
+        .unwrap(),
+        json!({"scores":[
+            {"category":"spam","score":0.9},
+            {"category":"hate","score":1.0},
+            {"category":"pii","score":0.8},
+            {"category":"safe","score":0.0},
+            {"category":"violence","score":1.0},
+            {"category":"illegal","score":0.0}
+        ],"reasoning":""})
+    );
+    let unflagged = moderation::classify(&registry, "rust-empty-scores")
+        .await
+        .unwrap();
+    assert!(unflagged.error.is_none() && unflagged.scores.is_empty());
+    assert_eq!(unflagged.reasoning, "no category exceeded zero");
+    let rejected = moderation::classify(&registry, "rust-unknown-category")
+        .await
+        .unwrap();
+    assert_eq!(rejected.error, Some(Error::InvalidOutput));
+    assert_eq!(
+        rejected.reasoning,
+        "classifier returned invalid category scores"
+    );
+    assert!(rejected.scores.is_empty());
+}
+
+#[tokio::test]
+async fn moderation_reports_missing_or_ambiguous_configuration_without_a_decision() {
+    let registry = Arc::new(Registry::default());
+    assert!(matches!(
+        moderation::classify(&registry, "rust-fixture").await,
+        Err(ProviderError::Missing(_))
+    ));
+    let logs = Arc::new(Logs::default());
+    registry.bond(LOGGER, logs.clone());
+    let ai = AiClient::new(&registry);
+    let model = Arc::new(Fixture::new([]));
+    ai.set_named_provider("rust-first", model.clone()).unwrap();
+    ai.set_named_provider("rust-second", model).unwrap();
+    assert!(matches!(
+        moderation::moderate(&registry, Input::default()).await,
+        Err(ProviderError::Ambiguous(_))
+    ));
+    assert!(logs.0.lock().unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -347,7 +416,8 @@ async fn moderation_error_policy_uses_scoped_config_and_prefers_the_explicit_pol
                     ..Input::default()
                 },
             )
-            .await;
+            .await
+            .unwrap();
             assert_eq!(decision.action, action);
             assert_eq!(decision.flagged, action != Action::Allow);
             assert_eq!(decision.errored, Some(true));
@@ -410,7 +480,8 @@ async fn audit_contract(db: Arc<dyn Database>, dialect: AuditDialect) {
             ..Input::default()
         },
     )
-    .await;
+    .await
+    .unwrap();
     assert_eq!(decision.matched_category, Some(Category::Spam));
     assert_eq!(decision.scores[0].score, 1.0);
     let result = db.query("SELECT content_excerpt, decision, matched_category, scores, resource_type, resource_id FROM moderation_audit_log WHERE owner_id = $1", &[Parameter::Uuid(owner)]).await.unwrap();

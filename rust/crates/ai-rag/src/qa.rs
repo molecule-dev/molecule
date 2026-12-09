@@ -6,6 +6,7 @@ use molecule_api::{
     ai::Chat,
     bond::Registry,
     embeddings::EMBEDDINGS,
+    middleware::validation::trim_coercion_whitespace,
     rag::Error,
     vector::{Filter, Query, Record, VECTOR_STORE},
 };
@@ -89,9 +90,7 @@ pub fn chunk_text(text: &str, options: ChunkOptions) -> Result<Vec<String>, Erro
                 end = boundaries.partition_point(|(byte, _)| *byte < start_byte + boundary);
             }
         }
-        let piece = text[start_byte..boundaries[end].0].trim_matches(|character: char| {
-            character == '\u{feff}' || (character.is_whitespace() && character != '\u{85}')
-        });
+        let piece = trim_coercion_whitespace(&text[start_byte..boundaries[end].0]);
         bytes += piece.len();
         if bytes > MAX_CHUNK_BYTES {
             return Err(Error::SizeLimit);

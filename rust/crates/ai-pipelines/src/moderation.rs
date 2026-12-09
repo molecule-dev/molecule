@@ -2,18 +2,20 @@ use std::{collections::BTreeMap, sync::Arc};
 
 use indexmap::IndexMap;
 use molecule_api::{
+    ai::{ProviderError, require_provider},
     bond::Registry,
     config::CONFIG,
     data_store::{DataStore, Identifier},
     database::{DATABASE, Database, DatabaseError, Parameter, ParameterType},
     logger::{Entry, Level, Log},
+    middleware::validation::coerce_number,
     secrets::environment,
 };
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, json};
+use serde_json::{Map, Value, json};
 use uuid::Uuid;
 
-use crate::{Error, complete, model_json};
+use crate::{Error, InBandErrors, collect_chat_from_provider, model_json};
 
 const TABLE: &str = "moderation_audit_log";
 const PROMPT: &str = "You are a content moderation classifier.\n\nScore the following content from 0.0 (none) to 1.0 (extreme) for each category:\n- hate (slurs, dehumanization)\n- harassment (targeted abuse)\n- sexual (explicit sexual content)\n- self_harm (self-harm / suicide encouragement)\n- violence (gore, threats of violence)\n- illegal (illegal activity)\n- spam (commercial spam, links, repetition)\n- misinformation (knowingly false claims about real-world events)\n- pii (personally identifiable information — emails, phone, address, SSN)\n\nRespond with ONLY a JSON object mapping each category to its score and a brief reasoning string.\nFormat:\n{\n  \"scores\": { \"hate\": 0.0, \"harassment\": 0.0, \"sexual\": 0.0, \"self_harm\": 0.0, \"violence\": 0.0, \"illegal\": 0.0, \"spam\": 0.0, \"misinformation\": 0.0, \"pii\": 0.0 },\n  \"reasoning\": \"...\"\n}\n\nContent:\n";
@@ -147,39 +149,68 @@ pub struct Classification {
 
 #[derive(Deserialize)]
 struct ModelResult {
-    scores: IndexMap<Category, f64>,
+    scores: IndexMap<String, Value>,
     #[serde(default)]
-    reasoning: String,
+    reasoning: Value,
 }
 
-pub async fn classify(registry: &Registry, content: &str) -> Classification {
-    let result = match complete(registry, format!("{PROMPT}{content}"), None, 0.0).await {
-        Ok(raw) => model_json::<ModelResult>(&raw),
-        Err(error) => Err(error),
+/// Classify with the application's default provider. Provider selection errors
+/// surface to the caller before any model request is attempted.
+pub async fn classify(registry: &Registry, content: &str) -> Result<Classification, ProviderError> {
+    let provider = require_provider(registry)?;
+    let raw = match collect_chat_from_provider(
+        provider.as_ref(),
+        format!("{PROMPT}{content}"),
+        None,
+        0.0,
+        InBandErrors::Fail,
+    )
+    .await
+    {
+        Ok(raw) => raw,
+        Err(error) => {
+            return Ok(classification_failure(
+                "classifier failed to return a usable signal",
+                error,
+            ));
+        }
     };
-    match result {
-        Ok(result) if !result.scores.is_empty() => Classification {
-            scores: result
-                .scores
-                .into_iter()
-                .map(|(category, score)| Score {
-                    category,
-                    score: score.clamp(0.0, 1.0),
-                })
-                .collect(),
-            reasoning: result.reasoning,
-            error: None,
-        },
-        Ok(_) | Err(Error::InvalidOutput) => Classification {
-            scores: Vec::new(),
-            reasoning: "classifier returned malformed JSON".into(),
-            error: Some(Error::InvalidOutput),
-        },
-        Err(error) => Classification {
-            scores: Vec::new(),
-            reasoning: "classifier failed to return a usable signal".into(),
-            error: Some(error),
-        },
+    let Ok(result) = model_json::<ModelResult>(&raw) else {
+        return Ok(classification_failure(
+            "classifier returned malformed JSON",
+            Error::InvalidOutput,
+        ));
+    };
+    let mut scores = Vec::with_capacity(result.scores.len());
+    for (key, value) in result.scores {
+        let Ok(category) = serde_json::from_value(Value::String(key)) else {
+            return Ok(classification_failure(
+                "classifier returned invalid category scores",
+                Error::InvalidOutput,
+            ));
+        };
+        let score = coerce_number(&value);
+        scores.push(Score {
+            category,
+            score: if score.is_nan() || score == 0.0 {
+                0.0
+            } else {
+                score.clamp(0.0, 1.0)
+            },
+        });
+    }
+    Ok(Classification {
+        scores,
+        reasoning: result.reasoning.as_str().unwrap_or_default().to_owned(),
+        error: None,
+    })
+}
+
+fn classification_failure(reasoning: &str, error: Error) -> Classification {
+    Classification {
+        scores: Vec::new(),
+        reasoning: reasoning.to_owned(),
+        error: Some(error),
     }
 }
 
@@ -226,10 +257,13 @@ pub struct Resource<'a> {
     pub id: &'a str,
 }
 
-pub async fn moderate(registry: &Arc<Registry>, input: Input<'_>) -> Decision {
+pub async fn moderate(
+    registry: &Arc<Registry>,
+    input: Input<'_>,
+) -> Result<Decision, ProviderError> {
     let defaults = Policy::default();
     let policy = input.policy.unwrap_or(&defaults);
-    let classified = classify(registry, input.content).await;
+    let classified = classify(registry, input.content).await?;
     let logger = Log::from_env(registry.clone());
     let decision = if let Some(error) = classified.error {
         let action: Action = error_action(registry, policy).into();
@@ -265,7 +299,7 @@ pub async fn moderate(registry: &Arc<Registry>, input: Input<'_>) -> Decision {
             });
         }
     }
-    decision
+    Ok(decision)
 }
 
 fn error_action(registry: &Registry, policy: &Policy) -> ErrorAction {

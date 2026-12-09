@@ -7,7 +7,7 @@ use std::{fmt, sync::LazyLock};
 
 use futures_util::StreamExt;
 use molecule_api::{
-    ai::{Chat, Content, Event, Message, Role, provider},
+    ai::{AiProvider, Chat, Content, Event, Message, Role, provider},
     bond::Registry,
 };
 use regex_lite::Regex;
@@ -45,20 +45,6 @@ impl fmt::Display for Error {
 
 impl std::error::Error for Error {}
 
-async fn complete(
-    registry: &Registry,
-    prompt: String,
-    model: Option<String>,
-    temperature: f64,
-) -> Result<String, Error> {
-    collect_chat(registry, prompt, model, temperature, InBandErrors::Fail).await
-}
-
-enum InBandErrors {
-    Fail,
-    Ignore,
-}
-
 async fn collect_chat(
     registry: &Registry,
     prompt: String,
@@ -70,6 +56,31 @@ async fn collect_chat(
         return Err(Error::SizeLimit);
     }
     let provider = provider(registry, None).ok_or(Error::MissingProvider)?;
+    collect_chat_from_provider(
+        provider.as_ref(),
+        prompt,
+        model,
+        temperature,
+        in_band_errors,
+    )
+    .await
+}
+
+enum InBandErrors {
+    Fail,
+    Ignore,
+}
+
+async fn collect_chat_from_provider(
+    provider: &dyn AiProvider,
+    prompt: String,
+    model: Option<String>,
+    temperature: f64,
+    in_band_errors: InBandErrors,
+) -> Result<String, Error> {
+    if prompt.len() > MAX_INPUT_BYTES {
+        return Err(Error::SizeLimit);
+    }
     let mut events = provider.chat(Chat {
         messages: vec![Message {
             role: Role::User,

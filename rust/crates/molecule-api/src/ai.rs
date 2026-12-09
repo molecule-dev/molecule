@@ -67,28 +67,33 @@ impl<'a> AiClient<'a> {
     }
 
     pub fn require_provider(&self) -> Result<Arc<dyn AiProvider>, ProviderError> {
-        let message = |key, default_value| {
-            translate(
-                self.0,
-                key,
-                None,
-                TranslateOptions {
-                    default_value: Some(default_value),
-                    ..TranslateOptions::default()
-                },
-            )
-        };
-        match self.0.default_or_only_named(AI) {
-            DefaultProvider::Selected(provider) => Ok(provider),
-            DefaultProvider::Missing => Err(ProviderError::Missing(message(
-                "ai.error.noProvider",
-                "AI provider not configured. Bond an AI provider first.",
-            ))),
-            DefaultProvider::Ambiguous => Err(ProviderError::Ambiguous(message(
-                "ai.error.ambiguousProvider",
-                "Multiple named AI providers are bonded and no default was set. Use getProviderByName(name) to select one.",
-            ))),
-        }
+        require_provider(self.0)
+    }
+}
+
+/// Resolve the required default without changing the application's startup requirements.
+pub fn require_provider(registry: &Registry) -> Result<Arc<dyn AiProvider>, ProviderError> {
+    let message = |key, default_value| {
+        translate(
+            registry,
+            key,
+            None,
+            TranslateOptions {
+                default_value: Some(default_value),
+                ..TranslateOptions::default()
+            },
+        )
+    };
+    match registry.default_or_only_named(AI) {
+        DefaultProvider::Selected(provider) => Ok(provider),
+        DefaultProvider::Missing => Err(ProviderError::Missing(message(
+            "ai.error.noProvider",
+            "AI provider not configured. Bond an AI provider first.",
+        ))),
+        DefaultProvider::Ambiguous => Err(ProviderError::Ambiguous(message(
+            "ai.error.ambiguousProvider",
+            "Multiple named AI providers are bonded and no default was set. Use getProviderByName(name) to select one.",
+        ))),
     }
 }
 
