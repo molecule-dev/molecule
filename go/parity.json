@@ -20655,13 +20655,41 @@
           "path": "go/utilities/videorender/jobs_test.go",
           "case": "TestVideoQueueWorkerLive",
           "receipt": "go/evidence/local-live-video-worker-377e33c19a.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/videorender/jobs_test.go",
+          "case": "TestVideoQueueWorkerLive",
+          "receipt": "go/evidence/local-live-video-encoder-e23031a19b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/videorender/video_test.go",
+          "case": "TestVideoFFmpegCompositionLive",
+          "receipt": "go/evidence/local-live-video-encoder-e23031a19b.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/videorender/jobs_test.go",
+          "case": "TestVideoMissingEncoderIsActionable"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/videorender/jobs_test.go",
+          "case": "TestVideoWorkerProgressAndInFlightCancellation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/video-render"
         }
       ],
       "implementation": [
         "go/utilities/videorender/video.go",
         "go/utilities/videorender/graph.go",
         "go/utilities/videorender/jobs.go",
-        "go/utilities/videorender/http.go"
+        "go/utilities/videorender/http.go",
+        "go/utilities/videorender/browser_js.go"
       ]
     },
     "@molecule/api-video-rooms": {
