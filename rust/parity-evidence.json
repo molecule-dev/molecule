@@ -3609,6 +3609,14 @@
         "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
         "url": "https://github.com/molecule-dev/mlcl/blob/6e7099deddec2cfcd9955720c937559a703fbd64/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-unit-before-services-hosted.json"
+      },
+      {
+        "case": "Hosted Chromium verified live sessions and persisted account changes on the generated Axum PostgreSQL configuration",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48329787428/job/148394984341",
+        "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
       }
     ],
     "implementation": [
@@ -10305,6 +10313,14 @@
         "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
         "url": "https://github.com/molecule-dev/mlcl/blob/f262bb67f1806974be2a55d8eca906e8dd4b0624/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-runtime-ad3e171-live.json"
+      },
+      {
+        "case": "Hosted real Chromium verified Redis-backed comment CRUD through Vite and Axum on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48329787428/job/148394984341",
+        "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
       }
     ],
     "implementation": [
@@ -11737,6 +11753,14 @@
         "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
         "url": "https://github.com/molecule-dev/mlcl/blob/8f96a7adfd6d680365c6da11ac1b26a0698ac04d/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-header-diagnostic-hosted.json"
+      },
+      {
+        "case": "Hosted Chromium verified account signup, session reload and renewal, sign-out, and invalid and valid sign-in through Vite and Axum on each database",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48329787428/job/148394984341",
+        "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
       }
     ],
     "implementation": [
@@ -12342,6 +12366,14 @@
         "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
         "url": "https://github.com/molecule-dev/mlcl/blob/e3ce6e4a28e23ff9c94e200a3dec085a825f7a40/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
         "receipt": "rust/evidence/playwright-project-message-review-forum-live.json"
+      },
+      {
+        "case": "Hosted and independent Chromium match for the generated React and Axum scaffold journeys with both live database configurations and both React unit tests passing",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48329787428/job/148394984341",
+        "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
+        "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
       }
     ],
     "implementation": [
