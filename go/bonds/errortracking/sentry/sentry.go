@@ -10,8 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"os"
-	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	sdk "github.com/getsentry/sentry-go"
@@ -19,6 +19,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/errortracking/internal/report"
 	"github.com/molecule-dev/molecule/go/core/errortracking"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type Config struct {
@@ -34,9 +35,12 @@ func (c Config) GoString() string { return c.String() }
 // SecretDefinitions declares the app's Sentry ingestion and tracing settings.
 func SecretDefinitions() []secrets.Definition {
 	return []secrets.Definition{
-		{Key: "SENTRY_DSN", Description: "Project client key from Sentry settings", HelpURL: "https://sentry.io/settings/projects/"},
-		{Key: "SENTRY_ENVIRONMENT", Description: "Environment attached to Sentry events", Required: new(false), Example: "production"},
-		{Key: "SENTRY_TRACES_SAMPLE_RATE", Description: "Sentry trace sampling fraction between zero and one", Required: new(false), Example: "0.1"},
+		{Key: "SENTRY_DSN", HelpURL: "https://sentry.io/settings/projects/", Required: new(true), Example: "https://examplePublicKey@o0.ingest.sentry.io/0",
+			Description: "Sentry DSN — Sentry → Settings → Projects → your project → Client Keys (DSN); copy the DSN. Until it is set the bond is a no-op (no events are sent)."},
+		{Key: "SENTRY_ENVIRONMENT", Required: new(false), Example: "production",
+			Description: "Sentry environment — Environment tag applied to every event (e.g. production, staging); defaults to NODE_ENV when unset."},
+		{Key: "SENTRY_TRACES_SAMPLE_RATE", Required: new(false), Example: "0.1",
+			Description: "Sentry traces sample rate — Fraction between 0 and 1 of transactions sampled for performance tracing (e.g. 0.1 = 10%); unset disables tracing."},
 	}
 }
 
@@ -45,7 +49,7 @@ func ConfigFromEnv() Config {
 	if config.Environment == "" {
 		config.Environment = os.Getenv("NODE_ENV")
 	}
-	if rate, err := strconv.ParseFloat(os.Getenv("SENTRY_TRACES_SAMPLE_RATE"), 64); err == nil && rate >= 0 && rate <= 1 {
+	if rate := validation.QueryNumber(os.Getenv("SENTRY_TRACES_SAMPLE_RATE")); rate >= 0 && rate <= 1 {
 		config.TracesSampleRate = rate
 	}
 	return config
@@ -54,6 +58,8 @@ func ConfigFromEnv() Config {
 type Provider struct {
 	client   *sdk.Client
 	defaults report.Defaults
+	fromEnv  bool
+	mu       sync.Mutex
 }
 
 func (*Provider) String() string     { return "Sentry error tracking provider" }
@@ -62,8 +68,20 @@ func (p *Provider) GoString() string { return p.String() }
 var _ errortracking.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
+	client, err := newClient(config)
+	if err != nil {
+		return nil, err
+	}
+	return &Provider{client: client}, nil
+}
+
+// NewFromEnv resolves the deployment DSN when the application first captures an
+// event or sets a user. An unset DSN keeps reporting disabled.
+func NewFromEnv() *Provider { return &Provider{fromEnv: true} }
+
+func newClient(config Config) (*sdk.Client, error) {
 	if config.DSN == "" {
-		return &Provider{}, nil
+		return nil, nil
 	}
 	if math.IsNaN(config.TracesSampleRate) || config.TracesSampleRate < 0 || config.TracesSampleRate > 1 {
 		return nil, errors.New("error tracking sentry: sample rate must be between zero and one")
@@ -86,7 +104,24 @@ func New(config Config) (*Provider, error) {
 	if err != nil {
 		return nil, errors.New("error tracking sentry: invalid client configuration")
 	}
-	return &Provider{client: client}, nil
+	return client, nil
+}
+
+func (p *Provider) activeClient(initialize bool) *sdk.Client {
+	if !p.fromEnv {
+		return p.client
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if initialize {
+		if os.Getenv("SENTRY_DSN") == "" {
+			return nil
+		}
+		if p.client == nil {
+			p.client, _ = newClient(ConfigFromEnv())
+		}
+	}
+	return p.client
 }
 
 func (p *Provider) scope(metadata errortracking.Context, level errortracking.Level) *sdk.Scope {
@@ -118,21 +153,29 @@ func (p *Provider) scope(metadata errortracking.Context, level errortracking.Lev
 }
 
 func (p *Provider) CaptureException(ctx context.Context, value any, metadata errortracking.Context) string {
-	if p.client == nil || ctx.Err() != nil {
+	if ctx.Err() != nil {
+		return ""
+	}
+	client := p.activeClient(true)
+	if client == nil {
 		return ""
 	}
 	err, ok := value.(error)
 	if !ok {
 		err = errors.New(fmt.Sprint(value))
 	}
-	return eventID(p.client.CaptureException(err, &sdk.EventHint{Context: ctx}, p.scope(metadata, errortracking.Error)))
+	return eventID(client.CaptureException(err, &sdk.EventHint{Context: ctx}, p.scope(metadata, errortracking.Error)))
 }
 
 func (p *Provider) CaptureMessage(ctx context.Context, message string, level errortracking.Level, metadata errortracking.Context) string {
-	if p.client == nil || ctx.Err() != nil {
+	if ctx.Err() != nil {
 		return ""
 	}
-	return eventID(p.client.CaptureMessage(message, &sdk.EventHint{Context: ctx}, p.scope(metadata, level)))
+	client := p.activeClient(true)
+	if client == nil {
+		return ""
+	}
+	return eventID(client.CaptureMessage(message, &sdk.EventHint{Context: ctx}, p.scope(metadata, level)))
 }
 
 func eventID(id *sdk.EventID) string {
@@ -142,10 +185,15 @@ func eventID(id *sdk.EventID) string {
 	return ""
 }
 
-func (p *Provider) SetUser(user *errortracking.User) { p.defaults.SetUser(user) }
+func (p *Provider) SetUser(user *errortracking.User) {
+	if p.activeClient(true) != nil {
+		p.defaults.SetUser(user)
+	}
+}
 
 func (p *Provider) Flush(ctx context.Context) bool {
-	if p.client == nil {
+	client := p.activeClient(false)
+	if client == nil {
 		return true
 	}
 	if _, deadline := ctx.Deadline(); !deadline {
@@ -153,5 +201,5 @@ func (p *Provider) Flush(ctx context.Context) bool {
 		defer cancel()
 		ctx = bounded
 	}
-	return p.client.FlushWithContext(ctx)
+	return client.FlushWithContext(ctx)
 }
