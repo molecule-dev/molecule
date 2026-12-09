@@ -169,6 +169,10 @@ func (d *Driver) Up(ctx context.Context, env staging.Environment, config staging
 		if err != nil {
 			return err
 		}
+		layout.offlineEmbeddings, err = detectOfflineEmbeddings(ctx, root, project, layout.APIContext, config.EnvOverrides)
+		if err != nil {
+			return err
+		}
 		now := d.clock().UTC().Format(time.RFC3339Nano)
 		record, err := reserve(ctx, config, env, now, store)
 		if err != nil {

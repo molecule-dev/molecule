@@ -32,13 +32,15 @@ const buildIgnore = `**/.git
 **/data
 `
 
-const apiDockerfile = `FROM ` + imageGo + ` AS compile
+const apiCompile = `FROM ` + imageGo + ` AS compile
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 COPY . .
 RUN CGO_ENABLED=0 go build -trimpath -buildvcs=false -o /out/api .
-FROM alpine:3.22
+`
+
+const apiDockerfile = apiCompile + `FROM alpine:3.22
 RUN addgroup -S molecule && adduser -S -G molecule molecule && mkdir -p /srv/data && chown molecule:molecule /srv/data
 COPY --from=compile /out/api /usr/local/bin/api
 WORKDIR /srv
@@ -94,6 +96,7 @@ type Layout struct {
 	Frontend   bool
 	// FrontendBuildKeys names Vite variables that may be included in browser assets.
 	FrontendBuildKeys []string
+	offlineEmbeddings *offlineEmbeddings
 }
 
 type Artifacts struct {
@@ -141,6 +144,18 @@ type healthcheck struct {
 	Retries  int      `yaml:"retries"`
 }
 
+type bindMount struct {
+	Type     string    `yaml:"type"`
+	Source   string    `yaml:"source"`
+	Target   string    `yaml:"target"`
+	ReadOnly bool      `yaml:"read_only"`
+	Bind     bindFlags `yaml:"bind"`
+}
+
+type bindFlags struct {
+	CreateHostPath bool `yaml:"create_host_path"`
+}
+
 type service struct {
 	Image       string                       `yaml:"image,omitempty"`
 	Build       *build                       `yaml:"build,omitempty"`
@@ -148,7 +163,7 @@ type service struct {
 	EnvFile     []envFile                    `yaml:"env_file,omitempty"`
 	Environment map[string]string            `yaml:"environment,omitempty"`
 	Depends     map[string]map[string]string `yaml:"depends_on,omitempty"`
-	Volumes     []string                     `yaml:"volumes,omitempty"`
+	Volumes     []any                        `yaml:"volumes,omitempty"`
 	Health      healthcheck                  `yaml:"healthcheck"`
 }
 
@@ -206,7 +221,7 @@ func Generate(environment staging.Environment, ports stagingstate.Ports, layout 
 	envFiles = append(envFiles, envFile{"../../.env.staging", false}, envFile{privateEnv, true})
 	api := service{Build: &build{Context: path.Join("../..", layout.APIContext)},
 		Ports: []string{bind(ports.API, 4000)}, EnvFile: envFiles,
-		Environment: apiEnv, Depends: map[string]map[string]string{"db": {"condition": "service_healthy"}}, Volumes: []string{"api-data:/srv/data"},
+		Environment: apiEnv, Depends: map[string]map[string]string{"db": {"condition": "service_healthy"}}, Volumes: []any{"api-data:/srv/data"},
 		Health: health("wget", "-Y", "off", "-qO", "/dev/null", "http://127.0.0.1:4000/health/ready")}
 	if layout.APIContext == "." {
 		api.Build.Dockerfile = path.Join(".molecule/staging", slug, "Dockerfile.api")
@@ -214,10 +229,14 @@ func Generate(environment staging.Environment, ports stagingstate.Ports, layout 
 		api.Build.Dockerfile = path.Join("../.molecule/staging", slug, "Dockerfile.api")
 	}
 	db := service{Image: "pgvector/pgvector:pg16", Ports: []string{bind(ports.DB, 5432)}, EnvFile: []envFile{{artifacts + "/.env.database", true}},
-		Environment: map[string]string{"POSTGRES_USER": "go_stage", "POSTGRES_DB": database}, Volumes: []string{"db-data:/var/lib/postgresql/data"},
+		Environment: map[string]string{"POSTGRES_USER": "go_stage", "POSTGRES_DB": database}, Volumes: []any{"db-data:/var/lib/postgresql/data"},
 		Health: health("pg_isready", "-U", "go_stage", "-d", database)}
-	definition := composeFile{Services: map[string]service{"api": api, "db": db}, Volumes: map[string]struct{}{"api-data": {}, "db-data": {}}}
 	files := map[string]string{"Dockerfile.api": GenerateAPIDockerfile(), "Dockerfile.api.dockerignore": buildIgnore}
+	if offline := layout.offlineEmbeddings; offline != nil {
+		configureOfflineImage(&api, offline)
+		files["Dockerfile.api"] = offlineAPIDockerfile
+	}
+	definition := composeFile{Services: map[string]service{"api": api, "db": db}, Volumes: map[string]struct{}{"api-data": {}, "db-data": {}}}
 	if layout.Frontend {
 		frontend, err := GenerateAppDockerfile(layout.FrontendBuildKeys...)
 		if err != nil {
