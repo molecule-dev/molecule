@@ -5170,7 +5170,7 @@
         "@molecule/api-cron",
         "@molecule/api-logger"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -5186,6 +5186,11 @@
           "mode": "contract",
           "path": "go/bonds/cron/inprocess/inprocess_test.go",
           "case": "TestCronOverlapFailureAndShutdown"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cron/inprocess/inprocess_test.go",
+          "case": "TestCronFailedInitialRunKeepsOneSchedule"
         }
       ],
       "implementation": [

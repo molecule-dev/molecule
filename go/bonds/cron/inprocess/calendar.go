@@ -65,9 +65,6 @@ func parseCalendar(expression, zone string) (robcron.Schedule, error) {
 	}
 	const star = uint64(1) << 63
 	spec := calendar.(*robcron.SpecSchedule)
-	if len(days) == 0 && len(weeks) == 0 && (spec.Dom&star != 0 && spec.Dom&0xfffffffe == 0xfffffffe || spec.Dow&star != 0 && spec.Dow&0x7f == 0x7f) {
-		return spec, nil
-	}
 	compiled := matchingCalendar{schedule: spec, days: days, weeks: weeks}
 	if !noDates {
 		compiled.dateMask = spec.Dom
@@ -208,19 +205,40 @@ type matchingCalendar struct {
 }
 
 func (s matchingCalendar) Next(from time.Time) time.Time {
+	from = from.In(s.schedule.Location)
 	next := s.schedule.Next(from)
 	limit := from.AddDate(100, 0, 0)
 	for !next.IsZero() && next.Before(limit) {
-		local := next.In(s.schedule.Location)
-		if matches(s.dateMask, local.Day(), s.days, local) && matches(s.weekMask, int(local.Weekday()), s.weeks, local) {
+		if end := repeatedWallTimeEnd(next); !end.IsZero() {
+			next = s.schedule.Next(end.Add(-time.Nanosecond))
+			continue
+		}
+		if matches(s.dateMask, next.Day(), s.days, next) && matches(s.weekMask, int(next.Weekday()), s.weeks, next) {
 			return next
 		}
-		year, month, day := local.Date()
-		midnight := time.Date(year, month, day+1, 0, 0, 0, 0, local.Location())
+		year, month, day := next.Date()
+		midnight := time.Date(year, month, day+1, 0, 0, 0, 0, next.Location())
 		for !midnight.After(next) {
 			midnight = midnight.Add(time.Hour)
 		}
 		next = s.schedule.Next(midnight.Add(-time.Nanosecond))
+	}
+	return time.Time{}
+}
+
+// A fall-back transition repeats local wall times. Node schedules each of those times once.
+func repeatedWallTimeEnd(candidate time.Time) time.Time {
+	start, _ := candidate.ZoneBounds()
+	if start.IsZero() {
+		return time.Time{}
+	}
+	_, original := start.Add(-time.Nanosecond).Zone()
+	_, current := candidate.Zone()
+	if original > current {
+		end := start.Add(time.Duration(original-current) * time.Second)
+		if candidate.Before(end) {
+			return end
+		}
 	}
 	return time.Time{}
 }

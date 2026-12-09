@@ -1,7 +1,9 @@
 package inprocess
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"strings"
 	"sync/atomic"
@@ -9,6 +11,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/cron"
+	"github.com/molecule-dev/molecule/go/core/logger"
 )
 
 func TestCalendarMatchesNodeCronFixtures(t *testing.T) {
@@ -26,6 +29,12 @@ func TestCalendarMatchesNodeCronFixtures(t *testing.T) {
 		{"0 8 * * 7", "UTC", "2026-01-01T00:00:00Z", "2026-01-04T08:00:00Z"},
 		{"@MIDNIGHT", "Asia/Tokyo", "2026-01-01T00:00:00Z", "2026-01-01T15:00:00Z"},
 		{"30 2 * * *", "America/New_York", "2026-03-08T00:00:00Z", "2026-03-09T06:30:00Z"},
+		{"30 1 * * *", "America/New_York", "2026-11-01T04:00:00Z", "2026-11-01T05:30:00Z"},
+		{"30 1 * * *", "America/New_York", "2026-11-01T05:30:00Z", "2026-11-02T06:30:00Z"},
+		{"* * * * *", "America/New_York", "2026-11-01T06:20:00Z", "2026-11-01T07:00:00Z"},
+		{"0 2 * * *", "Australia/Lord_Howe", "2026-10-03T12:00:00Z", "2026-10-04T15:00:00Z"},
+		{"0 */5 * * * *", "Asia/Kathmandu", "2026-02-01T00:02:52Z", "2026-02-01T00:05:00Z"},
+		{"0 0 29 2 *", "UTC", "2096-02-29T00:00:00Z", "2104-02-29T00:00:00Z"},
 	} {
 		t.Run(example.rule, func(t *testing.T) {
 			calendar, err := parseCalendar(example.rule, example.zone)
@@ -119,5 +128,43 @@ func TestCronOverlapFailureAndShutdown(t *testing.T) {
 	}
 	if starts.Load() != 2 || p.Close(ctx) != nil {
 		t.Fatal("slow jobs overlapped or provider shutdown did not cancel its handlers")
+	}
+}
+
+func TestCronFailedInitialRunKeepsOneSchedule(t *testing.T) {
+	var log bytes.Buffer
+	logging := logger.NewProxy(nil, &log)
+	if err := logging.SetLevel(logger.Error); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := New(Config{Timezone: "UTC", Logger: logging})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = provider.Close(t.Context()) }()
+	transient := errors.New("private synthetic callback diagnostic")
+	var attempts int
+	id, err := provider.Schedule(t.Context(), "go-initial-failure", "0 0 1 1 *", func(context.Context) error {
+		attempts++
+		return transient
+	}, cron.Options{RunOnInit: true, MaxRuns: 2})
+	if err != nil || id == "" || attempts != 1 {
+		t.Fatalf("initial callback changed the registration outcome: id=%q attempts=%d err=%v", id, attempts, err)
+	}
+	rows := provider.List()
+	if len(rows) != 1 || rows[0].ID != id || rows[0].Status != cron.Active || rows[0].RunCount != 1 || rows[0].NextRun.IsZero() {
+		t.Fatalf("initial callback removed or duplicated the schedule: %+v", rows)
+	}
+	if output := log.String(); strings.Contains(output, transient.Error()) || !strings.Contains(output, "cron job handler failed") {
+		t.Fatal("automatic failure was missing or included private callback data")
+	}
+	if err := provider.RunNow(t.Context(), id); !errors.Is(err, transient) {
+		t.Fatalf("manual execution did not return its callback error: %v", err)
+	}
+	final := provider.List()[0]
+	raw, err := json.Marshal(final)
+	if err != nil || attempts != 2 || final.Status != cron.Completed || !final.NextRun.IsZero() ||
+		strings.Contains(string(raw), "nextRun") || !strings.Contains(string(raw), "lastRun") {
+		t.Fatalf("completed schedule did not retain its state: %s, %v", raw, err)
 	}
 }

@@ -58,6 +58,9 @@ func New(config Config) (*Provider, error) {
 	if _, err := time.LoadLocation(config.Timezone); err != nil {
 		return nil, errors.New("cron: invalid default timezone")
 	}
+	if config.Logger == nil {
+		config.Logger = logger.NewBondProxy(nil, nil)
+	}
 	return &Provider{zone: config.Timezone, log: config.Logger, jobs: make(map[string]*entry), done: make(chan struct{})}, nil
 }
 
@@ -96,9 +99,7 @@ func (p *Provider) Schedule(ctx context.Context, name, expression string, handle
 	p.arm(job, now)
 	p.mu.Unlock()
 	if runInitial {
-		if err := p.invoke(ctx, job); err != nil {
-			return job.job.ID, err
-		}
+		p.runAutomatic(ctx, job)
 	}
 	return job.job.ID, nil
 }
@@ -244,15 +245,25 @@ func (p *Provider) scheduled(job *entry, generation uint64) {
 		return
 	}
 	now := time.Now()
-	if !eligible(job, now) || job.options.NoOverlap && job.running > 0 {
+	if !eligible(job, now) {
 		p.arm(job, now)
 		p.mu.Unlock()
+		return
+	}
+	if job.options.NoOverlap && job.running > 0 {
+		p.arm(job, now)
+		p.mu.Unlock()
+		p.log.Log(job.ctx, logger.Warn, "cron job skipped an overlapping execution", logger.Field{Key: "jobId", Value: job.job.ID})
 		return
 	}
 	p.startRun(job, now)
 	p.arm(job, now)
 	p.mu.Unlock()
-	if err := p.invoke(job.ctx, job); err != nil && p.log != nil && job.ctx.Err() == nil {
+	p.runAutomatic(job.ctx, job)
+}
+
+func (p *Provider) runAutomatic(ctx context.Context, job *entry) {
+	if err := p.invoke(ctx, job); err != nil && job.ctx.Err() == nil && ctx.Err() == nil {
 		p.log.Log(job.ctx, logger.Error, "cron job handler failed", logger.Field{Key: "jobId", Value: job.job.ID})
 	}
 }

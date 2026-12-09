@@ -3253,7 +3253,7 @@
     ]
   },
   "@molecule/api-cron-node-cron": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/cron/inprocess/inprocess.go",
       "go/bonds/cron/inprocess/calendar.go"
@@ -3273,6 +3273,11 @@
         "mode": "contract",
         "path": "go/bonds/cron/inprocess/inprocess_test.go",
         "case": "TestCronOverlapFailureAndShutdown"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/cron/inprocess/inprocess_test.go",
+        "case": "TestCronFailedInitialRunKeepsOneSchedule"
       }
     ]
   },
