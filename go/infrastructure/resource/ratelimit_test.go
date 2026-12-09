@@ -34,8 +34,10 @@ func TestStructuredResourceRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := resource.RateLimitRoute(registry, "go:entries", actor, log); err == nil {
-		t.Fatal("ambiguous rate-limit scope was accepted")
+	for _, scope := range []string{"go::entries", ":go-entries", "go-entries:", "go: entries"} {
+		if _, err := resource.RateLimitRoute(registry, scope, actor, log); err == nil {
+			t.Fatal("ambiguous rate-limit scope was accepted")
+		}
 	}
 	handler := route(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
 	request := func(principal, peer string) *httptest.ResponseRecorder {
@@ -65,5 +67,20 @@ func TestStructuredResourceRateLimit(t *testing.T) {
 	}
 	if request("", "127.0.0.1:10101").Code != 204 || request("", "127.0.0.1:10102").Code != 429 || request("go-second-actor", "127.0.0.1:10103").Code != 204 {
 		t.Fatal("rate-limit buckets did not isolate direct peers and authenticated actors")
+	}
+	nested, err := resource.RateLimitRoute(registry, "go-entries:actor:go-compound", actor, log)
+	if err != nil {
+		t.Fatal("a documented nested scope was rejected")
+	}
+	nestedRoute := nested(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(204) }))
+	if request("go-compound:actor:go-member", "127.0.0.1:10101").Code != 204 {
+		t.Fatal("a scoped principal was denied on its first admission")
+	}
+	nestedRequest := httptest.NewRequest(http.MethodPost, "/entries", nil)
+	nestedRequest = nestedRequest.WithContext(context.WithValue(nestedRequest.Context(), userKey{}, "go-member"))
+	out := httptest.NewRecorder()
+	nestedRoute.ServeHTTP(out, nestedRequest)
+	if out.Code != 204 {
+		t.Fatal("a principal with colons consumed a different route scope's admission")
 	}
 }

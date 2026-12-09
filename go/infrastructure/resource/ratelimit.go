@@ -17,8 +17,13 @@ import (
 // bond. It uses an authenticated actor when available and the direct peer
 // otherwise. Configure a dedicated security middleware for mandatory limits.
 func RateLimitRoute(registry *bond.Registry, scope string, actor func(*http.Request) string, log logger.Logger) (func(http.Handler) http.Handler, error) {
-	if !resourcewire.ReferenceSegment(scope) || strings.TrimSpace(scope) != scope || strings.ContainsAny(scope, ":\r\n\x00") {
+	if !resourcewire.ReferenceSegment(scope) || strings.ContainsAny(scope, "\r\n\x00") {
 		return nil, errors.New("resource: invalid rate-limit scope")
+	}
+	for part := range strings.SplitSeq(scope, ":") {
+		if part == "" || strings.TrimSpace(part) != part {
+			return nil, errors.New("resource: invalid rate-limit scope")
+		}
 	}
 	var missing sync.Once
 	return func(next http.Handler) http.Handler {
@@ -33,12 +38,15 @@ func RateLimitRoute(registry *bond.Registry, scope string, actor func(*http.Requ
 				next.ServeHTTP(w, r)
 				return
 			}
-			key := "ip:" + ratelimit.Peer(r)
+			kind, principal := "ip", ratelimit.Peer(r)
 			if actor != nil {
 				if id := actor(r); id != "" {
-					key = "actor:" + id
+					kind, principal = "actor", id
 				}
 			}
+			// Keep the final component delimiter-free. A principal that contains
+			// a colon cannot impersonate a longer route scope.
+			key := kind + ":" + principalEscaper.Replace(principal)
 			result, err := provider.Consume(r.Context(), "resource:"+scope+":"+key, 1, ratelimit.Override{})
 			if err != nil {
 				if log != nil {
@@ -55,3 +63,5 @@ func RateLimitRoute(registry *bond.Registry, scope string, actor func(*http.Requ
 		})
 	}, nil
 }
+
+var principalEscaper = strings.NewReplacer("%", "%25", ":", "%3A")
