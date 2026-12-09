@@ -6462,7 +6462,7 @@
           "case": "ecb_live_reads_daily_and_90_day_reference_feeds",
           "mode": "vendor-live",
           "path": "rust/crates/fx-rates/tests/fx_contract.rs",
-          "receipt": "rust/evidence/ecb-fx-rates-live.json"
+          "receipt": "rust/evidence/ecb-reference-feeds-recheck-live.json"
         },
         {
           "case": "ecb_lazily_bonds_per_application_and_uses_a_cache_bond_registered_later",
@@ -6500,7 +6500,7 @@
           "case": "openexchange_live_authenticates_latest_historical_and_currencies",
           "mode": "vendor-live",
           "path": "rust/crates/fx-rates/tests/fx_contract.rs",
-          "receipt": "rust/evidence/openexchange-fx-rates-live.json"
+          "receipt": "rust/evidence/openexchange-shared-cache-recheck-live.json"
         }
       ],
       "implementation": [
