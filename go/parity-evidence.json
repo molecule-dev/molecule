@@ -10959,7 +10959,7 @@
     ]
   },
   "@molecule/api-permissions-casbin": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/permissions/casbin/casbin.go",
       "go/bonds/permissions/casbin/browser_js.go"
@@ -10979,6 +10979,34 @@
         "mode": "contract",
         "path": "go/bonds/permissions/conformance/permissions_test.go",
         "case": "TestCasbinAdapterPersistsRoleAndPermissionLifecycle"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCasbinPolicyFileSurvivesPersistenceFailure",
+        "receipt": "go/evidence/local-live-casbin-policy-files-7ade2e9a2b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCasbinAdapterPersistsRoleAndPermissionLifecycle",
+        "receipt": "go/evidence/local-live-casbin-policy-files-7ade2e9a2b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCasbinReloadsAssignedEmptyRoles",
+        "receipt": "go/evidence/local-live-casbin-policy-files-7ade2e9a2b.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/casbin/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptCasbinDecisions"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/permissions-casbin"
       }
     ]
   },
