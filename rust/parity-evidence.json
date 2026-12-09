@@ -3637,6 +3637,14 @@
         "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
         "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
+      },
+      {
+        "case": "Hosted and independent Chromium restored the signed-in browser session after reload on PostgreSQL in the generated database swap matrix",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48343690392/job/148444819393",
+        "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
       }
     ],
     "implementation": [
@@ -10411,6 +10419,14 @@
         "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
         "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
+      },
+      {
+        "case": "Hosted and independent Chromium exercised injected Redis-limited comment CRUD against the runtime with transactional comment cleanup",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48343690392/job/148444819393",
+        "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
       }
     ],
     "implementation": [
@@ -11853,6 +11869,14 @@
         "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
         "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
+      },
+      {
+        "case": "Hosted and independent Chromium completed signup, renewal, profile updates, sign-out and login on both live databases",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48343690392/job/148444819393",
+        "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
       }
     ],
     "implementation": [
@@ -12466,6 +12490,14 @@
         "runtimeCommit": "a1d45a0742b0c5dc0a5e84370e253e36374e825a",
         "url": "https://github.com/molecule-dev/mlcl/blob/d503b25922f79036968ed24fe776ad10132d443b/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-scaffold-postgres-pool-hosted.json"
+      },
+      {
+        "case": "Hosted and independent Chromium drove React Vite through the live Axum server and saw no unexpected page errors or API 5xx responses",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48343690392/job/148444819393",
+        "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
+        "url": "https://github.com/molecule-dev/mlcl/blob/8b7f714d39a30ef0a1c50b7b2988d75ee15447e5/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
       }
     ],
     "implementation": [
