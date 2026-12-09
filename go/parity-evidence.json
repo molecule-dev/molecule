@@ -7846,10 +7846,11 @@
     ]
   },
   "@molecule/api-notification-center-database": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/notificationcenter/database/database.go",
-      "go/bonds/notificationcenter/database/schema.go"
+      "go/bonds/notificationcenter/database/schema.go",
+      "go/bonds/notificationcenter/database/browser_js.go"
     ],
     "checks": [
       {
@@ -7862,6 +7863,35 @@
         "path": "go/app/notifications_test.go",
         "case": "TestPostgreSQLNotificationsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/notification-center-database"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/notifications_test.go",
+        "case": "TestPostgreSQLNotificationsHTTP",
+        "receipt": "go/evidence/local-live-notification-database-4520ac6a16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/notifications_test.go",
+        "case": "TestSQLiteNotificationsHTTP",
+        "receipt": "go/evidence/local-live-notification-database-4520ac6a16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/notificationcenter/database/database_test.go",
+        "case": "TestPostgreSQLLegacyNotificationCenterLive",
+        "receipt": "go/evidence/local-live-notification-database-4520ac6a16.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/notificationcenter/database/database_test.go",
+        "case": "TestSQLiteLegacyNotificationCenterLive",
+        "receipt": "go/evidence/local-live-notification-database-4520ac6a16.json"
       }
     ]
   },
@@ -15175,9 +15205,10 @@
     ]
   },
   "@molecule/api-emails-sendmail": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/emails/sendmail/sendmail.go"
+      "go/bonds/emails/sendmail/sendmail.go",
+      "go/bonds/emails/sendmail/browser_js.go"
     ],
     "checks": [
       {
@@ -15189,6 +15220,17 @@
         "mode": "contract",
         "path": "go/bonds/emails/sendmail/sendmail_test.go",
         "case": "TestSendmailReportsOneFailurePerAttempt"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-sendmail"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/emails/sendmail/mailpit_test.go",
+        "case": "TestSendmailMailpitLive",
+        "receipt": "go/evidence/local-live-sendmail-8ac1ca509e.json"
       }
     ]
   },
