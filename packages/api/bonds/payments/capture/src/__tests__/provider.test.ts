@@ -352,6 +352,7 @@ describe('saved cards', () => {
 
     expect(await payments.getPaymentMethod!(card.id)).toEqual({
       id: 'pm_capture_000001',
+      customerId: intent.customerId,
       brand: 'mastercard',
       last4: '4444',
       expMonth: 12,
@@ -363,6 +364,7 @@ describe('saved cards', () => {
     expect(await payments.detachPaymentMethod!(card.id)).toBe(false)
     expect(await payments.detachPaymentMethod!('pm_unknown')).toBe(false)
     expect(payments.getCaptured().paymentMethods[0].customerId).toBeNull()
+    expect(await payments.getPaymentMethod!(card.id)).not.toHaveProperty('customerId')
   })
 
   it('reuses a given customer and rejects an unknown one', async () => {
