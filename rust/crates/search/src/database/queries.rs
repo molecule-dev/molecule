@@ -4,7 +4,7 @@ use std::{
 };
 
 use molecule_api::{
-    database::{Cell, Parameter, Row, Transaction, with_transaction},
+    database::{Cell, Parameter, Row, Transaction},
     search::{
         FacetCount, FieldType, SearchError, SearchHit, SearchQuery, SearchResult, SuggestOptions,
         Suggestion,
@@ -13,7 +13,7 @@ use molecule_api::{
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
-use super::{Backend, DatabaseSearch, SearchFailure, Tables, parse_document, words};
+use super::{Backend, DatabaseSearchBinding, SearchFailure, Tables, parse_document, words};
 
 #[derive(Clone)]
 enum Binding {
@@ -147,7 +147,7 @@ impl MatchSql {
     }
 }
 
-impl DatabaseSearch {
+impl DatabaseSearchBinding<'_> {
     pub(super) async fn search_page(
         &self,
         tables: Tables,
@@ -209,69 +209,70 @@ impl DatabaseSearch {
             ordering.join(", ")
         );
         let facets = query.facets.iter().cloned().collect::<BTreeSet<_>>();
-        let outcome = with_transaction(self.database.as_ref(), |transaction| {
-            Box::pin(async move {
-                if matches!(backend, Backend::Postgres(_)) {
-                    transaction
-                        .query(
-                            "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
-                            &[],
-                        )
-                        .await?;
-                }
-                let rows = transaction.query(&sql, &data.parameters()).await?.rows;
-                let hits = rows
-                    .into_iter()
-                    .map(|mut row| {
-                        let id = text(&mut row, "id")?;
-                        let score = score(&mut row)?;
-                        let highlights = match row.remove("snippet") {
-                            Some(Cell::Text(snippet)) => BTreeMap::from([(
-                                "_content".into(),
-                                vec![escape(&snippet, &marker)],
-                            )]),
-                            _ => BTreeMap::new(),
-                        };
-                        Ok(SearchHit {
-                            id,
-                            score,
-                            document: parse_document(row)?,
-                            highlights,
+        let outcome = self
+            .in_transaction(|transaction| {
+                Box::pin(async move {
+                    if matches!(backend, Backend::Postgres(_)) {
+                        transaction
+                            .query(
+                                "SET TRANSACTION ISOLATION LEVEL REPEATABLE READ, READ ONLY",
+                                &[],
+                            )
+                            .await?;
+                    }
+                    let rows = transaction.query(&sql, &data.parameters()).await?.rows;
+                    let hits = rows
+                        .into_iter()
+                        .map(|mut row| {
+                            let id = text(&mut row, "id")?;
+                            let score = score(&mut row)?;
+                            let highlights = match row.remove("snippet") {
+                                Some(Cell::Text(snippet)) => BTreeMap::from([(
+                                    "_content".into(),
+                                    vec![escape(&snippet, &marker)],
+                                )]),
+                                _ => BTreeMap::new(),
+                            };
+                            Ok(SearchHit {
+                                id,
+                                score,
+                                document: parse_document(row)?,
+                                highlights,
+                            })
                         })
+                        .collect::<Result<_, SearchFailure>>()?;
+                    let total = transaction
+                        .query(
+                            &format!("SELECT count(*) AS total {from}"),
+                            &where_sql.bindings.parameters(),
+                        )
+                        .await?
+                        .rows
+                        .into_iter()
+                        .next()
+                        .map(|mut row| count(&mut row, "total"))
+                        .transpose()?
+                        .unwrap_or(0);
+                    let facets = if facets.is_empty() {
+                        None
+                    } else {
+                        Some(
+                            facet_counts(transaction, &backend, &from, where_sql.bindings, facets)
+                                .await?,
+                        )
+                    };
+                    Ok::<_, SearchFailure>(SearchResult {
+                        hits,
+                        total,
+                        page,
+                        per_page,
+                        facets,
+                        processing_time_ms: u64::try_from(began.elapsed().as_millis())
+                            .unwrap_or(u64::MAX),
                     })
-                    .collect::<Result<_, SearchFailure>>()?;
-                let total = transaction
-                    .query(
-                        &format!("SELECT count(*) AS total {from}"),
-                        &where_sql.bindings.parameters(),
-                    )
-                    .await?
-                    .rows
-                    .into_iter()
-                    .next()
-                    .map(|mut row| count(&mut row, "total"))
-                    .transpose()?
-                    .unwrap_or(0);
-                let facets = if facets.is_empty() {
-                    None
-                } else {
-                    Some(
-                        facet_counts(transaction, &backend, &from, where_sql.bindings, facets)
-                            .await?,
-                    )
-                };
-                Ok::<_, SearchFailure>(SearchResult {
-                    hits,
-                    total,
-                    page,
-                    per_page,
-                    facets,
-                    processing_time_ms: u64::try_from(began.elapsed().as_millis())
-                        .unwrap_or(u64::MAX),
                 })
             })
-        })
-        .await?;
+            .await?;
         Ok(outcome)
     }
 
@@ -296,8 +297,7 @@ impl DatabaseSearch {
             "SELECT {label} AS text,{} AS score {from} ORDER BY score DESC,d.id ASC LIMIT {limit}",
             sql.rank
         );
-        self.database
-            .query(&query, &sql.bindings.parameters())
+        self.query(&query, &sql.bindings.parameters())
             .await?
             .rows
             .into_iter()

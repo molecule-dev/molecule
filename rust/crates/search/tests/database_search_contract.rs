@@ -116,6 +116,81 @@ async fn sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transact
 }
 
 #[tokio::test]
+async fn sqlite_search_can_share_and_roll_back_the_callers_transaction() {
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let pooled = DatabaseSearch::sqlite(Arc::clone(&database));
+    let established = "rust-search-transaction-existing";
+    let transient = "rust-search-transaction-new";
+    pooled.create_index(established, None).await.unwrap();
+    pooled
+        .index(established, "rust-keep", &object(json!({"title":"mint"})))
+        .await
+        .unwrap();
+
+    let mut transaction = database.begin().await.unwrap();
+    {
+        let search = DatabaseSearch::sqlite_in_transaction(transaction.as_mut()).unwrap();
+        search.create_index(transient, None).await.unwrap();
+        let report = search
+            .bulk_index(
+                transient,
+                &[IndexDocument {
+                    id: "rust-new".to_owned(),
+                    document: object(json!({"title":"coriander"})),
+                }],
+            )
+            .await
+            .unwrap();
+        assert_eq!((report.indexed, report.failed), (1, 0));
+        let query = SearchQuery {
+            text: "cori".to_owned(),
+            ..SearchQuery::default()
+        };
+        assert_eq!(search.search(transient, &query).await.unwrap().total, 1);
+        assert_eq!(
+            search
+                .suggest(transient, "cori", &SuggestOptions::default())
+                .await
+                .unwrap()[0]
+                .text,
+            "coriander"
+        );
+        search
+            .bulk_delete(established, &["rust-keep".to_owned()])
+            .await
+            .unwrap();
+        assert!(
+            search
+                .get_document(established, "rust-keep")
+                .await
+                .unwrap()
+                .is_none()
+        );
+    }
+    transaction.rollback().await.unwrap();
+
+    assert!(
+        pooled
+            .get_document(established, "rust-keep")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    pooled.create_index(transient, None).await.unwrap();
+    assert!(
+        pooled
+            .get_document(transient, "rust-new")
+            .await
+            .unwrap()
+            .is_none()
+    );
+}
+
+#[tokio::test]
 #[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
 async fn postgres_search_contract() {
     let database = postgres_database().await;

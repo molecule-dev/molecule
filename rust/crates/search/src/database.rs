@@ -5,6 +5,8 @@ mod queries;
 use std::{
     collections::{BTreeMap, BTreeSet},
     fmt::Write,
+    future::Future,
+    pin::Pin,
     sync::Arc,
 };
 
@@ -12,8 +14,8 @@ use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
     database::{
-        Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, Row, SqlDialect,
-        Transaction, with_transaction,
+        Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, QueryResult, Row,
+        SqlDialect, Transaction, with_transaction,
     },
     search::{
         BulkIndexResult, Document, FieldType, IndexDocument, IndexSchema, SearchError,
@@ -21,6 +23,7 @@ use molecule_api::{
     },
 };
 use serde_json::{Map, Value, json};
+use tokio::sync::Mutex;
 
 #[derive(Clone)]
 pub struct PostgresSearchOptions {
@@ -45,9 +48,19 @@ enum Backend {
     Postgres(PostgresSearchOptions),
 }
 
+/// A search provider that owns a reference to an application database pool.
+pub type DatabaseSearch = DatabaseSearchBinding<'static>;
+
 #[derive(Clone)]
-pub struct DatabaseSearch {
-    database: Arc<dyn Database>,
+enum Access<'a> {
+    Pool(Arc<dyn Database>),
+    Transaction(Arc<Mutex<&'a mut dyn Transaction>>),
+}
+
+/// A database search provider scoped to its underlying database or borrowed transaction.
+#[derive(Clone)]
+pub struct DatabaseSearchBinding<'a> {
+    access: Access<'a>,
     backend: Backend,
 }
 
@@ -65,7 +78,7 @@ impl DatabaseSearch {
 
     pub fn sqlite(database: Arc<dyn Database>) -> Self {
         Self {
-            database,
+            access: Access::Pool(database),
             backend: Backend::Sqlite,
         }
     }
@@ -81,27 +94,17 @@ impl DatabaseSearch {
         Ok(Self::sqlite(database))
     }
 
-    /// Delete SQLite documents and their search entries in one statement.
-    pub async fn bulk_delete(&self, name: &str, ids: &[String]) -> Result<(), SearchError> {
-        if !matches!(self.backend, Backend::Sqlite) {
+    /// Borrow an open SQLite transaction without taking ownership of its commit.
+    pub fn sqlite_in_transaction(
+        transaction: &mut dyn Transaction,
+    ) -> Result<DatabaseSearchBinding<'_>, SearchError> {
+        if transaction.sql_dialect() != SqlDialect::Sqlite {
             return Err(SearchError::InvalidConfiguration);
         }
-        if ids.is_empty() {
-            return Ok(());
-        }
-        let tables = self.tables(name)?;
-        let values = json!(ids);
-        self.database
-            .query(
-                &format!(
-                    r#"DELETE FROM "{}" WHERE id IN (SELECT value FROM json_each($1))"#,
-                    tables.docs
-                ),
-                &[Parameter::Json(&values)],
-            )
-            .await
-            .map_err(|error| SearchFailure::from(error).error())?;
-        Ok(())
+        Ok(DatabaseSearchBinding {
+            access: Access::Transaction(Arc::new(Mutex::new(transaction))),
+            backend: Backend::Sqlite,
+        })
     }
 
     pub fn postgres(
@@ -120,9 +123,73 @@ impl DatabaseSearch {
             return Err(SearchError::InvalidConfiguration);
         }
         Ok(Self {
-            database,
+            access: Access::Pool(database),
             backend: Backend::Postgres(options),
         })
+    }
+}
+
+impl DatabaseSearchBinding<'_> {
+    async fn query(
+        &self,
+        text: &str,
+        parameters: &[Parameter<'_>],
+    ) -> Result<QueryResult, DatabaseError> {
+        match &self.access {
+            Access::Pool(database) => database.query(text, parameters).await,
+            Access::Transaction(transaction) => {
+                transaction.lock().await.query(text, parameters).await
+            }
+        }
+    }
+
+    async fn in_transaction<T>(
+        &self,
+        operation: impl for<'a> FnOnce(
+            &'a mut dyn Transaction,
+        ) -> Pin<
+            Box<dyn Future<Output = Result<T, SearchFailure>> + Send + 'a>,
+        >,
+    ) -> Result<T, SearchFailure> {
+        match &self.access {
+            Access::Pool(database) => with_transaction(database.as_ref(), operation).await,
+            Access::Transaction(transaction) => {
+                let mut outer = transaction.lock().await;
+                let mut nested = outer.begin_nested().await?;
+                match operation(nested.as_mut()).await {
+                    Ok(result) => {
+                        nested.commit().await?;
+                        Ok(result)
+                    }
+                    Err(error) => {
+                        let _rollback = nested.rollback().await;
+                        Err(error)
+                    }
+                }
+            }
+        }
+    }
+
+    /// Delete SQLite documents and their search entries in one statement.
+    pub async fn bulk_delete(&self, name: &str, ids: &[String]) -> Result<(), SearchError> {
+        if !matches!(self.backend, Backend::Sqlite) {
+            return Err(SearchError::InvalidConfiguration);
+        }
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let tables = self.tables(name)?;
+        let values = json!(ids);
+        self.query(
+            &format!(
+                r#"DELETE FROM "{}" WHERE id IN (SELECT value FROM json_each($1))"#,
+                tables.docs
+            ),
+            &[Parameter::Json(&values)],
+        )
+        .await
+        .map_err(|error| SearchFailure::from(error).error())?;
+        Ok(())
     }
 
     fn tables(&self, name: &str) -> Result<Tables, SearchError> {
@@ -244,11 +311,7 @@ impl DatabaseSearch {
             return Ok(BTreeMap::new());
         };
         let sql = format!("SELECT fields FROM \"{meta}\" WHERE table_name=$1");
-        match self
-            .database
-            .query(&sql, &[Parameter::Text(&tables.docs)])
-            .await
-        {
+        match self.query(&sql, &[Parameter::Text(&tables.docs)]).await {
             Ok(result) => result
                 .rows
                 .into_iter()
@@ -275,7 +338,7 @@ struct Tables {
 }
 
 #[async_trait]
-impl SearchProvider for DatabaseSearch {
+impl SearchProvider for DatabaseSearchBinding<'_> {
     async fn create_index(
         &self,
         name: &str,
@@ -285,8 +348,8 @@ impl SearchProvider for DatabaseSearch {
         match &self.backend {
             Backend::Sqlite => {
                 let fields = schema.map(|schema| schema.searchable_fields.clone());
-                with_transaction(self.database.as_ref(), |transaction| {
-                    Box::pin(Self::ensure_sqlite(transaction, tables, fields))
+                self.in_transaction(|transaction| {
+                    Box::pin(DatabaseSearch::ensure_sqlite(transaction, tables, fields))
                 })
                 .await
             }
@@ -297,8 +360,13 @@ impl SearchProvider for DatabaseSearch {
                     .transpose()
                     .map_err(|_| SearchError::InvalidInput)?;
                 let indexed = options.gin_index;
-                with_transaction(self.database.as_ref(), |transaction| {
-                    Box::pin(Self::ensure_postgres(transaction, tables, indexed, schema))
+                self.in_transaction(|transaction| {
+                    Box::pin(DatabaseSearch::ensure_postgres(
+                        transaction,
+                        tables,
+                        indexed,
+                        schema,
+                    ))
                 })
                 .await
             }
@@ -308,7 +376,7 @@ impl SearchProvider for DatabaseSearch {
 
     async fn delete_index(&self, name: &str) -> Result<(), SearchError> {
         let tables = self.tables(name)?;
-        with_transaction(self.database.as_ref(), |transaction| {
+        self.in_transaction(|transaction| {
             Box::pin(async move {
                 transaction
                     .query(&format!("DROP TABLE IF EXISTS \"{}\"", tables.docs), &[])
@@ -357,7 +425,7 @@ impl SearchProvider for DatabaseSearch {
             ),
             Backend::Postgres(options) => {
                 let text = full_text(document);
-                self.database.query(&format!(r#"INSERT INTO "{}" (id,document,search_vector,content)
+                self.query(&format!(r#"INSERT INTO "{}" (id,document,search_vector,content)
                     VALUES ($1,$2,to_tsvector($3::regconfig,$4),$4) ON CONFLICT(id) DO UPDATE SET
                     document=excluded.document,search_vector=excluded.search_vector,content=excluded.content"#,tables.docs),
                     &[Parameter::Text(id),Parameter::Json(&serialized),Parameter::Text(&options.language),Parameter::Text(&text)],
@@ -365,8 +433,7 @@ impl SearchProvider for DatabaseSearch {
                 return Ok(());
             }
         };
-        self.database
-            .query(&sql, &parameters)
+        self.query(&sql, &parameters)
             .await
             .map_err(|error| SearchFailure::from(error).error())?;
         Ok(())
@@ -383,33 +450,34 @@ impl SearchProvider for DatabaseSearch {
             return Ok(result);
         }
         if matches!(self.backend, Backend::Sqlite) {
-            let mut transaction = self
-                .database
-                .begin()
-                .await
-                .map_err(|error| SearchFailure::from(error).error())?;
             let sql = sqlite_upsert(&tables.docs);
-            for entry in documents {
-                let outcome = if valid_document_id(&entry.id) {
-                    let document = Value::Object(entry.document.clone());
-                    transaction
-                        .query(
-                            &sql,
-                            &[Parameter::Text(&entry.id), Parameter::Json(&document)],
-                        )
-                        .await
-                        .map(|_| ())
-                        .map_err(|error| SearchFailure::from(error).error())
-                } else {
-                    Err(SearchError::InvalidInput)
-                };
-                account_for_index(&mut result, &entry.id, outcome);
-            }
-            transaction
-                .commit()
+            let documents: Vec<_> = documents
+                .iter()
+                .map(|entry| (entry.id.clone(), Value::Object(entry.document.clone())))
+                .collect();
+            return self
+                .in_transaction(|transaction| {
+                    Box::pin(async move {
+                        for (id, document) in documents {
+                            let outcome = if valid_document_id(&id) {
+                                transaction
+                                    .query(
+                                        &sql,
+                                        &[Parameter::Text(&id), Parameter::Json(&document)],
+                                    )
+                                    .await
+                                    .map(|_| ())
+                                    .map_err(|error| SearchFailure::from(error).error())
+                            } else {
+                                Err(SearchError::InvalidInput)
+                            };
+                            account_for_index(&mut result, &id, outcome);
+                        }
+                        Ok(result)
+                    })
+                })
                 .await
-                .map_err(|error| SearchFailure::from(error).error())?;
-            return Ok(result);
+                .map_err(SearchFailure::error);
         }
         if let Backend::Postgres(options) = &self.backend
             && documents.iter().all(|entry| valid_document_id(&entry.id))
@@ -435,7 +503,6 @@ impl SearchProvider for DatabaseSearch {
                 tables.docs
             );
             if self
-                .database
                 .query(
                     &sql,
                     &[Parameter::Json(&batch), Parameter::Text(&options.language)],
@@ -465,13 +532,12 @@ impl SearchProvider for DatabaseSearch {
 
     async fn delete(&self, name: &str, id: &str) -> Result<(), SearchError> {
         let tables = self.tables(name)?;
-        self.database
-            .query(
-                &format!("DELETE FROM \"{}\" WHERE id=$1", tables.docs),
-                &[Parameter::Text(id)],
-            )
-            .await
-            .map_err(|error| SearchFailure::from(error).error())?;
+        self.query(
+            &format!("DELETE FROM \"{}\" WHERE id=$1", tables.docs),
+            &[Parameter::Text(id)],
+        )
+        .await
+        .map_err(|error| SearchFailure::from(error).error())?;
         Ok(())
     }
 
@@ -490,7 +556,6 @@ impl SearchProvider for DatabaseSearch {
     async fn get_document(&self, name: &str, id: &str) -> Result<Option<Document>, SearchError> {
         let tables = self.tables(name)?;
         let result = self
-            .database
             .query(
                 &format!("SELECT document FROM \"{}\" WHERE id=$1", tables.docs),
                 &[Parameter::Text(id)],
