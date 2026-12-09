@@ -87,6 +87,7 @@ impl Nominatim {
             ("addressdetails", "1".to_owned()),
         ];
         if let Some(language) = language
+            .filter(|value| !value.is_empty())
             .or(self.config.language.as_deref())
             .filter(|value| !value.is_empty())
         {
@@ -121,7 +122,7 @@ impl Nominatim {
 impl GeolocationProvider for Nominatim {
     fn capabilities(&self) -> molecule_api::geolocation::Capabilities {
         molecule_api::geolocation::Capabilities {
-            autocomplete: true,
+            autocomplete: !self.public,
             timezone: false,
         }
     }
@@ -237,8 +238,8 @@ fn countries(spec: &mut Vec<(&'static str, String)>, countries: &[String]) {
 #[derive(Deserialize)]
 #[serde(untagged)]
 enum Reverse {
-    Place(Box<Place>),
     Missing { error: Value },
+    Place(Box<Place>),
 }
 
 #[derive(Deserialize)]

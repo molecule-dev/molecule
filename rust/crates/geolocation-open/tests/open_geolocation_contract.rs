@@ -64,6 +64,11 @@ async fn answer(
             Json(json!([nominatim_place()]))
         }
         "/nominatim/reverse" if values["lat"] == "0" => Json(json!({"error":"Unable to geocode"})),
+        "/nominatim/reverse" if values["lat"] == "1" => {
+            let mut place = nominatim_place();
+            place["error"] = Value::Null;
+            Json(place)
+        }
         "/nominatim/reverse" => Json(nominatim_place()),
         _ => Json(photon_features()),
     };
@@ -109,6 +114,8 @@ async fn nominatim_maps_coordinates_and_address_and_biases_self_hosted_search() 
         ),
     );
     let api = registry.require(GEOLOCATION).unwrap();
+    assert!(api.capabilities().autocomplete);
+    assert!(!api.capabilities().timezone);
     let found = api.geocode("Tallinn").await.unwrap();
     assert_eq!(found[0].location, TALLINN);
     assert_eq!(found[0].components.city.as_deref(), Some("Tallinn"));
@@ -147,6 +154,13 @@ async fn nominatim_maps_coordinates_and_address_and_biases_self_hosted_search() 
             .is_empty()
     );
     calls.recv().await.unwrap();
+    assert!(
+        api.reverse_geocode(LatLng { lat: 1.0, lng: 0.0 })
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    calls.recv().await.unwrap();
     let suggested = api
         .autocomplete(
             "Rust",
@@ -175,7 +189,22 @@ async fn nominatim_maps_coordinates_and_address_and_biases_self_hosted_search() 
     );
     assert_eq!(query["viewbox"].split(',').count(), 4);
     assert_eq!(query["bounded"], "0");
+    api.autocomplete(
+        "Rust",
+        Some(&AutocompleteOptions {
+            language: Some(String::new()),
+            countries: Some(Vec::new()),
+            ..AutocompleteOptions::default()
+        }),
+    )
+    .await
+    .unwrap();
+    let (_, fallback) = calls.recv().await.unwrap();
+    assert_eq!(fallback["accept-language"], "et");
+    assert_eq!(fallback["countrycodes"], "ee");
+    assert_eq!(fallback["limit"], "10");
     let public = Nominatim::new(NominatimOptions::default()).unwrap();
+    assert!(!public.capabilities().autocomplete);
     assert_eq!(
         public.autocomplete("Rust", None).await,
         Err(HttpError::Unavailable)
@@ -283,7 +312,7 @@ async fn photon_maps_geojson_bbox_country_filter_and_location_bias() {
 }
 
 #[tokio::test]
-#[ignore = "one request to the public Nominatim geocoder for a public place"]
+#[ignore = "two rate-limited public Nominatim reads for a public place"]
 async fn nominatim_live_locates_public_city() {
     let provider = Nominatim::new(NominatimOptions {
         limit: 1,
@@ -292,11 +321,15 @@ async fn nominatim_live_locates_public_city() {
     })
     .unwrap();
     let result = provider.geocode("Tallinn, Estonia").await.unwrap();
-    assert!(
-        result
-            .iter()
-            .any(|place| place.components.country_code.as_deref() == Some("EE"))
-    );
+    let city = result
+        .into_iter()
+        .find(|place| place.components.country_code.as_deref() == Some("EE"))
+        .unwrap();
+    let reverse = provider.reverse_geocode(city.location).await.unwrap();
+    assert!(reverse.iter().any(|place| {
+        place.components.country_code.as_deref() == Some("EE")
+            && !place.formatted_address.is_empty()
+    }));
 }
 
 #[tokio::test]
