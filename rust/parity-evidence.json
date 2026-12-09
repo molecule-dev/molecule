@@ -11536,6 +11536,11 @@
         "path": "rust/crates/auth/tests/auth_contract.rs"
       },
       {
+        "case": "postgres_current_user_renewal_cannot_restore_a_revoked_session",
+        "mode": "local-live",
+        "path": "rust/crates/auth/tests/auth_contract.rs"
+      },
+      {
         "case": "Hosted and independent Chromium verified the authenticated, Redis comment, and realtime journeys through Vite on SQLite and PostgreSQL",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48247437627/job/148109296453",

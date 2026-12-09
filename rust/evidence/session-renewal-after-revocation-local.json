@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "8ffe53c58d73abc1c092f6c2b611b4a470f94467",
+  "sourceTree": "d9e464b741b59715c4b2a2bd4c69453c04d7576f",
+  "verifiedAt": "2026-12-09T12:40:17Z",
+  "environment": "molecule saved Cloud with native SQLite and an isolated PostgreSQL 16 Docker database",
+  "isolationPrefix": "rust-",
+  "scope": "The normal native auth route retained the credential transport when renewing an active session. Tests paused the signing provider during renewal, completed logout, and then let the pending request finish. Neither an HttpOnly session cookie nor a bearer header was returned after revocation, and the previous token could no longer fetch the current user on either database.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "current_user_renews_aged_verified_sessions_and_preserves_the_credential_transport",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_current_user_renewal_cannot_restore_a_revoked_session",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
