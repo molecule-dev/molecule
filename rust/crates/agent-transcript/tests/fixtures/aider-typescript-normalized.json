@@ -1,0 +1,43 @@
+{
+  "format": "aider",
+  "harness": "Aider",
+  "startedAt": "2026-09-28T09:00:00",
+  "turns": [
+    {
+      "role": "user",
+      "text": "Create notes.md with a heading\nand one sentence about logs.",
+      "files": []
+    },
+    {
+      "role": "assistant",
+      "text": "I'll create the file.\n\nnotes.md\n```markdown\n<<<<<<< SEARCH\n=======\n# Notes\n\nLogs show what happened first.\n>>>>>>> REPLACE\n```\n\n> Tip: keep notes short.",
+      "model": "anthropic/claude-sonnet-4-5",
+      "files": [
+        {
+          "path": "notes.md",
+          "kind": "create",
+          "text": "# Notes\n\nLogs show what happened first.",
+          "complete": true
+        }
+      ]
+    },
+    {
+      "role": "user",
+      "text": "Rename the heading to Field notes.",
+      "files": []
+    },
+    {
+      "role": "assistant",
+      "text": "#### Plan\nRewrite the file with the new heading.\n\nnotes.md\n```\n# Field notes\n\nLogs show what happened first.\n```",
+      "model": "gpt-5.3",
+      "files": [
+        {
+          "path": "notes.md",
+          "kind": "create",
+          "text": "# Field notes\n\nLogs show what happened first.",
+          "complete": true
+        }
+      ]
+    }
+  ]
+}

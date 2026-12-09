@@ -164,12 +164,17 @@
         "case": "aider_history_merges_sessions_and_records_only_applied_file_writes",
         "mode": "contract",
         "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+      },
+      {
+        "case": "aider_matches_the_original_multisession_history_fixture",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/agent-transcript/src/aider.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-autodetect": {
     "checks": [
@@ -346,13 +351,18 @@
         "case": "opencode_export_retains_user_prose_completed_writes_and_timestamp",
         "mode": "contract",
         "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+      },
+      {
+        "case": "opencode_matches_the_original_completed_tool_export_fixture",
+        "mode": "contract",
+        "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/agent-transcript/src/opencode.rs",
       "rust/crates/agent-transcript/src/patch.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-agent-transcript-pi": {
     "checks": [

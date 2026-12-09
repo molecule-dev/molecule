@@ -233,10 +233,15 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "aider_history_merges_sessions_and_records_only_applied_file_writes",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+        },
+        {
+          "case": "aider_matches_the_original_multisession_history_fixture",
           "mode": "contract",
           "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
         }
@@ -486,10 +491,15 @@
       "dependencies": [
         "@molecule/api-agent-transcript"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "opencode_export_retains_user_prose_completed_writes_and_timestamp",
+          "mode": "contract",
+          "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
+        },
+        {
+          "case": "opencode_matches_the_original_completed_tool_export_fixture",
           "mode": "contract",
           "path": "rust/crates/agent-transcript/tests/tool_export_contract.rs"
         }

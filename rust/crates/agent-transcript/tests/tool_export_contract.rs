@@ -2,6 +2,20 @@ use molecule_api::agent_transcript::{Input, Role, TranscriptError, TranscriptRea
 use molecule_api_agent_transcripts::{AiderReader, CopilotReader, OpenCodeReader, edit_blocks};
 
 #[test]
+fn opencode_matches_the_original_completed_tool_export_fixture() {
+    let export = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../packages/api/bonds/agent-transcript/opencode/src/__tests__/fixtures/opencode-export.json"
+    ));
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/opencode-typescript-normalized.json")).unwrap();
+    assert!(OpenCodeReader.detect(input(export)));
+    let session = OpenCodeReader.read(input(export)).unwrap();
+    assert_eq!(serde_json::to_value(session).unwrap(), expected);
+    assert!(!OpenCodeReader.detect(input(r#"{"info":{"id":"other"},"messages":[]}"#)));
+}
+
+#[test]
 fn opencode_export_retains_user_prose_completed_writes_and_timestamp() {
     let sample = r#"{
         "info":{"id":"ses_rust_example","version":"1.0.5","time":{"created":1767225600000}},
@@ -150,4 +164,32 @@ fn aider_history_merges_sessions_and_records_only_applied_file_writes() {
     assert_eq!(session.turns[3].files[0].kind, WriteKind::Create);
     assert_eq!(session.turns[3].files[0].text, "Second");
     assert!(!AiderReader.detect(input("# An unrelated Markdown file")));
+}
+
+#[test]
+fn aider_matches_the_original_multisession_history_fixture() {
+    let history = include_str!(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../../packages/api/bonds/agent-transcript/aider/src/__tests__/fixtures/.aider.chat.history.md"
+    ));
+    let expected: serde_json::Value =
+        serde_json::from_str(include_str!("fixtures/aider-typescript-normalized.json")).unwrap();
+    assert!(AiderReader.detect(input(history)));
+    let session = AiderReader.read(input(history)).unwrap();
+    assert_eq!(serde_json::to_value(session).unwrap(), expected);
+
+    let first = history
+        .split("# aider chat started at 2026-09-29")
+        .next()
+        .unwrap();
+    let session = AiderReader.read(input(first)).unwrap();
+    assert_eq!(
+        session.model.as_deref(),
+        Some("anthropic/claude-sonnet-4-5")
+    );
+    assert_eq!(session.turns.len(), 2);
+    assert_eq!(
+        AiderReader.read(input("# Unrelated notes")).unwrap_err(),
+        TranscriptError::UnsupportedFormat
+    );
 }
