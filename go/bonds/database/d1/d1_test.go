@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"reflect"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -152,6 +153,12 @@ func TestD1CloudflareRESTProtocol(t *testing.T) {
 	const account = "00001111222233330000111122223333"
 	const db = "12345678-1234-1234-1234-123456789012"
 	const authorizationFixture = "go-d1-fixture"
+	var redirected atomic.Bool
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Store(true)
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	t.Cleanup(other.Close)
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path != "/client/v4/accounts/"+account+"/d1/database/"+db+"/query" ||
 			r.Method != http.MethodPost || r.Header.Get("Authorization") != "Bearer "+authorizationFixture {
@@ -166,6 +173,10 @@ func TestD1CloudflareRESTProtocol(t *testing.T) {
 			_, _ = w.Write([]byte(`{"success":false,"message":"go-sensitive-fixture"}`))
 			return
 		}
+		if request.SQL == "SELECT go_redirect" {
+			http.Redirect(w, r, other.URL, http.StatusTemporaryRedirect)
+			return
+		}
 		if request.SQL != "SELECT ?, ?, ?" || len(request.Params) != 3 || request.Params[0] != float64(1) ||
 			!reflect.DeepEqual(request.Params[1], []any{float64(1), float64(255)}) ||
 			request.Params[2] != "2026-12-08T00:00:00Z" {
@@ -175,6 +186,15 @@ func TestD1CloudflareRESTProtocol(t *testing.T) {
 		_, _ = w.Write([]byte(`{"success":true,"result":[{"success":true,"results":[{"z":3,"a":"go-row"},{"a":"go-row-2","z":4}],"meta":{"changes":2}}]}`))
 	}))
 	defer server.Close()
+	t.Setenv("CLOUDFLARE_ACCOUNT_ID", account)
+	t.Setenv("CLOUDFLARE_D1_DATABASE_ID", db)
+	t.Setenv("CLOUDFLARE_API_TOKEN", authorizationFixture)
+	if _, err := NewREST(RESTConfig{}); err != nil {
+		t.Fatal("configured environment could not initialize the official endpoint")
+	}
+	if _, err := NewREST(RESTConfig{BaseURL: server.URL}); !errors.Is(err, ErrBinding) {
+		t.Fatal("custom endpoint received ambient credentials")
+	}
 	binding, err := NewREST(RESTConfig{BaseURL: server.URL + "/client/v4", AccountID: account, DatabaseID: db, APIToken: authorizationFixture})
 	if err != nil {
 		t.Fatal(err)
@@ -197,5 +217,8 @@ func TestD1CloudflareRESTProtocol(t *testing.T) {
 	}
 	if _, err := pool.Batch(t.Context(), []Statement{{SQL: "SELECT 1"}}); !errors.Is(err, ErrAtomic) {
 		t.Fatalf("REST binding advertised a batch it cannot guarantee: %v", err)
+	}
+	if _, err := pool.Query(t.Context(), "SELECT go_redirect"); !errors.Is(err, ErrRemote) || redirected.Load() {
+		t.Fatal("Cloudflare client followed an unexpected redirect")
 	}
 }

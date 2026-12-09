@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"regexp"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -37,22 +38,24 @@ var _ Binding = (*RESTBinding)(nil)
 
 // NewREST supports a native Go server with an explicitly configured Cloudflare D1 API database.
 func NewREST(config RESTConfig) (*RESTBinding, error) {
-	if config.AccountID == "" {
-		config.AccountID = os.Getenv("CLOUDFLARE_ACCOUNT_ID")
+	if config.BaseURL == "" {
+		config.BaseURL = DefaultAPIURL
 	}
-	if config.DatabaseID == "" {
-		config.DatabaseID = os.Getenv("CLOUDFLARE_D1_DATABASE_ID")
-	}
-	if config.APIToken == "" {
-		config.APIToken = os.Getenv("CLOUDFLARE_API_TOKEN")
+	if strings.TrimRight(config.BaseURL, "/") == DefaultAPIURL && config.Client == nil {
+		if config.AccountID == "" {
+			config.AccountID = os.Getenv("CLOUDFLARE_ACCOUNT_ID")
+		}
+		if config.DatabaseID == "" {
+			config.DatabaseID = os.Getenv("CLOUDFLARE_D1_DATABASE_ID")
+		}
+		if config.APIToken == "" {
+			config.APIToken = os.Getenv("CLOUDFLARE_API_TOKEN")
+		}
 	}
 	if !accountID.MatchString(config.AccountID) || !databaseID.MatchString(config.DatabaseID) || config.APIToken == "" {
 		return nil, ErrBinding
 	}
-	if config.BaseURL == "" {
-		config.BaseURL = DefaultAPIURL
-	}
-	wire, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	wire, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
