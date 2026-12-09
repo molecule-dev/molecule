@@ -4,6 +4,7 @@ package defaulthttp
 import (
 	"bufio"
 	"context"
+	"crypto/tls"
 	"errors"
 	"fmt"
 	"net"
@@ -42,6 +43,7 @@ type Options struct {
 	// can register their health checks and shutdown hooks at startup.
 	Lifecycle     processlifecycle.Provider
 	Configuration *secrets.Service // Optional startup diagnostics for declared secrets.
+	TLS           *tls.Config
 	ClientAddress func(*http.Request) netip.Addr
 	Production    bool
 	Clock         func() time.Time
@@ -70,6 +72,9 @@ func NewHTTPServer(ctx context.Context, address string, options Options, hooks .
 	}
 	server := &http.Server{
 		Addr: address, Handler: api, IdleTimeout: 65 * time.Second, ReadHeaderTimeout: 66 * time.Second,
+	}
+	if options.TLS != nil {
+		server.TLSConfig = options.TLS.Clone()
 	}
 	for _, hook := range hooks {
 		if hook == nil {

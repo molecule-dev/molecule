@@ -2,6 +2,8 @@ package defaulthttp_test
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -29,6 +31,11 @@ func (sink reportSink) Log(_ context.Context, _ logger.Level, message string, fi
 }
 
 func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
+	t.Run("http", func(t *testing.T) { standardProcess(t, false) })
+	t.Run("https", func(t *testing.T) { standardProcess(t, true) })
+}
+
+func standardProcess(t *testing.T, useTLS bool) {
 	ctx, cancel := context.WithCancel(t.Context())
 	defer cancel()
 	listener, err := new(net.ListenConfig).Listen(ctx, "tcp", "127.0.0.1:0")
@@ -89,6 +96,23 @@ func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 			return nil
 		},
 	}
+	client := &http.Client{Timeout: 3 * time.Second}
+	scheme := "http"
+	if useTLS {
+		options.TLS, err = defaulthttp.DevelopmentTLS()
+		if err != nil {
+			t.Fatal(err)
+		}
+		certificate, err := x509.ParseCertificate(options.TLS.Certificates[0].Certificate[0])
+		if err != nil || certificate.VerifyHostname("127.0.0.1") != nil {
+			t.Fatal("the local development certificate does not cover loopback")
+		}
+		roots := x509.NewCertPool()
+		roots.AddCert(certificate)
+		client.Transport = &http.Transport{TLSClientConfig: &tls.Config{RootCAs: roots, MinVersion: tls.VersionTLS12}}
+		scheme = "https"
+	}
+	defer client.CloseIdleConnections()
 	type completed struct {
 		report processlifecycle.ShutdownReport
 		err    error
@@ -102,9 +126,7 @@ func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 		done <- completed{report, err}
 	}()
 	defer close(release)
-	client := &http.Client{Timeout: 3 * time.Second}
-	defer client.CloseIdleConnections()
-	address := "http://" + listener.Addr().String()
+	address := scheme + "://" + listener.Addr().String()
 	check := func(path, state string, status int) bool {
 		t.Helper()
 		response, err := client.Get(address + path)

@@ -2,6 +2,7 @@ package defaulthttp
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
 	"net"
 	"net/http"
@@ -48,6 +49,9 @@ func Serve(ctx context.Context, listener net.Listener, options Options, lifecycl
 	lifecycle.Production = options.Production
 	if options.Configuration != nil {
 		go logStartupReport(ctx, options.Configuration)
+	}
+	if server.TLSConfig != nil {
+		listener = tls.NewListener(listener, server.TLSConfig)
 	}
 	return nethttp.ServeSignals(ctx, server, listener, provider, lifecycle)
 }
