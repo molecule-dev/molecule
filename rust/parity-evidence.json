@@ -6907,6 +6907,11 @@
         "case": "pino_pretty_renders_named_color_labels_and_excludes_process_fields",
         "mode": "contract",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      },
+      {
+        "case": "pino_default_resolves_application_mode_once_for_the_provider_and_children",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
       }
     ],
     "implementation": [

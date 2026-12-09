@@ -1,16 +1,21 @@
 use std::{
     fs, io,
     process::Command,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 use molecule_api::{
     activity::{ActivityEvent, ActivitySink, ActivityStatus, ActivityType},
     bond::Registry,
+    config::{ConfigProvider, Values},
     logger::{Entry, LOGGER, Level, Log, Logger},
+    secrets::SecretValue,
 };
 use molecule_api_logger_providers::{
-    Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options,
+    Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Pino,
     PinoOptions, Stream, StructuredLogger, Transport, loglevel_number,
 };
 use serde_json::{Map, Value, json};
@@ -397,6 +402,78 @@ fn pino_pretty_renders_named_color_labels_and_excludes_process_fields() {
         rendered,
         "\x1b[33mWARN\x1b[39m (rust-pino): \x1b[36mrust-message\x1b[39m\n    \x1b[35mnested\x1b[39m: {\n      \"count\": 2\n    }\n    \x1b[35mphase\x1b[39m: \"rust-phase\""
     );
+}
+
+#[test]
+fn pino_default_resolves_application_mode_once_for_the_provider_and_children() {
+    const CHILD: &str = "MOLECULE_RUST_PINO_CONTRACT_CHILD";
+    struct Mode(AtomicBool);
+
+    impl ConfigProvider for Mode {
+        fn get(&self, name: &str) -> Option<SecretValue> {
+            (name == "NODE_ENV").then(|| {
+                SecretValue::new(if self.0.load(Ordering::Relaxed) {
+                    "production"
+                } else {
+                    "development"
+                })
+            })
+        }
+
+        fn get_all(&self) -> Values {
+            Values::from([("NODE_ENV".to_owned(), self.get("NODE_ENV").unwrap())])
+        }
+    }
+
+    if let Some(mode) = std::env::var_os(CHILD) {
+        let config = Arc::new(Mode(AtomicBool::new(false)));
+        let provider = Pino::new(config.clone());
+        config.0.store(mode == "production", Ordering::Relaxed);
+        let child = provider.child(object(json!({"request": "rust-pino-request"})));
+        config.0.store(mode != "production", Ordering::Relaxed);
+        child.emit(Entry {
+            level: Level::Trace,
+            message: "rust-pino-child",
+            fields: &Map::new(),
+        });
+        provider.emit(Entry {
+            level: Level::Error,
+            message: "rust-pino-provider",
+            fields: &Map::new(),
+        });
+        return;
+    }
+
+    for mode in ["production", "development"] {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "pino_default_resolves_application_mode_once_for_the_provider_and_children",
+                "--nocapture",
+            ])
+            .env(CHILD, mode)
+            .output()
+            .unwrap();
+        assert!(child.status.success());
+        assert!(child.stderr.is_empty());
+        let output = String::from_utf8(child.stdout).unwrap();
+        if mode == "production" {
+            let records = output
+                .lines()
+                .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+                .collect::<Vec<_>>();
+            assert_eq!(records.len(), 2);
+            assert_eq!(records[0]["level"], 10);
+            assert_eq!(records[0]["msg"], "rust-pino-child");
+            assert_eq!(records[0]["request"], "rust-pino-request");
+            assert_eq!(records[1]["level"], 50);
+            assert_eq!(records[1]["msg"], "rust-pino-provider");
+            assert!(records[1].get("request").is_none());
+        } else {
+            assert!(output.contains("\x1b[90mTRACE\x1b[39m: \x1b[36mrust-pino-child\x1b[39m"));
+            assert!(output.contains("\x1b[31mERROR\x1b[39m: \x1b[36mrust-pino-provider\x1b[39m"));
+        }
+    }
 }
 
 #[test]

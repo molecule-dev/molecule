@@ -9,13 +9,16 @@ use std::{
     io::{self, Write},
     path::Path,
     sync::{
-        Arc, Mutex,
+        Arc, Mutex, OnceLock,
         atomic::{AtomicU8, Ordering},
     },
 };
 
 use chrono::{SecondsFormat, Utc};
-use molecule_api::logger::{Entry, Level, Logger};
+use molecule_api::{
+    config::ConfigProvider,
+    logger::{Entry, Level, Logger},
+};
 use serde_json::{Map, Value, json};
 
 pub use activity::ConsoleActivity;
@@ -179,6 +182,41 @@ impl Default for Options {
 pub struct StructuredLogger {
     configuration: Arc<Configuration>,
     context: Map<String, Value>,
+}
+
+/// An application-scoped Pino provider and its shared child logger configuration.
+pub struct Pino {
+    config: Arc<dyn ConfigProvider>,
+    provider: OnceLock<StructuredLogger>,
+}
+
+impl Pino {
+    pub fn new(config: Arc<dyn ConfigProvider>) -> Self {
+        Self {
+            config,
+            provider: OnceLock::new(),
+        }
+    }
+
+    pub fn child(&self, bindings: Map<String, Value>) -> StructuredLogger {
+        self.provider().child(bindings)
+    }
+
+    fn provider(&self) -> &StructuredLogger {
+        self.provider.get_or_init(|| {
+            let mode = self.config.get("NODE_ENV");
+            StructuredLogger::with_pino_options(PinoOptions {
+                pretty: !mode.is_some_and(|value| value.expose() == "production"),
+                ..PinoOptions::default()
+            })
+        })
+    }
+}
+
+impl Logger for Pino {
+    fn emit(&self, entry: Entry<'_>) {
+        self.provider().emit(entry);
+    }
 }
 
 /// The default and named loglevel providers for one application.
