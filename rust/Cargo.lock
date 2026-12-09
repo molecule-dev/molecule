@@ -7195,6 +7195,7 @@ dependencies = [
  "molecule-api-secrets-env",
  "molecule-api-sqlx",
  "molecule-api-two-factor",
+ "p521",
  "serde",
  "serde_json",
  "tokio",

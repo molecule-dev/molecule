@@ -92,7 +92,7 @@ impl fmt::Display for Error {
                 formatter.write_str("JWT_HMAC_SECRET must contain a valid persistent HS256 key")
             }
             Self::InvalidRsaSessionKey => formatter
-                .write_str("Set valid RSA session keys through JWT_PRIVATE_KEY or JWT_KEYS_DIR"),
+                .write_str("Set valid JWT session keys through JWT_PRIVATE_KEY or JWT_KEYS_DIR"),
             Self::InvalidSessionLifetime => {
                 formatter.write_str("JWT_EXPIRES_TIME must be a whole number of seconds")
             }
@@ -261,11 +261,11 @@ fn configured_jwt(
     profile: Profile,
     config: &dyn ConfigProvider,
 ) -> Result<Arc<dyn JwtProvider>, Error> {
-    let rsa = JsonWebToken::configured_rsa(config).map_err(|error| match error {
+    let pem_signer = JsonWebToken::configured_asymmetric(config).map_err(|error| match error {
         JwtError::InvalidClaims => Error::InvalidSessionLifetime,
         _ => Error::InvalidRsaSessionKey,
     })?;
-    if let Some(provider) = rsa {
+    if let Some(provider) = pem_signer {
         return Ok(Arc::new(provider));
     }
     let expiry = configured_expiry(config).map_err(|_| Error::InvalidSessionLifetime)?;

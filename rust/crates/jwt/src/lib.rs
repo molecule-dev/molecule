@@ -134,6 +134,19 @@ impl JsonWebToken {
     /// Resolve a configured RSA signer from inline PEM or `JWT_KEYS_DIR/{NODE_ENV}`.
     /// An omitted public key is derived, and invalid explicit configuration fails startup.
     pub fn configured_rsa(config: &dyn ConfigProvider) -> Result<Option<Self>, JwtError> {
+        Self::configured_key_source(config, false)
+    }
+
+    /// Resolve the configured RSA or elliptic-curve signer from inline or mounted PEM keys.
+    /// Elliptic-curve configuration requires a matching public key.
+    pub fn configured_asymmetric(config: &dyn ConfigProvider) -> Result<Option<Self>, JwtError> {
+        Self::configured_key_source(config, true)
+    }
+
+    fn configured_key_source(
+        config: &dyn ConfigProvider,
+        elliptic_curves: bool,
+    ) -> Result<Option<Self>, JwtError> {
         let private = config
             .get("JWT_PRIVATE_KEY")
             .filter(|key| !key.expose().is_empty());
@@ -159,7 +172,7 @@ impl JsonWebToken {
         let expiry = configured_expiry(config)?;
         let public = public.as_ref().map(SecretValue::expose);
         if let Some(private) = private {
-            return Self::rsa(algorithm, Some(private.expose()), public)?
+            return Self::configured_pem(algorithm, private.expose(), public, elliptic_curves)?
                 .with_expiry(expiry)
                 .map(Some);
         }
@@ -170,9 +183,36 @@ impl JsonWebToken {
             .map(SecretValue::expose)
             .filter(|name| !name.is_empty())
             .unwrap_or("development");
-        keys::configured_signer(Path::new(directory.expose()), profile, algorithm, public)?
-            .with_expiry(expiry)
-            .map(Some)
+        keys::configured_signer(
+            Path::new(directory.expose()),
+            profile,
+            algorithm,
+            public,
+            elliptic_curves,
+        )?
+        .with_expiry(expiry)
+        .map(Some)
+    }
+
+    fn configured_pem(
+        algorithm: Algorithm,
+        private: &str,
+        public: Option<&str>,
+        elliptic_curves: bool,
+    ) -> Result<Self, JwtError> {
+        if elliptic_curves
+            && matches!(
+                algorithm,
+                Algorithm::ES256 | Algorithm::ES384 | Algorithm::ES512
+            )
+        {
+            return Self::ec(
+                algorithm,
+                Some(private),
+                public.ok_or(JwtError::InvalidKey)?,
+            );
+        }
+        Self::rsa(algorithm, Some(private), public)
     }
 
     /// Build an in-memory RSA signer for an explicitly requested local fixture.

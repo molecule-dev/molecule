@@ -293,6 +293,72 @@ async fn configured_rsa_session(database: Arc<dyn Database>) {
         ("JWT_ALGORITHM".to_owned(), SecretValue::new("RS384")),
         ("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("3600")),
     ])));
+    let verifier = JsonWebToken::rsa(Algorithm::RS384, None, Some(keys.public_pem())).unwrap();
+    configured_pem_session(database, config, verifier, Algorithm::RS384).await;
+
+    let invalid = App::new(Options {
+        config: Arc::new(Settings(Values::from([(
+            "JWT_PUBLIC_KEY".to_owned(),
+            SecretValue::new(keys.public_pem()),
+        )]))),
+        ..Options::default()
+    });
+    assert!(matches!(invalid, Err(Error::InvalidRsaSessionKey)));
+}
+
+#[tokio::test]
+async fn configured_es512_keys_sign_and_restore_native_sqlite_sessions() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    configured_es512_session(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL fixture"]
+async fn postgres_configured_es512_keys_sign_and_restore_sessions() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("an isolated PostgreSQL URL");
+    assert!(
+        url.split('?')
+            .next()
+            .and_then(|base| base.rsplit('/').next())
+            .is_some_and(|name| name.starts_with("rust-"))
+    );
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    configured_es512_session(Arc::new(database)).await;
+}
+
+async fn configured_es512_session(database: Arc<dyn Database>) {
+    use p521::{
+        SecretKey,
+        elliptic_curve::rand_core::OsRng,
+        pkcs8::{EncodePrivateKey, EncodePublicKey, LineEnding},
+    };
+
+    let key = SecretKey::random(&mut OsRng);
+    let private = key.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let public = key.public_key().to_public_key_pem(LineEnding::LF).unwrap();
+    let config = Arc::new(Settings(Values::from([
+        (
+            "JWT_PRIVATE_KEY".to_owned(),
+            SecretValue::new(private.as_str()),
+        ),
+        ("JWT_PUBLIC_KEY".to_owned(), SecretValue::new(&public)),
+        ("JWT_ALGORITHM".to_owned(), SecretValue::new("ES512")),
+        ("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("3600")),
+    ])));
+    let verifier = JsonWebToken::ec(Algorithm::ES512, None, &public).unwrap();
+    configured_pem_session(database, config, verifier, Algorithm::ES512).await;
+}
+
+async fn configured_pem_session(
+    database: Arc<dyn Database>,
+    config: Arc<Settings>,
+    verifier: JsonWebToken,
+    algorithm: Algorithm,
+) {
     let options = || Options {
         config: config.clone(),
         database: Some(database.clone()),
@@ -300,7 +366,7 @@ async fn configured_rsa_session(database: Arc<dyn Database>) {
     };
     let runtime = App::new(options()).unwrap();
     let auth = runtime.auth(AuthConfig::default()).await.unwrap();
-    let username = format!("rust-rsa-{}", Uuid::new_v4());
+    let username = format!("rust-pem-{}", Uuid::new_v4());
     let response = auth
         .router()
         .oneshot(
@@ -324,9 +390,8 @@ async fn configured_rsa_session(database: Arc<dyn Database>) {
     let body: Value =
         serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
     let token = body["accessToken"].as_str().unwrap();
-    let verifier = JsonWebToken::rsa(Algorithm::RS384, None, Some(keys.public_pem())).unwrap();
     let verified = verifier.verify(token, VerifyOptions::default()).unwrap();
-    assert_eq!(verified.header.algorithm, Algorithm::RS384);
+    assert_eq!(verified.header.algorithm, algorithm);
     assert_eq!(
         verified.claims["exp"].as_u64().unwrap() - verified.claims["iat"].as_u64().unwrap(),
         3600
@@ -355,15 +420,6 @@ async fn configured_rsa_session(database: Arc<dyn Database>) {
         )
         .await
         .unwrap();
-
-    let invalid = App::new(Options {
-        config: Arc::new(Settings(Values::from([(
-            "JWT_PUBLIC_KEY".to_owned(),
-            SecretValue::new(keys.public_pem()),
-        )]))),
-        ..Options::default()
-    });
-    assert!(matches!(invalid, Err(Error::InvalidRsaSessionKey)));
 }
 
 #[tokio::test]

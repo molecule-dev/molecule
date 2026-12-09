@@ -84,6 +84,7 @@ pub(crate) fn configured_signer(
     profile: &str,
     algorithm: Algorithm,
     configured_public: Option<&str>,
+    elliptic_curves: bool,
 ) -> Result<JsonWebToken, JwtError> {
     let mut profile_path = Path::new(profile).components();
     if !matches!(profile_path.next(), Some(Component::Normal(name)) if name == profile)
@@ -100,10 +101,11 @@ pub(crate) fn configured_signer(
     } else {
         None
     };
-    JsonWebToken::rsa(
+    JsonWebToken::configured_pem(
         algorithm,
-        Some(private.as_str()),
+        private.as_str(),
         configured_public.or_else(|| public.as_ref().map(|key| key.as_str())),
+        elliptic_curves,
     )
 }
 

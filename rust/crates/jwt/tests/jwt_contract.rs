@@ -315,6 +315,50 @@ fn es512_matches_webcrypto_and_pins_the_curve_header_and_registered_claims() {
 }
 
 #[test]
+fn configured_ec_signer_loads_matching_pem_keys_from_the_profile_directory() {
+    let key = P521SecretKey::random(&mut OsRng);
+    let private = key.to_pkcs8_pem(LineEnding::LF).unwrap();
+    let public = key.public_key().to_public_key_pem(LineEnding::LF).unwrap();
+    let scratch = tempfile::Builder::new()
+        .prefix("rust-ec-keys-")
+        .tempdir()
+        .unwrap();
+    let profile = scratch.path().join("testing");
+    fs::create_dir(&profile).unwrap();
+    fs::write(profile.join("jwt_private_key.pem"), private.as_bytes()).unwrap();
+    fs::write(profile.join("jwt_public_key.pem"), public.as_bytes()).unwrap();
+
+    let config = SigningConfig(Values::from([
+        (
+            "JWT_KEYS_DIR".to_owned(),
+            SecretValue::new(scratch.path().to_str().unwrap()),
+        ),
+        ("NODE_ENV".to_owned(), SecretValue::new("testing")),
+        ("JWT_ALGORITHM".to_owned(), SecretValue::new("ES512")),
+        ("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("720")),
+    ]));
+    let signer = JsonWebToken::configured_asymmetric(&config)
+        .unwrap()
+        .unwrap();
+    let token = signer.sign(Claims::new(), SignOptions::default()).unwrap();
+    let verified = signer.verify(&token, VerifyOptions::default()).unwrap();
+    assert_eq!(verified.header.algorithm, Algorithm::ES512);
+    assert_eq!(
+        verified.claims["exp"].as_u64().unwrap() - verified.claims["iat"].as_u64().unwrap(),
+        720
+    );
+    assert!(matches!(
+        JsonWebToken::configured_rsa(&config),
+        Err(JwtError::InvalidKey)
+    ));
+    fs::remove_file(profile.join("jwt_public_key.pem")).unwrap();
+    assert!(matches!(
+        JsonWebToken::configured_asymmetric(&config),
+        Err(JwtError::InvalidKey)
+    ));
+}
+
+#[test]
 fn webcrypto_hs256_and_rust_verify_each_others_tokens() {
     let secret = std::str::from_utf8(FIXTURE_SECRET).unwrap();
     let registry = Registry::default();
