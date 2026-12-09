@@ -49,6 +49,7 @@ export const createProvider = (config: MjmlTemplateConfig = {}): TemplateProvide
     minify: config.minify ?? false,
     beautify: config.beautify ?? false,
     filePath: config.filePath,
+    ignoreIncludes: config.filePath === undefined,
   }
 
   /**
@@ -103,7 +104,11 @@ export const createProvider = (config: MjmlTemplateConfig = {}): TemplateProvide
     ): Promise<string> {
       const fn = compiled.compiled as Handlebars.TemplateDelegate
       const interpolated = fn(data)
-      const result = await mjml2html(interpolated, mjmlOptions)
+      const result = await mjml2html(interpolated, {
+        ...mjmlOptions,
+        validationLevel:
+          mjmlOptions.validationLevel === 'strict' ? 'soft' : mjmlOptions.validationLevel,
+      })
       return result.html
     },
 

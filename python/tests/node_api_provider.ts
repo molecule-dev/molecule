@@ -18,7 +18,12 @@ export async function loadApiProvider(
           url: new URL(`bonds/database/duckdb/src/${file}`, apiRoot).href,
         }
       }
-      if (name.startsWith('.') && name.endsWith('.js') && context.parentURL?.startsWith('file:')) {
+      if (
+        name.startsWith('.') &&
+        name.endsWith('.js') &&
+        context.parentURL?.startsWith('file:') &&
+        !context.parentURL.includes('/node_modules/')
+      ) {
         const location = new URL(name.replace(/\.js$/, '.ts'), context.parentURL)
         if (existsSync(location)) return { shortCircuit: true, url: location.href }
       }

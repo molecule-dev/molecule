@@ -179,3 +179,160 @@ process.stdout.write(JSON.stringify(out));
     assert _semantic_email(
         await MjmlTemplates().render(_MJML, data)
     ) == _semantic_email(expected["markup"])
+
+
+async def test_managed_handlebars_matches_native_blocks_and_compiled_helpers(
+    run_original_provider,
+):
+    fixture = os.getenv("MOLECULE_TEST_TEMPLATE_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Handlebars engine is unavailable")
+    template = (
+        '{{#*inline "badge"}}<strong>{{name}}</strong>{{/inline}}'
+        "{{#choice enabled}}"
+        "{{#each people as |person ordinal|}}{{ordinal}}={{> badge person}}/"
+        '{{up person.name prefix="Visitor "}};{{else}}empty{{/each}}'
+        "{{else}}disabled{{/choice}}"
+        '{{> (lookup . "footer")}}'
+    )
+    data = {
+        "enabled": True,
+        "people": [{"name": "Ada <x>"}, {"name": "Jo <= 12"}],
+        "footer": "end",
+    }
+    native = await run_original_provider(
+        "bonds/templating/handlebars",
+        """
+        const engine = provider.createProvider({
+          helpers: {
+            up: (name, options) => options.hash.prefix + name.toUpperCase(),
+            choice(enabled, options) { return enabled ? options.fn(this) : options.inverse(this); },
+          },
+          partials: {end: 'global[{{people.length}}]'},
+        });
+        const compiled = await engine.compile(data.source);
+        const defaults = await engine.renderCompiled(compiled, data.context);
+        const overrides = await engine.render(data.source, data.context, {
+          escape: false, partials: {end: 'local[{{people.length}}]'},
+        });
+        const disabled = await engine.renderCompiled(compiled, {...data.context, enabled: false});
+        engine.registerHelper('up', name => name);
+        engine.registerPartial('end', 'updated');
+        const updated = await engine.renderCompiled(compiled, data.context);
+        console.log(JSON.stringify({defaults, overrides, disabled, updated}));
+        """,
+        {"source": template, "context": data},
+        fixtures=[fixture],
+    )
+    managed = HandlebarsTemplates(
+        node_packages=fixture,
+        helpers={
+            "up": lambda name, *, prefix: prefix + name.upper(),
+            "choice": lambda block, enabled: (
+                block["fn"]() if enabled else block["inverse"]()
+            ),
+        },
+        partials={"end": "global[{{people.length}}]"},
+    )
+    compiled = await managed.compile(template)
+    assert await managed.render_compiled(compiled, data) == native["defaults"]
+    assert (
+        await managed.render(
+            template,
+            data,
+            {"escape": False, "partials": {"end": "local[{{people.length}}]"}},
+        )
+        == native["overrides"]
+    )
+    assert (
+        await managed.render_compiled(compiled, {**data, "enabled": False})
+        == native["disabled"]
+    )
+    managed.register_helper("up", lambda name, **_: name)
+    managed.register_partial("end", "updated")
+    assert await managed.render_compiled(compiled, data) == native["updated"]
+
+
+async def test_managed_mjml_matches_full_html_from_native(
+    tmp_path, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_TEMPLATE_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Handlebars and MJML engines are unavailable")
+    pytest.importorskip("mjml")
+    from molecule_api.bonds.mjml_templating import MjmlTemplates, MjmlValidationError
+
+    data = {
+        "title": "Receipt",
+        "name": "Ada & Lee",
+        "url": "https://example.test/order?t=2&x=3",
+    }
+    invalid = _MJML.replace("<mj-text>", '<mj-text typo="bad">')
+    fixtures = tmp_path / "templates"
+    fixtures.mkdir()
+    (fixtures / "content.mjml").write_text(
+        "<mj-section><mj-column><mj-text>Local include</mj-text></mj-column></mj-section>",
+        encoding="utf-8",
+    )
+    included = '<mjml><mj-body><mj-include path="content.mjml" /></mj-body></mjml>'
+    original = await run_original_provider(
+        "bonds/templating/mjml",
+        """
+        const valid = data.source;
+        const output = {};
+        for (const [name, config] of Object.entries({
+          default: {}, minify: {minify: true}, beautify: {beautify: true},
+          skip: {validationLevel: 'skip'},
+        })) {
+          const engine = provider.createProvider(config);
+          output[name] = await engine.render(valid, data.context);
+        }
+        const strict = provider.createProvider({validationLevel: 'strict'});
+        try { await strict.render(data.invalid, data.context); output.rejected = false; }
+        catch { output.rejected = true; }
+        output.compiled = await strict.renderCompiled(await strict.compile(data.invalid), data.context);
+        const local = provider.createProvider({filePath: data.root});
+        output.include = await local.render(data.include, {});
+        console.log(JSON.stringify(output));
+        """,
+        {
+            "source": _MJML,
+            "context": data,
+            "invalid": invalid,
+            "root": str(fixtures),
+            "include": included,
+        },
+        fixtures=[fixture],
+    )
+    for name, config in {
+        "default": {},
+        "minify": {"minify": True},
+        "beautify": {"beautify": True},
+        "skip": {"validation_level": "skip"},
+    }.items():
+        assert (
+            await MjmlTemplates(node_packages=fixture, **config).render(_MJML, data)
+            == original[name]
+        )
+    assert original["rejected"]
+    strict = MjmlTemplates(node_packages=fixture, validation_level="strict")
+    with pytest.raises(MjmlValidationError, match="validation"):
+        await strict.render(invalid, data)
+    assert (
+        await strict.render_compiled(await strict.compile(invalid), data)
+        == original["compiled"]
+    )
+    local = MjmlTemplates(node_packages=fixture, file_path=fixtures)
+    assert await local.render(included, {}) == original["include"]
+    assert "Local include" in original["include"]
+    (tmp_path / "outside.mjml").write_text(
+        "<mj-raw>Unrelated template</mj-raw>", encoding="utf-8"
+    )
+    try:
+        outside = await local.render(
+            included.replace("content.mjml", "../outside.mjml"), {}
+        )
+    except MjmlValidationError:
+        pass
+    else:
+        assert "Unrelated template" not in outside

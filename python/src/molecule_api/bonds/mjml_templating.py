@@ -1,7 +1,12 @@
-"""Responsive email rendering with Handlebars and native MRML."""
+"""Responsive email rendering with Handlebars and MJML."""
 
-from asyncio import to_thread
+import asyncio
+import json
+import os
+import shutil
 from collections.abc import Mapping
+from contextlib import suppress
+from importlib.resources import as_file, files
 from itertools import count
 from pathlib import Path
 from typing import Literal
@@ -19,6 +24,7 @@ from molecule_api.templating import (
 
 MjmlValidationLevel = Literal["strict", "soft", "skip"]
 _MJML_IDS = count(1)
+MJML_VERSION = "5.4.1"
 
 
 class MjmlValidationError(ValueError):
@@ -35,11 +41,17 @@ class MjmlTemplates(HandlebarsTemplates):
         file_path: str | Path | None = None,
         helpers: Mapping[str, TemplateHelper] | None = None,
         partials: Mapping[str, str] | None = None,
+        node_packages: str | Path | None = None,
     ) -> None:
-        super().__init__(helpers=helpers, partials=partials)
+        packages = node_packages or os.getenv("MJML_NODE_PACKAGES")
+        super().__init__(helpers=helpers, partials=partials, node_packages=packages)
+        self._mjml_packages = (
+            Path(packages).expanduser().resolve() if packages else None
+        )
         if validation_level not in ("strict", "soft", "skip"):
             raise ValueError("Unexpected MJML validation level.")
-        self._strict = validation_level == "strict"
+        self._validation = validation_level
+        self._minify = minify
         self._beautify = beautify and not minify
         if file_path is None:
             self._root = None
@@ -69,11 +81,62 @@ class MjmlTemplates(HandlebarsTemplates):
             return BeautifulSoup(html, "html.parser").prettify()
         return html
 
+    async def _render_html(self, source: str, *, compiled: bool = False) -> str:
+        validation = (
+            "soft" if compiled and self._validation == "strict" else self._validation
+        )
+        if self._mjml_packages is None:
+            return await asyncio.to_thread(self._html, source, validation == "strict")
+        node = shutil.which("node")
+        if node is None:
+            raise RuntimeError("Managed MJML rendering requires Node.js")
+        wire = json.dumps(
+            {
+                "source": source,
+                "root": str(self._root) if self._root else None,
+                "validationLevel": validation,
+                "minify": self._minify,
+                "beautify": self._beautify,
+            }
+        ).encode()
+        worker = files("molecule_api.bonds").joinpath("mjml_worker.mjs")
+        with as_file(worker) as program:
+            process = await asyncio.create_subprocess_exec(
+                node,
+                str(program),
+                str(self._mjml_packages),
+                MJML_VERSION,
+                env={"PATH": os.getenv("PATH", os.defpath)},
+                stdin=asyncio.subprocess.PIPE,
+                stdout=asyncio.subprocess.PIPE,
+                stderr=asyncio.subprocess.DEVNULL,
+            )
+            try:
+                stdout, _ = await asyncio.wait_for(process.communicate(wire), 30)
+            finally:
+                if process.returncode is None:
+                    with suppress(ProcessLookupError):
+                        process.kill()
+                    await process.wait()
+        try:
+            response = json.loads(stdout)
+        except ValueError:
+            raise RuntimeError("The managed MJML runtime could not start") from None
+        if response.get("error") == "validation":
+            raise MjmlValidationError("MJML validation failed.")
+        if response.get("error") == "include":
+            raise MjmlValidationError(
+                "MJML include is unavailable in the template directory."
+            )
+        if not isinstance(html := response.get("html"), str):
+            raise MjmlValidationError("MJML could not render the template.")
+        return html
+
     async def render(
         self, template: str, data: TemplateData, options: RenderOptions | None = None
     ) -> str:
         text = await super().render(template, data, options)
-        return await to_thread(self._html, text, self._strict)
+        return await self._render_html(text)
 
     async def compile(self, template: str) -> CompiledTemplate:
         compiled = await super().compile(template)
@@ -83,4 +146,4 @@ class MjmlTemplates(HandlebarsTemplates):
         self, compiled: CompiledTemplate, data: TemplateData
     ) -> str:
         text = await super().render_compiled(compiled, data)
-        return await to_thread(self._html, text, False)
+        return await self._render_html(text, compiled=True)

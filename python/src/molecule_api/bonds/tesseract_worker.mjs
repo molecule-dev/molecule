@@ -49,5 +49,5 @@ try {
     if (answer.restart) break
   }
 } finally {
-  await Promise.allSettled([...workers.values()].map(async worker => (await worker).terminate()))
+  await Promise.allSettled([...workers.values()].map(async (worker) => (await worker).terminate()))
 }

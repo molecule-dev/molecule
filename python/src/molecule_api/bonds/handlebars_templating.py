@@ -1,16 +1,22 @@
 """Handlebars rendering with isolated helpers, partials, and compiled templates."""
 
+import os
 import sys
 from asyncio import to_thread
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from itertools import count
 from math import isnan
+from pathlib import Path
 from threading import Lock
 from typing import Any
 
 from pybars import Compiler, Scope, strlist
 
+from molecule_api.bonds.handlebars_runtime import (
+    precompile_handlebars,
+    render_handlebars,
+)
 from molecule_api.js_values import js_string
 from molecule_api.templating import (
     CompiledTemplate,
@@ -150,7 +156,7 @@ def _adapt(helper: TemplateHelper) -> Callable[..., str]:
 @dataclass(frozen=True)
 class _CompiledHandlebars:
     owner: "HandlebarsTemplates"
-    renderer: Callable[..., str]
+    renderer: Callable[..., str] | str
     escape: bool
 
 
@@ -161,11 +167,16 @@ class HandlebarsTemplates:
         escape: bool = True,
         helpers: Mapping[str, TemplateHelper] | None = None,
         partials: Mapping[str, str] | None = None,
+        node_packages: str | Path | None = None,
     ) -> None:
         self._escaping = escape
         self._helpers = dict(helpers or {})
         self._partials = dict(partials or {})
         self._lock = Lock()
+        packages = node_packages or os.getenv("HANDLEBARS_NODE_PACKAGES")
+        self._node_packages = (
+            Path(packages).expanduser().resolve() if packages else None
+        )
 
     def register_helper(self, name: str, helper: TemplateHelper) -> None:
         with self._lock:
@@ -177,15 +188,29 @@ class HandlebarsTemplates:
 
     def _render(
         self,
-        renderer: Callable[..., str],
+        renderer: Callable[..., str] | str | None,
         data: TemplateData,
         escape: bool,
         options: RenderOptions | None = None,
+        *,
+        source: str = "",
     ) -> str:
         options = options or {}
         with self._lock:
             user_helpers = {**self._helpers, **options.get("helpers", {})}
             user_partials = {**self._partials, **options.get("partials", {})}
+        if self._node_packages is not None:
+            return render_handlebars(
+                self._node_packages,
+                source,
+                _safe_data(data),
+                escape,
+                user_helpers,
+                user_partials,
+                compiled=renderer if isinstance(renderer, str) else None,
+            )
+        if not callable(renderer):
+            renderer = _compile(source, escape)
         default_helpers: dict[str, Any] = {
             "lookup": lambda _scope, value, name: _lookup(value, str(name)),
             "if": _handlebars_if,
@@ -208,11 +233,17 @@ class HandlebarsTemplates:
     ) -> str:
         escape = (options or {}).get("escape", self._escaping)
         return await to_thread(
-            lambda: self._render(_compile(template, escape), data, escape, options)
+            self._render, None, data, escape, options, source=template
         )
 
     async def compile(self, template: str) -> CompiledTemplate:
-        delegate = await to_thread(_compile, template, self._escaping)
+        delegate = (
+            await to_thread(
+                precompile_handlebars, self._node_packages, template, self._escaping
+            )
+            if self._node_packages is not None
+            else await to_thread(_compile, template, self._escaping)
+        )
         return CompiledTemplate(
             f"hbs-{next(_HBS_IDS)}",
             template,

@@ -440,14 +440,14 @@
     "checks": [{"path": "python/tests/test_templating.py", "case": "app-scoped provider and compiled template dispatch, registration, and per-render helper and partial isolation", "mode": "contract"}]
   },
   "@molecule/api-templating-handlebars": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/handlebars_templating.py"],
-    "checks": [{"path": "python/tests/test_templating.py", "case": "exact published Handlebars output for escaping, nested scopes, includeZero, helpers, partials, array and number coercion, UTF-16 string length and reusable compiled templates", "mode": "contract"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/handlebars_templating.py", "python/src/molecule_api/bonds/handlebars_runtime.py"],
+    "checks": [{"path": "python/tests/test_templating.py", "case": "The managed Python bond uses the pinned original Handlebars compiler. Exact output matches for escaping, block parameters, inline and dynamic partials, Python block helpers, helper and partial overrides, compiled templates, array and number coercion, and UTF-16 length.", "mode": "contract"}]
   },
   "@molecule/api-templating-mjml": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/mjml_templating.py", "python/src/molecule_api/bonds/handlebars_templating.py"],
-    "checks": [{"path": "python/tests/test_templating.py", "case": "responsive email text, title, and link semantics compared with published MJML, plus warning modes, compiled reuse and local template includes", "mode": "contract"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/mjml_templating.py", "python/src/molecule_api/bonds/mjml_worker.mjs", "python/src/molecule_api/bonds/handlebars_runtime.py", "python/src/molecule_api/bonds/handlebars_templating.py"],
+    "checks": [{"path": "python/tests/test_templating.py", "case": "The original TypeScript provider and managed Python match complete responsive HTML in default, minified, beautified, and skip-validation modes. Strict direct rendering rejects validation failures. Compiled templates preserve the documented soft-validation behavior, and local includes stay within the configured directory.", "mode": "contract"}]
   },
   "@molecule/api-uploads-encrypted": {
     "status": "verified",
