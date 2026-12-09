@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "073e76a295247487534e6028bace78f02d62a5e9",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T13:10:21Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestSQLiteMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/medications_test.go",
+      "case": "TestPostgreSQLMedicationHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestSQLiteForumThreadsHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/forum_threads_test.go",
+      "case": "TestPostgreSQLForumThreadsHTTP",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "ac397242a6f52339b295b743c80f23882dac3865d6d82ddcebc1e4824914a716",
+  "typescriptOracles": [
+    {
+      "path": "packages/api/resources/forum-thread/src/validation.ts",
+      "sourceSHA256": "09ecd06ac41a4a71f3d258add755dc808293cb5f948354b5fd1318aa6b11873f",
+      "outputSHA256": "2f4de2263bdbe09bec4cb561a985b1b03cc543dbd5a8a8c01ab2464df156c9ae",
+      "zod": "4.6.7"
+    },
+    {
+      "path": "packages/api/resources/medication/src/validation.ts",
+      "sourceSHA256": "78960d46ba98eaaf5d1e2862878d099a3902c5800231e675aee64aeacd11bdce",
+      "outputSHA256": "688bd623295dff14b69983c0b24b70446a5fd6ea348f2f8783912503d8955a6e",
+      "zod": "4.6.7"
+    }
+  ]
+}
