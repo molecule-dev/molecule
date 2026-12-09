@@ -3,6 +3,7 @@ package conformance_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -12,7 +13,10 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/translation/deepl"
 	"github.com/molecule-dev/molecule/go/bonds/translation/google"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 func TestDeepLWire(t *testing.T) {
@@ -157,6 +161,220 @@ func TestGoogleTranslationWire(t *testing.T) {
 	languages, err := provider.Languages(t.Context(), translation.Source)
 	if err != nil || len(languages) != 1 || languages[0].Code != "et" || languages[0].Name != "et" {
 		t.Fatalf("Google language names were not normalized: %v", err)
+	}
+}
+
+func TestGoogleTranslationUTF16UsageAndNullishValues(t *testing.T) {
+	text := strings.Repeat("👋", 5_000)
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method == http.MethodGet {
+			_, _ = w.Write([]byte(`{"data":{"languages":[{"language":"de","name":""},{"language":"en"}]}}`))
+			return
+		}
+		var request struct{ Q []string }
+		if json.NewDecoder(r.Body).Decode(&request) != nil {
+			t.Error("could not read the Google translation batch")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		call := calls.Add(1)
+		want := map[int32]int{1: 2, 2: 1}[call]
+		if len(request.Q) != want {
+			t.Error("Google translation did not batch by original UTF-16 units")
+		}
+		rows := make([]map[string]string, len(request.Q))
+		for index := range rows {
+			rows[index] = map[string]string{"translatedText": "", "detectedSourceLanguage": ""}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]any{"translations": rows}})
+	}))
+	defer server.Close()
+	provider, err := google.New(google.Config{BaseURL: server.URL, APIKey: "go-fixture"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Translate(t.Context(), translation.Request{
+		Texts: []string{text, text, text}, TargetLang: "de", SourceLang: "en",
+	})
+	if err != nil || len(result.Translations) != 3 || calls.Load() != 2 {
+		t.Fatalf("Google translation empty wire values or batch count changed: %v", err)
+	}
+	for _, row := range result.Translations {
+		if row.Text != "" || row.DetectedSourceLang != "" {
+			t.Fatal("Google translation replaced an explicitly empty upstream value")
+		}
+	}
+	usage, err := provider.Usage(t.Context())
+	if err != nil || usage.Count != 30_000 || usage.Limit != nil {
+		t.Fatalf("Google translation did not count UTF-16 units: %v", err)
+	}
+	for _, kind := range []translation.LanguageType{translation.Source, translation.Target} {
+		languages, err := provider.Languages(t.Context(), kind)
+		if err != nil || len(languages) != 2 || languages[0].Name != "" || languages[1].Name != "en" {
+			t.Fatalf("Google language names did not preserve empty and absent values: %v", err)
+		}
+	}
+}
+
+func TestDeepLOrderedBatchesAndDefaults(t *testing.T) {
+	var calls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request struct {
+			Text      []string
+			Formality string
+			Model     string `json:"model_type"`
+		}
+		if r.URL.Path != "/v2/translate" || r.Header.Get("Authorization") != "DeepL-Auth-Key go-deepl-env:fx" ||
+			json.NewDecoder(r.Body).Decode(&request) != nil {
+			t.Error("DeepL did not select configured credentials or endpoint")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		call := calls.Add(1)
+		if call <= 2 && (request.Formality != "more" || request.Model != "quality_optimized") ||
+			call == 3 && (request.Formality != "" || request.Model != "") {
+			t.Error("DeepL request settings did not follow default and per-request precedence")
+		}
+		want := map[int32]int{1: 50, 2: 1, 3: 1}[call]
+		if len(request.Text) != want {
+			t.Error("DeepL request changed its batch size")
+		}
+		rows := make([]map[string]string, len(request.Text))
+		for index, item := range request.Text {
+			rows[index] = map[string]string{"text": item, "detected_source_language": "EN"}
+		}
+		_ = json.NewEncoder(w).Encode(map[string]any{"translations": rows})
+	}))
+	defer server.Close()
+	t.Setenv("DEEPL_API_KEY", "go-deepl-env:fx")
+	t.Setenv("DEEPL_BASE_URL", server.URL)
+	provider, err := deepl.New(deepl.Config{DefaultFormality: "more", DefaultModelType: "quality_optimized"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := provider.Translate(t.Context(), translation.Request{})
+	if err != nil || result.Translations == nil || len(result.Translations) != 0 || calls.Load() != 0 {
+		t.Fatalf("DeepL made a request for an empty batch: %v", err)
+	}
+	texts := make([]string, 51)
+	for index := range texts {
+		texts[index] = fmt.Sprintf("go-input-%d & <unchanged>", index)
+	}
+	result, err = provider.Translate(t.Context(), translation.Request{Texts: texts, TargetLang: "DE"})
+	if err != nil || len(result.Translations) != len(texts) || calls.Load() != 2 {
+		t.Fatalf("DeepL split or joined the text batches incorrectly: %v", err)
+	}
+	for index, row := range result.Translations {
+		if row.Text != texts[index] || row.DetectedSourceLang != "EN" {
+			t.Fatal("DeepL reordered unprotected inputs or changed their markup")
+		}
+	}
+	if _, err := provider.Translate(t.Context(), translation.Request{Texts: []string{"go-input"}, TargetLang: "DE",
+		Formality: "default", ModelType: "latency_optimized"}); err != nil || calls.Load() != 3 {
+		t.Fatalf("DeepL did not apply the request overrides: %v", err)
+	}
+}
+
+func TestTranslationTransportStatusAndCredentialRedaction(t *testing.T) {
+	const synthetic = "go-sensitive-fixture"
+	var redirected atomic.Int32
+	unrelated := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		redirected.Add(1)
+		w.WriteHeader(http.StatusUnauthorized)
+	}))
+	defer unrelated.Close()
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		switch r.URL.Path {
+		case "/language/translate/v2":
+			w.WriteHeader(http.StatusForbidden)
+			_, _ = w.Write([]byte(`{"error":{"message":"denied go-sensitive-fixture"}}`))
+		case "/v2/translate":
+			w.WriteHeader(456)
+			_, _ = w.Write([]byte(`{"message":"quota exhausted go-sensitive-fixture"}`))
+		default:
+			http.Redirect(w, r, unrelated.URL, http.StatusTemporaryRedirect)
+		}
+	}))
+	defer upstream.Close()
+	type configured struct {
+		provider translation.Provider
+		config   any
+		status   int
+	}
+	googleConfig := google.Config{APIKey: synthetic, BaseURL: upstream.URL}
+	googleProvider, err := google.New(googleConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	deeplConfig := deepl.Config{APIKey: synthetic, BaseURL: upstream.URL}
+	deeplProvider, err := deepl.New(deeplConfig)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, configuration := range []configured{{googleProvider, googleConfig, http.StatusForbidden}, {deeplProvider, deeplConfig, 456}} {
+		t.Run(configuration.provider.Name(), func(t *testing.T) {
+			encoded, marshalErr := json.Marshal(configuration.config)
+			if marshalErr != nil || strings.Contains(string(encoded)+fmt.Sprintf("%+v %#v %+v %#v", configuration.config,
+				configuration.config, configuration.provider, configuration.provider), synthetic) {
+				t.Fatal("a translation configuration or provider exposed a credential")
+			}
+			previous := calls.Load()
+			_, err := configuration.provider.Translate(t.Context(), translation.Request{Texts: []string{"go-input"}, TargetLang: "de"})
+			var status *vendorwire.Failure
+			if !errors.As(err, &status) || status.Status != configuration.status || strings.Contains(err.Error(), synthetic) || calls.Load() != previous+1 {
+				t.Fatal("translation changed the upstream status, exposed upstream content, or retried a permanent failure")
+			}
+			if configuration.status == 456 && !errors.Is(err, translation.ErrQuota) {
+				t.Fatal("DeepL did not classify exhausted quota")
+			}
+			if _, err = configuration.provider.Languages(t.Context(), translation.Source); !errors.As(err, &status) || status.Status != 307 || redirected.Load() != 0 {
+				t.Fatal("translation followed a redirect or lost its safe status")
+			}
+		})
+	}
+	service := secrets.New(&bond.Registry{})
+	if err := service.Register(append(google.SecretDefinitions(), deepl.SecretDefinitions()...)...); err != nil {
+		t.Fatal(err)
+	}
+	if definitions := service.Definitions(nil); len(definitions) != 2 || definitions[0].Key != "DEEPL_API_KEY" || definitions[1].Key != "GOOGLE_TRANSLATE_API_KEY" {
+		t.Fatal("the caller-owned secrets service did not report both required declarations")
+	}
+}
+
+func TestTranslationLanguagesLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_LIVE_LOOKUPS") != "1" {
+		t.Skip("set MOLECULE_TEST_LIVE_LOOKUPS=1 for language capability verification")
+	}
+	for _, vendor := range []struct {
+		name, key, target string
+		configure         func(string) (translation.Provider, error)
+	}{
+		{"deepl", "DEEPL_API_KEY", "DE", func(key string) (translation.Provider, error) { return deepl.New(deepl.Config{APIKey: key}) }},
+		{"google", "GOOGLE_TRANSLATE_API_KEY", "de", func(key string) (translation.Provider, error) { return google.New(google.Config{APIKey: key}) }},
+	} {
+		t.Run(vendor.name, func(t *testing.T) {
+			key := os.Getenv(vendor.key)
+			if key == "" {
+				t.Skip("credential binding is absent")
+			}
+			provider, err := vendor.configure(key)
+			if err != nil {
+				t.Fatal("live translation configuration is invalid")
+			}
+			languages, err := provider.Languages(t.Context(), translation.Target)
+			if err != nil {
+				t.Fatalf("live translation language lookup failed: %v", err)
+			}
+			for _, language := range languages {
+				if language.Code == vendor.target && language.Name != "" {
+					return
+				}
+			}
+			t.Fatal("live vendor did not list the supported target language")
+		})
 	}
 }
 

@@ -64,6 +64,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-video-generation-minimax", "bonds/aivideo/minimax"},
 		{"ai-translation-molecule", "bonds/translation/molecule"},
 		{"ai-translation-amazon", "bonds/translation/amazon"},
+		{"ai-translation-deepl", "bonds/translation/deepl"},
+		{"ai-translation-google", "bonds/translation/google"},
 		{"content-moderation-molecule", "bonds/moderation/molecule"},
 		{"web-search-molecule", "bonds/websearch/molecule"},
 		{"resource-readings", "resources/readings"},

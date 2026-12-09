@@ -12,23 +12,38 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/internal/translatewire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
-	APIKey, BaseURL, DefaultFormality, DefaultModelType string
-	Timeout                                             time.Duration
-	Client                                              httpclient.Client
+	APIKey                                      string `json:"-"`
+	BaseURL, DefaultFormality, DefaultModelType string
+	Timeout                                     time.Duration
+	Client                                      httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "DeepL configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	key, formality, model string
 	transport             vendorwire.Transport
 }
 
+func (*Provider) String() string     { return "DeepL provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 var _ translation.Provider = (*Provider)(nil)
+
+// SecretDefinitions declares the binding for a caller-owned secrets service.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{{Key: "DEEPL_API_KEY",
+		Description: "DeepL API key. Copy the authentication key from your DeepL account. Free keys end with :fx.",
+		HelpURL:     "https://www.deepl.com/en/your-account/keys"}}
+}
 
 func New(config Config) (*Provider, error) {
 	if config.APIKey == "" {
@@ -43,7 +58,7 @@ func New(config Config) (*Provider, error) {
 			config.BaseURL = "https://api-free.deepl.com"
 		}
 	}
-	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
@@ -63,7 +78,7 @@ func call[T any](ctx context.Context, p *Provider, request httpclient.Request) (
 	})
 	var upstream *vendorwire.Failure
 	if errors.As(err, &upstream) && upstream.Status == 456 {
-		return value, translation.ErrQuota
+		return value, &vendorwire.Failure{Status: upstream.Status, Cause: translation.ErrQuota}
 	}
 	return value, err
 }
@@ -83,7 +98,7 @@ type translationRequest struct {
 
 type translationResponse struct {
 	Translations []struct {
-		Text   string
+		Text   *string
 		Source string `json:"detected_source_language"`
 	}
 }
@@ -104,7 +119,7 @@ func (p *Provider) Translate(ctx context.Context, request translation.Request) (
 	if !masker.HasProtectedValues() {
 		prepare = func(value string) (translatewire.Masked, error) { return translatewire.Masked{Wire: value}, nil }
 	}
-	batches, err := translatewire.Batch(request.Texts, 50, 96<<10, prepare)
+	batches, err := translatewire.Batch(request.Texts, 50, 96<<10, 0, prepare)
 	if err != nil {
 		return translation.Result{}, err
 	}
@@ -141,7 +156,10 @@ func (p *Provider) Translate(ctx context.Context, request translation.Request) (
 			return translation.Result{}, errors.New("deepl: upstream returned an incorrect translation count")
 		}
 		for index, row := range data.Translations {
-			text := row.Text
+			if row.Text == nil {
+				return translation.Result{}, errors.New("deepl: upstream omitted the translated text")
+			}
+			text := *row.Text
 			if masker.HasProtectedValues() {
 				text, err = masker.Restore(text, batch[index])
 				if err != nil {

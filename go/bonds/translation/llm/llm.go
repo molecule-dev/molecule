@@ -66,7 +66,7 @@ func (p *Provider) Translate(ctx context.Context, request translation.Request) (
 	if err != nil {
 		return translation.Result{}, err
 	}
-	batches, err := translatewire.Batch(request.Texts, p.config.BatchSize, 16<<10, masker.Mask)
+	batches, err := translatewire.Batch(request.Texts, p.config.BatchSize, 16<<10, 0, masker.Mask)
 	if err != nil {
 		return translation.Result{}, err
 	}

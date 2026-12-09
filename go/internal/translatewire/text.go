@@ -168,11 +168,12 @@ func (m Masker) Restore(text string, source Masked) (string, error) {
 	return output.String(), nil
 }
 
-// Batch snapshots text into bounded vendor requests by count and payload size.
-func Batch(texts []string, batchLimit, byteLimit int, prepare func(string) (Masked, error)) ([][]Masked, error) {
+// Batch snapshots text into bounded vendor requests by count, JSON size, and optional input units.
+func Batch(texts []string, batchLimit, byteLimit int, unitLimit int64, prepare func(string) (Masked, error)) ([][]Masked, error) {
 	var result [][]Masked
 	batch := make([]Masked, 0, min(len(texts), batchLimit))
 	size := 0
+	var units int64
 	for _, text := range texts {
 		if len(text) > byteLimit {
 			return nil, errors.New("translation: text exceeds the provider request limit")
@@ -189,12 +190,13 @@ func Batch(texts []string, batchLimit, byteLimit int, prepare func(string) (Mask
 		if bytes > byteLimit {
 			return nil, errors.New("translation: text exceeds the provider request limit")
 		}
-		if len(batch) == batchLimit || size+bytes > byteLimit {
+		if len(batch) == batchLimit || size+bytes > byteLimit || len(batch) != 0 && unitLimit > 0 && units+masked.Units > unitLimit {
 			result = append(result, batch)
-			batch, size = make([]Masked, 0, batchLimit), 0
+			batch, size, units = make([]Masked, 0, batchLimit), 0, 0
 		}
 		batch = append(batch, masked)
 		size += bytes
+		units += masked.Units
 	}
 	if len(batch) != 0 {
 		result = append(result, batch)
