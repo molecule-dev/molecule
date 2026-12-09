@@ -243,6 +243,9 @@ func (p *Provider) CreateRole(ctx context.Context, spec permissions.CreateRole) 
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return permissions.Role{}, err
+	}
 	if exists, err := p.exists(spec.Name); err != nil || exists {
 		if err == nil {
 			err = permissions.ErrRoleExists
@@ -305,7 +308,13 @@ func (p *Provider) AddPermission(ctx context.Context, role string, grant permiss
 	}
 	current, hasRole := p.roles[role]
 	if !hasRole && len(existing) == 0 {
-		return permissions.ErrRoleNotFound
+		known, err := p.exists(role)
+		if err != nil {
+			return err
+		}
+		if !known {
+			return permissions.ErrRoleNotFound
+		}
 	}
 	for _, candidate := range existing {
 		if candidate.ID == permission.ID || candidate.Action == permission.Action && candidate.Resource == permission.Resource {
@@ -370,14 +379,21 @@ func (p *Provider) exists(role string) (bool, error) {
 	if p.roles[role].ID != "" {
 		return true, nil
 	}
-	grants, err := p.grants(role)
-	return len(grants) != 0, err
+	if role == "" {
+		return false, nil
+	}
+	rules, err := p.rules(role)
+	if err != nil || len(rules) != 0 {
+		return len(rules) != 0, err
+	}
+	members, err := p.engine.GetFilteredGroupingPolicy(1, role)
+	if err != nil {
+		return false, errPolicy
+	}
+	return len(members) != 0, nil
 }
 
-func (p *Provider) grants(role string) ([]permissions.Permission, error) {
-	if role == "" {
-		return []permissions.Permission{}, nil
-	}
+func (p *Provider) rules(role string) ([][]string, error) {
 	index, err := p.engine.GetFieldIndex("p", "sub")
 	if err != nil {
 		return nil, errPolicy
@@ -385,6 +401,17 @@ func (p *Provider) grants(role string) ([]permissions.Permission, error) {
 	rules, err := p.engine.GetFilteredPolicy(index, role)
 	if err != nil {
 		return nil, errPolicy
+	}
+	return rules, nil
+}
+
+func (p *Provider) grants(role string) ([]permissions.Permission, error) {
+	if role == "" {
+		return []permissions.Permission{}, nil
+	}
+	rules, err := p.rules(role)
+	if err != nil {
+		return nil, err
 	}
 	grants := make([]permissions.Permission, 0, len(rules))
 	for _, rule := range rules {

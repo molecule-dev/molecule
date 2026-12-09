@@ -278,6 +278,12 @@ m = r.sub != p.sub && g(r.sub, p.sub) && r.act == p.act && r.obj == p.obj
 	if allowed, err := p.Can(ctx, "go-existing-user", "deny", "go-record", permissions.Evaluation{}); allowed || err != nil {
 		t.Fatalf("deny policy returned %t, %v", allowed, err)
 	}
+	if err := p.Assign(ctx, "go-second-denied-user", "go-existing", ""); err != nil {
+		t.Fatal("a persisted role with only a deny policy could not be assigned")
+	}
+	if allowed, err := p.Can(ctx, "go-second-denied-user", "deny", "go-record", permissions.Evaluation{}); allowed || err != nil {
+		t.Fatalf("assigning a deny-only role returned %t, %v", allowed, err)
+	}
 	role, err := p.CreateRole(ctx, permissions.CreateRole{Name: "go-adapter-role"})
 	if err != nil || role.Permissions == nil || len(role.Permissions) != 0 {
 		t.Fatalf("empty role = %+v, %v", role, err)
@@ -309,5 +315,45 @@ m = r.sub != p.sub && g(r.sub, p.sub) && r.act == p.act && r.obj == p.obj
 	}
 	if allowed, err := final.Can(ctx, "go-adapter-user", "read", "go-record", permissions.Evaluation{}); allowed || err != nil {
 		t.Fatalf("removed policy returned %t, %v", allowed, err)
+	}
+}
+
+func TestCasbinReloadsAssignedEmptyRoles(t *testing.T) {
+	ctx := t.Context()
+	config := casbin.Config{PolicyPath: filepath.Join(t.TempDir(), "go-assignments.csv")}
+	provider, err := casbin.Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const name, member = "go-empty-role", "go-role-member"
+	if _, err := provider.CreateRole(ctx, permissions.CreateRole{Name: name}); err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.Assign(ctx, member, name, ""); err != nil {
+		t.Fatal(err)
+	}
+	reloaded, err := casbin.Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	roles, err := reloaded.GetRoles(ctx, member)
+	if err != nil || len(roles) != 1 || roles[0].Name != name || len(roles[0].Permissions) != 0 {
+		t.Fatalf("reloaded empty role metadata: %v", err)
+	}
+	if _, err := reloaded.CreateRole(ctx, permissions.CreateRole{Name: name}); !errors.Is(err, permissions.ErrRoleExists) {
+		t.Fatal("a persisted assignment did not prevent duplicate role creation")
+	}
+	grant := permissions.Permission{ID: "go-new-grant", Action: "read", Resource: "go-record"}
+	if err := reloaded.AddPermission(ctx, name, grant); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := reloaded.Can(ctx, member, grant.Action, grant.Resource, permissions.Evaluation{}); !allowed || err != nil {
+		t.Fatalf("a grant added to the reloaded role returned %t, %v", allowed, err)
+	}
+	if err := reloaded.Revoke(ctx, member, name, ""); err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := reloaded.Can(ctx, member, grant.Action, grant.Resource, permissions.Evaluation{}); allowed || err != nil {
+		t.Fatalf("revoking the reloaded assignment returned %t, %v", allowed, err)
 	}
 }

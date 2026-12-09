@@ -140,6 +140,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},
 		{"scheduler-postgresql", "bonds/scheduler/postgresql"},
 		{"permissions-custom", "bonds/permissions/custom"},
+		{"permissions-casbin", "bonds/permissions/casbin"},
 		{"secrets-doppler", secretsBonds + "doppler"},
 		{"secrets-molecule", secretsBonds + "molecule"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
