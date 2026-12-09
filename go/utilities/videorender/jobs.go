@@ -184,7 +184,8 @@ func (j *Jobs) Process(ctx context.Context, message queue.Message) error {
 	}
 	work, cancel := context.WithCancel(ctx)
 	record.cancel = cancel
-	record.status = Status{Status: Rendering, StartedAt: time.Now().UTC()}
+	initialProgress := 0.0
+	record.status = Status{Status: Rendering, Progress: &initialProgress, StartedAt: time.Now().UTC()}
 	j.mu.Unlock()
 	defer cancel()
 	spec.Options.OutputPath = "go-" + payload.ID + "." + string(spec.Options.Format)

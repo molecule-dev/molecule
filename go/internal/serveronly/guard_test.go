@@ -71,6 +71,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"oembed", "utilities/oembed"},
 		{"imap", "utilities/imap"},
 		{"audio-render", "utilities/audiorender"},
+		{"video-render", "utilities/videorender"},
 		{"image-compositor", "utilities/imagecompositor"},
 		{"git-workspace", "utilities/gitworkspace"},
 		{"formula-engine", "utilities/formulaengine"},

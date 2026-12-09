@@ -25,9 +25,10 @@ const (
 )
 
 var (
-	ErrTimeline = errors.New("video render: invalid timeline or options")
-	ErrPath     = errors.New("video render: file is outside the approved media or output directory")
-	ErrRender   = errors.New("video render: could not complete the composition")
+	ErrTimeline          = errors.New("video render: invalid timeline or options")
+	ErrPath              = errors.New("video render: file is outside the approved media or output directory")
+	ErrRender            = errors.New("video render: could not complete the composition")
+	ErrFFmpegUnavailable = errors.New("video render: ffmpeg was not found. Install ffmpeg or configure FFMPEG_PATH")
 )
 
 type Resolution struct {
@@ -108,7 +109,10 @@ func Open(config Config) (*Renderer, error) {
 		*location = path
 	}
 	if config.FFmpeg == "" {
-		config.FFmpeg = "ffmpeg"
+		config.FFmpeg = os.Getenv("FFMPEG_PATH")
+		if config.FFmpeg == "" {
+			config.FFmpeg = "ffmpeg"
+		}
 	}
 	if config.FFprobe == "" {
 		config.FFprobe = "ffprobe"
@@ -362,6 +366,9 @@ func (r *Renderer) render(ctx context.Context, timeline Timeline, options Option
 	if err := runComposition(command, timeline.Duration, progress); err != nil {
 		if ctx.Err() != nil {
 			return "", ctx.Err()
+		}
+		if errors.Is(err, exec.ErrNotFound) || errors.Is(err, os.ErrNotExist) {
+			return "", ErrFFmpegUnavailable
 		}
 		return "", ErrRender
 	}
