@@ -220,6 +220,52 @@ func metaSignature(raw []byte) http.Header {
 	return http.Header{"X-Hub-Signature-256": {"sha256=" + webhook.Sign(raw, []byte(fixtureSecret))}}
 }
 
+func TestMetaChannelCredentialDefaultsAndRedaction(t *testing.T) {
+	t.Setenv("CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN", fixtureToken)
+	t.Setenv("CHANNEL_MESSENGER_APP_SECRET", fixtureSecret)
+	t.Setenv("CHANNEL_WHATSAPP_ACCESS_TOKEN", fixtureToken)
+	t.Setenv("CHANNEL_WHATSAPP_APP_SECRET", fixtureSecret)
+	t.Setenv("CHANNEL_WHATSAPP_PHONE_NUMBER_ID", "go-phone")
+	const alternative = "http://127.0.0.1:1"
+	payload := []byte(`{"go-synthetic":true}`)
+	for _, provider := range []struct {
+		name string
+		open func(string) (liveChannel, error)
+	}{
+		{"messenger", func(endpoint string) (liveChannel, error) { return messenger.New(messenger.Config{BaseURL: endpoint}) }},
+		{"whatsapp", func(endpoint string) (liveChannel, error) { return whatsapp.New(whatsapp.Config{BaseURL: endpoint}) }},
+	} {
+		t.Run(provider.name, func(t *testing.T) {
+			official, err := provider.open("")
+			if err != nil || !official.VerifyWebhookSignature(metaSignature(payload), payload) {
+				t.Fatal("official endpoint did not use the application's webhook secret")
+			}
+			formatted := fmt.Sprintf("%v %+v %#v", official, official, official)
+			if strings.Contains(formatted, fixtureToken) || strings.Contains(formatted, fixtureSecret) {
+				t.Fatal("provider formatting exposed a credential")
+			}
+			testProvider, err := provider.open(alternative)
+			if err != nil || testProvider.VerifyWebhookSignature(metaSignature(payload), payload) ||
+				!errors.Is(testProvider.Probe(t.Context()), channel.ErrUnconfigured) {
+				t.Fatal("an alternate endpoint inherited a real endpoint's credentials")
+			}
+		})
+	}
+	for _, config := range []any{
+		messenger.Config{PageAccessToken: fixtureToken, AppSecret: fixtureSecret},
+		whatsapp.Config{AccessToken: fixtureToken, AppSecret: fixtureSecret, PhoneNumberID: "go-phone"},
+	} {
+		encoded, err := json.Marshal(config)
+		if err != nil || strings.Contains(string(encoded), fixtureToken) || strings.Contains(string(encoded), fixtureSecret) ||
+			strings.Contains(string(encoded), "go-phone") || strings.Contains(fmt.Sprintf("%+v %#v", config, config), fixtureSecret) {
+			t.Fatal("channel config serialization exposed a credential")
+		}
+	}
+	if len(messenger.SecretDefinitions()) != 2 || len(whatsapp.SecretDefinitions()) != 3 {
+		t.Fatal("channel bond secret declarations are incomplete")
+	}
+}
+
 func object(value any) map[string]any {
 	result, _ := value.(map[string]any)
 	return result

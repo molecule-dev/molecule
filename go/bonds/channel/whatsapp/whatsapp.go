@@ -6,6 +6,7 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
+	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
@@ -13,16 +14,20 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/channel"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/channelwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
-	AccessToken, PhoneNumberID, AppSecret string
-	BaseURL, APIVersion                   string
-	Timeout                               time.Duration
-	Clock                                 func() time.Time
-	Client                                httpclient.Client
+	AccessToken   string `json:"-"`
+	PhoneNumberID string `json:"-"`
+	AppSecret     string `json:"-"`
+	BaseURL       string `json:"-"`
+	APIVersion    string
+	Timeout       time.Duration
+	Clock         func() time.Time  `json:"-"`
+	Client        httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -40,7 +45,34 @@ type Template struct {
 
 var _ channel.Provider = (*Provider)(nil)
 
+func (Config) String() string        { return "WhatsApp channel configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "WhatsApp channel provider" }
+func (p *Provider) GoString() string { return p.String() }
+
+// SecretDefinitions describes the credentials used by the WhatsApp bond.
+func SecretDefinitions() []secrets.Definition {
+	const help = "https://developers.facebook.com/apps"
+	return []secrets.Definition{
+		{Key: "CHANNEL_WHATSAPP_ACCESS_TOKEN", Description: "Meta app system user access token for WhatsApp.", HelpURL: help},
+		{Key: "CHANNEL_WHATSAPP_PHONE_NUMBER_ID", Description: "WhatsApp sender phone number ID from Meta API Setup.", HelpURL: help},
+		{Key: "CHANNEL_WHATSAPP_APP_SECRET", Description: "Meta app secret used to verify WhatsApp webhooks.", HelpURL: help},
+	}
+}
+
+// New uses the app's environment bindings when no endpoint or client is supplied.
 func New(config Config) (*Provider, error) {
+	if config.BaseURL == "" && config.Client == nil {
+		if config.AccessToken == "" {
+			config.AccessToken = os.Getenv("CHANNEL_WHATSAPP_ACCESS_TOKEN")
+		}
+		if config.PhoneNumberID == "" {
+			config.PhoneNumberID = os.Getenv("CHANNEL_WHATSAPP_PHONE_NUMBER_ID")
+		}
+		if config.AppSecret == "" {
+			config.AppSecret = os.Getenv("CHANNEL_WHATSAPP_APP_SECRET")
+		}
+	}
 	base, api, err := channelwire.GraphEndpoint(config.BaseURL, config.APIVersion)
 	if err != nil {
 		return nil, err

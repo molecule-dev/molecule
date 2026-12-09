@@ -7,21 +7,25 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"os"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/channel"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/channelwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 type Config struct {
-	PageAccessToken, AppSecret string
-	BaseURL, APIVersion        string
-	MessagingType, MessageTag  string
-	Timeout                    time.Duration
-	Clock                      func() time.Time
-	Client                     httpclient.Client
+	PageAccessToken           string `json:"-"`
+	AppSecret                 string `json:"-"`
+	BaseURL                   string `json:"-"`
+	APIVersion                string
+	MessagingType, MessageTag string
+	Timeout                   time.Duration
+	Clock                     func() time.Time  `json:"-"`
+	Client                    httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -33,7 +37,30 @@ type Provider struct {
 
 var _ channel.Provider = (*Provider)(nil)
 
+func (Config) String() string        { return "Messenger channel configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Messenger channel provider" }
+func (p *Provider) GoString() string { return p.String() }
+
+// SecretDefinitions describes the credentials used by the Messenger bond.
+func SecretDefinitions() []secrets.Definition {
+	const help = "https://developers.facebook.com/apps"
+	return []secrets.Definition{
+		{Key: "CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN", Description: "Meta app Page access token for Messenger.", HelpURL: help},
+		{Key: "CHANNEL_MESSENGER_APP_SECRET", Description: "Meta app secret used to verify Messenger webhooks.", HelpURL: help},
+	}
+}
+
+// New uses the app's environment bindings when no endpoint or client is supplied.
 func New(config Config) (*Provider, error) {
+	if config.BaseURL == "" && config.Client == nil {
+		if config.PageAccessToken == "" {
+			config.PageAccessToken = os.Getenv("CHANNEL_MESSENGER_PAGE_ACCESS_TOKEN")
+		}
+		if config.AppSecret == "" {
+			config.AppSecret = os.Getenv("CHANNEL_MESSENGER_APP_SECRET")
+		}
+	}
 	base, api, err := channelwire.GraphEndpoint(config.BaseURL, config.APIVersion)
 	if err != nil {
 		return nil, err
