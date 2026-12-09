@@ -1,6 +1,10 @@
 use std::num::NonZeroUsize;
 use std::sync::Arc;
 
+use axum::{
+    Json, Router,
+    routing::{get, post},
+};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::vector::{
     Collection, Condition, Embedding, Filter, Metric, Query, Record, Scalar, VECTOR_STORE,
@@ -8,6 +12,7 @@ use molecule_api::vector::{
 };
 use molecule_api_vector::{Chroma, ChromaOptions, Memory};
 use serde_json::json;
+use tokio::net::TcpListener;
 use uuid::Uuid;
 
 fn vector(values: &[f32]) -> Embedding {
@@ -175,6 +180,82 @@ async fn memory_vector_contract() {
     vector_contract(&Memory::default()).await;
     assert!(Embedding::try_from(vec![f32::NAN]).is_err());
     assert!(serde_json::from_str::<Embedding>("[]").is_err());
+}
+
+#[test]
+fn chroma_requires_a_secure_endpoint_for_authentication() {
+    assert!(matches!(
+        Chroma::new(
+            "http://example.test:8000",
+            Some("rust-fixture"),
+            ChromaOptions::default()
+        ),
+        Err(VectorError::InvalidConfiguration)
+    ));
+    assert!(Chroma::new("http://example.test:8000", None, ChromaOptions::default()).is_ok());
+}
+
+#[tokio::test]
+async fn chroma_sparse_responses_keep_embeddings_scores_and_metadata_aligned() {
+    let collections = "/api/v2/tenants/default_tenant/databases/default_database/collections";
+    let app = Router::new()
+        .route(
+            &format!("{collections}/rust-fixture"),
+            get(|| async { Json(json!({"id":"rust-id","name":"rust-fixture","dimension":2})) }),
+        )
+        .route(
+            &format!("{collections}/rust-id/query"),
+            post(|| async {
+                Json(json!({
+                    "ids":[["rust-no-embedding","rust-no-distance","rust-match"]],
+                    "embeddings":[[null,[0.0,1.0],[1.0,0.0]]],
+                    "metadatas":[[null,null,{"_content":"Rust article","rank":3}]],
+                    "distances":[[0.9,null,0.2]]
+                }))
+            }),
+        )
+        .route(
+            &format!("{collections}/rust-id/get"),
+            post(|| async {
+                Json(json!({
+                    "ids":["rust-no-embedding","rust-match"],
+                    "embeddings":[null,[1.0,0.0]],
+                    "metadatas":[null,{"_content":4,"rank":3}]
+                }))
+            }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let store = Chroma::new(
+        &endpoint,
+        None,
+        ChromaOptions {
+            collection_prefix: "rust-".to_owned(),
+            ..ChromaOptions::default()
+        },
+    )
+    .unwrap();
+    let results = store
+        .query("fixture", &Query::new(vector(&[1.0, 0.0])))
+        .await
+        .unwrap();
+    assert_eq!(results.len(), 1);
+    assert_eq!(results[0].record.id, "rust-match");
+    assert_eq!(results[0].score, 0.8);
+    assert_eq!(results[0].record.content.as_deref(), Some("Rust article"));
+    let records = store
+        .fetch(
+            "fixture",
+            &["rust-no-embedding".to_owned(), "rust-match".to_owned()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(records.len(), 1);
+    assert_eq!(records[0].id, "rust-match");
+    assert_eq!(records[0].metadata["rank"], 3);
+    assert!(records[0].content.is_none());
+    server.abort();
 }
 
 #[tokio::test]

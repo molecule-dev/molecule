@@ -6,9 +6,9 @@ use molecule_api::vector::{
     Collection, Condition, Embedding, Filter, Match, Membership, Metric, Query, Record,
     VectorError, VectorStore,
 };
-use molecule_api_http::{ServiceClient, accepted, json, send};
+use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use reqwest::header::AUTHORIZATION;
-use reqwest::{Method, RequestBuilder};
+use reqwest::{Method, RequestBuilder, Url};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
@@ -49,6 +49,12 @@ impl Chroma {
         let credential = api_key
             .filter(|key| !key.is_empty())
             .map(|key| (AUTHORIZATION, format!("Bearer {key}")));
+        if credential.is_some() {
+            let url = Url::parse(endpoint).map_err(|_| VectorError::InvalidConfiguration)?;
+            if !secure_endpoint(&url) {
+                return Err(VectorError::InvalidConfiguration);
+            }
+        }
         Ok(Self {
             http: ServiceClient::new(endpoint, credential, Duration::from_secs(30))?,
             options,
@@ -123,16 +129,16 @@ impl Info {
 #[derive(Deserialize)]
 struct GetResponse {
     ids: Vec<String>,
-    embeddings: Option<Vec<Embedding>>,
+    embeddings: Option<Vec<Option<Embedding>>>,
     metadatas: Option<Vec<Option<Metadata>>>,
 }
 
 #[derive(Deserialize)]
 struct QueryResponse {
     ids: Vec<Vec<String>>,
-    embeddings: Option<Vec<Vec<Embedding>>>,
+    embeddings: Option<Vec<Vec<Option<Embedding>>>>,
     metadatas: Option<Vec<Vec<Option<Metadata>>>>,
-    distances: Option<Vec<Vec<f64>>>,
+    distances: Option<Vec<Vec<Option<f64>>>>,
 }
 
 #[async_trait]
@@ -268,6 +274,8 @@ impl VectorStore for Chroma {
             .into_iter()
             .zip(distances)
             .filter_map(|(record, distance)| {
+                let record = record?;
+                let distance = distance?;
                 let score = match metric {
                     Metric::Cosine => 1.0 - distance,
                     Metric::Euclidean => 1.0 / (1.0 + distance),
@@ -290,7 +298,12 @@ impl VectorStore for Chroma {
             .request(Method::POST, &[&collection.id, "get"])?
             .json(&json!({ "ids": ids, "include": ["embeddings", "metadatas"] }));
         let response: GetResponse = json(accepted(send(request).await?)?).await?;
-        records(response.ids, response.embeddings, response.metadatas)
+        Ok(
+            records(response.ids, response.embeddings, response.metadatas)?
+                .into_iter()
+                .flatten()
+                .collect(),
+        )
     }
 
     async fn delete(&self, name: &str, ids: &[String]) -> Result<()> {
@@ -351,33 +364,35 @@ fn batch<T>(mut batches: Vec<Vec<T>>) -> Result<Vec<T>> {
 
 fn records(
     ids: Vec<String>,
-    embeddings: Option<Vec<Embedding>>,
+    embeddings: Option<Vec<Option<Embedding>>>,
     metadatas: Option<Vec<Option<Metadata>>>,
-) -> Result<Vec<Record>> {
+) -> Result<Vec<Option<Record>>> {
     if ids.is_empty() {
         return Ok(Vec::new());
     }
-    let embeddings = embeddings.ok_or(VectorError::InvalidResponse)?;
+    let embeddings = embeddings.unwrap_or_else(|| vec![None; ids.len()]);
     let metadatas = metadatas.unwrap_or_else(|| vec![None; ids.len()]);
     if ids.len() != embeddings.len() || ids.len() != metadatas.len() {
         return Err(VectorError::InvalidResponse);
     }
-    ids.into_iter()
+    Ok(ids
+        .into_iter()
         .zip(embeddings)
         .zip(metadatas)
         .map(|((id, embedding), metadata)| {
-            let mut metadata = metadata.unwrap_or_default();
-            let content = match metadata.remove(CONTENT) {
-                Some(Value::String(value)) => Some(value),
-                None => None,
-                _ => return Err(VectorError::InvalidResponse),
-            };
-            Ok(Record {
-                id,
-                embedding,
-                metadata,
-                content,
+            embedding.map(|embedding| {
+                let mut metadata = metadata.unwrap_or_default();
+                let content = match metadata.remove(CONTENT) {
+                    Some(Value::String(value)) => Some(value),
+                    _ => None,
+                };
+                Record {
+                    id,
+                    embedding,
+                    metadata,
+                    content,
+                }
             })
         })
-        .collect()
+        .collect())
 }
