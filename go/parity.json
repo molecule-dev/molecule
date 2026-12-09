@@ -13453,19 +13453,43 @@
           "mode": "local-live",
           "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
           "case": "TestProcessLifecycleHTTPDrainLive",
-          "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
+          "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
           "case": "TestProcessLifecycleSignalLive",
-          "receipt": "go/evidence/local-live-process-lifecycle-60b43ba000.json"
+          "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/http_internal_test.go",
+          "case": "TestLifecycleShutdownTimingsAndHeaders"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/processlifecycle/nethttp/http_internal_test.go",
+          "case": "TestLifecycleSecondSignalInterruptsLiveDrain",
+          "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/warmup_test.go",
+          "case": "TestWarmupGateConcurrentStepsAndReports"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/processlifecycle/nethttp/warmup_test.go",
+          "case": "TestWarmupGateResetAndCanceledWaiter"
         }
       ],
       "implementation": [
         "go/bonds/processlifecycle/nethttp/provider.go",
         "go/bonds/processlifecycle/nethttp/passes.go",
-        "go/bonds/processlifecycle/nethttp/http.go"
+        "go/bonds/processlifecycle/nethttp/http.go",
+        "go/bonds/processlifecycle/nethttp/shutdown_settings.go",
+        "go/bonds/processlifecycle/nethttp/browser_js.go",
+        "go/bonds/processlifecycle/nethttp/warmup.go"
       ]
     },
     "@molecule/api-project-archive": {

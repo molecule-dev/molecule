@@ -50,27 +50,8 @@ func (p *pass[T]) wait(ctx context.Context) (T, error) {
 	}
 }
 
-func (p *Provider) startWarmup() {
-	steps := snapshot(&p.mu, &p.warmup)
-	p.warmed.start(func() processlifecycle.WarmupReport {
-		start := time.Now()
-		result := processlifecycle.WarmupReport{OK: true, Steps: make([]processlifecycle.StepReport, 0, len(steps))}
-		for _, entry := range steps {
-			step := entry.value
-			report := runStep(step.Name, fallback(step.Timeout, p.config.WarmupTimeout), entry.turn, step.Run)
-			result.Steps = append(result.Steps, report)
-			result.OK = result.OK && report.OK
-		}
-		result.DurationMS = time.Since(start).Milliseconds()
-		return result
-	})
-}
-
 func (p *Provider) RunWarmup(ctx context.Context) (processlifecycle.WarmupReport, error) {
-	p.startWarmup()
-	result, err := p.warmed.wait(ctx)
-	result.Steps = slices.Clone(result.Steps)
-	return result, err
+	return p.warmup.Run(ctx, nil, WarmupRunOptions{})
 }
 
 func (p *Provider) RunDrainHooks(ctx context.Context, reason string) ([]processlifecycle.StepReport, error) {

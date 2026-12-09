@@ -25,15 +25,13 @@ type Provider struct {
 	mu       sync.Mutex
 	state    processlifecycle.State
 	reason   string
-	passing  int
 	requests int
 	idle     chan struct{}
 	ready    []*registered[processlifecycle.Check]
 	live     []*registered[processlifecycle.Check]
-	warmup   []*registered[processlifecycle.WarmupStep]
+	warmup   *WarmupGate
 	drain    []*registered[processlifecycle.DrainHook]
 	shutdown []*registered[processlifecycle.ShutdownHook]
-	warmed   pass[processlifecycle.WarmupReport]
 	drained  pass[[]processlifecycle.StepReport]
 	stopped  pass[processlifecycle.ShutdownReport]
 }
@@ -48,18 +46,22 @@ func New(config Config) (*Provider, error) {
 		config.HookTimeout = 10 * time.Second
 	}
 	if config.WarmupTimeout == 0 {
-		config.WarmupTimeout = 45 * time.Second
+		config.WarmupTimeout = DefaultWarmupTimeout
 	}
 	if config.ConsecutiveProbes == 0 {
-		config.ConsecutiveProbes = 2
+		config.ConsecutiveProbes = DefaultConsecutiveReadyPasses
 	}
 	if config.CheckTimeout < 0 || config.HookTimeout < 0 || config.WarmupTimeout < 0 || config.ConsecutiveProbes < 1 || config.ConsecutiveProbes > 1_000 {
 		return nil, errors.New("lifecycle: invalid timeout or readiness probe count")
 	}
 	idle := make(chan struct{})
 	close(idle)
+	warmup, err := NewWarmupGate(WarmupGateOptions{Timeout: config.WarmupTimeout, ConsecutivePasses: config.ConsecutiveProbes})
+	if err != nil {
+		return nil, err
+	}
 	return &Provider{config: config, started: time.Now(), state: processlifecycle.Starting, idle: idle,
-		warmed: newPass[processlifecycle.WarmupReport](), drained: newPass[[]processlifecycle.StepReport](),
+		warmup: warmup, drained: newPass[[]processlifecycle.StepReport](),
 		stopped: newPass[processlifecycle.ShutdownReport]()}, nil
 }
 
@@ -75,7 +77,7 @@ func (p *Provider) MarkReady() {
 		p.state = processlifecycle.Ready
 	}
 	p.mu.Unlock()
-	p.startWarmup()
+	p.warmup.start(nil, WarmupRunOptions{})
 }
 
 func (p *Provider) IsDraining() bool { return isDraining(p.State()) }
@@ -88,7 +90,7 @@ func (p *Provider) StartDraining(reason string) {
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	if !isDraining(p.state) {
-		p.state, p.reason, p.passing = processlifecycle.Draining, reason, 0
+		p.state, p.reason = processlifecycle.Draining, reason
 	}
 }
 
@@ -174,7 +176,7 @@ func (p *Provider) RegisterLivenessCheck(check processlifecycle.Check) (func(), 
 }
 
 func (p *Provider) RegisterWarmupStep(step processlifecycle.WarmupStep) (func(), error) {
-	return register(&p.mu, &p.warmup, step.Name, step, step.Run != nil && step.Timeout >= 0)
+	return p.warmup.RegisterStep(step)
 }
 
 func (p *Provider) RegisterDrainHook(hook processlifecycle.DrainHook) (func(), error) {
@@ -191,7 +193,7 @@ func snapshot[T any](mu *sync.Mutex, entries *[]*registered[T]) []*registered[T]
 	return slices.Clone(*entries)
 }
 
-func (p *Provider) IsWarm() bool { return p.warmed.finished() }
+func (p *Provider) IsWarm() bool { return p.warmup.IsSettled() }
 
 func (p *Provider) IsReady(ctx context.Context) processlifecycle.ReadinessReport {
 	checks, passing := []processlifecycle.CheckReport{}, false
@@ -202,15 +204,11 @@ func (p *Provider) IsReady(ctx context.Context) processlifecycle.ReadinessReport
 	p.mu.Lock()
 	defer p.mu.Unlock()
 	warm, draining := p.IsWarm(), isDraining(p.state)
-	if warm && p.state == processlifecycle.Ready && passing && ctx.Err() == nil {
-		p.passing = min(p.passing+1, p.config.ConsecutiveProbes)
-	} else {
-		p.passing = 0
-	}
+	ready := p.warmup.Observe(warm && p.state == processlifecycle.Ready && passing && ctx.Err() == nil)
 	if draining {
 		checks = []processlifecycle.CheckReport{}
 	}
-	return processlifecycle.ReadinessReport{Ready: p.passing >= p.config.ConsecutiveProbes, State: p.state, Draining: draining,
+	return processlifecycle.ReadinessReport{Ready: ready, State: p.state, Draining: draining,
 		Warm: warm, InFlightRequests: p.requests, Checks: checks}
 }
 

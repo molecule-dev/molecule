@@ -16348,7 +16348,8 @@
       "go/bonds/processlifecycle/nethttp/passes.go",
       "go/bonds/processlifecycle/nethttp/http.go",
       "go/bonds/processlifecycle/nethttp/shutdown_settings.go",
-      "go/bonds/processlifecycle/nethttp/browser_js.go"
+      "go/bonds/processlifecycle/nethttp/browser_js.go",
+      "go/bonds/processlifecycle/nethttp/warmup.go"
     ],
     "checks": [
       {
@@ -16383,6 +16384,16 @@
         "path": "go/bonds/processlifecycle/nethttp/http_internal_test.go",
         "case": "TestLifecycleSecondSignalInterruptsLiveDrain",
         "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/processlifecycle/nethttp/warmup_test.go",
+        "case": "TestWarmupGateConcurrentStepsAndReports"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/processlifecycle/nethttp/warmup_test.go",
+        "case": "TestWarmupGateResetAndCanceledWaiter"
       }
     ]
   },
