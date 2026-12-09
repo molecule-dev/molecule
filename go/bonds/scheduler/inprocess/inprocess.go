@@ -4,6 +4,8 @@ package inprocess
 import (
 	"context"
 	"errors"
+	"log/slog"
+	"math"
 	"slices"
 	"strings"
 	"sync"
@@ -16,14 +18,16 @@ type Config struct {
 	// Stagger defaults to two seconds when nil. Set an explicit zero for immediate startup.
 	Stagger *time.Duration
 	Lock    scheduler.RunLock
+	Logger  *slog.Logger
 }
 
 type Provider struct {
 	mu      sync.Mutex
 	stagger time.Duration
 	lock    scheduler.RunLock
+	logger  *slog.Logger
 	started bool
-	index   int
+	index   uint64
 	tasks   map[string]*entry
 	order   []string
 	running map[string]bool
@@ -47,7 +51,11 @@ func New(config Config) (*Provider, error) {
 	if stagger < 0 {
 		return nil, errors.New("scheduler: stagger may not be negative")
 	}
-	return &Provider{stagger: stagger, lock: config.Lock, tasks: make(map[string]*entry), running: make(map[string]bool)}, nil
+	logger := config.Logger
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Provider{stagger: stagger, lock: config.Lock, logger: logger, tasks: make(map[string]*entry), running: make(map[string]bool)}, nil
 }
 
 func (p *Provider) Schedule(task scheduler.Task) error {
@@ -103,8 +111,8 @@ func (p *Provider) Statuses() []scheduler.Status {
 
 func (p *Provider) Start() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.started {
+		p.mu.Unlock()
 		return
 	}
 	p.started = true
@@ -116,17 +124,20 @@ func (p *Provider) Start() {
 			p.arm(entry, p.nextStagger(enabled))
 		}
 	}
+	p.mu.Unlock()
+	p.logger.Debug("Scheduler started", "enabledTasks", enabled)
 }
 
 // Stop cancels current task contexts and timers. It is safe to call from a
 // task handler. A subsequent Start keeps the stored task status.
 func (p *Provider) Stop() {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	p.started = false
 	for _, entry := range p.tasks {
 		stop(entry)
 	}
+	p.mu.Unlock()
+	p.logger.Debug("Scheduler stopped")
 }
 
 func (p *Provider) enabledCount() int {
@@ -136,23 +147,21 @@ func (p *Provider) enabledCount() int {
 			count++
 		}
 	}
-	return max(count, 1)
+	return count
 }
 
 func (p *Provider) nextStagger(enabled int) time.Duration {
-	p.index %= enabled
-	delay := time.Duration(p.index) * p.stagger
+	offset := time.Duration(p.index % uint64(max(enabled, 1)))
 	p.index++
-	return max(0, delay)
+	if offset > 0 && p.stagger > time.Duration(math.MaxInt64)/offset {
+		return time.Duration(math.MaxInt64)
+	}
+	return offset * p.stagger
 }
 
 func (p *Provider) arm(entry *entry, delay time.Duration) {
 	ctx, cancel := context.WithCancel(context.Background())
 	entry.ctx, entry.cancel = ctx, cancel
-	p.scheduleTick(entry, ctx, delay)
-}
-
-func (p *Provider) scheduleTick(entry *entry, ctx context.Context, delay time.Duration) {
 	next := time.Now().UTC().Add(delay)
 	entry.status.NextRunAt = &next
 	entry.timer = time.AfterFunc(delay, func() { p.tick(ctx, entry) })
@@ -177,9 +186,10 @@ func (p *Provider) tick(ctx context.Context, entry *entry) {
 		return
 	}
 	name := entry.task.Name
-	p.scheduleTick(entry, ctx, entry.task.Interval)
+	entry.timer = time.AfterFunc(entry.task.Interval, func() { p.tick(ctx, entry) })
 	if p.running[name] {
 		p.mu.Unlock()
+		p.logger.Warn("Scheduler skipped an overlapping task execution", "task", name)
 		return
 	}
 	p.running[name] = true
@@ -188,6 +198,9 @@ func (p *Provider) tick(ctx context.Context, entry *entry) {
 
 	started := time.Now()
 	ran, err := p.execute(ctx, entry.task)
+	if ran && err != nil && ctx.Err() == nil {
+		p.logger.Error("Scheduler task failed", "task", name)
+	}
 	finished := time.Now().UTC()
 	p.mu.Lock()
 	defer p.mu.Unlock()
@@ -198,6 +211,10 @@ func (p *Provider) tick(ctx context.Context, entry *entry) {
 	}
 	entry.status.TotalRuns++
 	entry.status.LastRunAt = &finished
+	if entry.ctx == ctx && ctx.Err() == nil {
+		next := finished.Add(entry.task.Interval)
+		entry.status.NextRunAt = &next
+	}
 	duration := time.Since(started).Milliseconds()
 	entry.status.DurationMS = &duration
 	if err != nil {

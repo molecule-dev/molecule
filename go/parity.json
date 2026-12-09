@@ -18457,16 +18457,27 @@
         "@molecule/api-bond",
         "@molecule/api-scheduler"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
           "case": "TestSchedulerCancellationReplacementAndStatus"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+          "case": "TestSchedulerSlowTaskDoesNotOverlap"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+          "case": "TestSchedulerOneOffAndPortableStatus"
         }
       ],
       "implementation": [
-        "go/bonds/scheduler/inprocess/inprocess.go"
+        "go/bonds/scheduler/inprocess/inprocess.go",
+        "go/core/scheduler/scheduler.go"
       ]
     },
     "@molecule/api-scheduler-postgresql": {

@@ -2,6 +2,7 @@ package inprocess
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"sync/atomic"
 	"testing"
@@ -125,5 +126,50 @@ func TestSchedulerSlowTaskDoesNotOverlap(t *testing.T) {
 	case <-canceled:
 	case <-time.After(5 * time.Second):
 		t.Fatal("removing a task did not cancel its execution context")
+	}
+}
+
+func TestSchedulerOneOffAndPortableStatus(t *testing.T) {
+	stagger := time.Duration(0)
+	p, err := New(Config{Stagger: &stagger})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer p.Stop()
+	removed := make(chan bool, 1)
+	var calls atomic.Int32
+	if err := p.Schedule(scheduler.Task{Name: "go-one-off", Interval: 5 * time.Millisecond, Run: func(context.Context) error {
+		if calls.Add(1) == 1 {
+			removed <- p.Unschedule("go-one-off")
+		}
+		return nil
+	}}); err != nil {
+		t.Fatal(err)
+	}
+	p.Start()
+	select {
+	case ok := <-removed:
+		if !ok {
+			t.Fatal("a callback could not unschedule itself")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("the scheduled callback did not execute")
+	}
+	time.Sleep(25 * time.Millisecond)
+	if calls.Load() != 1 || len(p.Statuses()) != 0 {
+		t.Fatal("the one-off task was restarted")
+	}
+	finished := time.Date(2026, 12, 9, 0, 0, 0, 123456789, time.FixedZone("test", 60*60))
+	raw, err := json.Marshal(scheduler.Status{Name: "go-shape", LastRunAt: &finished, LastSuccessAt: &finished})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shape map[string]any
+	err = json.Unmarshal(raw, &shape)
+	if err != nil || len(shape) != 10 || shape["lastRunAt"] != "2026-12-08T23:00:00.123Z" ||
+		shape["lastSuccessAt"] != shape["lastRunAt"] || shape["nextRunAt"] != nil ||
+		shape["lastError"] != nil || shape["durationMs"] != nil || shape["enabled"] != false ||
+		shape["totalRuns"] != float64(0) || shape["totalFailures"] != float64(0) || shape["isRunning"] != false {
+		t.Fatalf("incorrect scheduler status shape: %s, %v", raw, err)
 	}
 }

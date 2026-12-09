@@ -12873,15 +12873,26 @@
     ]
   },
   "@molecule/api-scheduler-default": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/scheduler/inprocess/inprocess.go"
+      "go/bonds/scheduler/inprocess/inprocess.go",
+      "go/core/scheduler/scheduler.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
         "case": "TestSchedulerCancellationReplacementAndStatus"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+        "case": "TestSchedulerSlowTaskDoesNotOverlap"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/inprocess/inprocess_test.go",
+        "case": "TestSchedulerOneOffAndPortableStatus"
       }
     ]
   },

@@ -3,6 +3,7 @@ package scheduler
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"time"
 
@@ -29,6 +30,30 @@ type Status struct {
 	TotalFailures int64      `json:"totalFailures"`
 	LastSuccessAt *time.Time `json:"lastSuccessAt"`
 	Enabled       bool       `json:"enabled"`
+}
+
+// MarshalJSON preserves the portable scheduler status format and UTC milliseconds.
+func (s Status) MarshalJSON() ([]byte, error) {
+	type status Status
+	return json.Marshal(struct {
+		status
+		LastRunAt     *string `json:"lastRunAt"`
+		NextRunAt     *string `json:"nextRunAt"`
+		LastSuccessAt *string `json:"lastSuccessAt"`
+	}{
+		status:        status(s),
+		LastRunAt:     formatStatusTime(s.LastRunAt),
+		NextRunAt:     formatStatusTime(s.NextRunAt),
+		LastSuccessAt: formatStatusTime(s.LastSuccessAt),
+	})
+}
+
+func formatStatusTime(value *time.Time) *string {
+	if value == nil {
+		return nil
+	}
+	formatted := value.UTC().Format("2006-01-02T15:04:05.000Z")
+	return &formatted
 }
 
 type Provider interface {
