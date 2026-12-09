@@ -5886,6 +5886,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
         }
       ],
       "implementation": [
@@ -6283,6 +6289,12 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
           "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
         }
       ],
       "implementation": [
@@ -11066,6 +11078,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
         }
       ],
       "implementation": [
@@ -14655,6 +14679,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
         }
       ],
       "implementation": [
@@ -18039,6 +18075,18 @@
           "url": "https://github.com/molecule-dev/mlcl/blob/a95647e002720ff5bb386bf14125af3e670ca125/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
           "receipt": "go/evidence/browser-e2e-a95647e002.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on SQLite",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
+        },
+        {
+          "mode": "browser-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/847eb1af4d0516426fb53c2e9e14c899337e5260/scripts/verify-go-backend.mjs",
+          "case": "Generated React Chromium journey on PostgreSQL",
+          "receipt": "go/evidence/browser-e2e-847eb1af4d.json"
         }
       ],
       "implementation": [
