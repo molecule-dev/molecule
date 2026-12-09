@@ -15,9 +15,9 @@
     "checks": [{"path": "python/tests/test_ai_tools.py", "case": "tool input aliases, type normalization, redacted callback errors, and original TypeScript line-count parity including large input bounds", "mode": "contract"}]
   },
   "@molecule/api-code-sandbox-flyio": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/bonds/fly_machines_sandbox.py"],
-    "checks": [{"path": "python/tests/test_fly_machines_sandbox.py", "case": "authenticated app-scoped Machines REST protocol for provisioning, ready waits, suspend/resume, command environment and exit codes, binary file chunks, and managed-machine cleanup", "mode": "stub-server"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/bonds/fly_machines_sandbox.py", "python/src/molecule_api/bonds/fly_machines_native.py", "python/src/molecule_api/fly_machines_worker.mjs", "python/src/molecule_api/native_node.py"],
+    "checks": [{"path": "python/tests/test_fly_machines_sandbox.py", "case": "The standalone Python provider passes authenticated Machines REST checks for provisioning, ready waits, lifecycle changes, command environment and exit status, binary file chunks, and scoped cleanup.", "mode": "stub-server"}, {"path": "python/tests/test_fly_machines_sandbox.py", "case": "The managed Python provider uses the pinned Fly Machines package for app and Machine lifecycle, regional placement, discovery, preview URLs, idle policy, activation, cancellation, provenance callbacks and S3 template operations, including a restore lease that prevents deletion. Both receivers are loopback fixtures.", "mode": "stub-server"}]
   },
   "@molecule/api-code-sandbox-flyio-sprites": {
     "status": "verified",
