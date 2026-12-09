@@ -1,6 +1,7 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -50,19 +51,71 @@ func (h handlers) signUp(w http.ResponseWriter, r *http.Request) {
 }
 
 func (h handlers) logIn(w http.ResponseWriter, r *http.Request) {
-	var input struct {
-		userresource.SignInInput
-		Props any `json:"props"`
-	}
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSON(r, w, &raw) {
 		return
 	}
-	if input.Props != nil {
-		userError(w, http.StatusBadRequest, "credentialsNested", "Provide credentials at the top level.")
+	if envelope, nested := nestedLoginCredentials(raw); nested {
+		name, truncated := wiretext.Prefix(envelope, 128)
+		if truncated {
+			name += "…"
+		}
+		quoted, _ := json.Marshal(name)
+		const key = "user.error.credentialsNested"
+		fallback := fmt.Sprintf("This login endpoint reads credentials at the top level, but this body nests them under %s. Set loginEndpoint to the route that unwraps this envelope, or use createRequestHandler with mapRequest to unwrap req.body[%s] before handlers.logIn.", quoted, quoted)
+		message := httpmiddleware.ErrorMessage(w, key, fallback, map[string]any{"envelope": string(quoted)})
+		httpmiddleware.WriteJSON(w, http.StatusBadRequest, httpmiddleware.ErrorBody{ErrorKey: key, Error: message})
 		return
 	}
-	session, err := h.accounts.SignIn(r.Context(), w, input.SignInInput)
+	var input userresource.SignInInput
+	if err := json.Unmarshal(raw, &input); err != nil {
+		httpmiddleware.WriteError(w, http.StatusBadRequest, "middleware.bodyParser.invalidJson", "Invalid JSON request body.")
+		return
+	}
+	session, err := h.accounts.SignIn(r.Context(), w, input)
 	writeAccountResult(w, http.StatusOK, session, err)
+}
+
+// nestedLoginCredentials recognizes an envelope before looking up any account.
+// Top-level credentials take precedence over an unrelated nested object.
+func nestedLoginCredentials(raw json.RawMessage) (string, bool) {
+	reader := json.NewDecoder(bytes.NewReader(raw))
+	start, err := reader.Token()
+	if err != nil || start != json.Delim('{') {
+		return "", false
+	}
+	var envelope string
+	found := false
+	for reader.More() {
+		key, err := reader.Token()
+		name, ok := key.(string)
+		if err != nil || !ok {
+			return "", false
+		}
+		switch name {
+		case "username", "email", "password", "passwordResetToken":
+			return "", false
+		}
+		var value json.RawMessage
+		if err := reader.Decode(&value); err != nil {
+			return "", false
+		}
+		if found || len(value) == 0 || value[0] != '{' {
+			continue
+		}
+		var object map[string]json.RawMessage
+		if err := json.Unmarshal(value, &object); err != nil {
+			continue
+		}
+		hasString := func(field string) bool {
+			raw := object[field]
+			return len(raw) > 0 && raw[0] == '"'
+		}
+		if (hasString("username") || hasString("email")) && (hasString("password") || hasString("passwordResetToken")) {
+			envelope, found = name, true
+		}
+	}
+	return envelope, found
 }
 
 func writeAccountResult(w http.ResponseWriter, status int, session userresource.AccountSession, err error) {

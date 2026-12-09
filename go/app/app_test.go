@@ -146,6 +146,15 @@ func httpContract(t *testing.T, pool database.Pool) {
 	if firstToken == "" || !isID(firstID) || firstProps["passwordHash"] != nil || firstProps["emailVerified"] != false {
 		t.Fatal("invalid signup envelope")
 	}
+	nested := call("POST", "/api/users/log-in", "", `{"goCredentials":{"email":"go-first@example.test","password":"case-example-1"}}`, 400)
+	message, _ := nested.body["error"].(string)
+	if nested.body["errorKey"] != "user.error.credentialsNested" || !strings.Contains(message, `"goCredentials"`) || strings.Contains(message, "case-example-1") {
+		t.Fatal("login did not report the credential envelope without exposing its values")
+	}
+	unrelated := call("POST", "/api/users/log-in", "", `{"props":{"title":"go-unrelated"}}`, 403)
+	if unrelated.body["errorKey"] != "user.error.invalidCredentials" {
+		t.Fatal("login classified an unrelated object as nested credentials")
+	}
 	var browserToken *http.Cookie
 	for _, cookie := range first.Result().Cookies() {
 		if cookie.Name == "token" {
@@ -432,7 +441,7 @@ func httpContract(t *testing.T, pool database.Pool) {
 	call("POST", "/api/users/reset-password", "", body, 200)
 	call("GET", "/api/users/me", secondToken, "", 401)
 	call("POST", "/api/users/reset-password", "", body, 401)
-	call("POST", "/api/users/log-in", "", `{"username":"go-second","password":"go-changed-password"}`, 200)
+	call("POST", "/api/users/log-in", "", `{"props":{"username":"go-first","password":"go-irrelevant"},"username":"go-second","password":"go-changed-password"}`, 200)
 
 	reset = readReset()
 	credential := `{"username":"go-second","passwordResetToken":"` + reset + `"}`
