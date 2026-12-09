@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "aec414f573db35ab48cf3f0dcb0eb6de405f19a2",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T21:11:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+      "case": "TestLiveDockerSandboxRollingDeployment",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "40d7bbaf71a20e9bcd8c3ebc8160493536bb95cf5b31ab5dd8d50f878a445145"
+}

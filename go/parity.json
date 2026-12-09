@@ -3944,7 +3944,7 @@
         "@molecule/api-analytics",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -3994,6 +3994,18 @@
           "path": "go/bonds/analytics/conformance/analytics_test.go",
           "case": "TestAnalyticsVendorsLive/mixpanel",
           "receipt": "go/evidence/vendor-live-mixpanel-a3e691422f.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/analytics/mixpanel/mixpanel_test.go",
+          "case": "TestMixpanelProfilesLive/person",
+          "receipt": "go/evidence/vendor-live-mixpanel-aec414f573.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/analytics/mixpanel/mixpanel_test.go",
+          "case": "TestMixpanelProfilesLive/group",
+          "receipt": "go/evidence/vendor-live-mixpanel-aec414f573.json"
         }
       ],
       "implementation": [
@@ -7759,6 +7771,12 @@
           "mode": "contract",
           "path": "go/core/deployrollout/rollout_test.go",
           "case": "TestRolloutTypedRegistryAndErrors"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+          "case": "TestLiveDockerSandboxRollingDeployment",
+          "receipt": "go/evidence/local-live-docker-rollout-aec414f573.json"
         }
       ],
       "implementation": [
@@ -7798,12 +7816,39 @@
           "mode": "contract",
           "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
           "case": "TestInPlaceRolloutSoakAndPolicy"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deployrollout/sandbox/sandbox_test.go",
+          "case": "TestLiveDockerSandboxRollingDeployment",
+          "receipt": "go/evidence/local-live-docker-rollout-aec414f573.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestRolloutCancelsAfterTheLastCopyJoins"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestRolloutResumeWithFailedListingAndSummary"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/deployrollout/defaultrollout/rollout_test.go",
+          "case": "TestRolloutSoakStartsOnTheFirstPositiveProbe"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/deploy-rollout-default"
         }
       ],
       "implementation": [
         "go/bonds/deployrollout/defaultrollout/inplace.go",
         "go/bonds/deployrollout/defaultrollout/policy.go",
-        "go/bonds/deployrollout/defaultrollout/rollout.go"
+        "go/bonds/deployrollout/defaultrollout/rollout.go",
+        "go/bonds/deployrollout/defaultrollout/browser_js.go"
       ]
     },
     "@molecule/api-deploy-rollout-fly": {
