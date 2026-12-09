@@ -2977,16 +2977,27 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
           "path": "go/bonds/vectorstore/conformance/conformance_test.go",
           "case": "TestMemoryContract"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/vectorstore/memory/memory_test.go",
+          "case": "TestMemoryVectorOrderingAndFiniteScores"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-vector-store-memory"
         }
       ],
       "implementation": [
-        "go/bonds/vectorstore/memory/memory.go"
+        "go/bonds/vectorstore/memory/memory.go",
+        "go/bonds/vectorstore/memory/browser_js.go"
       ]
     },
     "@molecule/api-ai-vector-store-pgvector": {
