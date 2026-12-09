@@ -5100,10 +5100,21 @@
         "case": "all_synced_locale_bundles_render_through_the_bond",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "locale_controls_and_formatting_follow_the_application_provider",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "currency_formatting_uses_locale_symbols_signs_and_currency_precision",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/i18n.rs"
+      "rust/crates/molecule-api/src/i18n.rs",
+      "rust/crates/molecule-api/src/i18n/types.rs"
     ],
     "status": "partial"
   },
@@ -5141,6 +5152,16 @@
       },
       {
         "case": "locale_registration_preserves_native_name_and_explicit_direction",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "locale_controls_and_formatting_follow_the_application_provider",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "currency_formatting_uses_locale_symbols_signs_and_currency_precision",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
       }
