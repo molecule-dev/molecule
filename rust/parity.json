@@ -3994,6 +3994,12 @@
           "mode": "contract",
           "path": "rust/crates/config-env/tests/config_contract.rs",
           "receipt": "rust/evidence/config-env-localized-contract.json"
+        },
+        {
+          "case": "env_config_coerces_json_values_and_validates_raw_json_like_typescript",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs",
+          "receipt": "rust/evidence/config-env-json-coercion-contract.json"
         }
       ],
       "implementation": [
