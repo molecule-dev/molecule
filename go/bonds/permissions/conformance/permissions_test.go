@@ -114,6 +114,38 @@ func TestCustomPermissionLifecycleRevokesOnlyNamedScope(t *testing.T) {
 	}
 }
 
+func TestCustomPermissionConditionsUseAuthoritativeScope(t *testing.T) {
+	const subject, scope, other = "go-editor", "go-org:1", "go-org:2"
+	provider := custom.New(custom.Config{})
+	role, err := provider.CreateRole(t.Context(), permissions.CreateRole{Name: "go-editor-policy",
+		Permissions: []permissions.Permission{
+			{Action: "read", Resource: "project", Conditions: map[string]any{"scope": scope, "owner": subject}},
+			{Action: "delete", Resource: "project", Conditions: map[string]any{"scope": other, "owner": subject}},
+		}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := provider.Assign(t.Context(), subject, role.Name, scope); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		action     string
+		evaluation permissions.Evaluation
+		allowed    bool
+	}{
+		{"read", permissions.Evaluation{Scope: scope, Attributes: map[string]any{"owner": subject}}, true},
+		{"read", permissions.Evaluation{Scope: scope, Attributes: map[string]any{"owner": subject, "scope": other}}, true},
+		{"delete", permissions.Evaluation{Scope: scope, Attributes: map[string]any{"owner": subject, "scope": other}}, false},
+		{"read", permissions.Evaluation{Scope: other, Attributes: map[string]any{"owner": subject, "scope": scope}}, false},
+		{"read", permissions.Evaluation{Attributes: map[string]any{"owner": subject, "scope": scope}}, false},
+	} {
+		allowed, err := provider.Can(t.Context(), subject, test.action, "project", test.evaluation)
+		if err != nil || allowed != test.allowed {
+			t.Errorf("action %q in scope %q: allowed %t, want %t, error %v", test.action, test.evaluation.Scope, allowed, test.allowed, err)
+		}
+	}
+}
+
 func TestPermissionEnginesRejectUnsafeGrants(t *testing.T) {
 	p, err := casbin.Open(casbin.Config{})
 	if err != nil {

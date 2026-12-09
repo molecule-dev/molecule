@@ -106,8 +106,17 @@ func Prepare(permission Permission) (Permission, error) {
 
 // ConditionsMatch requires every declared attribute to be explicitly present.
 func ConditionsMatch(conditions, attributes map[string]any) bool {
+	return Evaluation{Attributes: attributes}.MatchesConditions(conditions)
+}
+
+// MatchesConditions compares conditions with an evaluation's server-derived
+// attributes. A named Scope takes precedence over a duplicate attribute.
+func (evaluation Evaluation) MatchesConditions(conditions map[string]any) bool {
 	for key, value := range conditions {
-		actual, present := attributes[key]
+		actual, present := evaluation.Attributes[key]
+		if key == "scope" && evaluation.Scope != "" {
+			actual, present = evaluation.Scope, true
+		}
 		if !present || !attribute.Equal(value, actual) {
 			return false
 		}

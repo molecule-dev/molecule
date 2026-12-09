@@ -47,7 +47,7 @@ func (p *Provider) Can(ctx context.Context, subject, action, resource string, re
 		}
 		for _, grant := range p.roles[entry.role].Permissions {
 			if p.matches(grant.Action, action) && p.matches(grant.Resource, resource) &&
-				permissions.ConditionsMatch(grant.Conditions, request.Attributes) {
+				request.MatchesConditions(grant.Conditions) {
 				return true, nil
 			}
 		}
