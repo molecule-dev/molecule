@@ -118,6 +118,9 @@ try {
 			node.Env = []string{"PATH=" + os.Getenv("PATH")}
 			output, err := node.Output()
 			if err != nil || string(output) != "go-published-client-passed" {
+				if ctx.Err() != nil && string(output) == "go-published-client-passed" {
+					t.Fatal("published Molecule Socket.IO journey completed while its transport remained open")
+				}
 				var failure *exec.ExitError
 				if errors.As(err, &failure) {
 					for _, stage := range []string{"join", "denial", "presence", "delivery", "control join", "leave"} {

@@ -158,10 +158,16 @@ func (p *Provider) attach(client *socket.Socket, user string) (session, error) {
 	}
 	ctx, cancel := context.WithCancel(context.Background())
 	connection := client.Conn()
+	websocket := client.Request().Websocket
 	transportClosed := func(...any) {
 		ready()
 		cancel()
 		p.Disconnect(id, "connection closed")
+		if websocket != nil && websocket.Conn != nil {
+			// Engine.IO may already consider the transport closed while the
+			// underlying WebSocket is still waiting for TCP shutdown.
+			_ = websocket.Conn.Close()
+		}
 	}
 	_ = connection.Once("close", transportClosed)
 	_ = client.On("disconnect", func(...any) {
