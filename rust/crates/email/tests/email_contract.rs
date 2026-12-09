@@ -13,6 +13,10 @@ use molecule_api::email::{
 };
 use molecule_api_email::{Capture, Security, Smtp, SmtpConfig};
 use serde_json::{Value, json};
+use tokio::{
+    io::{AsyncBufReadExt, AsyncWriteExt, BufReader},
+    net::TcpListener,
+};
 use uuid::Uuid;
 
 fn message(subject: &str) -> Message {
@@ -155,6 +159,55 @@ async fn capture_preserves_delivery_outcomes_when_the_sink_fails() {
         events[2].result.as_ref().unwrap()["error"],
         "Email delivery failed"
     );
+}
+
+#[tokio::test]
+async fn smtp_preserves_numeric_refusals_without_exposing_reply_text() {
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let port = listener.local_addr().unwrap().port();
+    let server = tokio::spawn(async move {
+        let (mut verification, _) = listener.accept().await.unwrap();
+        verification
+            .write_all(b"530 rust-private-response-fixture\r\n")
+            .await
+            .unwrap();
+        verification.shutdown().await.unwrap();
+
+        let (delivery, _) = listener.accept().await.unwrap();
+        let (input, mut output) = delivery.into_split();
+        let mut input = BufReader::new(input);
+        output.write_all(b"220 rust-smtp ready\r\n").await.unwrap();
+        for (expected, reply) in [
+            ("EHLO ", "250 rust-smtp\r\n"),
+            ("MAIL FROM:", "250 sender accepted\r\n"),
+            ("RCPT TO:", "550 rust-private-response-fixture\r\n"),
+        ] {
+            let mut command = String::new();
+            input.read_line(&mut command).await.unwrap();
+            assert!(command.starts_with(expected));
+            output.write_all(reply.as_bytes()).await.unwrap();
+        }
+    });
+    let client = Smtp::new(SmtpConfig {
+        host: "127.0.0.1".to_owned(),
+        port,
+        security: Security::PlaintextLoopback,
+        auth: None,
+        timeout: Duration::from_secs(5),
+    })
+    .unwrap();
+    let verification = client.verify_detailed().await.unwrap_err();
+    assert_eq!(verification.code, EmailError::AuthFailed);
+    assert_eq!(verification.response_code, Some(530));
+    let delivery = client
+        .send_detailed(message("rust-recipient-refusal"), &http::HeaderMap::new())
+        .await
+        .err()
+        .expect("SMTP fixture must refuse the recipient");
+    assert_eq!(delivery.code, EmailError::SendFailed);
+    assert_eq!(delivery.response_code, Some(550));
+    assert_eq!(delivery.to_string(), "send-failed (SMTP 550)");
+    server.await.unwrap();
 }
 
 #[tokio::test]

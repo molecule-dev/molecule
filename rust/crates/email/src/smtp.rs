@@ -1,3 +1,4 @@
+use std::fmt;
 use std::net::IpAddr;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -35,6 +36,34 @@ pub struct SmtpConfig {
     pub security: Security,
     pub auth: Option<Authentication>,
     pub timeout: Duration,
+}
+
+/// Stable delivery failure with an optional numeric SMTP reply code.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct SmtpError {
+    pub code: EmailError,
+    pub response_code: Option<u16>,
+}
+
+impl fmt::Display for SmtpError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        fmt::Display::fmt(&self.code, formatter)?;
+        if let Some(status) = self.response_code {
+            write!(formatter, " (SMTP {status})")?;
+        }
+        Ok(())
+    }
+}
+
+impl std::error::Error for SmtpError {}
+
+impl From<EmailError> for SmtpError {
+    fn from(code: EmailError) -> Self {
+        Self {
+            code,
+            response_code: None,
+        }
+    }
 }
 
 /// Direct SMTP mail delivery with bounded timeouts and explicit TLS policy.
@@ -95,6 +124,11 @@ impl Smtp {
 
     /// Check the relay and any credentials without submitting an email.
     pub async fn verify(&self) -> Result<(), EmailError> {
+        self.verify_detailed().await.map_err(|error| error.code)
+    }
+
+    /// Check the relay and preserve the upstream numeric reply when it rejects the handshake.
+    pub async fn verify_detailed(&self) -> Result<(), SmtpError> {
         let usable = self
             .connection()?
             .test_connection()
@@ -103,8 +137,41 @@ impl Smtp {
         if usable {
             Ok(())
         } else {
-            Err(EmailError::ConnectionFailed)
+            Err(EmailError::ConnectionFailed.into())
         }
+    }
+
+    /// Send MIME mail and preserve the numeric status of a rejected SMTP command.
+    pub async fn send_detailed(
+        &self,
+        message: Message,
+        headers: &http::HeaderMap,
+    ) -> Result<SendResult, SmtpError> {
+        let transport = self.connection()?;
+        let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
+        let mut encoded = mime_message(message, &message_id)?;
+        apply_headers(&mut encoded, headers)?;
+        let accepted = encoded
+            .envelope()
+            .to()
+            .iter()
+            .map(ToString::to_string)
+            .collect();
+        let result = transport
+            .send(encoded)
+            .await
+            .map_err(|error| classify(&error, EmailError::SendFailed))?;
+        let response = format!(
+            "{} {}",
+            result.code(),
+            result.message().collect::<Vec<_>>().join(" ")
+        );
+        Ok(SendResult {
+            accepted,
+            rejected: Vec::new(),
+            message_id: Some(message_id),
+            response: Some(response),
+        })
     }
 
     /// Close pooled sockets. Repeated disconnects are harmless.
@@ -135,52 +202,32 @@ impl EmailTransport for Smtp {
 
     fn send_mail_with_headers(&self, message: Message, headers: http::HeaderMap) -> SendFuture<'_> {
         Box::pin(async move {
-            let transport = self.connection()?;
-            let message_id = format!("<{}@molecule.local>", Uuid::new_v4());
-            let mut encoded = mime_message(message, &message_id)?;
-            apply_headers(&mut encoded, &headers)?;
-            let accepted = encoded
-                .envelope()
-                .to()
-                .iter()
-                .map(ToString::to_string)
-                .collect();
-            let result = transport
-                .send(encoded)
+            self.send_detailed(message, &headers)
                 .await
-                .map_err(|error| classify(&error, EmailError::SendFailed))?;
-            let response = format!(
-                "{} {}",
-                result.code(),
-                result.message().collect::<Vec<_>>().join(" ")
-            );
-            Ok(SendResult {
-                accepted,
-                rejected: Vec::new(),
-                message_id: Some(message_id),
-                response: Some(response),
-            })
+                .map_err(|error| error.code)
         })
     }
 }
 
-fn classify(error: &lettre::transport::smtp::Error, fallback: EmailError) -> EmailError {
-    if matches!(error.status().map(u16::from), Some(530 | 535)) {
-        return EmailError::AuthFailed;
+fn classify(error: &lettre::transport::smtp::Error, fallback: EmailError) -> SmtpError {
+    let response_code = error.status().map(u16::from);
+    let code = if matches!(response_code, Some(530 | 535)) {
+        EmailError::AuthFailed
+    } else if error.is_transport_shutdown() {
+        EmailError::Disconnected
+    } else if error.is_timeout() {
+        EmailError::Timeout
+    } else if error.is_tls() {
+        EmailError::TlsRequired
+    } else if error.is_client() || error.is_response() {
+        EmailError::ConnectionFailed
+    } else {
+        fallback
+    };
+    SmtpError {
+        code,
+        response_code,
     }
-    if error.is_transport_shutdown() {
-        return EmailError::Disconnected;
-    }
-    if error.is_timeout() {
-        return EmailError::Timeout;
-    }
-    if error.is_tls() {
-        return EmailError::TlsRequired;
-    }
-    if error.is_client() || error.is_response() {
-        return EmailError::ConnectionFailed;
-    }
-    fallback
 }
 
 fn address(address: &Address) -> Result<Mailbox, EmailError> {

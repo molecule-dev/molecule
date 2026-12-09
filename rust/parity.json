@@ -15383,6 +15383,11 @@
           "mode": "local-live",
           "path": "rust/crates/email/tests/email_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "smtp_preserves_numeric_refusals_without_exposing_reply_text",
+          "mode": "stub-server",
+          "path": "rust/crates/email/tests/email_contract.rs"
         }
       ],
       "implementation": [

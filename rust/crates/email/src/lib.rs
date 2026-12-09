@@ -13,7 +13,7 @@ pub use sendgrid::{SendGrid, SendGridOptions};
 pub use sendmail::{Sendmail, SendmailConfig};
 mod smtp;
 
-pub use smtp::{Authentication, Security, Smtp, SmtpConfig};
+pub use smtp::{Authentication, Security, Smtp, SmtpConfig, SmtpError};
 
 /// Render the same MIME document and recipient envelope used by SMTP.
 pub fn render_mime(
