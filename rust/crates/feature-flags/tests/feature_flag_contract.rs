@@ -3,7 +3,7 @@ use std::sync::Arc;
 
 use molecule_api::bond::Registry;
 use molecule_api::data_store::Identifier;
-use molecule_api::database::Database;
+use molecule_api::database::{DATABASE, Database, ErrorKind};
 use molecule_api::feature_flags::{
     Context, Definition, FEATURE_FLAGS, FeatureFlagError, FeatureFlagProvider, Percentage,
     evaluate, rollout_bucket,
@@ -74,16 +74,43 @@ fn definition(name: &str, enabled: bool) -> Definition {
     }
 }
 
-async fn database_contract(database: Arc<dyn Database>) {
-    let table = Identifier::new(format!("rust-{}", Uuid::new_v4())).unwrap();
+async fn database_contract(database: Arc<dyn Database>, configured_table: Option<Identifier>) {
+    let table = configured_table
+        .clone()
+        .unwrap_or_else(|| Identifier::new("feature_flags").unwrap());
+    let percentage = if configured_table.is_some() {
+        "DOUBLE PRECISION"
+    } else {
+        "INTEGER"
+    };
     database.query(&format!(
         "CREATE TABLE {table} (id UUID PRIMARY KEY, name TEXT UNIQUE NOT NULL, enabled BOOLEAN NOT NULL,
-        description TEXT, rules TEXT, percentage INTEGER, created_at TIMESTAMPTZ NOT NULL,
+        description TEXT, rules TEXT, percentage {percentage}, created_at TIMESTAMPTZ NOT NULL,
         updated_at TIMESTAMPTZ NOT NULL)"
     ), &[]).await.unwrap();
 
+    let result = tokio::spawn({
+        let database = database.clone();
+        async move { verify_database_flags(database, configured_table).await }
+    })
+    .await;
+    database
+        .query(&format!("DROP TABLE {table}"), &[])
+        .await
+        .unwrap();
+    database.close().await;
+    result.unwrap();
+}
+
+async fn verify_database_flags(database: Arc<dyn Database>, table: Option<Identifier>) {
     let registry = Registry::default();
-    let adapter = Arc::new(DatabaseFeatureFlags::new(database.clone(), table.clone()));
+    assert!(matches!(
+        DatabaseFeatureFlags::from_registry(&registry, table.clone()),
+        Err(FeatureFlagError::Database(error)) if error.kind() == ErrorKind::Connection
+    ));
+    registry.bond(DATABASE, database);
+    let supports_fractional = table.is_some();
+    let adapter = Arc::new(DatabaseFeatureFlags::from_registry(&registry, table).unwrap());
     registry.bond(FEATURE_FLAGS, adapter as Arc<dyn FeatureFlagProvider>);
     let provider = registry.require(FEATURE_FLAGS).unwrap();
     assert!(provider.get_flag("rust-missing").await.unwrap().is_none());
@@ -151,12 +178,20 @@ async fn database_contract(database: Arc<dyn Database>) {
         provider.delete_flag("rust-z").await,
         Err(FeatureFlagError::Missing)
     ));
-
-    database
-        .query(&format!("DROP TABLE {table}"), &[])
-        .await
-        .unwrap();
-    database.close().await;
+    if supports_fractional {
+        let percentage = Percentage::try_from(12.5).unwrap();
+        let decimal = Definition {
+            percentage: Some(percentage),
+            ..definition("rust-fractional", true)
+        };
+        let stored = provider.set_flag(decimal).await.unwrap();
+        assert_eq!(stored.definition.percentage, Some(percentage));
+        assert_eq!(
+            provider.get_flag("rust-fractional").await.unwrap(),
+            Some(stored)
+        );
+        provider.delete_flag("rust-fractional").await.unwrap();
+    }
 }
 
 #[tokio::test]
@@ -164,7 +199,7 @@ async fn sqlite_flag_provider_contract() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
         .await
         .unwrap();
-    database_contract(Arc::new(database)).await;
+    database_contract(Arc::new(database), None).await;
 }
 
 #[tokio::test]
@@ -180,7 +215,8 @@ async fn postgres_flag_provider_contract() {
     let database = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
-    database_contract(Arc::new(database)).await;
+    let table = Identifier::new(format!("rust-{}", Uuid::new_v4())).unwrap();
+    database_contract(Arc::new(database), Some(table)).await;
 }
 
 #[tokio::test]

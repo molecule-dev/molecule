@@ -5,9 +5,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::Utc;
+use molecule_api::bond::Registry;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+    Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
 };
 use molecule_api::feature_flags::{
     Context, Definition, FeatureFlagError, FeatureFlagProvider, Flag, Percentage, evaluate,
@@ -23,6 +24,17 @@ pub struct DatabaseFeatureFlags {
 }
 
 impl DatabaseFeatureFlags {
+    /// Bind the database selected by the application and its configured or default flag table.
+    pub fn from_registry(registry: &Registry, table: Option<Identifier>) -> Result<Self> {
+        let database = registry.require(DATABASE).map_err(|source| {
+            DatabaseError::new(ErrorKind::Connection, None, Some(Box::new(source)))
+        })?;
+        Ok(Self::new(
+            database,
+            table.unwrap_or_else(|| column("feature_flags")),
+        ))
+    }
+
     /// Use a migrated table with the database feature flag schema.
     /// The table needs a UUID primary key `id`, unique text `name`, boolean
     /// `enabled`, nullable `description`, `rules` (JSON text), and `percentage`,

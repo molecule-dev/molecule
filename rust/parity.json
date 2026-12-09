@@ -6178,7 +6178,7 @@
         "@molecule/api-database",
         "@molecule/api-feature-flags"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "targeting_matches_typescript_rules_and_utf16_rollout",
