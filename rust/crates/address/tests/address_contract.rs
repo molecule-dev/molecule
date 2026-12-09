@@ -5,7 +5,10 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use molecule_api::{
     bond::Registry,
-    database::{Database, Parameter},
+    database::{
+        Database, Parameter,
+        migration::{MigrationPlan, Migrator},
+    },
     i18n::{I18N, TranslateOptions, Translator, Values},
 };
 use molecule_api_address::{
@@ -386,12 +389,70 @@ async fn address_service_contract(store: &AddressStore, owner: Uuid, stranger: U
     assert_eq!(store.count(owner).await.unwrap(), 0);
 }
 
+async fn legacy_defaults_contract(database: Arc<impl Database + Migrator + 'static>) {
+    let setup = MigrationPlan::embedded(
+        "rust-address-original",
+        [(
+            "addresses.sql",
+            include_str!("../../../../packages/api/resources/address/src/__setup__/addresses.sql"),
+        )],
+    )
+    .unwrap();
+    database.migrate(&setup).await.unwrap();
+    let owner = Uuid::new_v4();
+    let stranger = Uuid::new_v4();
+    let old = Uuid::new_v4();
+    let shipping = Uuid::new_v4();
+    let billing = Uuid::new_v4();
+    let other = Uuid::new_v4();
+    let insert = r#"INSERT INTO addresses (id, "userId", "recipientName", line1, city,
+        "postalCode", "countryIso", "isDefaultShipping", "isDefaultBilling", "createdAt")
+        VALUES ($1, $2, 'Rust legacy fixture', 'Line', 'City', '00000', 'US', $3, $4, $5)"#;
+    for (id, user, ship, bill, timestamp) in [
+        (old, owner, true, true, 100),
+        (shipping, owner, true, false, 200),
+        (billing, owner, false, true, 300),
+        (other, stranger, true, true, 150),
+    ] {
+        database
+            .query(
+                insert,
+                &[
+                    Parameter::Uuid(id),
+                    Parameter::Uuid(user),
+                    Parameter::Boolean(ship),
+                    Parameter::Boolean(bill),
+                    Parameter::Timestamp(chrono::DateTime::from_timestamp(timestamp, 0).unwrap()),
+                ],
+            )
+            .await
+            .unwrap();
+    }
+    for _ in 0..2 {
+        let store = AddressStore::open(database.clone()).await.unwrap();
+        assert_eq!(store.count(owner).await.unwrap(), 3);
+        let old = store.read(owner, old).await.unwrap().unwrap();
+        assert!(!old.is_default_shipping && !old.is_default_billing);
+        for (kind, id) in [
+            (DefaultAddressKind::Shipping, shipping),
+            (DefaultAddressKind::Billing, billing),
+        ] {
+            let selected = store.get_default(owner, kind).await.unwrap().unwrap();
+            assert_eq!(selected.id, id.to_string());
+            let unaffected = store.get_default(stranger, kind).await.unwrap().unwrap();
+            assert_eq!(unaffected.id, other.to_string());
+        }
+    }
+}
+
 #[tokio::test]
 async fn sqlite_address_routes_and_owner_isolation() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
         .await
         .unwrap();
-    address_contract(Arc::new(database)).await;
+    let database = Arc::new(database);
+    legacy_defaults_contract(database.clone()).await;
+    address_contract(database).await;
 }
 
 #[tokio::test]
@@ -407,5 +468,7 @@ async fn postgres_address_routes_and_owner_isolation() {
     let database = Postgres::open(&url, FailureReporter::default())
         .await
         .unwrap();
-    address_contract(Arc::new(database)).await;
+    let database = Arc::new(database);
+    legacy_defaults_contract(database.clone()).await;
+    address_contract(database).await;
 }

@@ -86,7 +86,7 @@ where
 }
 
 /// A saved shipping or billing address.
-#[derive(Serialize)]
+#[derive(Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Address {
     pub id: String,
@@ -132,8 +132,35 @@ impl AddressStore {
     /// Install the address schema and open its portable data store.
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
         let mut transaction = database.begin().await?;
-        for statement in [SCHEMA, OWNER_INDEX, SHIPPING_INDEX, BILLING_INDEX] {
+        for statement in [SCHEMA, OWNER_INDEX] {
             transaction.query(statement, &[]).await?;
+        }
+        for (kind, index) in [
+            (DefaultAddressKind::Shipping, SHIPPING_INDEX),
+            (DefaultAddressKind::Billing, BILLING_INDEX),
+        ] {
+            let mut attempt = transaction.begin_nested().await?;
+            match attempt.query(index, &[]).await {
+                Ok(_) => attempt.commit().await?,
+                Err(error) if error.kind() == ErrorKind::UniqueViolation => {
+                    attempt.rollback().await?;
+                    // Legacy TypeScript schemas used a non-unique index. Keep the
+                    // newest selection and preserve every address on upgrade.
+                    let flag = kind.flag();
+                    let repair = format!(
+                        r#"UPDATE addresses SET "{flag}" = FALSE WHERE id IN (
+                        SELECT id FROM (
+                            SELECT id, ROW_NUMBER() OVER (PARTITION BY "userId"
+                                ORDER BY "createdAt" DESC, id) AS default_rank
+                            FROM addresses WHERE "{flag}" = TRUE
+                        ) AS ranked_addresses WHERE default_rank > 1
+                    )"#
+                    );
+                    transaction.query(&repair, &[]).await?;
+                    transaction.query(index, &[]).await?;
+                }
+                Err(error) => return Err(error),
+            }
         }
         transaction.commit().await?;
         Ok(Self {

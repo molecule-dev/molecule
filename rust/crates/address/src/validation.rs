@@ -1,3 +1,5 @@
+//! The same address validation schemas used by the resource's HTTP handlers.
+
 use molecule_api::middleware::validation::{Schema, SerdeSchema, ValidationIssue};
 use serde_json::{Map, Value};
 
@@ -11,12 +13,14 @@ fn object(input: &Value) -> Validated<&Map<String, Value>> {
         .ok_or_else(|| vec![ValidationIssue::expected("", "object", Some(input))])
 }
 
-pub(super) fn create_address(input: Value) -> Validated<AddressCreate> {
+/// Validate the required and optional fields in an address creation request.
+pub fn create_address(input: Value) -> Validated<AddressCreate> {
     validate_address(&input, true)?;
     SerdeSchema::<AddressCreate>::parse(input)
 }
 
-pub(super) fn update_address(input: Value) -> Validated<AddressUpdate> {
+/// Validate a partial address update using the resource's HTTP field rules.
+pub fn update_address(input: Value) -> Validated<AddressUpdate> {
     validate_address(&input, false)?;
     SerdeSchema::<AddressUpdate>::parse(input)
 }
@@ -98,7 +102,8 @@ fn country_issues(value: &str, length: usize, issues: &mut Vec<ValidationIssue>)
     }
 }
 
-pub(super) fn default_address(input: Value) -> Validated<DefaultAddressKind> {
+/// Validate the selected address default in a request body.
+pub fn default_address(input: Value) -> Validated<DefaultAddressKind> {
     let object = object(&input)?;
     match object.get("kind").and_then(Value::as_str) {
         Some("shipping") => Ok(DefaultAddressKind::Shipping),
