@@ -600,6 +600,12 @@
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
           "receipt": "rust/evidence/deepseek-provider-wait-typescript-contract.json"
+        },
+        {
+          "case": "deepseek_retains_only_explicit_access_to_bounded_rejection_details",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+          "receipt": "rust/evidence/deepseek-terminal-rejection-typescript-contract.json"
         }
       ],
       "implementation": [
@@ -1079,6 +1085,12 @@
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
           "receipt": "rust/evidence/deepseek-provider-wait-typescript-contract.json"
+        },
+        {
+          "case": "deepseek_retains_only_explicit_access_to_bounded_rejection_details",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+          "receipt": "rust/evidence/deepseek-terminal-rejection-typescript-contract.json"
         }
       ],
       "implementation": [

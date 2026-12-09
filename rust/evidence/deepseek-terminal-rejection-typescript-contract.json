@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "f5a47b24642cf5650caa6e64b3f1b9944b7981df",
+  "sourceTree": "4484eda169f876f07dfed1dd16e63e2c38cb83f1",
+  "cases": [
+    "deepseek_retains_only_explicit_access_to_bounded_rejection_details"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "The unchanged published DeepSeek provider and Rust each called an observer once for a terminal loopback HTTP 422 and preserved the client error event when the observer failed. The Rust diagnostic was capped at 500 characters and omitted from both debug output and the client error message.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
