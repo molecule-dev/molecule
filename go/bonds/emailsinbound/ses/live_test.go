@@ -15,7 +15,6 @@ import (
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
 	"github.com/aws/aws-sdk-go-v2/service/sns"
-	snstypes "github.com/aws/aws-sdk-go-v2/service/sns/types"
 	"github.com/aws/aws-sdk-go-v2/service/sqs"
 	sqstypes "github.com/aws/aws-sdk-go-v2/service/sqs/types"
 	"github.com/aws/aws-sdk-go-v2/service/sts"
@@ -69,9 +68,18 @@ func TestLiveSESVerifiesAWSNotifications(t *testing.T) {
 	topicARN := "arn:" + partition + ":sns:" + region + ":" + account + ":" + topicName
 	queueARN := "arn:" + partition + ":sqs:" + region + ":" + account + ":" + queueName
 	snsClient, sqsClient := sns.NewFromConfig(config), sqs.NewFromConfig(config)
+	_, err = sqsClient.GetQueueUrl(ctx, &sqs.GetQueueUrlInput{
+		QueueName: aws.String(queueName), QueueOwnerAWSAccountId: aws.String(account),
+	})
+	if err == nil {
+		t.Fatal("the proposed fixture queue already exists")
+	}
+	var missing *sqstypes.QueueDoesNotExist
+	if !errors.As(err, &missing) {
+		t.Fatalf("could not establish that the proposed fixture queue is absent: %s", awsErrorCode(err))
+	}
 	queue, err := sqsClient.CreateQueue(ctx, &sqs.CreateQueueInput{
 		QueueName: aws.String(queueName),
-		Tags:      map[string]string{"molecule-fixture": marker},
 		Attributes: map[string]string{
 			string(sqstypes.QueueAttributeNameMessageRetentionPeriod): "300",
 			string(sqstypes.QueueAttributeNameVisibilityTimeout):      "15",
@@ -92,7 +100,6 @@ func TestLiveSESVerifiesAWSNotifications(t *testing.T) {
 	topic, err := snsClient.CreateTopic(ctx, &sns.CreateTopicInput{
 		Name:       aws.String(topicName),
 		Attributes: map[string]string{"SignatureVersion": "2"},
-		Tags:       []snstypes.Tag{{Key: aws.String("molecule-fixture"), Value: aws.String(marker)}},
 	})
 	failAWS(t, "create the owned SNS fixture", err)
 	if aws.ToString(topic.TopicArn) != topicARN {
