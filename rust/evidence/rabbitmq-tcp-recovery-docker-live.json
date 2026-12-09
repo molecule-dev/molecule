@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "d57c91352c3334da09bf6205120b87de5c9d946e",
+  "sourceTree": "2c509be6e53b1784839c20e10e13c6bf1f09a660",
+  "verifiedAt": "2026-12-09T18:21:57Z",
+  "environment": "molecule saved Cloud with isolated Docker RabbitMQ 3",
+  "isolationPrefix": "rust-",
+  "scope": "The test cut its own loopback AMQP connection to the Docker broker. The existing queue and subscription resumed on a second connection, RabbitMQ redelivered the unacknowledged message, the stale receipt failed promptly, and a fresh confirmed message arrived. Explicit queue deletion retired the existing handle.",
+  "references": [
+    {
+      "path": "packages/api/bonds/queue/rabbitmq/src/provider.ts",
+      "gitBlob": "735aa64a02f131788a58fd095552444714f173d9"
+    },
+    {
+      "path": "packages/api/bonds/queue/rabbitmq/src/queue.ts",
+      "gitBlob": "34b85230efffb319738dc1d38027cafbde1ad9d5"
+    }
+  ],
+  "services": {
+    "RabbitMQ": {
+      "cases": [
+        {
+          "case": "rabbitmq_live_queue_contract_recovers_existing_handles_after_transport_drop",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

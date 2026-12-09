@@ -9548,6 +9548,12 @@
         "mode": "local-live",
         "path": "rust/crates/queue/tests/queue_contract.rs",
         "receipt": "rust/evidence/rabbitmq-application-settings-docker-live.json"
+      },
+      {
+        "case": "rabbitmq_live_queue_contract_recovers_existing_handles_after_transport_drop",
+        "mode": "local-live",
+        "path": "rust/crates/queue/tests/queue_contract.rs",
+        "receipt": "rust/evidence/rabbitmq-tcp-recovery-docker-live.json"
       }
     ],
     "implementation": [
