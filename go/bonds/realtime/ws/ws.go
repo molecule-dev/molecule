@@ -48,7 +48,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	cfg.AllowedOrigins = slices.Clone(cfg.AllowedOrigins)
 	hub, err := realtimehub.New(realtimehub.Config{MaxClients: cfg.MaxClients, MaxRooms: cfg.MaxRooms, MaxRoomsPerClient: cfg.MaxRoomsPerClient,
-		QueueSize: cfg.QueueSize, AllowUnrestrictedJoins: cfg.AllowUnrestrictedJoins})
+		QueueSize: cfg.QueueSize, AllowUnrestrictedJoins: cfg.AllowUnrestrictedJoins, RequireBroadcastRoom: true})
 	if err != nil {
 		return nil, err
 	}

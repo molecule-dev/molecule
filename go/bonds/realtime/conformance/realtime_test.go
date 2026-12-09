@@ -40,7 +40,7 @@ func TestSSEProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exercise(t, provider, "/sse", sseClient)
+	exercise(t, provider, "/sse", sseClient, realtime.ErrUnknownRoom)
 }
 
 func TestSSEVerifiesHandshakeCredentialsAndBodyLimit(t *testing.T) {
@@ -128,7 +128,7 @@ func TestWebSocketProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exercise(t, provider, "/ws", socketClient)
+	exercise(t, provider, "/ws", socketClient, realtime.ErrUnknownRoom)
 }
 
 func TestSocketIOProtocol(t *testing.T) {
@@ -136,7 +136,7 @@ func TestSocketIOProtocol(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	exercise(t, provider, "/socket.io/", socketIOClient)
+	exercise(t, provider, "/socket.io/", socketIOClient, nil)
 }
 
 func TestSocketIOImmediateCommand(t *testing.T) {
@@ -253,7 +253,7 @@ func authenticate(r *http.Request) (string, bool) {
 }
 
 func exercise(t *testing.T, provider liveProvider, path string,
-	dial func(*testing.T, context.Context, string, string, <-chan string) connection) {
+	dial func(*testing.T, context.Context, string, string, <-chan string) connection, missingRoom error) {
 	t.Helper()
 	const room = "go-private-room"
 	server := httptest.NewServer(provider)
@@ -280,6 +280,9 @@ func exercise(t *testing.T, provider liveProvider, path string,
 		inbound <- packet{room, id, event, string(raw)}
 	}) != nil || service.SetProvider(provider) != nil || !service.HasProvider() {
 		t.Fatal("application did not attach its handlers to the published transport")
+	}
+	if err := service.Broadcast(ctx, room, "go-before-room", nil); !errors.Is(err, missingRoom) {
+		t.Fatal("broadcast to a room that never existed did not follow the transport contract")
 	}
 	endpoint := server.URL + path + "?marker=go-join"
 	crossSite, _ := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
@@ -348,6 +351,9 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	if left := owner.next(); left.Event != realtime.LeftEvent || len(provider.Presence(room)) != 0 {
 		t.Fatal("leaving did not clear the room membership")
 	}
+	if err := service.Broadcast(ctx, room, "go-after-room", nil); !errors.Is(err, missingRoom) {
+		t.Fatal("broadcast after the last client left did not follow the transport contract")
+	}
 	managed, err := service.CreateRoom(ctx, "go-server-managed", realtime.RoomOptions{MaxClients: 1, Persistent: true})
 	if err != nil || service.JoinRoom(ctx, managed.ID, owner.id) != nil || !errors.Is(service.JoinRoom(ctx, managed.ID, outsider.id), realtime.ErrCapacity) {
 		t.Fatal("trusted server room did not enforce capacity")
@@ -357,6 +363,9 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	}
 	if rooms, err := service.Rooms(); err != nil || len(rooms) != 1 {
 		t.Fatal("persistent managed room disappeared after its last client left")
+	}
+	if err := service.Broadcast(ctx, managed.ID, "go-empty-managed-room", nil); err != nil {
+		t.Fatal("broadcast to an empty persistent managed room failed")
 	}
 }
 

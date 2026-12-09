@@ -22,6 +22,7 @@ type Config struct {
 	MaxRoomsPerClient      int
 	QueueSize              int
 	AllowUnrestrictedJoins bool
+	RequireBroadcastRoom   bool
 	Clock                  func() time.Time
 }
 
@@ -344,6 +345,9 @@ func (h *Hub) broadcast(ctx context.Context, roomID, event string, payload any, 
 	}
 	entry := h.rooms[roomID]
 	if entry == nil {
+		if h.cfg.RequireBroadcastRoom {
+			return realtime.ErrUnknownRoom
+		}
 		return nil
 	}
 	var result error
