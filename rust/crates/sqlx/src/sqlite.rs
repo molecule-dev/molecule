@@ -13,7 +13,7 @@ use molecule_api::database::{
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
     sqlite_syntax::{Placeholder, placeholders},
 };
-use molecule_api::process_lifecycle::{Check, Hook, LifecycleClient, Unregister};
+use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
 use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteRow,
 };
@@ -23,7 +23,7 @@ use sqlx::{
 use tokio::sync::Mutex;
 
 use crate::FailureReporter;
-use crate::adapter::implement_pool;
+use crate::adapter::{implement_pool, register_database_lifecycle};
 
 /// A pooled SQLite database. An in-memory database leases one connection.
 pub struct Sqlite {
@@ -90,38 +90,27 @@ impl ConfiguredSqlitePool {
 
     /// Register the database probe and ordered shutdown with the application's lifecycle.
     pub fn register_lifecycle(self: &Arc<Self>, lifecycle: &LifecycleClient<'_>) -> Unregister {
-        let database = self.clone();
-        let readiness = lifecycle.register_readiness_check(Check {
-            name: "database".to_owned(),
-            timeout: Some(Duration::from_secs(2)),
-            critical: true,
-            run: Arc::new(move || {
-                let database = database.clone();
+        let probe = self.clone();
+        let close = self.clone();
+        register_database_lifecycle(
+            lifecycle,
+            move || {
+                let database = probe.clone();
                 Box::pin(async move {
                     match database.pool().await {
                         Ok(pool) => pool.query("SELECT 1", &[]).await.is_ok().into(),
                         Err(_) => false.into(),
                     }
                 })
-            }),
-        });
-        let database = self.clone();
-        let shutdown = lifecycle.register_shutdown_hook(Hook {
-            name: "database-pool".to_owned(),
-            timeout: Some(Duration::from_secs(10)),
-            order: 40,
-            run: Arc::new(move |_| {
-                let database = database.clone();
+            },
+            Arc::new(move |_| {
+                let database = close.clone();
                 Box::pin(async move {
                     database.close().await;
                     Ok(())
                 })
             }),
-        });
-        Box::new(move || {
-            readiness();
-            shutdown();
-        })
+        )
     }
 }
 

@@ -5,6 +5,7 @@ use std::num::NonZeroU32;
 #[cfg(unix)]
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
@@ -14,17 +15,107 @@ use molecule_api::database::{
     Cell, DatabaseError, ErrorKind, Field, Parameter, ParameterType, QueryResult, Row,
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
+use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
 use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode};
 use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
+use tokio::sync::Mutex;
 use uuid::Uuid;
 
 use crate::FailureReporter;
-use crate::adapter::implement_pool;
+use crate::adapter::{implement_pool, register_database_lifecycle};
 
 /// PostgreSQL pool using native numbered parameters.
 pub struct Postgres {
     pool: PgPool,
     reporter: FailureReporter,
+}
+
+/// An application-scoped PostgreSQL pool resolved after configuration is available.
+pub struct ConfiguredPostgresPool {
+    config: Arc<dyn ConfigProvider>,
+    reporter: FailureReporter,
+    connection: Mutex<Option<Arc<Postgres>>>,
+}
+
+impl ConfiguredPostgresPool {
+    pub fn new(config: Arc<dyn ConfigProvider>, reporter: FailureReporter) -> Self {
+        Self {
+            config,
+            reporter,
+            connection: Mutex::new(None),
+        }
+    }
+
+    /// Whether the configured pool has opened and can still lease connections.
+    pub async fn is_open(&self) -> bool {
+        self.connection
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|database| !database.pool.is_closed())
+    }
+
+    /// Open the configured target on first use and reuse it until it closes.
+    pub async fn pool(&self) -> Result<Arc<Postgres>, DatabaseError> {
+        let mut connection = self.connection.lock().await;
+        if let Some(pool) = connection
+            .as_ref()
+            .filter(|database| !database.pool.is_closed())
+        {
+            return Ok(pool.clone());
+        }
+        let url = self
+            .config
+            .get("DATABASE_URL")
+            .filter(|value| !value.expose().trim().is_empty())
+            .ok_or_else(|| {
+                let reason =
+                    std::io::Error::other("DATABASE_URL is not set for the PostgreSQL connection");
+                self.reporter.driver(
+                    Operation::Open,
+                    sqlx::Error::Configuration(Box::new(reason)),
+                )
+            })?;
+        let settings = PostgresSettings::from_config(self.config.as_ref())?;
+        let pool = Arc::new(
+            Postgres::open_with_settings(url.expose(), settings, self.reporter.clone()).await?,
+        );
+        *connection = Some(pool.clone());
+        Ok(pool)
+    }
+
+    /// Release the current pool without opening an unused connection.
+    pub async fn close(&self) {
+        let mut connection = self.connection.lock().await;
+        if let Some(database) = connection.take() {
+            database.pool.close().await;
+        }
+    }
+
+    /// Readiness probes the live server. Ordered shutdown releases the shared pool.
+    pub fn register_lifecycle(self: &Arc<Self>, lifecycle: &LifecycleClient<'_>) -> Unregister {
+        let probe = self.clone();
+        let close = self.clone();
+        register_database_lifecycle(
+            lifecycle,
+            move || {
+                let database = probe.clone();
+                Box::pin(async move {
+                    match database.pool().await {
+                        Ok(pool) => pool.query("SELECT 1", &[]).await.is_ok().into(),
+                        Err(_) => false.into(),
+                    }
+                })
+            },
+            Arc::new(move |_| {
+                let database = close.clone();
+                Box::pin(async move {
+                    database.close().await;
+                    Ok(())
+                })
+            }),
+        )
+    }
 }
 
 /// Connection limits and pool timeouts for a PostgreSQL bond.

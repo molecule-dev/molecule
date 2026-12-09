@@ -12,8 +12,8 @@ use molecule_api::{
 };
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use molecule_api_sqlx::{
-    ConfiguredSqlitePool, Failure, FailureReporter, Operation, Postgres, PostgresSettings, Sqlite,
-    SqliteSettings,
+    ConfiguredPostgresPool, ConfiguredSqlitePool, Failure, FailureReporter, Operation, Postgres,
+    PostgresSettings, Sqlite, SqliteSettings,
 };
 use url::Url;
 use uuid::Uuid;
@@ -29,6 +29,19 @@ impl ConfigProvider for FixtureConfig {
 
     fn get_all(&self) -> Values {
         self.0.clone()
+    }
+}
+
+#[derive(Default)]
+struct LateConfig(Mutex<Values>);
+
+impl ConfigProvider for LateConfig {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.lock().unwrap().get(key).cloned()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0.lock().unwrap().clone()
     }
 }
 
@@ -360,6 +373,93 @@ async fn sqlite_bindings_pragmas_returning_and_rollback() {
             .any(|event| event.operation == Operation::Commit
                 && event.code.as_deref() == Some("787"))
     );
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_configured_default_recovers_readiness_and_releases_the_shared_pool() {
+    let config = Arc::new(LateConfig::default());
+    let (events, reporter) = failures();
+    let configured = Arc::new(ConfiguredPostgresPool::new(config.clone(), reporter));
+    let registry = Registry::default();
+    let lifecycle = LifecycleClient::new(&registry);
+    let unregister = configured.register_lifecycle(&lifecycle);
+    let process = Arc::new(Lifecycle::default());
+    lifecycle.set_provider(process.clone()).unwrap();
+    configured.close().await;
+    assert!(!configured.is_open().await);
+    assert!(events.lock().unwrap().is_empty());
+
+    process.mark_ready();
+    assert!(process.run_warmup().await.ok);
+    let failed_probe = process.readiness().await;
+    assert!(!failed_probe.ready);
+    assert!(
+        failed_probe
+            .checks
+            .iter()
+            .any(|check| check.name == "database" && check.critical && !check.ok)
+    );
+    assert!(!configured.is_open().await);
+    let error = configured
+        .pool()
+        .await
+        .err()
+        .expect("URL must be configured");
+    assert_eq!(error.kind(), ErrorKind::Connection);
+    assert!(
+        error
+            .source()
+            .unwrap()
+            .to_string()
+            .contains("DATABASE_URL is not set")
+    );
+
+    config.0.lock().unwrap().insert(
+        "DATABASE_URL".to_owned(),
+        SecretValue::new(disposable_postgres_url()),
+    );
+    config
+        .0
+        .lock()
+        .unwrap()
+        .insert("DATABASE_POOL_MAX".to_owned(), SecretValue::new("2"));
+    let (first, second) = tokio::join!(configured.pool(), configured.pool());
+    let first = first.unwrap();
+    assert!(Arc::ptr_eq(&first, &second.unwrap()));
+    assert!(configured.is_open().await);
+    assert!(!process.readiness().await.ready);
+    assert!(process.readiness().await.ready);
+
+    configured.close().await;
+    assert!(!configured.is_open().await);
+    assert_eq!(
+        first.query("SELECT 1", &[]).await.unwrap_err().kind(),
+        ErrorKind::Connection
+    );
+    let ready = process.readiness().await;
+    assert!(ready.ready);
+    assert!(
+        ready
+            .checks
+            .iter()
+            .any(|check| check.name == "database" && check.critical && check.ok)
+    );
+    let reopened = configured.pool().await.unwrap();
+    assert!(!Arc::ptr_eq(&first, &reopened));
+    let shutdown = process.run_shutdown_hooks(None).await;
+    assert!(
+        shutdown
+            .hooks
+            .iter()
+            .any(|hook| hook.name == "database-pool" && hook.ok)
+    );
+    assert!(!configured.is_open().await);
+    assert_eq!(
+        reopened.query("SELECT 1", &[]).await.unwrap_err().kind(),
+        ErrorKind::Connection
+    );
+    unregister();
 }
 
 #[tokio::test]

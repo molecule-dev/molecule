@@ -1,5 +1,35 @@
 //! Pool lifecycle and transaction ownership are identical for the SQLx drivers.
 
+use std::{sync::Arc, time::Duration};
+
+use futures_util::future::BoxFuture;
+use molecule_api::process_lifecycle::{
+    Check, CheckOutcome, Hook, HookAction, LifecycleClient, Unregister,
+};
+
+pub(crate) fn register_database_lifecycle(
+    lifecycle: &LifecycleClient<'_>,
+    check: impl Fn() -> BoxFuture<'static, CheckOutcome> + Send + Sync + 'static,
+    close: Arc<HookAction>,
+) -> Unregister {
+    let readiness = lifecycle.register_readiness_check(Check {
+        name: "database".to_owned(),
+        timeout: Some(Duration::from_secs(2)),
+        critical: true,
+        run: Arc::new(check),
+    });
+    let shutdown = lifecycle.register_shutdown_hook(Hook {
+        name: "database-pool".to_owned(),
+        timeout: Some(Duration::from_secs(10)),
+        order: 40,
+        run: close,
+    });
+    Box::new(move || {
+        readiness();
+        shutdown();
+    })
+}
+
 macro_rules! implement_pool {
     ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident)?) => {
         use std::{future::Future, pin::Pin};
