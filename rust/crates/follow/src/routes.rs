@@ -1,12 +1,12 @@
 use std::num::NonZeroU32;
 use std::sync::Arc;
 
-use axum::extract::{Path, Query, State};
+use axum::extract::{Path, RawQuery, State};
 use axum::http::StatusCode;
 use axum::middleware;
 use axum::routing::{get, post};
 use axum::{Extension, Json, Router};
-use molecule_api::data_store::Page;
+use molecule_api::data_store::{Page, query_integer};
 use molecule_api::database::{Database, DatabaseError};
 use molecule_api::resource::Error;
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
@@ -69,20 +69,41 @@ impl Target {
     }
 }
 
-#[derive(Deserialize)]
 struct Paging {
-    limit: Option<String>,
-    offset: Option<String>,
+    page: Page,
+    requested_offset: i64,
 }
 
 impl Paging {
-    fn page(&self) -> Page {
-        Page::from_query(
-            self.limit.as_deref(),
-            self.offset.as_deref(),
-            NonZeroU32::new(20).expect("fixed page size is positive"),
-            NonZeroU32::new(500).expect("fixed page size is positive"),
-        )
+    fn parse(query: Option<&str>) -> Self {
+        let mut limit = None;
+        let mut offset = None;
+        for (key, value) in url::form_urlencoded::parse(query.unwrap_or_default().as_bytes()) {
+            match key.as_ref() {
+                "limit" => {
+                    limit.get_or_insert(value);
+                }
+                "offset" => {
+                    offset.get_or_insert(value);
+                }
+                _ => {}
+            }
+        }
+        Self {
+            page: Page::from_query(
+                limit.as_deref(),
+                offset.as_deref(),
+                NonZeroU32::new(20).expect("fixed page size is positive"),
+                NonZeroU32::new(500).expect("fixed page size is positive"),
+            ),
+            requested_offset: query_integer(offset.as_deref()).unwrap_or(0),
+        }
+    }
+
+    fn response(&self, mut page: FollowPage) -> Json<FollowPage> {
+        // The database sees a safe nonnegative offset, while the client sees its request value.
+        page.offset = self.requested_offset;
+        Json(page)
     }
 }
 
@@ -128,24 +149,26 @@ async fn check(
 async fn followers(
     State(store): State<Arc<Follows>>,
     Path(target): Path<Target>,
-    Query(paging): Query<Paging>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<FollowPage>, Error> {
     target.validate()?;
+    let paging = Paging::parse(query.as_deref());
     store
-        .followers(&target.kind, &target.target, paging.page())
+        .followers(&target.kind, &target.target, paging.page)
         .await
-        .map(Json)
+        .map(|page| paging.response(page))
         .map_err(|_| Error::failed("follow.error.listFailed", "Failed to list followers"))
 }
 
 async fn following(
     State(store): State<Arc<Follows>>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
-    Query(paging): Query<Paging>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<FollowPage>, Error> {
+    let paging = Paging::parse(query.as_deref());
     store
-        .following(user, paging.page())
+        .following(user, paging.page)
         .await
-        .map(Json)
+        .map(|page| paging.response(page))
         .map_err(|_| Error::failed("follow.error.followingFailed", "Failed to list following"))
 }

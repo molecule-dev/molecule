@@ -141,6 +141,20 @@ async fn follow_contract(database: Arc<dyn Database>) {
     assert_eq!(list["limit"], 1);
     assert_eq!(list["offset"], 1);
     assert_eq!(list["data"].as_array().unwrap().len(), 1);
+    let (status, repeated) = request(
+        &app,
+        "GET",
+        &format!("{followers}?limit=1&limit=500&offset=-2rows&offset=3"),
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(repeated["limit"], 1);
+    assert_eq!(repeated["offset"], -2);
+    assert_eq!(repeated["total"], 2);
+    assert_eq!(repeated["data"].as_array().unwrap().len(), 1);
+    assert_ne!(list["data"][0]["id"], repeated["data"][0]["id"]);
     let following = request(&app, "GET", "/following?limit=99999", token, Value::Null)
         .await
         .1;

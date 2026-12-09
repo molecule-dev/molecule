@@ -34,7 +34,7 @@ pub struct FollowPage {
     pub data: Vec<Follow>,
     pub total: u64,
     pub limit: u32,
-    pub offset: u32,
+    pub offset: i64,
 }
 
 /// Persistent follow relationships keyed by follower, target type, and target ID.
@@ -194,7 +194,7 @@ impl Follows {
             data: rows.into_iter().map(parse).collect::<Result<_, _>>()?,
             total,
             limit: page.limit.get(),
-            offset: page.offset,
+            offset: i64::from(page.offset),
         })
     }
 }
