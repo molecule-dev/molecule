@@ -21,7 +21,9 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/emails/capture"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/core/errortracking"
 	"github.com/molecule-dev/molecule/go/core/jwt"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/password"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
@@ -169,11 +171,39 @@ func (failure *fixtureTaggedFailure) StatusCode() int {
 	return failure.status
 }
 
+type standardFailureFixture struct {
+	level logger.Level
+	text  string
+}
+
+type standardTrackingFixture struct{ failures chan errortracking.Context }
+
+func (tracker standardTrackingFixture) CaptureException(_ context.Context, failure any, metadata errortracking.Context) string {
+	metadata.Extra = map[string]any{"failure": fmt.Sprint(failure)}
+	tracker.failures <- metadata
+	panic("go simulated error tracker failure")
+}
+
+func (standardTrackingFixture) CaptureMessage(context.Context, string, errortracking.Level, errortracking.Context) string {
+	return ""
+}
+
+type standardLoggerFixture chan standardFailureFixture
+
+func (log standardLoggerFixture) Log(_ context.Context, level logger.Level, message string, fields ...logger.Field) {
+	log <- standardFailureFixture{level, fmt.Sprint(message, " ", fields)}
+}
+
 func TestStandardBondsRespondToTaggedAndAuthorizationErrors(t *testing.T) {
 	registry, err := defaultbonds.NewStandard(defaultbonds.StandardOptions{
 		SecretValues: map[string]string{"JWT_SECRET": rand.Text() + rand.Text()},
 	})
 	if err != nil {
+		t.Fatal(err)
+	}
+	logs := make(standardLoggerFixture, 8)
+	tracker := standardTrackingFixture{make(chan errortracking.Context, 8)}
+	if err := errors.Join(bond.Register[logger.Logger](registry, logger.Category, logs), errortracking.SetProvider(registry, tracker)); err != nil {
 		t.Fatal(err)
 	}
 	var nilFailure *fixtureTaggedFailure
@@ -209,7 +239,7 @@ func TestStandardBondsRespondToTaggedAndAuthorizationErrors(t *testing.T) {
 	t.Cleanup(server.Close)
 	for _, fixture := range fixtures {
 		t.Run(fixture.path[1:], func(t *testing.T) {
-			response, err := server.Client().Get(server.URL + "/api" + fixture.path)
+			response, err := server.Client().Get(server.URL + "/api" + fixture.path + "?token=go-private-query-value")
 			if err != nil {
 				t.Fatal("the live server closed the error response")
 			}
@@ -219,5 +249,30 @@ func TestStandardBondsRespondToTaggedAndAuthorizationErrors(t *testing.T) {
 				t.Fatalf("the error response did not match its public contract, status %d", response.StatusCode)
 			}
 		})
+	}
+	server.Close()
+	close(logs)
+	close(tracker.failures)
+	var warnings, errorsReported, tracked int
+	for entry := range logs {
+		if strings.Contains(entry.text, "go-private") || strings.Contains(entry.text, "go-internal fixture details") {
+			t.Fatal("middleware logged private request or failure data")
+		}
+		switch entry.level {
+		case logger.Warn:
+			warnings++
+		case logger.Error:
+			errorsReported++
+		}
+	}
+	for entry := range tracker.failures {
+		tracked++
+		if entry.Request == nil || entry.Request.Method != http.MethodGet || !strings.HasPrefix(entry.Request.URL, "/api/go-") ||
+			strings.Contains(entry.Request.URL, "?") || strings.Contains(fmt.Sprint(entry.Extra["failure"]), "go-internal fixture details") {
+			t.Fatal("middleware sent private request or failure data to the error tracker")
+		}
+	}
+	if warnings != 1 || errorsReported != 3 || tracked != 3 {
+		t.Fatalf("server telemetry recorded %d warnings, %d errors and %d tracked failures", warnings, errorsReported, tracked)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"bufio"
 	"context"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
 	"net/netip"
@@ -12,6 +13,8 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
+	"github.com/molecule-dev/molecule/go/core/errortracking"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -22,7 +25,7 @@ type Middleware = func(http.Handler) http.Handler
 const ErrorResponderCategory = "server:error-responder"
 
 // ErrorResponder writes an error before the response has been committed.
-type ErrorResponder func(http.ResponseWriter, any)
+type ErrorResponder func(http.ResponseWriter, *http.Request, any)
 
 type Options struct {
 	Registry         *bond.Registry
@@ -252,7 +255,7 @@ func recoverRequest(respond ErrorResponder) Middleware {
 					}
 					w.Header().Del("Set-Cookie")
 					w.Header().Del("Content-Length")
-					respond(w, failure)
+					respond(w, r, failure)
 				}
 			}()
 			next.ServeHTTP(writer, r)
@@ -260,26 +263,50 @@ func recoverRequest(respond ErrorResponder) Middleware {
 	}
 }
 
-// ExpressErrorResponder preserves standard authorization failures and tagged errors.
-func ExpressErrorResponder(w http.ResponseWriter, failure any) {
-	if message, ok := failure.(string); ok && (message == "Unauthorized" || message == "Unauthorized.") {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.WriteHeader(http.StatusUnauthorized)
-		_, _ = w.Write([]byte(message))
-		return
-	}
-	if err, ok := failure.(error); ok {
-		if tagged, public := httpmiddleware.ClassifyTaggedError(err); public {
-			if tagged.Body.Error == "" {
-				tagged.Body.Error = "Error"
-			}
-			httpmiddleware.WriteJSON(w, tagged.Status, tagged.Body)
+// ExpressErrorResponder preserves authorization and tagged responses and reports unexpected failures.
+func ExpressErrorResponder(registry *bond.Registry) ErrorResponder {
+	return func(w http.ResponseWriter, r *http.Request, failure any) {
+		if message, ok := failure.(string); ok && (message == "Unauthorized" || message == "Unauthorized.") {
+			w.Header().Set("Content-Type", "text/html; charset=utf-8")
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = w.Write([]byte(message))
 			return
 		}
+		if err, ok := failure.(error); ok {
+			if tagged, public := httpmiddleware.ClassifyTaggedError(err); public {
+				if tagged.Body.Error == "" {
+					tagged.Body.Error = "Error"
+				}
+				httpmiddleware.WriteJSON(w, tagged.Status, tagged.Body)
+				if tagged.Status >= 500 {
+					logRequestFailure(r, registry, logger.Warn, "HTTP request needs application configuration",
+						logger.Field{Key: "errorKey", Value: tagged.Body.ErrorKey})
+				}
+				return
+			}
+		}
+		internalServerError(w, r, failure)
+		safeError := fmt.Errorf("unexpected HTTP handler failure (%T)", failure)
+		logRequestFailure(r, registry, logger.Error, safeError.Error())
+		tracker, _ := errortracking.GetProvider(registry)
+		var route string
+		if routing := chi.RouteContext(r.Context()); routing != nil {
+			route = routing.RoutePattern()
+		}
+		errortracking.Tracker{Provider: tracker}.CaptureException(r.Context(), safeError, errortracking.Context{
+			Tags:    map[string]any{"source": "express"},
+			Request: &errortracking.Request{Method: r.Method, URL: route},
+		})
 	}
-	internalServerError(w, failure)
 }
 
-func internalServerError(w http.ResponseWriter, _ any) {
+func logRequestFailure(r *http.Request, registry *bond.Registry, level logger.Level, message string, fields ...logger.Field) {
+	if log, ok := bond.Get[logger.Logger](registry, logger.Category); ok {
+		defer func() { _ = recover() }()
+		log.Log(r.Context(), level, message, fields...)
+	}
+}
+
+func internalServerError(w http.ResponseWriter, _ *http.Request, _ any) {
 	httpmiddleware.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal Server Error"})
 }

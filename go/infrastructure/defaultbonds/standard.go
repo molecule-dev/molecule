@@ -141,7 +141,7 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 		bond.Register(registry, httpmiddleware.CookieFactoryCategory, httpmiddleware.NewCookieParser),
 		bond.Register(registry, httpmiddleware.CORSCategory, cors),
 		bond.Register(registry, httpmiddleware.CORSFactoryCategory, httpmiddleware.NewExpressCORS),
-		bond.Register[defaulthttp.ErrorResponder](registry, defaulthttp.ErrorResponderCategory, defaulthttp.ExpressErrorResponder),
+		bond.Register(registry, defaulthttp.ErrorResponderCategory, defaulthttp.ExpressErrorResponder(registry)),
 		bond.Register(registry, ratelimit.Category, limits),
 	); err != nil {
 		return nil, err
