@@ -134,6 +134,7 @@
   },
   "localRechecks": [
     "rust/evidence/native-queue-brokers-live.json",
-    "rust/evidence/mysql-configured-database-local.json"
+    "rust/evidence/mysql-configured-database-local.json",
+    "rust/evidence/memcached-settings-lifecycle-local-live.json"
   ]
 }

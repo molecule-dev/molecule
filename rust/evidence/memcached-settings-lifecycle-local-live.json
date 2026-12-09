@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "49911341512a7a68d07ae796a5569d0f5581d638",
+  "sourceTree": "6d768d528bb9c9fe2a0e0b203ea47ddeddfe47bd",
+  "verifiedAt": "2026-12-09T03:30:05Z",
+  "environment": "molecule isolated Memcached 1.6 and Redis 7 Docker services",
+  "isolationPrefix": "rust-",
+  "scope": "The cache read the configured Memcached server list, connected on demand, and registered application readiness and shutdown hooks. Shutdown closed the scoped cache and an independent application retained its entry. Existing live Memcached and Redis contracts also passed. No service address or credential values are recorded.",
+  "services": {
+    "Memcached": {
+      "cases": [
+        {
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "case": "memcached_live_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+          "result": "passed"
+        }
+      ]
+    },
+    "Redis": {
+      "cases": [
+        {
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "case": "redis_live_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
