@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{sync::Arc, time::Duration};
 
 use axum::http::{HeaderMap, HeaderValue, Method, header};
 use chrono::Utc;
@@ -28,7 +28,7 @@ pub(crate) struct Sessions {
     registry: Arc<Registry>,
     secure_cookies: bool,
     trusted_origins: Vec<HeaderValue>,
-    lifetime: i64,
+    lifetime: u32,
 }
 
 impl Sessions {
@@ -36,7 +36,7 @@ impl Sessions {
         registry: Arc<Registry>,
         secure_cookies: bool,
         trusted_origins: Vec<HeaderValue>,
-        lifetime: i64,
+        lifetime: u32,
     ) -> Self {
         Self {
             registry,
@@ -58,15 +58,24 @@ impl Sessions {
             device_id,
             iat,
             exp: iat
-                .checked_add(self.lifetime)
+                .checked_add(i64::from(self.lifetime))
                 .ok_or(JwtError::InvalidClaims)?,
         };
-        let Value::Object(payload) =
+        let Value::Object(mut payload) =
             serde_json::to_value(&claims).map_err(|_| JwtError::InvalidClaims)?
         else {
             return Err(JwtError::InvalidClaims);
         };
-        let token = jwt::sign_session(&self.registry, payload, SignOptions::default()).await?;
+        payload.remove("exp");
+        let token = jwt::sign_session(
+            &self.registry,
+            payload,
+            SignOptions {
+                expires_in: Some(Duration::from_secs(u64::from(self.lifetime))),
+                ..SignOptions::default()
+            },
+        )
+        .await?;
         if !safe_compact_token(&token) {
             return Err(JwtError::InvalidToken);
         }
@@ -116,15 +125,16 @@ impl Sessions {
             .expect("JWT forms a valid header value");
         credential.set_sensitive(true);
         headers.insert(header::AUTHORIZATION, credential);
-        self.cookie(headers, self.name("token"), token, true, self.lifetime);
+        let max_age = i64::from(self.lifetime);
+        self.cookie(headers, self.name("token"), token, true, max_age);
         self.cookie(
             headers,
             self.name("sessionId"),
             &claims.id.to_string(),
             true,
-            self.lifetime,
+            max_age,
         );
-        self.cookie(headers, "mol_auth", "1", false, self.lifetime);
+        self.cookie(headers, "mol_auth", "1", false, max_age);
     }
 
     pub(crate) fn clear(&self, headers: &mut HeaderMap) {

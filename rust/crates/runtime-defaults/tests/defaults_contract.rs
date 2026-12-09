@@ -29,7 +29,7 @@ use molecule_api::{
     two_factor::TWO_FACTOR,
 };
 use molecule_api_auth::{AuthConfig, DEVICE};
-use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair};
+use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair, WebCryptoJwt};
 use molecule_api_runtime_defaults::{App, Error, Options, Profile, SESSION_KEY};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde::Deserialize;
@@ -201,6 +201,62 @@ fn runtime_profiles_use_scoped_hmac_expiry() {
             Err(Error::InvalidSessionLifetime)
         ));
     }
+}
+
+#[tokio::test]
+async fn portable_session_expiry_overrides_the_bonded_jwt_default() {
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let mut settings = options(Profile::Portable, Some(database));
+    let mut values = settings.config.get_all();
+    values.insert("JWT_EXPIRES_TIME".to_owned(), SecretValue::new("900"));
+    settings.config = Arc::new(Settings(values));
+    let app = App::new(settings).unwrap();
+    let signer = Arc::new(
+        WebCryptoJwt::new(
+            &SecretValue::new("rust-portable-expiry-test-key-fixture"),
+            Some(60),
+        )
+        .unwrap(),
+    );
+    app.bonds().bond(JWT, signer.clone());
+    let auth = app.auth(AuthConfig::default()).await.unwrap();
+    let response = auth
+        .router()
+        .oneshot(
+            Request::post("/users")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"username":"rust-portable-expiry","password":Uuid::new_v4().to_string()})
+                        .to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    assert!(
+        response
+            .headers()
+            .get_all(header::SET_COOKIE)
+            .iter()
+            .any(|header| {
+                header.to_str().is_ok_and(|value| {
+                    value.starts_with("__Host-token=") && value.contains("; Max-Age=900;")
+                })
+            })
+    );
+    let body: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
+    let token = body["accessToken"].as_str().unwrap();
+    let verified = signer.verify(token, VerifyOptions::default()).unwrap();
+    assert_eq!(
+        verified.claims["exp"].as_u64().unwrap() - verified.claims["iat"].as_u64().unwrap(),
+        900
+    );
 }
 
 #[tokio::test]

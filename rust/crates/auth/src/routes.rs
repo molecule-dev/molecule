@@ -201,7 +201,7 @@ impl Auth {
             })
             .map_err(|_| StartupError::InvalidSessionLifetime)?;
         let lifetime =
-            i64::try_from(lifetime.as_secs()).map_err(|_| StartupError::InvalidSessionLifetime)?;
+            u32::try_from(lifetime.as_secs()).map_err(|_| StartupError::InvalidSessionLifetime)?;
         let passwords = Passwords::new(password_provider)
             .await
             .map_err(|_| StartupError::PasswordProvider)?;
