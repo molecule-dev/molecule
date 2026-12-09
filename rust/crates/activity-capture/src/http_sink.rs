@@ -6,14 +6,16 @@ use std::time::Duration;
 use http::{HeaderValue, Method, Request, header};
 use molecule_api::activity::{ActivityEvent, ActivityFuture, ActivitySink};
 use molecule_api::bond::Registry;
+use molecule_api::config::{CONFIG, ConfigProvider};
 use molecule_api::http::{HttpClient, HttpError};
 use molecule_api::logger::{Console, Entry, Level, Logger};
+use molecule_api::secrets::environment;
 use molecule_api_http::{Fetch, ai_transport::secure_endpoint};
 use serde_json::{Map, json};
 use url::Url;
 
 /// Explicit options for the configured ingest URL and credentials.
-/// Omitted options are resolved from the process environment when an event is recorded.
+/// Omitted options are resolved from application configuration and the process environment.
 #[derive(Default)]
 pub struct HttpSinkOptions {
     pub url: Option<String>,
@@ -55,7 +57,12 @@ impl HttpSink {
         self.failures.load(Ordering::Relaxed)
     }
 
-    async fn post(&self, destination: &str, event: ActivityEvent) -> Result<(), HttpError> {
+    async fn post(
+        &self,
+        destination: &str,
+        config: Option<&dyn ConfigProvider>,
+        event: ActivityEvent,
+    ) -> Result<(), HttpError> {
         let url = Url::parse(destination).map_err(|_| HttpError::InvalidConfiguration)?;
         if !secure_endpoint(&url) {
             return Err(HttpError::InvalidConfiguration);
@@ -64,13 +71,17 @@ impl HttpSink {
             .method(Method::POST)
             .uri(url.as_str())
             .header(header::CONTENT_TYPE, "application/json");
-        if let Some(token) = configured(self.options.token.as_deref(), "MOLECULE_VAULT_TOKEN") {
+        if let Some(token) = configured(
+            self.options.token.as_deref(),
+            config,
+            "MOLECULE_VAULT_TOKEN",
+        ) {
             let mut value = HeaderValue::from_str(&format!("Bearer {token}"))
                 .map_err(|_| HttpError::InvalidConfiguration)?;
             value.set_sensitive(true);
             request = request.header(header::AUTHORIZATION, value);
         }
-        if let Some(id) = configured(self.options.app_id.as_deref(), "MOLECULE_APP_ID") {
+        if let Some(id) = configured(self.options.app_id.as_deref(), config, "MOLECULE_APP_ID") {
             request = request.header("x-molecule-app-id", id.as_ref());
         }
         let body = serde_json::to_vec(&event).map_err(|_| HttpError::InvalidRequest)?;
@@ -93,19 +104,34 @@ impl HttpSink {
     }
 }
 
-fn configured<'a>(value: Option<&'a str>, variable: &str) -> Option<Cow<'a, str>> {
+pub(crate) fn configured<'a>(
+    value: Option<&'a str>,
+    config: Option<&dyn ConfigProvider>,
+    variable: &str,
+) -> Option<Cow<'a, str>> {
     value
         .map(Cow::Borrowed)
-        .or_else(|| std::env::var(variable).ok().map(Cow::Owned))
+        .or_else(|| {
+            config
+                .and_then(|config| config.get(variable))
+                .or_else(|| environment(variable))
+                .map(|value| Cow::Owned(value.expose().to_owned()))
+        })
         .filter(|value| !value.is_empty())
 }
 
 impl ActivitySink for HttpSink {
     fn record(&self, event: ActivityEvent) -> ActivityFuture<'_> {
         Box::pin(async move {
-            let Some(destination) =
-                configured(self.options.url.as_deref(), "MOLECULE_ACTIVITY_URL")
-            else {
+            let config = self
+                .application
+                .upgrade()
+                .and_then(|application| application.get(CONFIG));
+            let Some(destination) = configured(
+                self.options.url.as_deref(),
+                config.as_deref(),
+                "MOLECULE_ACTIVITY_URL",
+            ) else {
                 self.emit(Entry {
                     level: Level::Debug,
                     message: "Activity ingest URL is not configured",
@@ -113,7 +139,7 @@ impl ActivitySink for HttpSink {
                 });
                 return Ok(());
             };
-            if let Err(error) = self.post(&destination, event).await {
+            if let Err(error) = self.post(&destination, config.as_deref(), event).await {
                 self.failures.fetch_add(1, Ordering::Relaxed);
                 let mut fields = Map::new();
                 if let HttpError::Rejected(status) = error {

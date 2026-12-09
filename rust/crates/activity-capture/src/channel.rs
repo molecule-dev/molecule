@@ -1,9 +1,9 @@
-use std::sync::{Arc, Weak};
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use chrono::Utc;
 use http::HeaderMap;
-use molecule_api::activity::{self, ActivitySink, ActivityType};
+use molecule_api::activity::{ActivitySink, ActivityType};
 use molecule_api::bond::Registry;
 use molecule_api::channel::{
     ChannelError, ChannelProvider, Features, InboundMessage, OutboundMessage, SendResult,
@@ -11,17 +11,12 @@ use molecule_api::channel::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::event::{Event, delivery_status};
+use crate::event::{CaptureSink, Event, delivery_status};
 
 /// A channel that captures outgoing messages and can delegate delivery to a bonded provider.
 pub struct ChannelCapture {
     sink: CaptureSink,
     delivery: Option<Arc<dyn ChannelProvider>>,
-}
-
-enum CaptureSink {
-    Fixed(Arc<dyn ActivitySink>),
-    Bonded(Weak<Registry>),
 }
 
 impl ChannelCapture {
@@ -38,7 +33,7 @@ impl ChannelCapture {
         delivery: Option<Arc<dyn ChannelProvider>>,
     ) -> Self {
         Self {
-            sink: CaptureSink::Bonded(Arc::downgrade(registry)),
+            sink: CaptureSink::application(registry),
             delivery,
         }
     }
@@ -66,22 +61,19 @@ impl ChannelProvider for ChannelCapture {
                 delivered_at: Utc::now(),
             })
         };
-        let event = Event {
+        Event {
             id,
             category: ActivityType::Channel,
             recipient: recipient.to_owned(),
             summary: message.text().map(str::to_owned),
             payload: json!({"to":recipient, "message":message}),
-        };
-        let status = delivery_status(self.delivery.is_some());
-        match &self.sink {
-            CaptureSink::Fixed(sink) => event.record(sink.as_ref(), status, &result).await,
-            CaptureSink::Bonded(registry) => {
-                if let Some(registry) = registry.upgrade() {
-                    activity::record(&registry, event.into_activity(status, &result)).await;
-                }
-            }
         }
+        .record(
+            &self.sink,
+            delivery_status(self.delivery.is_some()),
+            &result,
+        )
+        .await;
         result
     }
 

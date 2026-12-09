@@ -1,8 +1,9 @@
 use std::sync::{Arc, Once, Weak};
 
-use molecule_api::activity::{ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink};
+use molecule_api::activity::{self, ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink};
 use molecule_api::bond::{Category, Registry};
 use molecule_api::channel::CHANNEL;
+use molecule_api::config::CONFIG;
 use molecule_api::email::EMAILS;
 use molecule_api::http::HttpError;
 use molecule_api::push::PUSH;
@@ -10,6 +11,7 @@ use molecule_api::sms::SMS;
 use molecule_api::webhook::WEBHOOK;
 use molecule_api_email::Capture;
 
+use crate::http_sink::configured;
 use crate::{ChannelCapture, HttpSink, HttpSinkOptions, PushCapture, SmsCapture, WebhookCapture};
 
 const SETUP: Category<Once> = Category::new("activity-capture");
@@ -30,10 +32,13 @@ impl Mode {
 
 /// Configure the HTTP sink when the hosting app explicitly supplies an activity URL.
 pub fn setup_from_environment(registry: &Arc<Registry>) -> Result<bool, HttpError> {
-    if std::env::var("MOLECULE_ACTIVITY_URL").map_or(true, |url| url.is_empty()) {
+    let config = registry.get(CONFIG);
+    if configured(None, config.as_deref(), "MOLECULE_ACTIVITY_URL").is_none() {
         return Ok(false);
     }
-    let mode = if std::env::var("MOLECULE_ACTIVITY_MODE").as_deref() == Ok("tee") {
+    let mode = if configured(None, config.as_deref(), "MOLECULE_ACTIVITY_MODE").as_deref()
+        == Some("tee")
+    {
         Mode::Tee
     } else {
         Mode::Intercept
@@ -62,32 +67,44 @@ pub fn install(registry: &Arc<Registry>, sink: Arc<dyn ActivitySink>, mode: Mode
         if let Some(provider) = registry.get(SMS) {
             registry.bond(
                 SMS,
-                Arc::new(SmsCapture::new(sink.clone(), mode.delivery(provider))),
+                Arc::new(SmsCapture::from_registry(registry, mode.delivery(provider))),
             );
         }
         if let Some(provider) = registry.get(PUSH) {
             registry.bond(
                 PUSH,
-                Arc::new(PushCapture::new(sink.clone(), mode.delivery(provider))),
+                Arc::new(PushCapture::from_registry(
+                    registry,
+                    mode.delivery(provider),
+                )),
             );
         }
         if let Some(provider) = registry.get(WEBHOOK) {
             registry.bond(
                 WEBHOOK,
-                Arc::new(WebhookCapture::new(sink.clone(), mode.delivery(provider))),
+                Arc::new(WebhookCapture::from_registry(
+                    registry,
+                    mode.delivery(provider),
+                )),
             );
         }
         if let Some(provider) = registry.get(CHANNEL) {
             registry.bond(
                 CHANNEL,
-                Arc::new(ChannelCapture::new(sink.clone(), mode.delivery(provider))),
+                Arc::new(ChannelCapture::from_registry(
+                    registry,
+                    mode.delivery(provider),
+                )),
             );
         }
         for (name, provider) in registry.named(CHANNEL) {
             registry.bond_named(
                 CHANNEL,
                 name,
-                Arc::new(ChannelCapture::new(sink.clone(), mode.delivery(provider))),
+                Arc::new(ChannelCapture::from_registry(
+                    registry,
+                    mode.delivery(provider),
+                )),
             );
         }
         installed = true;
@@ -100,8 +117,8 @@ struct RegistrySink(Weak<Registry>);
 impl ActivitySink for RegistrySink {
     fn record(&self, event: ActivityEvent) -> ActivityFuture<'_> {
         Box::pin(async move {
-            if let Some(sink) = self.0.upgrade().and_then(|registry| registry.get(ACTIVITY)) {
-                return sink.record(event).await;
+            if let Some(registry) = self.0.upgrade() {
+                activity::record(&registry, event).await;
             }
             Ok(())
         })

@@ -41,7 +41,7 @@
         "@molecule/api-sms-capture",
         "@molecule/api-webhook-capture"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "setup_intercepts_existing_named_bonds_with_one_concurrent_installation",
@@ -50,6 +50,11 @@
         },
         {
           "case": "http_activity_uses_only_configured_ingest_and_is_best_effort",
+          "mode": "stub-server",
+          "path": "rust/crates/activity-capture/tests/http_contract.rs"
+        },
+        {
+          "case": "setup_activity_uses_app_configuration_for_tee_and_intercept_ingest",
           "mode": "stub-server",
           "path": "rust/crates/activity-capture/tests/http_contract.rs"
         }
@@ -15224,10 +15229,15 @@
         "@molecule/api-activity",
         "@molecule/api-sms"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sms_capture_counts_batch_failures_without_aborting_delivery",
+          "mode": "contract",
+          "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+        },
+        {
+          "case": "sms_and_webhook_capture_resolve_the_current_application_sink",
           "mode": "contract",
           "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
         }
@@ -16654,10 +16664,15 @@
         "@molecule/api-activity",
         "@molecule/api-webhook"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "webhook_capture_preserves_dispatch_and_passes_through_management",
+          "mode": "contract",
+          "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+        },
+        {
+          "case": "sms_and_webhook_capture_resolve_the_current_application_sink",
           "mode": "contract",
           "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
         }

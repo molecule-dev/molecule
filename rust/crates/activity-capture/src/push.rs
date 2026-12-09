@@ -3,6 +3,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use molecule_api::activity::{ActivitySink, ActivityType};
+use molecule_api::bond::Registry;
 use molecule_api::push::{
     Notification, PushError, PushProvider, SendOptions, SendResult, Subscription, VapidConfig,
     VapidKeys,
@@ -11,17 +12,30 @@ use serde_json::json;
 use url::Url;
 use uuid::Uuid;
 
-use crate::event::{Event, delivery_status};
+use crate::event::{CaptureSink, Event, delivery_status};
 
 /// Capture notification outcomes without recording subscription credentials or capability URLs.
 pub struct PushCapture {
-    sink: Arc<dyn ActivitySink>,
+    sink: CaptureSink,
     delivery: Option<Arc<dyn PushProvider>>,
 }
 
 impl PushCapture {
     pub fn new(sink: Arc<dyn ActivitySink>, delivery: Option<Arc<dyn PushProvider>>) -> Self {
-        Self { sink, delivery }
+        Self {
+            sink: CaptureSink::Fixed(sink),
+            delivery,
+        }
+    }
+
+    pub fn from_registry(
+        registry: &Arc<Registry>,
+        delivery: Option<Arc<dyn PushProvider>>,
+    ) -> Self {
+        Self {
+            sink: CaptureSink::application(registry),
+            delivery,
+        }
     }
 }
 
@@ -107,7 +121,7 @@ impl PushProvider for PushCapture {
             payload,
         }
         .record(
-            self.sink.as_ref(),
+            &self.sink,
             delivery_status(self.delivery.is_some()),
             &outcome,
         )

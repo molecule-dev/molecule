@@ -3,6 +3,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::Utc;
 use molecule_api::activity::{ActivitySink, ActivityType};
+use molecule_api::bond::Registry;
 use molecule_api::webhook::{
     Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookError,
     WebhookProvider,
@@ -10,17 +11,30 @@ use molecule_api::webhook::{
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::event::{Event, delivery_status};
+use crate::event::{CaptureSink, Event, delivery_status};
 
 /// An intercept-only webhook or a recorder that tees a real provider without changing its results.
 pub struct WebhookCapture {
-    sink: Arc<dyn ActivitySink>,
+    sink: CaptureSink,
     delivery: Option<Arc<dyn WebhookProvider>>,
 }
 
 impl WebhookCapture {
     pub fn new(sink: Arc<dyn ActivitySink>, delivery: Option<Arc<dyn WebhookProvider>>) -> Self {
-        Self { sink, delivery }
+        Self {
+            sink: CaptureSink::Fixed(sink),
+            delivery,
+        }
+    }
+
+    pub fn from_registry(
+        registry: &Arc<Registry>,
+        delivery: Option<Arc<dyn WebhookProvider>>,
+    ) -> Self {
+        Self {
+            sink: CaptureSink::application(registry),
+            delivery,
+        }
     }
 }
 
@@ -71,7 +85,7 @@ impl WebhookProvider for WebhookCapture {
             payload: json!({"event":event, "payload":payload}),
         }
         .record(
-            self.sink.as_ref(),
+            &self.sink,
             delivery_status(self.delivery.is_some()),
             &result,
         )

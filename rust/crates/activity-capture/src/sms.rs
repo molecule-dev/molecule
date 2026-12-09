@@ -2,21 +2,32 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use molecule_api::activity::{ActivitySink, ActivityStatus, ActivityType};
+use molecule_api::bond::Registry;
 use molecule_api::sms::{DeliveryStatus, SendOptions, SendResult, SmsError, SmsProvider, Status};
 use serde_json::json;
 use uuid::Uuid;
 
-use crate::event::{Event, delivery_status};
+use crate::event::{CaptureSink, Event, delivery_status};
 
 /// Capture individual SMS delivery outcomes, including logical failures in a batch.
 pub struct SmsCapture {
-    sink: Arc<dyn ActivitySink>,
+    sink: CaptureSink,
     delivery: Option<Arc<dyn SmsProvider>>,
 }
 
 impl SmsCapture {
     pub fn new(sink: Arc<dyn ActivitySink>, delivery: Option<Arc<dyn SmsProvider>>) -> Self {
-        Self { sink, delivery }
+        Self {
+            sink: CaptureSink::Fixed(sink),
+            delivery,
+        }
+    }
+
+    pub fn from_registry(registry: &Arc<Registry>, delivery: Option<Arc<dyn SmsProvider>>) -> Self {
+        Self {
+            sink: CaptureSink::application(registry),
+            delivery,
+        }
     }
 }
 
@@ -57,7 +68,7 @@ impl SmsProvider for SmsCapture {
             summary: Some(message.to_owned()),
             payload,
         }
-        .record(self.sink.as_ref(), status, &result)
+        .record(&self.sink, status, &result)
         .await;
         result
     }

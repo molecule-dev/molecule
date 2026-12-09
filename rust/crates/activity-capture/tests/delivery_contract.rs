@@ -303,6 +303,54 @@ impl Logger for RecordedWarnings {
     }
 }
 
+#[tokio::test]
+async fn sms_and_webhook_capture_resolve_the_current_application_sink() {
+    use sms::SmsProvider as _;
+
+    let registry = Arc::new(Registry::default());
+    let warnings = Arc::new(RecordedWarnings::default());
+    registry.bond(LOGGER, warnings.clone());
+    let sms = SmsCapture::from_registry(&registry, None);
+    let webhook = WebhookCapture::from_registry(&registry, None);
+    let unrecorded = sms
+        .send("rust-sms-unbonded", "rust-message", None)
+        .await
+        .unwrap();
+    assert!(unrecorded.id.starts_with("captured-"));
+    let first = Arc::new(BrokenSink::default());
+    activity::set_sink(&registry, first.clone()).unwrap();
+    let sent = sms
+        .send("rust-sms-bonded", "rust-sms-body", None)
+        .await
+        .unwrap();
+    assert_eq!(sent.status, sms::Status::Sent);
+    assert_eq!(
+        sms.status(&sent.id).await.unwrap().status,
+        sms::Status::Sent
+    );
+    let second = Arc::new(BrokenSink::default());
+    activity::set_sink(&registry, second.clone()).unwrap();
+    let deliveries = webhook
+        .dispatch("rust-webhook-scoped", &json!({"fixture":"rust-captured"}))
+        .await
+        .unwrap();
+    assert_eq!(deliveries.len(), 1);
+    assert!(deliveries[0].success);
+    let sms_events = first.0.lock().unwrap();
+    assert_eq!(sms_events.len(), 1);
+    assert_eq!(sms_events[0].recipient.as_deref(), Some("rust-sms-bonded"));
+    let hook_events = second.0.lock().unwrap();
+    assert_eq!(hook_events.len(), 1);
+    assert_eq!(
+        hook_events[0].recipient.as_deref(),
+        Some("rust-webhook-scoped")
+    );
+    assert_eq!(
+        *warnings.0.lock().unwrap(),
+        [json!({"eventType":"sms"}), json!({"eventType":"webhook"})]
+    );
+}
+
 struct Webhook;
 
 #[async_trait]

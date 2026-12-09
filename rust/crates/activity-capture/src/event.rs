@@ -1,9 +1,22 @@
 use std::fmt::Display;
+use std::sync::{Arc, Weak};
 
 use chrono::{SecondsFormat, Utc};
-use molecule_api::activity::{ActivityEvent, ActivitySink, ActivityStatus, ActivityType};
+use molecule_api::activity::{self, ActivityEvent, ActivitySink, ActivityStatus, ActivityType};
+use molecule_api::bond::Registry;
 use serde::Serialize;
 use serde_json::{Value, json};
+
+pub(crate) enum CaptureSink {
+    Fixed(Arc<dyn ActivitySink>),
+    Application(Weak<Registry>),
+}
+
+impl CaptureSink {
+    pub(crate) fn application(registry: &Arc<Registry>) -> Self {
+        Self::Application(Arc::downgrade(registry))
+    }
+}
 
 pub(crate) struct Event {
     pub id: String,
@@ -16,14 +29,24 @@ pub(crate) struct Event {
 impl Event {
     pub(crate) async fn record<T: Serialize, E: Display>(
         self,
-        sink: &dyn ActivitySink,
+        sink: &CaptureSink,
         successful: ActivityStatus,
         result: &Result<T, E>,
     ) {
-        let _ = sink.record(self.into_activity(successful, result)).await;
+        let event = self.into_activity(successful, result);
+        match sink {
+            CaptureSink::Fixed(sink) => {
+                let _ = sink.record(event).await;
+            }
+            CaptureSink::Application(registry) => {
+                if let Some(registry) = registry.upgrade() {
+                    activity::record(&registry, event).await;
+                }
+            }
+        }
     }
 
-    pub(crate) fn into_activity<T: Serialize, E: Display>(
+    fn into_activity<T: Serialize, E: Display>(
         self,
         successful: ActivityStatus,
         result: &Result<T, E>,
