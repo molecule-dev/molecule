@@ -90,7 +90,7 @@ async fn follow_contract(database: Arc<dyn Database>) {
     let (other, other_token) = account(&app).await;
     let token = Some(token.as_str());
     let other_token = Some(other_token.as_str());
-    let target = format!("rust-{}", Uuid::new_v4());
+    let target = format!("rust-z-{}", Uuid::new_v4());
     let follow = format!("/follow/project/{target}");
     let check = format!("/follow/check/project/{target}");
     let followers = format!("/project/{target}/followers");
