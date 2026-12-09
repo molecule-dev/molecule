@@ -3137,9 +3137,11 @@
     ]
   },
   "@molecule/api-content-moderation-openai": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/moderation/openai/openai.go"
+      "go/bonds/moderation/openai/openai.go",
+      "go/bonds/moderation/openai/browser_js.go",
+      "go/bonds/moderation/openai/secrets.go"
     ],
     "checks": [
       {
@@ -3152,6 +3154,27 @@
         "path": "go/bonds/moderation/openai/openai_test.go",
         "case": "TestOpenAIModerationCredentialLive",
         "receipt": "go/evidence/vendor-live-openai-moderation-66fc881c78.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/moderation/openai/openai_test.go",
+        "case": "TestOpenAIModerationConfigurationStaysScoped"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/moderation/openai/openai_test.go",
+        "case": "TestOpenAIToModerationResult"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/content-moderation-openai"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/moderation/openai/openai_test.go",
+        "case": "TestOpenAIModerationCredentialLive",
+        "receipt": "go/evidence/vendor-live-openai-moderation-c3ea8e0a74.json"
       }
     ]
   },
