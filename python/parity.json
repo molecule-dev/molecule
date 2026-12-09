@@ -10368,7 +10368,7 @@
         "@molecule/api-payments",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_payment_records.py",
@@ -10378,6 +10378,11 @@
         {
           "path": "python/tests/test_payment_records.py",
           "case": "transaction claims and concurrent conflict handling, customer metadata lookup, account and platform isolation, and deletion on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_payment_records.py",
+          "case": "original TypeScript plan defaults and translation keys, custom catalog registration, validation schemas, calendar periods, receipt persistence, account-scoped lookups, deletion, failed writes, and payment record analytics match Python on live SQLite and PostgreSQL",
           "mode": "local-live"
         }
       ],

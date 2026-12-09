@@ -152,9 +152,13 @@ class Plan(TypedDict):
     price: str
     autoRenews: NotRequired[bool]
     title: str
+    titleKey: NotRequired[str]
     description: str
+    descriptionKey: NotRequired[str]
     shortDescription: NotRequired[str]
+    shortDescriptionKey: NotRequired[str]
     highlightedDescription: NotRequired[str]
+    highlightedDescriptionKey: NotRequired[str]
     capabilities: Mapping[str, bool]
 
 

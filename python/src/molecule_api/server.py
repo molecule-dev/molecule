@@ -422,10 +422,12 @@ def create_app(
         schemas.extend(("users.sql", "usersSecrets.sql"))
     elif selected & {PROJECT, WORKSPACE, AI_CONVERSATION}:
         schemas.append("users.sql")
+    payment_records = None
     if PAYMENT in selected:
         schemas.append("payments.sql")
         if not bonds.is_bonded("paymentRecords"):
-            bonds.bond("paymentRecords", PaymentRecords(store))
+            payment_records = PaymentRecords(store, bonds)
+            bonds.bond("paymentRecords", payment_records)
         if not bonds.is_bonded("plans"):
             i18n = bonds.get("i18n")
             bonds.bond(
@@ -642,6 +644,8 @@ def create_app(
                 lifecycle.mark_ready()
             if analytics_tasks is not None:
                 stack.push_async_callback(analytics_tasks.drain)
+            if payment_records is not None:
+                stack.push_async_callback(payment_records.drain)
             try:
                 yield
             finally:

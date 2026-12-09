@@ -6179,11 +6179,12 @@
     ]
   },
   "@molecule/api-resource-payment": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/resources/payment_records.py", "python/src/molecule_api/schemas/payments.sql", "python/src/molecule_api/resources/user_payments.py"],
     "checks": [
       {"path": "python/tests/test_payment_records.py", "case": "platform and price resolution with catalog defaults and calendar-based billing periods", "mode": "contract"},
-      {"path": "python/tests/test_payment_records.py", "case": "transaction claims and concurrent conflict handling, customer metadata lookup, account and platform isolation, and deletion on SQLite and live PostgreSQL", "mode": "local-live"}
+      {"path": "python/tests/test_payment_records.py", "case": "transaction claims and concurrent conflict handling, customer metadata lookup, account and platform isolation, and deletion on SQLite and live PostgreSQL", "mode": "local-live"},
+      {"path": "python/tests/test_payment_records.py", "case": "original TypeScript plan defaults and translation keys, custom catalog registration, validation schemas, calendar periods, receipt persistence, account-scoped lookups, deletion, failed writes, and payment record analytics match Python on live SQLite and PostgreSQL", "mode": "local-live"}
     ]
   },
   "@molecule/api-resource-payment-method": {
