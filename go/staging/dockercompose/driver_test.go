@@ -76,6 +76,20 @@ func TestStagingComposeArtifacts(t *testing.T) {
 	}
 }
 
+func TestStagingComposePortablePortAndLogHelpers(t *testing.T) {
+	for _, fixture := range []struct {
+		slug        string
+		width, port int
+	}{{"go-café-🎯", 100, 4099}, {"go-стенд", 97, 4093}, {"go-basic", 100, 4076}} {
+		if got := FallbackPort(4000, fixture.slug, fixture.width); got != fixture.port {
+			t.Fatalf("fallback port for %q = %d, want %d", fixture.slug, got, fixture.port)
+		}
+	}
+	if lines := stringLines("  go-output\n\n \n go-ready \n"); !slices.Equal(lines, []string{"  go-output", " ", " go-ready "}) {
+		t.Fatal("Docker log snapshots lost meaningful whitespace")
+	}
+}
+
 func TestStagingComposeLifecycleContract(t *testing.T) {
 	project := prepareProject(t, true)
 	var calls [][]string

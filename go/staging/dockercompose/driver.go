@@ -5,7 +5,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"hash/fnv"
 	"maps"
 	"os"
 	"os/exec"
@@ -15,6 +14,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode/utf16"
 
 	"github.com/gofrs/flock"
 
@@ -92,9 +92,11 @@ func FallbackPort(base int, slug string, width int) int {
 	if width < 1 {
 		width = 100
 	}
-	hash := fnv.New32a()
-	_, _ = hash.Write([]byte(slug))
-	return base + int(uint64(hash.Sum32())%uint64(width))
+	hash := uint32(0x811c9dc5)
+	for _, unit := range utf16.Encode([]rune(slug)) {
+		hash = (hash ^ uint32(unit)) * 0x01000193
+	}
+	return base + int(uint64(hash)%uint64(width))
 }
 
 func (d *Driver) CheckPrerequisites(ctx context.Context) (staging.Prerequisites, error) {
@@ -171,6 +173,6 @@ func lockEnvironment(ctx context.Context, project, slug string, fn func(*os.Root
 }
 
 func stringLines(text string) []string {
-	lines := strings.Split(strings.TrimSpace(text), "\n")
-	return slices.DeleteFunc(lines, func(line string) bool { return strings.TrimSpace(line) == "" })
+	lines := strings.Split(text, "\n")
+	return slices.DeleteFunc(lines, func(line string) bool { return line == "" })
 }
