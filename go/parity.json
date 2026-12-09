@@ -18539,12 +18539,44 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-message"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_test.go",
+          "case": "TestSQLiteDirectMessagesHTTP",
+          "receipt": "go/evidence/local-live-direct-message-validation-1630462cf8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/direct_messages_test.go",
+          "case": "TestPostgreSQLDirectMessagesHTTP",
+          "receipt": "go/evidence/local-live-direct-message-validation-1630462cf8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/resource_routes_test.go",
+          "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-message",
+          "receipt": "go/evidence/local-live-direct-message-validation-1630462cf8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-message/browser",
+          "receipt": "go/evidence/local-live-direct-message-validation-1630462cf8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-message/node",
+          "receipt": "go/evidence/local-live-direct-message-validation-1630462cf8.json"
         }
       ],
       "implementation": [
         "go/resources/message/types.go",
         "go/resources/message/message.go",
-        "go/app/direct_messages.go"
+        "go/app/direct_messages.go",
+        "go/resources/message/request.go",
+        "go/resources/message/browser_js.go"
       ]
     },
     "@molecule/api-resource-notification": {
