@@ -3,6 +3,7 @@ package webcrypto_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"os/exec"
 	"strings"
@@ -21,6 +22,12 @@ func TestWebCryptoJWTContract(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), secret) ||
+		fmt.Sprintf("%#v %+v", config, config) != "Web Crypto JWT configuration Web Crypto JWT configuration" ||
+		fmt.Sprintf("%#v %+v", provider, provider) != "Web Crypto JWT provider Web Crypto JWT provider" {
+		t.Fatal("formatted Web Crypto bindings disclosed signing material")
+	}
 	payload := map[string]any{"sub": "go-subject", "iat": 7, "exp": 8, "values": []string{"one", "two"}}
 	signed, err := provider.Sign(payload)
 	if err != nil || payload["iat"] != 7 || payload["exp"] != 8 {
@@ -31,19 +38,27 @@ func TestWebCryptoJWTContract(t *testing.T) {
 		t.Fatalf("invalid JWT claims = %#v, %v", parsed, err)
 	}
 	unsigned := signed[:strings.LastIndex(signed, ".")+1]
-	if webcrypto.Decode("invalid") != nil || webcrypto.Decode(unsigned)["sub"] != "go-subject" {
+	if provider.Decode("invalid") != nil || provider.Decode(unsigned)["sub"] != "go-subject" || webcrypto.Decode(unsigned)["sub"] != "go-subject" {
 		t.Fatal("unsigned inspection did not preserve the payload shape")
 	}
 	for name, claims := range map[string]jwt.MapClaims{
-		"expired": {"iat": now.Unix() - 100, "exp": now.Unix() - 1},
-		"no-iat":  {"exp": now.Unix() + 100},
-		"no-exp":  {"iat": now.Unix()},
-		"no-type": {"iat": now.Unix(), "exp": now.Unix() + 100},
+		"expired":          {"iat": now.Unix() - 100, "exp": now.Unix() - 1},
+		"no-iat":           {"exp": now.Unix() + 100},
+		"no-exp":           {"iat": now.Unix()},
+		"no-type":          {"iat": now.Unix(), "exp": now.Unix() + 100},
+		"unknown-critical": {"iat": now.Unix(), "exp": now.Unix() + 100},
+		"unencoded":        {"iat": now.Unix(), "exp": now.Unix() + 100},
 	} {
 		t.Run(name, func(t *testing.T) {
 			token := jwt.NewWithClaims(jwt.SigningMethodHS256, claims)
-			if name == "no-type" {
+			switch name {
+			case "no-type":
 				delete(token.Header, "typ")
+			case "unknown-critical":
+				token.Header["crit"] = []string{"go-unknown"}
+				token.Header["go-unknown"] = "go-fixture"
+			case "unencoded":
+				token.Header["b64"] = false
 			}
 			encoded, err := token.SignedString([]byte(secret))
 			if err != nil {

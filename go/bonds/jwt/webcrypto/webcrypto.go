@@ -10,8 +10,10 @@ import (
 	"maps"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	jose "github.com/golang-jwt/jwt/v5"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 )
 
 var ErrToken = errors.New("webcrypto jwt: invalid token")
@@ -23,10 +25,13 @@ const (
 )
 
 type Config struct {
-	Secret           string
+	Secret           string `json:"-"`
 	ExpiresInSeconds *int64
-	Clock            func() time.Time
+	Clock            func() time.Time `json:"-"`
 }
+
+func (Config) String() string     { return "Web Crypto JWT configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	key      []byte
@@ -34,9 +39,14 @@ type Provider struct {
 	clock    func() time.Time
 }
 
+var _ jwt.ClaimsProvider = (*Provider)(nil)
+
+func (*Provider) String() string     { return "Web Crypto JWT provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func New(config Config) (*Provider, error) {
-	if len(config.Secret) < 32 {
-		return nil, errors.New("webcrypto jwt: secret must contain at least 32 bytes")
+	if len(config.Secret) < 32 || !utf8.ValidString(config.Secret) {
+		return nil, errors.New("webcrypto jwt: secret must be valid UTF-8 and contain at least 32 bytes")
 	}
 	lifetime := int64(defaultLifetime)
 	if config.ExpiresInSeconds != nil {
@@ -79,6 +89,12 @@ func (p *Provider) Verify(token string) (map[string]any, error) {
 		if strings.TrimPrefix(strings.ToLower(typ), "application/") != "jwt" {
 			return nil, ErrToken
 		}
+		if _, critical := t.Header["crit"]; critical {
+			return nil, ErrToken
+		}
+		if encoded, defined := t.Header["b64"]; defined && encoded != true {
+			return nil, ErrToken
+		}
 		return p.key, nil
 	}, jose.WithValidMethods([]string{"HS256"}), jose.WithExpirationRequired(), jose.WithIssuedAt(),
 		jose.WithJSONNumber(), jose.WithStrictDecoding(), jose.WithTimeFunc(p.clock))
@@ -91,6 +107,9 @@ func (p *Provider) Verify(token string) (map[string]any, error) {
 	}
 	return claims, nil
 }
+
+// Decode reads unverified claims through the configured provider's inspection API.
+func (*Provider) Decode(token string) map[string]any { return Decode(token) }
 
 // Decode reads unsigned claims for inspection. Only Verify authenticates a token.
 func Decode(token string) map[string]any {
