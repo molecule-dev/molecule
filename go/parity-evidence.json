@@ -11080,26 +11080,27 @@
     ]
   },
   "@molecule/api-resource-grade": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/grade/types.go",
       "go/resources/grade/catalog.go",
       "go/resources/grade/aggregate.go",
       "go/app/grades.go",
-      "go/internal/resourcewire/shards.go"
+      "go/internal/resourcewire/shards.go",
+      "go/resources/grade/browser_js.go"
     ],
     "checks": [
       {
         "mode": "local-live",
         "path": "go/app/grades_test.go",
         "case": "TestSQLiteGradeHTTP",
-        "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
+        "receipt": "go/evidence/local-live-grade-claims-7a6a0acd9c.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/grades_test.go",
         "case": "TestPostgreSQLGradeHTTP",
-        "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
+        "receipt": "go/evidence/local-live-grade-claims-7a6a0acd9c.json"
       },
       {
         "mode": "client-e2e",
