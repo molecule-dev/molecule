@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -50,20 +51,28 @@ func (h handlers) mountDirectMessages(r chi.Router) {
 }
 
 func (h handlers) createDirectThread(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		ParticipantID string `json:"participantId"`
-	}
-	if !directMessageInput(w, r, &input) {
+	participant, ok := directMessageInput(w, r, message.DecodeThreadInput)
+	if !ok {
 		return
 	}
-	out, err := h.directMessages.GetOrCreateThread(r.Context(), viewer.UserID, input.ParticipantID)
-	directMessageResponse(w, 201, out, err, "threadCreateFailed", "Failed to create message thread")
+	out, err := h.directMessages.GetOrCreateThread(r.Context(), viewer.UserID, participant)
+	switch {
+	case errors.Is(err, message.ErrInput):
+		directMessageValidation(w, "Participant ID is invalid")
+	case errors.Is(err, message.ErrThread):
+		httpmiddleware.WriteError(w, 500, "message.error.threadCreateFailed", "Failed to create thread")
+	default:
+		directMessageResponse(w, 201, out, err, "threadCreateFailed", "Failed to create thread")
+	}
 }
 
 func (h handlers) listDirectThreads(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, offset := queryLimitOffset(r)
+	limit, offset := queryDecimalBounds(r)
+	if limit < 0 {
+		limit = 1
+	}
 	out, err := h.directMessages.ListThreads(r.Context(), viewer.UserID, limit, offset)
-	directMessageResponse(w, 200, out, err, "listThreadsFailed", "Failed to list message threads")
+	directMessageResponse(w, 200, out, err, "listThreadsFailed", "Failed to list threads")
 }
 
 func (h handlers) directUnreadCount(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -73,30 +82,40 @@ func (h handlers) directUnreadCount(w http.ResponseWriter, r *http.Request, view
 
 func (h handlers) readDirectThread(w http.ResponseWriter, r *http.Request, viewer identity) {
 	out, err := h.directMessages.Read(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"))
-	directMessageResponse(w, 200, out, err, "readThreadFailed", "Failed to read message thread")
+	directMessageResponse(w, 200, out, err, "readThreadFailed", "Failed to read thread")
 }
 
 func (h handlers) listDirectMessages(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, _ := queryLimitOffset(r)
+	limit, _ := queryDecimalBounds(r)
+	if limit < 0 {
+		limit = 1
+	}
+	threadID := chi.URLParam(r, "threadId")
 	var before *time.Time
-	if raw := r.URL.Query().Get("before"); raw != "" {
-		date, err := time.Parse(time.RFC3339Nano, raw)
+	if values := r.URL.Query()["before"]; len(values) == 1 && values[0] != "" {
+		date, err := time.Parse(time.RFC3339Nano, values[0])
 		if err != nil {
-			directMessageResponse(w, 400, nil, message.ErrInput, "", "")
+			date, err = time.Parse(time.DateOnly, values[0])
+		}
+		if err != nil {
+			// Resolve the participant before disclosing a cursor error.
+			if _, accessErr := h.directMessages.Read(r.Context(), viewer.UserID, threadID); accessErr != nil {
+				directMessageResponse(w, 200, nil, accessErr, "listMessagesFailed", "Failed to list messages")
+				return
+			}
+			directMessageValidation(w, "Invalid message timestamp")
 			return
 		}
+		date = date.Truncate(time.Millisecond)
 		before = &date
 	}
-	out, err := h.directMessages.ListMessages(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"), limit, before)
+	out, err := h.directMessages.ListMessages(r.Context(), viewer.UserID, threadID, limit, before)
 	directMessageResponse(w, 200, out, err, "listMessagesFailed", "Failed to list messages")
 }
 
 func (h handlers) sendDirectMessage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Body        string               `json:"body"`
-		Attachments []message.Attachment `json:"attachments"`
-	}
-	if !directMessageInput(w, r, &input) {
+	input, ok := directMessageInput(w, r, message.DecodeSendInput)
+	if !ok {
 		return
 	}
 	out, err := h.directMessages.Send(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"), input.Body, input.Attachments)
@@ -105,17 +124,15 @@ func (h handlers) sendDirectMessage(w http.ResponseWriter, r *http.Request, view
 
 func (h handlers) markDirectThreadRead(w http.ResponseWriter, r *http.Request, viewer identity) {
 	err := h.directMessages.MarkRead(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"))
-	directMessageResponse(w, 204, nil, err, "markReadFailed", "Failed to mark messages as read")
+	directMessageResponse(w, 204, nil, err, "markReadFailed", "Failed to mark thread as read")
 }
 
 func (h handlers) editDirectMessage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Body string `json:"body"`
-	}
-	if !directMessageInput(w, r, &input) {
+	body, ok := directMessageInput(w, r, message.DecodeEditInput)
+	if !ok {
 		return
 	}
-	out, err := h.directMessages.Edit(r.Context(), viewer.UserID, chi.URLParam(r, "messageId"), input.Body)
+	out, err := h.directMessages.Edit(r.Context(), viewer.UserID, chi.URLParam(r, "messageId"), body)
 	directMessageResponse(w, 200, out, err, "editFailed", "Failed to edit message")
 }
 
@@ -124,16 +141,22 @@ func (h handlers) deleteDirectMessage(w http.ResponseWriter, r *http.Request, vi
 	directMessageResponse(w, 204, nil, err, "deleteFailed", "Failed to delete message")
 }
 
-func directMessageInput(w http.ResponseWriter, r *http.Request, input any) bool {
+func directMessageInput[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []string)) (T, bool) {
 	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
+	var zero T
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return zero, false
 	}
-	if json.Unmarshal(raw, input) != nil {
-		directMessageResponse(w, 400, nil, message.ErrInput, "", "")
-		return false
+	input, issues := decode(raw)
+	if len(issues) != 0 {
+		directMessageValidation(w, strings.Join(issues, ", "))
+		return zero, false
 	}
-	return true
+	return input, true
+}
+
+func directMessageValidation(w http.ResponseWriter, diagnostic string) {
+	httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{ErrorKey: "message.error.validationFailed", Error: diagnostic})
 }
 
 func directMessageResponse(w http.ResponseWriter, status int, result any, err error, code, label string) {
@@ -143,11 +166,11 @@ func directMessageResponse(w http.ResponseWriter, status int, result any, err er
 	case errors.Is(err, message.ErrParticipant):
 		httpmiddleware.WriteError(w, 403, "message.error.notParticipant", "You are not a participant in this thread")
 	case errors.Is(err, message.ErrThread):
-		httpmiddleware.WriteError(w, 404, "message.error.threadNotFound", "Message thread not found")
+		httpmiddleware.WriteError(w, 404, "message.error.threadNotFound", "Thread not found")
 	case errors.Is(err, message.ErrMessage):
-		httpmiddleware.WriteError(w, 404, "message.error.messageNotFound", "Message not found")
+		httpmiddleware.WriteError(w, 404, "message.error.messageNotFound", "Message not found or not editable")
 	case errors.Is(err, message.ErrSelf):
-		httpmiddleware.WriteError(w, 400, "message.error.selfThread", "Cannot create a message thread with yourself")
+		httpmiddleware.WriteError(w, 400, "message.error.selfThread", "Cannot start a thread with yourself")
 	case errors.Is(err, message.ErrInput):
 		httpmiddleware.WriteError(w, 400, "message.error.validationFailed", "Invalid message details")
 	case err != nil:

@@ -77,10 +77,23 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 	secondToken, second := f.signup("go-direct-second")
 	outsider, foreign := f.signup("go-direct-outsider")
 	withUser := func(id string) string { return fmt.Sprintf(`{"participantId":%q}`, id) }
+	errorIs := func(status int, method, target, token, payload, key, diagnostic string) {
+		t.Helper()
+		var response struct {
+			Error    string `json:"error"`
+			ErrorKey string `json:"errorKey"`
+		}
+		if json.Unmarshal(f.call(status, method, target, token, payload).Body.Bytes(), &response) != nil || response.ErrorKey != key || response.Error != diagnostic {
+			t.Fatalf("%s returned diagnostic %q with key %q, want %q with key %q", method, response.Error, response.ErrorKey, diagnostic, key)
+		}
+	}
+	const validationKey = "message.error.validationFailed"
 	f.call(401, "GET", api, "", "")
 	f.call(400, "POST", api, firstToken, withUser(strings.ToUpper(first)))
-	f.call(400, "POST", api, firstToken, withUser("go-invalid"))
-	f.call(404, "POST", api, firstToken, withUser(uuid.New()))
+	errorIs(400, "POST", api, firstToken, withUser("go-invalid"), validationKey, "Participant ID is invalid")
+	errorIs(400, "POST", api, firstToken, `{"participantId":[]}`, validationKey,
+		"participantId: Invalid input: expected string, received array, participantId: Too small: expected array to have >=1 items")
+	errorIs(500, "POST", api, firstToken, withUser(uuid.New()), "message.error.threadCreateFailed", "Failed to create thread")
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
 	svc := message.New(store, pool, publisher, clock)
 	var wg sync.WaitGroup
@@ -114,18 +127,24 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 	mu.Unlock()
 	path := api + "/" + threadID
 	var thread message.Thread
-	if json.Unmarshal(f.call(201, "POST", api, secondToken, withUser(first)).Body.Bytes(), &thread) != nil || thread.ID != threadID ||
+	if json.Unmarshal(f.call(201, "POST", api, secondToken, withUser("urn:uuid:{"+strings.ToUpper(first)+"}")).Body.Bytes(), &thread) != nil || thread.ID != threadID ||
 		thread.ParticipantA >= thread.ParticipantB || thread.UnreadA != 0 || thread.UnreadB != 0 {
 		t.Fatal("HTTP conversation did not reuse the ordered participant pair")
 	}
 	f.call(403, "GET", path, outsider, "")
 	f.call(403, "GET", path+"/messages", outsider, "")
+	f.call(403, "GET", path+"/messages?before=go-invalid", outsider, "")
 	f.call(403, "POST", path+"/read", outsider, "")
 	f.call(403, "POST", path+"/messages", outsider, `{"body":"Go unauthorized"}`)
 	f.call(400, "POST", path+"/messages", firstToken, `{"body":"Go unsafe attachment","attachments":[{"url":"javascript:bad","mime":"text/html"}]}`)
-	f.call(400, "GET", path+"/messages?before=go-invalid", firstToken, "")
+	errorIs(400, "GET", path+"/messages?before=go-invalid", firstToken, "", validationKey, "Invalid message timestamp")
+	errorIs(400, "POST", path+"/messages", firstToken, `{"body":"","attachments":[{"url":"bad","mime":""},null]}`, validationKey,
+		"body: Too small: expected string to have >=1 characters, attachments.0.url: Invalid URL, attachments.0.mime: Too small: expected string to have >=1 characters, attachments.1: Invalid input: expected object, received null")
+	errorIs(400, "POST", path+"/messages", firstToken, `{"body":"\ufeff","attachments":null}`, validationKey,
+		"body: Message body must be non-empty, attachments: Invalid input: expected array, received null")
 	var firstMessage message.Message
-	response := f.call(201, "POST", path+"/messages", firstToken,
+	alias := api + "/" + strings.ToUpper(strings.ReplaceAll(threadID, "-", ""))
+	response := f.call(201, "POST", alias+"/messages", firstToken,
 		`{"body":"Go saved message","senderId":"go-forged","attachments":[{"url":"https://example.test/go-upload","mime":"image/png"}]}`)
 	if json.Unmarshal(response.Body.Bytes(), &firstMessage) != nil || firstMessage.SenderID != first || firstMessage.ThreadID != threadID ||
 		len(firstMessage.Attachments) != 1 || response.Header().Get("Cache-Control") != "no-store" {
@@ -133,6 +152,7 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(404, "PATCH", direct+firstMessage.ID, secondToken, `{"body":"Go unauthorized edit"}`)
 	f.call(404, "DELETE", direct+firstMessage.ID, secondToken, "")
+	f.call(200, "PATCH", direct+strings.ToUpper(firstMessage.ID), firstToken, `{"body":`+fmt.Sprintf("%q", strings.Repeat("😀", 5001))+`}`)
 	f.call(200, "PATCH", direct+firstMessage.ID, firstToken, `{"body":"Go edited"}`)
 	for i := range workers {
 		wg.Go(func() {
@@ -160,11 +180,14 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("message pagination or real-time delivery failure lost a persisted message")
 	}
 	boundary := page.Data[2].CreatedAt
-	if json.Unmarshal(f.call(200, "GET", path+"/messages?limit=1&before="+url.QueryEscape(boundary), secondToken, "").Body.Bytes(), &page) != nil ||
-		len(page.Data) != 1 || page.Data[0].CreatedAt >= boundary {
+	if json.Unmarshal(f.call(200, "GET", alias+"/messages?limit=1go&before="+url.QueryEscape(boundary), secondToken, "").Body.Bytes(), &page) != nil ||
+		page.Limit != 1 || len(page.Data) != 1 || page.Data[0].CreatedAt >= boundary {
 		t.Fatal("timestamp cursor did not select only older messages")
 	}
-	f.call(204, "POST", path+"/read", secondToken, "")
+	if json.Unmarshal(f.call(200, "GET", path+"/messages?limit=-5&before=2026-12-08", secondToken, "").Body.Bytes(), &page) != nil || page.Limit != 1 || len(page.Data) != 1 {
+		t.Fatal("a date-only cursor or negative limit did not follow TypeScript pagination")
+	}
+	f.call(204, "POST", alias+"/read", secondToken, "")
 	unread(secondToken, 0)
 	f.call(204, "DELETE", direct+firstMessage.ID, firstToken, "")
 	f.call(404, "PATCH", direct+firstMessage.ID, firstToken, `{"body":"Go resurrect"}`)
@@ -176,6 +199,12 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 	if deleted.ID != firstMessage.ID || deleted.DeletedAt == nil || deleted.Body != "" || deleted.Attachments == nil || len(deleted.Attachments) != 0 {
 		t.Fatal("soft deletion retained message content or attachments")
 	}
+	if count, err := svc.CountMessages(t.Context(), second, strings.ToUpper(threadID)); err != nil || count != workers+1 {
+		t.Fatal("participant message count omitted a tombstone")
+	}
+	if _, err := svc.CountMessages(t.Context(), foreign, threadID); !errors.Is(err, message.ErrParticipant) {
+		t.Fatal("an outsider could count messages")
+	}
 	// An empty conversation must follow the busy one on both SQL backends.
 	if _, err := svc.GetOrCreateThread(t.Context(), first, foreign); err != nil {
 		t.Fatal("could not initialize a separate conversation")
@@ -184,6 +213,10 @@ func directMessagesHTTP(t *testing.T, pool database.Pool) {
 	if json.Unmarshal(f.call(200, "GET", api+"?limit=1", firstToken, "").Body.Bytes(), &threads) != nil ||
 		len(threads.Data) != 1 || threads.Data[0].ID != threadID || threads.Data[0].LastMessageAt == nil {
 		t.Fatal("active conversation was displaced by an empty one")
+	}
+	if json.Unmarshal(f.call(200, "GET", api+"?offset=99999999999999999999", firstToken, "").Body.Bytes(), &threads) != nil ||
+		threads.Offset != 2_147_483_647 || threads.Limit != 50 || threads.Data == nil || len(threads.Data) != 0 {
+		t.Fatal("a high offset did not return an empty page with the public bounds")
 	}
 	mu.Lock()
 	if sent != workers+1 || read != 1 {

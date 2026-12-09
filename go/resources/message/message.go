@@ -3,17 +3,17 @@ package message
 import (
 	"context"
 	"errors"
-	"mime"
 	"net/url"
 	"slices"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const threads = "message_threads"
@@ -37,10 +37,10 @@ func New(store database.TransactionalDataStore, query database.Executor, publish
 }
 
 func CanonicalParticipants(a, b string) (string, string, error) {
-	if !uuid.Valid(a) || !uuid.Valid(b) {
+	a, b = storedID(a), storedID(b)
+	if a == "" || b == "" {
 		return "", "", ErrInput
 	}
-	a, b = strings.ToLower(a), strings.ToLower(b)
 	if a == b {
 		return "", "", ErrSelf
 	}
@@ -105,43 +105,37 @@ func (s *Service) ListThreads(ctx context.Context, actor string, limit, offset i
 	if !uuid.Valid(actor) {
 		return ThreadPage{}, ErrUnauthorized
 	}
-	limit, offset = pageLimit(limit), max(0, min(100_000, offset))
-	window := limit + offset
-	order := []database.Order{{Field: "lastMessageAt", Descending: true, Chronological: true, NullsLast: true}, {Field: "id", Descending: true}}
+	limit, offset = pageLimit(limit), max(0, min(maxUnread, offset))
 	result := ThreadPage{Data: []Thread{}, Limit: limit, Offset: offset}
-	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		var all []Thread
-		for _, field := range []string{"participantAId", "participantBId"} {
-			rows, err := tx.FindMany(ctx, threads, database.FindOptions{Where: []database.Condition{equal(field, actor)}, Order: order, Limit: &window})
-			if err != nil {
-				return err
-			}
-			for _, row := range rows {
-				all = append(all, fromThread(row))
-			}
+	activity := database.TimestampExpression(s.query, `"lastMessageAt"`)
+	rows, err := s.query.Query(ctx, `SELECT "id", "participantAId", "participantBId", "lastMessageAt", "unreadCountA", "unreadCountB", "createdAt", "updatedAt"
+		FROM "message_threads" WHERE "participantAId" = $1 OR "participantBId" = $1
+		ORDER BY `+activity+` DESC NULLS LAST, "id" DESC LIMIT $2 OFFSET $3`, actor, limit, offset)
+	if err != nil {
+		return ThreadPage{}, err
+	}
+	for _, values := range rows.Values {
+		if len(values) != len(rows.Fields) {
+			return ThreadPage{}, errors.New("message: database omitted thread columns")
 		}
-		slices.SortFunc(all, func(a, b Thread) int {
-			if delta := strings.Compare(value(b.LastMessageAt), value(a.LastMessageAt)); delta != 0 {
-				return delta
-			}
-			return strings.Compare(b.ID, a.ID)
-		})
-		if offset < len(all) {
-			result.Data = all[offset:min(offset+limit, len(all))]
+		row := make(database.Record, len(values))
+		for i, value := range values {
+			row[rows.Fields[i].Name] = value
 		}
-		return nil
-	})
-	return result, err
+		result.Data = append(result.Data, fromThread(row))
+	}
+	return result, nil
 }
 
 func (s *Service) ListMessages(ctx context.Context, actor, id string, limit int, before *time.Time) (MessagePage, error) {
 	limit = pageLimit(limit)
 	result := MessagePage{Data: []Message{}, Limit: limit}
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if _, err := participantThread(ctx, tx, actor, id); err != nil {
+		thread, err := participantThread(ctx, tx, actor, id)
+		if err != nil {
 			return err
 		}
-		where := []database.Condition{equal("threadId", id)}
+		where := []database.Condition{equal("threadId", thread.ID)}
 		if before != nil {
 			where = append(where, database.Condition{Field: "createdAt", Operator: database.Less, Value: before.UTC(), Chronological: true})
 		}
@@ -160,6 +154,20 @@ func (s *Service) ListMessages(ctx context.Context, actor, id string, limit int,
 		return nil
 	})
 	return result, err
+}
+
+// CountMessages counts a participant's conversation, including deleted messages.
+func (s *Service) CountMessages(ctx context.Context, actor, id string) (int64, error) {
+	var count int64
+	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+		thread, err := participantThread(ctx, tx, actor, id)
+		if err != nil {
+			return err
+		}
+		count, err = tx.Count(ctx, messages, []database.Condition{equal("threadId", thread.ID)})
+		return err
+	})
+	return count, err
 }
 
 func (s *Service) Send(ctx context.Context, actor, id, body string, attachments []Attachment) (Message, error) {
@@ -187,34 +195,36 @@ func (s *Service) Send(ctx context.Context, actor, id, body string, attachments 
 			now = last.Add(time.Millisecond)
 		}
 		idMessage := uuid.New()
-		if _, err := tx.Create(ctx, messages, database.Record{"id": idMessage, "threadId": id, "senderId": actor, "body": body,
+		if _, err := tx.Create(ctx, messages, database.Record{"id": idMessage, "threadId": parent.ID, "senderId": actor, "body": body,
 			"attachments": encoded, "createdAt": now}); err != nil {
 			return err
 		}
-		if _, err := tx.UpdateByID(ctx, threads, id, database.Record{"lastMessageAt": now, "updatedAt": now, field: unread + 1}); err != nil {
+		if _, err := tx.UpdateByID(ctx, threads, parent.ID, database.Record{"lastMessageAt": now, "updatedAt": now, field: unread + 1}); err != nil {
 			return err
 		}
-		result = Message{ID: idMessage, ThreadID: id, SenderID: actor, Body: body, Attachments: slices.Clone(attachments), CreatedAt: resourcewire.Time(now)}
+		result = Message{ID: idMessage, ThreadID: parent.ID, SenderID: actor, Body: body, Attachments: slices.Clone(attachments), CreatedAt: resourcewire.Time(now)}
 		return nil
 	})
 	if err == nil {
-		s.broadcast(ctx, id, SentEvent, result)
+		s.broadcast(ctx, result.ThreadID, SentEvent, result)
 	}
 	return result, err
 }
 
 func (s *Service) MarkRead(ctx context.Context, actor, id string) error {
 	now := s.clock().UTC()
+	var notice ReadNotice
 	err := s.lock(ctx, actor, id, func(ctx context.Context, tx database.DataStore, parent Thread) error {
 		field := "unreadCountB"
 		if actor == parent.ParticipantA {
 			field = "unreadCountA"
 		}
-		_, err := tx.UpdateByID(ctx, threads, id, database.Record{field: 0, "updatedAt": now})
+		notice = ReadNotice{ThreadID: parent.ID, ReaderID: actor, ReadAt: resourcewire.Time(now)}
+		_, err := tx.UpdateByID(ctx, threads, parent.ID, database.Record{field: 0, "updatedAt": now})
 		return err
 	})
 	if err == nil {
-		s.broadcast(ctx, id, ReadEvent, ReadNotice{ThreadID: id, ReaderID: actor, ReadAt: resourcewire.Time(now)})
+		s.broadcast(ctx, notice.ThreadID, ReadEvent, notice)
 	}
 	return err
 }
@@ -235,7 +245,8 @@ func (s *Service) mutate(ctx context.Context, actor, id string, values database.
 	if !uuid.Valid(actor) {
 		return Message{}, ErrUnauthorized
 	}
-	if !uuid.Valid(id) {
+	id = storedID(id)
+	if id == "" {
 		return Message{}, ErrMessage
 	}
 	var result Message
@@ -285,17 +296,18 @@ func (s *Service) Unread(ctx context.Context, actor string) (int64, error) {
 
 func (s *Service) lock(ctx context.Context, actor, id string, action func(context.Context, database.DataStore, Thread) error) error {
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
-		if _, err := participantThread(ctx, tx, actor, id); err != nil {
+		thread, err := participantThread(ctx, tx, actor, id)
+		if err != nil {
 			return err
 		}
-		lock, err := tx.UpdateMany(ctx, threads, []database.Condition{equal("id", id)}, database.Record{"id": id})
+		lock, err := tx.UpdateMany(ctx, threads, []database.Condition{equal("id", thread.ID)}, database.Record{"id": thread.ID})
 		if err != nil {
 			return err
 		}
 		if lock.Affected != 1 {
 			return ErrThread
 		}
-		parent, err := participantThread(ctx, tx, actor, id)
+		parent, err := participantThread(ctx, tx, actor, thread.ID)
 		if err != nil {
 			return err
 		}
@@ -307,7 +319,8 @@ func participantThread(ctx context.Context, store database.DataStore, actor, id 
 	if !uuid.Valid(actor) {
 		return Thread{}, ErrUnauthorized
 	}
-	if !uuid.Valid(id) {
+	id = storedID(id)
+	if id == "" {
 		return Thread{}, ErrThread
 	}
 	row, err := store.FindByID(ctx, threads, id)
@@ -334,7 +347,26 @@ func (s *Service) broadcast(ctx context.Context, threadID, event string, payload
 }
 
 func validBody(body string) bool {
-	return strings.TrimSpace(body) != "" && len(utf16.Encode([]rune(body))) <= 10_000
+	return strings.TrimFunc(body, validation.JavaScriptWhitespace) != "" && utf8.RuneCountInString(body) <= 10_000
+}
+
+// storedID returns the UUID text used by the SQL store for accepted ID spellings.
+func storedID(id string) string {
+	if raw, found := strings.CutPrefix(id, "urn:uuid:"); found {
+		id = raw
+	} else {
+		id = strings.TrimPrefix(id, "uuid:")
+	}
+	id = strings.TrimRight(strings.TrimLeft(id, "{"), "}")
+	id = strings.ToLower(strings.ReplaceAll(id, "-", ""))
+	if len(id) != 32 {
+		return ""
+	}
+	canonical := id[:8] + "-" + id[8:12] + "-" + id[12:16] + "-" + id[16:20] + "-" + id[20:]
+	if !uuid.Valid(canonical) {
+		return ""
+	}
+	return canonical
 }
 
 func validAttachments(attachments []Attachment) bool {
@@ -342,18 +374,16 @@ func validAttachments(attachments []Attachment) bool {
 		return false
 	}
 	for _, attachment := range attachments {
-		if len(attachment.URL) > 2048 || len(attachment.MIME) > 255 {
-			return false
-		}
-		u, err := url.Parse(attachment.URL)
-		if err != nil || u.Hostname() == "" || u.User != nil || u.Scheme != "http" && u.Scheme != "https" {
-			return false
-		}
-		if _, _, err := mime.ParseMediaType(attachment.MIME); err != nil {
+		if !validAttachmentURL(attachment.URL) || utf8.RuneCountInString(attachment.URL) > 2048 || attachment.MIME == "" || utf8.RuneCountInString(attachment.MIME) > 255 {
 			return false
 		}
 	}
 	return true
+}
+
+func validAttachmentURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && u.Hostname() != "" && u.User == nil && (u.Scheme == "http" || u.Scheme == "https")
 }
 
 func fromThread(row database.Record) Thread {
