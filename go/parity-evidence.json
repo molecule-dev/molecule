@@ -5011,10 +5011,11 @@
     ]
   },
   "@molecule/api-emails-inbound-mailgun": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/emailsinbound/mailgun/mailgun.go",
-      "go/internal/inboundmail/inbound.go"
+      "go/internal/inboundmail/inbound.go",
+      "go/bonds/emailsinbound/mailgun/browser_js.go"
     ],
     "checks": [
       {
@@ -5038,6 +5039,22 @@
         "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
         "case": "TestMailgunInboundCredentialLive",
         "receipt": "go/evidence/vendor-live-inbound-email-7296859c4d.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunDedicatedSigningKeyAndJSONForm"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-inbound-mailgun"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emailsinbound/mailgun/mailgun_test.go",
+        "case": "TestMailgunInboundCredentialLive",
+        "receipt": "go/evidence/vendor-live-mailgun-inbound-6f576f4dd4.json"
       }
     ]
   },
