@@ -5332,13 +5332,29 @@
     "status": "partial",
     "implementation": [
       "go/bonds/documenttext/molecule/molecule.go",
-      "go/internal/hostedwire/client.go"
+      "go/internal/hostedwire/client.go",
+      "go/bonds/documenttext/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/documenttext/molecule/molecule_test.go",
         "case": "TestHostedPDFTextContractAndRefusals"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/document-text-molecule"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedProjectConfigurationsRedactCredentials"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
       }
     ]
   },
@@ -9525,13 +9541,29 @@
     "status": "partial",
     "implementation": [
       "go/bonds/ocr/molecule/molecule.go",
-      "go/internal/hostedwire/client.go"
+      "go/internal/hostedwire/client.go",
+      "go/bonds/ocr/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/ocr/molecule/molecule_test.go",
         "case": "TestHostedOCRWireContractAndRedactedFailures"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ocr-molecule"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedProjectConfigurationsRedactCredentials"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
       }
     ]
   },
@@ -16993,13 +17025,29 @@
     "status": "partial",
     "implementation": [
       "go/bonds/webcontent/molecule/molecule.go",
-      "go/internal/hostedwire/client.go"
+      "go/internal/hostedwire/client.go",
+      "go/bonds/webcontent/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/webcontent/molecule/molecule_test.go",
         "case": "TestHostedWebContentForwardsTypedBrowserAndExtractionOptions"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/web-content-molecule"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedProjectConfigurationsRedactCredentials"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
       }
     ]
   },
@@ -19382,13 +19430,30 @@
     "status": "partial",
     "implementation": [
       "go/bonds/pdf/molecule/molecule.go",
-      "go/internal/pdfinfo/info.go"
+      "go/internal/pdfinfo/info.go",
+      "go/internal/hostedwire/client.go",
+      "go/bonds/pdf/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/pdf/molecule/molecule_test.go",
         "case": "TestHostedPDFWireContractAndRefusals"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/pdf-molecule"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedProjectConfigurationsRedactCredentials"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
       }
     ]
   },
@@ -19953,13 +20018,30 @@
     "status": "partial",
     "implementation": [
       "go/bonds/image/molecule/molecule.go",
-      "go/internal/imagewire/format.go"
+      "go/internal/imagewire/format.go",
+      "go/internal/hostedwire/client.go",
+      "go/bonds/image/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/image/molecule/molecule_test.go",
         "case": "TestHostedImageWireAndRefusals"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/image-molecule"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedProjectConfigurationsRedactCredentials"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/internal/hostedwire/client_test.go",
+        "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
       }
     ]
   },
