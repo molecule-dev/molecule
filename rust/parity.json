@@ -12480,8 +12480,14 @@
         "@molecule/api-bond",
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "redis_lazy_limiter_applies_startup_failure_policy_and_recovers_live",
+          "mode": "local-live",
+          "path": "rust/crates/rate-limit/tests/rate_limit_contract.rs",
+          "receipt": "rust/evidence/redis-rate-limit-startup-docker-live.json"
+        },
         {
           "case": "redis_live_sliding_window_is_atomic_and_honors_failure_policy",
           "mode": "local-live",
