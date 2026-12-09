@@ -73,10 +73,16 @@ func workspacesHTTP(t *testing.T, db database.Pool) {
 	}
 	f.call(401, "GET", root, "", "")
 	got(400, "POST", root, owner, `{"name":"Go Group","slug":null}`, "workspace.error.validationFailed")
+	got(400, "POST", root, owner, `{"Name":"Go Group"}`, "workspace.error.validationFailed")
 	first := readWorkspace(f.call(201, "POST", root, owner, `{"name":"Go Group","ownerId":"go-spoof"}`))
 	second := readWorkspace(f.call(201, "POST", root, owner, `{"name":"Go Group"}`))
 	if first.Slug != "go-group" || second.Slug == first.Slug || first.OwnerID != ownerID || first.DeletedAt != nil {
 		t.Fatal("creation did not derive unique slugs and trusted ownership")
+	}
+	got(409, "POST", root, owner, `{"name":"Go Conflict","slug":"go-group"}`, "workspace.error.slugTaken")
+	got(409, "PATCH", root+"/"+second.ID, owner, `{"slug":"go-group"}`, "workspace.error.slugTaken")
+	if unchanged := readWorkspace(f.call(200, "GET", root+"/"+second.ID, owner, "")); unchanged.Slug != second.Slug {
+		t.Fatal("a rejected slug change still mutated the workspace")
 	}
 	longName := fmt.Sprintf(`{"name":%q}`, strings.Repeat("x", 255))
 	long := readWorkspace(f.call(201, "POST", root, outsider, longName))
@@ -97,23 +103,35 @@ func workspacesHTTP(t *testing.T, db database.Pool) {
 		}
 		return invite
 	}
-	memberInvite := createInvite(memberEmail, workspace.Member)
+	memberInvite := createInvite(strings.ToUpper(memberEmail), workspace.Member)
 	again := createInvite(memberEmail, workspace.Member)
-	if again.ID != memberInvite.ID || again.Token != memberInvite.Token || again.ExpiresAt != memberInvite.ExpiresAt {
+	if memberInvite.Email != strings.ToUpper(memberEmail) || again.Email != memberInvite.Email ||
+		again.ID != memberInvite.ID || again.Token != memberInvite.Token || again.ExpiresAt != memberInvite.ExpiresAt {
 		t.Fatal("the pending invite changed on retry")
 	}
 	adminInvite := createInvite(adminEmail, workspace.Admin)
 	adminPayload := fmt.Sprintf(`{"token":%q}`, adminInvite.Token)
 	got(400, "POST", accept, outsider, adminPayload, "workspace.error.invalidInvite")
 	got(400, "POST", accept, member, adminPayload, "workspace.error.invalidInvite")
+	now = now.Add(time.Second)
 	f.call(200, "POST", accept, admin, adminPayload)
 	got(400, "POST", accept, admin, adminPayload, "workspace.error.invalidInvite")
-	got(403, "PATCH", space+"/members/"+ownerID, admin, `{"role":"member"}`, "workspace.error.insufficientRole")
-	got(403, "DELETE", space+"/members/"+ownerID, admin, "", "workspace.error.insufficientRole")
+	got(403, "PATCH", space+"/members/"+ownerID, admin, `{"role":"member"}`, "workspace.error.cannotGrantHigherRole")
+	got(403, "DELETE", space+"/members/"+ownerID, admin, "", "workspace.error.cannotGrantHigherRole")
 	got(403, "POST", space+"/invites", admin, `{"email":"go-promote@example.test","role":"owner"}`, "workspace.error.cannotGrantHigherRole")
-	f.call(200, "GET", space, admin, "")
+	accepted := readWorkspace(f.call(200, "GET", space, admin, ""))
+	acceptedAt, err := time.Parse(time.RFC3339Nano, accepted.UpdatedAt)
+	if err != nil || !acceptedAt.Equal(now) {
+		t.Fatal("accepting an invitation did not update the active workspace timestamp")
+	}
+	f.call(204, "DELETE", space+"/invites/"+adminInvite.ID, owner, "")
+	removed, err := db.Query(t.Context(), `SELECT count(*) FROM "workspace_invites" WHERE "id" = $1`, adminInvite.ID)
+	if err != nil || len(removed.Values) != 1 || removed.Values[0][0] != int64(0) {
+		t.Fatal("revoking the accepted invitation did not remove its record")
+	}
+	now = now.Add(time.Second)
 	changed := readWorkspace(f.call(200, "PATCH", space, admin, `{"name":"Go Renamed","ownerId":"go-spoof"}`))
-	if changed.Name != "Go Renamed" || changed.OwnerID != ownerID {
+	if changed.Name != "Go Renamed" || changed.OwnerID != ownerID || changed.UpdatedAt != accepted.UpdatedAt {
 		t.Fatal("admin update changed an immutable field or failed to update name")
 	}
 	memberPayload := fmt.Sprintf(`{"token":%q}`, memberInvite.Token)
@@ -141,7 +159,15 @@ func workspacesHTTP(t *testing.T, db database.Pool) {
 	f.call(200, "GET", space, member, "")
 	got(403, "PATCH", space, member, `{"name":"Go blocked"}`, "workspace.error.insufficientRole")
 	got(403, "GET", space+"/invites", member, "", "workspace.error.insufficientRole")
-	f.call(200, "PATCH", space+"/members/"+memberID, admin, `{"role":"admin"}`)
+	now = now.Add(time.Second)
+	var promotion workspace.Membership
+	if json.Unmarshal(f.call(200, "PATCH", space+"/members/"+memberID, admin, `{"role":"admin"}`).Body.Bytes(), &promotion) != nil || promotion.Role != workspace.Admin {
+		t.Fatal("member promotion did not return the updated role")
+	}
+	joined, err := time.Parse(time.RFC3339Nano, promotion.JoinedAt)
+	if err != nil || !joined.Equal(now.Add(-time.Second)) {
+		t.Fatal("the role edit changed the original membership timestamp")
+	}
 	var members struct{ Data []workspace.Membership }
 	if json.Unmarshal(f.call(200, "GET", space+"/members", owner, "").Body.Bytes(), &members) != nil || len(members.Data) != 3 {
 		t.Fatal("membership listing did not include exactly the accounts that joined")
@@ -174,5 +200,8 @@ func workspacesHTTP(t *testing.T, db database.Pool) {
 	if json.Unmarshal(f.call(200, "GET", root, owner, "").Body.Bytes(), &page) != nil || page.Total != 1 ||
 		len(page.Data) != 1 || page.Data[0].ID != second.ID || page.Limit != 20 {
 		t.Fatal("workspace list included deleted data or lost its remaining workspace")
+	}
+	if json.Unmarshal(f.call(200, "GET", root+"?limit=2items", owner, "").Body.Bytes(), &page) != nil || page.Limit != 2 {
+		t.Fatal("workspace pagination lost TypeScript integer-prefix handling")
 	}
 }

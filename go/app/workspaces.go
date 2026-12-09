@@ -1,14 +1,15 @@
 package app
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/workspace"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var workspaceSchema = []string{
@@ -56,8 +57,8 @@ func (h handlers) mountWorkspaces(r chi.Router) {
 }
 
 func (h handlers) createWorkspace(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input workspace.Input
-	if !workspaceJSON(w, r, &input, workspace.ErrInput, "name", "slug") {
+	input, ok := workspaceJSON(w, r, workspace.DecodeCreate, false)
+	if !ok {
 		return
 	}
 	out, err := h.workspaces.Create(r.Context(), viewer.UserID, input)
@@ -65,7 +66,7 @@ func (h handlers) createWorkspace(w http.ResponseWriter, r *http.Request, viewer
 }
 
 func (h handlers) listWorkspaces(w http.ResponseWriter, r *http.Request, viewer identity) {
-	limit, offset := queryLimitOffset(r)
+	limit, offset := queryDecimalBounds(r)
 	out, err := h.workspaces.List(r.Context(), viewer.UserID, limit, offset)
 	workspaceResponse(w, 200, out, err, "listFailed", "Failed to list workspaces")
 }
@@ -76,8 +77,8 @@ func (h handlers) readWorkspace(w http.ResponseWriter, r *http.Request, viewer i
 }
 
 func (h handlers) updateWorkspace(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input workspace.Input
-	if !workspaceJSON(w, r, &input, workspace.ErrInput, "name", "slug") {
+	input, ok := workspaceJSON(w, r, workspace.DecodeUpdate, false)
+	if !ok {
 		return
 	}
 	out, err := h.workspaces.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
@@ -95,11 +96,11 @@ func (h handlers) listWorkspaceMembers(w http.ResponseWriter, r *http.Request, v
 }
 
 func (h handlers) updateWorkspaceMember(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct{ Role workspace.Role }
-	if !workspaceJSON(w, r, &input, workspace.ErrInput, "role") {
+	role, ok := workspaceJSON(w, r, workspace.DecodeRole, false)
+	if !ok {
 		return
 	}
-	out, err := h.workspaces.UpdateMemberRole(r.Context(), viewer.UserID, chi.URLParam(r, "id"), chi.URLParam(r, "userId"), input.Role)
+	out, err := h.workspaces.UpdateMemberRole(r.Context(), viewer.UserID, chi.URLParam(r, "id"), chi.URLParam(r, "userId"), role)
 	workspaceResponse(w, 200, out, err, "updateRoleFailed", "Failed to update workspace member role")
 }
 
@@ -112,22 +113,11 @@ func (h handlers) inviteWorkspaceMember(w http.ResponseWriter, r *http.Request, 
 	if !h.limiter.allow(w, r, "workspace-create-invite", viewer.UserID, 30) {
 		return
 	}
-	var input struct {
-		Email string
-		Role  *workspace.Role
-	}
-	if !workspaceJSON(w, r, &input, workspace.ErrInput, "email", "role") {
+	input, ok := workspaceJSON(w, r, workspace.DecodeInvite, false)
+	if !ok {
 		return
 	}
-	role := workspace.Member
-	if input.Role != nil {
-		role = *input.Role
-		if !workspace.ValidRole(role) {
-			workspaceResponse(w, 400, nil, workspace.ErrInput, "", "")
-			return
-		}
-	}
-	out, err := h.workspaces.InviteMember(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input.Email, role)
+	out, err := h.workspaces.InviteMember(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input.Email, input.Role)
 	workspaceResponse(w, 201, out, err, "inviteFailed", "Failed to invite member")
 }
 
@@ -140,11 +130,11 @@ func (h handlers) acceptWorkspaceInvite(w http.ResponseWriter, r *http.Request, 
 	if !h.limiter.allow(w, r, "workspace-accept-invite", viewer.UserID, 30) {
 		return
 	}
-	var input struct{ Token string }
-	if !workspaceJSON(w, r, &input, workspace.ErrInvite, "token") {
+	token, ok := workspaceJSON(w, r, workspace.DecodeAccept, true)
+	if !ok {
 		return
 	}
-	out, err := h.workspaces.AcceptInvite(r.Context(), viewer.UserID, input.Token)
+	out, err := h.workspaces.AcceptInvite(r.Context(), viewer.UserID, token)
 	workspaceResponse(w, 200, out, err, "acceptFailed", "Failed to accept invite")
 }
 
@@ -153,23 +143,26 @@ func (h handlers) revokeWorkspaceInvite(w http.ResponseWriter, r *http.Request, 
 	workspaceResponse(w, 204, nil, err, "revokeFailed", "Failed to revoke invite")
 }
 
-func workspaceJSON(w http.ResponseWriter, r *http.Request, dest any, failed error, nonNullable ...string) bool {
+func workspaceJSON[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []validation.Issue), acceptInvite bool) (T, bool) {
 	var raw json.RawMessage
 	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
+		var zero T
+		return zero, false
 	}
-	var fields map[string]json.RawMessage
-	if json.Unmarshal(raw, &fields) != nil || fields == nil || json.Unmarshal(raw, dest) != nil {
-		workspaceResponse(w, 400, nil, failed, "", "")
-		return false
+	input, issues := decode(raw)
+	if len(issues) == 0 {
+		return input, true
 	}
-	for _, name := range nonNullable {
-		if bytes.Equal(fields[name], []byte("null")) {
-			workspaceResponse(w, 400, nil, failed, "", "")
-			return false
-		}
+	if acceptInvite {
+		httpmiddleware.WriteError(w, 400, "workspace.error.invalidInvite", "Invalid invite")
+		return input, false
 	}
-	return true
+	problems := make([]string, len(issues))
+	for i, issue := range issues {
+		problems[i] = issue.Field + ": " + issue.Message
+	}
+	httpmiddleware.WriteJSON(w, 400, object{"error": strings.Join(problems, ", "), "errorKey": "workspace.error.validationFailed"})
+	return input, false
 }
 
 func workspaceResponse(w http.ResponseWriter, status int, out any, err error, code, message string) {
@@ -182,14 +175,24 @@ func workspaceResponse(w http.ResponseWriter, status int, out any, err error, co
 		httpmiddleware.WriteError(w, 400, "workspace.error.invalidInvite", "Invalid or expired invite")
 	case errors.Is(err, workspace.ErrNotFound):
 		httpmiddleware.WriteError(w, 404, "workspace.error.notFound", "Workspace not found")
+	case errors.Is(err, workspace.ErrSlugTaken):
+		httpmiddleware.WriteError(w, 409, "workspace.error.slugTaken", "Workspace slug already in use")
 	case errors.Is(err, workspace.ErrNotMember):
 		httpmiddleware.WriteError(w, 403, "workspace.error.notAMember", "Insufficient role for this workspace")
 	case errors.Is(err, workspace.ErrRole):
 		httpmiddleware.WriteError(w, 403, "workspace.error.insufficientRole", "Insufficient role for this workspace")
 	case errors.Is(err, workspace.ErrGrant):
-		httpmiddleware.WriteError(w, 403, "workspace.error.cannotGrantHigherRole", "Cannot grant a role higher than your own")
+		message := "Cannot assign a role higher than your own"
+		if code == "inviteFailed" {
+			message = "Cannot invite with a role higher than your own"
+		}
+		httpmiddleware.WriteError(w, 403, "workspace.error.cannotGrantHigherRole", message)
 	case errors.Is(err, workspace.ErrLastOwner):
-		httpmiddleware.WriteError(w, 409, "workspace.error.lastOwner", "Cannot remove or demote the last owner")
+		message := "Cannot remove the last owner"
+		if code == "updateRoleFailed" {
+			message = "Cannot demote the last owner"
+		}
+		httpmiddleware.WriteError(w, 409, "workspace.error.lastOwner", message)
 	case err != nil:
 		httpmiddleware.WriteError(w, 500, "workspace.error."+code, message)
 	case status == 204:

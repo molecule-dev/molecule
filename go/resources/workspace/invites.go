@@ -4,7 +4,7 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/hex"
-	"net/mail"
+	"regexp"
 	"strings"
 	"time"
 
@@ -22,7 +22,6 @@ func GenerateInviteToken() string {
 }
 
 func (s *Service) InviteMember(ctx context.Context, actor, id, email string, intended Role) (Invite, error) {
-	email = strings.ToLower(strings.TrimSpace(email))
 	if intended == "" {
 		intended = Member
 	}
@@ -35,12 +34,15 @@ func (s *Service) InviteMember(ctx context.Context, actor, id, email string, int
 			return ErrGrant
 		}
 		now := s.clock().UTC()
-		scope := append(pending(now), equal("workspaceId", id), equal("email", email))
-		existing, err := tx.FindOne(ctx, invitations, scope)
+		scope := append(pending(now), equal("workspaceId", id), database.Condition{Field: "email", Operator: database.EqualFold, Value: email})
+		limit := 1
+		matches, err := tx.FindMany(ctx, invitations, database.FindOptions{Where: scope, Limit: &limit,
+			Order: []database.Order{{Field: "createdAt", Descending: true, Chronological: true}, {Field: "id"}}})
 		if err != nil {
 			return err
 		}
-		if existing != nil {
+		if len(matches) != 0 {
+			existing := matches[0]
 			if !RoleAtLeast(caller, Role(text(existing["role"]))) {
 				return ErrGrant
 			}
@@ -91,10 +93,13 @@ func (s *Service) AcceptInvite(ctx context.Context, actor, token string) (Member
 		if err != nil {
 			return err
 		}
-		if account == nil || !strings.EqualFold(strings.TrimSpace(text(account["email"])), invite.Email) {
+		if account == nil || !strings.EqualFold(strings.TrimSpace(text(account["email"])), strings.TrimSpace(invite.Email)) {
 			return ErrInvite
 		}
 		now = s.clock().UTC()
+		if _, err := tx.UpdateByID(ctx, table, invite.WorkspaceID, database.Record{"updatedAt": now}); err != nil {
+			return err
+		}
 		claimed, err := tx.UpdateMany(ctx, invitations, append(pending(now), equal("id", invite.ID)), database.Record{"acceptedAt": now})
 		if err != nil {
 			return err
@@ -142,17 +147,17 @@ func (s *Service) ListInvites(ctx context.Context, actor, id string) ([]Invite, 
 }
 
 func (s *Service) RevokeInvite(ctx context.Context, actor, id, inviteID string) error {
-	if !uuid.Valid(inviteID) {
+	if !uuid.ValidStored(inviteID) {
 		return ErrInput
 	}
 	return s.mutable(ctx, actor, id, Admin, func(ctx context.Context, tx database.DataStore, caller Role) error {
-		scope := []database.Condition{equal("workspaceId", id), equal("id", inviteID), null("acceptedAt")}
+		scope := []database.Condition{equal("workspaceId", id), equal("id", inviteID)}
 		target, err := tx.FindOne(ctx, invitations, scope)
 		if err != nil || target == nil {
 			return err
 		}
 		if !RoleAtLeast(caller, Role(text(target["role"]))) {
-			return ErrRole
+			return ErrGrant
 		}
 		_, err = tx.DeleteMany(ctx, invitations, scope)
 		return err
@@ -164,10 +169,10 @@ func pending(now time.Time) []database.Condition {
 }
 
 func validEmail(raw string) bool {
-	addr, err := mail.ParseAddress(raw)
-	_, domain, found := strings.Cut(raw, "@")
-	return err == nil && addr.Address == raw && found && strings.Contains(domain, ".") && textLength(raw, 255)
+	return workspaceEmail.MatchString(raw) && textLength(raw, 255)
 }
+
+var workspaceEmail = regexp.MustCompile(`^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+\-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$`)
 
 func inviteRow(row database.Record) Invite {
 	return Invite{ID: resourcewire.ID(row["id"]), WorkspaceID: resourcewire.ID(row["workspaceId"]), Email: text(row["email"]),

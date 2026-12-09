@@ -6,7 +6,7 @@ import (
 	"errors"
 	"regexp"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -32,6 +32,7 @@ var (
 	ErrGrant      = errors.New("workspace: cannot grant a higher role")
 	ErrLastOwner  = errors.New("workspace: cannot remove or demote the last owner")
 	ErrNotFound   = errors.New("workspace: active workspace not found")
+	ErrSlugTaken  = errors.New("workspace: slug already in use")
 	ErrInvite     = errors.New("workspace: invalid or expired invite")
 	workspaceSlug = regexp.MustCompile(`^[a-z0-9-]+$`)
 )
@@ -119,6 +120,9 @@ func (s *Service) Create(ctx context.Context, actor string, input Input) (Worksp
 	for range 4 {
 		var out Workspace
 		err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+			if err := lockSlug(ctx, tx); err != nil {
+				return err
+			}
 			var key string
 			if input.Slug != nil {
 				key = *input.Slug
@@ -141,8 +145,11 @@ func (s *Service) Create(ctx context.Context, actor string, input Input) (Worksp
 			return nil
 		})
 		var conflict *database.UniqueViolation
-		if input.Slug != nil || !errors.As(err, &conflict) {
+		if !errors.As(err, &conflict) {
 			return out, err
+		}
+		if input.Slug != nil {
+			return Workspace{}, ErrSlugTaken
 		}
 	}
 	return Workspace{}, errors.New("workspace: concurrent slug allocation could not complete")
@@ -170,24 +177,41 @@ func (s *Service) Update(ctx context.Context, actor, id string, input Input) (Wo
 	}
 	var out Workspace
 	err := s.mutable(ctx, actor, id, Admin, func(ctx context.Context, tx database.DataStore, _ Role) error {
-		values := database.Record{"updatedAt": s.clock().UTC()}
+		values := database.Record{}
 		if input.Name != nil {
 			values["name"] = *input.Name
 		}
 		if input.Slug != nil {
+			if err := lockSlug(ctx, tx); err != nil {
+				return err
+			}
 			values["slug"] = *input.Slug
 		}
 		result, err := tx.UpdateByID(ctx, table, id, values)
+		var conflict *database.UniqueViolation
+		if input.Slug != nil && errors.As(err, &conflict) {
+			return ErrSlugTaken
+		}
 		out = workspaceRow(result.Data)
 		return err
 	})
 	return out, err
 }
 
+func lockSlug(ctx context.Context, store database.DataStore) error {
+	locker, supported := store.(database.TransactionKeyLocker)
+	if !supported {
+		return nil
+	}
+	// Use the same lock as the TypeScript workspace bond during a mixed rollout.
+	_, err := locker.LockKey(ctx, "molecule-workspaces:slug")
+	return err
+}
+
 func (s *Service) Delete(ctx context.Context, actor, id string) error {
 	return s.mutable(ctx, actor, id, Owner, func(ctx context.Context, tx database.DataStore, _ Role) error {
 		now := s.clock().UTC()
-		if _, err := tx.UpdateByID(ctx, table, id, database.Record{"deletedAt": now, "updatedAt": now}); err != nil {
+		if _, err := tx.UpdateByID(ctx, table, id, database.Record{"deletedAt": now}); err != nil {
 			return err
 		}
 		scope := []database.Condition{equal("workspaceId", id)}
@@ -262,7 +286,7 @@ func memberRole(ctx context.Context, tx database.DataStore, actor, id string, mi
 	if !uuid.Valid(actor) {
 		return "", ErrAuth
 	}
-	if !uuid.Valid(id) {
+	if !uuid.ValidStored(id) {
 		return "", ErrNotMember
 	}
 	row, err := tx.FindOne(ctx, memberships, membershipID(id, actor))
@@ -290,7 +314,7 @@ func valid(input Input) bool {
 }
 
 func textLength(value string, max int) bool {
-	return value != "" && len(utf16.Encode([]rune(value))) <= max
+	return value != "" && utf8.RuneCountInString(value) <= max
 }
 
 func text(value any) string {

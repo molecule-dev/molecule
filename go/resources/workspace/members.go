@@ -35,7 +35,7 @@ func (s *Service) ListMembers(ctx context.Context, actor, id string) ([]Membersh
 }
 
 func (s *Service) UpdateMemberRole(ctx context.Context, actor, id, target string, role Role) (Membership, error) {
-	if !ValidRole(role) || !uuid.Valid(target) {
+	if !ValidRole(role) || !uuid.ValidStored(target) {
 		return Membership{}, ErrInput
 	}
 	var out Membership
@@ -53,18 +53,17 @@ func (s *Service) UpdateMemberRole(ctx context.Context, actor, id, target string
 		}
 		value := membershipRow(current)
 		if !RoleAtLeast(caller, value.Role) {
-			return ErrRole
+			return ErrGrant
 		}
 		if role != Owner {
 			if err := keepOwner(ctx, tx, id, value.Role); err != nil {
 				return err
 			}
 		}
-		now := s.clock().UTC()
-		if _, err := tx.UpdateMany(ctx, memberships, scope, database.Record{"role": string(role), "joinedAt": now}); err != nil {
+		if _, err := tx.UpdateMany(ctx, memberships, scope, database.Record{"role": string(role)}); err != nil {
 			return err
 		}
-		value.Role, value.JoinedAt = role, resourcewire.Time(now)
+		value.Role = role
 		out = value
 		return nil
 	})
@@ -72,7 +71,7 @@ func (s *Service) UpdateMemberRole(ctx context.Context, actor, id, target string
 }
 
 func (s *Service) RemoveMember(ctx context.Context, actor, id, target string) error {
-	if !uuid.Valid(target) {
+	if !uuid.ValidStored(target) {
 		return ErrInput
 	}
 	minimum := Admin
@@ -87,7 +86,7 @@ func (s *Service) RemoveMember(ctx context.Context, actor, id, target string) er
 		}
 		role := Role(text(current["role"]))
 		if !RoleAtLeast(caller, role) {
-			return ErrRole
+			return ErrGrant
 		}
 		if err := keepOwner(ctx, tx, id, role); err != nil {
 			return err

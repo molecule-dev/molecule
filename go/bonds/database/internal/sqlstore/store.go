@@ -143,6 +143,12 @@ func (s *statement) clause(filter database.Condition, mutation bool) (string, er
 		return field + " IS NULL", nil
 	case database.IsNotNull:
 		return field + " IS NOT NULL", nil
+	case database.EqualFold:
+		value, ok := filter.Value.(string)
+		if !ok {
+			return "", errors.New("data store: case-folded equality requires a string")
+		}
+		return "LOWER(" + field + ") = LOWER(" + s.bind(value) + ")", nil
 	case database.In, database.NotIn:
 		values := reflect.ValueOf(filter.Value)
 		if !values.IsValid() || (values.Kind() != reflect.Slice && values.Kind() != reflect.Array) {

@@ -38,6 +38,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"resource", "infrastructure/resource"},
 		{"resource-notification", "resources/notification"},
+		{"resource-workspace", "resources/workspace"},
 		{"resource-medication", "resources/medication"},
 		{"resource-project", "resources/project"},
 		{"resource-meeting", "resources/meeting"},

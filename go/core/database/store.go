@@ -13,6 +13,7 @@ type Operator string
 
 const (
 	Equal        Operator = "="
+	EqualFold    Operator = "equal_fold"
 	NotEqual     Operator = "!="
 	Greater      Operator = ">"
 	Less         Operator = "<"
