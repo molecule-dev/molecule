@@ -41,6 +41,21 @@
           "path": "rust/crates/task/tests/task_contract.rs",
           "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
           "result": "passed"
+        },
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/auth/tests/auth_contract.rs",
+          "case": "postgres_auth_opens_existing_typescript_user_and_device_tables",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
+          "case": "postgres_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks",
+          "result": "passed"
         }
       ]
     },
@@ -62,6 +77,7 @@
   },
   "localRechecks": [
     "rust/evidence/resource-zod-unicode-local-live.json",
-    "rust/evidence/mysql-configured-database-local.json"
+    "rust/evidence/mysql-configured-database-local.json",
+    "rust/evidence/auth-async-jwt-native-local.json"
   ]
 }
