@@ -126,6 +126,7 @@ impl LlmSpeech {
                     return Err(ServiceError {
                         kind: HttpError::InvalidResponse,
                         error_key,
+                        retry_after_seconds: None,
                     });
                 }
                 Err(ChatError::Transport(error)) => return Err(error.into()),

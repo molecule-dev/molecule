@@ -51,6 +51,7 @@ impl std::error::Error for HttpError {}
 pub struct ServiceError {
     pub kind: HttpError,
     pub error_key: Option<String>,
+    pub retry_after_seconds: Option<u64>,
 }
 
 impl ServiceError {
@@ -58,6 +59,7 @@ impl ServiceError {
         Self {
             kind: HttpError::Rejected(status),
             error_key: key.map(str::to_owned),
+            retry_after_seconds: None,
         }
     }
 }
@@ -67,6 +69,7 @@ impl From<HttpError> for ServiceError {
         Self {
             kind,
             error_key: None,
+            retry_after_seconds: None,
         }
     }
 }

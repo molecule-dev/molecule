@@ -2,15 +2,18 @@
 
 use std::time::Duration;
 
-use http::{Method, header};
+use chrono::{DateTime, Utc};
+use http::{HeaderValue, Method, header};
 use molecule_api::http::HttpError;
 pub use molecule_api::http::ServiceError;
 use reqwest::Url;
 use serde::{Deserialize, Serialize, de::DeserializeOwned};
+use serde_json::Value;
 
-use crate::{MAX_RESPONSE, ServiceClient, json, json_with_limit, send};
+use crate::{MAX_RESPONSE, ServiceClient, json_with_limit, send};
 
 pub const DEFAULT_SERVICES_URL: &str = "https://api.molecule.dev/api/v1/services";
+const MAX_REFUSAL_BYTES: usize = 8 * 1024;
 
 /// Permit cleartext project credentials only on explicitly supported private gateway hosts.
 pub fn secure_services_endpoint(endpoint: &Url) -> bool {
@@ -103,6 +106,27 @@ impl HostedClient {
         missing_key: &'static str,
         limit: usize,
     ) -> Result<T, ServiceError> {
+        self.post_with_error_key_filter(
+            service,
+            endpoint,
+            input,
+            missing_key,
+            limit,
+            is_service_key,
+        )
+        .await
+    }
+
+    /// Use a specific service's public translation keys for the upstream failure body.
+    pub async fn post_with_error_key_filter<T: DeserializeOwned>(
+        &self,
+        service: &str,
+        endpoint: &str,
+        input: &impl Serialize,
+        missing_key: &'static str,
+        limit: usize,
+        is_public_key: fn(&str) -> bool,
+    ) -> Result<T, ServiceError> {
         if !self.authenticated {
             return Err(ServiceError::refused(401, Some(missing_key)));
         }
@@ -116,17 +140,39 @@ impl HostedClient {
             return json_with_limit(response, limit).await.map_err(Into::into);
         }
         let status = response.status().as_u16();
-        let key = json::<Refusal>(response)
+        let retry_after_seconds = retry_after_hint(response.headers().get(header::RETRY_AFTER));
+        let body = json_with_limit::<Refusal>(response, MAX_REFUSAL_BYTES)
             .await
-            .ok()
-            .and_then(|body| body.error_key)
-            .filter(|key| is_service_key(key));
-        Err(ServiceError::refused(status, key.as_deref()))
+            .ok();
+        let key = body.as_ref().and_then(|body| {
+            [&body.error_key, &body.code]
+                .into_iter()
+                .filter_map(Value::as_str)
+                .find(|key| is_public_key(key))
+        });
+        let mut failure = ServiceError::refused(status, key);
+        failure.retry_after_seconds = retry_after_seconds;
+        Err(failure)
     }
 }
 
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Refusal {
-    error_key: Option<String>,
+    #[serde(default)]
+    error_key: Value,
+    #[serde(default)]
+    code: Value,
+}
+
+fn retry_after_hint(value: Option<&HeaderValue>) -> Option<u64> {
+    let value = value?.to_str().ok()?.trim();
+    if let Ok(seconds) = value.parse::<f64>() {
+        return (0.0..u64::MAX as f64)
+            .contains(&seconds)
+            .then(|| seconds.ceil() as u64);
+    }
+    let deadline = DateTime::parse_from_rfc2822(value).ok()?.timestamp_millis();
+    let millis = (deadline - Utc::now().timestamp_millis()).max(0) as u64;
+    Some(millis.div_ceil(1000))
 }

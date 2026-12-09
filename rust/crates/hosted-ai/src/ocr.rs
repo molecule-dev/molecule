@@ -7,6 +7,7 @@ use molecule_api::{
     ocr::{Input, OcrProvider, OcrResult, Options},
 };
 use serde::Serialize;
+use serde_json::Value;
 
 use molecule_api_http::hosted_services::HostedClient;
 
@@ -14,6 +15,22 @@ use crate::{GatewayConfig, ServiceError};
 
 pub const MAX_OCR_BYTES: usize = 8 * 1024 * 1024;
 pub const OCR_IMAGE_TYPES: [&str; 4] = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+const MAX_OCR_RESPONSE_BYTES: usize = 8 * 1024 * 1024;
+
+fn is_ocr_service_key(key: &str) -> bool {
+    matches!(
+        key,
+        "hostedServices.error.invalidInput"
+            | "hostedServices.error.inputTooLarge"
+            | "hostedServices.error.tokenInvalid"
+            | "hostedServices.error.invalidResponse"
+            | "broker.error.capacityPaused"
+            | "broker.error.budgetExceeded"
+            | "broker.error.rateLimited"
+            | "broker.error.disabled"
+            | "broker.error.scopeInsufficient"
+    )
+}
 
 pub struct Ocr {
     gateway: HostedClient,
@@ -60,22 +77,38 @@ impl Ocr {
             mime_type: input.mime_type,
             language,
         };
-        let result: OcrResult = self
+        let output: Value = self
             .gateway
-            .post(
+            .post_with_error_key_filter(
                 "ocr",
                 "recognize",
                 &payload,
                 "hostedServices.error.tokenInvalid",
+                MAX_OCR_RESPONSE_BYTES,
+                is_ocr_service_key,
             )
-            .await?;
+            .await
+            .map_err(|failure| match failure.kind {
+                HttpError::Unavailable | HttpError::TimedOut | HttpError::InvalidResponse => {
+                    ServiceError::refused(502, None)
+                }
+                _ => failure,
+            })?;
+        if !output.is_object() {
+            return Err(ServiceError::refused(
+                502,
+                Some("hostedServices.error.upstreamFailed"),
+            ));
+        }
+        let invalid = || ServiceError::refused(502, Some("hostedServices.error.invalidResponse"));
+        let result: OcrResult = serde_json::from_value(output).map_err(|_| invalid())?;
         if result.pages.iter().any(|page| {
             page.page_number == 0
                 || page
                     .confidence
                     .is_some_and(|confidence| !(0.0..=1.0).contains(&confidence))
         }) {
-            return Err(HttpError::InvalidResponse.into());
+            return Err(invalid());
         }
         Ok(result)
     }

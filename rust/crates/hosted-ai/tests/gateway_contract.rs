@@ -326,13 +326,45 @@ async fn hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals() 
     assert_eq!(unavailable.kind, HttpError::Rejected(503));
     assert_eq!(
         unavailable.error_key.as_deref(),
-        Some("hostedServices.error.serviceUnavailable")
+        Some("broker.error.capacityPaused")
     );
+    assert_eq!(unavailable.retry_after_seconds, Some(3));
     assert!(
         !unavailable
             .to_string()
             .contains("rust-private-upstream-ocr")
     );
+    for (language, status, key, retry) in [
+        ("rust-refusal-over-limit", 429, None, Some(0)),
+        (
+            "rust-malformed-output",
+            502,
+            Some("hostedServices.error.invalidResponse"),
+            None,
+        ),
+        (
+            "rust-non-object-output",
+            502,
+            Some("hostedServices.error.upstreamFailed"),
+            None,
+        ),
+    ] {
+        let failure = ocr
+            .recognize_image(
+                Input {
+                    data: image,
+                    mime_type: "image/png",
+                },
+                &Options {
+                    language: Some(language.into()),
+                },
+            )
+            .await
+            .unwrap_err();
+        assert_eq!(failure.kind, HttpError::Rejected(status));
+        assert_eq!(failure.error_key.as_deref(), key);
+        assert_eq!(failure.retry_after_seconds, retry);
+    }
 }
 
 struct GatewayFixture {
@@ -455,18 +487,26 @@ async fn recognize(
     Json(body): Json<Value>,
 ) -> Response {
     record(&state, "recognize", &headers, body.clone());
-    if body["language"] == "rust-unavailable" {
-        return (
+    match body["language"].as_str() {
+        Some("rust-unavailable") => (
             StatusCode::SERVICE_UNAVAILABLE,
+            [(header::RETRY_AFTER, "2.25")],
             Json(json!({
-                "errorKey":"hostedServices.error.serviceUnavailable","error":"rust-private-upstream-ocr",
+                "errorKey":"hostedServices.error.unknownFixture", "code":"broker.error.capacityPaused",
+                "error":"rust-private-upstream-ocr",
             })),
-        ).into_response();
+        ).into_response(),
+        Some("rust-refusal-over-limit") => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "Sat, 30 Nov 2024 19:17:46 GMT")],
+            Json(json!({"errorKey":"broker.error.scopeInsufficient","error":"x".repeat(9000)})),
+        ).into_response(),
+        Some("rust-malformed-output") => Json(json!({"text":"Rust OCR text"})).into_response(),
+        Some("rust-non-object-output") => Json(json!(["Rust OCR text"])).into_response(),
+        _ => Json(json!({
+            "text":"Rust OCR text","pages":[{"pageNumber":1,"text":"Rust OCR text","confidence":0.94}],
+        })).into_response(),
     }
-    Json(json!({
-        "text":"Rust OCR text","pages":[{"pageNumber":1,"text":"Rust OCR text","confidence":0.94}],
-    }))
-    .into_response()
 }
 
 async fn wrong() -> StatusCode {
