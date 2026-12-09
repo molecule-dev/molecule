@@ -40,7 +40,11 @@ func New(cfg Config) (cache.Provider, error) {
 	if err := servers.SetServers(addresses...); err != nil {
 		return nil, errors.New("cache memcached: could not resolve a configured server")
 	}
-	client := memcache.NewFromSelector(&servers)
+	var selector memcache.ServerSelector = &servers
+	if cfg.TypeScriptPrefix != "" && len(addresses) > 1 {
+		selector = newKetamaSelector(addresses, &servers)
+	}
+	client := memcache.NewFromSelector(selector)
 	client.Timeout = cfg.Timeout
 	if client.Timeout == 0 {
 		client.Timeout = 2 * time.Second
@@ -50,10 +54,8 @@ func New(cfg Config) (cache.Provider, error) {
 	var provider cache.Provider
 	if cfg.TypeScriptPrefix == "" {
 		provider, err = versioned.New(storage, cfg.Namespace, cfg.DefaultTTL)
-	} else if len(addresses) == 1 {
-		provider, err = newTypeScriptStore(storage, cfg.TypeScriptPrefix, cfg.DefaultTTL)
 	} else {
-		err = errors.New("cache memcached: TypeScript namespace sharing requires a single server")
+		provider, err = newTypeScriptStore(storage, cfg.TypeScriptPrefix, cfg.DefaultTTL)
 	}
 	if err != nil {
 		return nil, errors.Join(err, client.Close())

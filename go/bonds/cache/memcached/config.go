@@ -18,7 +18,8 @@ type Config struct {
 	Port      int
 	Namespace string
 	// TypeScriptPrefix explicitly shares a namespace with a TypeScript cache
-	// on one Memcached server. Include its final colon.
+	// using the same servers and the TypeScript client's default Ketama routing.
+	// Include the final colon.
 	TypeScriptPrefix string
 	DefaultTTL       time.Duration
 	Timeout          time.Duration

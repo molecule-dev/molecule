@@ -2,6 +2,7 @@ package memcached
 
 import (
 	"errors"
+	"fmt"
 	"os"
 	"strings"
 	"sync"
@@ -145,7 +146,122 @@ func TestTypeScriptMemcachedConfigAndOutageBehavior(t *testing.T) {
 	}
 	config.TypeScriptPrefix = "go-shared:"
 	config.Servers = []string{"127.0.0.1:1", "127.0.0.1:2"}
-	if _, err := New(config); err == nil {
-		t.Fatal("the shared layout accepted incompatible multi-server routing")
+	multi, err := New(config)
+	if err != nil {
+		t.Fatal("the shared layout did not initialize default multi-server routing")
+	}
+	multi.Close()
+}
+
+func TestTypeScriptMemcachedKetamaMatchesNode(t *testing.T) {
+	addresses := []string{"127.0.0.1:11211", "127.0.0.1:11212", "127.0.0.1:11213"}
+	var servers memcache.ServerList
+	if err := servers.SetServers(addresses...); err != nil {
+		t.Fatal(err)
+	}
+	ring := newKetamaSelector(addresses, &servers)
+	// The lockfile's hashring 3.2.0 produced these results for Memcached
+	// 2.2.2's default algorithm, compatibility and default-port settings.
+	for _, item := range []struct {
+		key  string
+		port int
+	}{
+		{"go-cache:__version__", 11211},
+		{"go-cache:v7:go-article", 11212},
+		{"go-cache:v7:go-user", 11213},
+		{"go-cache:v7:go-unicode-🧪", 11213},
+		{"go-cache:v7:_tag:go-articles", 11213},
+		{"go-cache:v7:_tags:go-article", 11213},
+		{"go-cache:v7:go-first", 11211},
+		{"go-cache:v7:go-second", 11213},
+		{"go-cache:v7:go-third", 11211},
+		{"go-cache:v8:go-third", 11212},
+		{"go-cache:v7:_tag:go-first", 11213},
+		{"go-cache:v10:go-session", 11212},
+	} {
+		server, err := ring.PickServer(item.key)
+		if err != nil || server.String() != fmt.Sprintf("127.0.0.1:%d", item.port) {
+			t.Errorf("Go and TypeScript selected different servers for %q", item.key)
+		}
+	}
+}
+
+func TestTypeScriptMemcachedMultipleServersLive(t *testing.T) {
+	first, peer := os.Getenv("MEMCACHED_SERVERS"), os.Getenv("MOLECULE_TEST_MEMCACHED_PEER_ADDRESS")
+	if first == "" || peer == "" || first == peer || strings.Contains(first, ",") {
+		t.Skip("requires two isolated Memcached endpoints")
+	}
+	addresses := []string{first, peer}
+	ctx := t.Context()
+	prefix := "go-memcache-cluster-" + uuid.New() + ":"
+	physical := prefix + "v7:"
+	tag := "go-shared"
+	version := prefix + "__version__"
+	owned := []string{version, physical + "_tag:" + tag}
+	clients := []*memcache.Client{memcache.New(first), memcache.New(peer)}
+	t.Cleanup(func() {
+		for _, client := range clients {
+			for _, key := range owned {
+				_ = client.Delete(key)
+			}
+			_ = client.Close()
+		}
+	})
+	var servers memcache.ServerList
+	if err := servers.SetServers(addresses...); err != nil {
+		t.Fatal("could not resolve the isolated Memcached endpoints")
+	}
+	ring := newKetamaSelector(addresses, &servers)
+	reader := memcache.NewFromSelector(ring)
+	defer reader.Close()
+	if err := reader.Set(&memcache.Item{Key: version, Value: []byte("7")}); err != nil {
+		t.Fatal("could not seed the TypeScript namespace counter")
+	}
+	store, err := Open(ctx, Config{Servers: addresses, TypeScriptPrefix: prefix})
+	if err != nil {
+		t.Fatal("could not open the shared TypeScript Memcached cluster")
+	}
+	defer store.Close()
+	locations := make(map[int]bool)
+	for i := range 24 {
+		key := fmt.Sprintf("go-cluster-%d", i)
+		owned = append(owned, physical+key, physical+"_tags:"+key)
+		if err := store.Set(ctx, key, []byte(key), cache.Options{Tags: []string{tag}}); err != nil {
+			t.Fatal("could not store the tagged value")
+		}
+		occurrences := 0
+		for index, client := range clients {
+			item, err := client.Get(physical + key)
+			if errors.Is(err, memcache.ErrCacheMiss) {
+				continue
+			}
+			if err != nil || string(item.Value) != key {
+				t.Fatal("a physical Memcached server returned the wrong value")
+			}
+			locations[index] = true
+			occurrences++
+		}
+		if occurrences != 1 {
+			t.Fatal("a value did not have exactly one physical cache placement")
+		}
+	}
+	if len(locations) != 2 {
+		t.Fatal("the isolated cache fixture did not write to both Memcached servers")
+	}
+	if err := store.InvalidateTag(ctx, tag); err != nil {
+		t.Fatal("cross-server tag invalidation failed")
+	}
+	for _, client := range clients {
+		for i := range 24 {
+			if _, err := client.Get(physical + fmt.Sprintf("go-cluster-%d", i)); !errors.Is(err, memcache.ErrCacheMiss) {
+				t.Fatal("the cross-server invalidation left a tagged value reachable")
+			}
+		}
+	}
+	if err := store.Clear(ctx); err != nil {
+		t.Fatal("could not advance the shared cluster generation")
+	}
+	if counter, err := reader.Get(version); err != nil || string(counter.Value) != "8" {
+		t.Fatal("the independent cluster reader did not see the generation increment")
 	}
 }
