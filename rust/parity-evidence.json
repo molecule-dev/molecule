@@ -7506,11 +7506,18 @@
         "case": "mock_http_fixture_server_enforces_state_precedence_and_shuts_down",
         "mode": "contract",
         "path": "rust/crates/testing/tests/mock_server_contract.rs"
+      },
+      {
+        "case": "mock_fixture_directories_serve_crud_reports_and_cart_and_reload_edits",
+        "mode": "stub-server",
+        "path": "rust/crates/testing/tests/mock_server_contract.rs",
+        "receipt": "rust/evidence/mock-fixture-directory-contract.json"
       }
     ],
     "implementation": [
       "rust/crates/testing/src/mock_server.rs",
-      "rust/crates/testing/src/mock_server/fixtures.rs"
+      "rust/crates/testing/src/mock_server/fixtures.rs",
+      "rust/crates/testing/src/mock_server/directory.rs"
     ],
     "status": "partial"
   },

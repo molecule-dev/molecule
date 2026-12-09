@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "b45ebe4b0e2026fe91d46b0cc3e513a6c3d2efea",
+  "sourceTree": "8837fb3feb3a87bbe8ea504198481dcee80a1271",
+  "verifiedAt": "2026-12-09T16:18:47Z",
+  "environment": "molecule Cloud with a native loopback Axum fixture server",
+  "isolationPrefix": "rust-",
+  "scope": "An isolated JSON fixture directory produced ordinary CRUD, nested admin routes, report and storefront responses, and cart and promotion envelopes. The live loopback server returned the corresponding PATCH, DELETE, and cart responses. Reloading picked up an edited fixture. Malformed JSON identified the fixture file, and an empty directory produced no fixture set. The original TypeScript directory generator passed the same common fixture assertions. Only synthetic fixtures were used.",
+  "reference": {
+    "path": "packages/api/testing/mock-server/src/fixtures/app-fixtures.ts",
+    "gitBlob": "024a9ed1001438650959d3023f7ec05340a376a4"
+  },
+  "cases": ["mock_fixture_directories_serve_crud_reports_and_cart_and_reload_edits"],
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
