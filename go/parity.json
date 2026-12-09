@@ -19387,7 +19387,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -19398,10 +19398,21 @@
           "mode": "stub-server",
           "path": "go/bonds/secrets/molecule/vault_test.go",
           "case": "TestMoleculeVaultRetriesAReadOvertakenByUpdate"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/secrets/molecule/vault_test.go",
+          "case": "TestMoleculeVaultBindsAmbientCredentialToAppAndEndpoint"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/secrets-molecule"
         }
       ],
       "implementation": [
-        "go/bonds/secrets/molecule/vault.go"
+        "go/bonds/secrets/molecule/vault.go",
+        "go/bonds/secrets/molecule/browser_js.go"
       ]
     },
     "@molecule/api-semantic-search": {
