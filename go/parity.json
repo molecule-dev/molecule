@@ -2655,12 +2655,23 @@
           "mode": "contract",
           "path": "go/core/aitools/aitools_test.go",
           "case": "TestToolInputNormalization"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/playwright_timings_test.go",
+          "case": "TestPlaywrightTimingsPreserveNativeClockAndTeardown"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/playwright_timings_test.go",
+          "case": "TestPlaywrightTimingsBoundTheTreeAndPreserveUnknownValues"
         }
       ],
       "implementation": [
         "go/core/aitools/catalog.go",
         "go/core/aitools/project.go",
-        "go/core/aitools/normalize.go"
+        "go/core/aitools/normalize.go",
+        "go/core/aitools/playwright_timings.go"
       ]
     },
     "@molecule/api-ai-translation": {
