@@ -3942,6 +3942,12 @@
         "case": "ses_inbound_reply_retains_threading_in_signed_outbound_ses_request",
         "mode": "stub-server",
         "path": "rust/crates/email-inbound-ses/tests/ses_inbound_contract.rs"
+      },
+      {
+        "mode": "credential-live",
+        "case": "mailgun_inbound_checks_a_synthetic_signature_with_configured_key",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
+        "receipt": "rust/evidence/mailgun-inbound-registry-credential-live.json"
       }
     ]
   },
@@ -3995,6 +4001,12 @@
         "case": "mailgun_inbound_checks_a_synthetic_signature_with_configured_key",
         "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
         "receipt": "rust/evidence/mailgun-inbound-credential-live.json"
+      },
+      {
+        "mode": "credential-live",
+        "case": "mailgun_inbound_checks_a_synthetic_signature_with_configured_key",
+        "path": "rust/crates/email-inbound/tests/mailgun_inbound_contract.rs",
+        "receipt": "rust/evidence/mailgun-inbound-registry-credential-live.json"
       }
     ]
   },
@@ -11062,10 +11074,26 @@
         "case": "billing_authentication_can_use_trusted_application_identity_and_public_secret_metadata",
         "mode": "contract",
         "path": "rust/crates/billing-routes/tests/billing_contract.rs"
+      },
+      {
+        "case": "secrets_resolve_declared_and_explicit_keys_without_forwarding_unrequested_values",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
+      },
+      {
+        "case": "service_provisioners_are_application_scoped_and_find_declared_secret_owners",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
+      },
+      {
+        "case": "secret_presence_report_logs_only_failure_kind_for_provider_lookup_errors",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/secrets.rs"
+      "rust/crates/molecule-api/src/secrets.rs",
+      "rust/crates/molecule-api/src/secrets/provision.rs"
     ],
     "status": "partial"
   },
