@@ -299,6 +299,7 @@ async fn run_task(
 
     let failed = matches!(outcome, RunOutcome::Ran(Err(_)));
     let mut status = lock(&entry.status);
+    status.is_running = false;
     if let RunOutcome::Ran(result) = outcome {
         let finished = Utc::now();
         status.last_run_at = Some(finished);
