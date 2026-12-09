@@ -67,16 +67,7 @@ func SecretDefinitions() []secrets.Definition {
 
 // NewFromEnv layers explicit options over PostHog deployment settings and enables batching.
 func NewFromEnv(config Config) (*Provider, error) {
-	configuredHost := strings.TrimRight(os.Getenv("POSTHOG_HOST"), "/")
-	if config.Host == "" {
-		config.Host = configuredHost
-	}
-	switch strings.TrimRight(config.Host, "/") {
-	case "", configuredHost, defaultHost, euCloudHost:
-		if config.APIKey == "" && config.Client == nil {
-			config.APIKey = os.Getenv("POSTHOG_API_KEY")
-		}
-	}
+	config.APIKey, config.Host = deploymentCredentials(config.APIKey, config.Host, config.Client == nil)
 	if config.GroupType == "" {
 		config.GroupType = os.Getenv("POSTHOG_GROUP_TYPE")
 	}
@@ -98,6 +89,21 @@ func NewFromEnv(config Config) (*Provider, error) {
 	return New(config)
 }
 
+func deploymentCredentials(key, host string, useEnvironment bool) (string, string) {
+	configuredHost := strings.TrimRight(os.Getenv("POSTHOG_HOST"), "/")
+	host = strings.TrimRight(host, "/")
+	if host == "" {
+		host = configuredHost
+	}
+	switch host {
+	case "", configuredHost, defaultHost, euCloudHost:
+		if key == "" && useEnvironment {
+			key = os.Getenv("POSTHOG_API_KEY")
+		}
+	}
+	return key, host
+}
+
 // NewClient constructs an independently configured PostHog ingestion client.
 func NewClient(apiKey, host string) (*Provider, error) {
 	return NewFromEnv(Config{APIKey: apiKey, Host: host})
@@ -110,7 +116,7 @@ func New(config Config) (*Provider, error) {
 	if config.GroupType == "" {
 		config.GroupType = "company"
 	}
-	transport, err := vendorwire.New(config.Host, config.Timeout, config.Client)
+	transport, err := vendorwire.NewWithoutRedirects(config.Host, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
