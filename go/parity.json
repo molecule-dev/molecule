@@ -15481,13 +15481,45 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-article"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-article"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestPostgreSQLArticlesHTTP",
+          "receipt": "go/evidence/local-live-article-wire-38e02b3a34.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestSQLiteArticlesHTTP",
+          "receipt": "go/evidence/local-live-article-wire-38e02b3a34.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestPostgreSQLArticleSearchHTTP",
+          "receipt": "go/evidence/local-live-article-search-1156e2e4a9.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/articles_test.go",
+          "case": "TestSQLiteArticleSearchHTTP",
+          "receipt": "go/evidence/local-live-article-search-1156e2e4a9.json"
         }
       ],
       "implementation": [
         "go/app/articles.go",
         "go/resources/article/article.go",
         "go/resources/article/list.go",
-        "go/resources/article/types.go"
+        "go/resources/article/types.go",
+        "go/resources/article/request.go",
+        "go/resources/article/browser_js.go",
+        "go/resources/article/search.go"
       ]
     },
     "@molecule/api-resource-booking": {
