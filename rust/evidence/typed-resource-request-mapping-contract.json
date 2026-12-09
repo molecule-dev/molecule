@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "86226dee57c8fbca945bec83ca8d7a15976ddcdb",
+  "sourceTree": "c68e209eb90b83a7e9270237b19bf8f7fe24994b",
+  "verifiedAt": "2026-12-09T17:51:00Z",
+  "scope": "The Rust adapter exercised typed request replacement, original request visibility for early denial, unchanged requests, HTTP error mapping with preserved headers, fall-through, and failures from each stage through Axum. The original TypeScript adapter passed the same fixture cases.",
+  "reference": {
+    "path": "packages/api/infrastructure/resource/src/createRequestHandler.ts",
+    "gitBlob": "ad5191a3a2368a7c40fecf02599bac022da5e4ae"
+  },
+  "cases": [
+    "resource_mappings_keep_original_inputs_and_transform_early_and_http_error_responses"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

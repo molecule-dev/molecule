@@ -12970,11 +12970,18 @@
           "case": "sqlite_reaction_policy_counts_and_owner_contract",
           "mode": "contract",
           "path": "rust/crates/reaction/tests/reaction_contract.rs"
+        },
+        {
+          "case": "resource_mappings_keep_original_inputs_and_transform_early_and_http_error_responses",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/resource_request_contract.rs",
+          "receipt": "rust/evidence/typed-resource-request-mapping-contract.json"
         }
       ],
       "implementation": [
         "rust/crates/molecule-api/src/resource.rs",
-        "rust/crates/auth/src/resource.rs"
+        "rust/crates/auth/src/resource.rs",
+        "rust/crates/molecule-api/src/resource/request.rs"
       ]
     },
     "@molecule/api-resource-activity-feed": {
