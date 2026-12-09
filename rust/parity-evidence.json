@@ -840,6 +840,12 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-credit-wait-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_distinguishes_terminal_http_error_classes_without_revealing_details",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-http-error-classes-typescript-contract.json"
       }
     ],
     "implementation": [
