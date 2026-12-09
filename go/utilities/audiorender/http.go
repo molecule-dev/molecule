@@ -69,6 +69,11 @@ func (routes audioRoutes) enqueue(w http.ResponseWriter, r *http.Request, owner 
 		}
 	}
 	job, err := routes.jobs.enqueue(r.Context(), session, render, owner)
+	if errors.Is(err, ErrJobCapacity) {
+		w.Header().Set("Retry-After", "1")
+		writeRouteError(w, http.StatusTooManyRequests, err.Error())
+		return
+	}
 	if err != nil {
 		writeRouteError(w, http.StatusBadRequest, err.Error())
 		return

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 	"time"
 
@@ -24,6 +25,10 @@ const (
 )
 
 var ErrDispatch = errors.New("audio render: could not enqueue the job")
+var ErrJobCapacity = errors.New("audio render: job capacity reached")
+
+const maxRetainedJobs = 1024
+const maxRetainedSessionBytes = 64 << 20
 
 type Job struct {
 	ID         string    `json:"id"`
@@ -49,10 +54,11 @@ type job struct {
 // Jobs uses the application's queue and tracks renders in one worker process.
 // Enqueue, status queries, and the worker share the same Jobs instance.
 type Jobs struct {
-	renderer *Renderer
-	queue    queue.Queue
-	mu       sync.Mutex
-	jobs     map[string]*job
+	renderer      *Renderer
+	queue         queue.Queue
+	mu            sync.Mutex
+	jobs          map[string]*job
+	retainedBytes int
 }
 
 func NewJobs(renderer *Renderer, handle queue.Queue) (*Jobs, error) {
@@ -92,23 +98,54 @@ func (jobs *Jobs) enqueue(ctx context.Context, session Session, options Options,
 	if err != nil {
 		return Job{}, ErrOptions
 	}
-	jobs.mu.Lock()
-	jobs.jobs[id] = &job{state: state, session: encoded, owner: owner}
-	jobs.mu.Unlock()
+	entry := &job{state: state, session: encoded, owner: owner}
+	if !jobs.admit(id, entry) {
+		return Job{}, ErrJobCapacity
+	}
 	if _, err := jobs.queue.Send(ctx, queue.Message{ID: id, Body: msg}); err != nil {
 		jobs.mu.Lock()
-		entry := jobs.jobs[id]
 		if entry.state.Status == Queued {
 			entry.state.Status, entry.state.FinishedAt, entry.state.Error = Failed, time.Now().UTC(), ErrDispatch.Error()
 		}
+		state := entry.state
 		jobs.mu.Unlock()
-		snapshot, _ := jobs.Status(id)
 		if ctx.Err() != nil {
-			return snapshot, ctx.Err()
+			return snapshot(state, encoded), ctx.Err()
 		}
-		return snapshot, ErrDispatch
+		return snapshot(state, encoded), ErrDispatch
 	}
 	return snapshot(state, encoded), nil
+}
+
+func (jobs *Jobs) admit(id string, entry *job) bool {
+	jobs.mu.Lock()
+	defer jobs.mu.Unlock()
+	nextSize := jobs.retainedBytes + len(entry.session)
+	if len(jobs.jobs) >= maxRetainedJobs || nextSize > maxRetainedSessionBytes {
+		removeCount := 0
+		finished := make([]*job, 0, len(jobs.jobs))
+		for _, prior := range jobs.jobs {
+			if !prior.state.FinishedAt.IsZero() && prior.cancel == nil {
+				finished = append(finished, prior)
+			}
+		}
+		slices.SortFunc(finished, func(left, right *job) int {
+			return left.state.FinishedAt.Compare(right.state.FinishedAt)
+		})
+		for len(jobs.jobs)-removeCount >= maxRetainedJobs || nextSize > maxRetainedSessionBytes {
+			if removeCount >= len(finished) {
+				return false
+			}
+			nextSize -= len(finished[removeCount].session)
+			removeCount++
+		}
+		for _, prior := range finished[:removeCount] {
+			delete(jobs.jobs, prior.state.ID)
+		}
+	}
+	jobs.jobs[id] = entry
+	jobs.retainedBytes = nextSize
+	return true
 }
 
 func snapshot(state Job, raw json.RawMessage) Job {
