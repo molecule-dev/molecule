@@ -1,5 +1,6 @@
 use std::{fs, path::PathBuf, sync::Arc};
 
+use chrono::{Local, SecondsFormat, TimeZone};
 use molecule_api::bond::Registry;
 use molecule_api::content::{
     CONTENT, CONTENT_VALIDATION, ContentProvider, ContentReadOptions, ContentSource,
@@ -185,6 +186,45 @@ impl Drop for Fixture {
     fn drop(&mut self) {
         let _ = fs::remove_dir_all(&self.0);
     }
+}
+
+#[test]
+fn front_matter_dates_follow_iso_precision_and_local_timestamp_rules() {
+    let markdown = Markdown::default();
+    let options = ContentReadOptions::default();
+    let parse = |value: &str| {
+        markdown.parse(
+            ContentSource {
+                source: &format!("---\ndate: {value}\n---\nRust content"),
+                path: "/posts/rust-calendar.md",
+            },
+            &options,
+        )
+    };
+    for (value, expected) in [
+        ("2026", "2026-01-01T00:00:00.000Z"),
+        ("'2026-12'", "2026-12-01T00:00:00.000Z"),
+        ("'2026-12-22T22:00:00-02:00'", "2026-12-23T00:00:00.000Z"),
+    ] {
+        assert_eq!(parse(value).unwrap().date.as_deref(), Some(expected));
+    }
+    for (value, day, hour, minutes) in [("' 2026-12 '", 1, 0, 0), ("'2026-12-22T09:30'", 22, 9, 30)]
+    {
+        let expected = Local
+            .with_ymd_and_hms(2026, 12, day, hour, minutes, 0)
+            .earliest()
+            .unwrap()
+            .to_utc()
+            .to_rfc3339_opts(SecondsFormat::Millis, true);
+        assert_eq!(parse(value).unwrap().date, Some(expected));
+    }
+    assert!(
+        parse("'2026-13'")
+            .unwrap_err()
+            .reason
+            .contains("date is not a date")
+    );
+    assert!(parse("false").is_err());
 }
 
 #[tokio::test]

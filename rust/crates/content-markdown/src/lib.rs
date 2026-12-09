@@ -1,6 +1,7 @@
 //! Markdown content files with validated YAML front matter.
 
 use std::{
+    borrow::Cow,
     collections::BTreeMap,
     fs,
     io::Read,
@@ -8,7 +9,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDate, SecondsFormat, Utc};
+use chrono::{DateTime, Local, NaiveDate, NaiveDateTime, SecondsFormat, TimeZone, Utc};
 use molecule_api::content::{
     ContentProvider, ContentReadOptions, ContentRecord, ContentSource, ContentValidationError,
 };
@@ -333,22 +334,52 @@ fn normalized_date(
     else {
         return Ok(None);
     };
-    let date = raw.as_str().and_then(|value| {
-        DateTime::parse_from_rfc3339(value)
-            .or_else(|_| DateTime::parse_from_rfc2822(value))
-            .ok()
-            .map(|value| value.with_timezone(&Utc))
-            .or_else(|| {
-                NaiveDate::parse_from_str(value, "%Y-%m-%d")
-                    .ok()
-                    .and_then(|day| day.and_hms_opt(0, 0, 0))
-                    .map(|date| date.and_utc())
-            })
-    });
+    let date = match raw {
+        Value::String(value) => parse_date(value),
+        Value::Number(value) => parse_date(&value.to_string()),
+        _ => None,
+    };
     date.map(|date| Some(date.to_rfc3339_opts(SecondsFormat::Millis, true)))
         .ok_or_else(|| {
             ContentValidationError::new(path, format!("{field} is not a date: {raw}"), None)
         })
+}
+
+fn parse_date(value: &str) -> Option<DateTime<Utc>> {
+    if let Ok(timestamp) =
+        DateTime::parse_from_rfc3339(value).or_else(|_| DateTime::parse_from_rfc2822(value))
+    {
+        return Some(timestamp.to_utc());
+    }
+    for format in [
+        "%Y-%m-%dT%H:%M:%S%.f",
+        "%Y-%m-%d %H:%M:%S%.f",
+        "%Y-%m-%dT%H:%M",
+    ] {
+        if let Ok(timestamp) = NaiveDateTime::parse_from_str(value, format) {
+            return Local
+                .from_local_datetime(&timestamp)
+                .earliest()
+                .map(|timestamp| timestamp.to_utc());
+        }
+    }
+    let trimmed = value.trim();
+    let day = match trimmed.len() {
+        4 => Cow::Owned(format!("{trimmed}-01-01")),
+        7 => Cow::Owned(format!("{trimmed}-01")),
+        _ => Cow::Borrowed(trimmed),
+    };
+    let midnight = NaiveDate::parse_from_str(&day, "%Y-%m-%d")
+        .ok()?
+        .and_hms_opt(0, 0, 0)?;
+    if trimmed.len() == value.len() {
+        Some(midnight.and_utc())
+    } else {
+        Local
+            .from_local_datetime(&midnight)
+            .earliest()
+            .map(|timestamp| timestamp.to_utc())
+    }
 }
 
 fn directory_error(path: &Path, error: std::io::Error) -> ContentValidationError {
