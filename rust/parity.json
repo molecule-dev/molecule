@@ -3369,6 +3369,14 @@
           "mode": "local-live",
           "path": "rust/crates/cache/tests/cache_contract.rs",
           "receipt": "rust/evidence/memcached-typescript-interop-docker-live.json"
+        },
+        {
+          "case": "The hosted Rust scaffold job swapped to Docker Memcached and passed cache read, write, tag invalidation and application readiness before the Chromium matrix",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48382239199/job/148583089635",
+          "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
+          "url": "https://github.com/molecule-dev/mlcl/blob/0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-cache-ci-live.json"
         }
       ],
       "implementation": [
@@ -3429,6 +3437,14 @@
           "mode": "local-live",
           "path": "rust/crates/cache/tests/cache_contract.rs",
           "receipt": "rust/evidence/redis-cache-typescript-docker-live.json"
+        },
+        {
+          "case": "The hosted Rust scaffold job swapped to Docker Redis and passed cache read, write and tag invalidation, then Chromium drove Redis comment CRUD",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48382239199/job/148583089635",
+          "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
+          "url": "https://github.com/molecule-dev/mlcl/blob/0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-cache-ci-live.json"
         }
       ],
       "implementation": [
@@ -4988,6 +5004,14 @@
           "runtimeCommit": "515aa6bd4db9231846c3641c279e8cb0c3c57c39",
           "url": "https://github.com/molecule-dev/mlcl/blob/dfbcc3f14b9c65078552b7aae039cd06133ed83f/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-locales-ci-live.json"
+        },
+        {
+          "case": "The exact hosted cache scaffold revision passed three real PostgreSQL Chromium journeys with Vite and Axum",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48382239199/job/148583089635",
+          "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
+          "url": "https://github.com/molecule-dev/mlcl/blob/0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-cache-ci-live.json"
         }
       ],
       "implementation": [
