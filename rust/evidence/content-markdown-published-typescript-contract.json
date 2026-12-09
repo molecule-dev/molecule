@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "de4c95e8d65c0f18c04e9454565fd6d4ad5194ad",
+  "sourceTree": "9e768e22cb97c00978e43d81cd4b89cfc5cc2fd6",
+  "cases": [
+    "content_records_and_validation_errors_match_the_public_markdown_contract",
+    "directory_scan_is_sorted_recursive_and_fails_on_duplicate_or_malformed_content",
+    "front_matter_dates_follow_iso_precision_and_local_timestamp_rules"
+  ],
+  "reference": {
+    "npm": "@molecule/api-content-markdown@1.0.3"
+  },
+  "scope": "Published and Rust providers matched standard records, front-matter helpers, option overrides, directory ordering, draft and duplicate handling, error shape fields, and date normalization at ISO precisions and in Europe/Tallinn including the March clock gap. Native diagnostics omit upstream YAML parser details and the fixture uses ordinary files.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
