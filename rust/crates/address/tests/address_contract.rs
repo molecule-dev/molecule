@@ -8,7 +8,9 @@ use molecule_api::{
     database::{Database, Parameter},
     i18n::{I18N, TranslateOptions, Translator, Values},
 };
-use molecule_api_address::{Addresses, DefaultAddressKind};
+use molecule_api_address::{
+    AddressCreate, AddressStore, AddressUpdate, Addresses, DefaultAddressKind,
+};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -306,6 +308,7 @@ async fn address_contract(database: Arc<dyn Database>) {
     assert_eq!(status, StatusCode::NO_CONTENT);
     let (_, list) = call(&app, "GET", "/addresses", Some(&token), Value::Null).await;
     assert_eq!(list["data"], json!([]));
+    address_service_contract(address.store(), user, stranger).await;
     for id in [user, stranger] {
         database
             .query(
@@ -316,6 +319,71 @@ async fn address_contract(database: Arc<dyn Database>) {
             .unwrap();
     }
     database.close().await;
+}
+
+async fn address_service_contract(store: &AddressStore, owner: Uuid, stranger: Uuid) {
+    let input: AddressCreate = serde_json::from_value(json!({
+        "label":"rust-office", "recipientName":"Rust address", "line1":"Rust line one",
+        "line2":"Rust unit", "city":"Rust city", "region":"Rust region",
+        "postalCode":"00000", "countryIso":"us", "phone":"fixture phone",
+        "isDefaultShipping":true
+    }))
+    .unwrap();
+    let address = store.create(owner, input).await.unwrap();
+    let id = Uuid::parse_str(&address.id).unwrap();
+    assert_eq!(address.country_iso, "US");
+    assert_eq!(store.count(owner).await.unwrap(), 1);
+    assert_eq!(store.list(owner).await.unwrap()[0].id, address.id);
+    assert!(store.read(stranger, id).await.unwrap().is_none());
+    assert!(
+        !store
+            .set_default(stranger, id, DefaultAddressKind::Billing)
+            .await
+            .unwrap()
+    );
+    assert!(
+        store
+            .update(
+                stranger,
+                id,
+                AddressUpdate {
+                    is_default_shipping: Some(false),
+                    ..AddressUpdate::default()
+                }
+            )
+            .await
+            .unwrap()
+            .is_none()
+    );
+
+    let nullable: AddressUpdate =
+        serde_json::from_value(json!({"label":null,"line2":null,"region":null,"countryIso":"gb"}))
+            .unwrap();
+    let updated = store.update(owner, id, nullable).await.unwrap().unwrap();
+    assert!(updated.label.is_none() && updated.line2.is_none() && updated.region.is_none());
+    assert_eq!(updated.phone.as_deref(), Some("fixture phone"));
+    assert_eq!(updated.country_iso, "GB");
+    assert_eq!(updated.updated_at, address.updated_at);
+    assert!(updated.is_default_shipping);
+    assert!(
+        store
+            .set_default(owner, id, DefaultAddressKind::Billing)
+            .await
+            .unwrap()
+    );
+    assert_eq!(
+        store
+            .get_default(owner, DefaultAddressKind::Billing)
+            .await
+            .unwrap()
+            .unwrap()
+            .id,
+        address.id
+    );
+    assert!(!store.delete(stranger, id).await.unwrap());
+    assert!(store.delete(owner, id).await.unwrap());
+    assert!(!store.delete(owner, id).await.unwrap());
+    assert_eq!(store.count(owner).await.unwrap(), 0);
 }
 
 #[tokio::test]

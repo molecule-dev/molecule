@@ -1,7 +1,7 @@
 use molecule_api::middleware::validation::{Schema, SerdeSchema, ValidationIssue};
 use serde_json::{Map, Value};
 
-use crate::store::{DefaultAddressKind, Patch};
+use crate::store::{AddressCreate, AddressUpdate, DefaultAddressKind};
 
 type Validated<T> = Result<T, Vec<ValidationIssue>>;
 
@@ -11,8 +11,18 @@ fn object(input: &Value) -> Validated<&Map<String, Value>> {
         .ok_or_else(|| vec![ValidationIssue::expected("", "object", Some(input))])
 }
 
-pub(super) fn address(input: Value, create: bool) -> Validated<Patch> {
-    let values = object(&input)?;
+pub(super) fn create_address(input: Value) -> Validated<AddressCreate> {
+    validate_address(&input, true)?;
+    SerdeSchema::<AddressCreate>::parse(input)
+}
+
+pub(super) fn update_address(input: Value) -> Validated<AddressUpdate> {
+    validate_address(&input, false)?;
+    SerdeSchema::<AddressUpdate>::parse(input)
+}
+
+fn validate_address(input: &Value, create: bool) -> Validated<()> {
+    let values = object(input)?;
     let mut issues = Vec::new();
     let fields = [
         ("label", false, 100),
@@ -61,11 +71,7 @@ pub(super) fn address(input: Value, create: bool) -> Validated<Patch> {
     if !issues.is_empty() {
         return Err(issues);
     }
-    let mut address = SerdeSchema::<Patch>::parse(input)?;
-    if let Some(country) = &mut address.country_iso {
-        country.make_ascii_uppercase();
-    }
-    Ok(address)
+    Ok(())
 }
 
 fn country_issues(value: &str, length: usize, issues: &mut Vec<ValidationIssue>) {

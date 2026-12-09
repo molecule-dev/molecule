@@ -2,7 +2,9 @@ use std::sync::Arc;
 
 use chrono::Utc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order};
-use molecule_api::database::{Cell, Database, DatabaseError, ErrorKind, Parameter, Row};
+use molecule_api::database::{
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+};
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
@@ -28,31 +30,51 @@ const OWNER_INDEX: &str =
 const SHIPPING_INDEX: &str = r#"CREATE UNIQUE INDEX IF NOT EXISTS idx_addresses_rust_default_shipping ON addresses ("userId") WHERE "isDefaultShipping" = TRUE"#;
 const BILLING_INDEX: &str = r#"CREATE UNIQUE INDEX IF NOT EXISTS idx_addresses_rust_default_billing ON addresses ("userId") WHERE "isDefaultBilling" = TRUE"#;
 
+/// Address fields accepted by the application service when creating a record.
+#[derive(Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddressCreate {
+    pub label: Option<String>,
+    pub recipient_name: String,
+    pub line1: String,
+    pub line2: Option<String>,
+    pub city: String,
+    pub region: Option<String>,
+    pub postal_code: String,
+    pub country_iso: String,
+    pub phone: Option<String>,
+    #[serde(default)]
+    pub is_default_shipping: bool,
+    #[serde(default)]
+    pub is_default_billing: bool,
+}
+
+/// An address update. `Some(None)` clears a nullable field and `None` leaves it unchanged.
 #[derive(Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Patch {
+pub struct AddressUpdate {
     #[serde(default, deserialize_with = "present")]
-    pub(crate) label: Option<String>,
+    pub label: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) recipient_name: Option<String>,
+    pub recipient_name: Option<String>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) line1: Option<String>,
+    pub line1: Option<String>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) line2: Option<String>,
+    pub line2: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) city: Option<String>,
+    pub city: Option<String>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) region: Option<String>,
+    pub region: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) postal_code: Option<String>,
+    pub postal_code: Option<String>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) country_iso: Option<String>,
+    pub country_iso: Option<String>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) phone: Option<String>,
+    pub phone: Option<Option<String>>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) is_default_shipping: Option<bool>,
+    pub is_default_shipping: Option<bool>,
     #[serde(default, deserialize_with = "present")]
-    pub(crate) is_default_billing: Option<bool>,
+    pub is_default_billing: Option<bool>,
 }
 
 fn present<'de, D, T>(deserializer: D) -> Result<Option<T>, D::Error>
@@ -100,13 +122,15 @@ impl DefaultAddressKind {
     }
 }
 
-pub(crate) struct Store {
+/// Database-backed operations scoped to an explicit address owner.
+pub struct AddressStore {
     database: Arc<dyn Database>,
     table: Identifier,
 }
 
-impl Store {
-    pub(crate) async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
+impl AddressStore {
+    /// Install the address schema and open its portable data store.
+    pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
         let mut transaction = database.begin().await?;
         for statement in [SCHEMA, OWNER_INDEX, SHIPPING_INDEX, BILLING_INDEX] {
             transaction.query(statement, &[]).await?;
@@ -118,7 +142,22 @@ impl Store {
         })
     }
 
-    pub(crate) async fn create(&self, user: Uuid, patch: Patch) -> Result<Address, DatabaseError> {
+    /// Create an address and atomically change any requested default selections.
+    pub async fn create(&self, user: Uuid, input: AddressCreate) -> Result<Address, DatabaseError> {
+        let mut patch = AddressUpdate {
+            label: Some(input.label),
+            recipient_name: Some(input.recipient_name),
+            line1: Some(input.line1),
+            line2: Some(input.line2),
+            city: Some(input.city),
+            region: Some(input.region),
+            postal_code: Some(input.postal_code),
+            country_iso: Some(input.country_iso),
+            phone: Some(input.phone),
+            is_default_shipping: Some(input.is_default_shipping),
+            is_default_billing: Some(input.is_default_billing),
+        };
+        patch.normalize_country();
         let mut transaction = self.database.begin().await?;
         let store = DataStore::in_transaction(transaction.as_mut());
         self.clear_defaults(&store, user, None, &patch).await?;
@@ -139,7 +178,7 @@ impl Store {
         Ok(address)
     }
 
-    pub(crate) async fn list(&self, user: Uuid) -> Result<Vec<Address>, DatabaseError> {
+    pub async fn list(&self, user: Uuid) -> Result<Vec<Address>, DatabaseError> {
         let order = ["isDefaultShipping", "isDefaultBilling", "createdAt"].map(|column| Order {
             column: name(column),
             descending: true,
@@ -150,13 +189,13 @@ impl Store {
         records.into_iter().map(Address::try_from).collect()
     }
 
-    pub(crate) async fn count(&self, user: Uuid) -> Result<u64, DatabaseError> {
+    pub async fn count(&self, user: Uuid) -> Result<u64, DatabaseError> {
         DataStore::new(self.database.clone())
             .count(&self.table, &[owner(user)])
             .await
     }
 
-    pub(crate) async fn get_default(
+    pub async fn get_default(
         &self,
         user: Uuid,
         kind: DefaultAddressKind,
@@ -172,25 +211,21 @@ impl Store {
             .transpose()
     }
 
-    pub(crate) async fn set_default(
+    pub async fn set_default(
         &self,
         user: Uuid,
         id: Uuid,
         kind: DefaultAddressKind,
     ) -> Result<bool, DatabaseError> {
-        let patch = Patch {
+        let patch = AddressUpdate {
             is_default_shipping: (kind == DefaultAddressKind::Shipping).then_some(true),
             is_default_billing: (kind == DefaultAddressKind::Billing).then_some(true),
-            ..Patch::default()
+            ..AddressUpdate::default()
         };
         Ok(self.update(user, id, patch).await?.is_some())
     }
 
-    pub(crate) async fn read(
-        &self,
-        user: Uuid,
-        id: Uuid,
-    ) -> Result<Option<Address>, DatabaseError> {
+    pub async fn read(&self, user: Uuid, id: Uuid) -> Result<Option<Address>, DatabaseError> {
         DataStore::new(self.database.clone())
             .find_one(&self.table, &owned(user, id))
             .await?
@@ -198,12 +233,13 @@ impl Store {
             .transpose()
     }
 
-    pub(crate) async fn update(
+    pub async fn update(
         &self,
         user: Uuid,
         id: Uuid,
-        patch: Patch,
+        mut patch: AddressUpdate,
     ) -> Result<Option<Address>, DatabaseError> {
+        patch.normalize_country();
         let fields = patch.fields();
         if fields.is_empty() {
             return self.read(user, id).await;
@@ -231,7 +267,7 @@ impl Store {
         Ok(record)
     }
 
-    pub(crate) async fn delete(&self, user: Uuid, id: Uuid) -> Result<bool, DatabaseError> {
+    pub async fn delete(&self, user: Uuid, id: Uuid) -> Result<bool, DatabaseError> {
         let store = DataStore::new(self.database.clone());
         Ok(!store
             .delete_where(&self.table, &owned(user, id))
@@ -244,7 +280,7 @@ impl Store {
         store: &DataStore<'_>,
         user: Uuid,
         keep: Option<Uuid>,
-        patch: &Patch,
+        patch: &AddressUpdate,
     ) -> Result<(), DatabaseError> {
         for (requested, kind) in [
             (patch.is_default_shipping, DefaultAddressKind::Shipping),
@@ -279,25 +315,36 @@ impl Store {
     }
 }
 
-impl Patch {
+impl AddressUpdate {
+    fn normalize_country(&mut self) {
+        if let Some(country) = self.country_iso.as_mut() {
+            *country = country.to_uppercase();
+        }
+    }
+
     fn fields(&self) -> Vec<(Identifier, Parameter<'_>)> {
         let text = [
-            ("label", self.label.as_deref()),
-            ("recipientName", self.recipient_name.as_deref()),
-            ("line1", self.line1.as_deref()),
-            ("line2", self.line2.as_deref()),
-            ("city", self.city.as_deref()),
-            ("region", self.region.as_deref()),
-            ("postalCode", self.postal_code.as_deref()),
-            ("countryIso", self.country_iso.as_deref()),
-            ("phone", self.phone.as_deref()),
+            ("label", self.label.as_ref().map(|value| value.as_deref())),
+            ("recipientName", self.recipient_name.as_deref().map(Some)),
+            ("line1", self.line1.as_deref().map(Some)),
+            ("line2", self.line2.as_ref().map(|value| value.as_deref())),
+            ("city", self.city.as_deref().map(Some)),
+            ("region", self.region.as_ref().map(|value| value.as_deref())),
+            ("postalCode", self.postal_code.as_deref().map(Some)),
+            ("countryIso", self.country_iso.as_deref().map(Some)),
+            ("phone", self.phone.as_ref().map(|value| value.as_deref())),
         ];
         let flags = [
             ("isDefaultShipping", self.is_default_shipping),
             ("isDefaultBilling", self.is_default_billing),
         ];
         text.into_iter()
-            .filter_map(|(column, value)| Some((name(column), Parameter::Text(value?))))
+            .filter_map(|(column, value)| {
+                Some((
+                    name(column),
+                    value?.map_or(Parameter::Null(ParameterType::Text), Parameter::Text),
+                ))
+            })
             .chain(
                 flags
                     .into_iter()

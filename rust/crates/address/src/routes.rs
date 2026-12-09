@@ -19,13 +19,13 @@ use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    store::{Address, DefaultAddressKind, Store},
+    store::{Address, AddressStore, DefaultAddressKind},
     validation,
 };
 
 struct StateData {
     auth: Auth,
-    store: Store,
+    store: AddressStore,
     registry: Arc<Registry>,
 }
 
@@ -44,7 +44,7 @@ impl Addresses {
         auth: Auth,
         registry: Arc<Registry>,
     ) -> Result<Self, DatabaseError> {
-        let store = Store::open(database).await?;
+        let store = AddressStore::open(database).await?;
         Ok(Self(Arc::new(StateData {
             auth,
             store,
@@ -59,6 +59,11 @@ impl Addresses {
             .route("/addresses/{id}", get(read).patch(update).delete(remove))
             .route("/addresses/{id}/default", post(set_default))
             .with_state(self.0.clone())
+    }
+
+    /// Access the same application service used by the address routes.
+    pub fn store(&self) -> &AddressStore {
+        &self.0.store
     }
 
     /// Count addresses owned by the authenticated user.
@@ -188,8 +193,8 @@ async fn create(
     value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
     let user = state.owner(&headers, &Method::POST).await?;
-    let patch = validation::address(state.body(value)?, true).map_err(issues)?;
-    let record = state.store.create(user, patch).await.map_err(|_| {
+    let input = validation::create_address(state.body(value)?).map_err(issues)?;
+    let record = state.store.create(user, input).await.map_err(|_| {
         state.server_error("address.error.createFailed", "Failed to create address")
     })?;
     Ok((StatusCode::CREATED, Json(record)).into_response())
@@ -218,7 +223,7 @@ async fn update(
     value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
     let user = state.owner(&headers, &Method::PATCH).await?;
-    let patch = validation::address(state.body(value)?, false).map_err(issues)?;
+    let patch = validation::update_address(state.body(value)?).map_err(issues)?;
     let id = state.id(&id)?;
     let record = state
         .store
