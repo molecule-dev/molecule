@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "fb46fe60c5fdcec5eb292ab20fc88697175c3a45",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T09:25:57Z",
+  "exitCode": 0,
+  "vendor": "OpenAI",
+  "model": "gpt-4.1-mini",
+  "raceLogSha256": "52b51a5419624761c187ec76e076a9cce5818c6c7e1496640daf39a08495386b",
+  "checks": [
+    {
+      "path": "go/bonds/aisummary/llm/llm_test.go",
+      "case": "TestOpenAISummarizationLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/aiclassification/llm/llm_test.go",
+      "case": "TestOpenAIClassificationLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/translation/llm/llm_test.go",
+      "case": "TestOpenAIProtectedTranslationLive",
+      "status": "passed"
+    }
+  ]
+}

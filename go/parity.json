@@ -916,7 +916,7 @@
         "@molecule/api-ai-classification",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -928,11 +928,23 @@
           "path": "go/bonds/aiclassification/llm/llm_test.go",
           "case": "TestOpenAIClassificationLive",
           "receipt": "go/evidence/vendor-live-openai-composition-6c67c6851c.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aiclassification/llm/llm_test.go",
+          "case": "TestOpenAIClassificationLive",
+          "receipt": "go/evidence/vendor-live-openai-language-contracts-fb46fe60c5.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aiclassification/llm/llm_test.go",
+          "case": "TestLLMClassificationKeepsJavaScriptScoreAndPromptSemantics"
         }
       ],
       "implementation": [
         "go/bonds/aiclassification/llm/llm.go",
-        "go/internal/aicompose/chat.go"
+        "go/internal/aicompose/chat.go",
+        "go/internal/aicompose/json.go"
       ]
     },
     "@molecule/api-ai-decisions": {
@@ -2693,12 +2705,24 @@
           "path": "go/bonds/aisummary/llm/llm_test.go",
           "case": "TestOpenAISummarizationLive",
           "receipt": "go/evidence/vendor-live-openai-composition-6c67c6851c.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aisummary/llm/llm_test.go",
+          "case": "TestOpenAISummarizationLive",
+          "receipt": "go/evidence/vendor-live-openai-language-contracts-fb46fe60c5.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aisummary/llm/llm_test.go",
+          "case": "TestSummaryKeyMatchesTypeScriptUnicode"
         }
       ],
       "implementation": [
         "go/bonds/aisummary/llm/llm.go",
         "go/bonds/aisummary/llm/cache.go",
-        "go/internal/aicompose/chat.go"
+        "go/internal/aicompose/chat.go",
+        "go/internal/aicompose/json.go"
       ]
     },
     "@molecule/api-ai-summarization-molecule": {
@@ -2958,7 +2982,7 @@
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -2970,12 +2994,24 @@
           "path": "go/bonds/translation/llm/llm_test.go",
           "case": "TestOpenAIProtectedTranslationLive",
           "receipt": "go/evidence/vendor-live-openai-translation-6f3eaa5bbd.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/translation/llm/llm_test.go",
+          "case": "TestOpenAIProtectedTranslationLive",
+          "receipt": "go/evidence/vendor-live-openai-language-contracts-fb46fe60c5.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/translation/llm/llm_test.go",
+          "case": "TestModelTranslationUsesTypeScriptPromptAndTokenBudget"
         }
       ],
       "implementation": [
         "go/bonds/translation/llm/llm.go",
         "go/internal/translatewire/languages.go",
-        "go/internal/translatewire/text.go"
+        "go/internal/translatewire/text.go",
+        "go/internal/aicompose/json.go"
       ]
     },
     "@molecule/api-ai-translation-madlad": {
@@ -5914,7 +5950,7 @@
         "@molecule/api-database",
         "@molecule/api-database-sqlite"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -5938,12 +5974,25 @@
           "path": "go/bonds/database/d1/worker_test.go",
           "case": "TestD1CloudflareRuntimeLive",
           "receipt": "go/evidence/local-live-article-d1-reporting-search-d66c675c71.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/d1/worker_test.go",
+          "case": "TestD1CloudflareRuntimeLive",
+          "receipt": "go/evidence/local-live-d1-runtime-fb46fe60c5.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/database-d1"
         }
       ],
       "implementation": [
         "go/bonds/database/d1/d1.go",
         "go/bonds/database/d1/rest.go",
-        "go/bonds/database/sqlite/bind.go"
+        "go/bonds/database/sqlite/bind.go",
+        "go/bonds/database/d1/browser_js.go",
+        "go/bonds/database/internal/sqlcode/sqlite_bind.go"
       ]
     },
     "@molecule/api-database-duckdb": {
