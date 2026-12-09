@@ -78,15 +78,18 @@ func (p *Provider) migrate(ctx context.Context, historyIndex string) error {
 		for _, statement := range []string{
 			`CREATE TABLE IF NOT EXISTS ` + p.definitions + ` (
 				"id" UUID PRIMARY KEY NOT NULL, "name" TEXT NOT NULL, "initialState" TEXT NOT NULL,
-				"states" JSONB NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+				"states" JSONB NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				"updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 			)`,
 			`CREATE TABLE IF NOT EXISTS ` + p.instances + ` (
 				"id" UUID PRIMARY KEY NOT NULL, "workflowId" UUID NOT NULL REFERENCES ` + p.definitions + `("id") ON DELETE CASCADE,
-				"state" TEXT NOT NULL, "data" JSONB NOT NULL, "createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
+				"state" TEXT NOT NULL, "data" JSONB NOT NULL DEFAULT '{}', "createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+				"updatedAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 			)`,
 			`CREATE TABLE IF NOT EXISTS ` + p.events + ` (
 				"id" UUID PRIMARY KEY NOT NULL, "instanceId" UUID NOT NULL REFERENCES ` + p.instances + `("id") ON DELETE CASCADE,
-				"action" TEXT NOT NULL, "fromState" TEXT NOT NULL, "toState" TEXT NOT NULL, "data" JSONB, "createdAt" TIMESTAMPTZ NOT NULL
+				"action" TEXT NOT NULL, "fromState" TEXT NOT NULL, "toState" TEXT NOT NULL, "data" JSONB,
+				"createdAt" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 			)`,
 			`CREATE INDEX IF NOT EXISTS ` + historyIndex + ` ON ` + p.events + ` ("instanceId", "createdAt")`,
 		} {

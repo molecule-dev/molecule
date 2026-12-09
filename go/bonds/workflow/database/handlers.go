@@ -73,6 +73,21 @@ func (h *Handlers) GetHook(name string) (Action, bool) {
 	return bond.GetNamed[Action](&h.registry, hookCategory, name)
 }
 
+func (h *Handlers) HasGuard(name string) bool {
+	_, found := h.GetGuard(name)
+	return found
+}
+
+func (h *Handlers) HasAction(name string) bool {
+	_, found := h.GetAction(name)
+	return found
+}
+
+func (h *Handlers) HasHook(name string) bool {
+	_, found := h.GetHook(name)
+	return found
+}
+
 func (h *Handlers) Clear() {
 	h.registry.Clear(guardCategory)
 	h.registry.Clear(actionCategory)

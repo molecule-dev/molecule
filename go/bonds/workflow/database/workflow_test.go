@@ -10,6 +10,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
+
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -26,6 +28,40 @@ func TestSQLiteWorkflow(t *testing.T) {
 func TestPostgreSQLWorkflow(t *testing.T) {
 	url := dbtest.PostgreSQLURL(t)
 	verifyWorkflow(t, func(ctx context.Context) (database.Pool, error) { return postgresql.Open(ctx, url) })
+}
+
+func TestWorkflowHandlerRegistration(t *testing.T) {
+	var registry, other Handlers
+	const key = "go-shared-handler-name"
+	if registry.HasGuard(key) || registry.HasAction(key) || registry.HasHook(key) {
+		t.Fatal("a new handler registry resolved an absent key")
+	}
+	guard := func(context.Context, Context) (bool, error) { return true, nil }
+	action := func(context.Context, *Context) error { return nil }
+	if registry.RegisterGuard(key, guard) != nil || registry.RegisterAction(key, action) != nil || registry.RegisterHook(key, action) != nil {
+		t.Fatal("a name could not be independently registered for each handler category")
+	}
+	if !registry.HasGuard(key) || !registry.HasAction(key) || !registry.HasHook(key) || other.HasGuard(key) {
+		t.Fatal("handler presence was not confined to the configured registry")
+	}
+	denied := func(context.Context, Context) (bool, error) { return false, nil }
+	if err := registry.RegisterGuard(key, denied); err != nil {
+		t.Fatal(err)
+	}
+	replacement, found := registry.GetGuard(key)
+	if !found {
+		t.Fatal("re-registering a guard discarded its key")
+	}
+	if allowed, err := replacement(t.Context(), Context{}); err != nil || allowed {
+		t.Fatal("re-registering a guard kept its previous predicate")
+	}
+	if err := registry.RegisterHook(key, nil); err == nil || !registry.HasHook(key) {
+		t.Fatal("an invalid hook replaced the working registration")
+	}
+	registry.Clear()
+	if registry.HasGuard(key) || registry.HasAction(key) || registry.HasHook(key) {
+		t.Fatal("clearing a registry retained a handler")
+	}
 }
 
 func verifyWorkflow(t *testing.T, open func(context.Context) (database.Pool, error)) {
@@ -196,6 +232,41 @@ func verifyWorkflow(t *testing.T, open func(context.Context) (database.Pool, err
 	}
 	if actions, err := workflow.GetAvailableActions(ctx, registry, instance.ID); err != nil || len(actions) != 0 {
 		t.Fatal("terminal state exposed an outgoing action")
+	}
+	verifyWorkflowWriterDefaults(t, pool)
+}
+
+func verifyWorkflowWriterDefaults(t *testing.T, pool database.Pool) {
+	t.Helper()
+	ctx := t.Context()
+	provider, err := Open(ctx, Config{Pool: pool, TablePrefix: "go_shared_", Clock: func() time.Time { return time.Now().Add(time.Second) }})
+	if err != nil {
+		t.Fatal("could not migrate the isolated shared workflow tables")
+	}
+	definitionID, instanceID, eventID := uuid.NewString(), uuid.NewString(), uuid.NewString()
+	// The TypeScript PostgreSQL store supplies IDs but relies on timestamp defaults.
+	if _, err := pool.Exec(ctx, `INSERT INTO "go_shared_workflows" ("id", "name", "initialState", "states") VALUES ($1,$2,$3,$4)`,
+		definitionID, "go-shared-workflow", "go-open", `{"go-open":{"transitions":{"go-refresh":{"target":"go-open"}}}}`); err != nil {
+		t.Fatal("a TypeScript-shaped definition write did not receive timestamp defaults")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "go_shared_workflow_instances" ("id", "workflowId", "state") VALUES ($1,$2,$3)`,
+		instanceID, definitionID, "go-open"); err != nil {
+		t.Fatal("a shared instance write did not receive data and timestamp defaults")
+	}
+	if _, err := pool.Exec(ctx, `INSERT INTO "go_shared_workflow_events" ("id", "instanceId", "action", "fromState", "toState") VALUES ($1,$2,$3,$4,$4)`,
+		eventID, instanceID, "go-native", "go-open"); err != nil {
+		t.Fatal("a TypeScript-shaped history write did not receive a creation timestamp")
+	}
+	instance, err := provider.GetInstance(ctx, instanceID)
+	if err != nil || instance == nil || instance.Data == nil || len(instance.Data) != 0 || instance.CreatedAt.IsZero() || instance.UpdatedAt.IsZero() {
+		t.Fatal("Go could not read the shared workflow instance")
+	}
+	if _, err := provider.Transition(ctx, instanceID, "go-refresh", map[string]any{"go": true}); err != nil {
+		t.Fatal("Go could not transition the shared instance")
+	}
+	history, err := provider.GetHistory(ctx, instanceID)
+	if err != nil || len(history) != 2 || history[0].ID != eventID || history[0].Data != nil || history[1].Data == nil || (*history[1].Data)["go"] != true {
+		t.Fatal("the Go event did not follow the shared SQL history")
 	}
 }
 
