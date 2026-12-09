@@ -32,7 +32,13 @@ func (p *Provider) Query(ctx context.Context, query vectorstore.Query) ([]vector
 		}
 		operator, _ := operators(collection.Metric)
 		distance := "embedding " + operator + " $1::text::vector"
-		conditions, args, err := predicates([]any{embedding, vectorstoreutil.QueryLimit(query.TopK)}, filters)
+		args := []any{embedding, vectorstoreutil.QueryLimit(query.TopK)}
+		var conditions string
+		if p.typeScriptLayout {
+			conditions, args = typeScriptPredicates(args, filters)
+		} else {
+			conditions, args, err = predicates(args, filters)
+		}
 		if err != nil {
 			return err
 		}
@@ -58,6 +64,8 @@ func (p *Provider) Query(ctx context.Context, query vectorstore.Query) ([]vector
 	return results, err
 }
 
+var comparisons = map[string]string{"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
+
 func predicates(args []any, filters []vectorstore.Filter) (string, []any, error) {
 	if len(filters) == 0 {
 		return "", args, nil
@@ -67,7 +75,6 @@ func predicates(args []any, filters []vectorstore.Filter) (string, []any, error)
 		args = append(args, value)
 		return "$" + strconv.Itoa(len(args))
 	}
-	comparisons := map[string]string{"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 	for _, filter := range filters {
 		field := "(metadata -> " + bind(filter.Field) + "::text)"
 		value, err := json.Marshal(filter.Value)
@@ -89,6 +96,52 @@ func predicates(args []any, filters []vectorstore.Filter) (string, []any, error)
 		}
 	}
 	return " WHERE " + strings.Join(conditions, " AND "), args, nil
+}
+
+func typeScriptPredicates(args []any, filters []vectorstore.Filter) (string, []any) {
+	if len(filters) == 0 {
+		return "", args
+	}
+	conditions := make([]string, 0, len(filters))
+	bind := func(value any) string {
+		args = append(args, value)
+		return "$" + strconv.Itoa(len(args))
+	}
+	for _, filter := range filters {
+		field := "(metadata ->> " + bind(typeScriptName(filter.Field)) + "::text)"
+		switch filter.Operator {
+		case "eq":
+			conditions = append(conditions, field+" = "+bind(typeScriptFilterText(filter.Value)))
+		case "ne":
+			conditions = append(conditions, field+" <> "+bind(typeScriptFilterText(filter.Value)))
+		case "in":
+			candidates := filter.Value.([]any)
+			values := make([]string, 0, len(candidates))
+			for _, candidate := range candidates {
+				values = append(values, typeScriptFilterText(candidate))
+			}
+			conditions = append(conditions, field+" = ANY("+bind(values)+"::text[])")
+		default:
+			// Shared tables compare numeric strings as well as JSON numbers.
+			// Guard the cast so unrelated metadata cannot break a search.
+			numeric := "btrim(" + field + ")"
+			const pattern = `'^[+-]?([0-9]+([.][0-9]*)?|[.][0-9]+)([eE][+-]?[0-9]{1,3})?$'`
+			conditions = append(conditions, "(CASE WHEN length("+numeric+") <= 1024 AND "+numeric+" ~ "+pattern+" THEN "+numeric+"::numeric END) "+
+				comparisons[filter.Operator]+" "+bind(typeScriptFilterText(filter.Value))+"::text::numeric")
+		}
+	}
+	return " WHERE " + strings.Join(conditions, " AND "), args
+}
+
+func typeScriptFilterText(value any) string {
+	if word, ok := value.(string); ok {
+		return word
+	}
+	if number, ok := value.(float64); ok && number == 0 {
+		return "0"
+	}
+	text, _ := json.Marshal(value) // Filters have already been validated as finite JSON scalars.
+	return string(text)
 }
 
 func distanceScore(distance float64, metric vectorstore.Metric) float64 {

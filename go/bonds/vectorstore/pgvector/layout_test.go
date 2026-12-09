@@ -112,3 +112,61 @@ func TestPGVectorTypeScriptLayoutLive(t *testing.T) {
 		t.Fatal("adding the TypeScript namespace displaced an existing native catalog")
 	}
 }
+
+func TestPGVectorTypeScriptFilterSemanticsLive(t *testing.T) {
+	ctx := t.Context()
+	store, err := Open(ctx, Config{URL: dbtest.PostgreSQLURL(t), TypeScriptLayout: true})
+	if err != nil {
+		t.Fatal("could not open the shared vector namespace")
+	}
+	defer store.Close()
+	const name = "go-filter-layout"
+	if err := store.Create(ctx, vectorstore.Collection{Name: name, Dimension: 2}); err != nil {
+		t.Fatal(err)
+	}
+	records := []vectorstore.Record{
+		{ID: "go-typed", Embedding: []float64{1, 0}, Metadata: map[string]any{
+			"tier_level": true, "tier.level": false, "amount": 10,
+		}},
+		{ID: "go-text", Embedding: []float64{0, 1}, Metadata: map[string]any{
+			"tier_level": "true", "amount": " 1.5e1 ",
+		}},
+		{ID: "go-other", Embedding: []float64{-1, 0}, Metadata: map[string]any{
+			"tier_level": "go-other", "amount": "unrated",
+		}},
+		{ID: "go-no-metadata", Embedding: []float64{-1, 0}},
+	}
+	if err := store.Upsert(ctx, name, records); err != nil {
+		t.Fatal(err)
+	}
+	for _, test := range []struct {
+		name   string
+		filter vectorstore.Filter
+		want   []string
+	}{
+		{"equal", vectorstore.Filter{Field: "tier.level", Operator: "eq", Value: true}, []string{"go-typed", "go-text"}},
+		{"different", vectorstore.Filter{Field: "tier.level", Operator: "ne", Value: true}, []string{"go-other"}},
+		{"in", vectorstore.Filter{Field: "tier.level", Operator: "in", Value: []any{"true", "go-other"}}, []string{"go-typed", "go-text", "go-other"}},
+		{"empty", vectorstore.Filter{Field: "tier.level", Operator: "in", Value: []string{}}, nil},
+		{"greater", vectorstore.Filter{Field: "amount", Operator: "gt", Value: 10}, []string{"go-text"}},
+		{"at-least", vectorstore.Filter{Field: "amount", Operator: "gte", Value: 10}, []string{"go-typed", "go-text"}},
+		{"less", vectorstore.Filter{Field: "amount", Operator: "lt", Value: 15}, []string{"go-typed"}},
+		{"at-most", vectorstore.Filter{Field: "amount", Operator: "lte", Value: 15}, []string{"go-typed", "go-text"}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			results, err := store.Query(ctx, vectorstore.Query{
+				Collection: name, Embedding: []float64{1, 0}, Filters: []vectorstore.Filter{test.filter},
+			})
+			if err != nil {
+				t.Fatal(err)
+			}
+			var ids []string
+			for _, result := range results {
+				ids = append(ids, result.Record.ID)
+			}
+			if !slices.Equal(ids, test.want) {
+				t.Errorf("filter returned %v, want %v", ids, test.want)
+			}
+		})
+	}
+}
