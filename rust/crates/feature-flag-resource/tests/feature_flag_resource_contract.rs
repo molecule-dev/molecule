@@ -5,11 +5,11 @@ use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use molecule_api::{
     bond::Registry,
-    database::{Cell, Database, Parameter},
+    database::{Cell, Database, Parameter, SqlDialect},
     i18n::{I18N, TranslateOptions, Translator, Values},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_feature_flag_resource::FeatureFlagResource;
+use molecule_api_feature_flag_resource::{FeatureFlagResource, FeatureFlags, Flag, Rule};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -493,7 +493,96 @@ async fn flag_resource_contract(database: Arc<dyn Database>) {
             .await
             .unwrap();
     }
+    schema_defaults_contract(&database).await;
     database.close().await;
+}
+
+async fn schema_defaults_contract(database: &Arc<dyn Database>) {
+    // A second application starting against the same store can install it again.
+    let (left, right) = tokio::join!(
+        FeatureFlags::open(database.clone()),
+        FeatureFlags::open(database.clone()),
+    );
+    let store = left.unwrap();
+    right.unwrap();
+    let owner = Uuid::new_v4();
+    let key = format!("rust-{}", Uuid::new_v4());
+    let flag = database
+        .query(
+            "INSERT INTO feature_flags (user_id, key, name) VALUES ($1, $2, $2) RETURNING id",
+            &[Parameter::Uuid(owner), Parameter::Text(&key)],
+        )
+        .await
+        .unwrap();
+    let Cell::Text(id) = &flag.rows[0]["id"] else {
+        panic!("generated flag ID is a UUID string");
+    };
+    let id = Uuid::parse_str(id).unwrap();
+    assert_eq!(id.get_version_num(), 4);
+    let flag = store.get(owner, id).await.unwrap().unwrap();
+    let value = serde_json::to_value(&flag).unwrap();
+    assert_eq!(value["state"], "off");
+    assert_eq!(value["flag_type"], "boolean");
+    assert_eq!(value["environment"], "production");
+    assert_eq!(value["rollout_percentage"], 0);
+    assert_eq!(value["is_enabled"], false);
+    assert_eq!(value["stale_days"], 30);
+    let Flag {
+        created_at,
+        updated_at,
+        ..
+    } = flag;
+    assert_eq!(created_at, updated_at);
+    assert!(created_at.ends_with('Z'));
+    database
+        .query(
+            "INSERT INTO feature_flag_targeting_rules (flag_id, attribute, operator) \
+             VALUES ($1, 'rust-plan', 'eq')",
+            &[Parameter::Uuid(id)],
+        )
+        .await
+        .unwrap();
+    let rules = store.list_rules(owner, id).await.unwrap().unwrap();
+    let [
+        Rule {
+            id: rule_id,
+            priority,
+            created_at,
+            ..
+        },
+    ] = rules.as_slice()
+    else {
+        panic!("one rule produced by the shared schema");
+    };
+    assert_eq!(rule_id.get_version_num(), 4);
+    assert_eq!(*priority, 100);
+    assert!(created_at.ends_with('Z'));
+    if database.sql_dialect() == SqlDialect::Sqlite {
+        database
+            .query(
+                "UPDATE feature_flags SET default_value = $1 WHERE id = $2",
+                &[Parameter::Text("rust-legacy-flag"), Parameter::Uuid(id)],
+            )
+            .await
+            .unwrap();
+        database
+            .query(
+                "UPDATE feature_flag_targeting_rules SET value = $1, serve_value = $2 WHERE id = $3",
+                &[
+                    Parameter::Text("rust-legacy-rule"),
+                    Parameter::Text(r#"{"enabled":true}"#),
+                    Parameter::Uuid(*rule_id),
+                ],
+            )
+            .await
+            .unwrap();
+        let flag = store.get(owner, id).await.unwrap().unwrap();
+        assert_eq!(flag.default_value, json!("rust-legacy-flag"));
+        let rules = store.list_rules(owner, id).await.unwrap().unwrap();
+        assert_eq!(rules[0].value, json!("rust-legacy-rule"));
+        assert_eq!(rules[0].serve_value, json!({"enabled":true}));
+    }
+    assert!(store.delete(owner, id).await.unwrap());
 }
 
 #[tokio::test]

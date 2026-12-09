@@ -3,7 +3,7 @@ use std::sync::Arc;
 use chrono::{NaiveDateTime, SecondsFormat, Utc};
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
 };
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -13,28 +13,50 @@ use crate::{CreateFlag, CreateRule, Flag, FlagPage, FlagQuery, PatchFlag, Rule};
 
 const FLAGS: &str = "feature_flags";
 const RULES: &str = "feature_flag_targeting_rules";
-const SCHEMA: [&str; 4] = [
-    r#"CREATE TABLE IF NOT EXISTS feature_flags (
-        id UUID PRIMARY KEY NOT NULL, user_id UUID NOT NULL, project_id UUID,
+const FLAGS_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS feature_flags (
+        id UUID PRIMARY KEY DEFAULT {uuid} NOT NULL, user_id UUID NOT NULL, project_id UUID,
         key VARCHAR(120) NOT NULL, name VARCHAR(255) NOT NULL, description TEXT,
-        flag_type VARCHAR(32) NOT NULL CHECK (flag_type IN ('boolean','multivariate','string','number')),
-        default_value JSONB, rollout_percentage SMALLINT NOT NULL CHECK (rollout_percentage BETWEEN 0 AND 100),
-        is_enabled BOOLEAN NOT NULL, state VARCHAR(20) NOT NULL CHECK (state IN ('on','off','killed','scheduled')),
-        environment VARCHAR(64) NOT NULL, stale_days SMALLINT NOT NULL CHECK (stale_days >= 0),
-        created_at TIMESTAMPTZ NOT NULL, updated_at TIMESTAMPTZ NOT NULL,
+        flag_type VARCHAR(32) NOT NULL DEFAULT 'boolean'
+            CHECK (flag_type IN ('boolean','multivariate','string','number')),
+        default_value JSONB, rollout_percentage SMALLINT NOT NULL DEFAULT 0
+            CHECK (rollout_percentage BETWEEN 0 AND 100),
+        is_enabled BOOLEAN NOT NULL DEFAULT false, state VARCHAR(20) NOT NULL DEFAULT 'off'
+            CHECK (state IN ('on','off','killed','scheduled')),
+        environment VARCHAR(64) NOT NULL DEFAULT 'production', stale_days SMALLINT NOT NULL DEFAULT 30
+            CHECK (stale_days >= 0),
+        created_at TIMESTAMPTZ NOT NULL DEFAULT {timestamp},
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT {timestamp},
         UNIQUE (user_id, project_id, key, environment)
-    )"#,
+    )"#;
+const RULES_SCHEMA: &str = r#"CREATE TABLE IF NOT EXISTS feature_flag_targeting_rules (
+        id UUID PRIMARY KEY DEFAULT {uuid} NOT NULL,
+        flag_id UUID NOT NULL REFERENCES feature_flags(id) ON DELETE CASCADE,
+        attribute VARCHAR(120) NOT NULL, operator VARCHAR(40) NOT NULL, value JSONB, serve_value JSONB,
+        priority INTEGER NOT NULL DEFAULT 100 CHECK (priority BETWEEN 0 AND 10000), description TEXT,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT {timestamp}
+    )"#;
+const INDEXES: [&str; 5] = [
     "CREATE UNIQUE INDEX IF NOT EXISTS feature_flags_unscoped_key_index
         ON feature_flags (user_id, environment, key) WHERE project_id IS NULL",
-    r#"CREATE TABLE IF NOT EXISTS feature_flag_targeting_rules (
-        id UUID PRIMARY KEY NOT NULL, flag_id UUID NOT NULL REFERENCES feature_flags(id) ON DELETE CASCADE,
-        attribute VARCHAR(120) NOT NULL, operator VARCHAR(40) NOT NULL, value JSONB, serve_value JSONB,
-        priority INTEGER NOT NULL CHECK (priority BETWEEN 0 AND 10000), description TEXT,
-        created_at TIMESTAMPTZ NOT NULL
-    )"#,
+    "CREATE INDEX IF NOT EXISTS feature_flags_project_id_index ON feature_flags (project_id)",
+    "CREATE INDEX IF NOT EXISTS feature_flags_state_index ON feature_flags (state)",
+    "CREATE INDEX IF NOT EXISTS feature_flags_environment_index ON feature_flags (environment)",
     "CREATE INDEX IF NOT EXISTS feature_flag_targeting_rules_flag_priority_index
         ON feature_flag_targeting_rules (flag_id, priority)",
 ];
+
+fn schema_defaults(dialect: SqlDialect) -> (&'static str, &'static str) {
+    match dialect {
+        SqlDialect::Sqlite => (
+            "(lower(hex(randomblob(4)) || '-' || hex(randomblob(2)) || '-' ||\
+                '4' || substr(hex(randomblob(2)), 2) || '-' || substr('89ab', 1 + (random() & 3), 1) ||\
+                substr(hex(randomblob(2)), 2) || '-' || hex(randomblob(6))))",
+            "(strftime('%Y-%m-%dT%H:%M:%fZ', 'now'))",
+        ),
+        SqlDialect::Postgres => ("gen_random_uuid()", "current_timestamp"),
+        SqlDialect::Mysql => ("(uuid())", "current_timestamp"),
+    }
+}
 
 /// Administrative persistence for feature flags and their targeting rules.
 pub struct FeatureFlags {
@@ -47,9 +69,27 @@ impl FeatureFlags {
     /// Create the owner-scoped administrative tables and targeting-rule index.
     /// The feature flag provider bond can use a separate definitions table.
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, DatabaseError> {
-        for statement in SCHEMA {
-            database.query(statement, &[]).await?;
+        let dialect = database.sql_dialect();
+        let (uuid, timestamp) = schema_defaults(dialect);
+        let mut transaction = database.begin().await?;
+        if dialect == SqlDialect::Postgres {
+            transaction
+                .query(
+                    "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('molecule.feature_flags.schema', 0))",
+                    &[],
+                )
+                .await?;
         }
+        for template in [FLAGS_SCHEMA, RULES_SCHEMA] {
+            let statement = template
+                .replace("{uuid}", uuid)
+                .replace("{timestamp}", timestamp);
+            transaction.query(&statement, &[]).await?;
+        }
+        for statement in INDEXES {
+            transaction.query(statement, &[]).await?;
+        }
+        transaction.commit().await?;
         Ok(Self {
             data: DataStore::new(database),
             flags: name(FLAGS),
@@ -365,7 +405,11 @@ fn decode<T: DeserializeOwned>(row: Row, json_columns: &[&str]) -> Result<T, Dat
             Cell::Integer(value) => value.into(),
             Cell::Float(value) if json_columns.contains(&field.as_str()) => value.into(),
             Cell::Text(value) if json_columns.contains(&field.as_str()) => {
-                serde_json::from_str(&value).map_err(|_| decode_error())?
+                // The SQLite TypeScript bond stores plain string binds as text.
+                match serde_json::from_str(&value) {
+                    Ok(value) => value,
+                    Err(_) => Value::String(value),
+                }
             }
             Cell::Text(value) if matches!(field.as_str(), "created_at" | "updated_at") => {
                 let time = chrono::DateTime::parse_from_rfc3339(&value)
