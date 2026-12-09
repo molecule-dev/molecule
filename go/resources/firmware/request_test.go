@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"net/url"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -42,6 +43,11 @@ func TestPublishedFirmwareValidationWire(t *testing.T) {
 		{"status", json.RawMessage(`{"status":"completed","error_message":null}`)},
 		{"status", json.RawMessage(`{"status":1,"error_message":false}`)},
 		{"status", json.RawMessage(`null`)},
+		{"versions", json.RawMessage(`{}`)},
+		{"versions", json.RawMessage(`{"device_type":["go-one","go-two"],"status":["draft","published"],"page":"0","limit":"501"}`)},
+		{"versions", json.RawMessage(`{"page":"0b10","limit":"\ufeff0x20","status":"published"}`)},
+		{"rollouts", json.RawMessage(`{"firmware_id":"go-release","status":"failed","limit":"50"}`)},
+		{"rollouts", json.RawMessage(`{"status":"draft","page":["1","2"],"limit":"1.5"}`)},
 	}
 	start, err := json.Marshal(inputs)
 	if err != nil {
@@ -58,12 +64,21 @@ const api = await import(pathToFileURL(join(folder, 'dist', 'index.js')));
 const schemas = {
   create: api.createFirmwareSchema, update: api.updateFirmwareSchema,
   rollout: api.createRolloutSchema, status: api.rolloutDeviceStatusSchema,
+  versions: api.listFirmwareQuerySchema, rollouts: api.listRolloutsQuerySchema,
 };
 const chunks = [];
 for await (const chunk of process.stdin) chunks.push(chunk);
 const output = JSON.parse(Buffer.concat(chunks)).map(({schema, body}) => {
   const result = schemas[schema].safeParse(body);
-  if (result.success) return {size: result.data.file_size};
+  if (result.success) {
+    if (schema === 'versions' || schema === 'rollouts') return {
+      list: {
+        Page: result.data.page, Limit: result.data.limit, Status: result.data.status,
+        DeviceType: result.data.device_type, FirmwareID: result.data.firmware_id,
+      },
+    };
+    return {size: result.data.file_size};
+  }
   return {issues: result.error.issues.map(({path, code, message}) => ({field: path.join('.'), code, message}))};
 });
 process.stdout.write(JSON.stringify(output));
@@ -79,6 +94,7 @@ process.stdout.write(JSON.stringify(output));
 	}
 	type outcome struct {
 		Size   *Size              `json:"size"`
+		List   *ListOptions       `json:"list"`
 		Issues []validation.Issue `json:"issues"`
 	}
 	var expected []outcome
@@ -98,11 +114,37 @@ process.stdout.write(JSON.stringify(output));
 			_, actual.Issues = DecodeRollout(input.Body)
 		case "status":
 			_, actual.Issues = DecodeStatus(input.Body)
+		case "versions", "rollouts":
+			var fields map[string]json.RawMessage
+			if err := json.Unmarshal(input.Body, &fields); err != nil {
+				t.Fatal(err)
+			}
+			query := make(url.Values, len(fields))
+			for key, raw := range fields {
+				var values []string
+				if json.Unmarshal(raw, &values) != nil {
+					var scalar string
+					if err := json.Unmarshal(raw, &scalar); err != nil {
+						t.Fatal(err)
+					}
+					values = []string{scalar}
+				}
+				query[key] = values
+			}
+			parse := DecodeVersionsQuery
+			if input.Schema == "rollouts" {
+				parse = DecodeRolloutsQuery
+			}
+			value, issues := parse(query)
+			actual.Issues = issues
+			if len(issues) == 0 {
+				actual.List = &value
+			}
 		}
 		want := expected[index]
-		if !reflect.DeepEqual(actual.Size, want.Size) || !slices.Equal(actual.Issues, want.Issues) {
-			t.Errorf("firmware case %d (%s): Go issues %#v, expected %#v, size matches %t",
-				index+1, input.Schema, actual.Issues, want.Issues, reflect.DeepEqual(actual.Size, want.Size))
+		if !reflect.DeepEqual(actual.Size, want.Size) || !reflect.DeepEqual(actual.List, want.List) || !slices.Equal(actual.Issues, want.Issues) {
+			t.Errorf("firmware case %d (%s): Go issues %#v, expected %#v, values match %t",
+				index+1, input.Schema, actual.Issues, want.Issues, reflect.DeepEqual(actual.Size, want.Size) && reflect.DeepEqual(actual.List, want.List))
 		}
 	}
 }

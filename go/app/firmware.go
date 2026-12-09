@@ -3,9 +3,8 @@ package app
 import (
 	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
-	"strings"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
@@ -55,12 +54,12 @@ func (h handlers) mountFirmware(r chi.Router) {
 			firmwareError(w, http.StatusUnauthorized, "auth.unauthorized", "Unauthorized")
 		})
 	}
-	r.Get("/firmware", require(h.listFirmware))
+	r.Get("/firmware", validatedFirmwareQuery(require, firmware.DecodeVersionsQuery, h.listFirmware))
 	r.Post("/firmware", validatedResourceBody(require, firmware.DecodeCreate, h.createFirmware))
 	r.Get("/firmware/{id}", require(h.readFirmware))
 	r.Put("/firmware/{id}", validatedResourceBody(require, firmware.DecodeUpdate, h.updateFirmware))
 	r.Post("/firmware/{id}/publish", require(h.publishFirmware))
-	r.Get("/firmware/rollouts/list", require(h.listFirmwareRollouts))
+	r.Get("/firmware/rollouts/list", validatedFirmwareQuery(require, firmware.DecodeRolloutsQuery, h.listFirmwareRollouts))
 	r.Post("/firmware/rollouts", validatedResourceBody(require, firmware.DecodeRollout, h.createFirmwareRollout))
 	reportStatus := h.limiter.wrap("firmware:device-status", 60, h.updateFirmwareTask)
 	r.Post("/firmware/rollouts/{rolloutId}/devices/{deviceId}/status", func(w http.ResponseWriter, r *http.Request) {
@@ -69,35 +68,18 @@ func (h handlers) mountFirmware(r chi.Router) {
 	})
 }
 
-func firmwareOptions(r *http.Request) (firmware.ListOptions, error) {
-	query := r.URL.Query()
-	result := firmware.ListOptions{DeviceType: query.Get("device_type"), Status: query.Get("status"), FirmwareID: query.Get("firmware_id")}
-	if query.Has("status") && result.Status == "" {
-		return firmware.ListOptions{}, &firmware.FieldError{Field: "status"}
-	}
-	for _, option := range []struct {
-		name string
-		dest *int64
-	}{{"page", &result.Page}, {"limit", &result.Limit}} {
-		values, present := query[option.name]
-		if !present {
-			continue
-		}
-		value := validation.QueryNumber(strings.Join(values, ","))
-		if value < 1 || value > (1<<53)-1 || value != math.Trunc(value) {
-			return firmware.ListOptions{}, &firmware.FieldError{Field: option.name}
-		}
-		*option.dest = int64(value)
-	}
-	return result, nil
+func validatedFirmwareQuery(require func(authenticatedHandler) http.HandlerFunc,
+	schema func(url.Values) (firmware.ListOptions, []validation.Issue),
+	next func(http.ResponseWriter, *http.Request, identity, firmware.ListOptions)) http.HandlerFunc {
+	return validationmiddleware.Handler(validationmiddleware.Query(schema), validationmiddleware.Options{},
+		func(w http.ResponseWriter, r *http.Request, input firmware.ListOptions) {
+			require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
+				next(w, r, viewer, input)
+			})(w, r)
+		})
 }
 
-func (h handlers) listFirmware(w http.ResponseWriter, r *http.Request, viewer identity) {
-	input, err := firmwareOptions(r)
-	if err != nil {
-		firmwareResponse(w, 0, nil, err)
-		return
-	}
+func (h handlers) listFirmware(w http.ResponseWriter, r *http.Request, viewer identity, input firmware.ListOptions) {
 	result, err := h.firmware.ListVersions(r.Context(), viewer.UserID, input)
 	firmwareResponse(w, http.StatusOK, result, err)
 }
@@ -122,12 +104,7 @@ func (h handlers) publishFirmware(w http.ResponseWriter, r *http.Request, viewer
 	firmwareResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) listFirmwareRollouts(w http.ResponseWriter, r *http.Request, viewer identity) {
-	input, err := firmwareOptions(r)
-	if err != nil {
-		firmwareResponse(w, 0, nil, err)
-		return
-	}
+func (h handlers) listFirmwareRollouts(w http.ResponseWriter, r *http.Request, viewer identity, input firmware.ListOptions) {
 	result, err := h.firmware.ListRollouts(r.Context(), viewer.UserID, input)
 	firmwareResponse(w, http.StatusOK, result, err)
 }
