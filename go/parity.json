@@ -16527,12 +16527,37 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestSSEProtocol",
           "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol",
+          "receipt": "go/evidence/local-live-sse-handshake-48aacad96b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEVerifiesHandshakeCredentialsAndBodyLimit",
+          "receipt": "go/evidence/local-live-sse-handshake-48aacad96b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/realtime-sse/browser",
+          "receipt": "go/evidence/local-live-sse-handshake-48aacad96b.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/realtime-sse/node",
+          "receipt": "go/evidence/local-live-sse-handshake-48aacad96b.json"
         }
       ],
       "implementation": [
         "go/bonds/realtime/sse/sse.go",
         "go/internal/realtimehub/hub.go",
-        "go/internal/realtimehub/protocol.go"
+        "go/internal/realtimehub/protocol.go",
+        "go/bonds/realtime/sse/browser_js.go"
       ]
     },
     "@molecule/api-realtime-ws": {

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "48aacad96bf9c5be4ea0cea18d066f704f6a1e1d",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T10:56:54Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSSEProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSSEVerifiesHandshakeCredentialsAndBodyLimit",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestWebSocketProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOImmediateCommand",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOPolling",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/realtime-sse/browser",
+      "status": "passed"
+    },
+    {
+      "path": "go/internal/serveronly/guard_test.go",
+      "case": "TestBrowserImportGuard/realtime-sse/node",
+      "status": "passed"
+    }
+  ],
+  "logs": {
+    "exactSha256": "fe7a18f93e08c33904b22a7757cc551d2b256053977651e2e260942fcc4d5ce5",
+    "guardSha256": "1c6761b5cc8b3591253d07b217e2f744f4dc93f411b0c37b8526affb6bf5b839"
+  }
+}
