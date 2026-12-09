@@ -3,8 +3,8 @@ use std::{num::NonZeroU32, sync::Arc, time::Duration};
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
 use molecule_api::queue::{
-    Attribute, CreateOptions, Message, QUEUE, QueueClient, QueueClientError, QueueError, QueueName,
-    QueueProvider, ReceiveOptions, subscribe,
+    Attribute, CreateOptions, DeadLetterQueue, Message, QUEUE, QueueClient, QueueClientError,
+    QueueError, QueueName, QueueProvider, ReceiveOptions, subscribe,
 };
 use molecule_api_queue::{Memory, MemoryOptions, RabbitMq, RedisQueue};
 use serde_json::json;
@@ -431,6 +431,81 @@ async fn memory_fifo_preserves_group_order_and_bounded_deduplication() {
         .unwrap();
     assert_eq!(next.body, "rust-after-dedup-window");
     next.ack().await.unwrap();
+}
+
+#[tokio::test(start_paused = true)]
+async fn memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_delivery() {
+    let provider = Memory::default();
+    let dead = QueueName::new("rust-memory-dead").unwrap();
+    let queue = provider
+        .create_queue(
+            QueueName::new("rust-memory-source").unwrap(),
+            CreateOptions {
+                dead_letter_queue: Some(DeadLetterQueue {
+                    name: dead.clone(),
+                    max_receive_count: NonZeroU32::new(2).unwrap(),
+                }),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let mut message = Message::new(json!({"fixture":"rust-poisoned-work"}));
+    message
+        .attributes
+        .insert("rust-reason".into(), Attribute::Text("fixture".to_owned()));
+    let original_id = queue.send(message).await.unwrap();
+    for count in 1..=2 {
+        let delivery = queue
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .pop()
+            .unwrap();
+        assert_eq!(delivery.receive_count, Some(count));
+        delivery.nack().await.unwrap();
+    }
+    assert_eq!(queue.size().await.unwrap(), 0);
+    assert!(provider.list_queues().await.unwrap().contains(&dead));
+    let dead_queue = provider.queue(dead).await.unwrap();
+    let terminal = dead_queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(terminal.id, original_id);
+    assert_eq!(terminal.receive_count, Some(1));
+    assert_eq!(terminal.body, json!({"fixture":"rust-poisoned-work"}));
+    assert!(
+        matches!(&terminal.attributes["rust-reason"], Attribute::Text(value) if value == "fixture")
+    );
+    terminal.ack().await.unwrap();
+
+    let expired_id = queue
+        .send(Message::new(json!("rust-expired-lease")))
+        .await
+        .unwrap();
+    let lease = ReceiveOptions {
+        visibility_timeout: Some(Duration::from_secs(1)),
+        ..ReceiveOptions::default()
+    };
+    let first = queue.receive(lease).await.unwrap().pop().unwrap();
+    tokio::time::advance(Duration::from_secs(1)).await;
+    let second = queue.receive(lease).await.unwrap().pop().unwrap();
+    assert_eq!(first.id, second.id);
+    assert_eq!(first.ack().await, Err(QueueError::InvalidReceipt));
+    tokio::time::advance(Duration::from_secs(1)).await;
+    assert_eq!(second.ack().await, Err(QueueError::InvalidReceipt));
+    let terminal = dead_queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(terminal.id, expired_id);
+    assert_eq!(terminal.body, "rust-expired-lease");
+    terminal.ack().await.unwrap();
 }
 
 #[tokio::test]

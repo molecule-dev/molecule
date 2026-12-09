@@ -1,6 +1,6 @@
 use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
 use std::num::NonZeroU32;
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime};
 
 use molecule_api::queue::{
@@ -16,7 +16,7 @@ const FIFO_DEDUPLICATION_WINDOW: Duration = Duration::from_secs(5 * 60);
 /// In-process queues with delayed delivery and expiring acknowledgement leases.
 #[derive(Default)]
 pub struct Memory {
-    provider: Mutex<Provider>,
+    provider: Arc<Mutex<Provider>>,
     options: MemoryOptions,
 }
 
@@ -72,7 +72,7 @@ impl Memory {
         if let Some(queue) = provider.queues.get(&name) {
             return Ok(queue.clone());
         }
-        if options.max_message_size.is_some() || options.dead_letter_queue.is_some() {
+        if options.max_message_size.is_some() {
             return Err(QueueError::UnsupportedOption);
         }
         let visibility_timeout = options
@@ -82,14 +82,31 @@ impl Memory {
         let retention = options
             .message_retention_seconds
             .map(|seconds| Duration::from_secs(u64::from(seconds)));
+        let max_receive_count = options
+            .dead_letter_queue
+            .as_ref()
+            .map_or(self.options.max_receive_count, |limit| {
+                limit.max_receive_count
+            });
+        let dead_letter = options
+            .dead_letter_queue
+            .filter(|target| target.name != name)
+            .map(|target| DeadLetterTarget {
+                source: name.clone(),
+                name: target.name,
+                provider: Arc::downgrade(&self.provider),
+                defaults: self.options,
+            });
         let queue = Arc::new(MemoryQueue::new(
             name.clone(),
             MemoryOptions {
                 visibility_timeout,
+                max_receive_count,
                 ..self.options
             },
             retention,
             options.fifo.unwrap_or_default(),
+            dead_letter,
         ));
         provider.queues.insert(name, queue.clone());
         Ok(queue)
@@ -219,7 +236,7 @@ impl State {
             .filter(move |(_, entry)| !fifo || blocked.insert(entry.group()))
     }
 
-    fn expire(&mut self, now: Instant, max_receive_count: u32, fifo: bool) {
+    fn expire(&mut self, now: Instant, max_receive_count: u32, fifo: bool) -> Vec<Entry> {
         self.ready
             .retain(|entry| entry.expires.is_none_or(|expires| expires > now));
         let expired = self
@@ -228,14 +245,21 @@ impl State {
             .filter(|(_, entry)| entry.visible <= now)
             .map(|(receipt, _)| *receipt)
             .collect::<Vec<_>>();
+        let mut exhausted = Vec::new();
         for receipt in expired {
-            if let Some(entry) = self.inflight.remove(&receipt).filter(|entry| {
-                entry.receive_count < max_receive_count
-                    && entry.expires.is_none_or(|expires| expires > now)
-            }) {
-                self.requeue(entry, fifo);
+            if let Some(entry) = self
+                .inflight
+                .remove(&receipt)
+                .filter(|entry| entry.expires.is_none_or(|expires| expires > now))
+            {
+                if entry.receive_count < max_receive_count {
+                    self.requeue(entry, fifo);
+                } else {
+                    exhausted.push(entry);
+                }
             }
         }
+        exhausted
     }
 }
 
@@ -245,6 +269,79 @@ struct Shared {
     options: MemoryOptions,
     retention: Option<Duration>,
     fifo: bool,
+    dead_letter: Option<DeadLetterTarget>,
+}
+
+impl Shared {
+    fn route_dead_letters(&self, entries: Vec<Entry>) -> Result<(), QueueError> {
+        if let Some(target) = &self.dead_letter
+            && !entries.is_empty()
+        {
+            target.enqueue(self, entries)?;
+        }
+        Ok(())
+    }
+}
+
+struct DeadLetterTarget {
+    source: QueueName,
+    name: QueueName,
+    provider: Weak<Mutex<Provider>>,
+    defaults: MemoryOptions,
+}
+
+impl DeadLetterTarget {
+    fn enqueue(&self, source: &Shared, entries: Vec<Entry>) -> Result<(), QueueError> {
+        let provider = self.provider.upgrade().ok_or(QueueError::Closed)?;
+        let mut provider = provider.lock().expect("queue provider lock poisoned");
+        if provider.closed {
+            return Err(QueueError::Closed);
+        }
+        if !provider
+            .queues
+            .get(&self.source)
+            .is_some_and(|queue| std::ptr::eq(queue.shared.as_ref(), source))
+        {
+            return Err(QueueError::Closed);
+        }
+        let target = provider.queues.entry(self.name.clone()).or_insert_with(|| {
+            Arc::new(MemoryQueue::new(
+                self.name.clone(),
+                self.defaults,
+                None,
+                false,
+                None,
+            ))
+        });
+        let now = Instant::now();
+        let expires = target
+            .shared
+            .retention
+            .map(|retention| now.checked_add(retention).ok_or(QueueError::InvalidMessage))
+            .transpose()?;
+        let mut state = target
+            .shared
+            .state
+            .lock()
+            .expect("memory queue lock poisoned");
+        let sequence = state.sequence;
+        let length = u64::try_from(entries.len()).map_err(|_| QueueError::InvalidMessage)?;
+        state.sequence = sequence
+            .checked_add(length)
+            .ok_or(QueueError::InvalidMessage)?;
+        let sent = SystemTime::now();
+        for (sequence, mut entry) in (sequence..state.sequence).zip(entries) {
+            entry.receive_count = 0;
+            entry.sent = sent;
+            entry.visible = now;
+            entry.expires = expires;
+            entry.sequence = sequence;
+            state.ready.push_back(entry);
+        }
+        drop(state);
+        target.shared.change.notify_waiters();
+        Ok(())
+    }
 }
 
 struct MemoryQueue {
@@ -258,6 +355,7 @@ impl MemoryQueue {
         options: MemoryOptions,
         retention: Option<Duration>,
         fifo: bool,
+        dead_letter: Option<DeadLetterTarget>,
     ) -> Self {
         Self {
             name,
@@ -267,6 +365,7 @@ impl MemoryQueue {
                 options,
                 retention,
                 fifo,
+                dead_letter,
             }),
         }
     }
@@ -296,11 +395,6 @@ impl MemoryQueue {
         if state.closed {
             return Err(QueueError::Closed);
         }
-        state.expire(
-            now,
-            self.shared.options.max_receive_count.get(),
-            self.shared.fifo,
-        );
         let visible = now
             .checked_add(
                 options
@@ -308,6 +402,11 @@ impl MemoryQueue {
                     .unwrap_or(self.shared.options.visibility_timeout),
             )
             .ok_or(QueueError::InvalidMessage)?;
+        let exhausted = state.expire(
+            now,
+            self.shared.options.max_receive_count.get(),
+            self.shared.fifo,
+        );
         let mut deliveries = Vec::new();
         while deliveries.len() < options.max_messages {
             let next = state
@@ -341,6 +440,8 @@ impl MemoryQueue {
             .chain(state.inflight.values())
             .map(|entry| entry.visible)
             .min();
+        drop(state);
+        self.shared.route_dead_letters(exhausted)?;
         Ok((deliveries, next))
     }
 }
@@ -447,12 +548,15 @@ impl Queue for MemoryQueue {
                 return Err(QueueError::Closed);
             }
             let now = Instant::now();
-            state.expire(
+            let exhausted = state.expire(
                 now,
                 self.shared.options.max_receive_count.get(),
                 self.shared.fifo,
             );
-            Ok(state.ready.len() + state.inflight.len())
+            let size = state.ready.len() + state.inflight.len();
+            drop(state);
+            self.shared.route_dead_letters(exhausted)?;
+            Ok(size)
         })
     }
 
@@ -481,7 +585,7 @@ struct MemoryReceipt {
 impl Receipt for MemoryReceipt {
     fn complete(self: Box<Self>, disposition: Disposition) -> QueueFuture<'static, ()> {
         Box::pin(async move {
-            {
+            let (exhausted, settled) = {
                 let mut state = self
                     .shared
                     .state
@@ -499,24 +603,33 @@ impl Receipt for MemoryReceipt {
                 } else {
                     None
                 };
-                state.expire(
+                let mut exhausted = state.expire(
                     now,
                     self.shared.options.max_receive_count.get(),
                     self.shared.fifo,
                 );
-                let mut entry = state
-                    .inflight
-                    .remove(&self.receipt)
-                    .ok_or(QueueError::InvalidReceipt)?;
-                if let Some(visible) = retry_visible
-                    && entry.receive_count < self.shared.options.max_receive_count.get()
-                {
-                    entry.visible = visible;
-                    state.requeue(entry, self.shared.fifo);
+                let entry = state.inflight.remove(&self.receipt);
+                let settled = entry.is_some();
+                if let Some(mut entry) = entry {
+                    match disposition {
+                        Disposition::Ack => {}
+                        Disposition::Retry
+                            if entry.expires.is_some_and(|expires| expires <= now) => {}
+                        Disposition::Retry
+                            if entry.receive_count
+                                < self.shared.options.max_receive_count.get() =>
+                        {
+                            entry.visible = retry_visible.expect("retry visibility is available");
+                            state.requeue(entry, self.shared.fifo);
+                        }
+                        Disposition::Reject | Disposition::Retry => exhausted.push(entry),
+                    }
                 }
-            }
+                (exhausted, settled)
+            };
             self.shared.change.notify_waiters();
-            Ok(())
+            self.shared.route_dead_letters(exhausted)?;
+            settled.then_some(()).ok_or(QueueError::InvalidReceipt)
         })
     }
 }
