@@ -7313,6 +7313,12 @@
           "case": "iso_year_and_month_default_to_the_first_calendar_day",
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "plural_rules_match_intl_half_expand_thousandth_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-intl-plural-rounding-contract.json"
         }
       ],
       "implementation": [
@@ -7395,6 +7401,12 @@
           "case": "iso_year_and_month_default_to_the_first_calendar_day",
           "mode": "contract",
           "path": "rust/crates/i18n/tests/i18n_contract.rs"
+        },
+        {
+          "case": "plural_rules_match_intl_half_expand_thousandth_boundaries",
+          "mode": "contract",
+          "path": "rust/crates/i18n/tests/i18n_contract.rs",
+          "receipt": "rust/evidence/i18n-intl-plural-rounding-contract.json"
         }
       ],
       "implementation": [

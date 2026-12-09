@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "e344c133e1f06725b71b9b4db151350aba302304",
+  "sourceTree": "d9c72e5d6a29181608a7614227a2115b4aacb97e",
+  "verifiedAt": "2026-12-09T17:58:00Z",
+  "scope": "The original TypeScript Intl.PluralRules utility and the Rust CLDR implementation passed all 32 tested fractional rounding and nonfinite cases across English, Arabic, Russian, and Polish. The full Rust locale suite also passed.",
+  "reference": {
+    "path": "packages/api/core/i18n/src/plural.ts",
+    "gitBlob": "7c47c17d84e151d8f7969f847747d4dbe492083f"
+  },
+  "cases": [
+    "plural_rules_match_intl_half_expand_thousandth_boundaries"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
