@@ -12,6 +12,7 @@ import (
 	"os"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
@@ -21,6 +22,7 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/sqs/types"
 
 	"github.com/molecule-dev/molecule/go/core/queue"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 // Config selects the AWS region and optional custom API endpoint.
@@ -348,6 +350,12 @@ func (h *handle) message(message queue.Message) (*sqs.SendMessageInput, error) {
 	}
 	if message.DeduplicationID != "" {
 		input.MessageDeduplicationId = aws.String(message.DeduplicationID)
+	} else if strings.HasSuffix(h.name, ".fifo") {
+		id := message.ID
+		if id == "" {
+			id = uuid.New()
+		}
+		input.MessageDeduplicationId = aws.String(id)
 	}
 	return input, nil
 }
@@ -456,8 +464,11 @@ func (h *handle) Receive(ctx context.Context, options queue.ReceiveOptions) ([]q
 			delete(message.Attributes, "moleculeMessageId")
 		}
 		count, _ := strconv.Atoi(item.Attributes["ApproximateReceiveCount"])
-		sent, _ := strconv.ParseInt(item.Attributes["SentTimestamp"], 10, 64)
-		result = append(result, delivery{handle: h, message: message, receipt: aws.ToString(item.ReceiptHandle), count: count, sent: time.UnixMilli(sent).UTC()})
+		var sent time.Time
+		if millis, err := strconv.ParseInt(item.Attributes["SentTimestamp"], 10, 64); err == nil {
+			sent = time.UnixMilli(millis).UTC()
+		}
+		result = append(result, &delivery{handle: h, message: message, receipt: aws.ToString(item.ReceiptHandle), count: max(1, count), sent: sent})
 	}
 	return result, nil
 }
@@ -478,24 +489,46 @@ func (h *handle) Purge(ctx context.Context) error {
 }
 
 type delivery struct {
-	handle  *handle
-	message queue.Message
-	receipt string
-	count   int
-	sent    time.Time
+	handle    *handle
+	message   queue.Message
+	receipt   string
+	count     int
+	sent      time.Time
+	mu        sync.Mutex
+	settled   bool
+	attempted bool
+	ack       bool
 }
 
-func (d delivery) Message() queue.Message { return d.message }
-func (d delivery) Receipt() string        { return d.receipt }
-func (d delivery) ReceiveCount() int      { return d.count }
-func (d delivery) SentAt() time.Time      { return d.sent }
-func (d delivery) Ack(ctx context.Context) error {
-	_, err := d.handle.client.DeleteMessage(ctx, &sqs.DeleteMessageInput{QueueUrl: aws.String(d.handle.url), ReceiptHandle: aws.String(d.receipt)})
-	return err
-}
-func (d delivery) Nack(ctx context.Context) error {
-	_, err := d.handle.client.ChangeMessageVisibility(ctx, &sqs.ChangeMessageVisibilityInput{
-		QueueUrl: aws.String(d.handle.url), ReceiptHandle: aws.String(d.receipt), VisibilityTimeout: 0,
-	})
+func (d *delivery) Message() queue.Message         { return d.message }
+func (d *delivery) Receipt() string                { return d.receipt }
+func (d *delivery) ReceiveCount() int              { return d.count }
+func (d *delivery) SentAt() time.Time              { return d.sent }
+func (d *delivery) Ack(ctx context.Context) error  { return d.settle(ctx, true) }
+func (d *delivery) Nack(ctx context.Context) error { return d.settle(ctx, false) }
+
+func (d *delivery) settle(ctx context.Context, ack bool) error {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	if d.settled || d.attempted && d.ack != ack {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	// Retry the same settlement after a failed request. Switching from a
+	// potentially committed nack to an ack could delete redelivered work.
+	d.attempted, d.ack = true, ack
+	var err error
+	if ack {
+		_, err = d.handle.client.DeleteMessage(ctx, &sqs.DeleteMessageInput{QueueUrl: aws.String(d.handle.url), ReceiptHandle: aws.String(d.receipt)})
+	} else {
+		_, err = d.handle.client.ChangeMessageVisibility(ctx, &sqs.ChangeMessageVisibilityInput{
+			QueueUrl: aws.String(d.handle.url), ReceiptHandle: aws.String(d.receipt), VisibilityTimeout: 0,
+		})
+	}
+	if err == nil {
+		d.settled = true
+	}
 	return err
 }

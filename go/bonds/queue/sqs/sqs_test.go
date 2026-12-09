@@ -11,6 +11,7 @@ import (
 	"os"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -77,6 +78,12 @@ func TestSQSProtocol(t *testing.T) {
 			if message["ReceiptHandle"] != "go-receipt" {
 				t.Error("incorrect receipt handle")
 			}
+			if action == "ChangeMessageVisibility" && calls[action] == 1 {
+				w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+				w.WriteHeader(http.StatusBadRequest)
+				_ = json.NewEncoder(w).Encode(map[string]string{"__type": "InvalidParameterValue"})
+				return
+			}
 		case "GetQueueAttributes":
 			out["Attributes"] = map[string]string{"ApproximateNumberOfMessages": "1"}
 		case "PurgeQueue", "DeleteQueue":
@@ -128,11 +135,24 @@ func TestSQSProtocol(t *testing.T) {
 		received[0].Message().Attributes["sample"] != true || received[0].SentAt().IsZero() {
 		t.Fatal("delivery did not preserve service metadata")
 	}
-	if err = received[0].Nack(ctx); err != nil {
-		t.Fatal("nack failed")
+	if err = received[0].Nack(ctx); err == nil {
+		t.Fatal("a failed nack was silently accepted")
 	}
 	if err = received[0].Ack(ctx); err != nil {
-		t.Fatal("ack failed")
+		t.Fatal("ack after an attempted nack was not a safe no-op")
+	}
+	if err = received[0].Nack(ctx); err != nil {
+		t.Fatal("nack could not retry the chosen settlement")
+	}
+	if err = received[0].Nack(ctx); err != nil {
+		t.Fatal("repeated nack was not a safe no-op")
+	}
+	again, err := q.Receive(ctx, queue.ReceiveOptions{Visibility: 5 * time.Second})
+	if err != nil || len(again) != 1 {
+		t.Fatal("missing second delivery attempt")
+	}
+	if err = again[0].Ack(ctx); err != nil || again[0].Nack(ctx) != nil {
+		t.Fatal("ack or nack after ack did not respect the new delivery attempt")
 	}
 	if size, err := q.Size(ctx); err != nil || size != 1 {
 		t.Fatal("size did not read the intended queue")
@@ -145,8 +165,66 @@ func TestSQSProtocol(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if calls["GetQueueUrl"] != 1 || calls["DeleteQueue"] != 1 || calls["ChangeMessageVisibility"] != 1 {
+	if calls["GetQueueUrl"] != 1 || calls["DeleteQueue"] != 1 || calls["ChangeMessageVisibility"] != 2 || calls["DeleteMessage"] != 1 {
 		t.Fatal("queue operations did not reach expected API actions")
+	}
+}
+
+func TestSQSFIFODeduplicationDefaults(t *testing.T) {
+	const prefix = "codex-test-go-"
+	const name = prefix + "fifo-stub"
+	var serverHost atomic.Value
+	ids := make(chan string, 3)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var message map[string]any
+		if json.NewDecoder(r.Body).Decode(&message) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		queueURL := serverHost.Load().(string) + "/000000000000/" + name + ".fifo"
+		w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+		switch r.Header.Get("X-Amz-Target") {
+		case "AmazonSQS.CreateQueue":
+			attrs, _ := message["Attributes"].(map[string]any)
+			if message["QueueName"] != name+".fifo" || attrs["FifoQueue"] != "true" {
+				t.Error("FIFO creation did not identify the scoped queue")
+			}
+			_ = json.NewEncoder(w).Encode(map[string]string{"QueueUrl": queueURL})
+		case "AmazonSQS.SendMessage":
+			id, _ := message["MessageDeduplicationId"].(string)
+			if message["QueueUrl"] != queueURL || message["MessageGroupId"] != "go-group" || id == "" {
+				t.Error("FIFO message did not carry the scoped group and deduplication ID")
+			}
+			ids <- id
+			_ = json.NewEncoder(w).Encode(map[string]string{"MessageId": "go-vendor-id"})
+		default:
+			t.Error("the FIFO stub received an unexpected AWS operation")
+			w.WriteHeader(http.StatusBadRequest)
+		}
+	}))
+	defer server.Close()
+	serverHost.Store(server.URL)
+	client := native.NewFromConfig(aws.Config{
+		Region:      "us-east-1",
+		Credentials: credentials.NewStaticCredentialsProvider("go-example", "local-fixture-signing-key", ""),
+	}, func(o *native.Options) { o.BaseEndpoint = aws.String(server.URL) })
+	provider := sqs.New(client, prefix)
+	ctx := t.Context()
+	q, err := provider.Create(ctx, name, queue.Options{FIFO: true})
+	if err != nil {
+		t.Fatal("could not create the FIFO protocol fixture")
+	}
+	for _, event := range []queue.Message{
+		{ID: "go-client-id", Body: json.RawMessage(`{"fixture":true}`), GroupID: "go-group"},
+		{ID: "go-overridden", Body: json.RawMessage(`{"fixture":true}`), GroupID: "go-group", DeduplicationID: "go-explicit-id"},
+		{Body: json.RawMessage(`{"fixture":true}`), GroupID: "go-group"},
+	} {
+		if _, err := q.Send(ctx, event); err != nil {
+			t.Fatal("could not send an event with the FIFO protocol fixture")
+		}
+	}
+	if first, second, generated := <-ids, <-ids, <-ids; first != "go-client-id" || second != "go-explicit-id" || len(generated) != 36 {
+		t.Fatal("FIFO deduplication did not preserve explicit IDs and generate a fallback")
 	}
 }
 
@@ -281,6 +359,9 @@ func TestSQSLive(t *testing.T) {
 	}
 	if err = delivery.Nack(ctx); err != nil {
 		t.Fatalf("live negative acknowledgement failed (%s)", serviceError(err))
+	}
+	if err = delivery.Ack(ctx); err != nil {
+		t.Fatalf("repeated live settlement failed (%s)", serviceError(err))
 	}
 	again := receive()
 	if again.ReceiveCount() < 2 {
