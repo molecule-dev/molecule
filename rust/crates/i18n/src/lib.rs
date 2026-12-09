@@ -29,8 +29,17 @@ struct Locales {
     configs: IndexMap<String, LocaleConfig>,
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum ProviderContract {
+    CoreFallback,
+    SimpleBond,
+}
+
 /// Application-scoped locale registry. Request handlers can pass a locale without mutating it.
-pub struct Simple(RwLock<Locales>);
+pub struct Simple {
+    state: RwLock<Locales>,
+    contract: ProviderContract,
+}
 
 impl Default for Simple {
     fn default() -> Self {
@@ -42,10 +51,22 @@ impl Default for Simple {
 pub fn application_provider(registry: &Registry) -> Arc<dyn Translator> {
     registry
         .get(I18N)
-        .unwrap_or_else(|| registry.get_or_bond(I18N, Arc::new(Simple::default())))
+        .unwrap_or_else(|| registry.get_or_bond(I18N, Arc::new(Simple::fallback("en"))))
 }
 
 impl Simple {
+    /// Create the unbonded core's in-memory provider for an application.
+    pub fn fallback(initial_locale: &str) -> Self {
+        let config = empty_locale(initial_locale);
+        Self {
+            state: RwLock::new(Locales {
+                default: config.code.clone(),
+                configs: IndexMap::from([(config.code.clone(), config)]),
+            }),
+            contract: ProviderContract::CoreFallback,
+        }
+    }
+
     pub fn new(initial_locale: &str, configs: Vec<LocaleConfig>) -> Self {
         let mut configs = configs
             .into_iter()
@@ -61,15 +82,14 @@ impl Simple {
             });
         configs
             .entry(initial_locale.to_owned())
-            .or_insert_with(|| LocaleConfig {
-                code: initial_locale.to_owned(),
-                name: initial_locale.to_owned(),
-                ..LocaleConfig::default()
-            });
-        Self(RwLock::new(Locales {
-            default: initial_locale.to_owned(),
-            configs,
-        }))
+            .or_insert_with(|| empty_locale(initial_locale));
+        Self {
+            state: RwLock::new(Locales {
+                default: initial_locale.to_owned(),
+                configs,
+            }),
+            contract: ProviderContract::SimpleBond,
+        }
     }
 
     /// Load every managed Molecule translation bundle in canonical package order.
@@ -86,7 +106,7 @@ impl Simple {
         let Some(catalog) = locale_catalog(package) else {
             return false;
         };
-        let mut state = self.0.write().expect("locale catalog lock poisoned");
+        let mut state = self.state.write().expect("locale catalog lock poisoned");
         for (locale, config) in catalog {
             let translations = config
                 .messages
@@ -95,18 +115,14 @@ impl Simple {
             let existing = state
                 .configs
                 .entry(locale.clone())
-                .or_insert_with(|| LocaleConfig {
-                    code: locale.clone(),
-                    name: locale.clone(),
-                    ..LocaleConfig::default()
-                });
+                .or_insert_with(|| empty_locale(locale));
             existing.translations.extend(translations);
         }
         true
     }
 
     pub fn locale(&self) -> String {
-        self.0
+        self.state
             .read()
             .expect("locale catalog lock poisoned")
             .default
@@ -114,7 +130,7 @@ impl Simple {
     }
 
     pub fn set_locale(&self, locale: &str) -> Result<(), UnknownLocale> {
-        let mut state = self.0.write().expect("locale catalog lock poisoned");
+        let mut state = self.state.write().expect("locale catalog lock poisoned");
         if !state.configs.contains_key(locale) {
             return Err(UnknownLocale(locale.to_owned()));
         }
@@ -123,7 +139,7 @@ impl Simple {
     }
 
     pub fn locales(&self) -> Vec<LocaleConfig> {
-        self.0
+        self.state
             .read()
             .expect("locale catalog lock poisoned")
             .configs
@@ -133,7 +149,14 @@ impl Simple {
     }
 
     pub fn direction(&self) -> Direction {
-        let state = self.0.read().expect("locale catalog lock poisoned");
+        let state = self.state.read().expect("locale catalog lock poisoned");
+        if self.contract == ProviderContract::CoreFallback {
+            let base = state.default.split('-').next().unwrap_or_default();
+            return match base {
+                "ar" | "he" | "fa" | "ur" | "ps" | "sd" | "yi" => Direction::Rtl,
+                _ => Direction::Ltr,
+            };
+        }
         state
             .configs
             .get(&state.default)
@@ -142,12 +165,14 @@ impl Simple {
     }
 
     pub fn add_locale(&self, mut locale: LocaleConfig) {
-        let mut state = self.0.write().expect("locale catalog lock poisoned");
-        if let Some(previous) = state.configs.get_mut(&locale.code) {
-            let mut translations = std::mem::take(&mut previous.translations);
-            merge(&mut translations, std::mem::take(&mut locale.translations));
-            locale.translations = translations;
-        }
+        let mut state = self.state.write().expect("locale catalog lock poisoned");
+        let mut translations = state
+            .configs
+            .get_mut(&locale.code)
+            .map(|previous| std::mem::take(&mut previous.translations))
+            .unwrap_or_default();
+        merge(&mut translations, std::mem::take(&mut locale.translations));
+        locale.translations = translations;
         state.configs.insert(locale.code.clone(), locale);
     }
 
@@ -157,15 +182,11 @@ impl Simple {
         translations: Translations,
         namespace: Option<&str>,
     ) {
-        let mut state = self.0.write().expect("locale catalog lock poisoned");
+        let mut state = self.state.write().expect("locale catalog lock poisoned");
         let existing = state
             .configs
             .entry(locale.to_owned())
-            .or_insert_with(|| LocaleConfig {
-                code: locale.to_owned(),
-                name: locale.to_owned(),
-                ..LocaleConfig::default()
-            });
+            .or_insert_with(|| empty_locale(locale));
         let translations = match namespace.filter(|namespace| !namespace.is_empty()) {
             Some(namespace) => {
                 Translations::from([(namespace.to_owned(), Translation::Namespace(translations))])
@@ -175,10 +196,17 @@ impl Simple {
         merge(&mut existing.translations, translations);
     }
 
-    /// Check the requested locale and the English fallback in the same order as rendering.
+    /// Check the requested locale. The simple bond also checks its English fallback.
     pub fn exists(&self, key: &str, locale: Option<&str>) -> bool {
-        let state = self.0.read().expect("locale catalog lock poisoned");
-        translated(&state, key, locale.unwrap_or(&state.default), None).is_some()
+        let state = self.state.read().expect("locale catalog lock poisoned");
+        let locale = locale.unwrap_or(&state.default);
+        match self.contract {
+            ProviderContract::CoreFallback => state
+                .configs
+                .get(locale)
+                .is_some_and(|config| lookup(&config.translations, key).is_some()),
+            ProviderContract::SimpleBond => translated(&state, key, locale, None).is_some(),
+        }
     }
 }
 
@@ -189,12 +217,17 @@ impl Translator for Simple {
         values: Option<&Values>,
         options: TranslateOptions<'_>,
     ) -> String {
-        let state = self.0.read().expect("locale catalog lock poisoned");
-        let locale = options.locale.unwrap_or(&state.default);
-        let message = translated(&state, key, locale, options.count)
+        let state = self.state.read().expect("locale catalog lock poisoned");
+        let (locale, count) = match self.contract {
+            ProviderContract::CoreFallback => {
+                (options.locale.filter(|name| !name.is_empty()), None)
+            }
+            ProviderContract::SimpleBond => (options.locale, options.count),
+        };
+        let message = translated(&state, key, locale.unwrap_or(&state.default), count)
             .or(options.default_value)
             .unwrap_or(key);
-        match (values, options.count) {
+        match (values, count) {
             (None, None) => message.to_owned(),
             (Some(values), count) => interpolate_with_count(message, values, count),
             (None, count) => interpolate_with_count(message, &Values::new(), count),
@@ -268,13 +301,26 @@ impl LocaleProvider for Simple {
     }
 }
 
+fn empty_locale(code: &str) -> LocaleConfig {
+    LocaleConfig {
+        code: code.to_owned(),
+        name: code.to_owned(),
+        ..LocaleConfig::default()
+    }
+}
+
 fn merge(target: &mut Translations, source: Translations) {
     for (key, value) in source {
+        if matches!(key.as_str(), "__proto__" | "constructor" | "prototype") {
+            continue;
+        }
         if let Translation::Namespace(nested) = value {
             if let Some(Translation::Namespace(existing)) = target.get_mut(&key) {
                 merge(existing, nested);
             } else {
-                target.insert(key, Translation::Namespace(nested));
+                let mut namespace = Translations::new();
+                merge(&mut namespace, nested);
+                target.insert(key, Translation::Namespace(namespace));
             }
         } else {
             target.insert(key, value);

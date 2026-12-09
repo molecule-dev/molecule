@@ -13,7 +13,8 @@ use icu_locale_core::Locale;
 use writeable::Writeable;
 
 use super::{
-    CurrencyCode, FormatError, ListKind, NumberOptions, NumberStyle, RelativeUnit, Simple,
+    CurrencyCode, FormatError, ListKind, NumberOptions, NumberStyle, ProviderContract,
+    RelativeUnit, Simple,
 };
 
 fn unit_millis(unit: RelativeUnit) -> i64 {
@@ -139,6 +140,11 @@ impl Simple {
         unit: Option<RelativeUnit>,
     ) -> Result<String, FormatError> {
         let delta = timestamp_ms.saturating_sub(reference_ms);
+        // The core fallback rounds to seconds before choosing an automatic unit.
+        let delta = match (self.contract, unit) {
+            (ProviderContract::CoreFallback, None) => round(delta, 1000).saturating_mul(1000),
+            _ => delta,
+        };
         let unit = unit.unwrap_or_else(|| automatic_unit(delta));
         let amount = round(delta, unit_millis(unit));
         let format = unit_formatter(unit, self.format_locale()?)?;

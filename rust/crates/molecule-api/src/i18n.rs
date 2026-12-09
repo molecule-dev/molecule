@@ -41,6 +41,23 @@ impl Interpolation {
         match self {
             Self::Text(value) => output.push_str(value),
             Self::Number(value) if *value == 0.0 => output.push('0'),
+            Self::Number(value) if value.is_infinite() => {
+                output.push_str(if value.is_sign_negative() {
+                    "-Infinity"
+                } else {
+                    "Infinity"
+                });
+            }
+            Self::Number(value) if value.is_finite() && !(1e-6..1e21).contains(&value.abs()) => {
+                let scientific = format!("{value:e}");
+                let (mantissa, exponent) = scientific.split_once('e').expect("scientific notation");
+                output.push_str(mantissa);
+                output.push('e');
+                if !exponent.starts_with('-') {
+                    output.push('+');
+                }
+                output.push_str(exponent);
+            }
             Self::Number(value) => output.push_str(&value.to_string()),
             Self::Boolean(value) => output.push_str(if *value { "true" } else { "false" }),
         }
@@ -93,6 +110,20 @@ pub trait LocaleProvider: Send + Sync {
         unit: Option<RelativeUnit>,
     ) -> Result<String, FormatError>;
     fn format_list(&self, values: &[&str], kind: ListKind) -> String;
+}
+
+/// Register typed locale exports in module order, including the traditional `zhTW` export.
+/// An empty export has no messages and does not register a locale.
+pub fn register_locale_module<'a>(
+    provider: &dyn LocaleProvider,
+    exports: impl IntoIterator<Item = (&'a str, Translations)>,
+) {
+    for (name, translations) in exports {
+        if !translations.is_empty() {
+            let locale = if name == "zhTW" { "zh-TW" } else { name };
+            provider.add_translations(locale, translations, None);
+        }
+    }
 }
 
 pub fn set_provider(
@@ -160,7 +191,9 @@ pub fn interpolate_with_count(template: &str, values: &Values, count: Option<f64
             output.push_str(after);
             return output;
         };
-        let key = raw.trim();
+        let key = raw.trim_matches(|character: char| {
+            character == '\u{feff}' || (character.is_whitespace() && character != '\u{0085}')
+        });
         if !key.is_empty()
             && key
                 .bytes()

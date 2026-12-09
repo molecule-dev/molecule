@@ -5212,6 +5212,16 @@
   "@molecule/api-i18n": {
     "checks": [
       {
+        "case": "core_fallback_keeps_its_own_locale_rules_after_typed_module_registration",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "locale_merge_and_interpolation_follow_shared_typescript_boundaries",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
         "case": "translation_fallback_interpolates_explicit_defaults_and_uses_flat_keys_first",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
@@ -5244,12 +5254,19 @@
     ],
     "implementation": [
       "rust/crates/molecule-api/src/i18n.rs",
-      "rust/crates/molecule-api/src/i18n/types.rs"
+      "rust/crates/molecule-api/src/i18n/types.rs",
+      "rust/crates/i18n/src/lib.rs",
+      "rust/crates/i18n/src/formats.rs"
     ],
     "status": "partial"
   },
   "@molecule/api-i18n-simple": {
     "checks": [
+      {
+        "case": "locale_merge_and_interpolation_follow_shared_typescript_boundaries",
+        "mode": "contract",
+        "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
       {
         "case": "translation_fallback_interpolates_explicit_defaults_and_uses_flat_keys_first",
         "mode": "contract",

@@ -3,7 +3,7 @@ use std::sync::Arc;
 use molecule_api::bond::Registry;
 use molecule_api::i18n::{
     I18N, Interpolation, TranslateOptions, Translation, Translations, Translator, Values,
-    has_provider, interpolate, set_provider, translate,
+    has_provider, interpolate, register_locale_module, set_provider, translate,
 };
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
@@ -94,6 +94,115 @@ fn locale_controls_and_formatting_follow_the_application_provider() {
         "fr"
     );
     assert_eq!(provider.locale(), "en");
+}
+
+#[test]
+fn core_fallback_keeps_its_own_locale_rules_after_typed_module_registration() {
+    let registry = Registry::default();
+    assert_eq!(
+        translate(&registry, "item", None, Default::default()),
+        "item"
+    );
+    assert!(!has_provider(&registry));
+
+    let translator = application_provider(&registry);
+    let provider = translator.locale_provider().unwrap();
+    assert_eq!(provider.locales()[0].name, "en");
+    register_locale_module(
+        provider,
+        [
+            ("en", messages(&[("onlyEnglish", "English")])),
+            ("zhTW", messages(&[("hello", "你好")])),
+            ("empty", Translations::new()),
+            ("ar-SY", messages(&[("item", "عنصر"), ("item_one", "واحد")])),
+        ],
+    );
+    assert_eq!(
+        provider
+            .locales()
+            .into_iter()
+            .map(|locale| locale.code)
+            .collect::<Vec<_>>(),
+        ["en", "zh-TW", "ar-SY"]
+    );
+    assert_eq!(provider.set_locale("zhTW").unwrap_err().0, "zhTW");
+    provider.set_locale("zh-TW").unwrap();
+    assert_eq!(
+        translate(&registry, "hello", None, Default::default()),
+        "你好"
+    );
+    provider.set_locale("ar-SY").unwrap();
+    assert_eq!(provider.direction(), Direction::Rtl);
+    assert!(!provider.exists("onlyEnglish", None));
+    assert_eq!(
+        translate(&registry, "onlyEnglish", None, Default::default()),
+        "English"
+    );
+    assert_eq!(
+        translate(
+            &registry,
+            "item",
+            None,
+            TranslateOptions {
+                locale: Some(""),
+                count: Some(1.0),
+                ..Default::default()
+            }
+        ),
+        "عنصر"
+    );
+
+    let reference = 1_700_000_000_000;
+    assert_eq!(
+        Simple::fallback("en")
+            .format_relative_time_at(reference + 59_999, reference, None)
+            .unwrap(),
+        "in 1 minute"
+    );
+    assert_eq!(
+        Simple::default()
+            .format_relative_time_at(reference + 59_999, reference, None)
+            .unwrap(),
+        "in 60 seconds"
+    );
+}
+
+#[test]
+fn locale_merge_and_interpolation_follow_shared_typescript_boundaries() {
+    let provider = Simple::default();
+    let translations = serde_json::from_value(serde_json::json!({
+        "nested": { "kept": "first", "constructor": {"hidden": "discarded"} },
+        "prototype": { "hidden": "discarded" }
+    }))
+    .unwrap();
+    provider.add_translations("en", translations, None);
+    provider.add_translations("en", messages(&[("written", "second")]), Some("nested"));
+    provider.add_translations(
+        "en",
+        messages(&[("hidden", "discarded")]),
+        Some("__proto__"),
+    );
+    assert!(provider.exists("nested.kept", None));
+    assert!(provider.exists("nested.written", None));
+    assert!(!provider.exists("nested.constructor.hidden", None));
+    assert!(!provider.exists("prototype.hidden", None));
+    assert!(!provider.exists("__proto__.hidden", None));
+
+    let values = Values::from([
+        ("label".into(), Interpolation::Text("rust".into())),
+        ("zero".into(), Interpolation::Number(-0.0)),
+        ("large".into(), Interpolation::Number(1e21)),
+        ("small".into(), Interpolation::Number(-1e-7)),
+        ("decimal".into(), Interpolation::Number(1e-6)),
+        ("infinite".into(), Interpolation::Number(f64::INFINITY)),
+    ]);
+    assert_eq!(
+        interpolate(
+            "{{\u{feff}label }} {{\u{0085}label}} {{zero}} {{large}} {{small}} {{decimal}} {{infinite}}",
+            &values
+        ),
+        "rust {{\u{0085}label}} 0 1e+21 -1e-7 0.000001 Infinity"
+    );
 }
 
 #[test]
