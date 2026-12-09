@@ -11,6 +11,8 @@
 // Side-effect import: registers this resource's secret definitions so the
 // runtime registry is populated even when service.js is imported directly
 // (not through the package barrel).
+import { createHash, randomUUID } from 'node:crypto'
+
 import './secrets.js'
 
 import { get } from '@molecule/api-bond'
@@ -19,11 +21,17 @@ import {
   deleteById,
   findMany,
   findOne,
+  hasPool,
   updateMany,
 } from '@molecule/api-database'
 import { logger } from '@molecule/api-logger'
-import type { PaymentProvider } from '@molecule/api-payments'
+import type {
+  PaymentProvider,
+  PaymentRecordService,
+  ProviderPaymentMethod,
+} from '@molecule/api-payments'
 
+import { withPaymentMethodOwner } from './owner-transaction.js'
 import type { PaymentMethod, PaymentMethodRow, SetupIntentResponse } from './types.js'
 import { toPaymentMethod } from './utilities.js'
 
@@ -37,6 +45,34 @@ export const PROVIDER_NAME = 'stripe' as const
  * The database table name for saved payment methods.
  */
 export const TABLE_NAME = 'payment_methods'
+const CUSTOMERS = 'payment_method_customers'
+
+interface StoredCustomer {
+  userId: string
+  provider: string
+  customerId: string
+}
+
+/** Expected errors from the saved-card service and its provider. */
+class PaymentMethodError extends Error {
+  readonly errorKey: string
+  constructor(
+    readonly statusCode: number,
+    key: string,
+    message: string,
+  ) {
+    super(message)
+    this.errorKey = `paymentMethod.error.${key}`
+  }
+}
+
+/** Read the owner and payment rail's persisted customer association. */
+function findStoredCustomer(userId: string): Promise<StoredCustomer | null> {
+  return findOne<StoredCustomer>(CUSTOMERS, [
+    { field: 'userId', operator: '=', value: userId },
+    { field: 'provider', operator: '=', value: PROVIDER_NAME },
+  ])
+}
 
 /**
  * Looks up a user's existing provider customer ID across their saved methods.
@@ -54,7 +90,11 @@ async function findExistingCustomerId(userId: string): Promise<string | null> {
     ],
     limit: 1,
   })
-  return rows[0]?.providerCustomerId ?? null
+  if (rows[0]?.providerCustomerId) return rows[0].providerCustomerId
+  const records = get<PaymentRecordService>('paymentRecords')
+  const payment = records?.findByUserId ? await records.findByUserId(userId, PROVIDER_NAME) : null
+  const data = payment?.data as { customerId?: unknown } | undefined
+  return typeof data?.customerId === 'string' ? data.customerId || null : null
 }
 
 /**
@@ -62,12 +102,8 @@ async function findExistingCustomerId(userId: string): Promise<string | null> {
  *
  * @returns The `PaymentProvider` bonded under `('payments', 'stripe')`.
  */
-function getPaymentsProvider(): PaymentProvider {
-  const provider = get<PaymentProvider>('payments', PROVIDER_NAME)
-  if (!provider) {
-    throw new Error(`No payments provider bonded for "${PROVIDER_NAME}"`)
-  }
-  return provider
+function getPaymentsProvider(): PaymentProvider | undefined {
+  return get<PaymentProvider>('payments', PROVIDER_NAME)
 }
 
 /**
@@ -82,20 +118,54 @@ function getPaymentsProvider(): PaymentProvider {
  */
 export async function createSetupIntent(userId: string): Promise<SetupIntentResponse> {
   const provider = getPaymentsProvider()
-  if (!provider.createSetupIntent) {
-    throw new Error(`Payments provider "${PROVIDER_NAME}" does not support createSetupIntent`)
+  if (!provider?.createSetupIntent) {
+    throw new PaymentMethodError(
+      503,
+      'setupIntentFailed',
+      'A payment method setup provider is not configured.',
+    )
   }
-  const customerId = (await findExistingCustomerId(userId)) ?? undefined
-  const intent = await provider.createSetupIntent({
-    customerId,
-    metadata: { userId },
+  const create = provider.createSetupIntent.bind(provider)
+  return withPaymentMethodOwner(userId, async () => {
+    const stored = await findStoredCustomer(userId)
+    const customerId = stored?.customerId ?? (await findExistingCustomerId(userId)) ?? undefined
+    const idempotencyKey = createHash('sha256')
+      .update(`payment-method-intent:${userId}:${Math.floor(Date.now() / 300000)}`)
+      .digest('hex')
+    const intent = await create({ customerId, idempotencyKey, metadata: { userId } })
+    if (
+      !intent.customerId ||
+      (customerId && customerId !== intent.customerId) ||
+      !intent.clientSecret ||
+      !intent.id
+    ) {
+      throw new PaymentMethodError(
+        502,
+        'setupIntentFailed',
+        'The payment provider returned an invalid setup intent.',
+      )
+    }
+    if (!stored) {
+      const result = await dbCreate<StoredCustomer>(CUSTOMERS, {
+        userId,
+        provider: PROVIDER_NAME,
+        customerId: intent.customerId,
+      })
+      if (result.data?.customerId !== intent.customerId) {
+        throw new PaymentMethodError(
+          409,
+          'setupIntentFailed',
+          'The payment provider customer has changed.',
+        )
+      }
+    }
+    return {
+      id: intent.id,
+      clientSecret: intent.clientSecret,
+      customerId: intent.customerId,
+      provider: PROVIDER_NAME,
+    }
   })
-  return {
-    id: intent.id,
-    clientSecret: intent.clientSecret,
-    customerId: intent.customerId,
-    provider: PROVIDER_NAME,
-  }
 }
 
 /**
@@ -114,54 +184,53 @@ export async function attachPaymentMethod(
   providerPaymentMethodId: string,
 ): Promise<PaymentMethod> {
   const provider = getPaymentsProvider()
-  if (!provider.getPaymentMethod) {
-    throw new Error(`Payments provider "${PROVIDER_NAME}" does not support getPaymentMethod`)
-  }
-  const pm = await provider.getPaymentMethod(providerPaymentMethodId)
-  if (!pm) {
-    throw new Error(`Payment method "${providerPaymentMethodId}" not found at provider`)
-  }
-
-  const existingCustomerId = await findExistingCustomerId(userId)
-  if (!existingCustomerId) {
-    // The frontend SDK confirmed the SetupIntent against a customer the
-    // resource layer hasn't seen yet. Re-issue a SetupIntent if you need the
-    // customer ID — for the attach call, the caller is responsible for
-    // providing it via the SetupIntent flow. We cannot infer it from the PM
-    // ID alone without a direct provider lookup that varies per rail, so this
-    // path persists with an empty customer ID and relies on the next
-    // SetupIntent to backfill.
-    logger.warn(
-      'attachPaymentMethod called before any SetupIntent established a customer ID; ' +
-        'persisting with empty customer ID. The next SetupIntent will create + persist one.',
-      { userId, providerPaymentMethodId },
+  if (!provider?.getPaymentMethod) {
+    throw new PaymentMethodError(
+      503,
+      'attachFailed',
+      'A payment method provider is not configured.',
     )
   }
+  const fetchMethod = provider.getPaymentMethod.bind(provider)
+  return withPaymentMethodOwner(userId, async () => {
+    const stored = await findStoredCustomer(userId)
+    const customerId = stored?.customerId ?? (await findExistingCustomerId(userId))
+    const pm: (ProviderPaymentMethod & { customerId?: string }) | null =
+      await fetchMethod(providerPaymentMethodId)
+    if (!customerId || !pm || pm.id !== providerPaymentMethodId || pm.customerId !== customerId) {
+      throw new PaymentMethodError(404, 'notFound', 'Payment method not found.')
+    }
+    const existing = await findOne<PaymentMethodRow>(TABLE_NAME, [
+      { field: 'providerPaymentMethodId', operator: '=', value: providerPaymentMethodId },
+    ])
+    if (existing) {
+      if (existing.userId !== userId)
+        throw new PaymentMethodError(404, 'notFound', 'Payment method not found.')
+      return toPaymentMethod(existing)
+    }
 
-  const existingForUser = await findMany<PaymentMethodRow>(TABLE_NAME, {
-    where: [
-      { field: 'userId', operator: '=', value: userId },
-      { field: 'provider', operator: '=', value: PROVIDER_NAME },
-    ],
-    limit: 1,
+    const existingForUser = await findMany<PaymentMethodRow>(TABLE_NAME, {
+      where: [
+        { field: 'userId', operator: '=', value: userId },
+        { field: 'provider', operator: '=', value: PROVIDER_NAME },
+      ],
+      limit: 1,
+    })
+    const result = await dbCreate<PaymentMethodRow>(TABLE_NAME, {
+      id: randomUUID(),
+      userId,
+      provider: PROVIDER_NAME,
+      providerCustomerId: customerId,
+      providerPaymentMethodId: pm.id,
+      last4: pm.last4,
+      brand: pm.brand,
+      expMonth: pm.expMonth,
+      expYear: pm.expYear,
+      isDefault: existingForUser.length === 0,
+    })
+    if (!result.data) throw new Error('Failed to persist payment method')
+    return toPaymentMethod(result.data)
   })
-  const isFirst = existingForUser.length === 0
-
-  const result = await dbCreate<PaymentMethodRow>(TABLE_NAME, {
-    userId,
-    provider: PROVIDER_NAME,
-    providerCustomerId: existingCustomerId ?? '',
-    providerPaymentMethodId: pm.id,
-    last4: pm.last4,
-    brand: pm.brand,
-    expMonth: pm.expMonth,
-    expYear: pm.expYear,
-    isDefault: isFirst,
-  })
-  if (!result.data) {
-    throw new Error('Failed to persist payment method')
-  }
-  return toPaymentMethod(result.data)
 }
 
 /**
@@ -173,7 +242,10 @@ export async function attachPaymentMethod(
 export async function listPaymentMethods(userId: string): Promise<PaymentMethod[]> {
   const rows = await findMany<PaymentMethodRow>(TABLE_NAME, {
     where: [{ field: 'userId', operator: '=', value: userId }],
-    orderBy: [{ field: 'createdAt', direction: 'desc' }],
+    orderBy: [
+      { field: 'createdAt', direction: 'desc' },
+      { field: 'id', direction: 'desc' },
+    ],
   })
   return rows.map(toPaymentMethod)
 }
@@ -186,8 +258,19 @@ export async function listPaymentMethods(userId: string): Promise<PaymentMethod[
  * @returns The payment method, or `null` if not found / not owned by `userId`.
  */
 export async function getPaymentMethod(id: string, userId: string): Promise<PaymentMethod | null> {
+  if (hasPool()) {
+    const digits = id
+      .replace(/^urn:uuid:|^uuid:/g, '')
+      .replace(/^\{+|\}+$/g, '')
+      .replaceAll('-', '')
+    if (!/^[a-f\d]{32}$/i.test(digits)) return null
+    id = digits
+      .replace(/^(........)(....)(....)(....)(............)$/, '$1-$2-$3-$4-$5')
+      .toLowerCase()
+  }
   const row = await findOne<PaymentMethodRow>(TABLE_NAME, [
     { field: 'id', operator: '=', value: id },
+    { field: 'userId', operator: '=', value: userId },
   ])
   if (!row) return null
   if (row.userId !== userId) return null
@@ -206,23 +289,18 @@ export async function setDefaultPaymentMethod(
   userId: string,
   id: string,
 ): Promise<PaymentMethod | null> {
-  const target = await getPaymentMethod(id, userId)
-  if (!target) return null
-
-  await updateMany(
-    TABLE_NAME,
-    [
-      { field: 'userId', operator: '=', value: userId },
-      { field: 'isDefault', operator: '=', value: true },
-    ],
-    { isDefault: false },
-  )
-  await updateMany(TABLE_NAME, [{ field: 'id', operator: '=', value: id }], { isDefault: true })
-
-  const updated = await findOne<PaymentMethodRow>(TABLE_NAME, [
-    { field: 'id', operator: '=', value: id },
-  ])
-  return updated ? toPaymentMethod(updated) : null
+  return withPaymentMethodOwner(userId, async () => {
+    const target = await getPaymentMethod(id, userId)
+    if (!target || target.isDefault) return target
+    const owner = { field: 'userId', operator: '=' as const, value: userId }
+    await updateMany(TABLE_NAME, [owner, { field: 'isDefault', operator: '=', value: true }], {
+      isDefault: false,
+    })
+    await updateMany(TABLE_NAME, [owner, { field: 'id', operator: '=', value: id }], {
+      isDefault: true,
+    })
+    return getPaymentMethod(id, userId)
+  })
 }
 
 /**
@@ -237,30 +315,19 @@ export async function setDefaultPaymentMethod(
  * @returns `true` on success, `false` if the row was not found or not owned by `userId`.
  */
 export async function deletePaymentMethod(id: string, userId: string): Promise<boolean> {
-  const row = await findOne<PaymentMethodRow>(TABLE_NAME, [
-    { field: 'id', operator: '=', value: id },
-  ])
-  if (!row || row.userId !== userId) return false
-
-  const provider = getPaymentsProvider()
-  if (provider.detachPaymentMethod) {
-    try {
-      const ok = await provider.detachPaymentMethod(row.providerPaymentMethodId)
-      if (!ok) {
-        logger.warn('Provider detachPaymentMethod returned false', {
-          userId,
-          providerPaymentMethodId: row.providerPaymentMethodId,
-        })
+  return withPaymentMethodOwner(userId, async () => {
+    const row = await getPaymentMethod(id, userId)
+    if (!row) return false
+    const provider = get<PaymentProvider>('payments', row.provider)
+    if (provider?.detachPaymentMethod) {
+      try {
+        const ok = await provider.detachPaymentMethod(row.providerPaymentMethodId)
+        if (!ok) logger.warn('The payment provider declined a stored card detach.')
+      } catch (_error) {
+        logger.warn('The payment provider could not detach a stored card.')
       }
-    } catch (error) {
-      logger.error('Provider detachPaymentMethod threw', {
-        userId,
-        providerPaymentMethodId: row.providerPaymentMethodId,
-        error,
-      })
     }
-  }
-
-  await deleteById(TABLE_NAME, id)
-  return true
+    await deleteById(TABLE_NAME, row.id)
+    return true
+  })
 }

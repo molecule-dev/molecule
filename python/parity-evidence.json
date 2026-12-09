@@ -6187,9 +6187,9 @@
     ]
   },
   "@molecule/api-resource-payment-method": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/resources/payment_methods.py", "python/src/molecule_api/schemas/payment_methods.sql", "python/src/molecule_api/schemas/payment_method_customers.sql"],
-    "checks": [{"path": "python/tests/test_payment_methods.py", "case": "authenticated SetupIntent and rate-limit headers, persisted customer ownership, idempotent attachment, single default under concurrent updates, and provider detach on SQLite and PostgreSQL", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_payment_methods.py", "case": "All four Express and FastAPI routes agree on SQLite and PostgreSQL. The same tests cover authenticated SetupIntent cache and rate-limit headers, persistent customer ownership across retries, concurrent duplicate attachments and default changes, absence of cross-account access, and provider detach.", "mode": "local-live"}]
   },
   "@molecule/api-breach-check": {
     "status": "verified",

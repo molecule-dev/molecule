@@ -152,7 +152,7 @@ class PaymentMethods:
 
     async def list_payment_methods(self, user: str) -> list[Row]:
         rows = await self.store.find_many(
-            TABLE, userId=user, order_by="createdAt", descending=True, limit=None
+            TABLE, userId=user, order_by=(("createdAt", True), ("id", True)), limit=None
         )
         return [_public(row) for row in rows]
 
@@ -276,10 +276,10 @@ class PaymentMethodRoutes:
             await self._user(request), id
         )
         if method is None:
-            raise _error(404, "notFound", "Payment method not found.")
+            raise _error(404, "notFound", "Payment method not found")
         return json_response(method)
 
     async def delete(self, request: Request, id: str) -> Response:
         if not await self.service.delete_payment_method(id, await self._user(request)):
-            raise _error(404, "notFound", "Payment method not found.")
+            raise _error(404, "notFound", "Payment method not found")
         return Response(status_code=204)

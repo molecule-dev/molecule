@@ -76,7 +76,10 @@ function mockProvider(overrides: Record<string, unknown> = {}) {
 
 describe('@molecule/api-resource-payment-method service', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
+    mockFindOne.mockResolvedValue(null)
+    mockFindMany.mockResolvedValue([])
+    mockCreate.mockImplementation((_table, data) => Promise.resolve({ data }))
   })
 
   describe('secret registration', () => {
@@ -105,6 +108,7 @@ describe('@molecule/api-resource-payment-method service', () => {
       expect(provider.createSetupIntent).toHaveBeenCalledWith({
         customerId: 'cus_123',
         metadata: { userId: 'user-1' },
+        idempotencyKey: expect.stringMatching(/^[a-f\d]{64}$/),
       })
       expect(result).toEqual({
         id: 'seti_1',
@@ -128,18 +132,19 @@ describe('@molecule/api-resource-payment-method service', () => {
       expect(provider.createSetupIntent).toHaveBeenCalledWith({
         customerId: undefined,
         metadata: { userId: 'user-1' },
+        idempotencyKey: expect.stringMatching(/^[a-f\d]{64}$/),
       })
       expect(result.customerId).toBe('cus_new')
     })
 
     it('throws when no payments provider is bonded', async () => {
       mockGet.mockReturnValue(undefined)
-      await expect(createSetupIntent('user-1')).rejects.toThrow(/No payments provider/)
+      await expect(createSetupIntent('user-1')).rejects.toMatchObject({ statusCode: 503 })
     })
 
     it('throws when the bonded provider lacks createSetupIntent', async () => {
       mockGet.mockReturnValue({ providerName: 'stripe' })
-      await expect(createSetupIntent('user-1')).rejects.toThrow(/createSetupIntent/)
+      await expect(createSetupIntent('user-1')).rejects.toMatchObject({ statusCode: 503 })
     })
   })
 
@@ -148,6 +153,7 @@ describe('@molecule/api-resource-payment-method service', () => {
       const provider = mockProvider({
         getPaymentMethod: vi.fn().mockResolvedValue({
           id: 'pm_abc',
+          customerId: 'cus_123',
           brand: 'visa',
           last4: '4242',
           expMonth: 12,
@@ -185,6 +191,7 @@ describe('@molecule/api-resource-payment-method service', () => {
       const provider = mockProvider({
         getPaymentMethod: vi.fn().mockResolvedValue({
           id: 'pm_first',
+          customerId: 'cus_123',
           brand: 'mastercard',
           last4: '0001',
           expMonth: 1,
@@ -192,7 +199,7 @@ describe('@molecule/api-resource-payment-method service', () => {
         }),
       })
       mockGet.mockReturnValue(provider)
-      mockFindMany.mockResolvedValueOnce([]) // no existing customer
+      mockFindOne.mockResolvedValueOnce({ customerId: 'cus_123' }) // saved SetupIntent customer
       mockFindMany.mockResolvedValueOnce([]) // no existing methods
       mockCreate.mockResolvedValueOnce({
         data: { ...ROW, id: 'pm-first', providerPaymentMethodId: 'pm_first', isDefault: true },
@@ -202,7 +209,7 @@ describe('@molecule/api-resource-payment-method service', () => {
 
       expect(mockCreate).toHaveBeenCalledWith(
         TABLE_NAME,
-        expect.objectContaining({ isDefault: true, providerCustomerId: '' }),
+        expect.objectContaining({ isDefault: true, providerCustomerId: 'cus_123' }),
       )
       expect(result.isDefault).toBe(true)
     })
@@ -212,6 +219,7 @@ describe('@molecule/api-resource-payment-method service', () => {
         getPaymentMethod: vi.fn().mockResolvedValue(null),
       })
       mockGet.mockReturnValue(provider)
+      mockFindOne.mockResolvedValueOnce({ customerId: 'cus_123' })
 
       await expect(attachPaymentMethod('user-1', 'pm_missing')).rejects.toThrow(/not found/)
       expect(mockFindMany).not.toHaveBeenCalled()
@@ -227,7 +235,10 @@ describe('@molecule/api-resource-payment-method service', () => {
         TABLE_NAME,
         expect.objectContaining({
           where: [{ field: 'userId', operator: '=', value: 'user-1' }],
-          orderBy: [{ field: 'createdAt', direction: 'desc' }],
+          orderBy: [
+            { field: 'createdAt', direction: 'desc' },
+            { field: 'id', direction: 'desc' },
+          ],
         }),
       )
       expect(result).toHaveLength(2)
@@ -258,7 +269,7 @@ describe('@molecule/api-resource-payment-method service', () => {
   describe('setDefaultPaymentMethod', () => {
     it('clears existing defaults and promotes the target', async () => {
       mockFindOne
-        .mockResolvedValueOnce(ROW) // ownership check
+        .mockResolvedValueOnce({ ...ROW, isDefault: false }) // ownership check
         .mockResolvedValueOnce({ ...ROW, isDefault: true }) // updated row reload
       mockUpdateMany.mockResolvedValue({})
 
@@ -276,7 +287,10 @@ describe('@molecule/api-resource-payment-method service', () => {
       expect(mockUpdateMany).toHaveBeenNthCalledWith(
         2,
         TABLE_NAME,
-        [{ field: 'id', operator: '=', value: 'pm-1' }],
+        [
+          { field: 'userId', operator: '=', value: 'user-1' },
+          { field: 'id', operator: '=', value: 'pm-1' },
+        ],
         { isDefault: true },
       )
       expect(result?.isDefault).toBe(true)

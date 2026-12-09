@@ -298,6 +298,8 @@ export interface SetupIntentResult {
 export interface ProviderPaymentMethod {
   /** Provider payment-method ID (e.g. Stripe `pm_...`). */
   id: string
+  /** Provider customer currently holding this saved instrument. */
+  customerId?: string
   /** Card brand (e.g. `visa`, `mastercard`, `amex`). */
   brand: string
   /** Last four digits of the card. */

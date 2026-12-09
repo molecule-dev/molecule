@@ -49,6 +49,8 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { bond, unbond } from '@molecule/api-bond'
+
 import { createSetupIntent } from '../handlers/createSetupIntent.js'
 import { deletePaymentMethod } from '../handlers/deletePaymentMethod.js'
 import { listPaymentMethods } from '../handlers/listPaymentMethods.js'
@@ -95,7 +97,10 @@ const ROW = {
 
 describe('@molecule/api-resource-payment-method handlers', () => {
   beforeEach(() => {
-    vi.clearAllMocks()
+    vi.resetAllMocks()
+    mockFindOne.mockResolvedValue(null)
+    mockFindMany.mockResolvedValue([])
+    mockCreate.mockImplementation((_table, data) => Promise.resolve({ data }))
   })
 
   describe('createSetupIntent', () => {
@@ -109,11 +114,15 @@ describe('@molecule/api-resource-payment-method handlers', () => {
         remaining: 0,
         resetAt: new Date(),
       })
-      mockGet.mockReturnValueOnce({ consume })
+      bond('rate-limit', { consume })
       const res = mockRes()
       const next = vi.fn()
 
-      await requestHandlerMap.rateLimitSetupIntent(mockReq(), res, next)
+      try {
+        await requestHandlerMap.rateLimitSetupIntent(mockReq(), res, next)
+      } finally {
+        unbond('rate-limit')
+      }
 
       expect(consume).toHaveBeenCalledExactlyOnceWith(
         'resource:payment-method:setup-intent:actor:user-1',
@@ -137,7 +146,7 @@ describe('@molecule/api-resource-payment-method handlers', () => {
           .mockResolvedValue({ id: 'seti_1', clientSecret: 'cs_1', customerId: 'cus_123' }),
       }
       mockGet.mockReturnValue(provider)
-      mockFindMany.mockResolvedValueOnce([ROW])
+      mockFindOne.mockResolvedValueOnce({ customerId: 'cus_123' })
 
       const req = mockReq()
       const res = mockRes()
@@ -145,19 +154,20 @@ describe('@molecule/api-resource-payment-method handlers', () => {
       await createSetupIntent(req, res)
 
       expect(res.status).toHaveBeenCalledWith(201)
+      expect(res.setHeader).toHaveBeenCalledWith('Cache-Control', 'no-store')
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ id: 'seti_1', clientSecret: 'cs_1', provider: 'stripe' }),
       )
     })
 
-    it('returns 500 when the bond is not wired', async () => {
+    it('returns 503 when the bond is not wired', async () => {
       mockGet.mockReturnValue(undefined)
       const req = mockReq()
       const res = mockRes()
 
       await createSetupIntent(req, res)
 
-      expect(res.status).toHaveBeenCalledWith(500)
+      expect(res.status).toHaveBeenCalledWith(503)
       expect(res.json).toHaveBeenCalledWith(
         expect.objectContaining({ errorKey: 'paymentMethod.error.setupIntentFailed' }),
       )

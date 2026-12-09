@@ -238,9 +238,9 @@ def run_original_resource_database(resource_database, run_original_provider):
         fixtures = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
         if not fixtures:
             pytest.skip("The original Molecule resource fixtures are required")
-        schema_file = (
-            Path(__file__).resolve().parents[1] / "src/molecule_api/schemas" / schema
-        )
+        schema_dir = Path(__file__).resolve().parents[1] / "src/molecule_api/schemas"
+        schema_names = (schema,) if isinstance(schema, str) else schema
+        setup = "\n".join((schema_dir / file).read_text() for file in schema_names)
         async with AsyncExitStack() as scopes:
             postgres_url = None
             if same_database_engine and resource_database.provider == "postgresql":
@@ -252,7 +252,7 @@ def run_original_resource_database(resource_database, run_original_provider):
                 _ORIGINAL_RESOURCE_DATABASE + program,
                 {
                     **payload,
-                    "schema": schema_file.read_text(),
+                    "schema": setup,
                     "postgresUrl": postgres_url,
                 },
                 fixtures=(fixtures,),

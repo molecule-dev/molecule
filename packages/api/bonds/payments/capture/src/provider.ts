@@ -573,6 +573,7 @@ export function createPaymentsCaptureProvider(
       if (!method) return null
       return {
         id: method.id,
+        ...(method.customerId ? { customerId: method.customerId } : {}),
         brand: method.brand,
         last4: method.last4,
         expMonth: method.expMonth,
