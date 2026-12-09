@@ -218,6 +218,30 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     .await;
     assert_eq!(result["data"], json!([second]));
 
+    let (status, result) = call(
+        &app,
+        "GET",
+        &format!("{list}&activeOnly=true&activeOnly=true&minCapacity=5&minCapacity=9&page=1&page=2&limit=12&limit=1"),
+        None,
+        Value::Null,
+    ).await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(result["data"], json!([second]));
+    assert_eq!(result["total"], 1);
+    assert_eq!(result["page"], 1);
+    assert_eq!(result["limit"], 12);
+
+    let (status, result) = call(
+        &app,
+        "GET",
+        "/room-types?propertyId=rust-absent-one&propertyId=rust-absent-two",
+        None,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(result["total"].as_u64().is_some_and(|total| total >= 2));
+
     let (status, result) = call(&app, "PATCH", &path, Some(&delegate_token), json!({"totalUnits": 8,"active": false,"description": null,"metadata": null,"propertyId":"rust-outside"})).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(result["totalUnits"], 8);

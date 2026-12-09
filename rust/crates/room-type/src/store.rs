@@ -2,7 +2,7 @@ use std::sync::{Arc, LazyLock};
 
 use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::{
-    data_store::{Comparison, DataStore, Filter, Identifier, Order},
+    data_store::{Comparison, DataStore, Filter, Identifier, Order, query_integer},
     database::{Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row},
 };
 use serde_json::Value;
@@ -10,7 +10,7 @@ use uuid::Uuid;
 
 use crate::{
     RoomType, RoomTypePage,
-    input::{CreateInput, ListQuery, UpdateInput, query_integer},
+    input::{CreateInput, ListQuery, UpdateInput},
 };
 
 static TABLE: LazyLock<Identifier> = LazyLock::new(|| identifier("room_types"));
@@ -105,7 +105,7 @@ impl RoomTypeStore {
                 Comparison::Equal(Parameter::Boolean(true)),
             ));
         }
-        if let Some(min_capacity) = options.min_capacity.as_deref().and_then(query_integer) {
+        if let Some(min_capacity) = query_integer(options.min_capacity.as_deref()) {
             filters.push(filter(
                 "capacity",
                 Comparison::AtLeast(Parameter::Integer(min_capacity)),

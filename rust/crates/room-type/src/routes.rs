@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use axum::{
     Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::Response,
@@ -170,8 +170,9 @@ async fn read(
 
 async fn list(
     State(app): State<RoomTypeResource>,
-    Query(query): Query<ListQuery>,
+    RawQuery(query): RawQuery,
 ) -> Result<Json<RoomTypePage>, Error> {
+    let query = ListQuery::from_url(query.as_deref().unwrap_or_default());
     app.store
         .list(&query)
         .await

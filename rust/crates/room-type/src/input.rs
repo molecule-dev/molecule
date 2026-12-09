@@ -1,7 +1,9 @@
 use std::num::NonZeroU32;
 
-use molecule_api::data_store::Page;
-use serde::Deserialize;
+use molecule_api::{
+    data_store::{Page, query_integer},
+    middleware::validation::query_values,
+};
 use serde_json::{Map, Value};
 
 pub(crate) struct InvalidInput {
@@ -109,8 +111,6 @@ impl UpdateInput {
     }
 }
 
-#[derive(Default, Deserialize)]
-#[serde(rename_all = "camelCase")]
 pub(crate) struct ListQuery {
     pub property_id: Option<String>,
     pub active_only: Option<String>,
@@ -120,38 +120,39 @@ pub(crate) struct ListQuery {
 }
 
 impl ListQuery {
+    pub fn from_url(query: &str) -> Self {
+        let values = query_values(query);
+        let scalar = |key| values.get(key).and_then(Value::as_str).map(str::to_owned);
+        let numeric = |key| {
+            values
+                .get(key)
+                .and_then(|value| match value {
+                    Value::Array(values) => values.first(),
+                    value => Some(value),
+                })
+                .and_then(Value::as_str)
+                .map(str::to_owned)
+        };
+        Self {
+            property_id: scalar("propertyId"),
+            active_only: scalar("activeOnly"),
+            min_capacity: numeric("minCapacity"),
+            page: numeric("page"),
+            limit: numeric("limit"),
+        }
+    }
+
     pub fn pagination(&self) -> (u32, Page) {
         let default_limit = NonZeroU32::new(20).expect("page size is nonzero");
         let max_limit = NonZeroU32::new(100).expect("page size is nonzero");
         let mut pagination =
             Page::from_query(self.limit.as_deref(), None, default_limit, max_limit);
-        let page = self
-            .page
-            .as_deref()
-            .and_then(query_integer)
+        let page = query_integer(self.page.as_deref())
             .unwrap_or(1)
             .clamp(1, i64::from(u32::MAX)) as u32;
         pagination.offset = (page - 1).saturating_mul(pagination.limit.get());
         (page, pagination)
     }
-}
-
-pub(crate) fn query_integer(value: &str) -> Option<i64> {
-    let value = value.trim_start();
-    let sign = usize::from(value.starts_with(['+', '-']));
-    let digits = value[sign..].bytes().take_while(u8::is_ascii_digit).count();
-    if digits == 0 {
-        return None;
-    }
-    Some(
-        value[..sign + digits]
-            .parse()
-            .unwrap_or(if value.starts_with('-') {
-                i64::MIN
-            } else {
-                i64::MAX
-            }),
-    )
 }
 
 fn required_text(fields: &Map<String, Value>, key: &str) -> Result<String, InvalidInput> {
