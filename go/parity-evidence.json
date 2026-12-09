@@ -4527,6 +4527,12 @@
         "path": "go/bonds/deploytarget/s3/deploy_test.go",
         "case": "TestMinIODeployTargetLive",
         "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestMinIODeployTargetLive",
+        "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
       }
     ]
   },
@@ -4588,6 +4594,12 @@
         "path": "go/bonds/deploytarget/s3/deploy_test.go",
         "case": "TestMinIODeployTargetLive",
         "receipt": "go/evidence/local-live-deploytarget-248157cfed.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/deploytarget/s3/deploy_test.go",
+        "case": "TestMinIODeployTargetLive",
+        "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
       }
     ]
   },
@@ -9287,6 +9299,12 @@
         "mode": "contract",
         "path": "go/core/queue/queue_test.go",
         "case": "TestQueueRegistrySubscriptionAndSettlement"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSLive",
+        "receipt": "go/evidence/vendor-live-sqs-9aa053ef03.json"
       }
     ]
   },
@@ -9429,6 +9447,12 @@
         "path": "go/bonds/queue/sqs/sqs_test.go",
         "case": "TestSQSLive",
         "receipt": "go/evidence/vendor-live-sqs-ea59c1e9f2.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSLive",
+        "receipt": "go/evidence/vendor-live-sqs-9aa053ef03.json"
       }
     ]
   },
@@ -13793,6 +13817,12 @@
         "path": "go/bonds/uploads/conformance/conformance_test.go",
         "case": "TestMinIOUploadsLive",
         "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestMinIOUploadsLive",
+        "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
       }
     ]
   },
@@ -13883,6 +13913,12 @@
         "path": "go/bonds/uploads/conformance/conformance_test.go",
         "case": "TestMinIOUploadsLive",
         "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/conformance/conformance_test.go",
+        "case": "TestMinIOUploadsLive",
+        "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
       }
     ]
   },
@@ -16141,6 +16177,12 @@
         "path": "go/bonds/uploads/encrypted/encrypted_test.go",
         "case": "TestEncryptedMinIOLive",
         "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+        "case": "TestEncryptedMinIOLive",
+        "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
       }
     ]
   },
@@ -16190,6 +16232,12 @@
         "path": "go/bonds/uploads/mirror/mirror_test.go",
         "case": "TestMirrorMinIOAndFilesystemLive",
         "receipt": "go/evidence/local-live-minio-recovered-9eecceb04c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
       }
     ]
   },
