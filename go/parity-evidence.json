@@ -16521,7 +16521,7 @@
     ]
   },
   "@molecule/api-search-typesense": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/search/typesense/typesense.go",
       "go/bonds/search/typesense/browser_js.go",
@@ -16605,6 +16605,36 @@
         "path": "go/bonds/search/conformance/search_test.go",
         "case": "TestTypesenseLive/nested",
         "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/typesense/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptTypesenseBidirectionalLive",
+        "receipt": "go/evidence/local-live-typesense-typescript-739a2a2650.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive",
+        "receipt": "go/evidence/local-live-typesense-typescript-739a2a2650.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive/cluster-failover",
+        "receipt": "go/evidence/local-live-typesense-typescript-739a2a2650.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive/nested",
+        "receipt": "go/evidence/local-live-typesense-typescript-739a2a2650.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive/large-page-and-safe-highlights",
+        "receipt": "go/evidence/local-live-typesense-typescript-739a2a2650.json"
       }
     ]
   },
