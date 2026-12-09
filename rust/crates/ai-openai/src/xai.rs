@@ -3,13 +3,16 @@ use std::{borrow::Cow, fmt, sync::LazyLock, time::Duration};
 use molecule_api::ai::{AiProvider, Chat, ChatStream, RateLimitCallback};
 use molecule_api::http::HttpError;
 use molecule_api::secrets::ConfigNotConfigured;
-use molecule_api_http::ai_transport::{GENERAL_ERROR, OVERLOADED, RATE_LIMITED};
+use molecule_api_http::ai_transport::{
+    GENERAL_ERROR, OVERLOADED, RATE_LIMITED, api_error, chat_stream, emit,
+};
 use regex_lite::Regex;
 use serde_json::Value;
 
 use crate::{OpenAi, Options, Vendor};
 
 const API_KEY: &str = "XAI_API_KEY";
+const DEFAULT_TIMEOUT: Duration = Duration::from_secs(300);
 
 static CONTEXT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("(?i)prompt is too long|too many tokens|token.*limit|context.*length")
@@ -57,13 +60,13 @@ impl Default for XaiOptions {
             base_url: "https://api.x.ai".to_owned(),
             model: "grok-4.7".to_owned(),
             max_tokens: 4_096,
-            timeout: Duration::from_secs(300),
+            timeout: DEFAULT_TIMEOUT,
         }
     }
 }
 
 /// xAI Grok Chat Completions and Responses provider.
-pub struct Xai(OpenAi);
+pub struct Xai(Result<OpenAi, ConfigNotConfigured>);
 
 impl Xai {
     pub fn new(key: Option<&str>, options: XaiOptions) -> Result<Self, XaiConfigError> {
@@ -79,7 +82,7 @@ impl Xai {
             native_quota_semantics: Some(false),
         };
         OpenAi::for_vendor(Some(key), options, Vendor::Xai)
-            .map(Self)
+            .map(|provider| Self(Ok(provider)))
             .map_err(XaiConfigError::Transport)
     }
 
@@ -93,9 +96,24 @@ impl Xai {
         Self::new(key.as_deref(), options)
     }
 
+    /// Register an optional provider during startup and report a missing key when chat is used.
+    /// Invalid options for a configured provider still fail during registration.
+    pub fn from_optional_env() -> Result<Self, XaiConfigError> {
+        Self::optional(Self::from_env())
+    }
+
+    fn optional(provider: Result<Self, XaiConfigError>) -> Result<Self, XaiConfigError> {
+        match provider {
+            Err(XaiConfigError::MissingCredential(error)) => Ok(Self(Err(error))),
+            result => result,
+        }
+    }
+
     /// Observe vendor rejections, including the final attempt, without changing retry policy.
     pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
-        self.0.rate_limit_observer = Some(observer);
+        if let Ok(provider) = &mut self.0 {
+            provider.rate_limit_observer = Some(observer);
+        }
         self
     }
 }
@@ -167,17 +185,52 @@ impl AiProvider for Xai {
     }
 
     fn chat(&self, params: Chat) -> ChatStream<'_> {
-        self.0.chat(params)
+        match &self.0 {
+            Ok(provider) => provider.chat(params),
+            Err(error) => {
+                let error = *error;
+                chat_stream(params, DEFAULT_TIMEOUT, move |_, sender| async move {
+                    emit(&sender, api_error(&error.to_string())).await
+                })
+            }
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
+    use futures_util::StreamExt;
     use molecule_api::ai::{Content, Event, Message, Role, ServerTool};
     use serde_json::{Map, json};
 
     use super::*;
     use crate::{Api, request, wire};
+
+    #[tokio::test]
+    async fn optional_xai_reports_only_a_local_configuration_error_when_used() {
+        for missing in [None, Some("")] {
+            let provider = Xai::optional(Xai::new(missing, XaiOptions::default())).unwrap();
+            assert_eq!(provider.name(), "xai");
+            let mut events = provider.chat(Chat::default());
+            assert!(matches!(
+                events.next().await,
+                Some(Ok(Event::Error { message, error_key: Some(key) }))
+                    if message == "XAI_API_KEY is not set — xAI Grok is disabled."
+                        && key == "ai.error.apiError"
+            ));
+            assert!(events.next().await.is_none());
+        }
+        assert!(matches!(
+            Xai::optional(Xai::new(
+                Some("rust-configured-fixture"),
+                XaiOptions {
+                    base_url: "invalid endpoint".into(),
+                    ..XaiOptions::default()
+                }
+            )),
+            Err(XaiConfigError::Transport(HttpError::InvalidConfiguration))
+        ));
+    }
 
     #[test]
     fn xai_uses_native_responses_for_server_tools_and_reports_search_usage() {
@@ -192,13 +245,16 @@ mod tests {
             system: Some("rust-system".to_owned()),
             ..Chat::default()
         };
-        assert_eq!(provider.0.api_for(&chat), Api::ChatCompletions);
+        assert_eq!(
+            provider.0.as_ref().unwrap().api_for(&chat),
+            Api::ChatCompletions
+        );
         chat.server_tools.push(ServerTool {
             kind: "web_search".to_owned(),
             name: "rust-search".to_owned(),
             options: Map::new(),
         });
-        assert_eq!(provider.0.api_for(&chat), Api::Responses);
+        assert_eq!(provider.0.as_ref().unwrap().api_for(&chat), Api::Responses);
         let custom = Xai::new(
             Some("rust-custom-xai-fixture"),
             XaiOptions {
@@ -207,7 +263,10 @@ mod tests {
             },
         )
         .unwrap();
-        assert_eq!(custom.0.api_for(&chat), Api::ChatCompletions);
+        assert_eq!(
+            custom.0.as_ref().unwrap().api_for(&chat),
+            Api::ChatCompletions
+        );
         for missing in [None, Some("")] {
             let invalid = Xai::new(missing, XaiOptions::default());
             assert!(
