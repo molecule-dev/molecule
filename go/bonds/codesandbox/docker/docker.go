@@ -46,10 +46,11 @@ type Config struct {
 }
 
 type Provider struct {
-	config Config
-	client httpclient.Client
-	mu     sync.Mutex
-	leases map[string]time.Time
+	config      Config
+	client      httpclient.Client
+	localDaemon bool
+	mu          sync.Mutex
+	leases      map[string]time.Time
 }
 
 type sandbox struct {
@@ -96,7 +97,8 @@ func New(config Config) (*Provider, error) {
 	}
 	config.Templates = maps.Clone(config.Templates)
 	config.PreviewPorts = slices.Clone(config.PreviewPorts)
-	if config.Client == nil {
+	localDaemon := config.Client == nil
+	if localDaemon {
 		if config.SocketPath == "" {
 			config.SocketPath = os.Getenv("DOCKER_SOCKET_PATH")
 		}
@@ -125,7 +127,7 @@ func New(config Config) (*Provider, error) {
 			return nil, codesandbox.ErrInput
 		}
 	}
-	return &Provider{config: config, client: config.Client, leases: make(map[string]time.Time)}, nil
+	return &Provider{config: config, client: config.Client, localDaemon: localDaemon, leases: make(map[string]time.Time)}, nil
 }
 
 func (*Provider) Name() string { return "docker" }

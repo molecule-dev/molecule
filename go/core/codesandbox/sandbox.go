@@ -67,6 +67,26 @@ type HostingProvider interface {
 	HostingCapabilities() HostingCapabilities
 }
 
+// Headroom holds provider measurements. Nil fields represent unavailable measurements.
+type Headroom struct {
+	DiskBytes   *uint64 `json:"diskBytes,omitempty"`
+	Inodes      *uint64 `json:"inodes,omitempty"`
+	MemoryBytes *uint64 `json:"memoryBytes,omitempty"`
+}
+
+// Capacity reports measured resources and any provider-specific admission verdict.
+type Capacity struct {
+	Admits   *bool    `json:"admits"`
+	Detail   string   `json:"detail"`
+	Headroom Headroom `json:"headroom"`
+}
+
+// CapacityProvider can report headroom without allocating a sandbox.
+type CapacityProvider interface {
+	Provider
+	Capacity(context.Context) (Capacity, error)
+}
+
 // VolumeInfo reports provider-observed state for a durable named volume.
 type VolumeInfo struct {
 	Name      string     `json:"name"`
