@@ -11423,6 +11423,18 @@
           "mode": "contract",
           "path": "go/locales/catalog_test.go",
           "case": "TestResourceCatalogSelectionFollowsPublishedMetadata"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/properties_test.go",
+          "case": "TestSQLitePropertyHTTP",
+          "receipt": "go/evidence/local-live-property-http-8398ce96b3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/properties_test.go",
+          "case": "TestPostgreSQLPropertyHTTP",
+          "receipt": "go/evidence/local-live-property-http-8398ce96b3.json"
         }
       ],
       "implementation": [
@@ -20253,7 +20265,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -20286,6 +20298,18 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-property"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/properties_test.go",
+          "case": "TestSQLitePropertyHTTP",
+          "receipt": "go/evidence/local-live-property-http-8398ce96b3.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/properties_test.go",
+          "case": "TestPostgreSQLPropertyHTTP",
+          "receipt": "go/evidence/local-live-property-http-8398ce96b3.json"
         }
       ],
       "implementation": [
