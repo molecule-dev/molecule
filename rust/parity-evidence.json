@@ -7526,12 +7526,18 @@
         "mode": "vendor-live",
         "path": "rust/crates/nutrition/tests/nutrition_contract.rs",
         "receipt": "rust/evidence/open-food-facts-public-lookup-live.json"
+      },
+      {
+        "case": "open_food_facts_live_searches_public_catalog",
+        "mode": "vendor-live",
+        "path": "rust/crates/nutrition/tests/nutrition_contract.rs",
+        "receipt": "rust/evidence/open-food-facts-public-search-live.json"
       }
     ],
     "implementation": [
       "rust/crates/nutrition/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-oauth": {
     "checks": [

@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "case": "open_food_facts_live_searches_public_catalog",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T09:04:57Z",
+  "runtimeCommit": "72269458da4c99574b29f1d575cac3ee71f847a9",
+  "sourceTree": "9dd7903d0a47ef180e7f0240975ecd6b13ccdc90",
+  "environment": "molecule",
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "molecule-api-nutrition-open-food-facts",
+    "--test",
+    "nutrition_contract",
+    "--",
+    "--include-ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "operation": "read-only catalog search for two results on the first page",
+    "authentication": "public endpoint"
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  },
+  "coverage": "The Rust application registry resolved the provider and executed one catalog search. Results preserved the normalized source and 100-unit reference amount. The same run passed the independent barcode lookup and loopback error and numeric contract."
+}

@@ -9835,7 +9835,7 @@
       "dependencies": [
         "@molecule/api-nutrition-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "open_food_facts_normalizes_products_and_preserves_retry_after",
@@ -9847,6 +9847,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/nutrition/tests/nutrition_contract.rs",
           "receipt": "rust/evidence/open-food-facts-public-lookup-live.json"
+        },
+        {
+          "case": "open_food_facts_live_searches_public_catalog",
+          "mode": "vendor-live",
+          "path": "rust/crates/nutrition/tests/nutrition_contract.rs",
+          "receipt": "rust/evidence/open-food-facts-public-search-live.json"
         }
       ],
       "implementation": [

@@ -3,32 +3,28 @@
   "case": "open_food_facts_live_reads_public_barcode",
   "mode": "vendor-live",
   "result": "passed",
-  "verifiedAt": "2026-12-08T23:58:35Z",
-  "runtimeCommit": "4f0d740da21b8e64f9646f94b3a5f8252264a922",
-  "sourceTree": "5ba05231e5f479abfb72041fb68100e17d3c2371",
+  "verifiedAt": "2026-12-09T09:04:57Z",
+  "runtimeCommit": "72269458da4c99574b29f1d575cac3ee71f847a9",
+  "sourceTree": "9dd7903d0a47ef180e7f0240975ecd6b13ccdc90",
   "environment": "molecule",
   "command": [
     "cargo",
     "test",
-    "--manifest-path",
-    "rust/Cargo.toml",
     "--locked",
-    "-j1",
     "-p",
     "molecule-api-nutrition-open-food-facts",
     "--test",
     "nutrition_contract",
-    "open_food_facts_live_reads_public_barcode",
     "--",
-    "--ignored",
-    "--exact"
+    "--include-ignored",
+    "--test-threads=1"
   ],
   "scope": {
     "operation": "read-only lookup of one public product and normalized positive calories per reference amount",
     "authentication": "public endpoint"
   },
   "tests": {
-    "passed": 1,
+    "passed": 3,
     "failed": 0,
     "ignored": 0
   },
