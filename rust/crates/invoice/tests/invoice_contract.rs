@@ -26,6 +26,10 @@ fn invoice_totals_match_typescript_currency_rounding_and_fractional_quantity() {
     let cases = [
         json!({"items":[{"description":"rust-unit","quantity":2.5,"unit_price":24}],"tax_rate":7.25}),
         json!({"items":[{"description":"rust-discrete","quantity":1,"unit_price":1.005},{"description":"rust-supplement","quantity":2,"unit_price":0.045}],"tax_rate":9.125}),
+        json!({"items":[{"description":"rust-half-cent","quantity":1,"unit_price":1.005}],"tax_rate":0}),
+        json!({"items":[{"description":"rust-half-tax-cent","quantity":1,"unit_price":10}],"tax_rate":10.05}),
+        json!({"items":[{"description":"rust-scientific","quantity":1e21,"unit_price":1e-21}],"tax_rate":0}),
+        json!({"items":[{"description":"rust-currency-limit","quantity":1,"unit_price":9999999999.99}],"tax_rate":0}),
         json!({"items":[{"description":"rust-zero","quantity":1,"unit_price":0}],"tax_rate":100}),
     ];
     let file = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/invoice-fixture.mjs");
@@ -181,6 +185,16 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     assert_eq!(sent.1["status"], "sent");
     let bad_payment = call(&app, "POST", &payment, Some(&token), json!({"amount":0})).await;
     assert_eq!(bad_payment.0, StatusCode::BAD_REQUEST);
+    let fractional_payment = call(
+        &app,
+        "POST",
+        &payment,
+        Some(&token),
+        json!({"amount":1.005}),
+    )
+    .await;
+    assert_eq!(fractional_payment.0, StatusCode::OK);
+    assert_eq!(fractional_payment.1["amount_paid"].as_f64(), Some(1.01));
     let (one, two) = tokio::join!(
         call(
             &app,
@@ -200,7 +214,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     assert_eq!(one.0, StatusCode::OK);
     assert_eq!(two.0, StatusCode::OK);
     let current = call(&app, "GET", &path, Some(&token), Value::Null).await;
-    assert_eq!(current.1["amount_paid"].as_f64(), Some(44.33));
+    assert_eq!(current.1["amount_paid"].as_f64(), Some(45.34));
     assert_eq!(current.1["status"], "partial");
     assert!(current.1["paid_at"].is_null());
     let paid = call(
@@ -208,7 +222,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
         "POST",
         &payment,
         Some(&token),
-        json!({"amount":20.02}),
+        json!({"amount":19.01}),
     )
     .await;
     assert_eq!(paid.1["amount_paid"].as_f64(), Some(64.35));

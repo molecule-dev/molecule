@@ -1,10 +1,11 @@
-use std::fmt;
+use std::{fmt, str::FromStr};
 
+use bigdecimal::{BigDecimal, RoundingMode, ToPrimitive};
 use chrono::{DateTime, NaiveDate, Utc};
 use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
-const MAX_CENTS: f64 = 999_999_999_999.0;
+const MAX_CENTS: u64 = 999_999_999_999;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -97,6 +98,7 @@ impl std::error::Error for InvalidInvoice {}
 
 pub fn compute_totals(items: &[LineItem], tax_rate: f64) -> Result<Totals, InvalidInvoice> {
     validate_tax(tax_rate)?;
+    let mut subtotal = BigDecimal::default();
     for (index, item) in items.iter().enumerate() {
         if item.description.is_empty() {
             return Err(InvalidInvoice::new(
@@ -119,32 +121,42 @@ pub fn compute_totals(items: &[LineItem], tax_rate: f64) -> Result<Totals, Inval
                 "Unit price must be nonnegative",
             ));
         }
+        subtotal += decimal(item.quantity)? * decimal(item.unit_price)?;
     }
-    let subtotal = round_money(
-        items
-            .iter()
-            .map(|item| item.quantity * item.unit_price)
-            .sum(),
-    )?;
-    let tax_amount = round_money(subtotal * (tax_rate / 100.0))?;
-    let total = round_money(subtotal + tax_amount)?;
+    let subtotal = subtotal.with_scale_round(2, RoundingMode::HalfUp);
+    let percent = decimal(tax_rate)? * BigDecimal::new(1.into(), 2);
+    let tax = (&subtotal * percent).with_scale_round(2, RoundingMode::HalfUp);
+    let total = &subtotal + &tax;
     Ok(Totals {
-        subtotal,
-        tax_amount,
-        total,
+        subtotal: money(subtotal)?,
+        tax_amount: money(tax)?,
+        total: money(total)?,
     })
 }
 
 pub(crate) fn round_money(value: f64) -> Result<f64, InvalidInvoice> {
-    let cents = (value * 100.0).round();
-    if !(0.0..=MAX_CENTS).contains(&cents) {
-        return Err(InvalidInvoice::new(
-            "total",
-            "too_big",
-            "Amount exceeds the invoice limit",
-        ));
+    money(decimal(value)?.with_scale_round(2, RoundingMode::HalfUp))
+}
+
+pub(crate) fn add_money(left: f64, right: f64) -> Result<f64, InvalidInvoice> {
+    let sum = decimal(left)? + decimal(right)?;
+    money(sum.with_scale_round(2, RoundingMode::HalfUp))
+}
+
+fn decimal(value: f64) -> Result<BigDecimal, InvalidInvoice> {
+    // The TypeScript service uses the shortest decimal spelling of each JSON number.
+    BigDecimal::from_str(&value.to_string()).map_err(|_| amount_limit())
+}
+
+fn money(value: BigDecimal) -> Result<f64, InvalidInvoice> {
+    if !(BigDecimal::default()..=BigDecimal::new(MAX_CENTS.into(), 2)).contains(&value) {
+        return Err(amount_limit());
     }
-    Ok(cents / 100.0)
+    value.to_f64().ok_or_else(amount_limit)
+}
+
+fn amount_limit() -> InvalidInvoice {
+    InvalidInvoice::new("total", "too_big", "Amount exceeds the invoice limit")
 }
 
 fn validate_tax(value: f64) -> Result<(), InvalidInvoice> {

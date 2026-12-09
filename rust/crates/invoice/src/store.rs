@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     InvalidInvoice, Invoice, InvoiceStatus, Totals, compute_totals,
-    model::{InvoicePatch, NewInvoice, round_money},
+    model::{InvoicePatch, NewInvoice, add_money, round_money},
 };
 
 type Result<T> = std::result::Result<T, Failure>;
@@ -349,7 +349,7 @@ async fn pay(store: DataStore<'_>, previous: Invoice, amount: f64) -> Result<Opt
     if !amount.is_finite() || amount <= 0.0 {
         return Err(InvalidInvoice::new("amount", "too_small", "Amount must be positive").into());
     }
-    let paid = round_money(previous.amount_paid + amount)?;
+    let paid = add_money(previous.amount_paid, amount)?;
     let complete = paid >= previous.total;
     let status = if complete {
         InvoiceStatus::Paid

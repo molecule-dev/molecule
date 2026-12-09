@@ -1,6 +1,17 @@
 import { registerHooks } from 'node:module'
 
-const names = ['count', 'create', 'deleteById', 'findById', 'findMany', 'updateById']
+const names = [
+  'count',
+  'create',
+  'deleteById',
+  'findById',
+  'findMany',
+  'getPool',
+  'hasPool',
+  'query',
+  'updateById',
+  'withTransaction',
+]
 const database = `data:text/javascript,${names.map((name) => `export function ${name}() {throw new Error('Arithmetic fixture unexpectedly called the database')}`).join('\n')}`
 const hooks = registerHooks({
   resolve(specifier, context, next) {
