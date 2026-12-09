@@ -5,7 +5,7 @@ mod postgres;
 pub use postgres::{DEFAULT_LOCK_ID, PostgresLockFactory, PostgresSession};
 
 use std::{
-    panic::AssertUnwindSafe,
+    panic::{AssertUnwindSafe, catch_unwind},
     sync::{
         Arc, Mutex, PoisonError,
         atomic::{AtomicU8, Ordering},
@@ -24,6 +24,10 @@ use tokio_util::sync::CancellationToken;
 const FOLLOWER: u8 = 0;
 const LEADER: u8 = 1;
 const STOPPED: u8 = 2;
+const MIN_RETRY: Duration = Duration::from_millis(50);
+const MAX_RETRY: Duration = Duration::from_secs(86_400);
+
+type RetryResolver = Arc<dyn Fn() -> Duration + Send + Sync>;
 
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
@@ -44,6 +48,7 @@ pub struct Leadership {
     runtime: Handle,
     factory: Arc<dyn LeaderLockFactory>,
     options: Options,
+    retry_resolver: Option<RetryResolver>,
     run: Arc<Run>,
     started: Mutex<bool>,
 }
@@ -61,16 +66,24 @@ impl Leadership {
             runtime,
             factory,
             options: Options {
-                retry_interval: options
-                    .retry_interval
-                    .clamp(Duration::from_millis(50), Duration::from_secs(86_400)),
+                retry_interval: options.retry_interval.clamp(MIN_RETRY, MAX_RETRY),
                 shutdown_timeout: options
                     .shutdown_timeout
                     .clamp(Duration::from_secs(1), Duration::from_secs(300)),
             },
+            retry_resolver: None,
             run: Arc::default(),
             started: Mutex::default(),
         }
+    }
+
+    /// Read the retry interval from application settings before scheduling each attempt.
+    pub fn with_retry_resolver(
+        mut self,
+        resolver: impl Fn() -> Duration + Send + Sync + 'static,
+    ) -> Self {
+        self.retry_resolver = Some(Arc::new(resolver));
+        self
     }
 }
 
@@ -93,10 +106,11 @@ impl InstanceLeadershipProvider for Leadership {
         let run = Arc::clone(&self.run);
         let factory = Arc::clone(&self.factory);
         let options = self.options;
+        let retry_resolver = self.retry_resolver.clone();
         let completion = run.finished.clone().drop_guard();
         self.runtime.spawn(async move {
             let _completion = completion;
-            supervise(run, factory, hooks, options).await;
+            supervise(run, factory, hooks, options, retry_resolver).await;
         });
     }
 
@@ -122,7 +136,15 @@ async fn supervise(
     factory: Arc<dyn LeaderLockFactory>,
     hooks: LeadershipHooks,
     options: Options,
+    retry_resolver: Option<RetryResolver>,
 ) {
+    let retry = || {
+        retry_resolver
+            .as_deref()
+            .and_then(|resolve| catch_unwind(AssertUnwindSafe(resolve)).ok())
+            .unwrap_or(options.retry_interval)
+            .clamp(MIN_RETRY, MAX_RETRY)
+    };
     while !run.stopped.is_cancelled() {
         let session = tokio::select! {
             biased;
@@ -158,13 +180,13 @@ async fn supervise(
                         }
                         break;
                     }
-                    Ok(false) if wait_for_retry(&run, options.retry_interval).await => {}
+                    Ok(false) if wait_for_retry(&run, retry()).await => {}
                     Ok(false) | Err(_) => break,
                 }
             }
             session.release().await;
         }
-        if !wait_for_retry(&run, options.retry_interval).await {
+        if !wait_for_retry(&run, retry()).await {
             break;
         }
     }

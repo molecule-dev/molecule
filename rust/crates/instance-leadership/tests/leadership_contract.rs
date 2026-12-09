@@ -22,7 +22,7 @@ use sqlx::{Connection, PgConnection, postgres::PgConnectOptions};
 use tokio::{
     runtime::Handle,
     sync::Notify,
-    time::{sleep, timeout},
+    time::{Instant, sleep, timeout},
 };
 
 #[tokio::test]
@@ -65,14 +65,19 @@ async fn missing_bond_is_follower_and_release_cancels_an_inflight_factory() {
 async fn failed_startup_stops_work_and_retries_on_a_fresh_lock() {
     let starts = Arc::new(AtomicUsize::new(0));
     let stops = Arc::new(AtomicUsize::new(0));
+    let delay_reads = Arc::new(AtomicUsize::new(0));
     let leadership = Leadership::new(
         Handle::current(),
         Arc::new(ImmediateFactory),
-        Options {
-            retry_interval: Duration::ZERO,
-            ..Options::default()
-        },
-    );
+        Options::default(),
+    )
+    .with_retry_resolver({
+        let delay_reads = delay_reads.clone();
+        move || {
+            delay_reads.fetch_add(1, Ordering::SeqCst);
+            Duration::ZERO
+        }
+    });
     let callbacks = {
         let (starts, stops) = (Arc::clone(&starts), Arc::clone(&stops));
         LeadershipHooks::new(
@@ -96,8 +101,11 @@ async fn failed_startup_stops_work_and_retries_on_a_fresh_lock() {
             },
         )
     };
+    let started = Instant::now();
     leadership.acquire(callbacks);
     wait_until(|| starts.load(Ordering::SeqCst) == 2).await;
+    assert_eq!(delay_reads.load(Ordering::SeqCst), 1);
+    assert!(started.elapsed() >= Duration::from_millis(50));
     assert_eq!(stops.load(Ordering::SeqCst), 1);
     assert!(leadership.is_leader());
     leadership.release().await;
