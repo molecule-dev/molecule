@@ -4,12 +4,14 @@ import (
 	"errors"
 	"math"
 	"net/http"
+	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/statuspage"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var statusPageSchema = []string{
@@ -52,13 +54,15 @@ var statusPageSchema = []string{
 type statusPageEditor func(http.ResponseWriter, *http.Request, *statuspage.Editor)
 
 func (h handlers) statusEditor(next statusPageEditor) http.HandlerFunc {
-	return h.auth.require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
+	return h.auth.requireWithError(func(w http.ResponseWriter, r *http.Request, viewer identity) {
 		editor, err := h.statusPage.SessionEditor(r.Context(), viewer.Claims)
 		if err != nil {
 			statusResponse(w, 403, nil, err, "", "")
 			return
 		}
 		next(w, r, editor)
+	}, func(w http.ResponseWriter) {
+		httpmiddleware.WriteError(w, http.StatusUnauthorized, "resource.error.unauthorized", "Unauthorized.")
 	})
 }
 
@@ -92,18 +96,21 @@ func (h handlers) readStatusService(w http.ResponseWriter, r *http.Request) {
 
 func (h handlers) listStatusIncidents(w http.ResponseWriter, r *http.Request) {
 	query := r.URL.Query()
-	limit, _ := queryNumber(query.Get("limit"))
-	offset, _ := queryNumber(query.Get("offset"))
-	if limit == 0 {
+	limit := validation.QueryNumber(strings.Join(query["limit"], ","))
+	offset := validation.QueryNumber(strings.Join(query["offset"], ","))
+	if limit == 0 || math.IsNaN(limit) {
 		limit = 50
 	}
-	items, err := h.statusPage.Incidents(r.Context(), query.Get("status"),
+	if math.IsNaN(offset) {
+		offset = 0
+	}
+	items, err := h.statusPage.Incidents(r.Context(), strings.Join(query["status"], ","),
 		int(min(1000, max(1, math.Trunc(limit)))), int(min(2147483647, max(0, math.Trunc(offset)))))
 	statusResponse(w, 200, items, err, "listIncidentsFailed", "Failed to list incidents.")
 }
 
 func (h handlers) listStatusWindows(w http.ResponseWriter, r *http.Request) {
-	windows, err := h.statusPage.Windows(r.Context(), r.URL.Query().Get("serviceId"))
+	windows, err := h.statusPage.Windows(r.Context(), strings.Join(r.URL.Query()["serviceId"], ","))
 	statusResponse(w, 200, windows, err, "getUptimeFailed", "Failed to fetch uptime data.")
 }
 

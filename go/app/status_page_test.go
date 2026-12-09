@@ -99,7 +99,9 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 			t.Fatal("status page did not return the translated field validation contract")
 		}
 	}
-	f.call(401, "POST", catalog, "", request)
+	if response := f.call(401, "POST", catalog, "", request); response.Body.String() != `{"error":"Unauthorized.","errorKey":"resource.error.unauthorized"}` {
+		t.Fatal("the status admin gate returned a different authorization error")
+	}
 	f.call(403, "POST", catalog, outsider, request)
 	f.call(404, "GET", catalog+"/go-invalid", "", "")
 	validation("POST", catalog, `{"name":"Go invalid","url":"file:///tmp/go-invalid"}`, "url: Invalid URL")
@@ -167,6 +169,11 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 		len(listed) != 1 || listed[0].ID != report.ID {
 		t.Fatal("public incident status filter did not preserve the resolved entry")
 	}
+	for _, query := range []string{"?limit=0x10&offset=0b1", "?status=resolved&status=investigating"} {
+		if response := f.call(200, "GET", incidents+query, "", ""); response.Body.String() != `[]` {
+			t.Errorf("incident query %s did not keep its coercion and filtering contract", query)
+		}
+	}
 
 	insert("uptimeWindows", database.Record{"serviceId": api.ID, "window": "1h", "uptimePct": 99.875,
 		"totalChecks": 8, "upChecks": 7, "avgLatencyMs": 30.5})
@@ -174,6 +181,9 @@ func statusPageHTTP(t *testing.T, pool database.Pool) {
 	if err := json.Unmarshal(f.call(200, "GET", home+"/uptime?serviceId="+api.ID, "", "").Body.Bytes(), &uptimeList); err != nil ||
 		len(uptimeList) != 1 || uptimeList[0].UptimePct != 99.875 || uptimeList[0].AvgLatencyMS != 30.5 || uptimeList[0].UpChecks != 7 {
 		t.Fatal("uptime windows lost their exact numeric values")
+	}
+	if response := f.call(200, "GET", home+"/uptime?serviceId="+api.ID+"&serviceId="+worker.ID, "", ""); response.Body.String() != `[]` {
+		t.Fatal("a repeated service identifier selected an arbitrary uptime record")
 	}
 	f.call(403, "DELETE", apiPath, outsider, "")
 	if removed := f.call(200, "DELETE", apiPath, admin, ""); !strings.Contains(removed.Body.String(), api.ID) {
