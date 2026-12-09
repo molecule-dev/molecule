@@ -2621,7 +2621,7 @@
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -2633,10 +2633,42 @@
           "path": "go/bonds/aispeech/conformance/speech_test.go",
           "case": "TestOpenAISpeechLive",
           "receipt": "go/evidence/vendor-live-speech-dfc84790aa.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/aispeech/openai/retry_test.go",
+          "case": "TestOpenAISpeechConfigurationIsSafeToReport"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/openai/retry_test.go",
+          "case": "TestOpenAISpeechHonorsRetryCancellation"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/openai/retry_test.go",
+          "case": "TestOpenAISpeechRetriesConfirmedStatuses"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aispeech/openai/retry_test.go",
+          "case": "TestOpenAISpeechFormatsAndEnvironment"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-speech-openai"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/aispeech/conformance/speech_test.go",
+          "case": "TestOpenAISpeechLive",
+          "receipt": "go/evidence/vendor-live-openai-speech-968f628f17.json"
         }
       ],
       "implementation": [
-        "go/bonds/aispeech/openai/openai.go"
+        "go/bonds/aispeech/openai/openai.go",
+        "go/bonds/aispeech/openai/browser_js.go"
       ]
     },
     "@molecule/api-ai-speech-whistle": {
@@ -6260,6 +6292,22 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/database-mysql"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLEnvironmentConfiguration"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/database/mysql/migrate_test.go",
+          "case": "TestMySQLMigrationTranslation"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/migrate_test.go",
+          "case": "TestMySQLLiveMigrationLedger",
+          "receipt": "go/evidence/local-live-mysql-migration-6bff25d409.json"
         }
       ],
       "implementation": [
@@ -6267,7 +6315,10 @@
         "go/bonds/database/mysql/bind.go",
         "go/bonds/database/mysql/browser_js.go",
         "go/bonds/database/internal/sqlstore/store.go",
-        "go/bonds/database/internal/sqlstore/mysql.go"
+        "go/bonds/database/internal/sqlstore/mysql.go",
+        "go/bonds/database/mysql/config.go",
+        "go/bonds/database/mysql/migrate.go",
+        "go/bonds/database/mysql/migration_ddl.go"
       ]
     },
     "@molecule/api-database-pglite": {
