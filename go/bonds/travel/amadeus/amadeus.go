@@ -16,6 +16,7 @@ import (
 	hotelbond "github.com/molecule-dev/molecule/go/bonds/hotels/amadeus"
 	"github.com/molecule-dev/molecule/go/core/flights"
 	"github.com/molecule-dev/molecule/go/core/hotels"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/travel"
 	"github.com/molecule-dev/molecule/go/internal/amadeuswire"
 	"golang.org/x/sync/errgroup"
@@ -25,6 +26,9 @@ type Config = amadeuswire.Config
 type ServiceError = amadeuswire.Error
 
 type Provider struct{ client *amadeuswire.Client }
+
+// SecretDefinitions describes the shared Amadeus credentials used by this bond.
+func SecretDefinitions() []secrets.Definition { return amadeuswire.SecretDefinitions() }
 
 var _ travel.Provider = (*Provider)(nil)
 

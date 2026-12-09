@@ -15,6 +15,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 	"golang.org/x/sync/singleflight"
 )
@@ -28,13 +29,24 @@ const (
 )
 
 type Config struct {
-	ClientID      string
-	ClientSecret  string
-	BaseURL       string
+	ClientID      string `json:"-"`
+	ClientSecret  string `json:"-"`
+	BaseURL       string `json:"-"`
 	UseProduction *bool
 	Timeout       time.Duration
 	TokenSkew     time.Duration
-	Client        httpclient.Client
+	Client        httpclient.Client `json:"-"`
+}
+
+func (Config) String() string     { return "Amadeus API configuration" }
+func (c Config) GoString() string { return c.String() }
+
+func SecretDefinitions() []secrets.Definition {
+	const portal = "https://developers.amadeus.com/my-apps"
+	return []secrets.Definition{
+		{Key: "AMADEUS_CLIENT_ID", Description: "Amadeus Self-Service application API key", HelpURL: portal},
+		{Key: "AMADEUS_CLIENT_SECRET", Description: "Amadeus Self-Service application API secret", HelpURL: portal},
+	}
 }
 
 type Error struct {
@@ -56,19 +68,16 @@ type Client struct {
 	flight singleflight.Group
 }
 
+func (*Client) String() string     { return "Amadeus API client" }
+func (c *Client) GoString() string { return c.String() }
+
 type accessToken struct {
 	value   string
 	expires time.Time
 }
 
 func New(config Config) (*Client, error) {
-	if config.ClientID == "" {
-		config.ClientID = os.Getenv("AMADEUS_CLIENT_ID")
-	}
-	if config.ClientSecret == "" {
-		config.ClientSecret = os.Getenv("AMADEUS_CLIENT_SECRET")
-	}
-	if config.BaseURL == "" {
+	if config.BaseURL == "" && config.UseProduction == nil {
 		config.BaseURL = os.Getenv("AMADEUS_BASE_URL")
 	}
 	if config.BaseURL == "" {
@@ -85,6 +94,14 @@ func New(config Config) (*Client, error) {
 	config.BaseURL, err = hostedwire.BaseURL(config.BaseURL)
 	if err != nil {
 		return nil, err
+	}
+	if config.Client == nil && (config.BaseURL == SandboxURL || config.BaseURL == ProductionURL) {
+		if config.ClientID == "" {
+			config.ClientID = os.Getenv("AMADEUS_CLIENT_ID")
+		}
+		if config.ClientSecret == "" {
+			config.ClientSecret = os.Getenv("AMADEUS_CLIENT_SECRET")
+		}
 	}
 	if config.Timeout == 0 {
 		config.Timeout = 15 * time.Second
@@ -105,6 +122,9 @@ func New(config Config) (*Client, error) {
 }
 
 func (c *Client) authorization(ctx context.Context) (*accessToken, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	if c.config.ClientID == "" || c.config.ClientSecret == "" {
 		return nil, &Error{Code: MissingCredentials}
 	}
@@ -115,15 +135,19 @@ func (c *Client) authorization(ctx context.Context) (*accessToken, error) {
 		if token := c.token.Load(); token != nil && time.Now().Before(token.expires) {
 			return token, nil
 		}
+		// A refresh serves every waiter. Bound its lifetime independently of
+		// whichever caller first needed the token.
+		refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), c.config.Timeout)
+		defer cancel()
 		body := url.Values{"grant_type": {"client_credentials"}, "client_id": {c.config.ClientID}, "client_secret": {c.config.ClientSecret}}
 		now := time.Now()
 		data, response, err := httpclient.JSON[struct {
 			Value     string `json:"access_token"`
 			ExpiresIn int64  `json:"expires_in"`
 			Type      string `json:"token_type"`
-		}](ctx, c.config.Client, httpclient.Request{Method: http.MethodPost, URL: c.config.BaseURL + "/v1/security/oauth2/token", Timeout: c.config.Timeout,
+		}](refreshCtx, c.config.Client, httpclient.Request{Method: http.MethodPost, URL: c.config.BaseURL + "/v1/security/oauth2/token", Timeout: c.config.Timeout,
 			Header: http.Header{"Content-Type": {"application/x-www-form-urlencoded"}, "Accept": {"application/json"}}, Body: body.Encode()})
-		if failure := classify(ctx, response, err); failure != nil {
+		if failure := classify(refreshCtx, response, err); failure != nil {
 			return nil, failure
 		}
 		if data.Value == "" || len(data.Value) > 8192 || strings.ContainsAny(data.Value, "\r\n") ||
@@ -155,6 +179,9 @@ func Request[T any](ctx context.Context, c *Client, method, path string, query u
 	for attempt := range 2 {
 		token, err := c.authorization(ctx)
 		if err != nil {
+			return zero, err
+		}
+		if err := ctx.Err(); err != nil {
 			return zero, err
 		}
 		header := http.Header{"Accept": {"application/json"}, "Authorization": {"Bearer " + token.value}}

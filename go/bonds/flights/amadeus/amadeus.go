@@ -17,6 +17,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/flights"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/amadeuswire"
 )
 
@@ -25,15 +26,21 @@ const UnknownOffer = "UNKNOWN_OFFER"
 type ServiceError = amadeuswire.Error
 
 type Config struct {
-	ClientID       string
-	ClientSecret   string
-	BaseURL        string
+	ClientID       string `json:"-"`
+	ClientSecret   string `json:"-"`
+	BaseURL        string `json:"-"`
 	UseProduction  *bool
 	Timeout        time.Duration
-	Client         httpclient.Client
+	Client         httpclient.Client `json:"-"`
 	OfferCacheSize int
 	OfferTTL       time.Duration
 }
+
+func (Config) String() string     { return "Amadeus flight provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the shared Amadeus credentials used by this bond.
+func SecretDefinitions() []secrets.Definition { return amadeuswire.SecretDefinitions() }
 
 type Provider struct {
 	client   *amadeuswire.Client

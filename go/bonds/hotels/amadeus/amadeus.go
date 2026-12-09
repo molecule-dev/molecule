@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/hotels"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/amadeuswire"
 )
 
@@ -20,6 +21,9 @@ type Config = amadeuswire.Config
 type ServiceError = amadeuswire.Error
 
 type Provider struct{ client *amadeuswire.Client }
+
+// SecretDefinitions describes the shared Amadeus credentials used by this bond.
+func SecretDefinitions() []secrets.Definition { return amadeuswire.SecretDefinitions() }
 
 var _ hotels.Provider = (*Provider)(nil)
 

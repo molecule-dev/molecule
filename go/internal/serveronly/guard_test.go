@@ -88,6 +88,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"formula-engine", "utilities/formulaengine"},
 		{"weather-open-meteo", "bonds/weather/openmeteo"},
 		{"calendar-google", "bonds/calendar/google"}, {"calendar-microsoft", "bonds/calendar/microsoft"},
+		{"flights-amadeus", "bonds/flights/amadeus"}, {"hotels-amadeus", "bonds/hotels/amadeus"}, {"travel-amadeus", "bonds/travel/amadeus"},
 		{"equity-prices-iex", "bonds/equityprices/iex"},
 		{"fx-rates-ecb", "bonds/fxrates/ecb"},
 		{"fx-rates-openexchange", "bonds/fxrates/openexchange"},
@@ -153,6 +154,9 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 		t.Run(mode, func(t *testing.T) {
 			output, err := exec.CommandContext(t.Context(), node, "-e", runner, wasmExec, wasm, mode).CombinedOutput()
 			guardMessage := "molecule " + name + " is server-only"
+			if strings.HasSuffix(name, "-amadeus") {
+				guardMessage = "molecule amadeus is server-only"
+			}
 			if mode == "browser" {
 				guarded := strings.Contains(string(output), guardMessage)
 				if name == "testing" {
