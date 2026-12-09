@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "a35d799f5d48376a8fb00670b9bd58af7f7dd75d",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/realtimerooms/rooms_test.go",
+      "case": "TestRealtimeRoomsLiveSQLite",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/realtimerooms/rooms_test.go",
+      "case": "TestRealtimeRoomsLivePostgreSQL",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestSQLiteFirmwareHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/firmware_test.go",
+      "case": "TestPostgreSQLFirmwareHTTP",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "0384c463839fd1bf64d694963931e22219038e7e6a26696a26843a25717f0294"
+}
