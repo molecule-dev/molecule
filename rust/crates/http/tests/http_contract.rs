@@ -1,13 +1,17 @@
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
-use axum::Router;
-use axum::body::Body;
+use async_trait::async_trait;
+use axum::body::{Body, to_bytes};
 use axum::extract::Path;
 use axum::http::{HeaderMap, Method, Request, Response, StatusCode};
-use axum::routing::{get, post};
-use molecule_api::bond::Registry;
-use molecule_api::http::{HTTP, HttpError};
-use molecule_api_http::{Fetch, ServiceClient, accepted, send};
+use axum::routing::{any, get, post};
+use axum::{Json, Router};
+use molecule_api::bond::{Configure, Registry};
+use molecule_api::http::{
+    HTTP, HttpClient, HttpError, RequestBody, RequestError, RequestOptions, response_json,
+};
+use molecule_api_http::{Fetch, ServiceClient, accepted, application_client, send};
+use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
 async fn redirect() -> Response<Body> {
@@ -16,6 +20,160 @@ async fn redirect() -> Response<Body> {
         .header("location", "/service/protected")
         .body(Body::empty())
         .unwrap()
+}
+
+struct RefusingClient;
+
+#[async_trait]
+impl HttpClient for RefusingClient {
+    async fn request(
+        &self,
+        _request: Request<Vec<u8>>,
+        _timeout: Option<Duration>,
+    ) -> Result<Response<Vec<u8>>, HttpError> {
+        Err(HttpError::Rejected(418))
+    }
+}
+
+#[tokio::test]
+async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancellation() {
+    let app = Router::new()
+        .route(
+            "/rust-api/echo",
+            any(|request: Request<Body>| async {
+                let (head, data) = request.into_parts();
+                let body = to_bytes(data, 1024).await.unwrap();
+                Json(json!({
+                    "method": head.method.as_str(),
+                    "query": head.uri.query(),
+                    "contentTypes": head.headers.get_all("content-type").iter()
+                        .map(|value| value.to_str().unwrap()).collect::<Vec<_>>(),
+                    "body": String::from_utf8_lossy(&body),
+                }))
+            }),
+        )
+        .route("/rust-api/empty", get(|| async { StatusCode::NO_CONTENT }))
+        .route("/rust-api/text", get(|| async { "rust-text" }))
+        .route(
+            "/rust-api/refusal",
+            get(|| async {
+                (
+                    StatusCode::UNPROCESSABLE_ENTITY,
+                    [("x-rust-fixture", "refusal")],
+                    Json(json!({"error": "rust-private-fixture"})),
+                )
+            }),
+        )
+        .route(
+            "/rust-api/slow",
+            get(|| async { std::future::pending::<()>().await }),
+        );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}/rust-api", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let registry = Registry::default();
+    let client = application_client(&registry).unwrap();
+    let options = || RequestOptions {
+        base_url: Some(endpoint.clone()),
+        ..RequestOptions::default()
+    };
+    assert!(!client.has_client());
+    let mut json_options = options();
+    json_options
+        .query
+        .push(("rust name".into(), "rust a/b&é".into()));
+    json_options
+        .headers
+        .insert("content-type", "application/rust+json".parse().unwrap());
+    let reply = client
+        .post(
+            "/echo?existing=1",
+            RequestBody::Json(json!({"value":"rust-data"})),
+            json_options,
+        )
+        .await
+        .unwrap();
+    let reply: Value = response_json(&reply).unwrap();
+    assert_eq!(
+        reply,
+        json!({
+            "method": "POST",
+            "query": "existing=1&rust%20name=rust%20a%2Fb%26%C3%A9",
+            "contentTypes": ["application/rust+json"],
+            "body": r#"{"value":"rust-data"}"#,
+        })
+    );
+    let reply = client
+        .put("/echo", RequestBody::Json(json!({"value":true})), options())
+        .await
+        .unwrap();
+    let reply: Value = response_json(&reply).unwrap();
+    assert_eq!(reply["method"], "PUT");
+    assert_eq!(reply["contentTypes"], json!(["application/json"]));
+    let reply = client
+        .patch("/echo", RequestBody::Text("rust-text".into()), options())
+        .await
+        .unwrap();
+    let reply: Value = response_json(&reply).unwrap();
+    assert_eq!(reply["method"], "PATCH");
+    assert_eq!(reply["body"], "rust-text");
+    let reply = client
+        .delete("/echo", RequestBody::Bytes(b"rust-raw".to_vec()), options())
+        .await
+        .unwrap();
+    let reply: Value = response_json(&reply).unwrap();
+    assert_eq!(reply["method"], "DELETE");
+    assert_eq!(reply["body"], "rust-raw");
+    let reply = client.get("/echo", options()).await.unwrap();
+    assert_eq!(response_json::<Value>(&reply).unwrap()["method"], "GET");
+    let reply = client.get("/empty", options()).await.unwrap();
+    assert!(response_json::<Value>(&reply).is_none());
+    let reply = client.get("/text", options()).await.unwrap();
+    assert_eq!(reply.body(), b"rust-text");
+    assert!(response_json::<Value>(&reply).is_none());
+    let refusal = client.get("/refusal", options()).await.unwrap_err();
+    assert_eq!(refusal.to_string(), "HTTP 422: Unprocessable Entity");
+    assert!(!format!("{refusal:?}").contains("rust-private-fixture"));
+    let RequestError::Rejected(response) = refusal else {
+        panic!("expected the HTTP rejection to carry its raw response");
+    };
+    assert_eq!(response.headers()["x-rust-fixture"], "refusal");
+    assert_eq!(
+        response_json::<Value>(&response).unwrap()["error"],
+        "rust-private-fixture"
+    );
+
+    let mut timeout = options();
+    timeout.timeout = Some(Duration::from_millis(10));
+    assert!(matches!(
+        client.get("/slow", timeout).await,
+        Err(RequestError::Transport(HttpError::TimedOut))
+    ));
+    let cancelled = options();
+    let signal = cancelled.cancel.clone();
+    let (reply, ()) = tokio::join!(client.get("/slow", cancelled), async {
+        tokio::time::sleep(Duration::from_millis(10)).await;
+        signal.cancel();
+    });
+    assert!(matches!(reply, Err(RequestError::Cancelled)));
+
+    client.set_client(Arc::new(RefusingClient)).unwrap();
+    assert!(client.has_client());
+    assert!(matches!(
+        client.get("/echo", options()).await,
+        Err(RequestError::Transport(HttpError::Rejected(418)))
+    ));
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(client.set_client(Arc::new(RefusingClient)).is_err());
+    assert!(
+        !application_client(&Registry::default())
+            .unwrap()
+            .has_client()
+    );
+    server.abort();
 }
 
 #[tokio::test]

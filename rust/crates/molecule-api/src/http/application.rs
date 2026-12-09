@@ -1,0 +1,260 @@
+use std::{fmt, fmt::Write as _, sync::Arc, time::Duration};
+
+use http::{HeaderMap, HeaderValue, Method, Request, Response, header};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+use tokio_util::sync::CancellationToken;
+use url::Url;
+
+use super::{HTTP, HttpClient, HttpError};
+use crate::bond::{AlreadyBonded, Registry};
+
+const QUERY_COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+    .remove(b'-')
+    .remove(b'_')
+    .remove(b'.')
+    .remove(b'!')
+    .remove(b'~')
+    .remove(b'*')
+    .remove(b'\'')
+    .remove(b'(')
+    .remove(b')');
+
+#[derive(Default)]
+pub struct RequestOptions {
+    pub base_url: Option<String>,
+    pub headers: HeaderMap,
+    pub query: Vec<(String, String)>,
+    pub timeout: Option<Duration>,
+    pub cancel: CancellationToken,
+}
+
+#[derive(Default)]
+pub enum RequestBody {
+    #[default]
+    Empty,
+    Json(Value),
+    Text(String),
+    Bytes(Vec<u8>),
+}
+
+pub enum RequestError {
+    Cancelled,
+    Transport(HttpError),
+    Rejected(Box<Response<Vec<u8>>>),
+}
+
+impl fmt::Debug for RequestError {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cancelled => output.write_str("Cancelled"),
+            Self::Transport(error) => output.debug_tuple("Transport").field(error).finish(),
+            Self::Rejected(response) => output
+                .debug_struct("Rejected")
+                .field("status", &response.status().as_u16())
+                .finish_non_exhaustive(),
+        }
+    }
+}
+
+impl From<HttpError> for RequestError {
+    fn from(error: HttpError) -> Self {
+        Self::Transport(error)
+    }
+}
+
+impl fmt::Display for RequestError {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::Cancelled => output.write_str("HTTP request was cancelled"),
+            Self::Transport(error) => error.fmt(output),
+            Self::Rejected(response) => {
+                let status = response.status();
+                write!(
+                    output,
+                    "HTTP {}: {}",
+                    status.as_u16(),
+                    status.canonical_reason().unwrap_or("")
+                )
+            }
+        }
+    }
+}
+
+impl std::error::Error for RequestError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        if let Self::Transport(error) = self {
+            return Some(error);
+        }
+        None
+    }
+}
+
+/// Application HTTP requests through a registry or a fallback supplied by the transport.
+pub struct ApplicationClient<'a> {
+    registry: &'a Registry,
+    fallback: Arc<dyn HttpClient>,
+}
+
+impl<'a> ApplicationClient<'a> {
+    pub fn new(registry: &'a Registry, fallback: Arc<dyn HttpClient>) -> Self {
+        Self { registry, fallback }
+    }
+
+    pub fn set_client(&self, client: Arc<dyn HttpClient>) -> Result<(), AlreadyBonded> {
+        self.registry.register(HTTP, client).map(|_| ())
+    }
+
+    pub fn has_client(&self) -> bool {
+        self.registry.is_bonded(HTTP)
+    }
+
+    pub fn client(&self) -> Arc<dyn HttpClient> {
+        self.registry
+            .get(HTTP)
+            .unwrap_or_else(|| self.fallback.clone())
+    }
+
+    pub async fn request(
+        &self,
+        method: Method,
+        url: &str,
+        body: RequestBody,
+        mut options: RequestOptions,
+    ) -> Result<Response<Vec<u8>>, RequestError> {
+        let url = request_url(options.base_url.as_deref(), url, &options.query)?;
+        let (data, content_type) = match body {
+            RequestBody::Empty => (Vec::new(), None),
+            RequestBody::Text(value) => (value.into_bytes(), Some("text/plain;charset=UTF-8")),
+            RequestBody::Json(value) => (
+                serde_json::to_vec(&value).map_err(|_| HttpError::InvalidRequest)?,
+                Some("application/json"),
+            ),
+            RequestBody::Bytes(value) => (value, None),
+        };
+        if let Some(content_type) = content_type {
+            options
+                .headers
+                .entry(header::CONTENT_TYPE)
+                .or_insert(HeaderValue::from_static(content_type));
+        }
+        let mut request = Request::builder()
+            .method(method)
+            .uri(url.as_str())
+            .body(data)
+            .map_err(|_| HttpError::InvalidRequest)?;
+        *request.headers_mut() = options.headers;
+        let client = self.client();
+        let timeout = options.timeout.filter(|timeout| !timeout.is_zero());
+        let response = tokio::select! {
+            biased;
+            _ = options.cancel.cancelled() => return Err(RequestError::Cancelled),
+            result = client.request_with_status(request, timeout) => result?,
+        };
+        if response.status().is_success() {
+            Ok(response)
+        } else {
+            Err(RequestError::Rejected(Box::new(response)))
+        }
+    }
+
+    pub async fn get(
+        &self,
+        url: &str,
+        options: RequestOptions,
+    ) -> Result<Response<Vec<u8>>, RequestError> {
+        self.request(Method::GET, url, RequestBody::Empty, options)
+            .await
+    }
+
+    pub async fn post(
+        &self,
+        url: &str,
+        body: RequestBody,
+        options: RequestOptions,
+    ) -> Result<Response<Vec<u8>>, RequestError> {
+        self.request(Method::POST, url, body, options).await
+    }
+
+    pub async fn put(
+        &self,
+        url: &str,
+        body: RequestBody,
+        options: RequestOptions,
+    ) -> Result<Response<Vec<u8>>, RequestError> {
+        self.request(Method::PUT, url, body, options).await
+    }
+
+    pub async fn patch(
+        &self,
+        url: &str,
+        body: RequestBody,
+        options: RequestOptions,
+    ) -> Result<Response<Vec<u8>>, RequestError> {
+        self.request(Method::PATCH, url, body, options).await
+    }
+
+    pub async fn delete(
+        &self,
+        url: &str,
+        body: RequestBody,
+        options: RequestOptions,
+    ) -> Result<Response<Vec<u8>>, RequestError> {
+        self.request(Method::DELETE, url, body, options).await
+    }
+}
+
+fn request_url(
+    base: Option<&str>,
+    url: &str,
+    query: &[(String, String)],
+) -> Result<Url, HttpError> {
+    let mut url = if let Some(base) = base {
+        let origin = Url::parse(base).map_err(|_| HttpError::InvalidRequest)?;
+        let combined =
+            Url::parse(&format!("{base}{url}")).map_err(|_| HttpError::InvalidRequest)?;
+        if combined.origin() != origin.origin()
+            || origin.query().is_some()
+            || origin.fragment().is_some()
+        {
+            return Err(HttpError::InvalidRequest);
+        }
+        combined
+    } else {
+        Url::parse(url).map_err(|_| HttpError::InvalidRequest)?
+    };
+    if !matches!(url.scheme(), "http" | "https")
+        || url.host().is_none()
+        || !url.username().is_empty()
+        || url.password().is_some()
+        || url.fragment().is_some()
+    {
+        return Err(HttpError::InvalidRequest);
+    }
+    if !query.is_empty() {
+        let mut params = url.query().unwrap_or_default().to_owned();
+        for (name, value) in query {
+            if !params.is_empty() {
+                params.push('&');
+            }
+            write!(
+                &mut params,
+                "{}={}",
+                utf8_percent_encode(name, QUERY_COMPONENT),
+                utf8_percent_encode(value, QUERY_COMPONENT),
+            )
+            .expect("string formatting succeeds");
+        }
+        url.set_query(Some(&params));
+    }
+    Ok(url)
+}
+
+/// Decode the JSON response when the server returned one.
+pub fn response_json<T: DeserializeOwned>(response: &Response<Vec<u8>>) -> Option<T> {
+    if response.status() == http::StatusCode::NO_CONTENT {
+        return None;
+    }
+    serde_json::from_slice(response.body()).ok().flatten()
+}

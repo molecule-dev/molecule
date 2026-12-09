@@ -7,11 +7,14 @@ pub mod outbound;
 pub mod proxy_agent;
 pub mod sse;
 
-use std::time::Duration;
+use std::{sync::Arc, time::Duration};
 
 use async_trait::async_trait;
 use http::{Request, Response};
-use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::{
+    bond::Registry,
+    http::{ApplicationClient, HttpClient, HttpError},
+};
 use reqwest::header::{HeaderMap, HeaderName, HeaderValue};
 use reqwest::{Client, Method, RequestBuilder, Url};
 use serde::de::DeserializeOwned;
@@ -21,6 +24,14 @@ pub use reqwest::Response as Incoming;
 const MAX_RESPONSE: usize = 16 * 1024 * 1024;
 type Result<T> = std::result::Result<T, HttpError>;
 
+/// Use the application's HTTP bond with a bounded fetch client as the default.
+pub fn application_client(registry: &Registry) -> Result<ApplicationClient<'_>> {
+    Ok(ApplicationClient::new(
+        registry,
+        Arc::new(Fetch::new(Duration::from_secs(30))?),
+    ))
+}
+
 /// A fetch-style HTTP bond that accepts absolute HTTP or HTTPS addresses.
 pub struct Fetch(Client);
 
@@ -29,15 +40,12 @@ impl Fetch {
     pub fn new(timeout: Duration) -> Result<Self> {
         Ok(Self(client(HeaderMap::new(), timeout)?))
     }
-}
 
-#[async_trait]
-impl HttpClient for Fetch {
-    async fn request(
+    async fn send_request(
         &self,
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
-    ) -> Result<Response<Vec<u8>>> {
+    ) -> Result<Incoming> {
         let (parts, bytes) = request.into_parts();
         let url = Url::parse(&parts.uri.to_string()).map_err(|_| HttpError::InvalidRequest)?;
         check_url(&url).map_err(|_| HttpError::InvalidRequest)?;
@@ -48,15 +56,37 @@ impl HttpClient for Fetch {
         if let Some(timeout) = timeout {
             request = request.timeout(timeout);
         }
-        let reply = accepted(send(request).await?)?;
-        let mut response = Response::builder()
-            .status(reply.status())
-            .version(reply.version());
-        *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
-        response
-            .body(body(reply).await?)
-            .map_err(|_| HttpError::InvalidResponse)
+        send(request).await
     }
+}
+
+#[async_trait]
+impl HttpClient for Fetch {
+    async fn request(
+        &self,
+        request: Request<Vec<u8>>,
+        timeout: Option<Duration>,
+    ) -> Result<Response<Vec<u8>>> {
+        response_bytes(accepted(self.send_request(request, timeout).await?)?).await
+    }
+
+    async fn request_with_status(
+        &self,
+        request: Request<Vec<u8>>,
+        timeout: Option<Duration>,
+    ) -> Result<Response<Vec<u8>>> {
+        response_bytes(self.send_request(request, timeout).await?).await
+    }
+}
+
+async fn response_bytes(reply: Incoming) -> Result<Response<Vec<u8>>> {
+    let mut response = Response::builder()
+        .status(reply.status())
+        .version(reply.version());
+    *response.headers_mut().ok_or(HttpError::InvalidResponse)? = reply.headers().clone();
+    response
+        .body(body(reply).await?)
+        .map_err(|_| HttpError::InvalidResponse)
 }
 
 /// A client pinned to one provider endpoint with optional sensitive credentials.

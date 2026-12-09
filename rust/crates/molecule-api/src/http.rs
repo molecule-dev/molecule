@@ -1,5 +1,11 @@
 //! Portable outbound HTTP requests and bounded responses.
 
+mod application;
+
+pub use application::{
+    ApplicationClient, RequestBody, RequestError, RequestOptions, response_json,
+};
+
 use std::fmt;
 use std::time::Duration;
 
@@ -80,4 +86,13 @@ pub trait HttpClient: Send + Sync {
         request: Request<Vec<u8>>,
         timeout: Option<Duration>,
     ) -> Result<Response<Vec<u8>>, HttpError>;
+
+    /// Return a bounded response at any status when the transport exposes it.
+    async fn request_with_status(
+        &self,
+        request: Request<Vec<u8>>,
+        timeout: Option<Duration>,
+    ) -> Result<Response<Vec<u8>>, HttpError> {
+        self.request(request, timeout).await
+    }
 }
