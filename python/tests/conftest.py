@@ -276,6 +276,11 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         administration_permission=None,
         generated_timestamps=(),
         canonical_participants=False,
+        original_public_profiles=False,
+        original_scaffold_router=False,
+        original_scaffold_features=(),
+        additional_features=(),
+        fixture_rows=(),
     ):
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
@@ -291,6 +296,26 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             };
             if (data.moderation || data.permission) personas.moderator = '33333333-4444-4555-8222-333333333333';
             if (data.canonicalParticipants) personas.outsider = '44444444-5555-4555-8222-444444444444';
+            if (data.publicProfiles) {
+              const {create, findMany} = await import('@molecule/api-database');
+              for (const [persona, id] of Object.entries(personas)) {
+                  await create('users', {id, username:`${data.resource}-fixture-${persona}`});
+              }
+              globalThis[Symbol.for('@molecule/api-resource/public-profiles')] = async userIds => {
+                const rows = await findMany('users', {
+                  where:[{field:'id',operator:'in',value:userIds}],
+                  select:['id','username','name','avatar','bio'],
+                });
+                return new Map(rows.map(row => [row.id, row]));
+              };
+            }
+            for (const [table, fields] of data.rows) {
+              const {create} = await import('@molecule/api-database');
+              await create(table, Object.fromEntries(Object.entries(fields).map(([key, value]) => [
+                key, typeof value === 'string' && value.startsWith(':')
+                  ? (personas[value.slice(1)] ?? value) : value,
+              ])));
+            }
             const app = express();
             app.use(express.json());
             app.use((req, res, next) => {
@@ -302,7 +327,23 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
               }
               next();
             });
-            if (data.router) {
+            if (data.scaffoldRouter) {
+              const {registerHooks} = await import('node:module');
+              const root = new URL(`../../packages/api/resources/${data.resource}/`, loader);
+              const {name} = JSON.parse(readFileSync(new URL('package.json', root), 'utf8'));
+              const source = new URL('src/scaffold-router.ts', root);
+              registerHooks({resolve(specifier, context, next) {
+                if (context.parentURL === source.href && specifier === name) {
+                  return {shortCircuit:true, url:new URL('src/index.ts', root).href};
+                }
+                return next(specifier, context);
+              }});
+              const scaffold = await import(source);
+              for (const feature of data.scaffoldFeatures) {
+                app.use('/api', scaffold[feature]);
+              }
+              app.use('/api', scaffold.default);
+            } else if (data.router) {
               const opts = data.moderation ? {isModeratorFor: user => user === personas.moderator} : undefined;
               app.use(data.prefix, provider[data.router](opts));
             } else {
@@ -367,11 +408,16 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             schema,
             {
                 "cases": cases,
+                "resource": resource,
                 "prefix": prefix,
                 "router": router,
                 "moderation": moderation_bond is not None,
                 "permission": administration_permission,
                 "canonicalParticipants": canonical_participants,
+                "publicProfiles": original_public_profiles,
+                "scaffoldRouter": original_scaffold_router,
+                "scaffoldFeatures": original_scaffold_features,
+                "rows": fixture_rows,
             },
             same_database_engine=same_database_engine,
         )
@@ -384,7 +430,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         moderators = set()
         if moderation_bond:
             bonds.bond(moderation_bond, moderators.__contains__)
-        app = create_app(bonds, [USER, feature])
+        app = create_app(bonds, [USER, feature, *additional_features])
         actual = []
         identifiers = {}
         async with (
@@ -430,6 +476,16 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                         identities["owner"],
                     )
             client.cookies.clear()
+            for table, fields in fixture_rows:
+                await app.state.store.create(
+                    table,
+                    {
+                        key: identifiers.get(value[1:], value)
+                        if isinstance(value, str) and value.startswith(":")
+                        else value
+                        for key, value in fields.items()
+                    },
+                )
             for method, path, persona, body, *capture in cases:
                 path_with_ids = re.sub(
                     r":([a-z][a-z0-9]*)\b",

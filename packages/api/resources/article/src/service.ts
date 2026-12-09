@@ -56,6 +56,7 @@ const ARTICLE_SEARCH_SCHEMA = {
   searchableFields: ['title', 'description', 'body', 'tagList'],
 }
 const HAS_SEARCH_TOKEN = /[\p{L}\p{N}]/u
+const UUID = /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i
 
 type OptionalSearchModule = typeof ApiSearch
 
@@ -807,9 +808,10 @@ export async function checkArticleResourceAccess(context: {
   action: 'read' | 'create' | 'moderate'
   viewerId?: string | null
 }): Promise<boolean> {
-  const row =
-    (await findById<ArticleRow>(ARTICLES, context.resourceId)) ??
-    (await findArticleRow(context.resourceId))
+  const byId = UUID.test(context.resourceId)
+    ? await findById<ArticleRow>(ARTICLES, context.resourceId)
+    : null
+  const row = byId ?? (await findArticleRow(context.resourceId))
   if (!row) return false
   if (context.action === 'create') {
     return row.status !== 'draft'

@@ -86,7 +86,7 @@ from molecule_api.resources.addresses import Addresses, AddressRoutes
 from molecule_api.resources.ai_models import AIModelRoutes
 from molecule_api.resources.api_keys import ApiKeys
 from molecule_api.resources.article_search import ArticleSearch
-from molecule_api.resources.articles import ARTICLE_RESOURCE_TYPE, ArticleRoutes
+from molecule_api.resources.articles import ArticleRoutes
 from molecule_api.resources.bookings import BookingRoutes, Bookings
 from molecule_api.resources.bookmarks import BookmarkRoutes, Bookmarks
 from molecule_api.resources.carts import CartRoutes, Carts
@@ -1196,10 +1196,7 @@ def create_app(
                 else None,
             )
             if access is not None:
-                for resource_type in (ARTICLE_RESOURCE_TYPE, "articles"):
-                    access.register(
-                        resource_type, articles.check_parent_access, replace=False
-                    )
+                articles.register_article_resource_access(access)
             app.include_router(articles.router(), prefix="/api")
         if FOLLOW in selected:
             follows = Follows(store)

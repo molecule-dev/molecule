@@ -9656,11 +9656,16 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_articles.py",
           "case": "Public CRUD, write rate limits, draft authorization, stable published permalinks and explicit renames, safe public metadata, trusted metadata and legacy rows, full-text and tag filtering on SQLite and live PostgreSQL",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_articles.py",
+          "case": "original generated Express router and FastAPI agree on publication, slug, search, follows, reactions, and profile behavior on live SQLite and PostgreSQL; trusted services additionally agree on bulk tags, attachment policy by slug and UUID, and real SQLite full-text index deletion",
           "mode": "local-live"
         },
         {
