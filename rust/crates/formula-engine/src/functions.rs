@@ -262,17 +262,20 @@ fn text(name: &str, args: &[Argument]) -> Result<Value, Error> {
         "LEFT" | "RIGHT" => {
             let count = if args.len() > 1 { number(1)? } else { 1 };
             let skip = if name == "RIGHT" {
-                input.chars().count().saturating_sub(count)
+                if count == 0 && first(args, 1).number()? > 0.0 {
+                    return Ok(Value::Text(input));
+                }
+                input.encode_utf16().count().saturating_sub(count)
             } else {
                 0
             };
-            input.chars().skip(skip).take(count).collect()
+            utf16_slice(&input, skip, count)
         }
-        "MID" if args.len() == 3 => input
-            .chars()
-            .skip(number(1)?.checked_sub(1).ok_or(Error::Value)?)
-            .take(number(2)?)
-            .collect(),
+        "MID" if args.len() == 3 => utf16_slice(
+            &input,
+            number(1)?.checked_sub(1).ok_or(Error::Value)?,
+            number(2)?,
+        ),
         "SUBSTITUTE" if (3..=4).contains(&args.len()) => {
             let old = first(args, 1).text()?;
             let new = first(args, 2).text()?;
@@ -299,6 +302,11 @@ fn text(name: &str, args: &[Argument]) -> Result<Value, Error> {
         _ => return Err(Error::Value),
     };
     Ok(Value::Text(output))
+}
+
+fn utf16_slice(value: &str, start: usize, length: usize) -> String {
+    let units: Vec<_> = value.encode_utf16().skip(start).take(length).collect();
+    String::from_utf16_lossy(&units)
 }
 
 fn math(name: &str, args: &[Argument]) -> Result<Value, Error> {

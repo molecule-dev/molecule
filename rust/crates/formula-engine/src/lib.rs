@@ -111,7 +111,9 @@ pub fn compare(left: &Value, right: &Value) -> Result<Ordering, Error> {
     }
     match (left, right) {
         (Value::Text(left), Value::Text(right)) => {
-            Ok(left.to_uppercase().cmp(&right.to_uppercase()))
+            let left = left.to_uppercase();
+            let right = right.to_uppercase();
+            Ok(left.encode_utf16().cmp(right.encode_utf16()))
         }
         (Value::Text(_), _) => Ok(Ordering::Greater),
         (Value::Date(_), _) => left

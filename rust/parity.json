@@ -6338,6 +6338,11 @@
           "case": "formula_logical_functions_preserve_defaults_arity_and_error_order",
           "mode": "contract",
           "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+        },
+        {
+          "case": "formula_text_slices_and_ordering_count_utf16_units",
+          "mode": "contract",
+          "path": "rust/crates/formula-engine/tests/formula_contract.rs"
         }
       ],
       "implementation": [

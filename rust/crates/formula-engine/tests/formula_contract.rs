@@ -131,6 +131,28 @@ fn formula_evaluates_ranges_wildcards_text_and_deterministic_dates() {
 }
 
 #[test]
+fn formula_text_slices_and_ordering_count_utf16_units() {
+    let calculate = |formula: &str| {
+        evaluate(
+            &parse_formula(formula).unwrap(),
+            |_| Value::Empty,
+            EvaluateOptions::default(),
+        )
+    };
+    for formula in [
+        r#"=LEFT("🧪A",2)"#,
+        r#"=RIGHT("A🧪",2)"#,
+        r#"=MID("A🧪B",2,2)"#,
+    ] {
+        assert_eq!(calculate(formula), Value::Text("🧪".into()));
+    }
+    assert_eq!(calculate(r#"=LEN("🧪")"#), Value::Number(2.0));
+    assert_eq!(calculate(r#"=RIGHT("abc",0.5)"#), Value::Text("abc".into()));
+    assert_eq!(calculate(r#"=RIGHT("abc",0)"#), Value::Text(String::new()));
+    assert_eq!(calculate("=\"🧪\"<\"\u{E000}\""), Value::Boolean(true));
+}
+
+#[test]
 fn formula_logical_functions_preserve_defaults_arity_and_error_order() {
     for (formula, expected) in [
         ("=IF(FALSE,1)", Value::Boolean(false)),
