@@ -10,7 +10,7 @@ use molecule_api::{
     http::HttpClient,
     secrets::SecretValue,
 };
-use molecule_api_http::proxy_agent::{Agents, Environment};
+use molecule_api_http::proxy_agent::{Agents, Environment, SdkAgent};
 use reqwest::Url;
 use tokio::{
     io::{AsyncReadExt, AsyncWriteExt},
@@ -84,6 +84,44 @@ fn proxy_agent_selects_protocol_priority_port_exclusions_and_cached_clients() {
     assert!(wildcard.proxy_for(&target).unwrap().is_none());
 }
 
+#[test]
+fn proxy_sdk_options_are_absent_for_direct_targets_and_select_only_the_matching_transport() {
+    let target = Url::parse("http://rust-sdk.example.test/").unwrap();
+    let secure = Url::parse("https://rust-sdk.example.test/").unwrap();
+    let bypassed = Url::parse("http://rust-direct.example.test/").unwrap();
+    let agents = Agents::new(config(&[]), Duration::from_secs(1)).unwrap();
+    assert!(agents.proxy_url(&target).unwrap().is_none());
+    assert!(!agents.should_proxy(&secure).unwrap());
+    assert!(agents.for_sdk(&secure, true).unwrap().is_none());
+
+    let agents = Agents::new(
+        config(&[
+            ("ALL_PROXY", "http://rust-fixture.example.test:8080"),
+            ("no_proxy", "rust-direct.example.test"),
+            ("NO_PROXY", "*"),
+        ]),
+        Duration::from_secs(1),
+    )
+    .unwrap();
+    assert_eq!(
+        agents.proxy_url(&secure).unwrap().unwrap().port(),
+        Some(8080)
+    );
+    assert!(agents.should_proxy(&target).unwrap());
+    assert!(agents.for_sdk(&bypassed, true).unwrap().is_none());
+    let Some(SdkAgent::Https(https)) = agents.for_sdk(&secure, true).unwrap() else {
+        panic!("expected an HTTPS proxy agent");
+    };
+    let Some(SdkAgent::Http(http)) = agents.for_sdk(&target, true).unwrap() else {
+        panic!("expected an HTTP proxy agent");
+    };
+    assert!(!Arc::ptr_eq(&https, &http));
+    assert!(Arc::ptr_eq(
+        &https,
+        &agents.for_target(&secure, true).unwrap().unwrap()
+    ));
+}
+
 #[derive(Default)]
 struct AppConfig(RwLock<Values>);
 
@@ -140,6 +178,63 @@ async fn proxy_agent_resolves_late_app_config_and_serves_absolute_http_requests(
         .await
         .unwrap()
         .unwrap();
+}
+
+#[tokio::test]
+async fn proxy_agent_authenticates_http_requests_and_honors_socket_pooling() {
+    use tokio::{net::TcpStream, time::timeout};
+
+    async fn expect_request(socket: &mut TcpStream) {
+        let mut request = Vec::new();
+        while !request.ends_with(b"\r\n\r\n") && request.len() < 4096 {
+            request.push(socket.read_u8().await.unwrap());
+        }
+        assert!(request.starts_with(b"GET http://rust-sdk.example.test/rust-test HTTP/1.1\r\n"));
+        let request = String::from_utf8(request).unwrap().to_ascii_lowercase();
+        assert!(
+            request
+                .lines()
+                .any(|line| line.starts_with("proxy-authorization: basic "))
+        );
+        socket
+            .write_all(b"HTTP/1.1 200 OK\r\nContent-Length: 7\r\n\r\nrust-ok")
+            .await
+            .unwrap();
+    }
+
+    for keep_alive in [true, false] {
+        let listen = TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let proxy = format!(
+            "http://rust-fixture:rust-dummy@{}",
+            listen.local_addr().unwrap()
+        );
+        let fixture = tokio::spawn(async move {
+            let (mut socket, _) = listen.accept().await.unwrap();
+            expect_request(&mut socket).await;
+            if !keep_alive {
+                let (fresh, _) = listen.accept().await.unwrap();
+                socket = fresh;
+            }
+            expect_request(&mut socket).await;
+        });
+        let target = Url::parse("http://rust-sdk.example.test/rust-test").unwrap();
+        let agents =
+            Agents::new(config(&[("HTTP_PROXY", &proxy)]), Duration::from_secs(2)).unwrap();
+        let Some(SdkAgent::Http(agent)) = agents.for_sdk(&target, keep_alive).unwrap() else {
+            panic!("expected an HTTP proxy agent");
+        };
+        for _ in 0..2 {
+            let request = Request::get(target.as_str()).body(Vec::new()).unwrap();
+            assert_eq!(
+                agent.request(request, None).await.unwrap().into_body(),
+                b"rust-ok"
+            );
+        }
+        timeout(Duration::from_secs(2), fixture)
+            .await
+            .unwrap()
+            .unwrap();
+    }
 }
 
 #[tokio::test]

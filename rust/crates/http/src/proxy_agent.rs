@@ -120,6 +120,12 @@ pub struct Agents {
 
 type ProxyResolver = dyn Fn(&Url) -> Result<Option<Url>> + Send + Sync;
 
+/// The single transport to pass to an SDK when a target is proxied.
+pub enum SdkAgent {
+    Http(Arc<Fetch>),
+    Https(Arc<Fetch>),
+}
+
 impl Agents {
     pub fn new(environment: Environment, timeout: Duration) -> Result<Self> {
         Self::with_resolver(move |target| environment.proxy_for(target), timeout)
@@ -150,8 +156,28 @@ impl Agents {
         })
     }
 
+    /// Resolve the proxy URL for a target using this application's current configuration.
+    pub fn proxy_url(&self, target: &Url) -> Result<Option<Url>> {
+        (self.proxy_for)(target)
+    }
+
+    pub fn should_proxy(&self, target: &Url) -> Result<bool> {
+        self.proxy_url(target).map(|proxy| proxy.is_some())
+    }
+
+    /// Select the matching SDK transport. `None` leaves the SDK's default in place.
+    pub fn for_sdk(&self, target: &Url, keep_alive: bool) -> Result<Option<SdkAgent>> {
+        let transport = if target.scheme() == "https" {
+            SdkAgent::Https
+        } else {
+            SdkAgent::Http
+        };
+        self.for_target(target, keep_alive)
+            .map(|agent| agent.map(transport))
+    }
+
     pub fn for_target(&self, target: &Url, keep_alive: bool) -> Result<Option<Arc<Fetch>>> {
-        let Some(proxy) = (self.proxy_for)(target)? else {
+        let Some(proxy) = self.proxy_url(target)? else {
             return Ok(None);
         };
         let key = Key {
