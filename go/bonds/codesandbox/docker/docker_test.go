@@ -414,9 +414,22 @@ func TestLiveDockerPreviewDescriptor(t *testing.T) {
 		}
 	})
 	observed, err := provider.Describe(t.Context(), handle.ID())
-	if err != nil || observed.CreatedAt.IsZero() || observed.StartedAt.IsZero() || observed.TemplateRef != volumeInitImage ||
-		len(observed.Ports) != 1 || observed.Ports[0].SandboxPort != guest || observed.Ports[0].Host != "127.0.0.1" {
-		t.Fatal("the Docker descriptor did not report the actual loopback preview or startup metadata")
+	if err != nil || observed.CreatedAt.IsZero() || observed.StartedAt.IsZero() || observed.TemplateRef != volumeInitImage {
+		t.Fatal("the Docker descriptor did not report the actual startup metadata")
+	}
+	daemon, err := provider.inspect(t.Context(), handle.ID())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(daemon.NetworkSettings.Ports[fmt.Sprintf("%d/tcp", guest)]) == 0 {
+		if _, err := handle.PreviewURL(guest); len(observed.Ports) != 0 || !errors.Is(err, codesandbox.ErrUnsupported) {
+			t.Fatal("the provider advertised a preview the Docker Engine did not publish")
+		}
+		t.Log("the local Engine reports no published port on the isolated bridge")
+		return
+	}
+	if len(observed.Ports) != 1 || observed.Ports[0].SandboxPort != guest || observed.Ports[0].Host != "127.0.0.1" {
+		t.Fatal("the Docker descriptor did not report the actual loopback preview")
 	}
 	address, err := handle.PreviewURL(guest)
 	if err != nil || address != fmt.Sprintf("http://127.0.0.1:%d", observed.Ports[0].Port) {

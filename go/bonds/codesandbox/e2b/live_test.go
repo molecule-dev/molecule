@@ -49,8 +49,9 @@ func TestE2BIsolatedSandboxLive(t *testing.T) {
 	})
 	descriptor, err := provider.Describe(t.Context(), handle.ID())
 	check("inspect without resuming", err)
-	if descriptor.Status != codesandbox.Running || descriptor.ProjectID != scope || descriptor.Labels["purpose"] != "go-live-sandbox" {
-		t.Fatal("sandbox descriptor did not retain scope or running state")
+	if descriptor.Status != codesandbox.Running || descriptor.ProjectID != scope || descriptor.Labels["purpose"] != "go-live-sandbox" ||
+		descriptor.TemplateRef == "" || descriptor.TemplateRef != descriptor.Template {
+		t.Fatal("sandbox descriptor did not retain its scope, template, or running state")
 	}
 	items, err := provider.List(t.Context(), codesandbox.Query{ProjectID: scope})
 	check("list isolated project sandbox", err)

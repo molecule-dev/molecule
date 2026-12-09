@@ -197,6 +197,28 @@ type machine struct {
 	Region    string                     `json:"region"`
 	CreatedAt string                     `json:"created_at"`
 	Config    map[string]json.RawMessage `json:"config"`
+	Events    []machineEvent             `json:"events"`
+}
+
+type machineEvent struct {
+	Type      string          `json:"type"`
+	Timestamp json.RawMessage `json:"timestamp"`
+}
+
+func firstStartedAt(events []machineEvent) time.Time {
+	var first time.Time
+	for _, event := range events {
+		var milliseconds *float64
+		if event.Type != "start" || json.Unmarshal(event.Timestamp, &milliseconds) != nil ||
+			milliseconds == nil || *milliseconds < -8.64e15 || *milliseconds > 8.64e15 {
+			continue
+		}
+		started := time.UnixMilli(int64(*milliseconds)).UTC()
+		if first.IsZero() || started.Before(first) {
+			first = started
+		}
+	}
+	return first
 }
 
 func (p *Provider) ensureApp(ctx context.Context, name, project string) error {
@@ -308,8 +330,14 @@ func (p *Provider) descriptor(app string, input machine) (codesandbox.Descriptor
 	}
 	created, _ := time.Parse(time.RFC3339Nano, input.CreatedAt)
 	expires, _ := time.Parse(time.RFC3339Nano, metadata[metadataPrefix+"expiresAt"])
-	return codesandbox.Descriptor{ID: app + ":" + input.ID, ProjectID: project, Status: status, Labels: labels, StartedAt: created, EndsAt: expires,
-		Template: metadata[metadataPrefix+"templateId"], VolumeName: metadata[metadataPrefix+"volumeName"]}, true
+	template := metadata[metadataPrefix+"templateId"]
+	templateRef := template
+	if templateRef == "" {
+		_ = json.Unmarshal(input.Config["image"], &templateRef)
+	}
+	return codesandbox.Descriptor{ID: app + ":" + input.ID, ProjectID: project, Status: status, Labels: labels,
+		CreatedAt: created, StartedAt: firstStartedAt(input.Events), EndsAt: expires,
+		Template: template, TemplateRef: templateRef, VolumeName: metadata[metadataPrefix+"volumeName"]}, true
 }
 
 func (p *Provider) entry(ctx context.Context, id string) (*sandbox, codesandbox.Descriptor, error) {

@@ -16,6 +16,28 @@ import (
 	"github.com/molecule-dev/molecule/go/core/codesandbox"
 )
 
+func TestMachineStartHistoryUsesItsEarliestRecordedStart(t *testing.T) {
+	const raw = `{
+		"events": [
+			{"type":"start","timestamp":1765184403000},
+			{"type":"stop","timestamp":1765184400000},
+			{"type":"start","timestamp":"1765184400001"},
+			{"type":"start","timestamp":null},
+			{"type":"start","timestamp":1765184402000}
+		]
+	}`
+	var item machine
+	if err := json.Unmarshal([]byte(raw), &item); err != nil {
+		t.Fatal(err)
+	}
+	if started := firstStartedAt(item.Events); !started.Equal(time.UnixMilli(1765184402000)) {
+		t.Fatal("Fly lifecycle inspection did not select the earliest numeric start event")
+	}
+	if started := firstStartedAt(nil); !started.IsZero() {
+		t.Fatal("Fly lifecycle inspection invented an unrecorded start")
+	}
+}
+
 func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 	const project = "go-project"
 	const appName = "go-bond-go-project"

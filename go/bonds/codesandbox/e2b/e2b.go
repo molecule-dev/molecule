@@ -312,7 +312,7 @@ func describe(wire sandboxWire) (codesandbox.Descriptor, error) {
 		return codesandbox.Descriptor{}, codesandbox.ErrUpstream
 	}
 	result := codesandbox.Descriptor{ID: wire.ID, ProjectID: wire.Metadata[projectLabel], Status: status,
-		Labels: maps.Clone(wire.Metadata), Template: wire.Template, StartedAt: wire.StartedAt, EndsAt: wire.EndsAt}
+		Labels: maps.Clone(wire.Metadata), Template: wire.Template, TemplateRef: wire.Template, StartedAt: wire.StartedAt, EndsAt: wire.EndsAt}
 	if len(wire.Mounts) != 0 {
 		result.VolumeName = wire.Mounts[0].Name
 	}

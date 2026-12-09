@@ -263,7 +263,7 @@ func (p *Provider) descriptor(input fly.SpriteInfo) (codesandbox.Descriptor, boo
 	if !p.ownedName(input.Name) {
 		return codesandbox.Descriptor{}, false
 	}
-	row := codesandbox.Descriptor{ID: input.Name, Status: codesandbox.Sleeping, StartedAt: input.CreatedAt, Labels: make(map[string]string)}
+	row := codesandbox.Descriptor{ID: input.Name, Status: codesandbox.Sleeping, CreatedAt: input.CreatedAt, Labels: make(map[string]string)}
 	if input.Status == "running" {
 		row.Status = codesandbox.Running
 	}
