@@ -2412,12 +2412,19 @@
         "mode": "local-live",
         "path": "rust/crates/cache/tests/cache_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "redis_typescript_cache_keys_and_tag_index_remain_interoperable",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/redis-cache-typescript-docker-live.json"
       }
     ],
     "implementation": [
       "rust/crates/cache/src/redis.rs",
       "rust/crates/cache/src/redis/settings.rs",
-      "rust/crates/cache/src/lifecycle.rs"
+      "rust/crates/cache/src/lifecycle.rs",
+      "rust/crates/cache/src/redis/typescript.rs"
     ],
     "status": "partial"
   },
@@ -2882,6 +2889,12 @@
         "case": "env_config_scopes_explicit_bindings_to_the_application_and_its_children",
         "mode": "contract",
         "path": "rust/crates/config-env/tests/config_contract.rs"
+      },
+      {
+        "case": "env_config_localizes_diagnostics_in_the_app_registry_without_revealing_secrets",
+        "mode": "contract",
+        "path": "rust/crates/config-env/tests/config_contract.rs",
+        "receipt": "rust/evidence/config-env-localized-contract.json"
       }
     ],
     "implementation": [
@@ -11941,7 +11954,7 @@
         "receipt": "rust/evidence/playwright-mlcl-comment-cleanup-ci-live.json"
       },
       {
-        "case": "Hosted and independent Chromium passed session renewal and account changes on SQLite and PostgreSQL with the scaffold\u2019s mounted ES512 configuration",
+        "case": "Hosted and independent Chromium passed session renewal and account changes on SQLite and PostgreSQL with the scaffold’s mounted ES512 configuration",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48353524842/job/148480313897",
         "runtimeCommit": "79c68bb16335e13c7632167e08f6b6035add5bb4",

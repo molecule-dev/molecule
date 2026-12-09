@@ -3363,12 +3363,19 @@
           "mode": "local-live",
           "path": "rust/crates/cache/tests/cache_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "redis_typescript_cache_keys_and_tag_index_remain_interoperable",
+          "mode": "local-live",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "receipt": "rust/evidence/redis-cache-typescript-docker-live.json"
         }
       ],
       "implementation": [
         "rust/crates/cache/src/redis.rs",
         "rust/crates/cache/src/redis/settings.rs",
-        "rust/crates/cache/src/lifecycle.rs"
+        "rust/crates/cache/src/lifecycle.rs",
+        "rust/crates/cache/src/redis/typescript.rs"
       ]
     },
     "@molecule/api-calendar": {
@@ -3981,6 +3988,12 @@
           "case": "env_config_scopes_explicit_bindings_to_the_application_and_its_children",
           "mode": "contract",
           "path": "rust/crates/config-env/tests/config_contract.rs"
+        },
+        {
+          "case": "env_config_localizes_diagnostics_in_the_app_registry_without_revealing_secrets",
+          "mode": "contract",
+          "path": "rust/crates/config-env/tests/config_contract.rs",
+          "receipt": "rust/evidence/config-env-localized-contract.json"
         }
       ],
       "implementation": [

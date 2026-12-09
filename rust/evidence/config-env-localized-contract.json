@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "06de109aed41d66ad1f051ec0b0deaf845aebfe0",
+  "sourceTree": "8e8aecdea74c21ab0c555299f7d82892e93c792e",
+  "verifiedAt": "2026-12-09T17:14:00Z",
+  "scope": "The original TypeScript provider and Rust used the same required fallback and config translation keys and read the replacement translator. Rust also passed application scope, provider lifetime and redaction tests.",
+  "reference": {
+    "path": "packages/api/bonds/config/env/src/provider.ts",
+    "gitBlob": "c053241223d832c44767a2d95a840ad69d1dbadf"
+  },
+  "cases": [
+    "env_config_localizes_diagnostics_in_the_app_registry_without_revealing_secrets"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
