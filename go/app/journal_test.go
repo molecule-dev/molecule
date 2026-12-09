@@ -101,11 +101,11 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 	if err != nil || stored == nil {
 		t.Fatal("could not read the scoped journal fixture")
 	}
-	plain, err := service.DecryptIfNeeded(ownerID, stored)
-	if err != nil || plain != first.Body {
+	decrypted, err := service.DecryptIfNeeded(ownerID, stored)
+	if err != nil || decrypted != first.Body {
 		t.Fatal("direct journal decryption did not authenticate the owner's body")
 	}
-	shaped, err := service.ShapeEntry(t.Context(), ownerID, stored, plain)
+	shaped, err := service.ShapeEntry(t.Context(), ownerID, stored, decrypted)
 	if err != nil || shaped.ID != first.ID || shaped.Mood != first.Mood || shaped.Preview != first.Preview || !slices.Equal(shaped.Tags, first.Tags) {
 		t.Fatal("direct journal shaping diverged from the authenticated HTTP representation")
 	}
@@ -120,7 +120,7 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("could not set up the foreign mood fixture")
 	}
 	stored["mood_id"] = foreignStored["mood_id"]
-	shaped, err = service.ShapeEntry(t.Context(), ownerID, stored, plain)
+	shaped, err = service.ShapeEntry(t.Context(), ownerID, stored, decrypted)
 	if err != nil || shaped.Mood != journal.Neutral {
 		t.Fatal("direct journal shaping disclosed another owner's mood")
 	}
