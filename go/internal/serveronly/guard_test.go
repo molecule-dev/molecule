@@ -113,6 +113,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"search-sqlite", "bonds/search/sqlite"},
 		{"feed", "utilities/feed"},
 		{"realtime-rooms", "utilities/realtimerooms"},
+		{"realtime-sse", "bonds/realtime/sse"},
 		{"openapi", "utilities/openapi"},
 		{"link-preview", "utilities/linkpreview"},
 		{"oembed", "utilities/oembed"},

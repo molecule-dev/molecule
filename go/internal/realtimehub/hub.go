@@ -3,6 +3,7 @@ package realtimehub
 
 import (
 	"context"
+	"crypto/subtle"
 	"encoding/json"
 	"maps"
 	"net/http"
@@ -118,6 +119,28 @@ func (h *Hub) MatchesSubject(id, subject string) bool {
 	defer h.mu.Unlock()
 	client := h.clients[id]
 	return client != nil && client.subject == subject
+}
+
+// MatchesHandshake verifies a follow-up HTTP request against the stream's
+// subject and the credentials supplied when it connected.
+func (h *Hub) MatchesHandshake(id, subject string, headers http.Header, token string) bool {
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	client := h.clients[id]
+	if client == nil || client.subject != subject {
+		return false
+	}
+	if expected := client.headers.Get("Authorization"); expected != "" && !sameCredential(expected, headers.Get("Authorization")) {
+		return false
+	}
+	if expected := strings.Join(client.headers.Values("Cookie"), "; "); expected != "" && !sameCredential(expected, strings.Join(headers.Values("Cookie"), "; ")) {
+		return false
+	}
+	return client.auth["token"] == "" || sameCredential(client.auth["token"], token)
+}
+
+func sameCredential(expected, actual string) bool {
+	return subtle.ConstantTimeCompare([]byte(expected), []byte(actual)) == 1
 }
 
 func (h *Hub) ClientSubject(id string) string {

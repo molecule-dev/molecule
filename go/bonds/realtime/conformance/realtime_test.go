@@ -43,6 +43,86 @@ func TestSSEProtocol(t *testing.T) {
 	exercise(t, provider, "/sse", sseClient)
 }
 
+func TestSSEVerifiesHandshakeCredentialsAndBodyLimit(t *testing.T) {
+	provider, err := sse.New(sse.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	connected := make(chan string, 2)
+	provider.OnConnection(func(id string) { connected <- id })
+	server := httptest.NewServer(provider)
+	t.Cleanup(server.Close)
+	t.Cleanup(func() { _ = provider.Close() })
+	ctx, cancel := context.WithTimeout(t.Context(), 8*time.Second)
+	defer cancel()
+	endpoint := server.URL + "/sse"
+	connect := func(query, cookie, authorization string) string {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodGet, endpoint+query, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Cookie", cookie)
+		request.Header.Set("Authorization", authorization)
+		response, err := server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = response.Body.Close() })
+		if response.StatusCode != http.StatusOK {
+			t.Fatalf("SSE subscription returned HTTP %d", response.StatusCode)
+		}
+		select {
+		case id := <-connected:
+			return id
+		case <-ctx.Done():
+			t.Fatal("the stream did not acquire a connection")
+			return ""
+		}
+	}
+	post := func(query, cookie, authorization, payload string, streaming bool, status int, message string) {
+		t.Helper()
+		request, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint+query, strings.NewReader(payload))
+		if err != nil {
+			t.Fatal(err)
+		}
+		request.Header.Set("Cookie", cookie)
+		request.Header.Set("Authorization", authorization)
+		if streaming {
+			request.ContentLength = -1
+		}
+		response, err := server.Client().Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer response.Body.Close()
+		raw, err := io.ReadAll(io.LimitReader(response.Body, 1024))
+		if err != nil || response.StatusCode != status || !strings.Contains(string(raw), message) {
+			t.Fatalf("SSE POST returned HTTP %d or an unexpected response shape", response.StatusCode)
+		}
+	}
+	const cookie, header = "go-session=go-example", "Bearer go-header"
+	first := connect("?token=go-query", cookie, header)
+	payload, err := json.Marshal(map[string]string{"clientId": first, "event": "go-test-event"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post("?token=go-query", cookie, header, string(payload), false, http.StatusOK, `"ok":true`)
+	post("?token=go-query", "go-session=go-other", header, string(payload), false, http.StatusNotFound, "Unknown clientId")
+	post("?token=go-query", cookie, "Bearer go-other", string(payload), false, http.StatusNotFound, "Unknown clientId")
+	post("?token=go-other", cookie, header, string(payload), false, http.StatusNotFound, "Unknown clientId")
+	second := connect("?token=go-bearer", "", "")
+	payload, err = json.Marshal(map[string]string{"clientId": second, "event": "go-test-event"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	post("", "", "Bearer go-bearer", string(payload), false, http.StatusOK, `"ok":true`)
+	post("", "", "", string(payload), false, http.StatusNotFound, "Unknown clientId")
+	for _, streaming := range []bool{false, true} {
+		post("", "", "", strings.Repeat(" ", realtime.MaxFrameBytes+1), streaming, http.StatusRequestEntityTooLarge, "Message is too large")
+	}
+}
+
 func TestWebSocketProtocol(t *testing.T) {
 	provider, err := ws.New(ws.Config{Authenticate: authenticate})
 	if err != nil {

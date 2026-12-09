@@ -22,7 +22,7 @@ type Config struct {
 	MaxClients, MaxRooms, MaxRoomsPerClient, QueueSize int
 	AllowUnrestrictedJoins                             bool
 	// Authenticate binds stream operations to an application-verified account.
-	// When omitted, the unguessable stream client ID authorizes POST requests.
+	// Follow-up POSTs also match credentials used to establish the stream.
 	Authenticate func(*http.Request) (string, bool)
 }
 
@@ -151,12 +151,29 @@ func (p *Provider) subscribe(w http.ResponseWriter, r *http.Request, user string
 }
 
 func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
+	if r.ContentLength > realtime.MaxFrameBytes {
+		respond(w, http.StatusRequestEntityTooLarge, "Message is too large")
+		return
+	}
 	var message struct {
 		ClientID string `json:"clientId"`
 		realtime.Frame
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, realtime.MaxFrameBytes))
-	if err := decoder.Decode(&message); err != nil || decoder.Decode(new(any)) != io.EOF {
+	err := decoder.Decode(&message)
+	if err == nil {
+		if err = decoder.Decode(new(any)); err == io.EOF {
+			err = nil
+		} else if err == nil {
+			err = realtime.ErrInvalid
+		}
+	}
+	var overLimit *http.MaxBytesError
+	if errors.As(err, &overLimit) {
+		respond(w, http.StatusRequestEntityTooLarge, "Message is too large")
+		return
+	}
+	if err != nil {
 		respond(w, 400, "Invalid JSON")
 		return
 	}
@@ -164,7 +181,11 @@ func (p *Provider) post(w http.ResponseWriter, r *http.Request, user string) {
 		respond(w, 400, "Missing clientId")
 		return
 	}
-	if !p.MatchesSubject(message.ClientID, user) {
+	token := r.URL.Query().Get("token")
+	if token == "" {
+		token = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
+	}
+	if !p.MatchesHandshake(message.ClientID, user, r.Header, token) {
 		respond(w, 404, "Unknown clientId")
 		return
 	}
