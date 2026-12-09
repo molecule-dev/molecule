@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/netip"
@@ -12,10 +13,152 @@ import (
 	"time"
 
 	"github.com/go-chi/chi/v5"
+	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
+
+type attachRealtimeFixture func(context.Context, *http.Server) error
+
+func (attach attachRealtimeFixture) AttachHTTPServer(ctx context.Context, server *http.Server) error {
+	return attach(ctx, server)
+}
+
+func TestPreparedServerRunsStartupAndAttachmentBeforeLiveHTTP(t *testing.T) {
+	var order []string
+	var attached *http.Server
+	startup := defaulthttp.Options{
+		Migrate: func(context.Context) error {
+			order = append(order, "migrate")
+			return nil
+		},
+		Setup: func(_ context.Context, registry *bond.Registry) error {
+			order = append(order, "bonds")
+			cors, err := httpmiddleware.NewHonoCORS(httpmiddleware.HonoCORSDefaults(nil))
+			if err != nil {
+				return err
+			}
+			return errors.Join(
+				bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.HonoBodyParser),
+				bond.Register(registry, httpmiddleware.CookieParserCategory, httpmiddleware.HonoCookieParser),
+				bond.Register(registry, httpmiddleware.CORSCategory, cors),
+				bond.Register(registry, realtime.Category, attachRealtimeFixture(func(_ context.Context, server *http.Server) error {
+					order = append(order, "realtime")
+					attached = server
+					return nil
+				})),
+			)
+		},
+		AfterSetup: func(_ context.Context, registry *bond.Registry) error {
+			order = append(order, "after")
+			_, err := bond.Require[defaulthttp.Middleware](registry, httpmiddleware.BodyParserCategory)
+			return err
+		},
+		BeforeAPI: func(next http.Handler) http.Handler {
+			return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("X-Molecule-API", "go-pre-api")
+				next.ServeHTTP(w, r)
+			})
+		},
+		Mount: func(_ context.Context, router chi.Router) error {
+			order = append(order, "mount")
+			router.Get("/go-native", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusNoContent) })
+			return nil
+		},
+	}
+	server, err := defaulthttp.NewHTTPServer(t.Context(), "127.0.0.1:0", startup,
+		func(_ context.Context, server *http.Server) error {
+			order = append(order, "first")
+			api := server.Handler
+			server.Handler = http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if r.URL.Path == "/go-same-port" {
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+				api.ServeHTTP(w, r)
+			})
+			return nil
+		},
+		func(context.Context, *http.Server) error {
+			order = append(order, "second")
+			return nil
+		})
+	if err != nil || attached != server || strings.Join(order, "/") != "migrate/bonds/after/mount/first/second/realtime" {
+		t.Fatalf("server startup order = %v, %v", order, err)
+	}
+	if server.IdleTimeout != 65*time.Second || server.ReadHeaderTimeout != 66*time.Second {
+		t.Fatal("the server did not apply the canonical keep-alive settings")
+	}
+	listener, err := new(net.ListenConfig).Listen(t.Context(), "tcp", server.Addr)
+	if err != nil {
+		t.Fatal(err)
+	}
+	serveErr := make(chan error, 1)
+	go func() { serveErr <- server.Serve(listener) }()
+	t.Cleanup(func() {
+		if err := server.Close(); err != nil {
+			t.Error(err)
+		}
+		if err := <-serveErr; !errors.Is(err, http.ErrServerClosed) {
+			t.Error(err)
+		}
+	})
+	client := &http.Client{Timeout: 5 * time.Second}
+	defer client.CloseIdleConnections()
+	for _, probe := range []struct {
+		path, apiMarker string
+		status          int
+	}{
+		{"/api/go-native", "go-pre-api", http.StatusNoContent},
+		{"/go-same-port", "", http.StatusNoContent},
+		{"/health", "", http.StatusOK},
+	} {
+		response, err := client.Get("http://" + listener.Addr().String() + probe.path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response.Body.Close()
+		if response.StatusCode != probe.status || response.Header.Get("X-Molecule-API") != probe.apiMarker {
+			t.Fatalf("unexpected response at %s: %d, %v", probe.path, response.StatusCode, response.Header)
+		}
+	}
+}
+
+func TestPreparedServerStopsStartupAtMigrationOrHookFailure(t *testing.T) {
+	failure := errors.New("go startup fixture failure")
+	options := defaulthttp.Options{
+		APIRouter: chi.NewRouter(),
+		Migrate:   func(context.Context) error { return failure },
+		Setup: func(context.Context, *bond.Registry) error {
+			t.Error("setup ran after a failed migration")
+			return nil
+		},
+	}
+	later := func(context.Context, *http.Server) error {
+		t.Error("prepared server continued after a startup error")
+		return nil
+	}
+	if server, err := defaulthttp.NewHTTPServer(t.Context(), "", options, later); server != nil || !errors.Is(err, failure) {
+		t.Fatalf("failed migration returned a server or dropped its error: %v", err)
+	}
+	options.Migrate = nil
+	options.Setup = func(_ context.Context, registry *bond.Registry) error {
+		cors, err := httpmiddleware.NewHonoCORS(httpmiddleware.HonoCORSDefaults(nil))
+		if err != nil {
+			return err
+		}
+		return errors.Join(
+			bond.Register(registry, httpmiddleware.BodyParserCategory, httpmiddleware.HonoBodyParser),
+			bond.Register(registry, httpmiddleware.CookieParserCategory, httpmiddleware.HonoCookieParser),
+			bond.Register(registry, httpmiddleware.CORSCategory, cors),
+		)
+	}
+	stopping := func(context.Context, *http.Server) error { return failure }
+	if server, err := defaulthttp.NewHTTPServer(t.Context(), "", options, stopping, later); server != nil || !errors.Is(err, failure) {
+		t.Fatalf("failed hook returned a server or dropped its error: %v", err)
+	}
+}
 
 func TestPortableServerMountMiddlewareAndHealth(t *testing.T) {
 	var order []string

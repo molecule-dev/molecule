@@ -12,6 +12,7 @@ import (
 
 	"github.com/go-chi/chi/v5"
 	chiserver "github.com/molecule-dev/molecule/go/bonds/server/chi"
+	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
@@ -25,25 +26,85 @@ type ErrorResponder func(http.ResponseWriter, any)
 
 type Options struct {
 	Registry         *bond.Registry
+	Migrate          func(context.Context) error
 	Setup            func(context.Context, *bond.Registry) error
+	AfterSetup       func(context.Context, *bond.Registry) error
 	Mount            func(context.Context, chi.Router) error
 	APIRouter        chi.Router // Optional preconfigured router mounted under /api.
 	BeforeBodyParser func(context.Context, chi.Router) error
+	BeforeAPI        Middleware
 	ClientAddress    func(*http.Request) netip.Addr
 	Production       bool
 	Clock            func() time.Time
 }
 
 func New(ctx context.Context, options Options) (http.Handler, error) {
+	return handler(ctx, options, serverRegistry(options.Registry))
+}
+
+func serverRegistry(registry *bond.Registry) *bond.Registry {
+	if registry == nil {
+		return new(bond.Registry)
+	}
+	return registry
+}
+
+// ServerCreatedHook attaches a capability to the listener's actual HTTP server.
+type ServerCreatedHook func(context.Context, *http.Server) error
+
+// NewHTTPServer assembles the API and runs per-server hooks before the caller starts serving.
+func NewHTTPServer(ctx context.Context, address string, options Options, hooks ...ServerCreatedHook) (*http.Server, error) {
+	registry := serverRegistry(options.Registry)
+	api, err := handler(ctx, options, registry)
+	if err != nil {
+		return nil, err
+	}
+	server := &http.Server{
+		Addr: address, Handler: api, IdleTimeout: 65 * time.Second, ReadHeaderTimeout: 66 * time.Second,
+	}
+	for _, hook := range hooks {
+		if hook == nil {
+			return nil, errors.New("server: server-created hook must be a function")
+		}
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
+		if err := hook(ctx, server); err != nil {
+			return nil, err
+		}
+	}
+	if provider, ok := bond.Get[interface {
+		AttachHTTPServer(context.Context, *http.Server) error
+	}](registry, realtime.Category); ok {
+		if err := provider.AttachHTTPServer(ctx, server); err != nil {
+			return nil, err
+		}
+	}
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	return server, nil
+}
+
+func handler(ctx context.Context, options Options, registry *bond.Registry) (http.Handler, error) {
 	if options.Mount == nil && options.APIRouter == nil {
 		return nil, errors.New("server: an API route mount is required")
 	}
-	registry := options.Registry
-	if registry == nil {
-		registry = new(bond.Registry)
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
+	if options.Migrate != nil {
+		if err := options.Migrate(ctx); err != nil {
+			return nil, err
+		}
 	}
 	if options.Setup != nil {
 		if err := options.Setup(ctx, registry); err != nil {
+			return nil, err
+		}
+	}
+	if options.AfterSetup != nil {
+		if err := options.AfterSetup(ctx, registry); err != nil {
 			return nil, err
 		}
 	}
@@ -81,7 +142,11 @@ func New(ctx context.Context, options Options) (http.Handler, error) {
 			return nil, err
 		}
 	}
-	routes.Mount("/api", api)
+	apiParent := routes
+	if options.BeforeAPI != nil {
+		apiParent = routes.With(options.BeforeAPI)
+	}
+	apiParent.Mount("/api", api)
 	clock := options.Clock
 	if clock == nil {
 		clock = time.Now
