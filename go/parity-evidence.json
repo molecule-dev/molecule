@@ -14570,7 +14570,7 @@
     ]
   },
   "@molecule/api-search-meilisearch": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/search/meilisearch/meili.go",
       "go/bonds/search/meilisearch/browser_js.go",
@@ -14636,6 +14636,23 @@
         "mode": "stub-server",
         "path": "go/bonds/search/meilisearch/meili_test.go",
         "case": "TestSearchPreservesNumericIDsAndEmptyFacets"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestMeilisearchLive",
+        "receipt": "go/evidence/local-live-reporting-meilisearch-36b7dde8b2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestMeilisearchLive/caller-task-budget",
+        "receipt": "go/evidence/local-live-reporting-meilisearch-36b7dde8b2.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/search/meilisearch/meili_test.go",
+        "case": "TestSuggestionsPreserveResponseOrderAndOptionalFieldSelection"
       }
     ]
   },
@@ -17339,13 +17356,15 @@
     ]
   },
   "@molecule/api-reporting-database": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/reporting/database/provider.go",
       "go/bonds/reporting/database/query.go",
       "go/bonds/reporting/database/schedule.go",
       "go/bonds/reporting/database/cron.go",
-      "go/internal/sheetfmt/format.go"
+      "go/internal/sheetfmt/format.go",
+      "go/bonds/reporting/database/browser_js.go",
+      "go/internal/xmlwire/escape.go"
     ],
     "checks": [
       {
@@ -17400,6 +17419,23 @@
         "path": "go/bonds/reporting/database/reporting_test.go",
         "case": "TestPostgreSQLReporting",
         "receipt": "go/evidence/local-live-article-d1-reporting-search-d66c675c71.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestSQLiteReporting",
+        "receipt": "go/evidence/local-live-reporting-meilisearch-36b7dde8b2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/reporting/database/reporting_test.go",
+        "case": "TestPostgreSQLReporting",
+        "receipt": "go/evidence/local-live-reporting-meilisearch-36b7dde8b2.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/reporting-database"
       }
     ]
   },
