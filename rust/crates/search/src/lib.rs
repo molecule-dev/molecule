@@ -13,7 +13,7 @@ mod meilisearch;
 mod typesense;
 
 pub use elasticsearch::{Elasticsearch, ElasticsearchAuth, ElasticsearchOptions};
-pub use meilisearch::Meilisearch;
+pub use meilisearch::{Meilisearch, MeilisearchOptions, register_meilisearch_definitions};
 pub use typesense::Typesense;
 
 type Result<T> = std::result::Result<T, SearchError>;

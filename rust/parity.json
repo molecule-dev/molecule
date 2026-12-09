@@ -15039,7 +15039,7 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "meilisearch_live_search_contract",
@@ -15052,6 +15052,11 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/search_contract.rs",
           "receipt": "rust/evidence/search-configured-docker-live.json"
+        },
+        {
+          "case": "meilisearch_honors_application_options_and_waits_without_a_zero_deadline",
+          "mode": "stub-server",
+          "path": "rust/crates/search/tests/meilisearch_contract.rs"
         }
       ],
       "implementation": [

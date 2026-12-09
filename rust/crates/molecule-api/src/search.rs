@@ -193,6 +193,10 @@ pub enum SearchError {
     InvalidResponse,
     Rejected(u16),
     FailedTask,
+    FailedProviderTask {
+        operation: &'static str,
+        code: Option<&'static str>,
+    },
 }
 
 impl fmt::Display for SearchError {
@@ -209,6 +213,13 @@ impl fmt::Display for SearchError {
                 write!(formatter, "search provider rejected the request ({status})")
             }
             Self::FailedTask => formatter.write_str("search update failed"),
+            Self::FailedProviderTask { operation, code } => {
+                write!(formatter, "{operation} failed")?;
+                if let Some(code) = code {
+                    write!(formatter, " ({code})")?;
+                }
+                Ok(())
+            }
         }
     }
 }

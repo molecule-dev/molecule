@@ -7232,6 +7232,7 @@ dependencies = [
  "async-trait",
  "axum",
  "base64 0.22.1",
+ "indexmap",
  "molecule-api",
  "molecule-api-http",
  "molecule-api-sqlx",

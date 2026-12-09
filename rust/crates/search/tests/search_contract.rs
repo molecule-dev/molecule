@@ -129,8 +129,11 @@ async fn search_contract(provider: &dyn SearchProvider) {
 #[tokio::test]
 #[ignore = "requires the isolated MEILISEARCH_URL and MEILISEARCH_API_KEY"]
 async fn meilisearch_live_search_contract() {
-    let provider = Meilisearch::from_environment().unwrap();
-    search_contract(&provider).await;
+    let registry = molecule_api::bond::Registry::default();
+    let provider = Meilisearch::application_provider(&registry, Default::default())
+        .await
+        .unwrap();
+    search_contract(provider.as_ref()).await;
 
     let name = format!("rust-{}", Uuid::new_v4().simple());
     provider
@@ -154,7 +157,10 @@ async fn meilisearch_live_search_contract() {
         .await
         .unwrap();
     assert_eq!((failed.indexed, failed.failed), (0, 1));
-    assert!(failed.errors.contains_key("rust-id with spaces"));
+    assert_eq!(
+        failed.errors["rust-id with spaces"],
+        "Meilisearch bulkIndex failed (invalid_document_id)"
+    );
     let literal = r#"rust-one,,rust-"two\printed""#;
     let document = Document::from_iter([("literal".to_owned(), json!(literal))]);
     provider

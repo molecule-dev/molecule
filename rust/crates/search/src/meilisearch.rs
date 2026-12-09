@@ -1,17 +1,64 @@
 use std::collections::BTreeMap;
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use molecule_api::search::{
-    BulkIndexResult, Document, FacetCount, FilterValue, IndexDocument, IndexSchema, SearchError,
-    SearchHit, SearchProvider, SearchQuery, SearchResult, SuggestOptions, Suggestion,
+use indexmap::IndexMap;
+use molecule_api::{
+    bond::Registry,
+    config::CONFIG,
+    search::{
+        BulkIndexResult, Document, FacetCount, FilterValue, IndexDocument, IndexSchema, SEARCH,
+        SearchError, SearchHit, SearchProvider, SearchQuery, SearchResult, SuggestOptions,
+        Suggestion,
+    },
+    secrets::{self, Definition, Definitions, SecretValue},
 };
 use reqwest::header::AUTHORIZATION;
 use reqwest::{Method, RequestBuilder, StatusCode};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use crate::{Http, Result, accepted, field, json, page, record, send, sorts, suggestion};
+use crate::{Http, Result, accepted, field, json, page, record, send, sorts};
+
+const URL: &str = "MEILISEARCH_URL";
+const API_KEY: &str = "MEILISEARCH_API_KEY";
+const DEFAULT_URL: &str = "http://localhost:7700";
+
+/// Declare the optional connection settings for an application's startup report.
+pub fn register_meilisearch_definitions(definitions: &Definitions) {
+    let mut url = Definition::required(
+        URL,
+        "Meilisearch URL — Origin of your Meilisearch instance. molecule.dev runs Meilisearch inside your app's container automatically (dev and production) — set this only to use an external/managed instance; locally, run the official meilisearch Docker container or binary. Provisioned automatically in molecule.dev sandboxes.",
+    );
+    url.required = false;
+    url.example = Some(DEFAULT_URL.to_owned());
+    url.default = Some(SecretValue::new(DEFAULT_URL));
+    definitions.register(url);
+    let mut key = Definition::required(
+        API_KEY,
+        "Meilisearch API key — The master key (or a scoped API key) you configured when launching Meilisearch (--master-key / MEILI_MASTER_KEY). Optional for keyless local or in-container instances. Provisioned automatically in molecule.dev sandboxes.",
+    );
+    key.required = false;
+    definitions.register(key);
+}
+
+/// Explicit Meilisearch options override application settings. Zero disables the task deadline.
+pub struct MeilisearchOptions {
+    pub endpoint: Option<String>,
+    pub api_key: Option<SecretValue>,
+    pub task_timeout: Duration,
+}
+
+impl Default for MeilisearchOptions {
+    fn default() -> Self {
+        Self {
+            endpoint: None,
+            api_key: None,
+            task_timeout: Duration::from_secs(30),
+        }
+    }
+}
 
 /// Meilisearch provider that waits for the server to apply each write.
 pub struct Meilisearch {
@@ -22,9 +69,6 @@ pub struct Meilisearch {
 impl Meilisearch {
     /// Connect to a configured Meilisearch endpoint.
     pub fn new(endpoint: &str, api_key: Option<&str>, task_timeout: Duration) -> Result<Self> {
-        if task_timeout.is_zero() {
-            return Err(SearchError::InvalidConfiguration);
-        }
         let credential = api_key
             .filter(|key| !key.is_empty())
             .map(|key| (AUTHORIZATION, format!("Bearer {key}")));
@@ -36,40 +80,85 @@ impl Meilisearch {
 
     /// Read MEILISEARCH_URL and MEILISEARCH_API_KEY.
     pub fn from_environment() -> Result<Self> {
-        let endpoint =
-            std::env::var("MEILISEARCH_URL").unwrap_or_else(|_| "http://localhost:7700".to_owned());
-        let key = std::env::var("MEILISEARCH_API_KEY").ok();
-        Self::new(&endpoint, key.as_deref(), Duration::from_secs(30))
+        let endpoint = std::env::var(URL).unwrap_or_else(|_| DEFAULT_URL.to_owned());
+        let key = secrets::environment(API_KEY);
+        Self::new(
+            &endpoint,
+            key.as_ref().map(SecretValue::expose),
+            MeilisearchOptions::default().task_timeout,
+        )
     }
 
-    async fn apply(&self, request: RequestBuilder) -> Result<()> {
+    /// Select the app's Meilisearch default while preserving an explicit search bond.
+    pub async fn application_provider(
+        registry: &Registry,
+        options: MeilisearchOptions,
+    ) -> Result<Arc<dyn SearchProvider>> {
+        if let Some(provider) = registry.get(SEARCH) {
+            return Ok(provider);
+        }
+        let endpoint = options.endpoint.unwrap_or_else(|| {
+            registry
+                .get(CONFIG)
+                .map_or_else(|| secrets::environment(URL), |config| config.get(URL))
+                .map_or_else(|| DEFAULT_URL.to_owned(), |value| value.expose().to_owned())
+        });
+        let key = match options.api_key {
+            Some(key) => Some(key),
+            None => secrets::get(registry, API_KEY)
+                .await
+                .map_err(|_| SearchError::InvalidConfiguration)?,
+        };
+        let provider = Self::new(
+            &endpoint,
+            key.as_ref().map(SecretValue::expose),
+            options.task_timeout,
+        )?;
+        Ok(registry.get_or_bond(SEARCH, Arc::new(provider)))
+    }
+
+    async fn apply(&self, request: RequestBuilder, operation: &'static str) -> Result<()> {
         let task: TaskId = json(accepted(send(request).await?)?).await?;
         let id = task.task_uid.to_string();
-        tokio::time::timeout(self.task_timeout, async {
+        let wait = async {
             loop {
                 let request = self.http.request(Method::GET, &["tasks", &id])?;
                 let task: Task = json(accepted(send(request).await?)?).await?;
                 match task.status {
                     TaskStatus::Succeeded => return Ok(()),
                     TaskStatus::Failed | TaskStatus::Canceled => {
-                        return Err(SearchError::FailedTask);
+                        return Err(SearchError::FailedProviderTask {
+                            operation,
+                            code: task.error.and_then(|error| task_error_code(&error.code)),
+                        });
                     }
                     TaskStatus::Enqueued | TaskStatus::Processing => {
                         tokio::time::sleep(Duration::from_millis(50)).await;
                     }
                 }
             }
-        })
-        .await
-        .map_err(|_| SearchError::TimedOut)?
+        };
+        if self.task_timeout.is_zero() {
+            wait.await
+        } else {
+            tokio::time::timeout(self.task_timeout, wait)
+                .await
+                .map_err(|_| SearchError::TimedOut)?
+        }
     }
 
-    async fn upsert(&self, name: &str, documents: &[Document]) -> Result<()> {
+    async fn upsert(
+        &self,
+        name: &str,
+        documents: &[Document],
+        operation: &'static str,
+    ) -> Result<()> {
         self.apply(
             self.http
                 .request(Method::POST, &["indexes", name, "documents"])?
                 .query(&[("primaryKey", "id")])
                 .json(documents),
+            operation,
         )
         .await
     }
@@ -92,6 +181,13 @@ struct TaskId {
 #[derive(Deserialize)]
 struct Task {
     status: TaskStatus,
+    error: Option<TaskError>,
+}
+
+#[derive(Deserialize)]
+struct TaskError {
+    #[serde(default)]
+    code: String,
 }
 
 #[derive(Deserialize)]
@@ -104,10 +200,23 @@ enum TaskStatus {
     Processing,
 }
 
+fn task_error_code(code: &str) -> Option<&'static str> {
+    const PUBLIC_CODES: &[&str] = &[
+        "document_not_found",
+        "index_already_exists",
+        "index_not_found",
+        "invalid_document_id",
+        "invalid_index_uid",
+        "missing_document_id",
+        "primary_key_inference_failed",
+    ];
+    PUBLIC_CODES.iter().copied().find(|known| *known == code)
+}
+
 #[derive(Deserialize)]
 #[serde(rename_all = "camelCase")]
 struct Response {
-    hits: Vec<Document>,
+    hits: Option<Vec<IndexMap<String, Value>>>,
     estimated_total_hits: Option<u64>,
     facet_distribution: Option<BTreeMap<String, BTreeMap<String, u64>>>,
 }
@@ -136,6 +245,7 @@ impl SearchProvider for Meilisearch {
             self.http
                 .request(Method::POST, &["indexes"])?
                 .json(&json!({ "uid": name, "primaryKey": "id" })),
+            "Meilisearch createIndex",
         )
         .await?;
         if !settings.is_empty() {
@@ -143,6 +253,7 @@ impl SearchProvider for Meilisearch {
                 self.http
                     .request(Method::PATCH, &["indexes", name, "settings"])?
                     .json(&settings),
+                "Meilisearch settings update",
             )
             .await?;
         }
@@ -150,12 +261,16 @@ impl SearchProvider for Meilisearch {
     }
 
     async fn delete_index(&self, name: &str) -> Result<()> {
-        self.apply(self.http.request(Method::DELETE, &["indexes", name])?)
-            .await
+        self.apply(
+            self.http.request(Method::DELETE, &["indexes", name])?,
+            "Meilisearch deleteIndex",
+        )
+        .await
     }
 
     async fn index(&self, name: &str, id: &str, document: &Document) -> Result<()> {
-        self.upsert(name, &[record(id, document)]).await
+        self.upsert(name, &[record(id, document)], "Meilisearch index")
+            .await
     }
 
     async fn bulk_index(&self, name: &str, documents: &[IndexDocument]) -> Result<BulkIndexResult> {
@@ -166,7 +281,7 @@ impl SearchProvider for Meilisearch {
             .iter()
             .map(|document| record(&document.id, &document.document))
             .collect::<Vec<_>>();
-        match self.upsert(name, &records).await {
+        match self.upsert(name, &records, "Meilisearch bulkIndex").await {
             Ok(()) => Ok(BulkIndexResult {
                 indexed: documents.len(),
                 ..BulkIndexResult::default()
@@ -199,7 +314,7 @@ impl SearchProvider for Meilisearch {
             })
             .collect::<Result<Vec<_>>>()?;
         let mut params = json!({
-            "q": query.text.trim(),
+            "q": query.text,
             "limit": query.per_page,
             "offset": u64::from(query.page.get() - 1) * u64::from(query.per_page),
             "showRankingScore": true,
@@ -219,14 +334,12 @@ impl SearchProvider for Meilisearch {
             params["highlightPostTag"] = json!("</em>");
         }
         let response = self.lookup(name, &params).await?;
+        let hits = response.hits.unwrap_or_default();
         let mut result = page(query, start);
-        result.total = response
-            .estimated_total_hits
-            .unwrap_or(response.hits.len() as u64);
-        result.hits = response
-            .hits
+        result.total = response.estimated_total_hits.unwrap_or(hits.len() as u64);
+        result.hits = hits
             .into_iter()
-            .map(|document| hit(document, query.highlight))
+            .map(|document| hit(document.into_iter().collect(), query.highlight))
             .collect::<Result<_>>()?;
         result.facets = response.facet_distribution.map(|facets| {
             facets
@@ -247,6 +360,7 @@ impl SearchProvider for Meilisearch {
         self.apply(
             self.http
                 .request(Method::DELETE, &["indexes", name, "documents", id])?,
+            "Meilisearch delete",
         )
         .await
     }
@@ -264,9 +378,10 @@ impl SearchProvider for Meilisearch {
         let response = self.lookup(name, &params).await?;
         Ok(response
             .hits
+            .unwrap_or_default()
             .into_iter()
             .map(|document| Suggestion {
-                text: suggestion(&document, &options.fields),
+                text: suggestion_text(&document, &options.fields),
                 score: document
                     .get("_rankingScore")
                     .and_then(Value::as_f64)
@@ -294,6 +409,23 @@ impl SearchProvider for Meilisearch {
         document.remove("id");
         Ok(Some(document))
     }
+}
+
+fn suggestion_text(document: &IndexMap<String, Value>, fields: &[String]) -> String {
+    let public = |field: &str| field != "id" && !field.starts_with('_');
+    fields
+        .iter()
+        .filter(|field| public(field))
+        .filter_map(|name| document.get(name))
+        .find_map(Value::as_str)
+        .or_else(|| {
+            document
+                .iter()
+                .filter(|(field, _)| public(field))
+                .find_map(|(_, value)| value.as_str())
+        })
+        .unwrap_or_default()
+        .to_owned()
 }
 
 fn string_filter(value: &Value) -> String {
