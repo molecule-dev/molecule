@@ -26,7 +26,8 @@ func TestAppReportingAndSMSProviderBindings(t *testing.T) {
 		t.Fatal("could not initialize the local error reporter")
 	}
 	delivery := smscapture.New(smscapture.Config{})
-	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser}, ErrorTracking: reporter, SMS: delivery})
+	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser}, ErrorTracking: reporter, SMS: delivery,
+		RequiredSingletons: []string{errortracking.Category, sms.Category}})
 	registry := f.runtime.Registry()
 	provider, present := errortracking.GetProvider(registry)
 	if !present || provider != reporter {
