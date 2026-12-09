@@ -1,7 +1,7 @@
 import type { ChatMessage as AIChatMessage, ChatParams, ContentBlock } from '@molecule/api-ai'
 import { getProvider as getAIProvider } from '@molecule/api-ai'
 import { getAnalytics } from '@molecule/api-bond'
-import { create as dbCreate, findOne, updateById } from '@molecule/api-database'
+import { create as dbCreate, hasPool, updateById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 
@@ -9,6 +9,12 @@ const analytics = getAnalytics()
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { ensureProjectAccess } from '../authorizers/authUser.js'
+import {
+  decodeConversation,
+  findConversation,
+  findConversationById,
+  withProjectConversation,
+} from '../storage.js'
 import type { ChatAttachment, ChatMessage, Conversation, SendMessageInput } from '../types.js'
 
 /**
@@ -25,22 +31,32 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
   }
 
   const projectId = req.params.projectId as string
-  const input = req.body as SendMessageInput
+  const input = (req.body ?? {}) as SendMessageInput
 
   logger.debug('Chat message received', { projectId })
 
-  if (!input.message) {
+  if (
+    typeof input.message !== 'string' ||
+    !input.message ||
+    (input.model != null && typeof input.model !== 'string') ||
+    (input.attachments !== undefined &&
+      (!Array.isArray(input.attachments) ||
+        input.attachments.some(
+          (attachment) =>
+            !attachment ||
+            typeof attachment.mediaType !== 'string' ||
+            typeof attachment.data !== 'string' ||
+            (attachment.filename != null && typeof attachment.filename !== 'string'),
+        )))
+  ) {
     res.status(400).json({
-      error: t('conversation.error.messageRequired'),
+      error: t('conversation.error.messageRequired', undefined, {
+        defaultValue: 'message is required',
+      }),
       errorKey: 'conversation.error.messageRequired',
     })
     return
   }
-
-  // Find or create conversation for this project
-  let conversation = await findOne<Conversation>('conversations', [
-    { field: 'projectId', operator: '=', value: projectId },
-  ])
 
   const userMessage: ChatMessage = {
     role: 'user',
@@ -48,21 +64,23 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
     timestamp: new Date().toISOString(),
   }
 
-  if (!conversation) {
-    const result = await dbCreate<Conversation>('conversations', {
-      projectId,
-      messages: JSON.stringify([userMessage]),
-      aiContext: JSON.stringify({}),
-    })
-    conversation = result.data!
-  } else {
-    const messages = [...conversation.messages, userMessage]
-    await updateById('conversations', conversation.id, {
+  const conversation = await withProjectConversation(projectId, async () => {
+    const current = await findConversation(projectId)
+    if (!current) {
+      const result = await dbCreate<Conversation>('conversations', {
+        projectId,
+        messages: JSON.stringify([userMessage]),
+        aiContext: JSON.stringify({}),
+      })
+      return decodeConversation(result.data!)
+    }
+    const messages = [...current.messages, userMessage]
+    await updateById('conversations', current.id, {
       messages: JSON.stringify(messages),
       updatedAt: new Date().toISOString(),
     })
-    conversation.messages = messages
-  }
+    return { ...current, messages }
+  })
 
   analytics
     .track({
@@ -80,6 +98,7 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
   // SSE streaming
   res.setHeader('Content-Type', 'text/event-stream')
   res.setHeader('Cache-Control', 'no-cache')
+  res.setHeader('X-Accel-Buffering', 'no')
   res.setHeader('Connection', 'keep-alive')
   res.flushHeaders?.()
 
@@ -90,7 +109,7 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
   if (!aiProvider) {
     logger.warn('AI provider not configured')
     res.write(
-      `data: ${JSON.stringify({ type: 'error', message: t('conversation.error.aiNotConfigured'), errorKey: 'conversation.error.aiNotConfigured' })}\n\n`,
+      `data: ${JSON.stringify({ type: 'error', message: t('conversation.error.aiNotConfigured', undefined, { defaultValue: 'AI provider not configured' }), errorKey: 'conversation.error.aiNotConfigured' })}\n\n`,
     )
     res.write(`data: ${JSON.stringify({ type: 'done' })}\n\n`)
     res.end()
@@ -118,15 +137,20 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
 
   const chatParams: ChatParams = {
     messages: aiMessages,
-    system: conversation.aiContext?.system,
-    model: input.model,
+    ...(typeof conversation.aiContext.system === 'string'
+      ? { system: conversation.aiContext.system }
+      : {}),
+    ...(input.model ? { model: input.model } : {}),
     stream: true,
   }
 
   let aborted = false
-  req.on?.('close', () => {
+  const transport = res as MoleculeResponse & { on?(event: 'close', listener: () => void): void }
+  const onClose = (): void => {
     aborted = true
-  })
+  }
+  if (transport.on) transport.on('close', onClose)
+  else req.on?.('close', onClose)
 
   let assistantText = ''
   const toolCalls: ChatMessage['toolCalls'] = []
@@ -150,6 +174,7 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
           })
           res.write(`data: ${JSON.stringify(event)}\n\n`)
           break
+        case 'usage':
         case 'done': {
           const usage = (event as Record<string, unknown>).usage as
             { inputTokens?: number; outputTokens?: number } | undefined
@@ -157,7 +182,7 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
             inputTokens = usage.inputTokens ?? 0
             outputTokens = usage.outputTokens ?? 0
           }
-          res.write(`data: ${JSON.stringify(event)}\n\n`)
+          if (event.type === 'done') res.write(`data: ${JSON.stringify(event)}\n\n`)
           break
         }
         case 'error':
@@ -166,10 +191,14 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
       }
     }
   } catch (err) {
-    const message = err instanceof Error ? err.message : t('conversation.error.unknownAiError')
-    const errorKey =
-      err instanceof Error ? 'conversation.error.streamError' : 'conversation.error.unknownAiError'
-    logger.error('AI streaming error', { conversationId: conversation.id, error: message })
+    const message = t('conversation.error.streamError', undefined, {
+      defaultValue: 'AI streaming error',
+    })
+    const errorKey = 'conversation.error.streamError'
+    logger.error('AI streaming error', {
+      conversationId: conversation.id,
+      errorType: err instanceof Error ? err.name : typeof err,
+    })
     analytics
       .track({ name: 'conversation.ai_error', properties: { conversationId: conversation.id } })
       .catch((error) => {
@@ -214,10 +243,16 @@ export async function chat(req: MoleculeRequest, res: MoleculeResponse): Promise
       timestamp: new Date().toISOString(),
       ...(toolCalls!.length > 0 ? { toolCalls } : {}),
     }
-    const updatedMessages = [...conversation.messages, assistantMessage]
-    await updateById('conversations', conversation.id, {
-      messages: JSON.stringify(updatedMessages),
-      updatedAt: new Date().toISOString(),
+    await withProjectConversation(projectId, async () => {
+      const current = hasPool()
+        ? await findConversationById(projectId, conversation.id)
+        : conversation
+      if (current) {
+        await updateById('conversations', current.id, {
+          messages: JSON.stringify([...current.messages, assistantMessage]),
+          updatedAt: new Date().toISOString(),
+        })
+      }
     })
   }
 

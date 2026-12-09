@@ -81,7 +81,11 @@ def _timestamp() -> str:
 
 def _messages(row: Row) -> list[Row]:
     messages = row["messages"]
-    return json.loads(messages) if isinstance(messages, str) else messages
+    try:
+        messages = json.loads(messages) if isinstance(messages, str) else messages
+    except ValueError:
+        return []
+    return messages if isinstance(messages, list) else []
 
 
 def _decoded(row: Row) -> Row:
@@ -103,7 +107,7 @@ def _forbidden() -> ApiError:
 
 
 def _not_found() -> ApiError:
-    return ApiError(404, "conversation.error.notFound", "Conversation not found")
+    return ApiError(404, "conversation.error.notFound", "No conversation found")
 
 
 class Conversations:
@@ -337,7 +341,7 @@ class ConversationRoutes:
             request,
             ChatInput,
             validation_key="conversation.error.messageRequired",
-            message="A chat message is required",
+            message="message is required",
         )
         row = await self.service.begin(identifier, user_id, data.message)
         await self.service.track("conversation.message_sent", identifier, row["id"])
@@ -392,7 +396,7 @@ class ConversationRoutes:
                         }
                     )
                 elif event["type"] in {"done", "usage"}:
-                    usage = event["usage"]
+                    usage = event.get("usage") or usage
                 if event["type"] in {"text", "tool_use", "done", "error"}:
                     yield _frame(event)
         except Exception:  # noqa: BLE001 - provider exception details may include sensitive input
@@ -402,7 +406,7 @@ class ConversationRoutes:
             yield _frame(
                 {
                     "type": "error",
-                    "message": "AI response stream failed",
+                    "message": "AI streaming error",
                     "errorKey": "conversation.error.streamError",
                 }
             )

@@ -2895,7 +2895,7 @@
     ]
   },
   "@molecule/api-resource-ai-conversation": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/conversations.py",
       "python/src/molecule_api/schemas/conversations.sql",
@@ -2905,6 +2905,11 @@
       {
         "path": "python/tests/test_ai_conversations.py",
         "case": "project owner checks, scoped rate limiting, original SSE event shape, multimodal attachment mapping, model configuration errors, and atomic conversation history and targeted clearing on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_ai_conversations.py",
+        "case": "the mounted Express and FastAPI handlers agree on owner authorization, JSON context updates, throttling, deterministic fixture model input and live SSE frames, concurrent history preservation and legacy targeted clearing on SQLite and PostgreSQL",
         "mode": "local-live"
       }
     ]

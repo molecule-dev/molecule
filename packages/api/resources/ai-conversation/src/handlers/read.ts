@@ -1,10 +1,9 @@
-import { findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { ensureProjectAccess } from '../authorizers/authUser.js'
-import type { Conversation } from '../types.js'
+import { findConversation } from '../storage.js'
 
 /**
  * Reads a single conversation by project ID, returning 404 if not found.
@@ -21,14 +20,17 @@ export async function read(req: MoleculeRequest, res: MoleculeResponse): Promise
   const projectId = req.params.projectId as string
 
   try {
-    const conversation = await findOne<Conversation>('conversations', [
-      { field: 'projectId', operator: '=', value: projectId },
-    ])
+    const conversation = await findConversation(projectId)
 
     if (!conversation) {
       res
         .status(404)
-        .json({ error: t('conversation.error.notFound'), errorKey: 'conversation.error.notFound' })
+        .json({
+          error: t('conversation.error.notFound', undefined, {
+            defaultValue: 'No conversation found',
+          }),
+          errorKey: 'conversation.error.notFound',
+        })
       return
     }
 
