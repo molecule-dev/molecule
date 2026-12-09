@@ -76,6 +76,7 @@ impl Default for Options {
 #[derive(Debug)]
 pub enum Error {
     InvalidSessionKey,
+    InvalidRsaSessionKey,
     InvalidCookieKey,
     EnvironmentSecrets,
     MissingBond(MissingBond),
@@ -89,6 +90,9 @@ impl fmt::Display for Error {
             Self::InvalidSessionKey => {
                 formatter.write_str("JWT_HMAC_SECRET must contain a valid persistent HS256 key")
             }
+            Self::InvalidRsaSessionKey => formatter.write_str(
+                "JWT_PRIVATE_KEY and optional JWT_PUBLIC_KEY must match a supported RSA JWT algorithm",
+            ),
             Self::InvalidCookieKey => {
                 formatter.write_str("SESSION_SECRET is not a valid cookie signing key")
             }
@@ -112,19 +116,7 @@ pub struct App {
 impl App {
     /// Build a fresh default registry after validating the secrets and middleware.
     pub fn new(options: Options) -> Result<Self, Error> {
-        let signing_key = options
-            .config
-            .get(SESSION_KEY)
-            .ok_or(Error::InvalidSessionKey)?;
-        let jwt: Arc<dyn JwtProvider> = match options.profile {
-            Profile::Standard => Arc::new(
-                JsonWebToken::hmac(Algorithm::HS256, signing_key.expose().as_bytes())
-                    .map_err(|_| Error::InvalidSessionKey)?,
-            ),
-            Profile::Portable => Arc::new(
-                WebCryptoJwt::new(&signing_key, None).map_err(|_| Error::InvalidSessionKey)?,
-            ),
-        };
+        let jwt = configured_jwt(options.profile, options.config.as_ref())?;
         let password: Arc<dyn PasswordProvider> = match options.profile {
             Profile::Standard => Arc::new(Bcrypt::from_environment()),
             Profile::Portable => Arc::new(Scrypt::default()),
@@ -259,6 +251,45 @@ impl App {
             production,
         )
         .map_err(Error::MissingBond)
+    }
+}
+
+fn configured_jwt(
+    profile: Profile,
+    config: &dyn ConfigProvider,
+) -> Result<Arc<dyn JwtProvider>, Error> {
+    let private = config
+        .get("JWT_PRIVATE_KEY")
+        .filter(|key| !key.expose().is_empty());
+    let public = config
+        .get("JWT_PUBLIC_KEY")
+        .filter(|key| !key.expose().is_empty());
+    if private.is_some() || public.is_some() {
+        let private = private.ok_or(Error::InvalidRsaSessionKey)?;
+        let algorithm = match config.get("JWT_ALGORITHM") {
+            Some(value) if !value.expose().is_empty() => value
+                .expose()
+                .parse()
+                .map_err(|_| Error::InvalidRsaSessionKey)?,
+            _ => Algorithm::RS256,
+        };
+        let provider = JsonWebToken::rsa(
+            algorithm,
+            Some(private.expose()),
+            public.as_ref().map(SecretValue::expose),
+        )
+        .map_err(|_| Error::InvalidRsaSessionKey)?;
+        return Ok(Arc::new(provider));
+    }
+    let signing_key = config.get(SESSION_KEY).ok_or(Error::InvalidSessionKey)?;
+    match profile {
+        Profile::Standard => Ok(Arc::new(
+            JsonWebToken::hmac(Algorithm::HS256, signing_key.expose().as_bytes())
+                .map_err(|_| Error::InvalidSessionKey)?,
+        )),
+        Profile::Portable => Ok(Arc::new(
+            WebCryptoJwt::new(&signing_key, None).map_err(|_| Error::InvalidSessionKey)?,
+        )),
     }
 }
 

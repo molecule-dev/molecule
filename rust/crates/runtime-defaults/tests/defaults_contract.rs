@@ -29,7 +29,7 @@ use molecule_api::{
     two_factor::TWO_FACTOR,
 };
 use molecule_api_auth::{AuthConfig, DEVICE};
-use molecule_api_jwt_jsonwebtoken::JsonWebToken;
+use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair};
 use molecule_api_runtime_defaults::{App, Error, Options, Profile, SESSION_KEY};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde::Deserialize;
@@ -175,6 +175,107 @@ async fn sqlite_runtime_defaults_serve_auth_readiness_and_unparsed_webhooks() {
         .await
         .unwrap();
     exercise(Arc::new(sqlite)).await;
+}
+
+#[tokio::test]
+async fn configured_rsa_keys_sign_and_restore_native_sqlite_sessions() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    configured_rsa_session(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires an isolated rust-* PostgreSQL fixture"]
+async fn configured_rsa_keys_sign_and_restore_native_postgres_sessions() {
+    let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("an isolated PostgreSQL URL");
+    assert!(
+        url.split('?')
+            .next()
+            .and_then(|base| base.rsplit('/').next())
+            .is_some_and(|name| name.starts_with("rust-"))
+    );
+    let postgres = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    configured_rsa_session(Arc::new(postgres)).await;
+}
+
+async fn configured_rsa_session(database: Arc<dyn Database>) {
+    let keys = RsaKeyPair::generate().unwrap();
+    let config = Arc::new(Settings(Values::from([
+        (
+            "JWT_PRIVATE_KEY".to_owned(),
+            SecretValue::new(keys.private_pem().replace('\n', "\\n")),
+        ),
+        ("JWT_ALGORITHM".to_owned(), SecretValue::new("RS384")),
+    ])));
+    let options = || Options {
+        config: config.clone(),
+        database: Some(database.clone()),
+        ..Options::default()
+    };
+    let runtime = App::new(options()).unwrap();
+    let auth = runtime.auth(AuthConfig::default()).await.unwrap();
+    let username = format!("rust-rsa-{}", Uuid::new_v4());
+    let response = auth
+        .router()
+        .oneshot(
+            Request::post("/users")
+                .header(header::CONTENT_TYPE, "application/json")
+                .body(Body::from(
+                    json!({"username":username,"password":Uuid::new_v4().to_string()}).to_string(),
+                ))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::CREATED);
+    let body: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
+    let token = body["accessToken"].as_str().unwrap();
+    let verifier = JsonWebToken::rsa(Algorithm::RS384, None, Some(keys.public_pem())).unwrap();
+    assert_eq!(
+        verifier
+            .verify(token, VerifyOptions::default())
+            .unwrap()
+            .header
+            .algorithm,
+        Algorithm::RS384
+    );
+
+    let reopened = App::new(options())
+        .unwrap()
+        .auth(AuthConfig::default())
+        .await
+        .unwrap();
+    let response = reopened
+        .router()
+        .oneshot(
+            Request::get("/users/me")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    database
+        .query(
+            "DELETE FROM users WHERE username = $1",
+            &[Parameter::Text(&username)],
+        )
+        .await
+        .unwrap();
+
+    let invalid = App::new(Options {
+        config: Arc::new(Settings(Values::from([(
+            "JWT_PUBLIC_KEY".to_owned(),
+            SecretValue::new(keys.public_pem()),
+        )]))),
+        ..Options::default()
+    });
+    assert!(matches!(invalid, Err(Error::InvalidRsaSessionKey)));
 }
 
 #[tokio::test]

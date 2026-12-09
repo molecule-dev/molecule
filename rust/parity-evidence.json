@@ -2210,6 +2210,16 @@
         "mode": "local-live",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
         "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+      },
+      {
+        "case": "configured_rsa_keys_sign_and_restore_native_sqlite_sessions",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "configured_rsa_keys_sign_and_restore_native_postgres_sessions",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }
     ],
     "implementation": [
@@ -5462,6 +5472,16 @@
         "case": "rsa_pair_persists_restricted_pem_and_loads_escaped_configuration",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
+      },
+      {
+        "case": "configured_rsa_keys_sign_and_restore_native_sqlite_sessions",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "configured_rsa_keys_sign_and_restore_native_postgres_sessions",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }
     ],
     "implementation": [
@@ -10872,6 +10892,16 @@
         "runtimeCommit": "b1806948afc3e7cb3cba43fae0b67ca7d7bbacf1",
         "url": "https://github.com/molecule-dev/mlcl/blob/a83e6d72f5fbbd5ba1181453425cb9dfe929ad0c/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-runtime-b180694-live.json"
+      },
+      {
+        "case": "configured_rsa_keys_sign_and_restore_native_sqlite_sessions",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "configured_rsa_keys_sign_and_restore_native_postgres_sessions",
+        "mode": "local-live",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }
     ],
     "implementation": [
