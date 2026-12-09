@@ -43,12 +43,19 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 	const different = "/api/go-post/go-different/comments"
 	const missing = "/api/go-missing/go-other/comments"
 	var moderator string
-	policies := map[string]resource.AccessPolicy{"go-post": func(_ context.Context, _ database.DataStore, req resource.AccessRequest) (bool, error) {
-		if req.ResourceID != "go-public" && req.ResourceID != "go-different" {
-			return false, nil
-		}
-		return req.Action != resource.Moderate || req.ViewerID == moderator, nil
-	}}
+	userParent := func(_ context.Context, _ database.DataStore, req resource.AccessRequest) (bool, error) {
+		return req.ResourceID == moderator && (req.Action == resource.Read || req.ViewerID != ""), nil
+	}
+	policies := map[string]resource.AccessPolicy{
+		"go-post": func(_ context.Context, _ database.DataStore, req resource.AccessRequest) (bool, error) {
+			if req.ResourceID != "go-public" && req.ResourceID != "go-different" {
+				return false, nil
+			}
+			return req.Action != resource.Moderate || req.ViewerID == moderator, nil
+		},
+		"user":  userParent,
+		"users": userParent,
+	}
 	f := newResourceFixture(t, Config{Database: pool, ResourceAccess: policies, Resources: []Resource{ResourceUser, ResourceComment}})
 	owner, ownerID := f.signup("go-comment-owner")
 	outsider, foreignID := f.signup("go-comment-foreign")
@@ -170,5 +177,25 @@ func commentHTTP(t *testing.T, pool database.Pool) {
 		if !seen[assigned+1+int64(n)] {
 			t.Fatal("the concurrent sequence skipped or reused a number")
 		}
+	}
+
+	survives := read(f.call(201, "POST", different, owner, `{"body":"Go retained comment"}`).Body.Bytes())
+	var removed []comment.Comment
+	for _, kind := range []string{"user", "users"} {
+		thread := "/api/" + kind + "/" + ownerID + "/comments"
+		root := read(f.call(201, "POST", thread, outsider, `{"body":"Go profile thread"}`).Body.Bytes())
+		reply := read(f.call(201, "POST", thread, owner, fmt.Sprintf(`{"body":"Go profile reply","parentId":%q}`, root.ID)).Body.Bytes())
+		removed = append(removed, root, reply)
+	}
+	f.call(200, "DELETE", "/api/users/"+ownerID, owner, "")
+	for _, entry := range removed {
+		f.call(404, "GET", direct+entry.ID, "", "")
+		if _, err := svc.ByNumber(t.Context(), "", *entry.Number); !errors.Is(err, comment.ErrNotFound) {
+			t.Fatal("deleting an account left a profile comment number")
+		}
+	}
+	retained := read(f.call(200, "GET", direct+survives.ID, "", "").Body.Bytes())
+	if retained.UserID != nil || retained.Author != nil || retained.Body != survives.Body {
+		t.Fatal("deleting an account did not anonymize a retained comment")
 	}
 }

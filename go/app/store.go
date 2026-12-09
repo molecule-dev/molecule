@@ -22,6 +22,7 @@ type object = map[string]any
 type store struct {
 	db                             database.Pool
 	devicesService                 *deviceresource.Service
+	comments                       bool
 	paymentRecords, paymentMethods bool
 }
 
@@ -394,12 +395,20 @@ func (s store) userSecrets(ctx context.Context, id string) (object, error) {
 
 func (s store) deleteUser(ctx context.Context, id string) error {
 	var err error
-	if !s.paymentRecords && !s.paymentMethods {
+	if !s.comments && !s.paymentRecords && !s.paymentMethods {
 		_, err = s.db.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id)
 	} else {
 		err = s.atomic(ctx, func(tx database.Transaction) error {
 			if _, err := tx.Exec(ctx, `DELETE FROM "users" WHERE "id" = $1`, id); err != nil {
 				return err
+			}
+			if s.comments {
+				if _, err := tx.Exec(ctx, `DELETE FROM "comments" WHERE "resourceType" IN ('user', 'users') AND "resourceId" = $1`, id); err != nil {
+					return err
+				}
+				if _, err := tx.Exec(ctx, `UPDATE "comments" SET "userId" = NULL WHERE "userId" = $1`, id); err != nil {
+					return err
+				}
 			}
 			if s.paymentRecords {
 				if _, err := tx.Exec(ctx, `DELETE FROM "payments" WHERE "userId" = $1`, id); err != nil {

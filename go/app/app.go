@@ -770,7 +770,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	if transport, ok := bond.Get[emails.Transport](registry, emails.Category); ok {
 		reset.transport = transport
 	}
-	s := store{db: cfg.Database, paymentRecords: resources[ResourcePayment], paymentMethods: resources[ResourcePaymentMethod]}
+	s := store{db: cfg.Database, comments: resources[ResourceComment], paymentRecords: resources[ResourcePayment], paymentMethods: resources[ResourcePaymentMethod]}
 	if err = s.migrate(ctx, resources, oauthConfigured, cfg.ResourceAccess); err != nil {
 		// Driver errors may contain private server details.
 		return nil, fmt.Errorf("app: database schema setup failed")
