@@ -13379,10 +13379,16 @@
           "mode": "contract",
           "path": "go/bonds/permissions/conformance/permissions_test.go",
           "case": "TestCasbinPolicyFileSurvivesPersistenceFailure"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestCasbinAdapterPersistsRoleAndPermissionLifecycle"
         }
       ],
       "implementation": [
-        "go/bonds/permissions/casbin/casbin.go"
+        "go/bonds/permissions/casbin/casbin.go",
+        "go/bonds/permissions/casbin/browser_js.go"
       ]
     },
     "@molecule/api-permissions-custom": {
@@ -13398,10 +13404,16 @@
           "mode": "contract",
           "path": "go/bonds/permissions/conformance/permissions_test.go",
           "case": "TestCustomScopeAndAttributeConditions"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/permissions/conformance/permissions_test.go",
+          "case": "TestCustomPermissionLifecycleRevokesOnlyNamedScope"
         }
       ],
       "implementation": [
-        "go/bonds/permissions/custom/custom.go"
+        "go/bonds/permissions/custom/custom.go",
+        "go/bonds/permissions/custom/browser_js.go"
       ]
     },
     "@molecule/api-process-lifecycle": {

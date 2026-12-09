@@ -8,6 +8,8 @@ import (
 	"sync"
 	"testing"
 
+	fileadapter "github.com/casbin/casbin/v2/persist/file-adapter"
+
 	"github.com/molecule-dev/molecule/go/bonds/permissions/casbin"
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/permissions"
@@ -58,6 +60,57 @@ func TestCustomScopeAndAttributeConditions(t *testing.T) {
 	}
 	if got, err := p.GetRoles(ctx, actor); err != nil || len(got) != 0 {
 		t.Fatal("deleted role remained assigned")
+	}
+}
+
+func TestCustomPermissionLifecycleRevokesOnlyNamedScope(t *testing.T) {
+	ctx := t.Context()
+	p := custom.New(custom.Config{DisableWildcards: true})
+	const subject = "go-reader"
+	role, err := p.CreateRole(ctx, permissions.CreateRole{Name: "go-reader-role",
+		Permissions: []permissions.Permission{{ID: "go-wildcard", Action: "*", Resource: "*"}}})
+	if err != nil || role.ID != "role-1" {
+		t.Fatalf("initial role = %+v, error = %v", role, err)
+	}
+	for _, scope := range []string{"go-scope:a", "go-scope:b"} {
+		if err := p.Assign(ctx, subject, role.Name, scope); err != nil {
+			t.Fatal(err)
+		}
+	}
+	check := func(scope string, want bool) {
+		t.Helper()
+		if got, err := p.Can(ctx, subject, "read", "go-project", permissions.Evaluation{Scope: scope}); err != nil || got != want {
+			t.Fatalf("authorization for %s = %t, want %t (%v)", scope, got, want, err)
+		}
+	}
+	check("go-scope:a", false)
+	check("go-scope:b", false)
+	if err := p.AddPermission(ctx, role.Name, permissions.Permission{ID: "go-specific", Action: "read", Resource: "go-project"}); err != nil {
+		t.Fatal(err)
+	}
+	grants, err := p.GetPermissions(ctx, role.Name)
+	if err != nil || len(grants) != 2 || grants[0].ID != "go-wildcard" || grants[1].ID != "go-specific" {
+		t.Fatalf("permission order or IDs changed: %+v, %v", grants, err)
+	}
+	check("go-scope:a", true)
+	check("go-scope:b", true)
+	if err := p.Revoke(ctx, subject, role.Name, "go-scope:a"); err != nil {
+		t.Fatal(err)
+	}
+	check("go-scope:a", false)
+	check("go-scope:b", true)
+	if err := p.RemovePermission(ctx, role.Name, "go-specific"); err != nil {
+		t.Fatal(err)
+	}
+	check("go-scope:b", false)
+	if err := p.Assign(ctx, "go-unassigned", "go-missing-role", ""); !errors.Is(err, permissions.ErrRoleNotFound) {
+		t.Fatal("a missing role was assigned")
+	}
+	if _, err := p.CreateRole(ctx, permissions.CreateRole{Name: "go-missing-role", Permissions: []permissions.Permission{{Action: "read", Resource: "go-project"}}}); err != nil {
+		t.Fatal(err)
+	}
+	if got, err := p.Can(ctx, "go-unassigned", "read", "go-project", permissions.Evaluation{}); got || err != nil {
+		t.Fatal("creating a later role activated a previously rejected grant")
 	}
 }
 
@@ -165,4 +218,64 @@ m = g(r.sub, p.sub) && r.obj == p.obj && r.act == p.act
 		t.Fatal(err)
 	}
 	check(old, ctx, true)
+}
+
+func TestCasbinAdapterPersistsRoleAndPermissionLifecycle(t *testing.T) {
+	const definition = `
+[request_definition]
+r = sub, act, obj
+[policy_definition]
+p = sub, act, obj, eft
+[role_definition]
+g = _, _
+[policy_effect]
+e = some(where (p.eft == allow)) && !some(where (p.eft == deny))
+[matchers]
+m = r.sub != p.sub && g(r.sub, p.sub) && r.act == p.act && r.obj == p.obj
+`
+	path := filepath.Join(t.TempDir(), "go-adapter-policy.csv")
+	if err := os.WriteFile(path, []byte("p, go-existing, deny, go-record, deny\ng, go-existing-user, go-existing\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	config := casbin.Config{ModelPath: filepath.Join(t.TempDir(), "go-unused-model.conf"), ModelText: definition, Adapter: fileadapter.NewAdapter(path)}
+	p, err := casbin.Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if allowed, err := p.Can(ctx, "go-existing-user", "deny", "go-record", permissions.Evaluation{}); allowed || err != nil {
+		t.Fatalf("deny policy returned %t, %v", allowed, err)
+	}
+	role, err := p.CreateRole(ctx, permissions.CreateRole{Name: "go-adapter-role"})
+	if err != nil || role.Permissions == nil || len(role.Permissions) != 0 {
+		t.Fatalf("empty role = %+v, %v", role, err)
+	}
+	if err := p.Assign(ctx, "go-adapter-user", role.Name, ""); err != nil {
+		t.Fatal(err)
+	}
+	if err := p.AddPermission(ctx, role.Name, permissions.Permission{ID: "go-preserved-id", Action: "read", Resource: "go-record"}); err != nil {
+		t.Fatal(err)
+	}
+	before, err := p.GetRoles(ctx, "go-adapter-user")
+	if err != nil || len(before) != 1 || len(before[0].Permissions) != 1 || before[0].Permissions[0].ID != "go-preserved-id" {
+		t.Fatalf("created policy metadata = %+v, %v", before, err)
+	}
+	reloaded, err := casbin.Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	grants, err := reloaded.GetPermissions(ctx, role.Name)
+	if err != nil || len(grants) != 1 || grants[0].ID == "" || grants[0].Action != "read" {
+		t.Fatalf("imported policy = %+v, %v", grants, err)
+	}
+	if err := reloaded.RemovePermission(ctx, role.Name, grants[0].ID); err != nil {
+		t.Fatal(err)
+	}
+	final, err := casbin.Open(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if allowed, err := final.Can(ctx, "go-adapter-user", "read", "go-record", permissions.Evaluation{}); allowed || err != nil {
+		t.Fatalf("removed policy returned %t, %v", allowed, err)
+	}
 }
