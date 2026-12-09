@@ -10,13 +10,17 @@ import pytest
 from molecule_api.agent_run import AgentRun
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.agent_cli import (
+    DEFAULT_PI_MODEL_MAP,
+    PI_PROVIDERS,
     AgentCliRequest,
     AgentCliResult,
     AgentWorkspace,
     ClaudeCodeRuntime,
     PiRuntime,
     SandboxAgentCliExecutor,
+    resolve_pi_model,
 )
+from molecule_api.bonds.pi_events import split_jsonl_records, summarize_pi_events
 
 REPO = "https://example.test/molecule/fixture.git"
 PI_FIXTURES = (
@@ -109,6 +113,37 @@ async def test_claude_protocol_run_scope_usage_and_redaction():
     assert token not in broken["logs"]
 
 
+async def test_claude_custom_https_auth_is_routed_to_the_authorized_workspace():
+    credential = uuid4().hex
+    worker = CapturedRunner(AgentCliResult(0, '{"is_error":false,"result":"Updated"}'))
+    runtime = ClaudeCodeRuntime(executor=worker, authorized_repos=(REPO,))
+    spec = {
+        "repoUrl": REPO,
+        "instructions": "Clarify the documentation",
+        "allowedHosts": ["models.example.test"],
+    }
+    env = {
+        "ANTHROPIC_AUTH_TOKEN": credential,
+        "ANTHROPIC_BASE_URL": "https://models.example.test/v1",
+        "UNRELATED": uuid4().hex,
+    }
+    assert (await runtime.run(spec, {"env": env}))["exitStatus"] == "completed"
+    [launch] = worker.calls
+    assert launch.api_host == "models.example.test"
+    assert launch.env == {
+        key: value for key, value in env.items() if key.startswith("ANTHROPIC_")
+    }
+    assert credential not in repr(launch)
+    with pytest.raises(ValueError, match="run allowlist"):
+        await runtime.run(
+            spec, {"env": {**env, "ANTHROPIC_BASE_URL": "https://another.example.test"}}
+        )
+    with pytest.raises(ValueError, match="HTTPS"):
+        await runtime.run(
+            spec, {"env": {**env, "ANTHROPIC_BASE_URL": "http://models.example.test"}}
+        )
+
+
 @pytest.mark.parametrize(
     ("fixture", "status"),
     [("success-synthetic.jsonl", "completed"), ("error-401-v1.0.0.jsonl", "failed")],
@@ -125,10 +160,15 @@ async def test_pi_checked_in_vendor_event_fixtures(fixture, status):
     assert launch.package == "@earendil-works/pi-coding-agent@1.0.0"
     assert "--no-approve" in launch.argv
     assert launch.argv[launch.argv.index("--tools") + 1] == "read,edit,write"
-    assert list(launch.env) == ["ANTHROPIC_API_KEY"]
+    assert "OPENAI_API_KEY" not in launch.env
+    assert launch.env["PI_TELEMETRY"] == "0"
     assert result["exitStatus"] == status
     if status == "completed":
-        assert result["logs"] == "Done \u2028 the sum now adds."
+        assert result["logs"].split("\n") == [
+            "[pi] edit src/math.ts",
+            "[pi] context compacted (threshold)",
+            "Done \u2028 the sum now adds.",
+        ]
         assert result["patch"] == PATCH
         assert result["usage"] == {
             "inputTokens": 2900,
@@ -139,6 +179,110 @@ async def test_pi_checked_in_vendor_event_fixtures(fixture, status):
     else:
         assert result["patch"] == ""
         assert result["usage"]["inputTokens"] == 0
+
+
+async def test_pi_events_and_model_catalog_match_original(run_original_provider):
+    streams = [
+        (PI_FIXTURES / fixture).read_bytes().decode("utf8")
+        for fixture in ("success-synthetic.jsonl", "error-401-v1.0.0.jsonl")
+    ]
+    streams.append(
+        "fixture preface\n"
+        '{"type":"session"}\n'
+        '{"type":"auto_retry_start","attempt":1,"maxAttempts":2}\n'
+        '{"type":"auto_retry_end","success":false,"finalError":"bad credential"}\n'
+        '{"type":"auto_retry_end","success":true}\n'
+        '{"type":"tool_execution_end","toolName":"read","isError":true}'
+    )
+    original = await run_original_provider(
+        "bonds/agent-runtime/pi",
+        """
+        console.log(JSON.stringify(data.map(text => ({
+          records: provider.splitJsonlRecords(text), summary: provider.summarizePiEvents(text)
+        }))));
+        """,
+        streams,
+        entry="events",
+    )
+    assert original == [
+        {"records": split_jsonl_records(stream), "summary": summarize_pi_events(stream)}
+        for stream in streams
+    ]
+    models = [*DEFAULT_PI_MODEL_MAP, "openrouter/qwen/qwen3-coder"]
+    original = await run_original_provider(
+        "bonds/agent-runtime/pi",
+        """
+        console.log(JSON.stringify({
+          models: provider.DEFAULT_MODEL_MAP, providers: provider.PI_PROVIDERS,
+          resolved: data.map(model => provider.resolvePiModel(model, provider.DEFAULT_MODEL_MAP, provider.PI_PROVIDERS)),
+        }));
+        """,
+        models,
+        entry="models",
+    )
+    assert original == {
+        "models": DEFAULT_PI_MODEL_MAP,
+        "providers": PI_PROVIDERS,
+        "resolved": [resolve_pi_model(model) for model in models],
+    }
+
+
+async def test_pi_runtime_overrides_and_wrong_model_are_reported_without_secrets():
+    secret = uuid4().hex
+    stdout = "\n".join(
+        map(
+            json.dumps,
+            (
+                {"type": "session"},
+                {
+                    "type": "message_end",
+                    "message": {
+                        "role": "assistant",
+                        "provider": "fixture",
+                        "model": "different",
+                        "stopReason": "stop",
+                        "content": [{"type": "text", "text": secret}],
+                    },
+                },
+                {"type": "agent_settled"},
+            ),
+        )
+    )
+    worker = CapturedRunner(AgentCliResult(0, stdout, PATCH))
+    runtime = PiRuntime(
+        executor=worker,
+        authorized_repos=(REPO,),
+        model_map={"named": "fixture/requested:high"},
+        providers={
+            "fixture": {"keyEnv": "FIXTURE_API_KEY", "host": "model.example.test"}
+        },
+        default_model="named",
+        cli_package="@fixture/coding-cli@1.2.3",
+        setup_slack_ms=7000,
+        approve_project_files=True,
+        tools=("read", "edit"),
+    )
+    result = await runtime.run(
+        {
+            "repoUrl": REPO,
+            "instructions": "Summarize an authorized fixture",
+            "timeoutMs": 3000,
+        },
+        {"env": {"FIXTURE_API_KEY": secret}, "onLog": lambda _: None},
+    )
+    [request] = worker.calls
+    assert request.argv[-4:] == (
+        "--model",
+        "fixture/requested:high",
+        "--tools",
+        "read,edit",
+    )
+    assert "--approve" in request.argv and request.api_host == "model.example.test"
+    assert (
+        request.timeout_ms == 10_000 and request.package == "@fixture/coding-cli@1.2.3"
+    )
+    assert result["exitStatus"] == "failed" and result["patch"] == ""
+    assert "fixture/different" in result["logs"] and secret not in result["logs"]
 
 
 async def test_agent_runner_wait_timeout_and_signal_release_executor():

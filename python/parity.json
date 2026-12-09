@@ -131,7 +131,7 @@
       "evidence": [
         {
           "path": "python/tests/test_agent_cli.py",
-          "case": "pinned Claude Code CLI launch in an application-owned sandbox, separate input and credentials, restricted editing tools, JSON usage, redacted logs, and patch handling",
+          "case": "Pinned Claude Code launch in an application-owned sandbox, separate input and credentials, HTTPS gateway authorization, restricted editing tools, JSON usage, redacted logs, and patch handling.",
           "mode": "contract"
         }
       ],
@@ -152,12 +152,13 @@
       "evidence": [
         {
           "path": "python/tests/test_agent_cli.py",
-          "case": "pinned Pi CLI protocol against shared JSONL fixtures, provider-specific credentials, tool selection, UTF-8 framing, cache metering, 401 classification, timeout and cancellation cleanup",
+          "case": "Original Pi event parser, model catalog, and provider mapping match the Python results. The pinned CLI protocol covers authorized provider overrides, tool selection, JSONL framing, cache metering, 401 and wrong-model classification, credential redaction, timeout, and cancellation cleanup.",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/agent_cli.py"
+        "python/src/molecule_api/bonds/agent_cli.py",
+        "python/src/molecule_api/bonds/pi_events.py"
       ]
     },
     "@molecule/api-agent-transcript": {

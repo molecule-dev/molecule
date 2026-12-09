@@ -2,11 +2,12 @@
 
 import asyncio
 import json
+import logging
 import math
 import re
 import shlex
 import time
-from collections.abc import Awaitable, Callable, Mapping
+from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import PurePosixPath
@@ -20,13 +21,21 @@ from molecule_api.agent_run import (
     AgentRunSpec,
     AgentRunUsage,
 )
+from molecule_api.bonds.pi_events import summarize_pi_events
 from molecule_api.code_sandbox import Sandbox
 
 _REPO_PATH = re.compile(r"/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+")
 _SELECTOR = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}")
+_HOST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?")
+_KEY_ENV = re.compile(r"[A-Za-z_][A-Za-z0-9_]*")
+_PACKAGE = re.compile(
+    r"(?:@[a-z0-9][a-z0-9._-]*/)?[a-z0-9][a-z0-9._-]*@\d+\.\d+\.\d+(?:-[a-z0-9.-]+)?"
+)
+_THINKING_SUFFIX = re.compile(r":(?:off|minimal|low|medium|high|xhigh|max)$")
 _CLAUDE = "claude-sonnet-5-5"
 _LOG_LIMIT = 16_384
 _STREAM_LIMIT = 8_388_608
+_LOGGER = logging.getLogger(__name__)
 
 
 @dataclass(frozen=True)
@@ -49,6 +58,7 @@ class AgentCliResult:
     stdout: str = field(repr=False)
     patch: str = field(default="", repr=False)
     sandbox_id: str | None = None
+    stderr: str = field(default="", repr=False)
 
 
 class AgentCliExecutor(Protocol):
@@ -115,11 +125,16 @@ class SandboxAgentCliExecutor:
             )
             if completed["exitCode"]:
                 return AgentCliResult(
-                    completed["exitCode"], completed["stdout"], sandbox_id=sandbox.id
+                    completed["exitCode"],
+                    completed["stdout"],
+                    sandbox_id=sandbox.id,
+                    stderr=completed["stderr"],
                 )
             async with asyncio.timeout(timeout() / 1000):
                 patch = await workspace.collect_patch()
-            return AgentCliResult(0, completed["stdout"], patch, sandbox.id)
+            return AgentCliResult(
+                0, completed["stdout"], patch, sandbox.id, completed["stderr"]
+            )
 
 
 class _Summary(TypedDict, total=False):
@@ -127,6 +142,11 @@ class _Summary(TypedDict, total=False):
     text: str
     usage: AgentRunUsage
     status: Literal["failed", "cancelled"]
+    lines: list[str]
+    models: list[str]
+    missing_session_header: bool
+    unsettled: bool
+    unparsed: int
 
 
 def _usage(fields: object, names: tuple[str, str, str, str]) -> AgentRunUsage | None:
@@ -188,66 +208,25 @@ def _decode_claude(text: str) -> _Summary:
 
 
 def _decode_pi(text: str) -> _Summary:
-    summary: _Summary = {"completed": False}
-    session = settled = retry_failure = False
-    stop_reason = None
-    total: AgentRunUsage = {
-        "inputTokens": 0,
-        "outputTokens": 0,
-        "cacheReadTokens": 0,
-        "cacheCreationTokens": 0,
+    events = summarize_pi_events(text)
+    stop_reason = events.get("lastStopReason")
+    summary: _Summary = {
+        "completed": (
+            events["settled"]
+            and "retryFailure" not in events
+            and stop_reason not in (None, "error", "aborted")
+        ),
+        "text": events["lastText"],
+        "lines": events["lines"],
+        "models": events["answeredBy"],
+        "missing_session_header": not events["sawSessionHeader"],
+        "unsettled": not events["settled"],
+        "unparsed": events["unparsed"],
     }
-    has_usage = False
-    for index, raw in enumerate(line for line in text.split("\n") if line.strip()):
-        try:
-            event = json.loads(raw)
-        except ValueError:
-            continue
-        if not isinstance(event, dict):
-            continue
-        fields = None
-        match event.get("type"):
-            case "session":
-                session = index == 0
-            case "agent_settled":
-                settled = True
-            case "message_end":
-                message = event.get("message")
-                if not isinstance(message, dict) or message.get("role") != "assistant":
-                    continue
-                stop_reason = message.get("stopReason")
-                fields = message.get("usage")
-                content = message.get("content", [])
-                if isinstance(content, list):
-                    summary["text"] = "\n\n".join(
-                        block["text"]
-                        for block in content
-                        if isinstance(block, dict)
-                        and block.get("type") == "text"
-                        and isinstance(block.get("text"), str)
-                    )
-            case "compaction_end":
-                result = event.get("result")
-                if isinstance(result, dict):
-                    fields = result.get("usage")
-            case "auto_retry_end":
-                retry_failure = event.get("success") is False
-        if usage := _usage(fields, ("input", "output", "cacheRead", "cacheWrite")):
-            has_usage = True
-            total["inputTokens"] += usage["inputTokens"]
-            total["outputTokens"] += usage["outputTokens"]
-            total["cacheReadTokens"] += usage.get("cacheReadTokens", 0)
-            total["cacheCreationTokens"] += usage.get("cacheCreationTokens", 0)
-    if has_usage:
-        summary["usage"] = total
-    if stop_reason == "aborted":
+    if "usage" in events:
+        summary["usage"] = events["usage"]
+    if events["settled"] and stop_reason == "aborted":
         summary["status"] = "cancelled"
-    summary["completed"] = (
-        session
-        and settled
-        and not retry_failure
-        and stop_reason in ("stop", "length", "end_turn")
-    )
     return summary
 
 
@@ -290,11 +269,24 @@ class _AgentCli:
         authorized_repos: tuple[str, ...] = (),
         timeout_ms: float = 600_000,
         default_model: str = _CLAUDE,
+        cli_package: str | None = None,
+        setup_slack_ms: float = 0,
     ) -> None:
         self._executor = executor
         self._repos = frozenset(authorized_repos)
         self._timeout_ms = timeout_ms
         self._default_model = default_model
+        if cli_package is not None:
+            if not _PACKAGE.fullmatch(cli_package):
+                raise ValueError(
+                    "The agent CLI package must use an exact registry version"
+                )
+            self.package = cli_package
+        if not 0 <= setup_slack_ms < math.inf:
+            raise ValueError(
+                "The agent workspace setup budget must be nonnegative and finite"
+            )
+        self._setup_slack_ms = setup_slack_ms
 
     def _command(
         self, model: str, environment: Mapping[str, str]
@@ -347,14 +339,16 @@ class _AgentCli:
             input=spec["instructions"],
             env=env,
             api_host=api_host,
-            timeout_ms=timeout,
+            timeout_ms=timeout + self._setup_slack_ms,
         )
         runner = asyncio.create_task(self._executor.execute(launch))
         cancel = asyncio.create_task(signal.wait()) if signal is not None else None
         tasks = [runner] if cancel is None else [runner, cancel]
         try:
             done, _ = await asyncio.wait(
-                tasks, timeout=timeout / 1000, return_when=asyncio.FIRST_COMPLETED
+                tasks,
+                timeout=launch.timeout_ms / 1000,
+                return_when=asyncio.FIRST_COMPLETED,
             )
             if cancel is not None and cancel in done:
                 return artifact("cancelled")
@@ -370,7 +364,10 @@ class _AgentCli:
                 if not task.done():
                     task.cancel()
             await asyncio.gather(*tasks, return_exceptions=True)
-        if len(result.stdout) > _STREAM_LIMIT or len(result.patch) > _STREAM_LIMIT:
+        if (
+            max(len(result.stdout), len(result.stderr), len(result.patch))
+            > _STREAM_LIMIT
+        ):
             return artifact(
                 "failed", "The isolated workspace result exceeds its size limit"
             )
@@ -380,10 +377,40 @@ class _AgentCli:
             if result.exit_code == 0 and summary.get("completed")
             else summary.get("status", "failed")
         )
-        log = _redact(summary.get("text", ""), options["env"])[-_LOG_LIMIT:]
-        output = artifact(status, log)
-        if log and (on_log := options.get("onLog")):
-            on_log(log)
+        lines = list(summary.get("lines", ()))
+        if summary.get("text"):
+            lines.append(summary["text"][-4000:])
+        if unparsed := summary.get("unparsed"):
+            lines.append(f"[agent-run] {unparsed} non-JSON stdout record(s) ignored")
+        if summary.get("missing_session_header"):
+            lines.append(
+                f"[agent-run] pi wrote no session header: {result.stderr[-1000:]}"
+            )
+        if summary.get("unsettled"):
+            lines.append(
+                f"[agent-run] pi ended before agent_settled (exit {result.exit_code})"
+            )
+        if self.name == "pi":
+            requested = argv[argv.index("--model") + 1]
+            expected = _THINKING_SUFFIX.sub("", requested)
+            unexpected = [
+                name for name in summary.get("models", ()) if name != expected
+            ]
+            if unexpected:
+                status = "failed"
+                lines.append(
+                    f"[agent-run] pi answered with {', '.join(unexpected)}, not the requested {requested}"
+                )
+        redacted = [_redact(line, options["env"]) for line in lines]
+        output = artifact(status, "\n".join(redacted)[-_LOG_LIMIT:])
+        if on_log := options.get("onLog"):
+            for line in redacted:
+                try:
+                    on_log(line)
+                except Exception as error:  # noqa: BLE001 - observers cannot affect the run
+                    _LOGGER.debug(
+                        "Agent log observer failed (%s)", type(error).__name__
+                    )
         if usage := summary.get("usage"):
             output["usage"] = usage
         if result.sandbox_id:
@@ -406,10 +433,39 @@ class ClaudeCodeRuntime(_AgentCli):
     def _command(
         self, model: str, environment: Mapping[str, str]
     ) -> tuple[tuple[str, ...], str, Mapping[str, str]]:
-        key = environment.get("ANTHROPIC_API_KEY")
-        if not key:
+        credentials = {
+            name: value
+            for name in (
+                "ANTHROPIC_API_KEY",
+                "ANTHROPIC_AUTH_TOKEN",
+                "ANTHROPIC_BASE_URL",
+            )
+            if (value := environment.get(name))
+        }
+        if not (
+            credentials.get("ANTHROPIC_API_KEY")
+            or credentials.get("ANTHROPIC_AUTH_TOKEN")
+        ):
             raise ValueError(
-                "ANTHROPIC_API_KEY is required for the Claude Code runtime"
+                "ANTHROPIC_API_KEY or ANTHROPIC_AUTH_TOKEN is required for the Claude Code runtime"
+            )
+        base = urlsplit(
+            credentials.get("ANTHROPIC_BASE_URL", "https://api.anthropic.com")
+        )
+        host = base.hostname
+        if (
+            base.scheme != "https"
+            or not host
+            or not _HOST.fullmatch(host)
+            or ".." in host
+            or base.username is not None
+            or base.password is not None
+            or base.port not in (None, 443)
+            or base.query
+            or base.fragment
+        ):
+            raise ValueError(
+                "The Claude Code runtime needs a valid HTTPS model endpoint"
             )
         return (
             (
@@ -426,24 +482,36 @@ class ClaudeCodeRuntime(_AgentCli):
                 "--permission-mode",
                 "acceptEdits",
             ),
-            "api.anthropic.com",
-            {"ANTHROPIC_API_KEY": key},
+            host,
+            credentials,
         )
 
 
-_PI_PROVIDERS = {
-    "anthropic": ("ANTHROPIC_API_KEY", "api.anthropic.com"),
-    "openai": ("OPENAI_API_KEY", "api.openai.com"),
-    "google": ("GEMINI_API_KEY", "generativelanguage.googleapis.com"),
-    "xai": ("XAI_API_KEY", "api.x.ai"),
-    "deepseek": ("DEEPSEEK_API_KEY", "api.deepseek.com"),
-    "moonshotai": ("MOONSHOT_API_KEY", "api.moonshot.ai"),
-    "minimax": ("MINIMAX_API_KEY", "api.minimax.io"),
-    "openrouter": ("OPENROUTER_API_KEY", "openrouter.ai"),
+class PiProviderAccess(TypedDict):
+    keyEnv: str
+    host: str
+
+
+class ResolvedPiModel(TypedDict):
+    provider: str
+    model: str
+    qualified: str
+    access: PiProviderAccess
+
+
+PI_PROVIDERS: Mapping[str, PiProviderAccess] = {
+    "anthropic": {"keyEnv": "ANTHROPIC_API_KEY", "host": "api.anthropic.com"},
+    "openai": {"keyEnv": "OPENAI_API_KEY", "host": "api.openai.com"},
+    "google": {"keyEnv": "GEMINI_API_KEY", "host": "generativelanguage.googleapis.com"},
+    "xai": {"keyEnv": "XAI_API_KEY", "host": "api.x.ai"},
+    "deepseek": {"keyEnv": "DEEPSEEK_API_KEY", "host": "api.deepseek.com"},
+    "moonshotai": {"keyEnv": "MOONSHOT_API_KEY", "host": "api.moonshot.ai"},
+    "minimax": {"keyEnv": "MINIMAX_API_KEY", "host": "api.minimax.io"},
+    "openrouter": {"keyEnv": "OPENROUTER_API_KEY", "host": "openrouter.ai"},
 }
 
 
-_PI_MODELS = {
+DEFAULT_PI_MODEL_MAP: Mapping[str, str] = {
     "claude-fable-5-1": "anthropic/claude-fable-5-1",
     "claude-fable-5": "anthropic/claude-fable-5",
     "claude-opus-5-5": "anthropic/claude-opus-5-5",
@@ -496,32 +564,69 @@ _PI_MODELS = {
     "minimax-m2.7": "minimax/MiniMax-M2.7",
 }
 
+DEFAULT_PI_CLI_PACKAGE = "@earendil-works/pi-coding-agent@1.0.0"
+
+
+def resolve_pi_model(
+    model: str,
+    model_map: Mapping[str, str] = DEFAULT_PI_MODEL_MAP,
+    providers: Mapping[str, PiProviderAccess] = PI_PROVIDERS,
+) -> ResolvedPiModel:
+    qualified = model_map.get(model, model)
+    provider, _, vendor_model = qualified.partition("/")
+    if (
+        provider not in providers
+        or not vendor_model
+        or not _SELECTOR.fullmatch(qualified)
+    ):
+        raise ValueError(
+            "The Pi model requires a registered provider and a model identifier"
+        )
+    access = providers[provider]
+    if not _KEY_ENV.fullmatch(access["keyEnv"]):
+        raise ValueError("Invalid Pi credential environment name")
+    if not _HOST.fullmatch(access["host"]) or ".." in access["host"]:
+        raise ValueError("The Pi provider requires a bare hostname")
+    return {
+        "provider": provider,
+        "model": vendor_model,
+        "qualified": qualified,
+        "access": dict(access),
+    }
+
 
 class PiRuntime(_AgentCli):
     name = "pi"
-    package = "@earendil-works/pi-coding-agent@1.0.0"
+    package = DEFAULT_PI_CLI_PACKAGE
     decode = staticmethod(_decode_pi)
 
     def __init__(
-        self, *, model_map: Mapping[str, str] | None = None, **options
+        self,
+        *,
+        model_map: Mapping[str, str] | None = None,
+        providers: Mapping[str, PiProviderAccess] | None = None,
+        approve_project_files: bool = False,
+        tools: Sequence[str] = ("read", "edit", "write"),
+        **options,
     ) -> None:
         super().__init__(**options)
-        self._models = {**_PI_MODELS, **(model_map or {})}
+        if (
+            not tools
+            or isinstance(tools, str)
+            or any(not _SELECTOR.fullmatch(tool) for tool in tools)
+        ):
+            raise ValueError("Pi requires an explicit list of valid tool names")
+        self._models = {**DEFAULT_PI_MODEL_MAP, **(model_map or {})}
+        self._providers = {**PI_PROVIDERS, **(providers or {})}
+        self._approve_project_files = approve_project_files
+        self._tools = tuple(tools)
 
     def _command(
         self, model: str, environment: Mapping[str, str]
     ) -> tuple[tuple[str, ...], str, Mapping[str, str]]:
-        qualified = self._models.get(model, model)
-        provider, _, vendor_model = qualified.partition("/")
-        if (
-            provider not in _PI_PROVIDERS
-            or not vendor_model
-            or not _SELECTOR.fullmatch(qualified)
-        ):
-            raise ValueError(
-                "The Pi model requires a registered provider and a model identifier"
-            )
-        key_name, host = _PI_PROVIDERS[provider]
+        resolved = resolve_pi_model(model, self._models, self._providers)
+        access = resolved["access"]
+        key_name = access["keyEnv"]
         if not (key := environment.get(key_name)):
             raise ValueError(f"{key_name} is required for the selected Pi model")
         return (
@@ -531,12 +636,17 @@ class PiRuntime(_AgentCli):
                 "json",
                 "--no-session",
                 "--offline",
-                "--no-approve",
+                "--approve" if self._approve_project_files else "--no-approve",
                 "--model",
-                qualified,
+                resolved["qualified"],
                 "--tools",
-                "read,edit,write",
+                ",".join(self._tools),
             ),
-            host,
-            {key_name: key},
+            access["host"],
+            {
+                key_name: key,
+                "PI_OFFLINE": "1",
+                "PI_SKIP_VERSION_CHECK": "1",
+                "PI_TELEMETRY": "0",
+            },
         )
