@@ -4,6 +4,7 @@ package postgresql
 import (
 	"context"
 	"errors"
+	"os"
 	"strings"
 	"sync"
 	"time"
@@ -16,8 +17,8 @@ import (
 )
 
 type Config struct {
-	URL         string
-	Connect     func(context.Context) (*pgx.Conn, error)
+	URL         string                                   `json:"-"`
+	Connect     func(context.Context) (*pgx.Conn, error) `json:"-"`
 	LockClassID int32
 	Stagger     *time.Duration
 	// MaxSessions bounds the dedicated lock connections created by this provider.
@@ -28,6 +29,9 @@ type Config struct {
 	RunUncoordinatedOnLockError bool
 }
 
+func (Config) String() string     { return "PostgreSQL scheduler configuration" }
+func (c Config) GoString() string { return c.String() }
+
 type Lock struct {
 	config  Config
 	connect func(context.Context) (*pgx.Conn, error)
@@ -36,6 +40,9 @@ type Lock struct {
 	closed  bool
 	done    chan struct{}
 }
+
+func (*Lock) String() string     { return "PostgreSQL scheduler run lock" }
+func (l *Lock) GoString() string { return l.String() }
 
 var _ scheduler.RunLock = (*Lock)(nil)
 
@@ -48,6 +55,9 @@ func New(config Config) (*inprocess.Provider, error) {
 }
 
 func NewLock(config Config) (*Lock, error) {
+	if config.Connect == nil && config.URL == "" {
+		config.URL = os.Getenv("DATABASE_URL")
+	}
 	if (config.Connect == nil) == (config.URL == "") || config.MaxSessions < 0 || config.Timeout < 0 || config.Heartbeat < 0 {
 		return nil, errors.New("scheduler PostgreSQL: invalid connection configuration")
 	}
@@ -74,6 +84,7 @@ func NewLock(config Config) (*Lock, error) {
 		}
 		connect = func(ctx context.Context) (*pgx.Conn, error) { return pgx.ConnectConfig(ctx, settings.Copy()) }
 	}
+	config.URL, config.Connect = "", nil
 	return &Lock{config: config, connect: connect, active: make(map[int32]context.CancelFunc), done: make(chan struct{})}, nil
 }
 
@@ -118,10 +129,12 @@ func (l *Lock) RunExclusive(ctx context.Context, name string, hold time.Duration
 		return false, nil
 	}
 
-	monitorDone := make(chan struct{})
-	go l.monitor(life, cancel, conn, monitorDone)
+	monitorDone, monitorStop := make(chan struct{}), make(chan struct{})
+	go l.monitor(life, cancel, conn, monitorDone, monitorStop)
 	finish := func() {
-		cancel()
+		// Finish an in-flight heartbeat before unlocking. Cancelling a pgx query
+		// can close the session before it acknowledges the advisory unlock.
+		close(monitorStop)
 		<-monitorDone
 		unlock, done := context.WithTimeout(context.Background(), l.config.Timeout)
 		_, _ = conn.Exec(unlock, "SELECT pg_advisory_unlock($1, $2)", l.config.LockClassID, key)
@@ -167,16 +180,18 @@ func (l *Lock) reserve(key int32, cancel context.CancelFunc) bool {
 	return true
 }
 
-func (l *Lock) monitor(ctx context.Context, cancel context.CancelFunc, conn *pgx.Conn, done chan struct{}) {
+func (l *Lock) monitor(ctx context.Context, cancel context.CancelFunc, conn *pgx.Conn, done chan<- struct{}, stop <-chan struct{}) {
 	defer close(done)
 	ticker := time.NewTicker(l.config.Heartbeat)
 	defer ticker.Stop()
 	for {
 		select {
+		case <-stop:
+			return
 		case <-ctx.Done():
 			return
 		case <-ticker.C:
-			query, done := context.WithTimeout(ctx, l.config.Timeout)
+			query, done := context.WithTimeout(context.Background(), l.config.Timeout)
 			_, err := conn.Exec(query, "SELECT 1")
 			done()
 			if err != nil {

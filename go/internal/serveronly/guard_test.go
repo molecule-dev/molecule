@@ -95,6 +95,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},
+		{"scheduler-postgresql", "bonds/scheduler/postgresql"},
 		{"secrets-doppler", secretsBonds + "doppler"},
 		{"secrets-molecule", secretsBonds + "molecule"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},

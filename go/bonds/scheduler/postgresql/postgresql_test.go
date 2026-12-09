@@ -2,7 +2,10 @@ package postgresql
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -118,5 +121,49 @@ func TestPostgreSQLSchedulerLockFailurePolicyAndKey(t *testing.T) {
 		if lock.Close(t.Context()) != nil {
 			t.Fatal("lock provider failed to close")
 		}
+	}
+}
+
+func TestPostgreSQLSchedulerAmbientCredentialsAndOrderlyHandoff(t *testing.T) {
+	url := dbtest.PostgreSQLURL(t)
+	t.Setenv("DATABASE_URL", url)
+	ctx, cancel := context.WithTimeout(t.Context(), 6*time.Second)
+	defer cancel()
+	for iteration := range 10 {
+		first, err := NewLock(Config{Heartbeat: time.Millisecond})
+		if err != nil {
+			t.Fatalf("configured scheduler could not use its ambient connection binding: %v", err)
+		}
+		second, err := NewLock(Config{URL: url, Heartbeat: time.Millisecond})
+		if err != nil {
+			t.Fatal(err)
+		}
+		name := fmt.Sprintf("go-handoff-%d", iteration)
+		run := func(context.Context) error { return nil }
+		if ran, err := first.RunExclusive(ctx, name, time.Hour, run); err != nil || !ran {
+			t.Fatalf("scheduler could not hold the live advisory lock: %v", err)
+		}
+		if err := first.Close(ctx); err != nil {
+			t.Fatal(err)
+		}
+		if ran, err := second.RunExclusive(ctx, name, 0, run); err != nil || !ran {
+			t.Fatalf("immediate scheduler handoff did not acquire the live lock: %v", err)
+		}
+		if err := second.Close(ctx); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestPostgreSQLSchedulerConfigurationRedactsConnection(t *testing.T) {
+	const marker = "go-fake-scheduler-password"
+	config := Config{URL: "postgres://go-user:" + marker + "@localhost/go-scheduler", Heartbeat: time.Second}
+	lock, err := NewLock(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), marker) || strings.Contains(fmt.Sprintf("%+v %#v %+v %#v", config, config, lock, lock), marker) {
+		t.Fatal("scheduler configuration exposed the connection credential")
 	}
 }
