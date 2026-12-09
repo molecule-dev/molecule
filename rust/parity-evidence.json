@@ -784,12 +784,24 @@
         "case": "extraction_validates_field_types_confidence_and_required_fields",
         "mode": "contract",
         "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
+      },
+      {
+        "case": "extraction_preserves_the_typescript_result_shape_and_required_field_order",
+        "mode": "contract",
+        "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs",
+        "receipt": "rust/evidence/document-extraction-typescript-contract.json"
+      },
+      {
+        "case": "extraction_live_openai_extracts_a_public_invoice_and_reports_missing_fields",
+        "mode": "vendor-live",
+        "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs",
+        "receipt": "rust/evidence/openai-document-extraction-live.json"
       }
     ],
     "implementation": [
       "rust/crates/ai-text/src/extraction.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-email-composer": {
     "checks": [

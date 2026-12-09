@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "f82405844d270d72deb2dbb45b9d74820bc76436",
+  "sourceTree": "56aedfccd9bc7b823a2d5257bfb2d354dcae9766",
+  "case": "extraction_live_openai_extracts_a_public_invoice_and_reports_missing_fields",
+  "mode": "vendor-live",
+  "runDate": "2026-12-09",
+  "environment": "molecule saved Cloud with configured OpenAI sandbox credential",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-text",
+    "--test",
+    "draft_extraction_contract",
+    "extraction",
+    "--",
+    "--include-ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "endpoint": "OpenAI Responses",
+    "model": "gpt-4o-mini",
+    "streamedText": true,
+    "publicSyntheticInvoice": true,
+    "requiredFieldReporting": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
