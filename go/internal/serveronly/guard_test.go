@@ -76,6 +76,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"audio-render", "utilities/audiorender"},
 		{"video-render", "utilities/videorender"},
 		{"image-compositor", "utilities/imagecompositor"},
+		{"image-jimp", "bonds/image/jimp"},
+		{"image-sharp", "bonds/image/sharp"},
 		{"git-workspace", "utilities/gitworkspace"},
 		{"formula-engine", "utilities/formulaengine"},
 		{"weather-open-meteo", "bonds/weather/openmeteo"},

@@ -13,13 +13,14 @@ import (
 
 	bondimage "github.com/molecule-dev/molecule/go/core/image"
 	"github.com/molecule-dev/molecule/go/internal/imagewire"
-	_ "golang.org/x/image/bmp"
+	"golang.org/x/image/bmp"
 	"golang.org/x/image/tiff"
 )
 
 const maxInput = 32 << 20
 const maxDimension = 8192
 const maxPixels = 16 << 20
+const bmpFormat bondimage.Format = "bmp"
 
 type Config struct{ DefaultQuality int }
 
@@ -112,6 +113,8 @@ func (p *Provider) encode(ctx context.Context, input image.Image, format bondima
 		err = gif.Encode(&output, input, nil)
 	case bondimage.TIFF:
 		err = tiff.Encode(&output, input, &tiff.Options{Compression: tiff.Deflate})
+	case bmpFormat:
+		err = bmp.Encode(&output, input)
 	default:
 		return nil, bondimage.ErrUnsupported
 	}
@@ -125,10 +128,10 @@ func (p *Provider) encode(ctx context.Context, input image.Image, format bondima
 }
 
 func outputFormat(format bondimage.Format) bondimage.Format {
-	if !supported(format) {
-		return bondimage.PNG
+	if supported(format) || format == bmpFormat {
+		return format
 	}
-	return format
+	return bondimage.PNG
 }
 
 func (p *Provider) Convert(ctx context.Context, input []byte, format bondimage.Format, quality int) ([]byte, error) {

@@ -12,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/image/jimp"
 	bondimage "github.com/molecule-dev/molecule/go/core/image"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"golang.org/x/image/bmp"
 )
 
 func TestNativeImageTransformContract(t *testing.T) {
@@ -106,6 +107,37 @@ func TestNativeImageTransformContract(t *testing.T) {
 	optimized, err := bondimage.Optimize(ctx, &registry, input, bondimage.OptimizeOptions{Format: bondimage.JPEG, Quality: 60})
 	if err != nil || len(optimized) < 2 || !bytes.HasPrefix(optimized, []byte("\xff\xd8")) {
 		t.Fatalf("optimized JPEG size = %d, %v", len(optimized), err)
+	}
+}
+
+func TestJimpTransformsPreserveBMPInputFormat(t *testing.T) {
+	ctx := t.Context()
+	provider, err := jimp.New(jimp.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	picture := image.NewRGBA(image.Rect(0, 0, 3, 2))
+	red := color.RGBA{R: 255, A: 255}
+	picture.SetRGBA(0, 0, red)
+	var wire bytes.Buffer
+	if err := bmp.Encode(&wire, picture); err != nil {
+		t.Fatal(err)
+	}
+	input := wire.Bytes()
+	flopped, err := provider.Flop(ctx, input)
+	if err != nil || !bytes.HasPrefix(flopped, []byte("BM")) || pixel(decode(t, flopped), 2, 0).R != 255 {
+		t.Fatalf("BMP horizontal flip lost format or pixels: %v", err)
+	}
+	optimized, err := provider.Optimize(ctx, input, bondimage.OptimizeOptions{})
+	if err != nil || !bytes.HasPrefix(optimized, []byte("BM")) {
+		t.Fatalf("default BMP optimization changed its format: %v", err)
+	}
+	metadata, err := provider.GetMetadata(ctx, optimized)
+	if err != nil || metadata.Format != "bmp" || metadata.Width != 3 || metadata.Height != 2 {
+		t.Fatalf("BMP metadata changed: %+v, %v", metadata, err)
+	}
+	if _, err := provider.Convert(ctx, input, bondimage.Format("bmp"), 0); !errors.Is(err, bondimage.ErrUnsupported) {
+		t.Fatalf("explicit BMP conversion unexpectedly returned %v", err)
 	}
 }
 
