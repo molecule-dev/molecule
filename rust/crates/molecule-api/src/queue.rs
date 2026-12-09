@@ -8,6 +8,7 @@ use std::pin::Pin;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use futures_util::{StreamExt, stream::FuturesUnordered};
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
@@ -380,8 +381,8 @@ impl Drop for Subscription {
     }
 }
 
-/// Run a handler for new deliveries. Completing the handler successfully
-/// acknowledges the message. Retries are bounded by the delivery count.
+/// Handle up to `options.max_messages` deliveries concurrently, acknowledging
+/// successful handlers and leaving retry limits to the active queue.
 pub fn subscribe(
     queue: Arc<dyn Queue>,
     mut options: ReceiveOptions,
@@ -391,25 +392,56 @@ pub fn subscribe(
         options.wait = Duration::from_secs(1);
     }
     let task = tokio::spawn(async move {
+        if options.max_messages == 0 {
+            return;
+        }
+        let queue = queue.as_ref();
+        let handler = &handler;
+        let mut in_flight = FuturesUnordered::new();
+        let mut receiving: Option<QueueFuture<'_, Vec<Delivery>>> = None;
+        let mut retry_delay = Duration::ZERO;
         loop {
-            match queue.receive(options).await {
-                Ok(deliveries) if deliveries.is_empty() => {
-                    tokio::time::sleep(Duration::from_millis(25)).await;
-                }
-                Ok(deliveries) => {
-                    for delivery in deliveries {
-                        let result = if handler(&delivery).await.is_ok() {
-                            delivery.ack().await
-                        } else {
-                            delivery.handler_failed().await
-                        };
-                        if matches!(result, Err(QueueError::Closed)) {
-                            return;
-                        }
+            let available = options.max_messages.saturating_sub(in_flight.len());
+            if available > 0 && receiving.is_none() {
+                let receive_options = ReceiveOptions {
+                    max_messages: available,
+                    ..options
+                };
+                // Keep the receive alive across handler completions. Cancelling a
+                // broker request after it acquired leases may strand those deliveries.
+                receiving = Some(Box::pin(async move {
+                    if !retry_delay.is_zero() {
+                        tokio::time::sleep(retry_delay).await;
+                    }
+                    queue.receive(receive_options).await
+                }));
+            }
+            tokio::select! {
+                Some(result) = in_flight.next(), if !in_flight.is_empty() => {
+                    if matches!(result, Err(QueueError::Closed)) {
+                        return;
                     }
                 }
-                Err(QueueError::Closed) => return,
-                Err(_) => tokio::time::sleep(Duration::from_secs(1)).await,
+                received = async { receiving.as_mut().expect("receive is active").await }, if receiving.is_some() => {
+                    receiving = None;
+                    retry_delay = match received {
+                        Ok(deliveries) if deliveries.is_empty() => Duration::from_millis(25),
+                        Ok(deliveries) => {
+                            for delivery in deliveries {
+                                in_flight.push(async move {
+                                    if handler(&delivery).await.is_ok() {
+                                        delivery.ack().await
+                                    } else {
+                                        delivery.handler_failed().await
+                                    }
+                                });
+                            }
+                            Duration::ZERO
+                        }
+                        Err(QueueError::Closed) => return,
+                        Err(_) => Duration::from_secs(1),
+                    };
+                }
             }
         }
     });

@@ -12038,6 +12038,11 @@
           "case": "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
+        {
+          "case": "memory_subscriber_refills_a_free_slot_without_waiting_for_earlier_handlers",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
         }
       ],
       "implementation": [
@@ -12081,6 +12086,11 @@
         },
         {
           "case": "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
+        {
+          "case": "memory_subscriber_refills_a_free_slot_without_waiting_for_earlier_handlers",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
         }

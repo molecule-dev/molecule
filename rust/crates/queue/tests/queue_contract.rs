@@ -253,6 +253,84 @@ async fn memory_queue_contract_and_expired_receipts() {
 }
 
 #[tokio::test]
+async fn memory_subscriber_refills_a_free_slot_without_waiting_for_earlier_handlers() {
+    let provider = Memory::default();
+    let queue = provider
+        .queue(QueueName::new("rust-concurrent-subscriber").unwrap())
+        .await
+        .unwrap();
+    for index in 0..4 {
+        queue.send(Message::new(json!(index))).await.unwrap();
+    }
+    let controls = Arc::new(std::array::from_fn::<_, 4, _>(|_| {
+        tokio::sync::Semaphore::new(0)
+    }));
+    let (started, mut observed) = mpsc::channel(4);
+    let subscription = subscribe(
+        queue.clone(),
+        ReceiveOptions {
+            max_messages: 2,
+            ..ReceiveOptions::default()
+        },
+        {
+            let controls = controls.clone();
+            move |delivery| {
+                let controls = controls.clone();
+                let started = started.clone();
+                Box::pin(async move {
+                    let index = usize::try_from(delivery.body.as_u64().unwrap()).unwrap();
+                    started.send(index).await.map_err(|_| QueueError::Closed)?;
+                    controls[index]
+                        .acquire()
+                        .await
+                        .map_err(|_| QueueError::Closed)?
+                        .forget();
+                    Ok(())
+                })
+            }
+        },
+    );
+    let deadline = Duration::from_secs(2);
+    let first = tokio::time::timeout(deadline, observed.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    let second = tokio::time::timeout(deadline, observed.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!([first.min(second), first.max(second)], [0, 1]);
+    assert!(observed.try_recv().is_err());
+
+    controls[1].add_permits(1);
+    assert_eq!(
+        tokio::time::timeout(deadline, observed.recv())
+            .await
+            .unwrap(),
+        Some(2)
+    );
+    assert!(observed.try_recv().is_err());
+    controls[2].add_permits(1);
+    assert_eq!(
+        tokio::time::timeout(deadline, observed.recv())
+            .await
+            .unwrap(),
+        Some(3)
+    );
+
+    controls[0].add_permits(1);
+    controls[3].add_permits(1);
+    tokio::time::timeout(deadline, async {
+        while queue.size().await.unwrap() != 0 {
+            tokio::task::yield_now().await;
+        }
+    })
+    .await
+    .unwrap();
+    subscription.unsubscribe().await;
+}
+
+#[tokio::test]
 async fn memory_queue_preserves_creation_options_retention_and_delivery_counts() {
     let retry_delay = Duration::from_millis(40);
     let provider = Memory::new(MemoryOptions {
