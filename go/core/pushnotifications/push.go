@@ -96,6 +96,9 @@ type VAPIDKeys struct {
 	PrivateKey string `json:"privateKey"`
 }
 
+func (VAPIDKeys) String() string     { return "Web Push signing key pair" }
+func (k VAPIDKeys) GoString() string { return k.String() }
+
 type VAPIDConfig struct {
 	Subject string `json:"email"`
 	VAPIDKeys

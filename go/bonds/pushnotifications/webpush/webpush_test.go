@@ -14,6 +14,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -26,6 +27,49 @@ import (
 
 	"github.com/molecule-dev/molecule/go/core/pushnotifications"
 )
+
+func TestWebPushConfigurationPrecedenceAndRedaction(t *testing.T) {
+	t.Setenv("VAPID_PUBLIC_KEY", "")
+	t.Setenv("VAPID_PRIVATE_KEY", "")
+	t.Setenv("VAPID_EMAIL", "mailto:original@example.test")
+	provider, err := New(Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	keys, err := provider.GenerateVAPIDKeys()
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("VAPID_PRIVATE_KEY", keys.PrivateKey)
+	t.Setenv("VAPID_PUBLIC_KEY", keys.PublicKey)
+	config := Config{VAPID: &pushnotifications.VAPIDConfig{Subject: "mailto:go-override@example.test"}}
+	provider, err = New(config)
+	if err != nil {
+		t.Fatal("explicit contact with ambient signing keys was rejected")
+	}
+	identity, err := provider.identity()
+	if err != nil || identity.Subject != "go-override@example.test" || provider.PublicKey() != keys.PublicKey {
+		t.Fatal("effective Web Push contact or public key was lost")
+	}
+	for _, invalid := range []string{"https://example.test/contact?token=go-unexpected", "mailto:go-override@example.test?subject=go-extra", "mailto:https://example.test/contact"} {
+		if err := provider.Configure(&pushnotifications.VAPIDConfig{Subject: invalid}); !errors.Is(err, pushnotifications.ErrInvalid) {
+			t.Fatal("a contact address with unexpected metadata was accepted")
+		}
+	}
+	if current, err := provider.identity(); err != nil || current.Subject != identity.Subject {
+		t.Fatal("an invalid configuration replaced the working key pair")
+	}
+	config.VAPID.VAPIDKeys = keys
+	encoded, err := json.Marshal(config)
+	diagnostics := fmt.Sprintf("%v %#v %v %#v", config, config, provider, keys)
+	if err != nil || strings.Contains(string(encoded), keys.PrivateKey) || strings.Contains(diagnostics, keys.PrivateKey) {
+		t.Fatal("Web Push configuration diagnostics exposed the private signing key")
+	}
+	definitions := SecretDefinitions()
+	if len(definitions) != 3 || definitions[0].Key != "VAPID_PUBLIC_KEY" || definitions[1].Key != "VAPID_PRIVATE_KEY" || definitions[2].Key != "VAPID_EMAIL" {
+		t.Fatal("the VAPID credential declarations are incomplete")
+	}
+}
 
 func TestWebPushEncryptedDeliveryAndGoneSubscription(t *testing.T) {
 	generator, err := New(Config{})

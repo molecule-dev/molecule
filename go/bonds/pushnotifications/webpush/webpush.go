@@ -3,6 +3,7 @@ package webpush
 
 import (
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/ecdh"
 	"crypto/tls"
@@ -22,15 +23,28 @@ import (
 	native "github.com/SherClockHolmes/webpush-go"
 
 	"github.com/molecule-dev/molecule/go/core/pushnotifications"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/publicnet"
 )
 
 type Config struct {
-	VAPID   *pushnotifications.VAPIDConfig
+	VAPID   *pushnotifications.VAPIDConfig `json:"-"`
 	Timeout time.Duration
 	// AllowPrivateTargets accepts trusted TLS fixtures and operator-managed endpoints.
 	AllowPrivateTargets bool
 	Roots               *x509.CertPool
+}
+
+func (Config) String() string     { return "Web Push provider configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions declares the application's VAPID keys and contact address.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{
+		{Key: "VAPID_PUBLIC_KEY", Description: "Web Push public signing key for browser subscriptions"},
+		{Key: "VAPID_PRIVATE_KEY", Description: "Web Push private key matching the public signing key"},
+		{Key: "VAPID_EMAIL", Description: "Web Push contact address sent to push services", Example: "mailto:you@example.com"},
+	}
 }
 
 type Provider struct {
@@ -38,6 +52,9 @@ type Provider struct {
 	mu     sync.RWMutex
 	vapid  pushnotifications.VAPIDConfig
 }
+
+func (*Provider) String() string     { return "Web Push provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 var _ pushnotifications.Provider = (*Provider)(nil)
 
@@ -71,7 +88,9 @@ func New(config Config) (*Provider, error) {
 func (p *Provider) Configure(input *pushnotifications.VAPIDConfig) error {
 	config := environment()
 	if input != nil {
-		config = *input
+		config.Subject = cmp.Or(input.Subject, config.Subject)
+		config.PublicKey = cmp.Or(input.PublicKey, config.PublicKey)
+		config.PrivateKey = cmp.Or(input.PrivateKey, config.PrivateKey)
 	}
 	valid, err := validateVAPID(config)
 	if err != nil {
@@ -87,10 +106,14 @@ func validateVAPID(config pushnotifications.VAPIDConfig) (pushnotifications.VAPI
 	if config.Subject == "" || config.PrivateKey == "" || config.PublicKey == "" {
 		return pushnotifications.VAPIDConfig{}, pushnotifications.ErrNoVAPIDKeys
 	}
-	config.Subject = strings.TrimPrefix(config.Subject, "mailto:")
-	if strings.HasPrefix(config.Subject, "https:") {
+	subject, mailto := strings.CutPrefix(config.Subject, "mailto:")
+	config.Subject = subject
+	if strings.ContainsAny(config.Subject, "?#") {
+		return pushnotifications.VAPIDConfig{}, pushnotifications.ErrInvalid
+	}
+	if !mailto && strings.HasPrefix(config.Subject, "https:") {
 		address, err := url.Parse(config.Subject)
-		if err != nil || address.Hostname() == "" || address.User != nil || address.Fragment != "" {
+		if err != nil || address.Hostname() == "" || address.User != nil {
 			return pushnotifications.VAPIDConfig{}, pushnotifications.ErrInvalid
 		}
 	} else {
