@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math"
 	"slices"
 	"strings"
 	"time"
@@ -192,10 +193,10 @@ func encodeCollections(variables []Variable, tags []string) (string, string, err
 
 type listEntry struct{ id, createdAt string }
 
-func listEntries(ctx context.Context, store database.DataStore, where []database.Condition, tags []string, entries map[string]listEntry) error {
+func listEntries(ctx context.Context, store database.DataStore, where []database.Condition, tags []string, entries map[string]listEntry, fetchLimit int) error {
 	const batchSize = 250
-	limit := batchSize
-	for start := 0; ; start += batchSize {
+	for start := 0; start < fetchLimit; {
+		limit := min(batchSize, fetchLimit-start)
 		options := database.FindOptions{Where: where, Select: []string{"id", "createdAt"}, Order: byCreation, Limit: &limit, Offset: start}
 		if len(tags) != 0 {
 			options.Select = append(options.Select, "tags")
@@ -218,10 +219,12 @@ func listEntries(ctx context.Context, store database.DataStore, where []database
 			id := resourcewire.ID(row["id"])
 			entries[id] = listEntry{id, resourcewire.Time(row["createdAt"])}
 		}
-		if len(rows) < batchSize {
+		if len(rows) < limit {
 			return nil
 		}
+		start += limit
 	}
+	return nil
 }
 
 func (s *Service) List(ctx context.Context, query Query) (Page, error) {
@@ -230,8 +233,10 @@ func (s *Service) List(ctx context.Context, query Query) (Page, error) {
 		limit = 50
 	}
 	limit = min(500, max(1, limit))
-	offset := max(0, query.Offset)
+	offset := query.Offset
 	result := Page{Data: []Template{}, Limit: limit, Offset: offset}
+	window := min(offset, int64(math.MaxInt)-limit) + limit
+	fetchLimit := int(max(200, window))
 	var common []database.Condition
 	if query.ResourceType != "" {
 		if !validString(query.ResourceType, 1, 255) {
@@ -246,16 +251,20 @@ func (s *Service) List(ctx context.Context, query Query) (Page, error) {
 		common = append(common, eq("createdBy", query.CreatedBy))
 	}
 	entries := make(map[string]listEntry)
-	if err := listEntries(ctx, s.store, append(slices.Clone(common), eq("isPublic", true)), query.Tags, entries); err != nil {
+	if err := listEntries(ctx, s.store, append(slices.Clone(common), eq("isPublic", true)), query.Tags, entries, fetchLimit); err != nil {
 		return Page{}, err
 	}
 	if !query.PublicOnly && uuid.Valid(query.ViewerID) && (query.CreatedBy == "" || query.CreatedBy == query.ViewerID) {
-		if err := listEntries(ctx, s.store, append(common, eq("createdBy", query.ViewerID), eq("isPublic", false)), query.Tags, entries); err != nil {
+		if err := listEntries(ctx, s.store, append(common, eq("createdBy", query.ViewerID)), query.Tags, entries, fetchLimit); err != nil {
 			return Page{}, err
 		}
 	}
 	result.Total = len(entries)
 	if offset >= int64(result.Total) {
+		return result, nil
+	}
+	start, end := templateSliceIndex(offset, result.Total), templateSliceIndex(offset+limit, result.Total)
+	if start >= end {
 		return result, nil
 	}
 	ordered := make([]listEntry, 0, len(entries))
@@ -268,7 +277,7 @@ func (s *Service) List(ctx context.Context, query Query) (Page, error) {
 		}
 		return strings.Compare(a.id, b.id)
 	})
-	selected := ordered[offset:min(offset+limit, int64(result.Total))]
+	selected := ordered[start:end]
 	ids := make([]string, 0, len(selected))
 	for _, entry := range selected {
 		ids = append(ids, entry.id)
@@ -289,4 +298,11 @@ func (s *Service) List(ctx context.Context, query Query) (Page, error) {
 		}
 	}
 	return result, nil
+}
+
+func templateSliceIndex(index int64, total int) int {
+	if index < 0 {
+		index += int64(total)
+	}
+	return int(min(int64(total), max(0, index)))
 }

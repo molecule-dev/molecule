@@ -1,11 +1,14 @@
 package app
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"path/filepath"
 	"slices"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
@@ -13,6 +16,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/template"
 )
 
@@ -134,4 +138,39 @@ func templateHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(204, "DELETE", path, owner, "")
 	f.call(404, "GET", path, owner, "")
+	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
+	if err := store.WithinTransaction(t.Context(), func(ctx context.Context, tx database.DataStore) error {
+		start := time.Date(2026, 12, 7, 0, 0, 0, 0, time.UTC)
+		for i := range 205 {
+			name := fmt.Sprintf("go-template-page-%03d", i)
+			stamp := start.Add(time.Duration(i) * time.Second)
+			_, err := tx.Create(ctx, "resource-templates", database.Record{"id": uuid.New(), "resourceType": "go-pagination", "slug": name,
+				"name": name, "snapshot": "{}", "tags": `["go-page"]`, "createdBy": ownerID, "isPublic": true, "createdAt": stamp, "updatedAt": stamp})
+			if err != nil {
+				return err
+			}
+		}
+		return nil
+	}); err != nil {
+		t.Fatal("could not seed the isolated template page")
+	}
+	const publicPath = route + "?resourceType=go-pagination&tags=%EF%BB%BFgo-page%C2%A0"
+	for _, example := range []struct {
+		query, first string
+		limit, count int
+		offset       int64
+	}{
+		{"&limit=2", "go-template-page-204", 2, 200, 0},
+		{"&limit=2&offset=202", "go-template-page-002", 2, 204, 202},
+		{"&limit=1&offset=-2", "go-template-page-006", 1, 200, -2},
+		{"&limit=2&offset=-1", "", 2, 200, -1},
+	} {
+		if err := json.Unmarshal(f.call(200, "GET", publicPath+example.query, outsider, "").Body.Bytes(), &page); err != nil ||
+			page.Limit != int64(example.limit) || page.Offset != example.offset || page.Total != example.count {
+			t.Fatalf("template paging metadata did not match TypeScript for %s", example.query)
+		}
+		if example.first == "" && len(page.Data) != 0 || example.first != "" && (len(page.Data) != example.limit || page.Data[0].Slug != example.first) {
+			t.Fatalf("template page did not match TypeScript slice boundaries for %s", example.query)
+		}
+	}
 }

@@ -10,6 +10,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/template"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var templateSchema = []string{
@@ -66,20 +67,23 @@ func (h handlers) createTemplate(w http.ResponseWriter, r *http.Request, viewer 
 
 func (h handlers) listTemplates(w http.ResponseWriter, r *http.Request, viewer identity) {
 	params := r.URL.Query()
-	limit, _ := decimalPrefix(params.Get("limit"))
-	offset, _ := decimalPrefix(params.Get("offset"))
+	limit, offset := queryDecimalBounds(r)
 	tags := params["tags"]
 	if len(tags) == 1 {
 		tags = nil
 		for part := range strings.SplitSeq(params.Get("tags"), ",") {
-			if part = strings.TrimSpace(part); part != "" {
+			if part = strings.TrimFunc(part, validation.JavaScriptWhitespace); part != "" {
 				tags = append(tags, part)
 			}
 		}
 	}
-	publicOnly := params.Get("publicOnly")
-	query := template.Query{ViewerID: viewer.UserID, ResourceType: params.Get("resourceType"), CreatedBy: params.Get("createdBy"),
-		PublicOnly: publicOnly == "1" || publicOnly == "true", Tags: tags, Limit: limit, Offset: offset}
+	publicOnly := len(params["publicOnly"]) == 1 && (params.Get("publicOnly") == "1" || params.Get("publicOnly") == "true")
+	createdBy := params.Get("createdBy")
+	if params.Has("createdBy") && (len(params["createdBy"]) != 1 || createdBy == "") {
+		publicOnly = true
+	}
+	query := template.Query{ViewerID: viewer.UserID, ResourceType: params.Get("resourceType"), CreatedBy: createdBy,
+		PublicOnly: publicOnly, Tags: tags, Limit: int64(limit), Offset: int64(offset)}
 	value, err := h.templates.List(r.Context(), query)
 	templateResponse(w, 200, value, err, "listFailed", "Failed to list templates")
 }
