@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "case": "nominatim_live_locates_public_city",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T09:57:49Z",
+  "runtimeCommit": "1495b9454c5f64e9d07dacea496c2097ea98b0f4",
+  "sourceTree": "82cb28e6a89f8f7f9f857d9ebd4bd38bb3c96719",
+  "environment": "molecule saved Cloud",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-geolocation-open",
+    "--test",
+    "open_geolocation_contract",
+    "nominatim_live_locates_public_city",
+    "--",
+    "--ignored"
+  ],
+  "scope": {
+    "operations": ["Public city search", "Reverse geocoding of the returned public coordinates"],
+    "expectedCountry": "EE",
+    "requests": 2,
+    "writes": 0,
+    "autocomplete": "Self-hosted protocol fixture"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

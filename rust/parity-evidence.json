@@ -5094,7 +5094,7 @@
         "case": "nominatim_live_locates_public_city",
         "mode": "vendor-live",
         "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
-        "receipt": "rust/evidence/nominatim-public-address-live.json"
+        "receipt": "rust/evidence/nominatim-public-geocode-and-reverse-live.json"
       }
     ],
     "implementation": [
