@@ -43,6 +43,7 @@
   "localRechecks": [
     "rust/evidence/follow-tag-native-routes-live.json",
     "rust/evidence/audit-database-scoped-tables-local.json",
-    "rust/evidence/feature-flags-database-scoped-local.json"
+    "rust/evidence/feature-flags-database-scoped-local.json",
+    "rust/evidence/postgres-leadership-configured-local.json"
   ]
 }
