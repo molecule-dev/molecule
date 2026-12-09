@@ -4,12 +4,12 @@ import io
 import json
 import shutil
 import subprocess
+from base64 import b64encode
 from pathlib import Path
 
 import httpx
 import pytest
 from fastapi import FastAPI
-
 from molecule_api.canvas_render import (
     CanvasDocument,
     create_canvas_render_handler,
@@ -147,6 +147,131 @@ async def test_png_dpi_transforms_and_inline_image():
         await render_png(VECTOR, {"format": "png"})
     with pytest.raises(ValueError, match="raster limit"):
         await render_png(raster, {"format": "png", "dpi": 100_000})
+
+
+async def test_managed_canvas_matches_native_png_and_http_contract(
+    monkeypatch, run_original_provider
+):
+    import os
+    from hashlib import sha256
+
+    packages = os.getenv("MOLECULE_TEST_CANVAS_JS_DIR")
+    if not packages:
+        pytest.skip("The pinned Node canvas runtime is required")
+    monkeypatch.setenv("CANVAS_NODE_PACKAGES", packages)
+    image = pytest.importorskip("PIL.Image")
+    source = io.BytesIO()
+    image.new("RGBA", (3, 2), "#764be9ff").save(source, format="PNG")
+    inline = "data:image/png;base64," + b64encode(source.getvalue()).decode("ascii")
+    doc = {
+        **VECTOR,
+        "layers": [
+            *VECTOR["layers"][:-1],
+            {"kind": "image", "x": 1, "y": 1, "width": 3, "height": 2, "src": inline},
+            {
+                "kind": "text",
+                "x": 10,
+                "y": 35,
+                "fontFamily": "DejaVu Sans",
+                "text": "Éesti ☀",
+            },
+        ],
+    }
+    cases = [
+        {"doc": doc, "options": {"format": "png", "width": 73, "height": 53, "dpi": 2}},
+        {"doc": doc, "options": {"format": "svg", "width": 72}},
+        {"doc": doc, "options": {"format": "pdf", "width": 70, "height": 45}},
+        None,
+        {},
+        {"doc": {"width": 10, "height": 10}},
+        {"doc": {"width": "10", "height": 10, "layers": []}},
+        {"doc": {"width": 10, "height": 10, "layers": []}},
+        {"doc": {**doc, "background": 42}, "options": {"format": "png"}},
+        {
+            "doc": {
+                **doc,
+                "layers": [{"kind": "image", "x": 0, "y": 0, "width": 2, "height": 2}],
+            },
+            "options": {"format": "svg"},
+        },
+        {"doc": doc, "options": {"format": "png", "dpi": "2"}},
+    ]
+    expected = await run_original_provider(
+        "utilities/canvas-render",
+        r"""
+        const {createHash} = await import('node:crypto');
+        const handle = provider.createCanvasRenderHandler({filename:'fixture'});
+        const result = [];
+        for (const body of data.cases) {
+          const response = {headers:{}};
+          await handle({body}, {
+            setStatus(status) {response.status=status;},
+            setHeader(key, value) {response.headers[key.toLowerCase()]=value;},
+            sendJson(document) {response.error=document;},
+            sendBuffer(buffer) {response.digest=createHash('sha256').update(buffer).digest('hex');},
+          });
+          result.push(response);
+        }
+        const {doc, options} = data.cases[0];
+        const bufferDoc = {...doc, layers:doc.layers.map(layer => {
+          if (layer.kind !== 'image') return layer;
+          const {src, ...rest} = layer;
+          return {...rest, buffer:Buffer.from(src.split(',')[1], 'base64')};
+        })};
+        const buffer = await provider.renderPng(bufferDoc, options);
+        console.log(JSON.stringify({result,bytes:createHash('sha256').update(buffer).digest('hex')}));
+        """,
+        {"cases": cases},
+        fixtures=(packages,),
+    )
+    app = FastAPI()
+    app.post("/render")(create_canvas_render_handler(filename="fixture"))
+    actual = []
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://localhost"
+    ) as client:
+        for body in cases:
+            response = await client.post("/render", json=body)
+            if response.status_code != 200:
+                actual.append(
+                    {
+                        "status": response.status_code,
+                        "headers": {},
+                        "error": response.json(),
+                    }
+                )
+                continue
+            actual.append(
+                {
+                    "status": 200,
+                    "headers": {
+                        name: response.headers[name]
+                        for name in (
+                            "content-type",
+                            "content-disposition",
+                            "content-length",
+                        )
+                    },
+                    "digest": sha256(response.content).hexdigest(),
+                }
+            )
+    assert actual == expected["result"]
+    buffer_doc = {
+        **doc,
+        "layers": [
+            {
+                **{key: value for key, value in layer.items() if key != "src"},
+                "buffer": source.getvalue(),
+            }
+            if layer["kind"] == "image"
+            else layer
+            for layer in doc["layers"]
+        ],
+    }
+    assert (
+        sha256(await render_png(buffer_doc, cases[0]["options"])).hexdigest()
+        == expected["bytes"]
+    )
 
 
 async def test_asgi_download_validation_and_pdf_assembly():

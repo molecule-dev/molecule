@@ -2900,16 +2900,23 @@
       "source": "packages/api/utilities/canvas-render",
       "version": "1.0.5",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_canvas_render.py",
           "case": "byte equivalence with public TypeScript SVG and ASCII PDF, valid UTF-8 SVG metadata within PDF, native PNG pixel and dimension checks, and ASGI attachment handling",
           "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_canvas_render.py",
+          "case": "Original TypeScript and the managed Python renderer produce identical PNG bytes for grouped transforms, vector paths, text and inline raster images, match SVG and Unicode PDF output, and agree on attachment headers and malformed inputs.",
+          "mode": "local-live"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/canvas_render.py"
+        "python/src/molecule_api/canvas_render.py",
+        "python/src/molecule_api/canvas_native.py",
+        "python/src/molecule_api/canvas_worker.mjs"
       ]
     },
     "@molecule/api-channel": {

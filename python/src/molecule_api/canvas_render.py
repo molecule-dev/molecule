@@ -11,6 +11,8 @@ from typing import Any, Literal, NotRequired, TypedDict, cast
 from fastapi import Request
 from starlette.responses import JSONResponse, Response
 
+from molecule_api.canvas_native import canvas_packages, render_managed_png
+
 type CanvasRenderFormat = Literal["png", "svg", "pdf"]
 type Layer = Mapping[str, Any]
 type RasterAdapter = Callable[[bytes, int, int], bytes]
@@ -295,6 +297,8 @@ async def render_png(
     if max(pixels_w, pixels_h) > 32_768 or pixels_w * pixels_h > 64_000_000:
         raise ValueError("Requested PNG dimensions exceed the canvas raster limit")
     svg = _svg(doc, pixels_w, pixels_h, raster=True)
+    if adapter is None and (packages := canvas_packages()) is not None:
+        return await render_managed_png(doc, options, packages)
     return await asyncio.to_thread(adapter or _vips_raster, svg, pixels_w, pixels_h)
 
 
@@ -388,10 +392,20 @@ def create_canvas_render_handler(
             body = None
         if not isinstance(body, dict):
             return JSONResponse({"error": "Request body must be a JSON object"}, 400)
-        doc, options = body.get("doc", body.get("document")), body.get("options")
+        doc = body.get("doc")
+        if doc is None:
+            doc = body.get("document")
+        options = body.get("options")
         if not isinstance(doc, dict):
             return JSONResponse(
-                {"error": "Request body must contain a canvas document"}, 400
+                {"error": "Request body must contain `doc` (the canvas document)"}, 400
+            )
+        layers = doc.get("layers")
+        if not isinstance(layers, list):
+            return JSONResponse({"error": "doc.layers must be an array"}, 400)
+        if any(type(doc.get(name)) not in {int, float} for name in ("height", "width")):
+            return JSONResponse(
+                {"error": "doc.width and doc.height must be numbers"}, 400
             )
         if not isinstance(options, dict) or options.get("format") not in (
             "svg",
@@ -401,20 +415,24 @@ def create_canvas_render_handler(
             return JSONResponse(
                 {"error": "options.format must be one of: png, svg, pdf"}, 400
             )
-        layers = doc.get("layers")
-        if (
-            not isinstance(layers, list)
-            or not all(_finite(doc.get(name)) for name in ("height", "width"))
-            or ("background" in doc and not isinstance(doc["background"], str))
-            or not all(_valid_layer(layer) for layer in layers)
-            or not all(
-                _finite(options[name])
-                for name in ("height", "width", "dpi")
-                if name in options
-            )
+        if not all(_finite(doc.get(name)) for name in ("height", "width")) or (
+            "background" in doc and not isinstance(doc["background"], str)
         ):
             return JSONResponse(
-                {"error": "Invalid canvas document or output sizing"}, 400
+                {"error": "doc dimensions and background must be valid"}, 400
+            )
+        if not all(_valid_layer(layer) for layer in layers):
+            return JSONResponse({"error": "doc.layers contains a malformed layer"}, 400)
+        if not all(
+            _finite(options[name])
+            for name in ("height", "width", "dpi")
+            if name in options
+        ):
+            return JSONResponse(
+                {
+                    "error": "options.width, options.height and options.dpi must be numbers"
+                },
+                400,
             )
         document, render_options = (
             cast(CanvasDocument, doc),

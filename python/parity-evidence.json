@@ -75,9 +75,9 @@
     "checks": [{"path": "python/tests/test_audio_render.py", "case": "exact TypeScript filter graph and argv, effects and mute handling, asynchronous worker and cancellation, real ffmpeg WAV decoded at the sample level, and scoped ASGI paths", "mode": "local-live"}, {"path": "python/tests/test_audio_render.py", "case": "Original TypeScript and Python queue real FFmpeg jobs, produce byte-identical decoded-format WAV output, report the same job transitions, and withhold cancelled output. A native in-flight cancellation regression preserves an existing destination.", "mode": "local-live"}]
   },
   "@molecule/api-canvas-render": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/canvas_render.py"],
-    "checks": [{"path": "python/tests/test_canvas_render.py", "case": "byte equivalence with public TypeScript SVG and ASCII PDF, valid UTF-8 SVG metadata within PDF, native PNG pixel and dimension checks, and ASGI attachment handling", "mode": "contract"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/canvas_render.py", "python/src/molecule_api/canvas_native.py", "python/src/molecule_api/canvas_worker.mjs"],
+    "checks": [{"path": "python/tests/test_canvas_render.py", "case": "byte equivalence with public TypeScript SVG and ASCII PDF, valid UTF-8 SVG metadata within PDF, native PNG pixel and dimension checks, and ASGI attachment handling", "mode": "contract"}, {"path": "python/tests/test_canvas_render.py", "case": "Original TypeScript and the managed Python renderer produce identical PNG bytes for grouped transforms, vector paths, text and inline raster images, match SVG and Unicode PDF output, and agree on attachment headers and malformed inputs.", "mode": "local-live"}]
   },
   "@molecule/api-ai-decisions": {
     "status": "verified",
