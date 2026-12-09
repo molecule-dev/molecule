@@ -78,6 +78,8 @@ func TestDiscordFacebookAndLinkedInOAuth(t *testing.T) {
 						http.Redirect(w, r, "/go-unexpected", http.StatusTemporaryRedirect)
 					case "go-header-value":
 						_, _ = fmt.Fprint(w, `{"access_token":"go-auth-token\r\n"}`)
+					case "go-no-token":
+						_, _ = fmt.Fprint(w, `{"token_type":"Bearer"}`)
 					default:
 						_ = json.NewEncoder(w).Encode(map[string]string{"access_token": acceptedToken})
 					}
@@ -144,6 +146,10 @@ func TestDiscordFacebookAndLinkedInOAuth(t *testing.T) {
 			if _, err := app.Verify(t.Context(), exchange); !errors.Is(err, oauth.ErrRejected) {
 				t.Fatal("an affirmatively rejected authorization code lost its classification")
 			}
+			exchange.Code = "go-no-token"
+			if _, err := app.Verify(t.Context(), exchange); !errors.Is(err, oauth.ErrRejected) || profileCalls.Load() != 3 {
+				t.Fatal("a successful token response without credentials attempted to load a profile")
+			}
 			for _, code := range []string{"go-bad-client", "go-redirect", "go-header-value"} {
 				exchange.Code = code
 				if _, err := app.Verify(t.Context(), exchange); !errors.Is(err, oauthwire.ErrUpstream) || strings.Contains(err.Error(), credential) || profileCalls.Load() != 3 {
@@ -153,6 +159,47 @@ func TestDiscordFacebookAndLinkedInOAuth(t *testing.T) {
 			serialized, err := json.Marshal(cfg)
 			if err != nil || strings.Contains(string(serialized), credential) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, app), credential) {
 				t.Fatal("OAuth configuration exposed the confidential client credential")
+			}
+		})
+	}
+}
+
+func TestSocialOAuthUsesLateDeploymentConfiguration(t *testing.T) {
+	const clientID = "go-late-social-app"
+	const credential = "go-late-synthetic-social-credential"
+	type binding struct {
+		name, host, path string
+		new              func(oauthwire.ApplicationConfig) (*oauthwire.Application, error)
+	}
+	for _, provider := range []binding{
+		{"discord", "discord.com", "/oauth2/authorize", discord.New},
+		{"facebook", "www.facebook.com", "/dialog/oauth", facebook.New},
+		{"linkedin", "www.linkedin.com", "/oauth/v2/authorization", linkedin.New},
+	} {
+		t.Run(provider.name, func(t *testing.T) {
+			prefix := "OAUTH_" + strings.ToUpper(provider.name) + "_"
+			for _, key := range []string{"CLIENT_ID", "CLIENT_SECRET", "AUTHORIZE_URL", "TOKEN_URL", "USER_URL"} {
+				t.Setenv(prefix+key, "")
+			}
+			app, err := provider.new(oauthwire.ApplicationConfig{})
+			if err != nil {
+				t.Fatal("construction required bindings before late secret resolution")
+			}
+			params := oauth.Authorization{State: "go-late-state", Challenge: "go-late-challenge"}
+			var missing *secrets.ConfigError
+			if _, err := app.Authorize(params); !errors.As(err, &missing) || !strings.Contains(missing.Error(), prefix+"CLIENT_ID") {
+				t.Fatal("the missing client ID had no setup diagnostic")
+			}
+			t.Setenv(prefix+"CLIENT_ID", clientID)
+			t.Setenv(prefix+"CLIENT_SECRET", credential)
+			address, err := app.Authorize(params)
+			if err != nil || address.Scheme != "https" || address.Host != provider.host || address.Path != provider.path ||
+				address.Query().Get("client_id") != clientID || strings.Contains(address.String(), credential) {
+				t.Fatal("late credentials did not produce the canonical provider authorize URL")
+			}
+			t.Setenv(prefix+"AUTHORIZE_URL", "http://example.invalid/go-insecure")
+			if _, err := app.Authorize(params); err == nil || strings.Contains(err.Error(), credential) {
+				t.Fatal("a late insecure endpoint override bypassed validation")
 			}
 		})
 	}

@@ -38,7 +38,7 @@ func SecretDefinitions() []secrets.Definition {
 	const help = "https://discord.com/developers/applications"
 	return []secrets.Definition{
 		{Key: "OAUTH_DISCORD_CLIENT_ID", Required: &required, HelpURL: help, Example: "1234567890123456789",
-			Description: "Discord OAuth client ID — Discord Developer Portal → Applications → New Application → OAuth2. Register the exact application callback URI."},
+			Description: "Discord OAuth client ID — Discord Developer Portal → Applications → OAuth2 → General; add your app origin as a Redirect URI."},
 		{Key: "OAUTH_DISCORD_CLIENT_SECRET", Required: &required, HelpURL: help,
 			Description: "Discord OAuth client secret — Shown under OAuth2 → General in the Discord Developer Portal."},
 	}

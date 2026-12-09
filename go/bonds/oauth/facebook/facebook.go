@@ -65,7 +65,7 @@ func SecretDefinitions() []secrets.Definition {
 	const help = "https://developers.facebook.com/apps/"
 	return []secrets.Definition{
 		{Key: "OAUTH_FACEBOOK_CLIENT_ID", Required: &required, HelpURL: help, Example: "123456789012345",
-			Description: "Facebook App ID — Meta for Developers → Apps → Create App. Register the exact application callback URI under Facebook Login."},
+			Description: "Facebook App ID — Meta for Developers → Your App → App Settings → Basic; add your app origin under Facebook Login → Settings → Valid OAuth Redirect URIs."},
 		{Key: "OAUTH_FACEBOOK_CLIENT_SECRET", Required: &required, HelpURL: help,
 			Description: "Facebook App Secret — Shown under App Settings → Basic in Meta for Developers."},
 	}

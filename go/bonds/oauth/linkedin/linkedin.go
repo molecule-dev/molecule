@@ -35,7 +35,7 @@ func SecretDefinitions() []secrets.Definition {
 	const help = "https://www.linkedin.com/developers/apps"
 	return []secrets.Definition{
 		{Key: "OAUTH_LINKEDIN_CLIENT_ID", Required: &required, HelpURL: help,
-			Description: "LinkedIn OAuth Client ID — LinkedIn Developer Portal → My Apps → Auth. Enable Sign In with LinkedIn using OpenID Connect and register the exact application callback URI."},
+			Description: `LinkedIn OAuth Client ID — LinkedIn Developer Portal → Your App → Products → add "Sign In with LinkedIn using OpenID Connect"; copy Client ID from Auth tab and add your app origin to Authorized redirect URLs.`},
 		{Key: "OAUTH_LINKEDIN_CLIENT_SECRET", Required: &required, HelpURL: help,
 			Description: "LinkedIn OAuth Client Secret — Shown under the Auth tab in the LinkedIn Developer Portal."},
 	}

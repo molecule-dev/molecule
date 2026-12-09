@@ -39,13 +39,20 @@ type ApplicationSpec struct {
 }
 
 type Application struct {
-	wire       Client
-	spec       ApplicationSpec
-	missingKey string
-	registry   *bond.Registry
+	config ApplicationConfig
+	spec   ApplicationSpec
 }
 
 func NewApplication(cfg ApplicationConfig, spec ApplicationSpec) (*Application, error) {
+	app := &Application{config: cfg, spec: spec}
+	if _, _, err := app.connect(); err != nil {
+		return nil, err
+	}
+	return app, nil
+}
+
+func (p *Application) connect() (Client, string, error) {
+	cfg, spec := p.config, p.spec
 	prefix := "OAUTH_" + strings.ToUpper(spec.Name) + "_"
 	clientIDKey := prefix + "CLIENT_ID"
 	clientSecretKey := prefix + "CLIENT_SECRET"
@@ -74,39 +81,47 @@ func NewApplication(cfg ApplicationConfig, spec ApplicationSpec) (*Application, 
 		missingKey = clientSecretKey
 	}
 	wire, err := New(settings)
-	if err != nil {
-		return nil, err
-	}
-	return &Application{wire: wire, spec: spec, missingKey: missingKey, registry: cfg.Registry}, nil
+	return wire, missingKey, err
 }
 
 func (p *Application) String() string   { return p.spec.Label + " OAuth provider" }
 func (p *Application) GoString() string { return p.String() }
 
 func (p *Application) Authorize(params oauth.Authorization) (*url.URL, error) {
-	if p.missingKey != "" {
-		return nil, NotConfigured(p.missingKey, p.spec.Label+" OAuth", p.spec.Definitions)
+	wire, missingKey, err := p.connect()
+	if err != nil {
+		return nil, err
 	}
-	return p.wire.Authorize(params)
+	if missingKey != "" {
+		return nil, NotConfigured(missingKey, p.spec.Label+" OAuth", p.spec.Definitions)
+	}
+	return wire.Authorize(params)
 }
 
 func (p *Application) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
 	const exchangeOperation = "exchangeCodeForTokens"
 	const profileOperation = "getUserInfo"
-	if p.missingKey != "" {
+	wire, missingKey, err := p.connect()
+	if err != nil {
 		p.track(ctx, exchangeOperation, "OAuthConfigurationError")
-		return oauth.User{}, NotConfigured(p.missingKey, p.spec.Label+" OAuth", p.spec.Definitions)
+		return oauth.User{}, err
 	}
-	token, err := p.wire.AccessToken(ctx, exchange)
+	if missingKey != "" {
+		p.track(ctx, exchangeOperation, "OAuthConfigurationError")
+		return oauth.User{}, NotConfigured(missingKey, p.spec.Label+" OAuth", p.spec.Definitions)
+	}
+	token, err := wire.AccessToken(ctx, exchange)
 	if err != nil {
 		name := "OAuthTransportError"
-		if errors.Is(err, oauth.ErrRejected) {
+		if errors.Is(err, errTokenResponse) {
+			name = "OAuthResponseError"
+		} else if errors.Is(err, oauth.ErrRejected) {
 			name = "OAuthGrantRejected"
 		}
 		p.track(ctx, exchangeOperation, name)
 		return oauth.User{}, err
 	}
-	fields, err := Profile[Fields](ctx, p.wire, "", token)
+	fields, err := Profile[Fields](ctx, wire, "", token)
 	if err != nil {
 		p.track(ctx, profileOperation, "OAuthTransportError")
 		return oauth.User{}, err
@@ -120,7 +135,7 @@ func (p *Application) Verify(ctx context.Context, exchange oauth.Exchange) (oaut
 }
 
 func (p *Application) track(ctx context.Context, operation, classification string) {
-	analytics.TrackBondFailure(ctx, p.registry, analytics.BondFailure{
+	analytics.TrackBondFailure(ctx, p.config.Registry, analytics.BondFailure{
 		Bond: "oauth-" + p.spec.Name, Operation: operation, ErrorName: classification,
 	})
 }

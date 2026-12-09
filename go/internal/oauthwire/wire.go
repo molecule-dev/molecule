@@ -20,6 +20,7 @@ import (
 
 var ErrConfiguration = errors.New("oauth: client configuration is incomplete")
 var ErrUpstream = errors.New("oauth: provider request failed")
+var errTokenResponse = errors.New("oauth: provider returned an invalid token response")
 
 // Config holds provider endpoints and credentials after environment resolution.
 type Config struct {
@@ -150,6 +151,9 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 	}
 	var data tokenBody
 	if json.Unmarshal(response.Body, &data) != nil {
+		if c.config.RejectGrant != nil && err == nil && response.Status >= 200 && response.Status < 300 {
+			return "", errors.Join(ErrUpstream, errTokenResponse)
+		}
 		return "", ErrUpstream
 	}
 	var errorCode string
@@ -164,9 +168,15 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 		return "", ErrUpstream
 	}
 	if data.AccessToken == "" {
+		if c.config.RejectGrant != nil {
+			return "", errors.Join(oauth.ErrRejected, errTokenResponse)
+		}
 		return "", oauth.ErrRejected
 	}
 	if len(data.AccessToken) > 8192 || strings.IndexFunc(data.AccessToken, func(c rune) bool { return c <= ' ' || c >= 127 }) >= 0 {
+		if c.config.RejectGrant != nil {
+			return "", errors.Join(ErrUpstream, errTokenResponse)
+		}
 		return "", ErrUpstream
 	}
 	return data.AccessToken, nil
