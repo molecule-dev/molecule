@@ -980,13 +980,15 @@ jobs:
             @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5 \
             @molecule/api-workflow-database@1.0.5 @molecule/api-workflow@1.0.4 @molecule/api-i18n@1.0.6 \
             @molecule/api-permissions-custom@1.0.5 @molecule/api-permissions@1.0.4 \
-            @molecule/api-payments-capture@1.0.5 @molecule/api-payments@1.2.4
+            @molecule/api-payments-capture@1.0.5 @molecule/api-payments@1.2.4 \
+            @molecule/api-resource-medication@1.1.0 express@5.3.0
           printf 'MOLECULE_TEST_POSTGRES_SEARCH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_SQLITE_SEARCH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_TYPESENSE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_WORKFLOW_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_PERMISSIONS_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_PAYMENT_CAPTURE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+          printf 'MOLECULE_TEST_MEDICATION_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}

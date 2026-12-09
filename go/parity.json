@@ -19826,6 +19826,24 @@
           "path": "go/app/medications_test.go",
           "case": "TestPostgreSQLMedicationHTTP",
           "receipt": "go/evidence/local-live-forum-medication-string-schema-073e76a295.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medication_typescript_test.go",
+          "case": "TestPublishedTypeScriptMedicationSharedPostgreSQL",
+          "receipt": "go/evidence/local-live-medication-reference-0b313ec067.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medications_test.go",
+          "case": "TestSQLiteMedicationHTTP",
+          "receipt": "go/evidence/local-live-medication-reference-0b313ec067.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/medications_test.go",
+          "case": "TestPostgreSQLMedicationHTTP",
+          "receipt": "go/evidence/local-live-medication-reference-0b313ec067.json"
         }
       ],
       "implementation": [
