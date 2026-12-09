@@ -18395,7 +18395,7 @@
         "@molecule/api-search",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -18427,19 +18427,19 @@
           "mode": "local-live",
           "path": "go/app/wiki_pages_test.go",
           "case": "TestPostgreSQLWikiPagesHTTP",
-          "receipt": "go/evidence/local-live-wiki-validation-ff3e14e7c4.json"
+          "receipt": "go/evidence/local-live-wiki-4e1388ae7c.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/wiki_pages_test.go",
           "case": "TestSQLiteWikiPagesHTTP",
-          "receipt": "go/evidence/local-live-wiki-validation-ff3e14e7c4.json"
+          "receipt": "go/evidence/local-live-wiki-4e1388ae7c.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/wiki_pages_test.go",
           "case": "TestWikiDeletionPreservesLegacyForeignPage",
-          "receipt": "go/evidence/local-live-wiki-validation-ff3e14e7c4.json"
+          "receipt": "go/evidence/local-live-wiki-4e1388ae7c.json"
         },
         {
           "mode": "contract",
