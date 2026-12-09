@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::sync::LazyLock;
 use std::time::Duration;
 
 use molecule_api::ai::{
@@ -8,9 +9,36 @@ use molecule_api::ai::{
 };
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::coerce_numeric_text;
+use molecule_api_http::ai_transport::{OVERLOADED, RATE_LIMITED};
+use regex_lite::Regex;
 use url::Url;
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
+
+static CREDIT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)insufficient balance|credit balance|payment required")
+        .expect("static DeepSeek credit error matcher")
+});
+static CONTEXT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)prompt is too long|too many tokens|token.*limit|context.*length")
+        .expect("static DeepSeek context error matcher")
+});
+
+pub(crate) fn rejection_message(status: u16, detail: Option<&str>) -> Option<&'static str> {
+    Some(match status {
+        429 => RATE_LIMITED,
+        401 => "AI service configuration error (HTTP 401) — the API key was rejected.",
+        _ if status == 402 || detail.is_some_and(|text| CREDIT_ERROR.is_match(text)) => {
+            "AI service is unavailable — provider credit balance too low."
+        }
+        400 if detail.is_some_and(|text| CONTEXT_ERROR.is_match(text)) => {
+            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
+        }
+        400 => "AI request was invalid — check the model and request parameters.",
+        500 | 502 | 503 | 504 | 529 => OVERLOADED,
+        _ => return None,
+    })
+}
 
 /// Input model aliases, HTTPS endpoint, and timeout policy for a DeepSeek provider.
 pub struct DeepSeekOptions {

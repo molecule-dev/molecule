@@ -104,6 +104,10 @@ fn sse(body: &'static str, stall: bool) -> Response {
         .unwrap()
 }
 
+fn rejection(status: StatusCode, reason: &str) -> Response {
+    (status, Json(json!({"error":{"message":reason}}))).into_response()
+}
+
 async fn reply(
     State(fixture): State<Fixture>,
     headers: HeaderMap,
@@ -144,6 +148,11 @@ async fn reply(
             Json(json!({"error":{"message":format!("rust-wire-private-fixture {}", "x".repeat(700))}})),
         )
             .into_response(),
+        "rust-auth-rejection" => rejection(StatusCode::UNAUTHORIZED, "rust refused credentials"),
+        "rust-context-rejection" => rejection(StatusCode::BAD_REQUEST, "Context model length exceeded"),
+        "rust-request-rejection" => rejection(StatusCode::BAD_REQUEST, "invalid request field"),
+        "rust-credit-rejection" => rejection(StatusCode::BAD_REQUEST, "Insufficient balance"),
+        "rust-outage-rejection" => rejection(StatusCode::GATEWAY_TIMEOUT, "gateway stopped"),
         "rust-nonstream-length" => Json(
             json!({"choices":[{"message":{"content":"rust partial"},"finish_reason":"length"}]}),
         )
@@ -254,9 +263,47 @@ async fn deepseek_retains_only_explicit_access_to_bounded_rejection_details() {
     assert_eq!(excerpt.expose().chars().count(), 500);
     assert!(
         matches!(events.as_slice(), [Ok(Event::Error { message, error_key: Some(key) })]
-        if !message.contains("rust-wire-private-fixture") && key == "ai.error.apiError")
+            if message == "AI service error (HTTP 422). Please try again." && key == "ai.error.apiError")
     );
     assert!(diagnostics.try_recv().is_err());
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_distinguishes_terminal_http_error_classes_without_revealing_details() {
+    let (url, mut requests, server) = serve().await;
+    let provider = provider(url);
+    let cases = [
+        (
+            "rust-auth-rejection",
+            "AI service configuration error (HTTP 401) — the API key was rejected.",
+        ),
+        (
+            "rust-context-rejection",
+            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation.",
+        ),
+        (
+            "rust-request-rejection",
+            "AI request was invalid — check the model and request parameters.",
+        ),
+        (
+            "rust-credit-rejection",
+            "AI service is unavailable — provider credit balance too low.",
+        ),
+        (
+            "rust-outage-rejection",
+            "AI service is temporarily overloaded. Please try again in a moment.",
+        ),
+    ];
+    for (model, expected) in cases {
+        let events: Vec<_> = provider.chat(input(model)).collect().await;
+        assert!(
+            matches!(events.as_slice(), [Ok(Event::Error { message, error_key: Some(key) })]
+            if message == expected && key == "ai.error.apiError")
+        );
+        assert_eq!(requests.try_recv().unwrap()["model"], model);
+        assert!(requests.try_recv().is_err());
+    }
     server.abort();
 }
 

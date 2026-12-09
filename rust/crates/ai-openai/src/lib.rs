@@ -45,6 +45,7 @@ const INCOMPLETE_RESPONSE: &str = "AI response ended before completion. Please t
 
 enum RequestError {
     Rejected(&'static str),
+    RejectedStatus(u16),
     FirstTokenStall,
 }
 
@@ -371,6 +372,15 @@ impl OpenAi {
             {
                 Ok(response) => response,
                 Err(RequestError::Rejected(message)) => return emit(tx, api_error(message)).await,
+                Err(RequestError::RejectedStatus(status)) => {
+                    return emit(
+                        tx,
+                        api_error(&format!(
+                            "AI service error (HTTP {status}). Please try again."
+                        )),
+                    )
+                    .await;
+                }
                 Err(RequestError::FirstTokenStall) => {
                     observer.report(
                         StreamStallPhase::BeforeContent,
@@ -532,26 +542,28 @@ impl OpenAi {
                 tokio::time::sleep(delay).await;
                 continue;
             }
+            let raw_text = std::str::from_utf8(&rejected)
+                .ok()
+                .filter(|text| parsed.is_none() && (1..200).contains(&text.encode_utf16().count()));
+            let diagnostic = detail["error"]["message"]
+                .as_str()
+                .filter(|text| !text.is_empty())
+                .or(raw_text);
             if params.on_provider_http_error.is_some() {
-                let raw_text = std::str::from_utf8(&rejected).ok().filter(|text| {
-                    parsed.is_none() && (1..200).contains(&text.encode_utf16().count())
-                });
-                let diagnostic = detail["error"]["message"]
-                    .as_str()
-                    .filter(|text| !text.is_empty())
-                    .or(raw_text)
-                    .map_or_else(
-                        || format!("HTTP {status}"),
-                        |text| text.chars().take(500).collect(),
-                    );
+                let excerpt = diagnostic.map_or_else(
+                    || format!("HTTP {status}"),
+                    |text| text.chars().take(500).collect(),
+                );
                 params.report_provider_http_error(&ProviderHttpRejection {
                     status,
-                    detail: Some(SecretValue::new(diagnostic)),
+                    detail: Some(SecretValue::new(excerpt)),
                 });
             }
-            let message = if status == 402 && self.vendor == Vendor::DeepSeek {
-                "AI service is unavailable — provider credit balance too low."
-            } else if status == 404 && self.vendor == Vendor::Local {
+            if self.vendor == Vendor::DeepSeek {
+                return Err(deepseek::rejection_message(status, diagnostic)
+                    .map_or(RequestError::RejectedStatus(status), RequestError::Rejected));
+            }
+            let message = if status == 404 && self.vendor == Vendor::Local {
                 "Local AI endpoint or model not found. Is the server running and the model pulled?"
             } else if status == 403 && self.vendor == Vendor::Local {
                 "AI service configuration error."
