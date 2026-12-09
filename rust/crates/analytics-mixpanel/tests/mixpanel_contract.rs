@@ -4,6 +4,7 @@ use axum::extract::{Path, Query, State};
 use axum::{Json, Router, routing::post};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, User};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::Definitions;
 use molecule_api_analytics_mixpanel::{Mixpanel, Options};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -12,6 +13,14 @@ use uuid::Uuid;
 
 #[tokio::test]
 async fn mixpanel_normalizes_events_profiles_and_groups() {
+    let definitions = Definitions::default();
+    Mixpanel::register_secrets(&definitions);
+    let token = definitions.get("MIXPANEL_TOKEN").unwrap();
+    assert!(token.required);
+    assert_eq!(
+        token.help_url.as_deref(),
+        Some("https://mixpanel.com/settings/project")
+    );
     let (observed, mut requests) = mpsc::unbounded_channel::<(String, Value)>();
     let app = Router::new()
         .route("/{operation}", post(ingest))
@@ -34,9 +43,13 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
             email: Some("fixture@example.test".to_owned()),
             name: None,
             traits: Some(
-                [("plan".to_owned(), json!("rust-paid"))]
-                    .into_iter()
-                    .collect(),
+                [
+                    ("plan".to_owned(), json!("rust-paid")),
+                    ("ip".to_owned(), json!("192.0.2.10")),
+                    ("$ignore_time".to_owned(), json!(true)),
+                ]
+                .into_iter()
+                .collect(),
             ),
         })
         .await
@@ -64,10 +77,21 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
         .await
         .unwrap();
     provider.group("rust-group", None).await.unwrap();
+    provider
+        .group(
+            "rust-profile-modifiers",
+            Some(serde_json::Map::from_iter([
+                ("ip".to_owned(), Value::Null),
+                ("$ignore_time".to_owned(), json!(false)),
+            ])),
+        )
+        .await
+        .unwrap();
+    provider.flush().await.unwrap();
     for (operation, expected) in [
         (
             "engage",
-            json!({"$token":"rust-fixture-token","$distinct_id":"rust-person","$set":{"$email":"fixture@example.test","plan":"rust-paid"}}),
+            json!({"$token":"rust-fixture-token","$distinct_id":"rust-person","$ip":"192.0.2.10","$ignore_time":true,"$set":{"$email":"fixture@example.test","plan":"rust-paid"}}),
         ),
         (
             "track",
@@ -81,12 +105,30 @@ async fn mixpanel_normalizes_events_profiles_and_groups() {
             "groups",
             json!({"$token":"rust-fixture-token","$group_key":"rust-company","$group_id":"rust-group","$set":{}}),
         ),
+        (
+            "groups",
+            json!({"$token":"rust-fixture-token","$group_key":"rust-company","$group_id":"rust-profile-modifiers","$ip":null,"$set":{"$ignore_time":false}}),
+        ),
     ] {
         assert_eq!(
             requests.try_recv().unwrap(),
             (operation.to_owned(), expected)
         );
     }
+    assert_eq!(
+        provider
+            .track(Event {
+                name: "rust-invalid-time".to_owned(),
+                properties: Some(serde_json::Map::from_iter([(
+                    "time".to_owned(),
+                    json!("invalid")
+                )])),
+                ..Event::default()
+            })
+            .await,
+        Err(AnalyticsError::Transport(HttpError::InvalidRequest))
+    );
+    assert!(requests.try_recv().is_err());
     assert_eq!(
         provider
             .track(Event {

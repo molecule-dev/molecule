@@ -7,10 +7,13 @@ use chrono::DateTime;
 use http::Method;
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::Deserialize;
 use serde_json::{Value, json as value};
 use url::Url;
+
+const TOKEN: &str = "MIXPANEL_TOKEN";
 
 /// Mixpanel ingestion origin, group key and network deadline.
 pub struct Options {
@@ -32,11 +35,21 @@ impl Default for Options {
 /// A Mixpanel provider. An absent project token leaves the provider disabled.
 pub struct Mixpanel {
     client: ServiceClient,
-    token: Option<String>,
+    token: Option<SecretValue>,
     group_type: String,
 }
 
 impl Mixpanel {
+    /// Publish the project token definition for application configuration reports.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut token = Definition::required(
+            TOKEN,
+            "Mixpanel project token — Copy the Project Token from Mixpanel → Project Settings → Access Keys.",
+        );
+        token.help_url = Some("https://mixpanel.com/settings/project".into());
+        definitions.register(token);
+    }
+
     /// Validate the options and configure a client with origin-pinned requests.
     pub fn new(token: Option<String>, options: Options) -> Result<Self, HttpError> {
         let endpoint =
@@ -53,14 +66,16 @@ impl Mixpanel {
         let client = ServiceClient::new(endpoint.as_str(), None, options.timeout)?;
         Ok(Self {
             client,
-            token: token.filter(|token| !token.is_empty()),
+            token: token
+                .filter(|token| !token.is_empty())
+                .map(SecretValue::new),
             group_type: options.group_type,
         })
     }
 
     /// Load the project token and optional group type from the process environment.
     pub fn from_env() -> Result<Self, HttpError> {
-        let token = std::env::var("MIXPANEL_TOKEN").ok();
+        let token = std::env::var(TOKEN).ok();
         let mut options = Options::default();
         if let Ok(group) = std::env::var("MIXPANEL_GROUP_TYPE") {
             options.group_type = group;
@@ -91,9 +106,33 @@ impl Mixpanel {
         event: &str,
         mut properties: Properties,
     ) -> Result<(), AnalyticsError> {
+        if properties
+            .get("time")
+            .is_some_and(|time| !time.is_number() && truthy(time))
+        {
+            return Err(AnalyticsError::Transport(HttpError::InvalidRequest));
+        }
         properties.insert("token".to_owned(), token.into());
         self.emit("track", value!({"event": event, "properties": properties}))
             .await
+    }
+
+    async fn set_profile(
+        &self,
+        endpoint: &str,
+        mut record: Properties,
+        mut properties: Properties,
+    ) -> Result<(), AnalyticsError> {
+        if let Some(ip) = properties.remove("ip") {
+            record.insert("$ip".to_owned(), ip);
+        }
+        if properties.get("$ignore_time").is_some_and(truthy)
+            && let Some(ignore_time) = properties.remove("$ignore_time")
+        {
+            record.insert("$ignore_time".to_owned(), ignore_time);
+        }
+        record.insert("$set".to_owned(), Value::Object(properties));
+        self.emit(endpoint, Value::Object(record)).await
     }
 }
 
@@ -109,23 +148,37 @@ fn fields<const N: usize>(values: [(&str, Option<String>); N]) -> Properties {
         .collect()
 }
 
+fn truthy(value: &Value) -> bool {
+    match value {
+        Value::Null => false,
+        Value::Bool(value) => *value,
+        Value::Number(value) => value.as_f64().is_some_and(|number| number != 0.0),
+        Value::String(value) => !value.is_empty(),
+        Value::Array(_) | Value::Object(_) => true,
+    }
+}
+
 #[async_trait]
 impl Analytics for Mixpanel {
     async fn identify(&self, user: User) -> Result<(), AnalyticsError> {
-        let Some(token) = self.token.as_deref() else {
+        let Some(token) = &self.token else {
             return Ok(());
         };
         let mut properties = fields([("$email", user.email), ("$name", user.name)]);
         properties.extend(user.traits.unwrap_or_default());
-        self.emit(
+        self.set_profile(
             "engage",
-            value!({"$token":token,"$distinct_id":user.user_id,"$set":properties}),
+            Properties::from_iter([
+                ("$token".to_owned(), token.expose().into()),
+                ("$distinct_id".to_owned(), user.user_id.into()),
+            ]),
+            properties,
         )
         .await
     }
 
     async fn track(&self, event: Event) -> Result<(), AnalyticsError> {
-        let Some(token) = self.token.as_deref() else {
+        let Some(token) = &self.token else {
             return Ok(());
         };
         let mut properties = fields([("distinct_id", event.user_id.or(event.anonymous_id))]);
@@ -135,11 +188,12 @@ impl Analytics for Mixpanel {
             properties.insert("time".to_owned(), timestamp.timestamp().into());
         }
         properties.extend(event.properties.unwrap_or_default());
-        self.track_record(token, &event.name, properties).await
+        self.track_record(token.expose(), &event.name, properties)
+            .await
     }
 
     async fn page(&self, page: PageView) -> Result<(), AnalyticsError> {
-        let Some(token) = self.token.as_deref() else {
+        let Some(token) = &self.token else {
             return Ok(());
         };
         let mut properties = fields([
@@ -151,17 +205,22 @@ impl Analytics for Mixpanel {
             ("page_referrer", page.referrer),
         ]);
         properties.extend(page.properties.unwrap_or_default());
-        self.track_record(token, "Page View", properties).await
+        self.track_record(token.expose(), "Page View", properties)
+            .await
     }
 
     async fn group(&self, id: &str, traits: Option<Properties>) -> Result<(), AnalyticsError> {
-        let Some(token) = self.token.as_deref() else {
+        let Some(token) = &self.token else {
             return Ok(());
         };
-        self.emit(
+        self.set_profile(
             "groups",
-            value!({"$token":token,"$group_key":self.group_type,
-            "$group_id":id,"$set":traits.unwrap_or_default()}),
+            Properties::from_iter([
+                ("$token".to_owned(), token.expose().into()),
+                ("$group_key".to_owned(), self.group_type.as_str().into()),
+                ("$group_id".to_owned(), id.into()),
+            ]),
+            traits.unwrap_or_default(),
         )
         .await
     }
