@@ -1,6 +1,8 @@
 use std::io::Cursor;
 use std::num::NonZeroUsize;
 use std::panic::{AssertUnwindSafe, resume_unwind};
+use std::process::Command;
+use std::time::Duration;
 
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::Credentials;
@@ -117,6 +119,53 @@ fn upload_content_and_deployment_paths_fail_closed() {
         assert!(molecule_api::uploads::is_active_type(content));
     }
     assert!(!molecule_api::uploads::is_active_type("text/plain"));
+}
+
+#[tokio::test]
+async fn upload_environment_configures_positive_timeouts_and_preserves_defaults() {
+    const CHILD: &str = "MOLECULE_RUST_S3_TIMEOUT_CONTRACT_CHILD";
+    if let Some(case) = std::env::var_os(CHILD) {
+        let store = Uploads::from_environment(
+            "rust-timeout-fixture/".to_owned(),
+            NonZeroUsize::new(1024).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(store.bucket(), "rust-timeout-fixture");
+        let sdk = store.client().config();
+        let timeouts = sdk.timeout_config().unwrap();
+        let (connect, read) = if case == "custom" {
+            (
+                Duration::from_millis(2_000),
+                Duration::from_micros(5_000_500),
+            )
+        } else {
+            (Duration::from_secs(10), Duration::from_secs(60))
+        };
+        assert_eq!(timeouts.connect_timeout(), Some(connect));
+        assert_eq!(timeouts.read_timeout(), Some(read));
+        assert_eq!(sdk.retry_config().unwrap().max_attempts(), 3);
+        return;
+    }
+    for (case, connect, read) in [
+        ("custom", "0x7d0", " 5.0005e3 "),
+        ("defaults", "Infinity", "-1"),
+    ] {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "upload_environment_configures_positive_timeouts_and_preserves_defaults",
+            ])
+            .env_clear()
+            .env(CHILD, case)
+            .env("AWS_S3_BUCKET", "rust-timeout-fixture")
+            .env("AWS_ACCESS_KEY_ID", "rust-synthetic-access")
+            .env("AWS_SECRET_ACCESS_KEY", "rust-synthetic-secret")
+            .env("AWS_S3_CONNECTION_TIMEOUT_MS", connect)
+            .env("AWS_S3_SOCKET_TIMEOUT_MS", read)
+            .output()
+            .unwrap();
+        assert!(child.status.success(), "timeout configuration case {case}");
+    }
 }
 
 #[tokio::test]

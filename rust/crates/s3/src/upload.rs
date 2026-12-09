@@ -1,4 +1,5 @@
 use std::num::NonZeroUsize;
+use std::time::Duration;
 
 use async_trait::async_trait;
 use aws_sdk_s3::{
@@ -9,6 +10,7 @@ use aws_sdk_s3::{
 };
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
+use molecule_api::middleware::validation::coerce_number;
 use molecule_api::uploads::{
     FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type,
 };
@@ -17,7 +19,7 @@ use uuid::Uuid;
 
 use crate::bucket;
 use crate::storage::{Object, Storage};
-use crate::{Connection, Result, S3Error, credentials, endpoint, env};
+use crate::{Connection, ConnectionOptions, Result, S3Error, credentials, endpoint, env};
 
 const MIN_PART_BYTES: usize = 5 * 1024 * 1024;
 const MAX_PART_BYTES: u64 = 5 * 1024 * 1024 * 1024;
@@ -116,7 +118,15 @@ impl Uploads {
             )?,
             force_path_style: env("AWS_S3_FORCE_PATH_STYLE").as_deref() == Some("true"),
         };
-        Self::new(connection.open()?, bucket, prefix, max_bytes)
+        let defaults = ConnectionOptions::default();
+        let options = ConnectionOptions {
+            connect_timeout: environment_millis("AWS_S3_CONNECTION_TIMEOUT_MS")
+                .unwrap_or(defaults.connect_timeout),
+            read_timeout: environment_millis("AWS_S3_SOCKET_TIMEOUT_MS")
+                .unwrap_or(defaults.read_timeout),
+            ..defaults
+        };
+        Self::new(connection.open_with(options)?, bucket, prefix, max_bytes)
     }
 
     pub fn bucket(&self) -> &str {
@@ -409,6 +419,13 @@ async fn read_chunk(
         () = upload.cancel.cancelled() => Err(UploadError::Aborted),
         result = stream.read_to_end(bytes) => result.map_err(|_| UploadError::Unavailable),
     }
+}
+
+fn environment_millis(key: &str) -> Option<Duration> {
+    let value = coerce_number(&serde_json::Value::String(env(key)?));
+    Duration::try_from_secs_f64(value / 1_000.0)
+        .ok()
+        .filter(|duration| !duration.is_zero())
 }
 
 fn upload_error(error: S3Error) -> UploadError {

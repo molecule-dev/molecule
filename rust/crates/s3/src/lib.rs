@@ -1,6 +1,7 @@
 //! S3-backed uploads and immutable static-site deployments.
 
 use std::fmt;
+use std::num::NonZeroU32;
 use std::time::Duration;
 
 use aws_sdk_s3::Client;
@@ -30,6 +31,27 @@ pub struct Connection {
     pub force_path_style: bool,
 }
 
+/// Connection time limits and retry policy for a scoped S3 client.
+#[derive(Clone, Copy, Debug)]
+pub struct ConnectionOptions {
+    /// Time allowed to establish the connection.
+    pub connect_timeout: Duration,
+    /// Time allowed for an initial response.
+    pub read_timeout: Duration,
+    /// Total number of attempts for retryable operations.
+    pub max_attempts: NonZeroU32,
+}
+
+impl Default for ConnectionOptions {
+    fn default() -> Self {
+        Self {
+            connect_timeout: Duration::from_secs(10),
+            read_timeout: Duration::from_secs(60),
+            max_attempts: NonZeroU32::new(3).expect("positive default retry limit"),
+        }
+    }
+}
+
 /// Redacted errors from S3 configuration and object operations.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum S3Error {
@@ -57,7 +79,15 @@ type Result<T> = std::result::Result<T, S3Error>;
 impl Connection {
     /// Create a client with environment proxy support and S3-compatible checksums.
     pub fn open(self) -> Result<Client> {
-        if self.region.trim().is_empty() || self.endpoint.as_ref().is_some_and(|url| !http_url(url))
+        self.open_with(ConnectionOptions::default())
+    }
+
+    /// Create a client with explicit time limits and retry policy.
+    pub fn open_with(self, options: ConnectionOptions) -> Result<Client> {
+        if self.region.trim().is_empty()
+            || self.endpoint.as_ref().is_some_and(|url| !http_url(url))
+            || options.connect_timeout.is_zero()
+            || options.read_timeout.is_zero()
         {
             return Err(S3Error::InvalidConfiguration);
         }
@@ -76,11 +106,11 @@ impl Connection {
             .http_client(http)
             .request_checksum_calculation(RequestChecksumCalculation::WhenRequired)
             .response_checksum_validation(ResponseChecksumValidation::WhenRequired)
-            .retry_config(RetryConfig::standard().with_max_attempts(3))
+            .retry_config(RetryConfig::standard().with_max_attempts(options.max_attempts.get()))
             .timeout_config(
                 TimeoutConfig::builder()
-                    .connect_timeout(Duration::from_secs(10))
-                    .read_timeout(Duration::from_secs(60))
+                    .connect_timeout(options.connect_timeout)
+                    .read_timeout(options.read_timeout)
                     .build(),
             );
         if let Some(endpoint) = self.endpoint {
