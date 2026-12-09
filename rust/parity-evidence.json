@@ -3449,6 +3449,14 @@
         "receipt": "rust/evidence/playwright-registry-sync-live.json"
       },
       {
+        "case": "The generated React app completes six real Chromium auth and session cases on SQLite and PostgreSQL with the current public runtime pin",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48274217687/job/148199617184",
+        "runtimeCommit": "b1816de66c1ca46f41341ed0cf4aa11f3b9272ae",
+        "url": "https://github.com/molecule-dev/mlcl/blob/fa8d80f34572b94434ea8da401901176ed645808/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-mlcl-runtime-b181-hosted.json"
+      },
+      {
         "case": "Hosted and independent Chromium passed the SQLite and PostgreSQL journeys on the refreshed Rust runtime and lock",
         "mode": "client-e2e",
         "run": "https://github.com/molecule-dev/mlcl/actions/runs/48184775740/job/147896795676",
