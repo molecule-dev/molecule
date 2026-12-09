@@ -54,10 +54,11 @@ type RunResult struct {
 }
 
 func IsScheduleDue(schedule StoredSchedule, now time.Time) (bool, error) {
-	if schedule.LastRunAt != nil && sameMinute(*schedule.LastRunAt, now) {
-		return false, nil
+	due, err := CronMatches(schedule.Schedule, now)
+	if err != nil || !due {
+		return false, err
 	}
-	return CronMatches(schedule.Schedule, now)
+	return schedule.LastRunAt == nil || !sameMinute(*schedule.LastRunAt, now), nil
 }
 
 func sameMinute(left, right time.Time) bool {

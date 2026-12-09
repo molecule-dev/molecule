@@ -6,6 +6,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"maps"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -273,5 +274,15 @@ func TestReportingCron(t *testing.T) {
 	}
 	if _, err := CronMatches("*/0 * * * *", sunday); err == nil {
 		t.Fatal("invalid cron step was accepted")
+	}
+	values, err := ParseCronField("*/120,1-5/2,5", 0, 59)
+	if err != nil || !maps.Equal(values, map[int]struct{}{0: {}, 1: {}, 3: {}, 5: {}}) {
+		t.Fatalf("cron parser did not preserve numeric range, large step and list semantics: %v %v", values, err)
+	}
+	if _, err := ParseCronField("5-1", 0, 59); err == nil {
+		t.Fatal("invalid cron field range was accepted")
+	}
+	if _, err := IsScheduleDue(StoredSchedule{LastRunAt: &sunday, ScheduledReport: reporting.ScheduledReport{Schedule: "invalid"}}, sunday); err == nil {
+		t.Fatal("recent execution hid an invalid stored schedule")
 	}
 }

@@ -35,6 +35,25 @@ func CronMatches(expression string, instant time.Time) (bool, error) {
 	return matches[0] && matches[1] && day && matches[3], nil
 }
 
+// ParseCronField returns the numeric values selected by one cron field.
+// The bounds must be within the numeric range of the five UTC cron fields.
+func ParseCronField(field string, minValue, maxValue int) (map[int]struct{}, error) {
+	if minValue < 0 || maxValue > 59 || minValue > maxValue || len(field) > 256 {
+		return nil, errors.New("reporting: invalid cron field bounds")
+	}
+	bits, err := cronField(field, minValue, maxValue)
+	if err != nil {
+		return nil, err
+	}
+	values := make(map[int]struct{})
+	for value := minValue; value <= maxValue; value++ {
+		if bits&(uint64(1)<<value) != 0 {
+			values[value] = struct{}{}
+		}
+	}
+	return values, nil
+}
+
 func cronField(field string, minValue, maxValue int) (uint64, error) {
 	var set uint64
 	for part := range strings.SplitSeq(field, ",") {
@@ -43,7 +62,7 @@ func cronField(field string, minValue, maxValue int) (uint64, error) {
 		if stepped {
 			var err error
 			step, err = strconv.Atoi(stepValue)
-			if err != nil || step < 1 || step > 60 {
+			if err != nil || step < 1 {
 				return 0, errors.New("reporting: invalid cron step")
 			}
 		}
@@ -64,8 +83,11 @@ func cronField(field string, minValue, maxValue int) (uint64, error) {
 				end = start
 			}
 		}
-		for value := start; value <= end; value += step {
+		for value := start; ; value += step {
 			set |= uint64(1) << value
+			if step > end-value {
+				break
+			}
 		}
 	}
 	return set, nil
