@@ -4899,7 +4899,7 @@
       "rust/crates/fx-rates/src/lib.rs",
       "rust/crates/fx-rates/src/openexchange.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-geolocation": {
     "checks": [

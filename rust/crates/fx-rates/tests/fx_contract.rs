@@ -17,11 +17,15 @@ use axum::{
 use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::{
     bond::Registry,
-    fx_rates::{self, FX_RATES, FxError, FxRatesClient, FxRatesProvider, Options},
+    cache::CACHE,
+    fx_rates::{self, FxError, FxRatesClient, FxRatesProvider, Options},
     http::HttpError,
+    secrets::Definitions,
 };
 use molecule_api_cache::Memory;
-use molecule_api_fx_rates_providers::{Ecb, EcbConfig, OpenExchange, OpenExchangeConfig};
+use molecule_api_fx_rates_providers::{
+    Ecb, EcbConfig, OpenExchange, OpenExchangeConfig, register_openexchange_definitions,
+};
 use serde_json::json;
 use tokio::{net::TcpListener, task::JoinHandle};
 
@@ -81,8 +85,20 @@ async fn openexchange_http_dates_cross_rates_cache_and_rounding() {
     };
     let registry = Registry::default();
     assert!(fx_rates::require(&registry).is_err());
-    registry.bond(FX_RATES, Arc::new(make()));
-    let provider = fx_rates::require(&registry).expect("bonded FX provider");
+    registry.bond(CACHE, shared.clone());
+    let provider = OpenExchange::application_provider(
+        &registry,
+        OpenExchangeConfig {
+            endpoint: fixture.endpoint.clone(),
+            app_id: Some(FIXTURE_KEY.to_owned()),
+            ..OpenExchangeConfig::default()
+        },
+    )
+    .expect("bonded FX provider");
+    assert!(Arc::ptr_eq(
+        &provider,
+        &fx_rates::require(&registry).unwrap()
+    ));
     let defaults = Options::default();
     let snapshot = provider
         .daily_rates(defaults)
@@ -164,7 +180,13 @@ async fn openexchange_fixture(
         "/api/historical/2026-12-02.json" => ("2026-12-02", 0.7),
         _ => return (StatusCode::NOT_FOUND, Json(json!({}))).into_response(),
     };
-    Json(json!({"timestamp":at(date).timestamp(), "base":"USD", "rates":{"EUR":eur,"GBP":0.5,"JPY":150.0}})).into_response()
+    let timestamp = if uri.path().starts_with("/api/historical/") {
+        json!(at(date).timestamp().to_string())
+    } else {
+        json!(at(date).timestamp())
+    };
+    Json(json!({"timestamp":timestamp, "base":"USD", "rates":{"EUR":eur,"GBP":0.5,"JPY":150.0}}))
+        .into_response()
 }
 
 #[tokio::test]
@@ -278,17 +300,20 @@ async fn fx_transport_rejects_invalid_endpoints_xml_and_query_secret_leaks() {
 #[tokio::test]
 #[ignore = "uses the configured OpenExchangeRates account for read-only public quotes"]
 async fn openexchange_live_authenticates_latest_historical_and_currencies() {
-    let app_id =
-        std::env::var("OPENEXCHANGE_APP_ID").expect("configured OpenExchangeRates credential");
-    let provider = OpenExchange::new(OpenExchangeConfig {
-        app_id: Some(app_id),
-        timeout: Duration::from_secs(20),
-        ..OpenExchangeConfig::default()
-    })
-    .expect("OpenExchangeRates client");
+    let definitions = Definitions::default();
+    register_openexchange_definitions(&definitions);
+    assert!(definitions.get("OPENEXCHANGE_APP_ID").unwrap().required);
+    assert!(std::env::var_os("OPENEXCHANGE_APP_ID").is_some());
     let registry = Registry::default();
     let client = FxRatesClient::new(&registry);
-    client.set_provider(Arc::new(provider)).unwrap();
+    OpenExchange::application_provider(
+        &registry,
+        OpenExchangeConfig {
+            timeout: Duration::from_secs(20),
+            ..OpenExchangeConfig::from_environment()
+        },
+    )
+    .expect("OpenExchangeRates client");
     let latest = client
         .daily_rates(Options::default())
         .await

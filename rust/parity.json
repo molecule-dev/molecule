@@ -6469,7 +6469,7 @@
         "@molecule/api-fx-rates",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "openexchange_http_dates_cross_rates_cache_and_rounding",

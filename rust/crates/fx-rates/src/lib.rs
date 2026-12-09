@@ -4,7 +4,7 @@ mod ecb;
 mod openexchange;
 
 pub use ecb::{Ecb, EcbConfig};
-pub use openexchange::{OpenExchange, OpenExchangeConfig};
+pub use openexchange::{OpenExchange, OpenExchangeConfig, register_openexchange_definitions};
 
 use std::{
     collections::BTreeMap,
