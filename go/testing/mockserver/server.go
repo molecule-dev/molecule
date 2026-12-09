@@ -42,9 +42,12 @@ type Config struct {
 	Router chi.Routes
 	// PaginatedRoutes identifies GET paths that use the data and total envelope.
 	PaginatedRoutes []string
-	Default         State
-	Host            string
-	Port            int
+	// EndpointStates sets initial overrides by "METHOD /path" fixture keys.
+	// The path can include the /api prefix.
+	EndpointStates map[string]State
+	Default        State
+	Host           string
+	Port           int
 }
 
 type Server struct {
@@ -93,7 +96,41 @@ func New(config Config) (*Server, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Server{routes: routes, state: state, overrides: make(map[string]State), appType: config.AppType}, nil
+	overrides, err := initialStates(config.EndpointStates, routes)
+	if err != nil {
+		return nil, err
+	}
+	return &Server{routes: routes, state: state, overrides: overrides, appType: config.AppType}, nil
+}
+
+func initialStates(states map[string]State, routes []route) (map[string]State, error) {
+	overrides := make(map[string]State, len(states))
+	if len(states) == 0 {
+		return overrides, nil
+	}
+	known := make(map[string]bool, len(routes))
+	for _, route := range routes {
+		known[route.key] = true
+	}
+	for key, state := range states {
+		method, path, separated := strings.Cut(key, " ")
+		if !separated {
+			return nil, errors.New("mock server: endpoint state keys must use METHOD /path")
+		}
+		canonical := keyFor(method, path)
+		if !known[canonical] {
+			return nil, errors.New("mock server: endpoint state refers to an unknown fixture")
+		}
+		if _, duplicate := overrides[canonical]; duplicate {
+			return nil, errors.New("mock server: duplicate endpoint state")
+		}
+		value, err := normalized(state)
+		if err != nil {
+			return nil, err
+		}
+		overrides[canonical] = value
+	}
+	return overrides, nil
 }
 
 func Start(ctx context.Context, config Config) (*Server, error) {

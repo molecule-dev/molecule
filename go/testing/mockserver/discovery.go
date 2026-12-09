@@ -19,6 +19,13 @@ var fixtureParameter = regexp.MustCompile(`([:*])[A-Za-z_$][A-Za-z_0-9$]*`)
 // discovered on the mounted API router. The application handlers are never called.
 func BuildFixtureSet(config Config) ([]Fixture, error) {
 	values := slices.Clone(config.Fixtures)
+	if values == nil && config.FixturesPath == "" && config.Router == nil && config.AppType != "" {
+		path, err := ResolveFixturesPath(config.AppType, "")
+		if err != nil {
+			return nil, err
+		}
+		config.FixturesPath = path
+	}
 	if values == nil && config.FixturesPath != "" {
 		loaded, err := LoadFixtures(config.FixturesPath)
 		if err != nil {
