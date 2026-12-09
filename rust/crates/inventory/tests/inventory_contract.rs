@@ -69,7 +69,19 @@ async fn contract(database: Arc<dyn Database>) {
 }
 
 async fn run_contract(database: Arc<dyn Database>, product: String) {
+    database
+        .query(
+            r#"CREATE TABLE inventory_reservations (
+                id UUID PRIMARY KEY NOT NULL, "productId" TEXT NOT NULL, "variantId" TEXT,
+                quantity INTEGER NOT NULL CHECK (quantity >= 1), "orderId" TEXT NOT NULL,
+                "createdAt" TIMESTAMPTZ NOT NULL
+            )"#,
+            &[],
+        )
+        .await
+        .unwrap();
     let store = Inventory::open(database.clone()).await.unwrap();
+    Inventory::open(database.clone()).await.unwrap();
     let secret = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
     let auth = Auth::new(database, &secret, AuthConfig::default())
         .await
@@ -90,6 +102,18 @@ async fn run_contract(database: Arc<dyn Database>, product: String) {
     let stock = format!("/inventory/{product}");
     let reserve = format!("{stock}/reserve");
 
+    for (method, path) in [
+        ("DELETE", "/inventory/reservations/rust-not-a-uuid"),
+        ("POST", "/inventory/reservations/rust-not-a-uuid/confirm"),
+    ] {
+        assert_eq!(
+            call(&app, method, path, Some(&token), Value::Null).await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Reservation ID must be a UUID","errorKey":"inventory.error.invalidReservationId"}),
+            ),
+        );
+    }
     assert_eq!(call(&app, "GET", &stock, None, Value::Null).await.0, 401);
     assert_eq!(
         call(&app, "GET", &stock, Some(&token), Value::Null).await.1["errorKey"],
@@ -97,10 +121,11 @@ async fn run_contract(database: Arc<dyn Database>, product: String) {
     );
     let initial = json!({"type":"set","quantity":20,"reason":"rust-initial"});
     assert_eq!(
-        call(&operator, "PUT", &stock, Some(&token), initial.clone())
-            .await
-            .1["errorKey"],
-        "inventory.error.forbidden"
+        call(&operator, "PUT", &stock, Some(&token), initial.clone()).await,
+        (
+            StatusCode::FORBIDDEN,
+            json!({"error":"Admin access required to manage inventory","errorKey":"inventory.error.forbidden"}),
+        ),
     );
     let signer = JsonWebToken::hmac(Algorithm::HS256, &secret).unwrap();
     let mut signed = signer
@@ -118,11 +143,67 @@ async fn run_contract(database: Arc<dyn Database>, product: String) {
     );
     signed.insert("isAdmin".to_owned(), json!(true));
     let signed_admin = signer.sign(signed, SignOptions::default()).unwrap();
+    for quantity in [i64::from(i32::MAX) + 1, i64::from(i32::MIN)] {
+        assert_eq!(
+            call(
+                &app,
+                "PUT",
+                &stock,
+                Some(&signed_admin),
+                json!({"type":"set","quantity":quantity})
+            )
+            .await
+            .1["errorKey"],
+            "inventory.error.invalidAdjustment",
+        );
+    }
+    for order in [json!(""), Value::Null, json!(42)] {
+        assert_eq!(
+            call(
+                &app,
+                "POST",
+                &reserve,
+                Some(&token),
+                json!({"quantity":1.0,"orderId":order})
+            )
+            .await
+            .1["errorKey"],
+            "inventory.error.orderIdRequired",
+        );
+    }
+    for quantity in [json!(0), json!(1.5), json!(2147483648_i64), json!("1")] {
+        assert_eq!(
+            call(
+                &app,
+                "POST",
+                &reserve,
+                Some(&token),
+                json!({"quantity":quantity,"orderId":42})
+            )
+            .await
+            .1["errorKey"],
+            "inventory.error.invalidQuantity",
+        );
+    }
     let (status, created) = call(&app, "PUT", &stock, Some(&signed_admin), initial).await;
     assert_eq!(status, 200);
     assert_eq!(
         created,
         json!({"productId":product,"available":20,"reserved":0,"total":20,"lowStockThreshold":10,"isLowStock":false})
+    );
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &stock,
+            Some(&signed_admin),
+            json!({"type":"add","quantity":i32::MAX})
+        )
+        .await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Stock exceeds the supported quantity","errorKey":"inventory.error.invalidAdjustment"})
+        ),
     );
     let (first, second) = tokio::join!(
         call(

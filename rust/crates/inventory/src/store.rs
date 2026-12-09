@@ -3,8 +3,8 @@ use std::{num::NonZeroU32, sync::Arc};
 use chrono::Utc;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier, Order, Page};
 use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, Transaction,
-    with_transaction,
+    Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, SqlDialect,
+    Transaction, with_transaction,
 };
 use serde::{Deserialize, de::DeserializeOwned};
 use serde_json::Value;
@@ -53,6 +53,30 @@ impl Inventory {
                 for statement in SCHEMA {
                     transaction.query(statement, &[]).await?;
                 }
+                if transaction.sql_dialect() == SqlDialect::Postgres {
+                    transaction
+                        .query(
+                            r#"ALTER TABLE inventory_reservations ADD COLUMN IF NOT EXISTS "userId" TEXT CHECK (length("userId") > 0)"#,
+                            &[],
+                        )
+                        .await?;
+                } else if transaction.sql_dialect() == SqlDialect::Sqlite
+                    && transaction
+                        .query(
+                            "SELECT name FROM pragma_table_info('inventory_reservations') WHERE name = 'userId'",
+                            &[],
+                        )
+                        .await?
+                        .rows
+                        .is_empty()
+                {
+                    transaction
+                        .query(
+                            r#"ALTER TABLE inventory_reservations ADD COLUMN "userId" TEXT CHECK (length("userId") > 0)"#,
+                            &[],
+                        )
+                        .await?;
+                }
                 Ok(())
             })
         })
@@ -98,7 +122,7 @@ impl Inventory {
                     _ => adjustment.quantity,
                 };
                 if total > i64::from(i32::MAX) {
-                    return Err(InventoryError::InvalidQuantity);
+                    return Err(InventoryError::StockLimitExceeded);
                 }
                 if previous.as_ref().is_some_and(|row| total < row.reserved) {
                     return Err(match adjustment.kind {
@@ -161,7 +185,7 @@ impl Inventory {
             .ok_or(InventoryError::InvalidQuantity)?;
         let order = input
             .order_id
-            .filter(|order| !order.trim().is_empty())
+            .filter(|order| !order.is_empty())
             .ok_or(InventoryError::OrderRequired)?;
         let (product, variant) = (product.to_owned(), variant.map(str::to_owned));
         with_transaction(self.database.as_ref(), |transaction| {
@@ -199,7 +223,9 @@ impl Inventory {
                     Some(&order),
                 )
                 .await?;
-                Ok(decode(reservation)?)
+                let mut reservation: Reservation = decode(reservation)?;
+                reservation.variant_id = nonempty(reservation.variant_id);
+                Ok(reservation)
             })
         })
         .await
@@ -224,7 +250,7 @@ impl Inventory {
             };
             if let Some(stock) = stock_row(&data, &reservation.product_id, reservation.variant_id.as_deref()).await? {
                 let reserved = (stock.reserved - reservation.quantity).max(0);
-                update_stock(&data, &stock, stock.total - removed, reserved).await?;
+                update_stock(&data, &stock, (stock.total - removed).max(reserved), reserved).await?;
             }
             let reference = id.to_string();
             movement(&data, &reservation.product_id, reservation.variant_id.as_deref(), kind, quantity, None, Some(&reference)).await?;
@@ -242,7 +268,7 @@ impl Inventory {
             if available as f64 <= threshold.unwrap_or(row.low_stock_threshold as f64) {
                 alerts.push(Alert {
                     product_id: row.product_id,
-                    variant_id: row.variant_id,
+                    variant_id: nonempty(row.variant_id),
                     available,
                     threshold: row.low_stock_threshold,
                 });
@@ -278,7 +304,13 @@ impl Inventory {
             .await?;
         let movements = rows
             .into_iter()
-            .map(decode::<Movement>)
+            .map(|row| {
+                let mut movement: Movement = decode(row)?;
+                movement.variant_id = nonempty(movement.variant_id);
+                movement.reason = nonempty(movement.reason);
+                movement.reference_id = nonempty(movement.reference_id);
+                Ok(movement)
+            })
             .collect::<Result<_, _>>()?;
         Ok(MovementPage {
             data: movements,
@@ -305,7 +337,7 @@ impl From<StockRow> for Stock {
         let available = row.total - row.reserved;
         Self {
             product_id: row.product_id,
-            variant_id: row.variant_id.filter(|id| !id.is_empty()),
+            variant_id: nonempty(row.variant_id),
             available,
             reserved: row.reserved,
             total: row.total,
@@ -390,6 +422,10 @@ async fn movement(
 
 fn nullable(value: Option<&str>) -> Parameter<'_> {
     value.map_or(Parameter::Null(ParameterType::Text), Parameter::Text)
+}
+
+fn nonempty(value: Option<String>) -> Option<String> {
+    value.filter(|value| !value.is_empty())
 }
 
 fn equal<'a>(key: &str, value: Parameter<'a>) -> Filter<'a> {

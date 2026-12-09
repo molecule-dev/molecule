@@ -142,6 +142,7 @@ pub struct BulkUpdateResult {
 pub enum InventoryError {
     NegativeQuantity,
     InvalidQuantity,
+    StockLimitExceeded,
     OrderRequired,
     StockNotFound,
     ReservationNotFound,
@@ -157,6 +158,7 @@ impl InventoryError {
         match self {
             Self::NegativeQuantity => "Quantity must be non-negative",
             Self::InvalidQuantity => "Quantity must be at least 1",
+            Self::StockLimitExceeded => "Stock exceeds the supported quantity",
             Self::OrderRequired => "Order ID is required",
             Self::StockNotFound => "Stock record not found",
             Self::ReservationNotFound => "Reservation not found",

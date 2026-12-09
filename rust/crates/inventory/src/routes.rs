@@ -2,6 +2,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
+    extract::rejection::PathRejection,
     extract::{Path, Query, State},
     http::StatusCode,
     middleware,
@@ -96,7 +97,7 @@ impl InventoryRoutes {
             Err(self.error(
                 StatusCode::FORBIDDEN,
                 "inventory.error.forbidden",
-                "Access denied",
+                "Admin access required to manage inventory",
             ))
         }
     }
@@ -134,6 +135,9 @@ impl InventoryRoutes {
             }
             InventoryError::InvalidQuantity => {
                 (StatusCode::BAD_REQUEST, "inventory.error.invalidQuantity")
+            }
+            InventoryError::StockLimitExceeded => {
+                (StatusCode::BAD_REQUEST, "inventory.error.invalidAdjustment")
             }
             InventoryError::OrderRequired => {
                 (StatusCode::BAD_REQUEST, "inventory.error.orderIdRequired")
@@ -201,7 +205,7 @@ async fn stock(
     Path(product): Path<String>,
     Query(query): Query<StockQuery>,
 ) -> Result<Json<Stock>, Error> {
-    let variant = query.variant_id.as_deref().filter(|id| !id.is_empty());
+    let variant = query.variant_id.as_deref();
     let stock = app
         .store
         .stock(&product, variant)
@@ -232,8 +236,8 @@ async fn adjust(
     app.require_admin(user, claims).await?;
     let key = "inventory.error.invalidAdjustment";
     let fallback = "Invalid adjustment: quantity and valid type (add, remove, set) are required";
-    let input = serde_json::from_value(app.read_body(body, key, fallback)?)
-        .map_err(|_| app.error(StatusCode::BAD_REQUEST, key, fallback))?;
+    let input = adjustment(app.read_body(body, key, fallback)?)
+        .ok_or_else(|| app.error(StatusCode::BAD_REQUEST, key, fallback))?;
     app.store
         .adjust(&product, input)
         .await
@@ -256,8 +260,11 @@ async fn reserve(
 ) -> Result<(StatusCode, Json<Reservation>), Error> {
     let key = "inventory.error.invalidQuantity";
     let fallback = "Quantity must be at least 1";
-    let input: ReserveStock = serde_json::from_value(app.read_body(body, key, fallback)?)
-        .map_err(|_| app.error(StatusCode::BAD_REQUEST, key, fallback))?;
+    let body = app.read_body(body, key, fallback)?;
+    let input = ReserveStock {
+        quantity: stock_quantity(&body["quantity"]),
+        order_id: body["orderId"].as_str().map(str::to_owned),
+    };
     let reservation = app
         .store
         .reserve(&product, query.variant_id.as_deref(), user, input)
@@ -274,10 +281,11 @@ async fn reserve(
 
 async fn release(
     State(app): State<InventoryRoutes>,
-    Path(id): Path<Uuid>,
+    id: Result<Path<Uuid>, PathRejection>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     claims: Claims,
 ) -> Result<StatusCode, Error> {
+    let id = reservation_id(&app, id)?;
     let admin = app.admin(user, claims).await;
     app.store
         .resolve(id, user, admin, ReservationAction::Release)
@@ -294,10 +302,11 @@ async fn release(
 
 async fn confirm(
     State(app): State<InventoryRoutes>,
-    Path(id): Path<Uuid>,
+    id: Result<Path<Uuid>, PathRejection>,
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     claims: Claims,
 ) -> Result<StatusCode, Error> {
+    let id = reservation_id(&app, id)?;
     let admin = app.admin(user, claims).await;
     app.store
         .resolve(id, user, admin, ReservationAction::Confirm)
@@ -310,6 +319,19 @@ async fn confirm(
             )
         })?;
     Ok(StatusCode::NO_CONTENT)
+}
+
+fn reservation_id(
+    app: &InventoryRoutes,
+    path: Result<Path<Uuid>, PathRejection>,
+) -> Result<Uuid, Error> {
+    path.map(|Path(id)| id).map_err(|_| {
+        app.error(
+            StatusCode::BAD_REQUEST,
+            "inventory.error.invalidReservationId",
+            "Reservation ID must be a UUID",
+        )
+    })
 }
 
 async fn alerts(
@@ -378,9 +400,7 @@ async fn bulk(
     for item in items {
         let product = item["productId"].as_str().unwrap_or("unknown");
         let variant = item["variantId"].as_str().map(str::to_owned);
-        let adjustment = serde_json::from_value::<Adjustment>(item.clone())
-            .ok()
-            .filter(|change| change.quantity >= 0);
+        let adjustment = adjustment(item.clone()).filter(|change| change.quantity >= 0);
         let result = match (
             item["productId"].as_str().filter(|id| !id.is_empty()),
             adjustment,
@@ -392,6 +412,7 @@ async fn bulk(
                     .map_err(|error| match error {
                         InventoryError::InsufficientStock => "Would drop below reserved quantity",
                         InventoryError::InsufficientStockSet => "Value is below reserved quantity",
+                        InventoryError::StockLimitExceeded => "Invalid adjustment parameters",
                         _ => "Internal error processing adjustment",
                     })
             }
@@ -419,4 +440,20 @@ async fn bulk(
         failed: total - succeeded,
         results,
     }))
+}
+
+fn adjustment(mut value: Value) -> Option<Adjustment> {
+    let fields = value.as_object_mut()?;
+    let quantity = stock_quantity(fields.get("quantity")?)?;
+    fields.insert("quantity".into(), quantity.into());
+    serde_json::from_value(value).ok()
+}
+
+fn stock_quantity(value: &Value) -> Option<i64> {
+    let number = value.as_f64()?;
+    let limit = f64::from(i32::MAX);
+    if (-limit..=limit).contains(&number) && number.fract() == 0.0 {
+        return Some(number as i64);
+    }
+    None
 }
