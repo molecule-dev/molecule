@@ -1,0 +1,47 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "42c9f2d5afe2a8705c819a239fa6fd655f7c6d68",
+  "sourceTree": "94f95776c561c433057a36d36042a1a6a49df996",
+  "verifiedAt": "2026-12-09T16:25:51Z",
+  "environment": "molecule saved Cloud with native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "The application-scoped PostgreSQL pool stayed closed before first use, reported a failed readiness probe while its configuration was missing, shared one pool across concurrent callers after configuration became available, and became ready after two successful probes. A closed pool reopened on a later probe, and ordered shutdown released the replacement pool. SQLite's existing lazy startup and ordered shutdown contract passed after sharing the lifecycle registration. Connection settings and fixture names are excluded.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_configured_default_recovers_readiness_and_releases_the_shared_pool",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_applies_session_timeouts_to_every_configured_pool_connection",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_bindings_metadata_errors_and_rollback",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "postgres_rejects_commit_after_an_aborted_transaction",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "case": "sqlite_configured_default_is_lazy_shared_and_reopened_after_close",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 5, "failed": 0, "ignored": 0 }
+}

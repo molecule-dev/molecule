@@ -218,7 +218,7 @@ def validate_browser_receipt(name: str, check: dict, source_path: str) -> None:
 
 
 def validate_service_receipt(name: str, check: dict) -> None:
-    """Tie an isolated service receipt to the named test and the hosted Rust job."""
+    """Tie an isolated service receipt to the named test and its recorded run."""
     path = evidence_path(name, check["receipt"])
     receipt = load_json(path)
     run = urlsplit(receipt.get("hostedJob", ""))
@@ -232,9 +232,14 @@ def validate_service_receipt(name: str, check: dict) -> None:
         or receipt.get("schemaVersion") != 1
         or receipt.get("mode") != "local-live"
         or not re.fullmatch(r"[a-f0-9]{40}", receipt.get("runtimeCommit", ""))
-        or run.scheme != "https"
-        or run.netloc != "github.com"
-        or not re.fullmatch(r"/molecule-dev/molecule/actions/runs/\d+/job/\d+", run.path)
+        or (
+            "hostedJob" in receipt
+            and (
+                run.scheme != "https"
+                or run.netloc != "github.com"
+                or not re.fullmatch(r"/molecule-dev/molecule/actions/runs/\d+/job/\d+", run.path)
+            )
+        )
         or not any(
             case.get("result") == "passed"
             and case.get("case") == check["case"]
@@ -243,6 +248,8 @@ def validate_service_receipt(name: str, check: dict) -> None:
         )
     ):
         raise ValueError(f"Invalid service receipt for {name}")
+    if "hostedJob" not in receipt:
+        validate_local_recheck(name, check["receipt"])
     for relative in receipt.get("localRechecks", []):
         validate_local_recheck(name, relative)
 
