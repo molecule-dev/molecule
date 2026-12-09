@@ -67,6 +67,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ai-translation-amazon", "bonds/translation/amazon"},
 		{"ai-translation-deepl", "bonds/translation/deepl"},
 		{"ai-translation-google", "bonds/translation/google"},
+		{"ai-translation-madlad", "bonds/translation/madlad"},
 		{"ai-local", "bonds/ai/opencompat"},
 		{"content-moderation-molecule", "bonds/moderation/molecule"},
 		{"web-search-molecule", "bonds/websearch/molecule"},

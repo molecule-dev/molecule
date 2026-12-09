@@ -4,7 +4,6 @@ package madlad
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
 	"os"
 	"regexp"
@@ -19,25 +18,30 @@ import (
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 	"github.com/molecule-dev/molecule/go/internal/translatewire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 	"golang.org/x/sync/singleflight"
 )
 
 const DefaultBaseURL = "http://127.0.0.1:8765"
 
-var ErrResponse = errors.New("madlad: invalid sidecar response")
+var (
+	ErrResponse = errors.New("madlad: invalid sidecar response")
+	errSidecar  = errors.New("madlad: sidecar refused the request")
+)
 
 type UnsupportedLanguageError struct{ TargetLang string }
 
 func (*UnsupportedLanguageError) Error() string { return "madlad: unsupported target language" }
+func (*UnsupportedLanguageError) Code() string  { return "UNSUPPORTED_LANGUAGE" }
 
 type Config struct {
 	BaseURL   string
-	APIKey    string
+	APIKey    string `json:"-"`
 	BatchSize int
 	BeamSize  int
 	MaxLength int
 	Timeout   time.Duration
-	Client    httpclient.Client
+	Client    httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -49,19 +53,25 @@ type Provider struct {
 
 var _ translation.Provider = (*Provider)(nil)
 
+func (Config) String() string        { return "MADLAD sidecar configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "MADLAD translation provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func New(config Config) (*Provider, error) {
-	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("MADLAD_BASE_URL")
+	deployment := os.Getenv("MADLAD_BASE_URL")
+	if deployment == "" {
+		deployment = DefaultBaseURL
 	}
 	if config.BaseURL == "" {
-		config.BaseURL = DefaultBaseURL
+		config.BaseURL = deployment
 	}
 	var err error
 	config.BaseURL, err = hostedwire.BaseURL(config.BaseURL)
 	if err != nil {
 		return nil, err
 	}
-	if config.APIKey == "" {
+	if endpoint, err := hostedwire.BaseURL(deployment); err == nil && config.BaseURL == endpoint && config.APIKey == "" {
 		config.APIKey = os.Getenv("MADLAD_API_KEY")
 	}
 	if config.BatchSize == 0 {
@@ -125,12 +135,14 @@ func (p *Provider) Translate(ctx context.Context, input translation.Request) (tr
 	if err != nil {
 		return translation.Result{}, err
 	}
-	target := targetLanguage(input.TargetLang, known)
+	target := LanguageToken(input.TargetLang, known)
 	if !slices.Contains(known, target) {
 		return translation.Result{}, &UnsupportedLanguageError{TargetLang: input.TargetLang}
 	}
+	// Usage counts accepted input once, including calls the sidecar refuses.
+	p.usage.Add(units)
 	output := make([]string, len(jobs))
-	for _, marker := range markers {
+	for _, marker := range markerForms {
 		if len(jobs) == 0 {
 			break
 		}
@@ -156,7 +168,6 @@ func (p *Provider) Translate(ctx context.Context, input translation.Request) (tr
 	if err := p.translatePieces(ctx, jobs, target, output); err != nil {
 		return translation.Result{}, err
 	}
-	p.usage.Add(units)
 	result := translation.Result{Translations: make([]translation.Text, len(output))}
 	for i, text := range output {
 		result.Translations[i] = translation.Text{Text: text, DetectedSourceLang: input.SourceLang}
@@ -178,7 +189,11 @@ func (p *Provider) languages(ctx context.Context) ([]string, error) {
 		if known := p.known.Load(); known != nil {
 			return *known, nil
 		}
-		body, err := request[languageResponse](ctx, p, http.MethodGet, "/languages", nil)
+		// The caller waits on its own cancellation above. The shared request has
+		// a separate deadline so one disconnect cannot cancel other callers.
+		lookupContext, cancel := context.WithTimeout(context.WithoutCancel(ctx), 4*min(p.config.Timeout, 10*time.Minute)+7*time.Second)
+		defer cancel()
+		body, err := request[languageResponse](lookupContext, p, http.MethodGet, "/languages", nil)
 		if err != nil {
 			return nil, err
 		}
@@ -213,7 +228,7 @@ func (p *Provider) Languages(ctx context.Context, _ translation.LanguageType) ([
 	}
 	result := make([]translation.Language, len(known))
 	for i, code := range known {
-		result[i] = translation.Language{Code: code, Name: translatewire.LanguageName(strings.ReplaceAll(code, "_", "-"))}
+		result[i] = translation.Language{Code: code, Name: LanguageName(code)}
 	}
 	return result, nil
 }
@@ -275,6 +290,7 @@ func request[T any](ctx context.Context, p *Provider, method, path string, body 
 		header.Set("Authorization", "Bearer "+p.config.APIKey)
 	}
 	const maxAttempts = 4
+	var last error
 	for attempt := range maxAttempts {
 		if attempt != 0 {
 			timer := time.NewTimer(time.Duration(1<<attempt) * 500 * time.Millisecond)
@@ -296,9 +312,15 @@ func request[T any](ctx context.Context, p *Provider, method, path string, body 
 			}
 			return value, nil
 		}
-		if response.Status != 0 && response.Status != 502 && response.Status != 503 && response.Status != 504 {
-			return zero, fmt.Errorf("madlad: sidecar refused request with HTTP %d", response.Status)
+		if response.Status != 0 {
+			last = &vendorwire.Failure{Status: response.Status, Cause: errSidecar}
 		}
+		if response.Status != 0 && response.Status != 502 && response.Status != 503 && response.Status != 504 {
+			return zero, last
+		}
+	}
+	if last != nil {
+		return zero, last
 	}
 	return zero, errors.New("madlad: sidecar did not respond within the retry limit")
 }

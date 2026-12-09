@@ -1,8 +1,10 @@
 package madlad_test
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -13,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/translation/madlad"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/internal/translatewire"
+	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
 func TestMADLADSidecarProtocolAndFallback(t *testing.T) {
@@ -88,11 +91,121 @@ func TestMADLADSidecarProtocolAndFallback(t *testing.T) {
 	}
 	request.TargetLang = "absent"
 	var unsupported *madlad.UnsupportedLanguageError
-	if _, err := provider.Translate(t.Context(), request); !errors.As(err, &unsupported) || translations.Load() != 4 {
+	if _, err := provider.Translate(t.Context(), request); !errors.As(err, &unsupported) || unsupported.Code() != "UNSUPPORTED_LANGUAGE" || translations.Load() != 4 {
 		t.Fatalf("unsupported language reached translation endpoint: %v", err)
 	}
 	units := translatewire.UTF16Units(request.Texts[0]) + translatewire.UTF16Units(request.Texts[1])
 	if usage, err := provider.Usage(t.Context()); err != nil || usage.Count != units || usage.Limit != nil {
 		t.Fatalf("sidecar usage = %+v, %v", usage, err)
+	}
+}
+
+func TestMADLADLanguageAndPlaceholderUtilities(t *testing.T) {
+	for input, want := range map[string]string{"ZH-Hant-HK": "zh_Hant", "zh_SG": "zh", "pt-BR": "pt", "nb": "no", "iw": "he", "in": "id", "tl": "fil", " ms_Arab ": "ms_Arab"} {
+		if got := madlad.LanguageToken(input, []string{"ms_Arab"}); got != want {
+			t.Errorf("unexpected token for %s: %s", input, got)
+		}
+	}
+	if madlad.LanguageName("de") != "German" || madlad.LanguageName("xx-x-invalid_") != "xx-x-invalid_" ||
+		!madlad.IsTranslatable("Ü") || !madlad.IsTranslatable("٣") || madlad.IsTranslatable(" 🧪! ") {
+		t.Fatal("language names or translatable text classification diverged")
+	}
+	text, err := madlad.SplitProtected("\tleft go-private right [7] 🎉", []string{"go-priv", "go-private", "go-private", ""})
+	if err != nil || !slices.Equal(text.Originals, []string{"go-private", "[7]"}) {
+		t.Fatal("reserved markers or overlapping literals were lost")
+	}
+	for _, form := range []madlad.MarkerForm{madlad.BracketMarkers, madlad.XMLMarkers, madlad.MathMarkers} {
+		masked, err := madlad.MaskWith(text, form)
+		if err != nil || strings.Contains(masked, "go-private") || !madlad.MarkersIntact(masked, 2, form) ||
+			madlad.MarkersIntact(masked+masked, 2, form) || madlad.MarkersIntact(masked, 3, form) {
+			t.Fatal("protected marker integrity was not enforced")
+		}
+		roundTrip, ok := madlad.UnmaskWith(masked, text.Originals, form)
+		if !ok || roundTrip != "\tleft go-private right [7] 🎉" {
+			t.Fatal("unmask failed to preserve the protected source")
+		}
+	}
+	assembled, err := madlad.AssemblePieces(text, []string{" gauche  ", " droite\n", "ignored"})
+	if err != nil || assembled != "\tgauche go-private droite [7] 🎉" {
+		t.Fatal("assembly lost original whitespace or punctuation")
+	}
+	if _, err := madlad.AssemblePieces(text, nil); err == nil || madlad.MarkersIntact("", -1, madlad.BracketMarkers) {
+		t.Fatal("invalid protected fragments were accepted")
+	}
+}
+
+func TestMADLADLanguageLookupSurvivesCallerCancellation(t *testing.T) {
+	started, release := make(chan struct{}), make(chan struct{})
+	var lookups atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/languages" {
+			t.Error("unexpected sidecar language path")
+		}
+		if lookups.Add(1) == 1 {
+			close(started)
+		}
+		select {
+		case <-release:
+			_, _ = fmt.Fprint(w, `{"languages":["de"]}`)
+		case <-r.Context().Done():
+		}
+	}))
+	defer server.Close()
+	provider, err := madlad.New(madlad.Config{BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	first := make(chan error, 1)
+	go func() { _, err := provider.Languages(ctx, translation.Target); first <- err }()
+	<-started
+	cancel()
+	err = <-first
+	close(release)
+	if !errors.Is(err, context.Canceled) {
+		t.Fatal("the first caller did not receive its own cancellation")
+	}
+	if languages, err := provider.Languages(t.Context(), translation.Source); err != nil || len(languages) != 1 ||
+		languages[0].Code != "de" || lookups.Load() != 1 {
+		t.Fatal("a caller cancellation poisoned or duplicated the shared language lookup")
+	}
+}
+
+func TestMADLADScopesCredentialsAndPreservesFailureStatus(t *testing.T) {
+	const fixtureKey = "go-madlad-synthetic-binding"
+	newSidecar := func(wantKey string) *httptest.Server {
+		t.Helper()
+		return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			if r.Header.Get("Authorization") != wantKey {
+				t.Error("MADLAD sent the wrong credential scope")
+			}
+			if r.URL.Path == "/languages" {
+				_, _ = fmt.Fprint(w, `{"languages":["de"]}`)
+				return
+			}
+			w.WriteHeader(http.StatusUnprocessableEntity)
+			_, _ = fmt.Fprint(w, `{"error":"go-madlad-private-upstream-detail"}`)
+		}))
+	}
+	configured := newSidecar("Bearer " + fixtureKey)
+	defer configured.Close()
+	other := newSidecar("")
+	defer other.Close()
+	t.Setenv("MADLAD_BASE_URL", configured.URL+"/")
+	t.Setenv("MADLAD_API_KEY", fixtureKey)
+	for _, endpoint := range []string{"", other.URL} {
+		provider, err := madlad.New(madlad.Config{BaseURL: endpoint})
+		if err != nil {
+			t.Fatal(err)
+		}
+		_, err = provider.Translate(t.Context(), translation.Request{TargetLang: "de", Texts: []string{"hi🚀"}})
+		var failure *vendorwire.Failure
+		if !errors.As(err, &failure) || failure.Status != 422 || strings.Contains(err.Error(), "private-upstream-detail") || strings.Contains(fmt.Sprintf("%#v %+v", provider, provider), fixtureKey) {
+			t.Fatal("MADLAD lost the safe status or exposed a fixture value")
+		}
+		if usage, err := provider.Usage(t.Context()); err != nil || usage.Count != 4 || usage.Limit != nil {
+			t.Fatal("MADLAD did not meter attempted UTF-16 input once")
+		}
 	}
 }
