@@ -17872,6 +17872,12 @@
           "mode": "local-live",
           "path": "rust/crates/s3/tests/s3_contract.rs",
           "receipt": "rust/evidence/docker-live.json"
+        },
+        {
+          "case": "s3_vendor_live_uploads_reads_and_removes_one_scoped_object",
+          "mode": "vendor-live",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "receipt": "rust/evidence/uploads-s3-configured-aws-live.json"
         }
       ],
       "implementation": [
