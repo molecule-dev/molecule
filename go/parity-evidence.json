@@ -193,7 +193,8 @@
       "go/core/aitools/failure.go",
       "go/core/aitools/line_diff.go",
       "go/core/aitools/browser_js.go",
-      "go/core/aitools/playwright_report.go"
+      "go/core/aitools/playwright_report.go",
+      "go/core/aitools/playwright_last_run.go"
     ],
     "checks": [
       {
@@ -250,6 +251,16 @@
         "mode": "contract",
         "path": "go/core/aitools/playwright_report_test.go",
         "case": "TestPlaywrightReportBoundsDetailsAndPreservesMissingEvidence"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aitools/playwright_last_run_test.go",
+        "case": "TestPlaywrightLastRunKeepsCompleteSerialGroups"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aitools/playwright_last_run_test.go",
+        "case": "TestPlaywrightLastRunFallsBackForUnknownSelection"
       }
     ]
   },
