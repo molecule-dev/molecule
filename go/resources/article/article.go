@@ -90,7 +90,20 @@ func (s *Service) Create(ctx context.Context, author string, in Input) (Article,
 }
 
 func (s *Service) Read(ctx context.Context, permalink, viewer string) (Article, error) {
-	row, err := find(ctx, s.store, permalink, false)
+	return s.read(ctx, eq("slug", permalink), viewer)
+}
+
+// ReadByID resolves the article's immutable identity with the same draft
+// visibility and viewer-specific fields as a permalink lookup.
+func (s *Service) ReadByID(ctx context.Context, id, viewer string) (Article, error) {
+	if !uuid.Valid(id) {
+		return Article{}, ErrNotFound
+	}
+	return s.read(ctx, eq("id", strings.ToLower(id)), viewer)
+}
+
+func (s *Service) read(ctx context.Context, where database.Condition, viewer string) (Article, error) {
+	row, err := findWhere(ctx, s.store, where, false)
 	if err != nil {
 		return Article{}, err
 	}

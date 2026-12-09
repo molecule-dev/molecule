@@ -2,6 +2,7 @@ package app
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"path/filepath"
 	"slices"
@@ -127,6 +128,8 @@ func articleHTTP(t *testing.T, pool database.Pool) {
 	f := newResourceFixture(t, cfg)
 	author, authorID := f.signup("go-article-author")
 	reader, readerID := f.signup("go-article-reader")
+	store := pool.(database.Stores).DataStore()
+	articles := article.New(store.(database.TransactionalDataStore), article.Options{Follows: true, Comments: true, Reactions: true})
 	decode := func(payload []byte) article.Article {
 		t.Helper()
 		var entry article.Article
@@ -145,6 +148,9 @@ func articleHTTP(t *testing.T, pool database.Pool) {
 	}
 	if got := decode(f.call(200, "GET", path+"/go-legacy", "", "").Body.Bytes()); got.Status != article.Published || got.PublishedAt == nil || *got.PublishedAt != got.CreatedAt {
 		t.Fatal("legacy rows were made private or lost timestamp fallback")
+	}
+	if got, err := articles.ReadByID(t.Context(), strings.ToUpper(legacyID), ""); err != nil || got.ID != legacyID || got.Slug != "go-legacy" {
+		t.Fatalf("the stable identifier did not resolve an existing public article: %v", err)
 	}
 	invalid := func(method, url, request, want string) {
 		t.Helper()
@@ -186,6 +192,14 @@ func articleHTTP(t *testing.T, pool database.Pool) {
 	f.call(404, "DELETE", draftPath, reader, "")
 	f.call(404, "POST", draftPath+"/favorite", author, "")
 	f.call(404, "POST", "/api/article/"+draft.ID+"/comments", reader, `{"body":"Go blocked"}`)
+	if got, err := articles.ReadByID(t.Context(), draft.ID, authorID); err != nil || got.ID != draft.ID {
+		t.Fatalf("the article author could not read their draft by immutable identifier: %v", err)
+	}
+	for _, view := range []string{"", readerID} {
+		if _, err := articles.ReadByID(t.Context(), draft.ID, view); !errors.Is(err, article.ErrNotFound) {
+			t.Fatal("lookup by immutable identifier disclosed a draft")
+		}
+	}
 	if page(path+"?status=draft", "").Total != 0 || page(path+"?status=all&authorId="+authorID, reader).Total != 0 || page(path+"?status=draft", author).Total != 1 {
 		t.Fatal("article listing leaked a draft or hid it from its author")
 	}
@@ -241,6 +255,9 @@ func articleHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("legacy slug migration duplicated the same viewer's favorite")
 	}
 	renamed := decode(f.call(200, "PUT", public, author, `{"title":"Go new article permalink"}`).Body.Bytes())
+	if got, err := articles.ReadByID(t.Context(), entry.ID, readerID); err != nil || got.Slug != renamed.Slug || !got.Favorited {
+		t.Fatalf("the immutable identifier lost the article or viewer state after renaming: %v", err)
+	}
 	f.call(404, "GET", commentPath, "", "")
 	attachedPath := "/api/article/" + renamed.Slug + "/comments"
 	if !strings.Contains(f.call(200, "GET", attachedPath, "", "").Body.String(), "Go comment via current slug") {
@@ -264,7 +281,6 @@ func articleHTTP(t *testing.T, pool database.Pool) {
 	f.call(204, "DELETE", public, author, "")
 	f.call(404, "GET", public, "", "")
 	f.call(404, "GET", attachedPath, "", "")
-	store := pool.(database.Stores).DataStore()
 	for _, table := range []string{"article_tags", "comments", "reactions"} {
 		if count, err := store.Count(t.Context(), table, nil); err != nil || count != 0 {
 			t.Fatalf("article deletion left rows in %s", table)
