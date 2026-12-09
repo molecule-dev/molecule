@@ -6,9 +6,9 @@ use molecule_api::staging::{
     Config, Driver, Environment, Kind, LogOptions, Service, Slug, StagingError,
 };
 use molecule_api_staging_docker_compose::{
-    API_DOCKERFILE, APP_DOCKERFILE, ComposeDriver, ComposeOptions, Layout,
-    REQUIRED_COMPOSE_VERSION, Version, fallback_port, generate_compose, parse_compose_version,
-    parse_service_status,
+    API_DOCKERFILE, APP_DOCKERFILE, ComposeDriver, ComposeOptions, Database, Layout,
+    REQUIRED_COMPOSE_VERSION, Version, fallback_port, generate_compose,
+    generate_compose_with_database, parse_compose_version, parse_service_status,
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
@@ -90,6 +90,7 @@ fn staging_compose_projects_have_distinct_ports_and_sanitized_runtime_env() {
     assert!(API_DOCKERFILE.contains("cargo build --locked --release"));
     assert!(!API_DOCKERFILE.contains("COPY . ."));
     assert!(APP_DOCKERFILE.contains("proxy_pass http://api:4000"));
+    assert!(APP_DOCKERFILE.contains("location /health/ { proxy_pass http://api:4000; }"));
     options.app_port = None;
     let standalone = generate_compose(&env, &options).unwrap();
     assert!(standalone["services"].get("app").is_none());
@@ -149,6 +150,18 @@ esac
     config
         .env_overrides
         .insert("RUST_RUNTIME_VALUE".into(), "rust-ephemeral-value".into());
+    let api = config.project_path.join("api");
+    fs::create_dir_all(api.join("migrations")).unwrap();
+    fs::write(
+        api.join("molecule.rust.json"),
+        br#"{"version":1,"database":"@molecule/api-database-sqlite","injected":[]}"#,
+    )
+    .unwrap();
+    fs::write(
+        api.join("migrations/rust-fixture.sql"),
+        b"CREATE TABLE rust_fixture (id TEXT PRIMARY KEY);",
+    )
+    .unwrap();
     let driver = ComposeDriver::new(Layout::React, "rust-api")
         .unwrap()
         .with_docker_path(docker.clone());
@@ -191,6 +204,27 @@ esac
         "http://localhost:49002"
     );
     assert_eq!(
+        manifest["services"]["api"]["environment"]["DATABASE_URL"],
+        "sqlite:///var/lib/molecule/rust-molecule.sqlite3"
+    );
+    assert!(manifest["services"].get("db").is_none());
+    assert!(manifest["services"]["api"].get("depends_on").is_none());
+    assert!(
+        manifest["services"]["api"]["environment"]
+            .get("PGPASSWORD")
+            .is_none()
+    );
+    assert_eq!(manifest["volumes"], json!({"sqlite":{}}));
+    assert_eq!(
+        manifest["services"]["api"]["volumes"],
+        json!(["sqlite:/var/lib/molecule"])
+    );
+    assert!(
+        fs::read_to_string(stage.join("Dockerfile.api"))
+            .unwrap()
+            .contains("WORKDIR /app\nCOPY migrations/ ./migrations/\nUSER 65532:65532")
+    );
+    assert_eq!(
         manifest["services"]["api"]["environment"]
             .as_object()
             .unwrap()
@@ -202,11 +236,9 @@ esac
             .unwrap()
             .contains("rust-ephemeral-value")
     );
-    assert!(
-        fs::read_to_string(stage.join("Dockerfile.api.dockerignore"))
-            .unwrap()
-            .starts_with("*\n!Cargo.toml")
-    );
+    let ignore = fs::read_to_string(stage.join("Dockerfile.api.dockerignore")).unwrap();
+    assert!(ignore.starts_with("*\n!Cargo.toml"));
+    assert!(ignore.contains("migrations/**\n!migrations/*.sql"));
     assert!(
         manifest["services"]["api"]["build"]["dockerfile"]
             .as_str()
@@ -386,22 +418,28 @@ fn staging_compose_live_cli_validates_standalone_and_react_plans() {
             app_port,
             ..options()
         };
-        let document = generate_compose(&env, &options).unwrap();
-        fs::write(&compose, serde_json::to_vec_pretty(&document).unwrap()).unwrap();
-        let result = Command::new("docker")
-            .args(["compose", "-f"])
-            .arg(&compose)
-            .args(["config", "--quiet"])
-            .current_dir(&root)
-            .env("MOLECULE_STAGING_DB_PASSWORD", "rust-compose-fixture")
-            .env(
-                "MOLECULE_SESSION_KEY",
-                "rust-compose-test-key-length-is-over-32",
-            )
-            .output();
-        if !result.is_ok_and(|output| output.status.success()) {
-            fs::remove_dir_all(&root).unwrap();
-            panic!("the local Docker Compose CLI could not validate the plan");
+        for database in [Database::Sqlite, Database::PostgreSql] {
+            let document = generate_compose_with_database(&env, &options, database).unwrap();
+            fs::write(&compose, serde_json::to_vec_pretty(&document).unwrap()).unwrap();
+            let mut command = Command::new("docker");
+            command
+                .args(["compose", "-f"])
+                .arg(&compose)
+                .args(["config", "--quiet"])
+                .current_dir(&root)
+                .env(
+                    "MOLECULE_SESSION_KEY",
+                    "rust-compose-test-key-length-is-over-32",
+                );
+            if database == Database::Sqlite {
+                command.env_remove("MOLECULE_STAGING_DB_PASSWORD");
+            } else {
+                command.env("MOLECULE_STAGING_DB_PASSWORD", "rust-compose-fixture");
+            }
+            if !command.output().is_ok_and(|output| output.status.success()) {
+                fs::remove_dir_all(&root).unwrap();
+                panic!("the local Docker Compose CLI could not validate the {database:?} plan");
+            }
         }
     }
     fs::remove_dir_all(root).unwrap();

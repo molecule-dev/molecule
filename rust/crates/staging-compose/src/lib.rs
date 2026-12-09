@@ -108,6 +108,24 @@ pub fn generate_compose(
     env: &Environment,
     options: &ComposeOptions<'_>,
 ) -> Result<Value, StagingError> {
+    generate_compose_with_database(env, options, Database::PostgreSql)
+}
+
+/// Database selected by the application's build configuration.
+#[derive(Clone, Copy, Debug, serde::Deserialize, Eq, PartialEq)]
+pub enum Database {
+    #[serde(rename = "@molecule/api-database-postgresql")]
+    PostgreSql,
+    #[serde(rename = "@molecule/api-database-sqlite")]
+    Sqlite,
+}
+
+/// Create a Compose document for the application's selected database.
+pub fn generate_compose_with_database(
+    env: &Environment,
+    options: &ComposeOptions<'_>,
+    database: Database,
+) -> Result<Value, StagingError> {
     if !package_name(options.api_crate)
         || !package_name(options.database_name)
         || options.api_context.is_empty()
@@ -145,6 +163,23 @@ pub fn generate_compose(
             "healthcheck":{"test":["CMD","pg_isready","-U","molecule","-d",options.database_name],"interval":"5s","timeout":"5s","retries":8},
         },
     });
+    let volumes = if database == Database::Sqlite {
+        if let Some(services) = services.as_object_mut() {
+            services.remove("db");
+        }
+        if let Some(api) = services["api"].as_object_mut() {
+            api.remove("depends_on");
+        }
+        let runtime = &mut services["api"]["environment"];
+        if let Some(environment) = runtime.as_object_mut() {
+            environment.remove("PGPASSWORD");
+        }
+        runtime["DATABASE_URL"] = json!("sqlite:///var/lib/molecule/rust-molecule.sqlite3");
+        services["api"]["volumes"] = json!(["sqlite:/var/lib/molecule"]);
+        json!({"sqlite":{}})
+    } else {
+        json!({"database":{}})
+    };
     if let Some(port) = options.app_port {
         services["app"] = json!({
             "build":{"context":literal(options.app_context),"dockerfile":"Dockerfile.app","args":{"VITE_API_URL":"/api"}},
@@ -153,7 +188,7 @@ pub fn generate_compose(
             "healthcheck":{"test":["CMD","wget","-qO-","http://127.0.0.1:80/"],"interval":"5s","timeout":"5s","retries":8},
         });
     }
-    Ok(json!({"name": project,"services":services,"volumes":{"database":{}}}))
+    Ok(json!({"name": project,"services":services,"volumes":volumes}))
 }
 
 fn literal(input: &str) -> String {
@@ -178,8 +213,10 @@ COPY src/ ./src/
 RUN cargo build --locked --release --bin "$API_CRATE" && install -m755 "target/release/$API_CRATE" /molecule-api
 
 FROM debian:bookworm-slim
-RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl && rm -rf /var/lib/apt/lists/* \
+    && install -d -m 0700 -o 65532 -g 65532 /var/lib/molecule
 COPY --from=compile /molecule-api /usr/local/bin/molecule-api
+WORKDIR /app
 USER 65532:65532
 EXPOSE 4000
 ENTRYPOINT ["/usr/local/bin/molecule-api"]
@@ -202,6 +239,8 @@ FROM nginx:1.28-alpine
 COPY --from=compile /workspace/app/dist/ /usr/share/nginx/html/
 RUN printf '%s\n' 'server {' '  listen 80;' '  root /usr/share/nginx/html;' \
   '  location /api/ { proxy_pass http://api:4000; proxy_http_version 1.1; }' \
+  '  location = /health { proxy_pass http://api:4000; }' \
+  '  location /health/ { proxy_pass http://api:4000; }' \
   '  location / { try_files $uri $uri/ /index.html; }' '}' > /etc/nginx/conf.d/default.conf
 EXPOSE 80
 "#;

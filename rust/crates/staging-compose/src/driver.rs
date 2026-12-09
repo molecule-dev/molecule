@@ -1,4 +1,5 @@
 use std::{
+    borrow::Cow,
     io::ErrorKind,
     num::NonZeroU16,
     path::{Path, PathBuf},
@@ -16,15 +17,19 @@ use tokio::{fs, process::Command, sync::Mutex, time::timeout};
 use uuid::Uuid;
 
 use crate::{
-    API_DOCKERFILE, APP_DOCKERFILE, ComposeOptions, REQUIRED_COMPOSE_VERSION, fallback_port,
-    generate_compose, literal, package_name, parse_compose_version, parse_service_status,
+    API_DOCKERFILE, APP_DOCKERFILE, ComposeOptions, Database, REQUIRED_COMPOSE_VERSION,
+    fallback_port, generate_compose_with_database, literal, package_name, parse_compose_version,
+    parse_service_status,
 };
 
 const QUERY_TIMEOUT: Duration = Duration::from_secs(15);
 const BUILD_TIMEOUT: Duration = Duration::from_secs(20 * 60);
 const COMPOSE_FILE: &str = "compose.json";
 const ENVIRONMENT_FILE: &str = "environment.json";
-const API_IGNORE: &str = "*\n!Cargo.toml\n!Cargo.lock\n!molecule.rust.json\n!src\n!src/**\n";
+const API_IGNORE: &str = concat!(
+    "*\n!Cargo.toml\n!Cargo.lock\n!molecule.rust.json\n!src\n!src/**\n",
+    "!migrations\nmigrations/**\n!migrations/*.sql\n",
+);
 const APP_IGNORE: &str = concat!(
     "*\n!package.json\n!package-lock.json\n!app\n!app/package.json\n!app/index.html\n",
     "!app/tsconfig*.json\n!app/vite.config.*\n!app/src\n!app/src/**\n!app/public\n!app/public/**\n",
@@ -160,7 +165,8 @@ impl Driver for ComposeDriver {
             .to_str()
             .ok_or(StagingError::InvalidConfiguration)?;
         let app_context = project.to_str().ok_or(StagingError::InvalidConfiguration)?;
-        let mut compose = generate_compose(
+        let database = selected_database(&api_directory).await?;
+        let mut compose = generate_compose_with_database(
             env,
             &ComposeOptions {
                 api_port,
@@ -171,6 +177,7 @@ impl Driver for ComposeDriver {
                 api_crate: &self.api_crate,
                 database_name: &format!("{}-db", env.slug),
             },
+            database,
         )?;
         let urls = Urls {
             api: Some(format!("http://localhost:{api_port}")),
@@ -178,7 +185,8 @@ impl Driver for ComposeDriver {
         };
         let api_file = directory.join("Dockerfile.api");
         compose["services"]["api"]["build"]["dockerfile"] = dockerfile_path(&api_file)?;
-        replace(&api_file, API_DOCKERFILE.as_bytes()).await?;
+        let dockerfile = api_dockerfile(&api_directory).await?;
+        replace(&api_file, dockerfile.as_bytes()).await?;
         replace(
             &directory.join("Dockerfile.api.dockerignore"),
             API_IGNORE.as_bytes(),
@@ -440,6 +448,58 @@ async fn stage_root(project: &Path, create: bool) -> Result<PathBuf, StagingErro
 async fn stage_directory(project: &Path, slug: &Slug) -> Result<PathBuf, StagingError> {
     let root = stage_root(project, false).await?;
     child_directory(&root, slug.as_str(), false).await
+}
+
+async fn selected_database(api: &Path) -> Result<Database, StagingError> {
+    #[derive(serde::Deserialize)]
+    struct Manifest {
+        database: Database,
+    }
+
+    match fs::read(api.join("molecule.rust.json")).await {
+        Ok(bytes) => serde_json::from_slice::<Manifest>(&bytes)
+            .map(|manifest| manifest.database)
+            .map_err(|_| StagingError::InvalidConfiguration),
+        Err(error) if error.kind() == ErrorKind::NotFound => Ok(Database::PostgreSql),
+        Err(_) => Err(StagingError::InvalidConfiguration),
+    }
+}
+
+async fn api_dockerfile(api: &Path) -> Result<Cow<'static, str>, StagingError> {
+    let directory = api.join("migrations");
+    match fs::symlink_metadata(&directory).await {
+        Ok(metadata) if metadata.is_dir() => {}
+        Err(error) if error.kind() == ErrorKind::NotFound => return Ok(API_DOCKERFILE.into()),
+        _ => return Err(StagingError::InvalidConfiguration),
+    }
+    let mut entries = fs::read_dir(directory)
+        .await
+        .map_err(|_| StagingError::InvalidConfiguration)?;
+    while let Some(entry) = entries
+        .next_entry()
+        .await
+        .map_err(|_| StagingError::InvalidConfiguration)?
+    {
+        if entry
+            .path()
+            .extension()
+            .is_some_and(|suffix| suffix == "sql")
+            && entry
+                .file_type()
+                .await
+                .map_err(|_| StagingError::InvalidConfiguration)?
+                .is_file()
+        {
+            return Ok(API_DOCKERFILE
+                .replacen(
+                    "WORKDIR /app\n",
+                    "WORKDIR /app\nCOPY migrations/ ./migrations/\n",
+                    1,
+                )
+                .into());
+        }
+    }
+    Ok(API_DOCKERFILE.into())
 }
 
 async fn child_directory(parent: &Path, name: &str, create: bool) -> Result<PathBuf, StagingError> {
