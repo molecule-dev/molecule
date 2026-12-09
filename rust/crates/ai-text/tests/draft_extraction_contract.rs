@@ -8,6 +8,7 @@ use molecule_api::{
     ai::{AI, AiProvider, Chat, ChatStream, Content, Event, Usage},
     bond::Registry,
 };
+use molecule_api_ai_openai::{OpenAi, Options as OpenAiOptions};
 use molecule_api_ai_text::{
     TextError,
     composer::{ComposeOptions, Length, Reply, Tone, compose_email},
@@ -71,7 +72,7 @@ async fn composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_tex
     assert_eq!(calls.len(), 2);
     assert_eq!(calls[0].model.as_deref(), Some("rust-fixture-model"));
     assert_eq!(calls[0].temperature, Some(0.4));
-    assert!(!calls[0].stream);
+    assert!(calls[0].stream);
     let Content::Text(prompt) = &calls[0].messages[0].content else {
         panic!("expected one text prompt");
     };
@@ -85,6 +86,81 @@ async fn composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_tex
     ] {
         assert!(prompt.contains(expected));
     }
+}
+
+#[tokio::test]
+async fn composer_matches_the_default_prompt_and_preserves_partial_output_after_an_in_band_error() {
+    let registry = Registry::default();
+    let failure = Event::Error {
+        message: "rust fixture provider event".into(),
+        error_key: None,
+    };
+    let provider = Arc::new(Mock::new([
+        vec![
+            text("```JSON\nResult: {\"subject\":\"\","),
+            failure.clone(),
+            text("\"body\":\"\"} after the result\n```"),
+        ],
+        vec![text("A partial draft"), failure],
+    ]));
+    registry.bond(AI, provider.clone());
+    let options = ComposeOptions {
+        brief: "Share the rust demo.".into(),
+        ..ComposeOptions::default()
+    };
+    let empty = compose_email(&registry, options.clone()).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(empty).unwrap(),
+        json!({"subject":"","body":""})
+    );
+    let partial = compose_email(&registry, options).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(partial).unwrap(),
+        json!({"subject":"(draft failed)","body":"A partial draft","reasoning":"malformed JSON"})
+    );
+
+    let calls = provider.calls.lock().unwrap();
+    assert_eq!(calls[0].messages.len(), 1);
+    let Content::Text(prompt) = &calls[0].messages[0].content else {
+        panic!("expected a text prompt")
+    };
+    assert_eq!(
+        prompt,
+        r#"You are drafting an email on behalf of the user.
+
+Brief: Share the rust demo.
+Audience: a general professional audience
+Tone: professional — measured, neutral, polite
+Length: medium — 1–2 short paragraphs
+
+Respond with ONLY a JSON object:
+{
+  "subject": "...",
+  "body": "...",
+  "reasoning": "..."
+}
+
+Body should be the email text (no headers). Use \n for line breaks. End with the sender's name if a sender was specified."#
+    );
+}
+
+#[tokio::test]
+#[ignore = "requires the configured OpenAI sandbox credential"]
+async fn composer_live_openai_produces_a_typed_email_without_sending_it() {
+    let key = std::env::var("OPENAI_API_KEY").expect("configure the OpenAI sandbox credential");
+    let provider = OpenAi::new(Some(&key), OpenAiOptions::default())
+        .unwrap_or_else(|_| panic!("OpenAI configuration unavailable"));
+    let registry = Registry::default();
+    registry.bond(AI, Arc::new(provider));
+    let draft = compose_email(&registry, ComposeOptions {
+        brief: "Write a short email confirming the fictional Rust fixture meeting on Friday. Mention Friday in the email body.".into(),
+        sender_name: Some("Rust Fixture".into()),
+        length: Length::Short,
+        model: Some("gpt-4o-mini".into()),
+        ..ComposeOptions::default()
+    }).await.unwrap_or_else(|_| panic!("live email composer request failed"));
+    assert!(!draft.subject.trim().is_empty() && draft.subject != "(draft failed)");
+    assert!(draft.body.to_lowercase().contains("friday"));
 }
 
 #[tokio::test]

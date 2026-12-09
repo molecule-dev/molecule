@@ -7,7 +7,7 @@ use molecule_api::{
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::{TextError, complete, message, parse_object, resolve};
+use crate::{InBandErrors, TextError, collect_chat, message, resolve};
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -29,7 +29,7 @@ impl Tone {
             Self::Concise => "concise — bullet-pointed when helpful, direct, no preamble",
             Self::Persuasive => "persuasive — lead with value, anticipate objections",
             Self::Apologetic => {
-                "apologetic — acknowledge the issue early, own it, offer remediation"
+                "apologetic — acknowledges the issue early, owns it, offers remediation"
             }
             Self::Enthusiastic => "enthusiastic — energetic but not over-the-top",
         }
@@ -92,7 +92,7 @@ pub async fn compose_email(
     let provider =
         resolve(registry, AI, options.provider.as_deref()).ok_or(TextError::MissingChatProvider)?;
     let draft_context = prompt(&options);
-    let (raw, _) = complete(
+    let (raw, _) = collect_chat(
         provider.as_ref(),
         Chat {
             messages: vec![message(Role::User, draft_context)],
@@ -101,15 +101,32 @@ pub async fn compose_email(
             cancellation: options.cancellation,
             ..Chat::default()
         },
+        InBandErrors::Ignore,
     )
     .await?;
-    let result = parse_object::<EmailDraft>(&raw)
-        .filter(|draft| !draft.subject.trim().is_empty() && !draft.body.trim().is_empty());
+    let result = parse_draft(&raw);
     Ok(result.unwrap_or(EmailDraft {
         subject: "(draft failed)".into(),
         body: raw,
         reasoning: Some("malformed JSON".into()),
     }))
+}
+
+fn parse_draft(raw: &str) -> Option<EmailDraft> {
+    let fenced = raw
+        .split_once("```")
+        .and_then(|(_, remaining)| remaining.split_once("```"))
+        .map(|(body, _)| body);
+    let text = fenced.unwrap_or(raw).trim();
+    let object_start = text.find('{');
+    if text
+        .find('[')
+        .is_some_and(|array| object_start.is_none_or(|object| array < object))
+    {
+        return None;
+    }
+    let (start, end) = (object_start?, text.rfind('}')?);
+    serde_json::from_str(text.get(start..=end)?).ok()
 }
 
 fn prompt(options: &ComposeOptions) -> String {
@@ -121,18 +138,18 @@ fn prompt(options: &ComposeOptions) -> String {
     let brief = &options.brief;
     let tone = options.tone.description();
     let length = options.length.description();
-    let prior=options.in_reply_to.as_ref().map_or_else(String::new,|reply| {
-        let from=reply.from.as_deref().unwrap_or("(unknown)");
-        let subject=reply.subject.as_deref().unwrap_or("(no subject)");
-        let body=&reply.body;
+    let prior = options.in_reply_to.as_ref().map_or_else(String::new, |reply| {
+        let from = reply.from.as_deref().unwrap_or("(unknown)");
+        let subject = reply.subject.as_deref().unwrap_or("(no subject)");
+        let body = &reply.body;
         format!("\nThis is a REPLY to the following message:\nFrom: {from}\nSubject: {subject}\n{body}\n")
     });
     format!(
         concat!(
             "You are drafting an email on behalf of {sender}.\n\n",
             "Brief: {brief}\nAudience: {audience}\nTone: {tone}\nLength: {length}\n{prior}\n",
-            "Respond with ONLY a JSON object: {{\"subject\":\"...\",\"body\":\"...\",\"reasoning\":\"...\"}}\n\n",
-            "Return the email body without headers. End with the sender's name when supplied."
+            "Respond with ONLY a JSON object:\n{{\n  \"subject\": \"...\",\n  \"body\": \"...\",\n  \"reasoning\": \"...\"\n}}\n\n",
+            "Body should be the email text (no headers). Use \\n for line breaks. End with the sender's name if a sender was specified."
         ),
         sender = sender,
         brief = brief,

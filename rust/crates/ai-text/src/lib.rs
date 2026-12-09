@@ -179,8 +179,21 @@ async fn complete(
     provider: &dyn AiProvider,
     mut params: Chat,
 ) -> Result<(String, Option<Usage>), TextError> {
-    const MAX_TEXT_BYTES: usize = 1024 * 1024;
     params.stream = false;
+    collect_chat(provider, params, InBandErrors::Fail).await
+}
+
+enum InBandErrors {
+    Fail,
+    Ignore,
+}
+
+async fn collect_chat(
+    provider: &dyn AiProvider,
+    params: Chat,
+    in_band_errors: InBandErrors,
+) -> Result<(String, Option<Usage>), TextError> {
+    const MAX_TEXT_BYTES: usize = 1024 * 1024;
     let cancel = params.cancellation.clone();
     if cancel.is_cancelled() {
         return Err(TextError::Cancelled);
@@ -215,7 +228,10 @@ async fn complete(
                     usage = Some(reported);
                 }
             }
-            Some(Ok(Event::Error { .. }) | Err(ChatError::Transport(_))) => {
+            Some(Ok(Event::Error { .. })) if matches!(in_band_errors, InBandErrors::Fail) => {
+                return Err(TextError::ProviderFailed);
+            }
+            Some(Err(ChatError::Transport(_))) => {
                 return Err(TextError::ProviderFailed);
             }
             Some(Err(ChatError::Cancelled)) => return Err(TextError::Cancelled),
