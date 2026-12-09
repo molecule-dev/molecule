@@ -434,6 +434,91 @@ fn webcrypto_requires_the_hs256_type_issued_at_and_expiry() {
 }
 
 #[test]
+fn webcrypto_defaults_to_seven_days_and_measures_signing_keys_as_utf8_bytes() {
+    assert!(matches!(
+        WebCryptoJwt::new(&SecretValue::new("雪".repeat(10)), None),
+        Err(JwtError::InvalidKey)
+    ));
+    let provider = WebCryptoJwt::new(&SecretValue::new("雪".repeat(11)), None).unwrap();
+    let token = provider
+        .sign(
+            claims(json!({"sub":"rust-default-webcrypto"})),
+            SignOptions::default(),
+        )
+        .unwrap();
+    let inspected = provider.decode_claims(&token).unwrap();
+    let iat = inspected["iat"].as_u64().unwrap();
+    assert_eq!(inspected["exp"].as_u64().unwrap() - iat, 604_800);
+    assert_eq!(
+        provider
+            .verify(&token, VerifyOptions::default())
+            .unwrap()
+            .claims,
+        inspected
+    );
+}
+
+#[test]
+fn webcrypto_preserves_fractional_numeric_dates_and_checks_time_restrictions() {
+    let secret = SecretValue::new(std::str::from_utf8(FIXTURE_SECRET).unwrap());
+    let provider = WebCryptoJwt::new(&secret, None).unwrap();
+    let now = now() as f64;
+    let header = json!({"alg":"HS256", "typ":"JWT"});
+    let payload = json!({"iat":now - 0.25, "nbf":now - 2.75, "exp":now + 300.5});
+    let token = hmac_token(header.clone(), payload.clone());
+    assert_eq!(
+        provider
+            .verify(&token, VerifyOptions::default())
+            .unwrap()
+            .claims,
+        claims(payload)
+    );
+
+    for (payload, expected_error) in [
+        (
+            json!({"iat":now, "nbf":now + 120.25, "exp":now + 300.5}),
+            JwtError::TooEarly,
+        ),
+        (
+            json!({"iat":now - 60.75, "exp":now - 1.25}),
+            JwtError::Expired,
+        ),
+        (
+            json!({"iat":now, "nbf":null, "exp":now + 300.5}),
+            JwtError::InvalidClaims,
+        ),
+    ] {
+        let token = hmac_token(header.clone(), payload);
+        assert_eq!(
+            provider.verify(&token, VerifyOptions::default()).err(),
+            Some(expected_error)
+        );
+    }
+
+    let signed = provider
+        .sign(claims(json!({"nbf":now - 3.5})), SignOptions::default())
+        .unwrap();
+    assert_eq!(
+        provider
+            .verify(&signed, VerifyOptions::default())
+            .unwrap()
+            .claims["nbf"],
+        now - 3.5
+    );
+    assert!(
+        provider
+            .verify(
+                &signed,
+                VerifyOptions {
+                    subject: Some("rust-missing-subject".to_owned()),
+                    ..VerifyOptions::default()
+                }
+            )
+            .is_err()
+    );
+}
+
+#[test]
 fn webcrypto_payload_inspection_never_authenticates_an_unsigned_token() {
     let secret = SecretValue::new(std::str::from_utf8(FIXTURE_SECRET).unwrap());
     let provider = WebCryptoJwt::new(&secret, None).unwrap();

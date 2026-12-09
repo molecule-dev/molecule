@@ -50,6 +50,12 @@ enum KeyMaterial {
     Es512(Box<es512::Es512>),
 }
 
+#[derive(Clone, Copy, Eq, PartialEq)]
+enum NumericDates {
+    WholeSeconds,
+    JsonNumbers,
+}
+
 impl JsonWebToken {
     pub fn hmac(algorithm: Algorithm, secret: &[u8]) -> Result<Self, JwtError> {
         let minimum = match algorithm {
@@ -269,10 +275,13 @@ impl JsonWebToken {
         self.expires_in = expires_in;
         Ok(self)
     }
-}
 
-impl JwtProvider for JsonWebToken {
-    fn sign(&self, mut payload: Claims, options: SignOptions) -> Result<String, JwtError> {
+    fn sign_with_dates(
+        &self,
+        mut payload: Claims,
+        options: SignOptions,
+        dates: NumericDates,
+    ) -> Result<String, JwtError> {
         if let Some(key_id) = options.key_id.as_deref() {
             require_text(key_id)?;
         }
@@ -327,7 +336,14 @@ impl JwtProvider for JsonWebToken {
             };
             insert_claim(&mut payload, "aud", value)?;
         }
-        validate_claims(&payload)?;
+        match dates {
+            NumericDates::WholeSeconds => {
+                validate_claims(&payload)?;
+            }
+            NumericDates::JsonNumbers => {
+                webcrypto::validate_numeric_dates(&payload)?;
+            }
+        }
         let token = match &self.keys {
             KeyMaterial::Native { signer, .. } => {
                 let signer = signer.as_ref().ok_or(JwtError::InvalidKey)?;
@@ -342,7 +358,12 @@ impl JwtProvider for JsonWebToken {
         Ok(token)
     }
 
-    fn verify(&self, token: &str, options: VerifyOptions) -> Result<VerifiedToken, JwtError> {
+    fn verify_with_dates(
+        &self,
+        token: &str,
+        options: VerifyOptions,
+        dates: NumericDates,
+    ) -> Result<VerifiedToken, JwtError> {
         token_size(token)?;
         let verifier = match &self.keys {
             KeyMaterial::Native { verifier, .. } => verifier,
@@ -359,7 +380,13 @@ impl JwtProvider for JsonWebToken {
         }
         let mut validation = Validation::new(algorithm);
         validation.leeway = options.clock_tolerance.as_secs().min(300);
-        validation.validate_nbf = true;
+        let whole_seconds = dates == NumericDates::WholeSeconds;
+        validation.validate_exp = whole_seconds;
+        validation.validate_nbf = whole_seconds;
+        if !whole_seconds {
+            // The Web Crypto provider checks the authenticated JSON timestamps below.
+            validation.required_spec_claims.remove("exp");
+        }
         validation.validate_aud = options.audience.is_some();
         if let Some(expected) = options.audience.as_deref() {
             require_names(expected)?;
@@ -378,11 +405,24 @@ impl JwtProvider for JsonWebToken {
         }
         let verified =
             decode::<Claims>(token, verifier, &validation).map_err(verification_error)?;
-        validate_token_times(&verified.claims, &options)?;
+        match dates {
+            NumericDates::WholeSeconds => validate_token_times(&verified.claims, &options)?,
+            NumericDates::JsonNumbers => webcrypto::validate_times(&verified.claims, &options)?,
+        }
         Ok(VerifiedToken {
             header: convert_header(self.algorithm, verified.header),
             claims: verified.claims,
         })
+    }
+}
+
+impl JwtProvider for JsonWebToken {
+    fn sign(&self, payload: Claims, options: SignOptions) -> Result<String, JwtError> {
+        self.sign_with_dates(payload, options, NumericDates::WholeSeconds)
+    }
+
+    fn verify(&self, token: &str, options: VerifyOptions) -> Result<VerifiedToken, JwtError> {
+        self.verify_with_dates(token, options, NumericDates::WholeSeconds)
     }
 
     fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError> {
