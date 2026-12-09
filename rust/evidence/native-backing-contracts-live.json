@@ -49,5 +49,8 @@
       ]
     }
   },
-  "coverage": "Native PostgreSQL billing with UUID keys, mixed vector metadata filters and similarity against Chroma and pgvector, and isolated Docker Compose plan validation, status, log retrieval and teardown."
+  "coverage": "Native PostgreSQL billing with UUID keys, mixed vector metadata filters and similarity against Chroma and pgvector, and isolated Docker Compose plan validation, status, log retrieval and teardown.",
+  "localRechecks": [
+    "rust/evidence/chroma-sparse-results-local.json"
+  ]
 }

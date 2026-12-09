@@ -2335,6 +2335,16 @@
           "mode": "local-live",
           "path": "rust/crates/vector/tests/vector_contract.rs",
           "receipt": "rust/evidence/native-backing-contracts-live.json"
+        },
+        {
+          "case": "chroma_requires_a_secure_endpoint_for_authentication",
+          "mode": "contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        },
+        {
+          "case": "chroma_sparse_responses_keep_embeddings_scores_and_metadata_aligned",
+          "mode": "stub-server",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
         }
       ],
       "implementation": [
