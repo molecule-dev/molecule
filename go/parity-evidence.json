@@ -4504,6 +4504,12 @@
         "path": "go/bonds/database/mysql/migrate_test.go",
         "case": "TestMySQLLiveMigrationLedger",
         "receipt": "go/evidence/local-live-mysql-migration-6bff25d409.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/mysql/store_test.go",
+        "case": "TestMySQLLiveTypedWireAndIdentifiers",
+        "receipt": "go/evidence/local-live-mysql-typed-wire-9422b04eec.json"
       }
     ]
   },
@@ -16925,7 +16931,9 @@
       "go/resources/workspace/workspace.go",
       "go/resources/workspace/members.go",
       "go/resources/workspace/invites.go",
-      "go/app/workspaces.go"
+      "go/app/workspaces.go",
+      "go/resources/workspace/request.go",
+      "go/resources/workspace/browser_js.go"
     ],
     "checks": [
       {
@@ -16959,6 +16967,34 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-workspace"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/workspaces_test.go",
+        "case": "TestSQLiteWorkspaceHTTP",
+        "receipt": "go/evidence/local-live-workspace-http-and-lock-1d257da3c1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/workspaces_test.go",
+        "case": "TestPostgreSQLWorkspaceHTTP",
+        "receipt": "go/evidence/local-live-workspace-http-and-lock-1d257da3c1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/workspace_typescript_test.go",
+        "case": "TestPublishedWorkspaceWritersSharePostgreSQLSlugLock",
+        "receipt": "go/evidence/local-live-workspace-http-and-lock-1d257da3c1.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/workspace/request_test.go",
+        "case": "TestPublishedWorkspaceValidationWire"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-workspace"
       }
     ]
   },
