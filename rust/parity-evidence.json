@@ -852,6 +852,17 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-search-and-observer-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_stream_errors_keep_partial_output_and_stop_before_done",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-stream-errors-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_registers_an_actionable_value_free_credential_definition",
+        "mode": "contract",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs"
       }
     ],
     "implementation": [
