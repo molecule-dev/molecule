@@ -1,0 +1,135 @@
+package pdfjs
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"errors"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"reflect"
+	"testing"
+	"time"
+
+	"github.com/molecule-dev/molecule/go/bonds/documenttext/internal/doctest"
+	"github.com/molecule-dev/molecule/go/core/documenttext"
+)
+
+func TestPublishedPDFTextWire(t *testing.T) {
+	reference := os.Getenv("MOLECULE_TEST_PDF_TEXT_NODE_DIR")
+	if reference == "" {
+		t.Skip("requires the pinned published Molecule PDF text provider")
+	}
+	if !filepath.IsAbs(reference) {
+		t.Fatal("use an absolute path for the published PDF text provider")
+	}
+	invoice, err := os.ReadFile("testdata/go-invoice.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	locked, err := os.ReadFile("testdata/go-encrypted.pdf")
+	if err != nil {
+		t.Fatal(err)
+	}
+	password, wrong, empty, hide := "go-fixture-password", "go-wrong-fixture", "", false
+	type request struct {
+		Name         string  `json:"name"`
+		Data         []byte  `json:"data"`
+		Password     *string `json:"password,omitempty"`
+		MaxTextChars int     `json:"maxTextChars,omitempty"`
+		DefaultPages int     `json:"defaultPages,omitempty"`
+		MaxPages     int     `json:"maxPages,omitempty"`
+		IncludePages *bool   `json:"includePages,omitempty"`
+	}
+	inputs := []request{
+		{Name: "invoice", Data: invoice},
+		{Name: "hidden-and-truncated", Data: invoice, IncludePages: &hide, MaxTextChars: 5},
+		{Name: "default-pages", Data: doctest.Paged(3).Data, DefaultPages: 1},
+		{Name: "override-pages", Data: doctest.Paged(3).Data, DefaultPages: 1, MaxPages: 2},
+		{Name: "password", Data: locked, Password: &password},
+		{Name: "wrong-password", Data: locked, Password: &wrong},
+		{Name: "missing-password", Data: locked},
+		{Name: "empty-password", Data: invoice, Password: &empty},
+		{Name: "invalid-max-pages", Data: invoice, MaxPages: 501},
+		{Name: "empty-bytes", Data: []byte{}},
+		{Name: "malformed-pdf", Data: []byte("<html>Go fixture</html>")},
+	}
+	raw, err := json.Marshal(inputs)
+	if err != nil {
+		t.Fatal(err)
+	}
+	const program = `
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+import { pathToFileURL } from 'node:url';
+const reference = join(process.argv[1], 'node_modules', '@molecule', 'api-document-text-pdfjs');
+const pkg = JSON.parse(await readFile(join(reference, 'package.json'), 'utf8'));
+assert.equal(pkg.version, '1.1.2');
+const { createProvider } = await import(pathToFileURL(join(reference, 'dist', 'index.js')));
+const chunks = [];
+for await (const chunk of process.stdin) chunks.push(chunk);
+const results = {};
+for (const request of JSON.parse(Buffer.concat(chunks))) {
+  const client = createProvider({ maxTextChars: request.maxTextChars, maxPages: request.defaultPages });
+  try {
+    const result = await client.extract({
+      data: new Uint8Array(Buffer.from(request.data, 'base64')),
+      password: request.password,
+    }, { maxPages: request.maxPages, includePages: request.includePages });
+    results[request.name] = { result };
+  } catch (error) {
+    const category = error.name === 'PasswordException' ? 'password' :
+      error.name === 'InvalidPDFException' ? 'pdf' :
+      /"password"|"maxPages"|non-empty PDF bytes/.test(error.message) ? 'input' : 'unknown';
+    results[request.name] = { category };
+  }
+}
+process.stdout.write('\ngo-pdf-text-proof ' + JSON.stringify(results));
+`
+	ctx, cancel := context.WithTimeout(t.Context(), 35*time.Second)
+	defer cancel()
+	node := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, reference)
+	node.Env = []string{"PATH=" + os.Getenv("PATH")}
+	node.Stdin = bytes.NewReader(raw)
+	output, err := node.Output()
+	if err != nil {
+		t.Fatalf("published PDF text reference could not run: %v", err)
+	}
+	_, report, ok := bytes.Cut(output, []byte("\ngo-pdf-text-proof "))
+	type outcome struct {
+		Result   documenttext.Result `json:"result"`
+		Category string              `json:"category"`
+	}
+	var want map[string]outcome
+	if !ok || json.Unmarshal(report, &want) != nil || len(want) != len(inputs) {
+		t.Fatal("published PDF text reference returned incomplete evidence")
+	}
+	for _, input := range inputs {
+		t.Run(input.Name, func(t *testing.T) {
+			client, err := New(Config{MaxTextChars: input.MaxTextChars, MaxPages: input.DefaultPages})
+			if err != nil {
+				t.Fatal(err)
+			}
+			result, err := client.Extract(t.Context(), documenttext.Input{Data: input.Data, Password: input.Password},
+				documenttext.Options{MaxPages: input.MaxPages, IncludePages: input.IncludePages})
+			got := outcome{Result: result}
+			switch {
+			case errors.Is(err, documenttext.ErrInput):
+				got.Category = "input"
+			case errors.Is(err, documenttext.ErrPassword):
+				got.Category = "password"
+			case errors.Is(err, documenttext.ErrPDF):
+				got.Category = "pdf"
+			case err != nil:
+				t.Fatal("Go PDF text provider returned an unclassified error")
+			}
+			expected, present := want[input.Name]
+			if !present || !reflect.DeepEqual(got, expected) {
+				t.Errorf("Go and the published PDF provider differed: Go status %q, reference status %q; pages %d and %d, text equals %t",
+					got.Category, expected.Category, got.Result.PageCount, expected.Result.PageCount, got.Result.Text == expected.Result.Text)
+			}
+		})
+	}
+}
