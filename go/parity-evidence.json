@@ -5353,11 +5353,12 @@
     ]
   },
   "@molecule/api-document-text-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/documenttext/molecule/molecule.go",
       "go/internal/hostedwire/client.go",
-      "go/bonds/documenttext/molecule/browser_js.go"
+      "go/bonds/documenttext/molecule/browser_js.go",
+      "go/internal/hostedwire/hostedwire.go"
     ],
     "checks": [
       {
@@ -9566,7 +9567,8 @@
     "implementation": [
       "go/bonds/ocr/molecule/molecule.go",
       "go/internal/hostedwire/client.go",
-      "go/bonds/ocr/molecule/browser_js.go"
+      "go/bonds/ocr/molecule/browser_js.go",
+      "go/internal/hostedwire/hostedwire.go"
     ],
     "checks": [
       {

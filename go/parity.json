@@ -7493,7 +7493,7 @@
         "@molecule/api-document-text",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -7519,7 +7519,8 @@
       "implementation": [
         "go/bonds/documenttext/molecule/molecule.go",
         "go/internal/hostedwire/client.go",
-        "go/bonds/documenttext/molecule/browser_js.go"
+        "go/bonds/documenttext/molecule/browser_js.go",
+        "go/internal/hostedwire/hostedwire.go"
       ]
     },
     "@molecule/api-document-text-pdfjs": {
@@ -14081,7 +14082,8 @@
       "implementation": [
         "go/bonds/ocr/molecule/molecule.go",
         "go/internal/hostedwire/client.go",
-        "go/bonds/ocr/molecule/browser_js.go"
+        "go/bonds/ocr/molecule/browser_js.go",
+        "go/internal/hostedwire/hostedwire.go"
       ]
     },
     "@molecule/api-ocr-teleocr": {
