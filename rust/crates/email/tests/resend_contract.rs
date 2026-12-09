@@ -16,7 +16,9 @@ use molecule_api::{
     email::{Address, Content, EMAILS, EmailError, Message},
     secrets::{self, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider},
 };
-use molecule_api_email::{Resend, ResendOptions, register_resend_definitions};
+use molecule_api_email::{
+    Resend, ResendError, ResendOptions, ResendRequest, register_resend_definitions,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 
@@ -34,7 +36,7 @@ async fn reply(
     match body["subject"].as_str() {
         Some("rust-resend-rejected") => (
             StatusCode::FORBIDDEN,
-            Json(json!({"name":"validation_error","message":"rust-response-not-for-caller"})),
+            Json(json!({"statusCode":403,"name":"validation_error","message":"rust-response-not-for-caller"})),
         )
             .into_response(),
         Some("rust-resend-empty") => StatusCode::ACCEPTED.into_response(),
@@ -61,6 +63,8 @@ async fn reply(
                 Some("rust-resend-latin1") => "cvpzdA==",
                 Some("rust-resend-utf16") => "cgB1AHMAdAA=",
                 Some("rust-resend-base64url") => "//79",
+                Some("rust-resend-base64-discard-final") => "MTIz",
+                Some("rust-resend-base64-trailing-bits") => "Zg==",
                 _ => "cnVzdA==",
             };
             assert_eq!(
@@ -136,6 +140,8 @@ async fn resend_preserves_address_attachment_and_delivery_contract_without_leaki
         ("rust-resend-fallback", "unknown", "rust"),
         ("rust-resend-hex", "HEX", "72757374zz"),
         ("rust-resend-base64url", "base64url", "__79"),
+        ("rust-resend-base64-discard-final", "base64", "MT!IzQ"),
+        ("rust-resend-base64-trailing-bits", "base64", "Zh"),
         ("rust-resend-latin1", "latin1", "rúst"),
         ("rust-resend-utf16", "utf-16le", "rust"),
     ] {
@@ -170,7 +176,54 @@ async fn resend_preserves_address_attachment_and_delivery_contract_without_leaki
         provider.send_mail(invalid).await,
         Err(EmailError::InvalidMessage)
     ));
-    assert_eq!(count.load(Ordering::Relaxed), 9);
+    assert_eq!(count.load(Ordering::Relaxed), 11);
+    server.abort();
+}
+
+#[tokio::test]
+async fn resend_direct_client_exposes_status_and_code_with_redacted_error_formatting() {
+    let (base_url, count, server) = fixture().await;
+    let provider = Resend::new(
+        "rust-resend-fixture",
+        ResendOptions {
+            base_url,
+            ..ResendOptions::default()
+        },
+    )
+    .unwrap();
+    let mut request = ResendRequest {
+        from: "rust-sender@example.test".to_owned(),
+        to: vec!["rust-recipient@example.test".to_owned()],
+        subject: "rust-resend-rejected".to_owned(),
+        text: Some("rust-message".to_owned()),
+        html: None,
+        cc: Vec::new(),
+        bcc: Vec::new(),
+        reply_to: None,
+        attachments: Vec::new(),
+    };
+    let Err(ResendError::Api(error)) = provider.send(&request).await else {
+        panic!("expected a typed Resend rejection");
+    };
+    assert_eq!(error.status, 403);
+    assert_eq!(error.code(), Some("validation_error"));
+    assert_eq!(error.to_string(), "Resend API error 403");
+    assert!(!format!("{error:?}").contains("rust-response-not-for-caller"));
+    let body = error.body.unwrap();
+    assert_eq!(body.status_code, Some(403));
+    assert!(body.message.as_deref() == Some("rust-response-not-for-caller"));
+
+    request.subject = "rust-resend-empty".to_owned();
+    let result = provider.send(&request).await.unwrap();
+    assert_eq!(result.status, 202);
+    assert!(result.id.is_none());
+
+    request.cc.push("rust-email@example.test\r\n".to_owned());
+    assert!(matches!(
+        provider.send(&request).await,
+        Err(ResendError::InvalidRequest)
+    ));
+    assert_eq!(count.load(Ordering::Relaxed), 2);
     server.abort();
 }
 

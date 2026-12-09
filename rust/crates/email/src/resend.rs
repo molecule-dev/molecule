@@ -4,10 +4,10 @@ use std::{
 };
 
 use base64::{
-    Engine,
-    engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
+    Engine, alphabet,
+    engine::general_purpose::{GeneralPurpose, NO_PAD, STANDARD},
 };
-use http::{Method, header};
+use http::header;
 use molecule_api::{
     bond::Registry,
     config::CONFIG,
@@ -18,14 +18,22 @@ use molecule_api::{
     http::HttpError,
     secrets::{self, ConfigNotConfigured, Definition, Definitions, SecretValue},
 };
-use molecule_api_http::{ServiceClient, ai_transport::secure_endpoint, json as read_json, send};
-use serde::Serialize;
-use serde_json::Value;
+use molecule_api_http::{ServiceClient, ai_transport::secure_endpoint};
 use url::Url;
+
+mod transport;
+pub use transport::{
+    ResendApiError, ResendAttachment, ResendError, ResendErrorBody, ResendRequest, ResendResponse,
+};
 
 const API_KEY: &str = "RESEND_API_KEY";
 const DEFAULT_FROM: &str = "RESEND_FROM";
 const BASE_URL: &str = "RESEND_BASE_URL";
+pub const RESEND_DEFAULT_BASE_URL: &str = "https://api.resend.com";
+const ATTACHMENT_BASE64: GeneralPurpose = GeneralPurpose::new(
+    &alphabet::STANDARD,
+    NO_PAD.with_decode_allow_trailing_bits(true),
+);
 
 pub fn register_resend_definitions(definitions: &Definitions) {
     let mut key = Definition::required(
@@ -56,7 +64,7 @@ pub struct ResendOptions {
 impl Default for ResendOptions {
     fn default() -> Self {
         Self {
-            base_url: "https://api.resend.com".to_owned(),
+            base_url: RESEND_DEFAULT_BASE_URL.to_owned(),
             from: None,
             timeout: Duration::from_secs(30),
         }
@@ -164,35 +172,6 @@ fn default_sender(value: Option<SecretValue>) -> Option<Address> {
         .map(Address::Plain)
 }
 
-#[derive(Serialize)]
-struct Delivery {
-    from: String,
-    to: Vec<String>,
-    subject: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    text: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    html: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    cc: Vec<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    bcc: Vec<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    reply_to: Option<String>,
-    #[serde(skip_serializing_if = "Vec::is_empty")]
-    attachments: Vec<WireAttachment>,
-}
-
-#[derive(Serialize)]
-struct WireAttachment {
-    content: String,
-    filename: String,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    content_type: Option<String>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    content_id: Option<String>,
-}
-
 impl EmailTransport for Resend {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
         Box::pin(async move {
@@ -205,7 +184,7 @@ impl EmailTransport for Resend {
             } else {
                 format_address(&message.from)?
             };
-            let payload = Delivery {
+            let payload = ResendRequest {
                 from,
                 to: to.iter().map(format_address).collect::<Result<_, _>>()?,
                 subject: message.subject,
@@ -220,36 +199,26 @@ impl EmailTransport for Resend {
                     .map(wire_attachment)
                     .collect::<Result<_, _>>()?,
             };
-            let request = self
-                .client
-                .request(Method::POST, &["emails"])
-                .map_err(|_| EmailError::InvalidConfig)?;
-            let response = send(request.json(&payload))
-                .await
-                .map_err(|error| match error {
-                    HttpError::TimedOut => EmailError::Timeout,
-                    _ => EmailError::ConnectionFailed,
-                })?;
-            let status = response.status().as_u16();
-            if !response.status().is_success() {
-                return Err(if matches!(status, 401 | 403) {
+            let delivery = self.send(&payload).await.map_err(|error| match error {
+                ResendError::InvalidRequest => EmailError::InvalidMessage,
+                ResendError::Transport(HttpError::InvalidConfiguration) => {
+                    EmailError::InvalidConfig
+                }
+                ResendError::Transport(HttpError::TimedOut) => EmailError::Timeout,
+                ResendError::Transport(_) => EmailError::ConnectionFailed,
+                ResendError::Api(error) if matches!(error.status, 401 | 403) => {
                     EmailError::AuthFailed
-                } else {
-                    EmailError::SendFailed
-                });
-            }
-            let message_id = read_json::<Value>(response)
-                .await
-                .ok()
-                .and_then(|data| data["id"].as_str().map(str::to_owned));
+                }
+                ResendError::Api(_) => EmailError::SendFailed,
+            })?;
             Ok(SendResult {
                 accepted: to
                     .iter()
                     .map(|address| address.as_str().to_owned())
                     .collect(),
                 rejected: Vec::new(),
-                message_id,
-                response: Some(status.to_string()),
+                message_id: delivery.id,
+                response: Some(delivery.status.to_string()),
             })
         })
     }
@@ -292,7 +261,7 @@ fn formatted_list(recipients: Option<&Recipients>) -> Result<Vec<String>, EmailE
     )
 }
 
-fn wire_attachment(attachment: Attachment) -> Result<WireAttachment, EmailError> {
+fn wire_attachment(attachment: Attachment) -> Result<ResendAttachment, EmailError> {
     let bytes = match attachment.content {
         Content::Bytes(bytes) => bytes,
         Content::Text(text) => match attachment
@@ -302,17 +271,22 @@ fn wire_attachment(attachment: Attachment) -> Result<WireAttachment, EmailError>
             .as_deref()
         {
             Some("base64" | "base64url") => {
-                let encoded: Vec<_> = text
+                let mut encoded: Vec<_> = text
                     .bytes()
                     .take_while(|&byte| byte != b'=')
-                    .filter(|byte| !byte.is_ascii_whitespace())
-                    .map(|byte| match byte {
-                        b'-' => b'+',
-                        b'_' => b'/',
-                        _ => byte,
+                    .filter_map(|byte| match byte {
+                        b'-' => Some(b'+'),
+                        b'_' => Some(b'/'),
+                        b'+' | b'/' => Some(byte),
+                        byte if byte.is_ascii_alphanumeric() => Some(byte),
+                        _ => None,
                     })
                     .collect();
-                STANDARD_NO_PAD
+                // Node's Buffer ignores a final sextet when it contains no full byte.
+                if encoded.len() % 4 == 1 {
+                    encoded.pop();
+                }
+                ATTACHMENT_BASE64
                     .decode(encoded)
                     .map_err(|_| EmailError::InvalidMessage)?
             }
@@ -334,10 +308,10 @@ fn wire_attachment(attachment: Attachment) -> Result<WireAttachment, EmailError>
             _ => text.into_bytes(),
         },
     };
-    Ok(WireAttachment {
+    Ok(ResendAttachment {
         content: STANDARD.encode(bytes),
         filename: attachment.filename,
-        content_type: attachment.content_type,
-        content_id: attachment.cid,
+        content_type: attachment.content_type.filter(|value| !value.is_empty()),
+        content_id: attachment.cid.filter(|value| !value.is_empty()),
     })
 }

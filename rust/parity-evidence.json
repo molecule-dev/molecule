@@ -4228,10 +4228,16 @@
         "case": "resend_resolves_scoped_rotations_and_its_optional_sender_at_send_time",
         "mode": "stub-server",
         "path": "rust/crates/email/tests/resend_contract.rs"
+      },
+      {
+        "case": "resend_direct_client_exposes_status_and_code_with_redacted_error_formatting",
+        "mode": "stub-server",
+        "path": "rust/crates/email/tests/resend_contract.rs"
       }
     ],
     "implementation": [
-      "rust/crates/email/src/resend.rs"
+      "rust/crates/email/src/resend.rs",
+      "rust/crates/email/src/resend/transport.rs"
     ],
     "status": "partial"
   },
