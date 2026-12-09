@@ -700,7 +700,13 @@ async fn current(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultR
     }
     let mut response = response(StatusCode::OK, body);
     if let Ok(Some((claims, token))) = state.sessions.refresh(&credential.claims).await
-        && state.store.update_last_seen(claims.device_id).await.is_ok()
+        && matches!(
+            state
+                .store
+                .record_session_seen(claims.user_id, claims.device_id)
+                .await,
+            Ok(true)
+        )
     {
         if credential.bearer.is_some() {
             Sessions::send_header(response.headers_mut(), &token);

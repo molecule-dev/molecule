@@ -419,6 +419,25 @@ impl Store {
         Ok(!result.rows.is_empty())
     }
 
+    pub(crate) async fn record_session_seen(
+        &self,
+        user: Uuid,
+        device: Uuid,
+    ) -> Result<bool, DatabaseError> {
+        let result = self
+            .database
+            .query(
+                r#"UPDATE devices SET "updatedAt" = $3 WHERE id = $1 AND "userId" = $2 RETURNING id"#,
+                &[
+                    self.columns.id(&AccountId::new(device)),
+                    self.columns.id(&AccountId::new(user)),
+                    self.columns.timestamp(&AccountTimestamp::now()),
+                ],
+            )
+            .await?;
+        Ok(!result.rows.is_empty())
+    }
+
     pub(crate) async fn revoke(&self, user: Uuid, device: Uuid) -> Result<(), DatabaseError> {
         let user = AccountId::new(user);
         self.database

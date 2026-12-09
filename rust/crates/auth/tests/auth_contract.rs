@@ -1,6 +1,9 @@
 use std::{
     path::Path,
-    sync::{Arc, Mutex},
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
     time::Duration,
 };
 
@@ -16,7 +19,10 @@ use molecule_api::{
         Cell, Database, ErrorKind, Parameter,
         migration::{MigrationPlan, Migrator},
     },
-    jwt::{self, Algorithm as JwtAlgorithm, JWT},
+    jwt::{
+        self, Algorithm as JwtAlgorithm, Claims, JWT, JwtError, JwtProvider, SignOptions,
+        UnverifiedToken, VerifiedToken, VerifyOptions,
+    },
     logger::{Entry, LOGGER, Level, Logger},
     password::PasswordProvider,
     push::{
@@ -32,6 +38,7 @@ use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_two_factor::Totp;
 use serde_json::{Value, json};
 use sha2::{Digest, Sha256};
+use tokio::sync::Notify;
 use totp_rs::{Algorithm, Secret, TOTP};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -63,6 +70,26 @@ async fn call(
 
 #[tokio::test]
 async fn current_user_renews_aged_verified_sessions_and_preserves_the_credential_transport() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    renewal_contract(Arc::new(database)).await;
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_current_user_renewal_cannot_restore_a_revoked_session() {
+    let url =
+        std::env::var("MOLECULE_TEST_POSTGRESQL_URL").expect("set the isolated test database");
+    let parsed = url::Url::parse(&url).unwrap_or_else(|_| panic!("invalid test database URL"));
+    assert!(parsed.path().starts_with("/rust-"));
+    let database = Postgres::open(&url, FailureReporter::default())
+        .await
+        .unwrap();
+    renewal_contract(Arc::new(database)).await;
+}
+
+async fn renewal_contract(database: Arc<dyn Database>) {
     struct RefreshConfig;
 
     impl ConfigProvider for RefreshConfig {
@@ -75,20 +102,52 @@ async fn current_user_renews_aged_verified_sessions_and_preserves_the_credential
         }
     }
 
-    let database = Arc::new(
-        Sqlite::open("sqlite::memory:", FailureReporter::default())
-            .await
-            .unwrap(),
-    );
+    struct PausingSigner {
+        signer: JsonWebToken,
+        pause_next: AtomicBool,
+        signing_started: Notify,
+        resume_signing: Notify,
+    }
+
+    #[async_trait::async_trait]
+    impl JwtProvider for PausingSigner {
+        fn sign(&self, payload: Claims, options: SignOptions) -> Result<String, JwtError> {
+            self.signer.sign(payload, options)
+        }
+
+        fn verify(&self, token: &str, options: VerifyOptions) -> Result<VerifiedToken, JwtError> {
+            self.signer.verify(token, options)
+        }
+
+        fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError> {
+            self.signer.decode_unverified(token)
+        }
+
+        async fn sign_session(
+            &self,
+            payload: Claims,
+            options: SignOptions,
+        ) -> Result<String, JwtError> {
+            if self.pause_next.swap(false, Ordering::Relaxed) {
+                self.signing_started.notify_one();
+                self.resume_signing.notified().await;
+            }
+            self.signer.sign(payload, options)
+        }
+    }
+
     let registry = Arc::new(Registry::default());
     registry.bond(CONFIG, Arc::new(RefreshConfig));
     let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
-    registry.bond(
-        JWT,
-        Arc::new(JsonWebToken::hmac(JwtAlgorithm::HS256, &key).unwrap()),
-    );
+    let signer = Arc::new(PausingSigner {
+        signer: JsonWebToken::hmac(JwtAlgorithm::HS256, &key).unwrap(),
+        pause_next: AtomicBool::new(false),
+        signing_started: Notify::new(),
+        resume_signing: Notify::new(),
+    });
+    registry.bond(JWT, signer.clone());
     let auth = Auth::with_jwt_registry(
-        database,
+        database.clone(),
         registry.clone(),
         AuthConfig {
             secure_cookies: false,
@@ -163,18 +222,41 @@ async fn current_user_renews_aged_verified_sessions_and_preserves_the_credential
         serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
     assert!(body.get("accessToken").is_none());
     assert!(jwt::verify(&registry, &cookie, Default::default()).is_ok());
+    signer.pause_next.store(true, Ordering::Relaxed);
+    let refreshing = tokio::spawn(
+        app.clone().oneshot(
+            Request::builder()
+                .uri("/users/me")
+                .header(header::COOKIE, format!("token={original}"))
+                .body(Body::empty())
+                .unwrap(),
+        ),
+    );
+    tokio::time::timeout(Duration::from_secs(5), signer.signing_started.notified())
+        .await
+        .expect("session renewal reached the signer");
     assert_eq!(
         call(&app, "POST", "/users/logout", Some(original), Value::Null)
             .await
             .0,
         StatusCode::OK
     );
+    signer.resume_signing.notify_one();
+    let refresh = refreshing.await.unwrap().unwrap();
+    assert!(!refresh.headers().contains_key(header::SET_COOKIE));
+    assert!(!refresh.headers().contains_key(header::AUTHORIZATION));
     assert_eq!(
         call(&app, "GET", "/users/me", Some(&cookie), Value::Null)
             .await
             .0,
         StatusCode::UNAUTHORIZED
     );
+    let user = member["user"]["id"].as_str().unwrap();
+    database
+        .query("DELETE FROM users WHERE id = $1", &[Parameter::Text(user)])
+        .await
+        .unwrap();
+    database.close().await;
 }
 
 #[tokio::test]
