@@ -1318,12 +1318,24 @@
         "mode": "vendor-live",
         "path": "rust/crates/speech-openai/tests/openai_speech_contract.rs",
         "receipt": "rust/evidence/openai-speech-live.json"
+      },
+      {
+        "case": "speech_registry_scopes_streaming_transcription_and_diarization_to_the_application",
+        "mode": "contract",
+        "path": "rust/crates/molecule-api/tests/speech_core_contract.rs",
+        "receipt": "rust/evidence/speech-application-core-contract.json"
+      },
+      {
+        "case": "whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts",
+        "mode": "local-live",
+        "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+        "receipt": "rust/evidence/whistle-application-bond-local.json"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/ai_speech.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-speech-audio8": {
     "status": "partial",
@@ -1440,6 +1452,11 @@
         "mode": "stub-server",
         "path": "rust/crates/speech-nemo/tests/nemo_contract.rs",
         "case": "nemo_streams_split_pcm_frames_and_waits_for_completed_transcriptions"
+      },
+      {
+        "case": "nemo_exposes_streaming_and_diarization_through_the_speech_bond",
+        "mode": "stub-server",
+        "path": "rust/crates/speech-nemo/tests/nemo_contract.rs"
       }
     ]
   },
@@ -1490,6 +1507,12 @@
         "case": "whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts",
         "mode": "contract",
         "path": "rust/crates/speech-whistle/tests/whistle_contract.rs"
+      },
+      {
+        "case": "whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts",
+        "mode": "local-live",
+        "path": "rust/crates/speech-whistle/tests/whistle_contract.rs",
+        "receipt": "rust/evidence/whistle-application-bond-local.json"
       }
     ]
   },

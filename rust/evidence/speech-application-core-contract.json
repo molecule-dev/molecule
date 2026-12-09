@@ -1,0 +1,22 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "dfe54f427ebb859879b96624fb7dcc63c735e938",
+  "sourceTree": "476bc442fd666b5b9934daaaaa0e09f9adee2d6e",
+  "cases": [
+    "speech_registry_scopes_streaming_transcription_and_diarization_to_the_application"
+  ],
+  "references": [
+    {
+      "npm": "@molecule/api-ai-speech@1.1.1",
+      "path": "packages/api/core/ai-speech/src/provider.ts",
+      "gitBlob": "159e80d3af0c4069e670841e736b3d0b1467e6ea"
+    },
+    {
+      "path": "packages/api/core/ai-speech/src/types.ts",
+      "gitBlob": "288668303e2c8e7d9eade86558f46a644752a8eb"
+    }
+  ],
+  "scope": "The unchanged TypeScript speech package matched the Rust singleton lookup, missing provider error, and registered-provider contract. Rust additionally verified disjoint application registries, strict nonzero sample rates, all detailed output format presets, exact delta/final/turn-end JSON shapes, normalized diarization spans, and cancellation. OpenAI TTS, transcription and audio translation protocol regressions passed with unchanged provider defaults."
+}
