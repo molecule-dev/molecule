@@ -8958,7 +8958,8 @@
     "implementation": [
       "go/bonds/oauth/apple/apple.go",
       "go/bonds/oauth/apple/jwks.go",
-      "go/bonds/oauth/apple/browser_js.go"
+      "go/bonds/oauth/apple/browser_js.go",
+      "go/bonds/oauth/apple/tokens.go"
     ],
     "checks": [
       {
@@ -8982,6 +8983,22 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/oauth-apple"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/oauth/apple/apple_test.go",
+        "case": "TestAppleIdentityProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/oauth/apple/apple_test.go",
+        "case": "TestAppleClientSecretLifetimeAndCredentialScope"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/oauth/apple/jwks_test.go",
+        "case": "TestAppleSigningKeysLive",
+        "receipt": "go/evidence/vendor-live-apple-keyset-and-credential-control-fc647ccf2d.json"
       }
     ]
   },
@@ -12757,7 +12774,9 @@
       "go/resources/meeting/meeting.go",
       "go/resources/meeting/update.go",
       "go/resources/meeting/actions.go",
-      "go/app/meetings.go"
+      "go/app/meetings.go",
+      "go/resources/meeting/request.go",
+      "go/resources/meeting/browser_js.go"
     ],
     "checks": [
       {
@@ -12781,6 +12800,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-meeting"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meetings_test.go",
+        "case": "TestSQLiteMeetingHTTP",
+        "receipt": "go/evidence/local-live-meeting-validation-and-office-svg-5d6ee23769.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meetings_test.go",
+        "case": "TestPostgreSQLMeetingHTTP",
+        "receipt": "go/evidence/local-live-meeting-validation-and-office-svg-5d6ee23769.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-meeting"
       }
     ]
   },
@@ -19283,7 +19319,9 @@
       "go/utilities/exportpptx/drawing.go",
       "go/utilities/exportpptx/chart.go",
       "go/utilities/exportpptx/http.go",
-      "go/utilities/exportpptx/browser_js.go"
+      "go/utilities/exportpptx/browser_js.go",
+      "go/utilities/exportpptx/svg.go",
+      "go/utilities/exportpptx/image_safety.go"
     ],
     "checks": [
       {
@@ -19322,6 +19360,33 @@
         "path": "go/utilities/exportpptx/pptx_test.go",
         "case": "TestOfficeLive",
         "receipt": "go/evidence/local-live-powerpoint-libreoffice-75f2dd217d.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestExportStaticSVG"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestImageFormatInspection"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestShapeLineWidthWithoutColorUsesBlack"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestOfficeLive",
+        "receipt": "go/evidence/local-live-meeting-validation-and-office-svg-5d6ee23769.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/exportpptx/pptx_test.go",
+        "case": "TestOfficeSVGVectorLive",
+        "receipt": "go/evidence/local-live-meeting-validation-and-office-svg-5d6ee23769.json"
       }
     ]
   },
