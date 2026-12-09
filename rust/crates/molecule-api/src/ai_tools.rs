@@ -18,6 +18,9 @@ static VERSION: LazyLock<Regex> = LazyLock::new(|| {
 static MASK: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r#"'\[REDACTED\]'|"\[REDACTED\]"|=[ \t]*\[REDACTED\]"#).expect("valid mask pattern")
 });
+static TERMINAL_SEQUENCE: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"\x1b\[[0-?]*[ -/]*[@-~]").expect("valid terminal escape pattern")
+});
 
 pub fn shell_quote(value: &str) -> String {
     format!("'{}'", value.replace('\'', "'\\''"))
@@ -53,15 +56,25 @@ pub fn redact_secrets_in_code(value: &str) -> String {
 pub fn redact_run_output(value: &str, credentials: &Credentials) -> String {
     let mut secrets = credentials
         .values()
-        .map(|secret| secret.expose())
+        .map(|secret| normalize_terminal_output(secret.expose()))
         .filter(|secret| !secret.is_empty())
         .collect::<Vec<_>>();
     secrets.sort_unstable_by_key(|secret| std::cmp::Reverse(secret.len()));
-    let mut output = value.to_owned();
+    let mut output = normalize_terminal_output(value).into_owned();
     for secret in secrets {
-        output = output.replace(secret, REDACTION_MASK);
+        output = output.replace(secret.as_ref(), REDACTION_MASK);
     }
-    redact_secrets(&strip_control_chars(&output))
+    redact_secrets(&output)
+}
+
+fn normalize_terminal_output(value: &str) -> Cow<'_, str> {
+    match TERMINAL_SEQUENCE.replace_all(value, "") {
+        Cow::Borrowed(value) => strip_control_chars(value),
+        Cow::Owned(value) => match strip_control_chars(&value) {
+            Cow::Borrowed(_) => Cow::Owned(value),
+            Cow::Owned(clean) => Cow::Owned(clean),
+        },
+    }
 }
 
 pub fn added_redaction_mask<'a>(next: &'a str, previous: &str) -> Option<&'a str> {

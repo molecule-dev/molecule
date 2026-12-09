@@ -34,6 +34,7 @@ fn ai_tools_scrub_exact_run_credentials_and_detect_added_redaction_masks() {
     let credentials = Credentials::from([
         ("SHORT".into(), SecretValue::new("rust-fixture")),
         ("LONG".into(), SecretValue::new("rust-fixture-suffix")),
+        ("CONTROL".into(), SecretValue::new("rust-control\0fixture")),
     ]);
     assert_eq!(
         redact_run_output(
@@ -41,6 +42,13 @@ fn ai_tools_scrub_exact_run_credentials_and_detect_added_redaction_masks() {
             &credentials
         ),
         "fixture: [REDACTED], then [REDACTED]\nAPI_TOKEN=[REDACTED]"
+    );
+    assert_eq!(
+        redact_run_output(
+            "[status] rust-\x1b[31mfixture\x1b[0m-suffix, rust-fix\x07ture, rust-controlfixture",
+            &credentials,
+        ),
+        "[status] [REDACTED], [REDACTED], [REDACTED]"
     );
     assert_eq!(
         added_redaction_mask("A=[REDACTED] B='[REDACTED]'", "A=[REDACTED]"),
