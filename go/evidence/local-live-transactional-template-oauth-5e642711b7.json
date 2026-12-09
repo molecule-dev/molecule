@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "5e642711b7eef7bceddd539de68e29bd3af03960",
+  "mode": "local-live",
+  "exitCode": 0,
+  "recordedAt": "2026-12-09T12:26:10Z",
+  "checks": [
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestSQLiteTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/templates_test.go",
+      "case": "TestPostgreSQLTemplateHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestSQLiteOAuthHTTP",
+      "status": "passed"
+    },
+    {
+      "path": "go/app/oauth_test.go",
+      "case": "TestPostgreSQLOAuthHTTP",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "c74a541010e72d6d542a7253864bdd789689341608326974921c5c0ee86f6da2",
+  "typescriptOracle": {
+    "path": "packages/api/resources/template/src/service.ts",
+    "case": "Stable public-first merge of equal-time public and owned templates",
+    "sourceSHA256": "580b4b7798b13f3a5ee0cba40b3aaf097772e3de9b8b36c7771db62c84fa976d",
+    "outputSHA256": "6d7b23b8a0bc34f27555d38adfb3e4beba0926ef081e567237c686b66f8d3a43"
+  }
+}

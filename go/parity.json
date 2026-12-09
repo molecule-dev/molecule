@@ -8508,6 +8508,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/error-tracking-sentry"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/errortracking/sentry/sentry_test.go",
+          "case": "TestSentryLazilyBindsEnvironmentAndDrainsBufferedEvents"
         }
       ],
       "implementation": [
@@ -13420,6 +13425,18 @@
           "path": "go/app/oauth_test.go",
           "case": "TestSQLiteOAuthHTTP",
           "receipt": "go/evidence/local-live-oauth-ba2948beac.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/oauth_test.go",
+          "case": "TestSQLiteOAuthHTTP",
+          "receipt": "go/evidence/local-live-transactional-template-oauth-5e642711b7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/oauth_test.go",
+          "case": "TestPostgreSQLOAuthHTTP",
+          "receipt": "go/evidence/local-live-transactional-template-oauth-5e642711b7.json"
         }
       ],
       "implementation": [
@@ -13542,7 +13559,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -13553,6 +13570,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/oauth-discord"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/oauth/conformance/social_test.go",
+          "case": "TestSocialOAuthUsesLateDeploymentConfiguration/discord"
         }
       ],
       "implementation": [
@@ -13573,7 +13595,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -13584,6 +13606,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/oauth-facebook"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/oauth/conformance/social_test.go",
+          "case": "TestSocialOAuthUsesLateDeploymentConfiguration/facebook"
         }
       ],
       "implementation": [
@@ -13719,7 +13746,7 @@
         "@molecule/api-oauth",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -13730,6 +13757,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/oauth-linkedin"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/oauth/conformance/social_test.go",
+          "case": "TestSocialOAuthUsesLateDeploymentConfiguration/linkedin"
         }
       ],
       "implementation": [
@@ -19846,6 +19878,18 @@
           "path": "go/app/templates_test.go",
           "case": "TestPostgreSQLTemplateHTTP",
           "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/templates_test.go",
+          "case": "TestSQLiteTemplateHTTP",
+          "receipt": "go/evidence/local-live-transactional-template-oauth-5e642711b7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/templates_test.go",
+          "case": "TestPostgreSQLTemplateHTTP",
+          "receipt": "go/evidence/local-live-transactional-template-oauth-5e642711b7.json"
         }
       ],
       "implementation": [
@@ -22001,16 +22045,27 @@
         "@molecule/api-secrets",
         "@molecule/api-sms"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/sms/vonage/vonage_test.go",
           "case": "TestVonageSMSProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/sms/vonage/vonage_test.go",
+          "case": "TestVonageCredentialScopeAndAcceptance"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/sms-vonage"
         }
       ],
       "implementation": [
-        "go/bonds/sms/vonage/vonage.go"
+        "go/bonds/sms/vonage/vonage.go",
+        "go/bonds/sms/vonage/browser_js.go"
       ]
     },
     "@molecule/api-smtp": {
