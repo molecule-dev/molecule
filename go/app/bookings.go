@@ -141,7 +141,7 @@ func bookingResponse(w http.ResponseWriter, status int, value any, err error, ke
 	case errors.Is(err, booking.ErrRequired):
 		httpmiddleware.WriteError(w, http.StatusBadRequest, "booking.error.fieldsRequired", "resourceType, resourceId, startTime, and duration are required")
 	case errors.Is(err, booking.ErrDuration):
-		httpmiddleware.WriteError(w, http.StatusBadRequest, "booking.error.invalidDuration", "Duration must be a positive number of minutes within the supported date range")
+		httpmiddleware.WriteError(w, http.StatusBadRequest, "booking.error.invalidDuration", "Duration must be at least 1 minute")
 	case errors.Is(err, booking.ErrStartTime):
 		httpmiddleware.WriteError(w, http.StatusBadRequest, "booking.error.startTimeRequired", "startTime is required for rescheduling")
 	case errors.Is(err, booking.ErrDateRequired):

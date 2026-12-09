@@ -46,6 +46,9 @@ func (s Status) Valid() bool {
 	}
 }
 
+// Statuses returns all booking lifecycle statuses in declaration order.
+func Statuses() []Status { return []Status{Pending, Confirmed, Cancelled, Completed, NoShow} }
+
 type TransitionError struct{ Status Status }
 
 func (*TransitionError) Error() string { return "booking: invalid lifecycle transition" }
@@ -136,14 +139,34 @@ func dates(value string) (time.Time, error) {
 const maxDuration = int((1<<63 - 1) / time.Minute)
 
 func endTime(start time.Time, minutes int) (time.Time, error) {
-	if minutes < 1 || minutes > maxDuration {
+	if minutes < 1 {
+		return time.Time{}, ErrDuration
+	}
+	return shiftMinutes(start, minutes)
+}
+
+func shiftMinutes(start time.Time, minutes int) (time.Time, error) {
+	if minutes < -maxDuration || minutes > maxDuration {
 		return time.Time{}, ErrDuration
 	}
 	end := start.Add(time.Duration(minutes) * time.Minute)
-	if end.Year() >= 10000 {
+	if end.Year() < 1 || end.Year() >= 10000 {
 		return time.Time{}, ErrDuration
 	}
 	return end, nil
+}
+
+// ComputeEndTime returns the ISO 8601 end of a booking.
+func ComputeEndTime(start string, durationMinutes int) (string, error) {
+	date, err := dates(start)
+	if err != nil {
+		return "", err
+	}
+	end, err := shiftMinutes(date, durationMinutes)
+	if err != nil {
+		return "", err
+	}
+	return resourcewire.Time(end), nil
 }
 
 func mutex(ctx context.Context, tx database.DataStore, kind, id string) error {

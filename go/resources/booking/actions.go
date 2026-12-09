@@ -120,29 +120,78 @@ func (s *Service) Availability(ctx context.Context, kind, id, date string, durat
 	if err != nil {
 		return nil, err
 	}
-	if duration <= 0 {
-		duration = 60
-	}
-	first := time.Date(day.Year(), day.Month(), day.Day(), 8, 0, 0, 0, time.UTC)
-	if _, err := endTime(first.Add(11*time.Hour), duration); err != nil {
+	first, span, err := slotSchedule(day, duration)
+	if err != nil {
 		return nil, err
 	}
-	slots := make([]Slot, 0, 12)
+	var slots []Slot
 	err = s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		// Read one consistent view without loading every reservation in the range.
 		if err := mutex(ctx, tx, kind, id); err != nil {
 			return err
 		}
-		for i := range 12 {
-			start := first.Add(time.Duration(i) * time.Hour)
-			end := start.Add(time.Duration(duration) * time.Minute)
-			conflict, err := overlaps(ctx, tx, kind, id, "", start, end)
-			if err != nil {
-				return err
-			}
-			slots = append(slots, Slot{StartTime: resourcewire.Time(start), EndTime: resourcewire.Time(end), Available: !conflict})
-		}
-		return nil
+		var err error
+		slots, err = generateTimeSlots(first, span, func(start, end time.Time) (bool, error) {
+			return overlaps(ctx, tx, kind, id, "", start, end)
+		})
+		return err
 	})
 	return slots, err
+}
+
+// GenerateTimeSlots returns UTC business-hour slots and applies half-open overlap rules.
+func GenerateTimeSlots(date string, durationMinutes int, existing []Booking) ([]Slot, error) {
+	day, err := dates(date)
+	if err != nil {
+		return nil, err
+	}
+	first, span, err := slotSchedule(day, durationMinutes)
+	if err != nil {
+		return nil, err
+	}
+	type interval struct{ start, end time.Time }
+	intervals := make([]interval, 0, len(existing))
+	for _, booking := range existing {
+		if booking.Status == Cancelled {
+			continue
+		}
+		start, startErr := dates(booking.StartTime)
+		end, endErr := dates(booking.EndTime)
+		if startErr == nil && endErr == nil {
+			intervals = append(intervals, interval{start: start, end: end})
+		}
+	}
+	return generateTimeSlots(first, span, func(start, end time.Time) (bool, error) {
+		for _, booked := range intervals {
+			if start.Before(booked.end) && end.After(booked.start) {
+				return true, nil
+			}
+		}
+		return false, nil
+	})
+}
+
+func slotSchedule(day time.Time, duration int) (time.Time, time.Duration, error) {
+	if duration <= 0 {
+		duration = 60
+	}
+	first := time.Date(day.Year(), day.Month(), day.Day(), 8, 0, 0, 0, time.UTC)
+	if _, err := endTime(first.Add(11*time.Hour), duration); err != nil {
+		return time.Time{}, 0, err
+	}
+	return first, time.Duration(duration) * time.Minute, nil
+}
+
+func generateTimeSlots(first time.Time, span time.Duration, conflicts func(start, end time.Time) (bool, error)) ([]Slot, error) {
+	slots := make([]Slot, 0, 12)
+	for hour := range 12 {
+		start := first.Add(time.Duration(hour) * time.Hour)
+		end := start.Add(span)
+		conflict, err := conflicts(start, end)
+		if err != nil {
+			return nil, err
+		}
+		slots = append(slots, Slot{StartTime: resourcewire.Time(start), EndTime: resourcewire.Time(end), Available: !conflict})
+	}
+	return slots, nil
 }
