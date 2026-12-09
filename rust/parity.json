@@ -12967,7 +12967,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_address_routes_and_owner_isolation",
@@ -12979,6 +12979,12 @@
           "mode": "local-live",
           "path": "rust/crates/address/tests/address_contract.rs",
           "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+        },
+        {
+          "case": "postgres_address_routes_and_owner_isolation",
+          "mode": "local-live",
+          "path": "rust/crates/address/tests/address_contract.rs",
+          "receipt": "rust/evidence/address-service-docker-live.json"
         },
         {
           "case": "Injected saved-address creation, shipping default, listing and deletion on both scaffold shapes and databases",

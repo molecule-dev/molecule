@@ -1,0 +1,38 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "9f6fa450e940afbc57c7c9182f87f11aff771e75",
+  "sourceTree": "ff107303907630111ada463ea1a335d6427b5b25",
+  "verifiedAt": "2026-12-09T16:53:23Z",
+  "environment": "molecule saved Cloud with native SQLite and an isolated Docker PostgreSQL 16 database",
+  "isolationPrefix": "rust-",
+  "scope": "SQLite and PostgreSQL verified the authenticated routes, exact validation and localization, nullable service updates, normalized country codes, default selection, and owner isolation. The original TypeScript service passed the same direct operations on SQLite. Both native databases upgraded from the original TypeScript schema by preserving every saved address and selecting the newest legacy default independently for shipping and billing. Reopening preserved the result and another owner's defaults. Only synthetic fixture records were used.",
+  "reference": {
+    "service": "packages/api/resources/address/src/service.ts",
+    "serviceGitBlob": "52c68282a77555dfd2a2f519f874c35f1aacb81c",
+    "validation": "packages/api/resources/address/src/validation.ts",
+    "validationGitBlob": "dd5b747837f93a2fe067ba9677a718b841698f7d"
+  },
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/address/tests/address_contract.rs",
+          "case": "sqlite_address_routes_and_owner_isolation",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/address/tests/address_contract.rs",
+          "case": "postgres_address_routes_and_owner_isolation",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}
