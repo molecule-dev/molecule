@@ -50,9 +50,9 @@
     "checks": [{"path": "python/tests/test_ai_agents.py", "case": "named model, explicitly supplied tool callbacks, reasoning replay, per-tool result bounds, partial token metering, cancellation, and a final tool-free synthesis turn", "mode": "contract"}]
   },
   "@molecule/api-git-workspace": {
-    "status": "partial",
+    "status": "verified",
     "implementation": ["python/src/molecule_api/git_workspace.py"],
-    "checks": [{"path": "python/tests/test_git_workspace.py", "case": "native Git discovery, checkpoint with unused global filters, active filter refusal before staging, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, offsite remote tip check, and unarchived-file detection", "mode": "local-live"}, {"path": "python/tests/test_git_workspace.py", "case": "Original TypeScript and Python discover the same native repository and restore each other’s bundles, including refs, symlinks, paths containing spaces, truncated archives, and fail-closed reporting of hidden index state.", "mode": "local-live"}]
+    "checks": [{"path": "python/tests/test_git_workspace.py", "case": "Native Git discovery, checkpoint with unused global filters, active filter refusal before staging, ref and detached HEAD bundling, independent restoration, corrupt bundle refusal, and offsite remote tip checks", "mode": "local-live"}, {"path": "python/tests/test_git_workspace.py", "case": "The original TypeScript and Python restore each other’s native Git bundles and agree on Git archive coverage, retained copies, refs, staged content, executable modes, hidden index state, skipped nested repositories, depth boundaries, and offsite checks.", "mode": "local-live"}]
   },
   "@molecule/api-video-render": {
     "status": "verified",

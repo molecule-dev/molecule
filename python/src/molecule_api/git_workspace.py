@@ -5,12 +5,11 @@ import os
 import re
 import stat
 from collections.abc import Awaitable, Callable, Sequence
-from hashlib import file_digest
 from itertools import batched
 from pathlib import Path, PurePosixPath
 from tempfile import TemporaryDirectory
 from typing import Literal, TypedDict
-from urllib.parse import unquote, urlsplit
+from urllib.parse import quote, unquote, urlsplit
 
 from molecule_api.command_process import CommandResult, run_command
 
@@ -24,9 +23,11 @@ _HERMETIC = (
     "core.excludesFile=/dev/null",
     "core.attributesFile=/dev/null",
     "core.fsmonitor=false",
-    "core.hooksPath=/dev/null",
+    "core.hooksPath=/dev/null/molecule-archiver-no-hooks",
     "core.quotePath=false",
+    "core.precomposeUnicode=false",
     "core.ignorecase=false",
+    "diff.noprefix=false",
     "diff.ignoreSubmodules=none",
     "commit.gpgSign=false",
     "protocol.ext.allow=never",
@@ -41,6 +42,8 @@ _CHECKPOINT_STATES = (
     "sequencer",
 )
 _SCP = re.compile(r"^(?:[^/@]+@)?[^/:]+:")
+_MAX_REPORTED_FILES = 25
+_SKIPPED_PROBE_DEPTH = 2
 
 
 class GitRemote(TypedDict):
@@ -119,10 +122,10 @@ class GitWorkspace:
         return result.stdout.strip() or None if result.code == 0 else None
 
     async def _layout(self, root: Path) -> bool:
-        result = (
-            await self._git(root, "rev-parse", "--is-bare-repository")
-        ).stdout.strip()
-        if result == "true":
+        git_dir = (
+            await self._git(root, "rev-parse", "--absolute-git-dir")
+        ).stdout.rstrip("\n")
+        if root.resolve() == Path(git_dir).resolve():
             return True
         found = (await self._git(root, "rev-parse", "--show-toplevel")).stdout.strip()
         if root.resolve() != Path(found).resolve():
@@ -232,37 +235,41 @@ class GitWorkspace:
                 )
                 continue
             names = {child.name for child in children}
-            looks_bare = {"HEAD", "objects", "refs"}.issubset(names)
-            if ".git" in names or looks_bare:
+            if ".git" in names or {"HEAD", "objects"} <= names:
                 try:
                     repo = await self._describe(current, local)
                 except (GitWorkspaceError, OSError, TimeoutError, ValueError):
                     result["unreadable"].append(
-                        {"path": local, "reason": "invalid-repository"}
+                        {
+                            "path": local,
+                            "reason": "git-refused: Could not inspect the repository",
+                        }
                     )
                 else:
                     result["repos"].append(repo)
                     if repo["bare"]:
                         continue
-            for child in reversed(children):
-                if child.name == ".git" or not child.is_dir():
-                    continue
-                relative = child.relative_to(root).as_posix()
-                if child.is_symlink():
-                    result["unreadable"].append(
-                        {"path": relative, "reason": "symlinked-directory"}
+            folders = await asyncio.to_thread(
+                _discovery_directories, root, children, skip, result["unreadable"]
+            )
+            if depth >= max_depth and folders:
+                result["unreadable"].append(
+                    {
+                        "path": local,
+                        "reason": "depth-limit: Subdirectories remain unexplored",
+                    }
+                )
+                continue
+            for child in reversed(folders):
+                if child.name in skip:
+                    hidden = await asyncio.to_thread(
+                        _probe_skipped_directory, root, child
                     )
-                elif child.name in skip:
-                    if (child / ".git").exists() or (child / "HEAD").is_file():
-                        result["unreadable"].append(
-                            {"path": relative, "reason": "skipped-directory"}
-                        )
-                elif depth == max_depth:
-                    result["unreadable"].append(
-                        {"path": relative, "reason": "depth-limit"}
-                    )
+                    result["unreadable"].extend(hidden)
                 else:
                     pending.append((child, depth + 1))
+        result["repos"].sort(key=lambda repo: repo["path"])
+        result["unreadable"].sort(key=lambda repo: repo["path"])
         return result
 
     async def checkpoint_repo(self, repo_path: str | Path, message: str) -> str | None:
@@ -451,220 +458,327 @@ class GitWorkspace:
             Path(workspace_root).resolve(strict=True),
             Path(scratch_dir).resolve(strict=True),
         )
-        observed = await self.discover_repos(root)
-        mismatches: list[ReconstructionMismatch] = [
-            {
-                "kind": "unverifiable-repo",
-                "path": item["path"],
-                "detail": item["reason"],
-            }
-            for item in observed["unreadable"]
-        ]
-        indexed = {item["repoPath"]: item for item in archives}
-        if len(indexed) != len(archives):
-            mismatches.append(
-                {
-                    "kind": "duplicate-repo",
-                    "path": ".",
-                    "detail": "More than one archive lists the same repository",
-                }
-            )
+        if not root.is_dir() or not scratch.is_dir():
+            raise ValueError("Workspace and scratch paths must be readable directories")
+        mismatches: list[ReconstructionMismatch] = []
+
+        def report(kind: str, path: str, detail: str) -> None:
+            mismatches.append({"kind": kind, "path": path, "detail": detail})
+
         checked = 0
-        discovered = {repo["path"] for repo in observed["repos"]}
-        bare_roots = {root / repo["path"] for repo in observed["repos"] if repo["bare"]}
-        tracked = set()
-        for extra in sorted(indexed.keys() - discovered):
-            mismatches.append(
-                {
-                    "kind": "unverifiable-repo",
-                    "path": extra,
-                    "detail": "Archive does not map to a discovered repository",
-                }
-            )
-        for repo in observed["repos"]:
-            name = repo["path"]
-            archive = indexed.get(name)
-            if archive is None:
-                mismatches.append(
-                    {
-                        "kind": "unarchived-repo",
-                        "path": name,
-                        "detail": "No bundle was supplied",
-                    }
+        archived_paths = {archive["repoPath"] for archive in archives}
+        bare_roots = set()
+        for archive in archives:
+            name = archive["repoPath"]
+            relative = PurePosixPath(name)
+            if (
+                relative.is_absolute()
+                or ".." in relative.parts
+                or relative.as_posix() != name
+            ):
+                report(
+                    "unverifiable-repo",
+                    name,
+                    "Archive repository path is outside the workspace",
                 )
                 continue
-            relative = PurePosixPath(name)
             live = root.joinpath(*relative.parts)
-            if repo["dirty"]:
-                mismatches.append(
-                    {
-                        "kind": "uncommitted-work",
-                        "path": name,
-                        "detail": "Git reports changes outside the archived HEAD",
-                    }
+            if not live.resolve().is_relative_to(root):
+                report("unverifiable-repo", name, "Repository is outside the workspace")
+                continue
+            try:
+                repo = await self._describe(live, name)
+                refs = await self._reconstruction_refs(live)
+                entries = (
+                    await self._reconstruction_index(live) if not repo["bare"] else {}
                 )
-            with TemporaryDirectory(
-                dir=scratch, prefix="molecule-reconstruction-"
-            ) as directory:
-                restored = Path(directory) / "repository"
-                try:
-                    await self.restore_repo(
-                        archive["bundlePath"],
-                        restored,
-                        head_branch=repo["branch"],
-                        detached_head=repo["branch"] is None,
-                        bare=repo["bare"],
+                hidden = (
+                    await self._hidden_index_paths(live) if not repo["bare"] else []
+                )
+                mode_tracking = await self._ref(
+                    live, "config", "--bool", "--get", "core.fileMode"
+                )
+                ignored_modes = (
+                    await asyncio.to_thread(_ignored_executable_modes, live, entries)
+                    if mode_tracking == "false"
+                    else []
+                )
+                worktree = (
+                    await self._ref(live, "config", "--get", "core.worktree")
+                    if repo["bare"]
+                    else None
+                )
+            except (GitWorkspaceError, OSError, TimeoutError, ValueError):
+                report(
+                    "unverifiable-repo", name, "Could not inspect the live repository"
+                )
+                continue
+            if repo["bare"]:
+                bare_roots.add(live.resolve())
+
+            encoded = "%2E" if name == "." else quote(name, safe="~!*'()")
+            restored = scratch / encoded
+            try:
+                await self.restore_repo(
+                    archive["bundlePath"],
+                    restored,
+                    head_branch=repo["branch"],
+                    detached_head=repo["branch"] is None
+                    and repo["headSha"] is not None,
+                )
+                copy = await self._describe(restored, name)
+                copy_refs = await self._reconstruction_refs(restored)
+                copy_entries = (
+                    await self._reconstruction_index(restored)
+                    if not repo["bare"]
+                    else {}
+                )
+            except (GitWorkspaceError, OSError, TimeoutError, ValueError):
+                report(
+                    "bundle-unrestorable",
+                    name,
+                    "Could not verify an independent restoration",
+                )
+                continue
+            checked += 1
+            if repo["headSha"] != copy["headSha"]:
+                report(
+                    "head-mismatch",
+                    name,
+                    f"Workspace HEAD {repo['headSha']} differs from archive HEAD {copy['headSha']}",
+                )
+            if repo["branch"] != copy["branch"]:
+                report(
+                    "head-mismatch",
+                    name,
+                    f"Workspace branch {repo['branch']} differs from archive branch {copy['branch']}",
+                )
+
+            for ref in dict.fromkeys((*refs, *copy_refs)):
+                if refs.get(ref) != copy_refs.get(ref):
+                    report(
+                        "ref-mismatch",
+                        name,
+                        f"{ref} differs between workspace {refs.get(ref)} and archive {copy_refs.get(ref)}",
                     )
-                    replacement = await self._describe(restored, name)
-                    if (repo["headSha"], repo["branch"]) != (
-                        replacement["headSha"],
-                        replacement["branch"],
-                    ):
-                        mismatches.append(
-                            {
-                                "kind": "head-mismatch",
-                                "path": name,
-                                "detail": "HEAD differs after restore",
-                            }
-                        )
-                    ref_command = ("for-each-ref", "--format=%(refname) %(objectname)")
-                    original_refs, restored_refs = await asyncio.gather(
-                        self._git(live, *ref_command), self._git(restored, *ref_command)
+
+            changes = [
+                (path, "Tracked mode, content or stage differs")
+                for path in dict.fromkeys((*entries, *copy_entries))
+                if entries.get(path) != copy_entries.get(path)
+            ]
+            changes.extend(
+                (path, "The executable bit differs from the index")
+                for path in ignored_modes
+            )
+            for path, detail in changes[:_MAX_REPORTED_FILES]:
+                report("content-mismatch", (relative / path).as_posix(), detail)
+            if len(changes) > _MAX_REPORTED_FILES:
+                report(
+                    "content-mismatch",
+                    name,
+                    f"{len(changes) - _MAX_REPORTED_FILES} additional tracked paths differ",
+                )
+
+            for path in hidden[:_MAX_REPORTED_FILES]:
+                report(
+                    "unattestable-content",
+                    (relative / path).as_posix(),
+                    "The file has skip-worktree or assume-unchanged state",
+                )
+            if len(hidden) > _MAX_REPORTED_FILES:
+                report(
+                    "unattestable-content",
+                    name,
+                    f"{len(hidden) - _MAX_REPORTED_FILES} additional paths carry hidden index flags",
+                )
+            if worktree:
+                location = (live / worktree).resolve()
+                if (
+                    not location.is_relative_to(root)
+                    or location.relative_to(root).as_posix() not in archived_paths
+                ):
+                    report(
+                        "unattestable-content",
+                        name,
+                        "The repository has a separate working tree without an archive",
                     )
-                    if original_refs.stdout != restored_refs.stdout:
-                        mismatches.append(
-                            {
-                                "kind": "ref-mismatch",
-                                "path": name,
-                                "detail": "Git ref names or object IDs differ",
-                            }
-                        )
-                    if not repo["bare"]:
-                        flags = await self._git(live, "ls-files", "-v", "-z")
-                        for record in flags.stdout.split("\0"):
-                            if (
-                                len(record) > 2
-                                and record[1] == " "
-                                and (record[0] == "S" or "a" <= record[0] <= "z")
-                            ):
-                                mismatches.append(
-                                    {
-                                        "kind": "unattestable-content",
-                                        "path": (relative / record[2:]).as_posix(),
-                                        "detail": "The file has skip-worktree or assume-unchanged state",
-                                    }
-                                )
-                        index = await self._git(live, "ls-files", "--stage", "-z")
-                        for entry in index.stdout.split("\0"):
-                            if not entry:
-                                continue
-                            metadata, file = entry.split("\t", 1)
-                            mode = metadata.split(" ", 1)[0]
-                            path = PurePosixPath(file)
-                            if path.is_absolute() or ".." in path.parts:
-                                raise ValueError(
-                                    "Git index contains an invalid workspace path"
-                                )
-                            origin, candidate = (
-                                live.joinpath(*path.parts),
-                                restored.joinpath(*path.parts),
-                            )
-                            tracked.add(origin)
-                            relative_file = origin.relative_to(root).as_posix()
-                            if mode == "160000":
-                                if relative_file not in discovered:
-                                    mismatches.append(
-                                        {
-                                            "kind": "unverifiable-gitlink",
-                                            "path": relative_file,
-                                            "detail": "The submodule has no separate repository evidence",
-                                        }
-                                    )
-                                continue
-                            if not await asyncio.to_thread(
-                                _same_file, origin, candidate
-                            ):
-                                mismatches.append(
-                                    {
-                                        "kind": "content-mismatch",
-                                        "path": relative_file,
-                                        "detail": "Content, link target or executable bit differs after checkout",
-                                    }
-                                )
-                except (GitWorkspaceError, OSError, TimeoutError, ValueError):
-                    mismatches.append(
-                        {
-                            "kind": "bundle-unrestorable",
-                            "path": name,
-                            "detail": "Could not verify an independent restoration",
-                        }
-                    )
-                else:
-                    checked += 1
-        await asyncio.to_thread(
-            _check_uncovered_paths, root, tracked, bare_roots, mismatches
-        )
+            if repo["dirty"]:
+                report(
+                    "uncommitted-work",
+                    name,
+                    "Git reports changes outside the archived HEAD",
+                )
+
+        repo_paths, complete = await asyncio.to_thread(_enumerate_repositories, root)
+        if not complete:
+            report(
+                "enumeration-incomplete",
+                ".",
+                "The independent workspace enumeration could not finish",
+            )
+        for name in dict.fromkeys(archive["repoPath"] for archive in archives):
+            if name not in repo_paths:
+                report(
+                    "enumeration-incomplete",
+                    name,
+                    "The independent enumeration did not find this archived repository",
+                )
+        for name in sorted(repo_paths - archived_paths):
+            path = root / name
+            try:
+                git_dir = await self._ref(path, "rev-parse", "--absolute-git-dir")
+                if git_dir and Path(git_dir).resolve() in bare_roots:
+                    continue
+                repo = await self._describe(path, name)
+                if (
+                    repo["headSha"] is None
+                    and not repo["dirty"]
+                    and not await self._reconstruction_refs(path)
+                ):
+                    continue
+            except (GitWorkspaceError, OSError, TimeoutError, ValueError):
+                pass
+            report(
+                "unarchived-repo", name, "No archive was supplied for this repository"
+            )
         return {"ok": not mismatches, "mismatches": mismatches, "checkedRepos": checked}
 
+    async def _reconstruction_refs(self, root: Path) -> dict[str, str]:
+        result = await self._git(
+            root, "for-each-ref", "--format=%(refname) %(objectname)"
+        )
+        return dict(line.split(" ", 1) for line in result.stdout.splitlines() if line)
 
-def _same_file(source: Path, restored: Path) -> bool:
-    try:
-        original, copy = source.lstat(), restored.lstat()
-        if stat.S_ISLNK(original.st_mode):
-            return stat.S_ISLNK(copy.st_mode) and os.readlink(source) == os.readlink(
-                restored
-            )
-        if not stat.S_ISREG(original.st_mode) or not stat.S_ISREG(copy.st_mode):
-            return False
-        if (original.st_size, original.st_mode & 0o111) != (
-            copy.st_size,
-            copy.st_mode & 0o111,
-        ):
-            return False
-        with source.open("rb") as left, restored.open("rb") as right:
-            return (
-                file_digest(left, "sha256").digest()
-                == file_digest(right, "sha256").digest()
-            )
-    except OSError:
-        return False
+    async def _reconstruction_index(self, root: Path) -> dict[str, str]:
+        result = await self._git(root, "ls-files", "--stage", "-z")
+        entries = {}
+        for record in result.stdout.split("\0"):
+            if not record:
+                continue
+            metadata, name = record.split("\t", 1)
+            relative = PurePosixPath(name)
+            if relative.is_absolute() or ".." in relative.parts:
+                raise ValueError("Git index contains an invalid workspace path")
+            entries[name] = metadata
+        return entries
+
+    async def _hidden_index_paths(self, root: Path) -> list[str]:
+        result = await self._git(root, "ls-files", "-v", "-z")
+        return [
+            record[2:]
+            for record in result.stdout.split("\0")
+            if len(record) > 2
+            and record[1] == " "
+            and (record[0] == "S" or "a" <= record[0] <= "z")
+        ]
 
 
-def _check_uncovered_paths(
-    root: Path,
-    tracked: set[Path],
-    bare_roots: set[Path],
-    mismatches: list[ReconstructionMismatch],
-) -> None:
-    pending = [root]
-    while pending:
-        directory = pending.pop()
-        if directory in bare_roots:
+def _ignored_executable_modes(root: Path, entries: dict[str, str]) -> list[str]:
+    modes = []
+    for name, metadata in entries.items():
+        if not metadata.startswith("100644 "):
             continue
         try:
-            entries = sorted(directory.iterdir())
-        except OSError:
-            mismatches.append(
+            mode = (root / name).lstat().st_mode
+        except FileNotFoundError:
+            continue
+        if stat.S_ISREG(mode) and mode & stat.S_IXUSR:
+            modes.append(name)
+    return modes
+
+
+def _discovery_directories(
+    root: Path,
+    children: list[Path],
+    skip: frozenset[str],
+    unreadable: list[UnreadableRepo],
+) -> list[Path]:
+    folders = []
+    for child in children:
+        if child.name == ".git":
+            continue
+        if child.is_symlink():
+            if child.name in skip:
+                continue
+            try:
+                target = child.resolve(strict=True)
+                if not target.is_dir() or target.is_relative_to(root):
+                    continue
+            except FileNotFoundError:
+                continue
+            except (OSError, RuntimeError):
+                pass
+            unreadable.append(
                 {
-                    "kind": "unverifiable-path",
-                    "path": directory.relative_to(root).as_posix(),
-                    "detail": "Could not list the workspace directory",
+                    "path": child.relative_to(root).as_posix(),
+                    "reason": "symlinked-directory: The target is outside the workspace or could not be searched",
+                }
+            )
+        elif child.is_dir():
+            folders.append(child)
+    return folders
+
+
+def _probe_skipped_directory(root: Path, folder: Path) -> list[UnreadableRepo]:
+    hidden: list[UnreadableRepo] = []
+    pending = [(folder, 0)]
+    while pending:
+        directory, depth = pending.pop()
+        local = directory.relative_to(root).as_posix()
+        try:
+            entries = list(directory.iterdir())
+        except (FileNotFoundError, NotADirectoryError):
+            continue
+        except OSError:
+            hidden.append(
+                {
+                    "path": local,
+                    "reason": "unreadable-directory: Could not list the directory",
                 }
             )
             continue
-        for entry in entries:
-            if entry.name == ".git":
+        names = {entry.name for entry in entries}
+        if ".git" in names or {"HEAD", "objects"} <= names:
+            hidden.append(
+                {
+                    "path": local,
+                    "reason": f"skipped-directory: The repository is within {folder.name}",
+                }
+            )
+        elif depth < _SKIPPED_PROBE_DEPTH:
+            pending.extend(
+                (entry, depth + 1)
+                for entry in entries
+                if not entry.is_symlink() and entry.is_dir()
+            )
+    return hidden
+
+
+def _enumerate_repositories(root: Path) -> tuple[set[str], bool]:
+    """Enumerate repository markers separately from the discovery walk."""
+    paths: set[str] = set()
+    complete = True
+
+    def failed(_error: OSError) -> None:
+        nonlocal complete
+        complete = False
+
+    for directory, subdirectories, files in os.walk(
+        root, onerror=failed, followlinks=False
+    ):
+        relative = Path(directory).relative_to(root)
+        if ".git" in relative.parts:
+            admin = relative.parts.index(".git")
+            if relative.parts[admin + 1 : admin + 2] in (("worktrees",), ("modules",)):
+                subdirectories.clear()
                 continue
-            if not entry.is_symlink() and entry.is_dir():
-                pending.append(entry)
-            elif entry not in tracked:
-                mismatches.append(
-                    {
-                        "kind": "unarchived-file",
-                        "path": entry.relative_to(root).as_posix(),
-                        "detail": "No archived checkout contains this path",
-                    }
-                )
+            if relative.name == ".git":
+                continue
+        names = set(subdirectories) | set(files)
+        if ".git" in names or {"HEAD", "objects"} <= names:
+            paths.add(relative.as_posix())
+    return paths, complete
 
 
 def _remote_location(value: str) -> tuple[Literal["local", "external", "unknown"], str]:
