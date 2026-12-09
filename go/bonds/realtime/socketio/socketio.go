@@ -9,6 +9,7 @@ import (
 	"sync"
 
 	engineio "github.com/zishang520/engine.io/v2/engine"
+	"github.com/zishang520/socket.io-go-parser/v2/parser"
 	"github.com/zishang520/socket.io/v2/socket"
 
 	"github.com/molecule-dev/molecule/go/core/realtime"
@@ -69,6 +70,7 @@ func New(cfg Config) (*Provider, error) {
 	options := socket.DefaultServerOptions()
 	options.SetPath(cfg.Path)
 	options.SetMaxHttpBufferSize(realtime.MaxFrameBytes)
+	options.SetParser(orderedParser{Parser: parser.NewParser(), namespace: cfg.Namespace})
 	server := socket.NewServer(nil, options)
 	p := &Provider{Hub: hub, cfg: cfg, origins: origins, engine: server}
 	namespace := server.Of(cfg.Namespace, nil)
@@ -198,13 +200,22 @@ func (p *Provider) attach(client *socket.Socket, user string) (session, error) {
 		if len(args) == 0 {
 			return
 		}
+		var payload any
+		for index, arg := range args[1:] {
+			if ticket, ok := arg.(*dispatchTicket); ok {
+				defer close(ticket.done)
+				if !ticket.wait(ctx) {
+					return
+				}
+				break
+			}
+			if index == 0 {
+				payload = arg
+			}
+		}
 		name, _ := args[0].(string)
 		if name == "" {
 			return
-		}
-		var payload any
-		if len(args) > 1 {
-			payload = args[1]
 		}
 		raw, err := json.Marshal(payload)
 		if err != nil {

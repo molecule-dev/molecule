@@ -199,6 +199,23 @@ func TestSocketIOPolling(t *testing.T) {
 	provider.OnJoinRequest(func(_ context.Context, req realtime.JoinRequest) (bool, error) {
 		return req.Room == "go-poll" && req.Auth["marker"] == "go-join", nil
 	})
+	started, release := make(chan struct{}), make(chan struct{})
+	later := make(chan struct{}, 1)
+	provider.OnMessage(func(ctx context.Context, room, _, event string, _ json.RawMessage) {
+		if room != "go-poll" {
+			return
+		}
+		switch event {
+		case "go-first":
+			close(started)
+			select {
+			case <-release:
+			case <-ctx.Done():
+			}
+		case "go-second":
+			later <- struct{}{}
+		}
+	})
 	server := httptest.NewServer(provider)
 	t.Cleanup(server.Close)
 	t.Cleanup(func() { _ = provider.Close() })
@@ -241,6 +258,28 @@ func TestSocketIOPolling(t *testing.T) {
 	joined := request(http.MethodGet, address, "")
 	if !strings.Contains(joined, `42["molecule:joined",{"room":"go-poll"}]`) {
 		t.Fatal("Socket.IO did not return the private room join over polling")
+	}
+	packets := `42["molecule:room-send",{"room":"go-poll","event":"go-first","data":{}}]` + "\x1e" +
+		`42["molecule:room-send",{"room":"go-poll","event":"go-second","data":{}}]`
+	if ack := request(http.MethodPost, address, packets); ack != "ok" {
+		t.Fatal("Engine.IO did not accept the sequence of polling packets")
+	}
+	select {
+	case <-started:
+	case <-ctx.Done():
+		t.Fatal("the first room message was not dispatched")
+	}
+	select {
+	case <-later:
+		close(release)
+		t.Fatal("the second room message overtook the first")
+	case <-time.After(60 * time.Millisecond):
+		close(release)
+	}
+	select {
+	case <-later:
+	case <-ctx.Done():
+		t.Fatal("the second room message did not dispatch after the first completed")
 	}
 }
 
