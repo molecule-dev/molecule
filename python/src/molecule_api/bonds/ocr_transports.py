@@ -23,6 +23,7 @@ from molecule_api.bonds.molecule_service import (
     MoleculeServiceError,
 )
 from molecule_api.bonds.private_endpoint import PrivateEndpoint
+from molecule_api.bonds.tesseract_wasm import TesseractWasm
 from molecule_api.ocr import OcrInput, OcrOptions, OcrResult, single_page
 from molecule_api.secrets import SecretDefinition
 
@@ -45,6 +46,7 @@ class TesseractOCR:
         gzip: bool = True,
         executable: str = "tesseract",
         timeout: float = 120,
+        node_packages: str | Path | None = None,
     ) -> None:
         self._language = language
         source = urlsplit(lang_path) if lang_path else None
@@ -75,7 +77,10 @@ class TesseractOCR:
             else None
         )
         self._gzip = gzip
+        cache_path = cache_path or os.getenv("TESSERACT_CACHE_DIR")
         self._cache = Path(cache_path) if cache_path else None
+        packages = node_packages or os.getenv("TESSERACT_NODE_PACKAGES")
+        self._wasm = TesseractWasm(packages, self._cache, timeout) if packages else None
         self._temp_cache: TemporaryDirectory[str] | None = None
         self._cache_lock = asyncio.Lock()
         self._executable, self._timeout = executable, timeout
@@ -179,9 +184,15 @@ class TesseractOCR:
         if not isinstance(language, str) or not _LANGUAGE.fullmatch(language):
             raise ValueError("Use a Tesseract traineddata code such as eng or eng+deu")
         generation = self._generation
-        model_path = await self._model_path(language)
+        model_path = (
+            None
+            if self._wasm is not None and self._local is None and self._remote is None
+            else await self._model_path(language)
+        )
         if generation != self._generation:
             raise RuntimeError("Tesseract recognition was disposed")
+        if self._wasm is not None:
+            return await self._wasm.recognize(data, language, model_path)
         with TemporaryDirectory(prefix="molecule-ocr-") as directory:
             output = Path(directory) / "recognition"
             args = [
@@ -235,6 +246,8 @@ class TesseractOCR:
 
     async def dispose(self) -> None:
         self._generation += 1
+        if self._wasm is not None:
+            await self._wasm.dispose()
         active = tuple(self._processes)
         for process in active:
             if process.returncode is None:
@@ -371,7 +384,10 @@ class MoleculeOCR:
             services_url=services_url,
             timeout_ms=timeout_ms,
             hints=_HINTS,
-            error_keys={"broker.error.capacityPaused", "hostedServices.error.invalidResponse"},
+            error_keys={
+                "broker.error.capacityPaused",
+                "hostedServices.error.invalidResponse",
+            },
         )
 
     async def recognize(

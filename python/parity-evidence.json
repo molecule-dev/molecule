@@ -4035,9 +4035,11 @@
     ]
   },
   "@molecule/api-ocr-tesseract": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "python/src/molecule_api/bonds/ocr_transports.py"
+      "python/src/molecule_api/bonds/ocr_transports.py",
+      "python/src/molecule_api/bonds/tesseract_wasm.py",
+      "python/src/molecule_api/bonds/tesseract_worker.mjs"
     ],
     "checks": [
       {
@@ -4047,7 +4049,7 @@
       },
       {
         "path": "python/tests/test_ocr_bonds.py",
-        "case": "Pinned Tesseract.js WebAssembly and native Tesseract use the same English traineddata and agree on real PNG text, page numbering, language validation, and reuse after disposal. Confidence differs by one percentage point across the tested builds.",
+        "case": "The managed Python OCR bond and original TypeScript use the same pinned Tesseract.js and WASM core with identical English traineddata. A real PNG gives identical text, page numbering, and confidence across concurrent requests and disposal. The independently available system Tesseract fallback preserves native engine confidence.",
         "mode": "local-live"
       }
     ]

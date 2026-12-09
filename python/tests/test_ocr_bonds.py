@@ -200,6 +200,24 @@ async def test_tesseract_native_matches_original_wasm(
             )
             <= 1
         )
+    wasm = TesseractOCR(
+        node_packages=fixture,
+        lang_path=str(models),
+        cache_path=str(tmp_path / "python-cache"),
+    )
+    try:
+        assert await wasm.recognize(png) == reference[0]
+        assert await wasm.recognize(png, {"language": "eng"}) == reference[1]
+        assert (
+            await asyncio.gather(*(wasm.recognize(png) for _ in range(4)))
+            == [reference[0]] * 4
+        )
+        with pytest.raises(ValueError, match="traineddata code"):
+            await wasm.recognize(png, {"language": "../eng"})
+        await wasm.dispose()
+        assert await wasm.recognize(png) == reference[2]
+    finally:
+        await wasm.dispose()
 
 
 @pytest.mark.parametrize("compressed", [True, False])
@@ -272,7 +290,10 @@ def ocr_receiver():
         def do_POST(self):
             body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
             requests.append((self.path, dict(self.headers.items()), body))
-            if self.path.endswith("/ocr/recognize") and body.get("language") == "reject":
+            if (
+                self.path.endswith("/ocr/recognize")
+                and body.get("language") == "reject"
+            ):
                 self.send_response(429)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Retry-After", "2")
@@ -653,7 +674,8 @@ async def test_textract_matches_original_aws_sdk_wire(
 async def test_hosted_ocr_matches_typescript_on_the_same_receiver(ocr_receiver, png):
     node = shutil.which("node")
     source = (
-        Path(__file__).resolve().parents[2] / "packages/api/bonds/ocr/molecule/src/provider.ts"
+        Path(__file__).resolve().parents[2]
+        / "packages/api/bonds/ocr/molecule/src/provider.ts"
     )
     if not node or not source.is_file():
         pytest.skip("The original hosted OCR provider is required")
@@ -665,7 +687,12 @@ async def test_hosted_ocr_matches_typescript_on_the_same_receiver(ocr_receiver, 
     with pytest.raises(MoleculeServiceError) as failure:
         await provider.recognize(png, {"language": "reject"})
     error = failure.value
-    expected_error = [str(error), error.status, error.error_key, error.retry_after_seconds]
+    expected_error = [
+        str(error),
+        error.status,
+        error.error_key,
+        error.retry_after_seconds,
+    ]
     expected_requests = [(path, body) for path, _, body in requests]
     requests.clear()
     script = """
@@ -683,19 +710,35 @@ async def test_hosted_ocr_matches_typescript_on_the_same_receiver(ocr_receiver, 
         process.stdout.write(JSON.stringify({ result, error }));
     """
     process = await asyncio.create_subprocess_exec(
-        node, "--input-type=module", "--eval", script, source.as_uri(),
+        node,
+        "--input-type=module",
+        "--eval",
+        script,
+        source.as_uri(),
         env={"PATH": os.environ.get("PATH", os.defpath), "MOLECULE_API_KEY": key},
-        stdin=asyncio.subprocess.PIPE, stdout=asyncio.subprocess.PIPE,
+        stdin=asyncio.subprocess.PIPE,
+        stdout=asyncio.subprocess.PIPE,
         stderr=asyncio.subprocess.PIPE,
     )
-    payload = json.dumps({"endpoint": endpoint, "image": b64encode(png["data"]).decode()})
-    output, diagnostics = await asyncio.wait_for(process.communicate(payload.encode()), 15)
+    payload = json.dumps(
+        {"endpoint": endpoint, "image": b64encode(png["data"]).decode()}
+    )
+    output, diagnostics = await asyncio.wait_for(
+        process.communicate(payload.encode()), 15
+    )
     assert process.returncode == 0, "The original hosted OCR fixture failed"
-    assert not any(secret in output + diagnostics for secret in (key.encode(), b"private OCR response"))
+    assert not any(
+        secret in output + diagnostics
+        for secret in (key.encode(), b"private OCR response")
+    )
     assert json.loads(output) == {"result": result, "error": expected_error}
     assert [(path, body) for path, _, body in requests] == expected_requests
     assert all(
-        next(value for field, value in headers.items() if field.lower() == "authorization")
+        next(
+            value
+            for field, value in headers.items()
+            if field.lower() == "authorization"
+        )
         == f"Bearer {key}"
         for _, headers, _ in requests
     )
