@@ -2724,6 +2724,14 @@
         "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
         "url": "https://github.com/molecule-dev/mlcl/blob/0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-cache-ci-live.json"
+      },
+      {
+        "case": "The exact hosted Chromium journeys drove injected comment CRUD through live Redis and checked live Meilisearch health",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48424274322/job/148733550412",
+        "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+        "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
       }
     ],
     "implementation": [
@@ -4020,6 +4028,14 @@
         "runtimeCommit": "b1f96d298129081e1d08a0d35faaa0bfe5ff6127",
         "url": "https://github.com/molecule-dev/mlcl/blob/0b593a8ab1f2aae0c1acc0b492e889b5155ec9b4/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-cache-ci-live.json"
+      },
+      {
+        "case": "The exact hosted Chromium journey passed after swapping from SQLite to live PostgreSQL and applying generated migrations",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48424274322/job/148733550412",
+        "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+        "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
       }
     ],
     "implementation": [
@@ -4303,6 +4319,14 @@
         "runtimeCommit": "515aa6bd4db9231846c3641c279e8cb0c3c57c39",
         "url": "https://github.com/molecule-dev/mlcl/blob/dfbcc3f14b9c65078552b7aae039cd06133ed83f/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-locales-ci-live.json"
+      },
+      {
+        "case": "The exact hosted Chromium journey passed on SQLite after the native database conformance repair",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48424274322/job/148733550412",
+        "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+        "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
       }
     ],
     "implementation": [
@@ -12504,6 +12528,14 @@
         "runtimeCommit": "515aa6bd4db9231846c3641c279e8cb0c3c57c39",
         "url": "https://github.com/molecule-dev/mlcl/blob/dfbcc3f14b9c65078552b7aae039cd06133ed83f/scripts/verify-rust-backend.mjs",
         "receipt": "rust/evidence/playwright-mlcl-locales-ci-live.json"
+      },
+      {
+        "case": "The exact hosted Chromium journeys passed sign-up, hard reload and cookie renewal, profile and password changes, bad credentials, sign out and sign in",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48424274322/job/148733550412",
+        "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+        "url": "https://github.com/molecule-dev/mlcl/blob/0d96bd270c05dd1b4a6167bbebbdc01c621b9d52/templates/rust/full-stack/e2e/rust-auth.spec.ts.tpl",
+        "receipt": "rust/evidence/playwright-database-bonds-ci-live.json"
       }
     ],
     "implementation": [
