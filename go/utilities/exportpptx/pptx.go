@@ -92,7 +92,8 @@ type Deck struct {
 }
 
 type Options struct {
-	Filename     string
+	Filename string
+	// ResolveImage returns approved image bytes or an image data URI as bytes.
 	ResolveImage func(context.Context, string, Element) ([]byte, error)
 }
 
@@ -249,17 +250,10 @@ func imageData(ctx context.Context, element Element, options Options) ([]byte, s
 	}
 	if element.Data != "" {
 		count++
-		left, encoded, ok := strings.Cut(element.Data, ",")
-		mime := strings.TrimSuffix(strings.TrimPrefix(left, "data:"), ";base64")
-		if !ok || mime == "" || left != "data:"+mime+";base64" || rasterFormats[strings.TrimPrefix(mime, "image/")] != mime ||
-			(declared != "" && declared != mime) || len(encoded) > 11<<20 {
-			return nil, "", ErrImage
-		}
-		declared = mime
 		var err error
-		data, err = base64.StdEncoding.Strict().DecodeString(encoded)
+		data, declared, err = decodeImageData(element.Data, declared)
 		if err != nil {
-			return nil, "", ErrImage
+			return nil, "", err
 		}
 	}
 	if element.Src != "" {
@@ -275,6 +269,15 @@ func imageData(ctx context.Context, element Element, options Options) ([]byte, s
 			}
 			return nil, "", ErrImage
 		}
+		if bytes.HasPrefix(data, []byte("data:")) || bytes.HasPrefix(data, []byte("image/")) {
+			if len(data) > (11<<20)+128 {
+				return nil, "", ErrImage
+			}
+			data, declared, err = decodeImageData(string(data), declared)
+			if err != nil {
+				return nil, "", err
+			}
+		}
 	}
 	if len(data) == 0 || len(data) > 8<<20 || count != 1 {
 		return nil, "", ErrImage
@@ -285,4 +288,18 @@ func imageData(ctx context.Context, element Element, options Options) ([]byte, s
 		return nil, "", ErrImage
 	}
 	return data, format, nil
+}
+
+func decodeImageData(input, declared string) ([]byte, string, error) {
+	header, encoded, hasPayload := strings.Cut(strings.TrimPrefix(input, "data:"), ",")
+	mime, hasBase64 := strings.CutSuffix(header, ";base64")
+	format, isImage := strings.CutPrefix(mime, "image/")
+	if !hasPayload || !hasBase64 || !isImage || rasterFormats[format] != mime || (declared != "" && declared != mime) || len(encoded) > 11<<20 {
+		return nil, "", ErrImage
+	}
+	data, err := base64.StdEncoding.Strict().DecodeString(encoded)
+	if err != nil {
+		return nil, "", ErrImage
+	}
+	return data, mime, nil
 }

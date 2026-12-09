@@ -7,11 +7,13 @@ import (
 	"io"
 	"mime"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 )
 
 type HandlerOptions struct {
+	// ResolveImage returns approved image bytes or an image data URI as bytes.
 	ResolveImage func(context.Context, string, Element) ([]byte, error)
 	Validate     func(context.Context, Deck, Options) error
 }
@@ -71,13 +73,9 @@ func decodeRequest(reader io.Reader) (Deck, Options, error) {
 		return Deck{}, options, errors.New("Request body must be a JSON object")
 	}
 	var envelope map[string]json.RawMessage
+	var optionFields map[string]json.RawMessage
 	if json.Unmarshal(top["deck"], &envelope) == nil && envelope != nil {
-		var fields map[string]json.RawMessage
-		if json.Unmarshal(top["options"], &fields) == nil {
-			if raw, exists := fields["filename"]; exists && !readString(raw, &options.Filename) {
-				return Deck{}, options, errors.New("options.filename must be a string")
-			}
-		}
+		_ = json.Unmarshal(top["options"], &optionFields)
 		top = envelope
 	}
 	var slides []json.RawMessage
@@ -104,6 +102,9 @@ func decodeRequest(reader io.Reader) (Deck, Options, error) {
 		if raw, exists := top[field.key]; exists && !readString(raw, field.value) {
 			return Deck{}, options, errors.New("deck metadata must be strings")
 		}
+	}
+	if raw, exists := optionFields["filename"]; exists && !readString(raw, &options.Filename) {
+		return Deck{}, options, errors.New("options.filename must be a string")
 	}
 	return deck, options, nil
 }
@@ -146,16 +147,18 @@ func validElementFields(fields map[string]json.RawMessage) bool {
 	}
 	switch kind {
 	case "text":
-		return readString(fields["body"], new(string))
+		return readString(fields["body"], new(string)) && nonNullFields(fields, "fontFace", "fontSize", "color", "bold", "italic", "underline") &&
+			(fields["align"] == nil || enumField(fields["align"], "left", "center", "right", "justify")) &&
+			(fields["valign"] == nil || enumField(fields["valign"], "top", "middle", "bottom"))
 	case "image":
-		return fields["buffer"] == nil
+		return fields["buffer"] == nil && nonNullFields(fields, "src", "data", "mimeType", "altText")
 	case "shape":
-		var shape string
-		return readString(fields["shape"], &shape) &&
-			(shape == "rect" || shape == "roundedRect" || shape == "ellipse" || shape == "line")
+		return enumField(fields["shape"], "rect", "roundedRect", "ellipse", "line") &&
+			nonNullFields(fields, "fill", "line", "lineWidth", "rectRadius")
 	case "chart":
 		var series []map[string]json.RawMessage
-		if json.Unmarshal(fields["series"], &series) != nil || series == nil {
+		if !enumField(fields["chart"], "bar", "line", "pie") || !nonNullFields(fields, "title", "showLegend") ||
+			json.Unmarshal(fields["series"], &series) != nil || series == nil {
 			return false
 		}
 		for _, entry := range series {
@@ -173,6 +176,20 @@ func validElementFields(fields map[string]json.RawMessage) bool {
 	default:
 		return false
 	}
+}
+
+func nonNullFields(fields map[string]json.RawMessage, names ...string) bool {
+	for _, name := range names {
+		if string(fields[name]) == "null" {
+			return false
+		}
+	}
+	return true
+}
+
+func enumField(raw json.RawMessage, choices ...string) bool {
+	var option string
+	return readString(raw, &option) && slices.Contains(choices, option)
 }
 
 func readString(raw json.RawMessage, value *string) bool {

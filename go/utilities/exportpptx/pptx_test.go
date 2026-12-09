@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"fmt"
@@ -13,6 +14,7 @@ import (
 	"image/png"
 	"io"
 	"mime"
+	"net/http"
 	"net/http/httptest"
 	"os"
 	"os/exec"
@@ -152,6 +154,46 @@ func TestErrorsAndTrustedImageResolution(t *testing.T) {
 	}
 }
 
+func TestLegacyAndResolvedImageDataURIs(t *testing.T) {
+	deck := sampleDeck(t)
+	element := &deck.Slides[0].Elements[2]
+	dataURI := element.Data
+	original, err := Export(t.Context(), deck, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	element.Data = strings.TrimPrefix(dataURI, "data:")
+	bare, err := Export(t.Context(), deck, Options{})
+	if err != nil || !bytes.Equal(bare.Buffer, original.Buffer) {
+		t.Fatalf("bare image data did not preserve the exported presentation: %v", err)
+	}
+	element.Data, element.Src = "", "go-approved-upload"
+	for _, encoded := range []string{dataURI, strings.TrimPrefix(dataURI, "data:")} {
+		settings := HandlerOptions{ResolveImage: func(_ context.Context, src string, _ Element) ([]byte, error) {
+			if src != element.Src {
+				t.Fatal("the resolver received an unexpected image source")
+			}
+			return []byte(encoded), nil
+		}}
+		payload, err := json.Marshal(deck)
+		if err != nil {
+			t.Fatal(err)
+		}
+		request := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/export/pptx", bytes.NewReader(payload))
+		response := httptest.NewRecorder()
+		Handler(settings).ServeHTTP(response, request)
+		if response.Code != http.StatusOK || !bytes.Equal(response.Body.Bytes(), original.Buffer) {
+			t.Fatalf("approved image data URI did not preserve the exported presentation, status %d", response.Code)
+		}
+	}
+	unapproved := func(context.Context, string, Element) ([]byte, error) {
+		return []byte(strings.Replace(dataURI, "image/png", "image/jpeg", 1)), nil
+	}
+	if _, err := Export(t.Context(), deck, Options{ResolveImage: unapproved}); !errors.Is(err, ErrImage) {
+		t.Fatal("a resolver returned an image whose bytes disagreed with its declared format")
+	}
+}
+
 func TestHTTPContract(t *testing.T) {
 	server := httptest.NewServer(Handler(HandlerOptions{Validate: func(_ context.Context, deck Deck, options Options) error {
 		if deck.Title == "blocked" {
@@ -168,6 +210,10 @@ func TestHTTPContract(t *testing.T) {
 		{"envelope", `{"deck":{"slides":[{}]},"options":{"filename":"Go tests"}}`, "Go tests.pptx", 200},
 		{"non-record", `[]`, "Request body must be a JSON object", 400},
 		{"missing deck slides", `{"deck":{}}`, "deck.slides must be an array", 400},
+		{"missing slides before invalid options", `{"deck":{},"options":{"filename":1}}`, "deck.slides must be an array", 400},
+		{"null text option", `{"slides":[{"elements":[{"kind":"text","x":1,"y":1,"w":2,"h":2,"body":"go-slides","bold":null}]}]}`, "malformed slide or element", 400},
+		{"null image source", `{"slides":[{"elements":[{"kind":"image","x":1,"y":1,"w":2,"h":2,"src":null}]}]}`, "malformed slide or element", 400},
+		{"invalid chart kind", `{"slides":[{"elements":[{"kind":"chart","x":1,"y":1,"w":2,"h":2,"chart":"scatter","series":[]}]}]}`, "malformed slide or element", 400},
 		{"external image", `{"slides":[{"elements":[{"kind":"image","src":"go-unapproved","x":1,"y":1,"w":2,"h":2}]}]}`, "must carry their bytes", 400},
 		{"validator", `{"title":"blocked","slides":[]}`, "go-quota", 400},
 	} {

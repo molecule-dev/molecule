@@ -80,6 +80,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"imap", "utilities/imap"},
 		{"audio-render", "utilities/audiorender"},
 		{"video-render", "utilities/videorender"},
+		{"export-pptx", "utilities/exportpptx"},
 		{"wallet-pass", "utilities/walletpass"},
 		{"image-compositor", "utilities/imagecompositor"},
 		{"image-jimp", "bonds/image/jimp"},
