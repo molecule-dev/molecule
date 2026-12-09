@@ -5033,6 +5033,17 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BIsolatedSandboxLive",
           "receipt": "go/evidence/vendor-live-sandbox-and-ses-ff7060417f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/capacity_linux_test.go",
+          "case": "TestLiveDockerCapacity",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/code-sandbox"
         }
       ],
       "implementation": [
@@ -5077,6 +5088,17 @@
           "path": "go/bonds/codesandbox/docker/volumes_test.go",
           "case": "TestLiveDockerVolumes",
           "receipt": "go/evidence/local-live-docker-durable-sandbox-bdbf73dabc.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/capacity_linux_test.go",
+          "case": "TestLiveDockerCapacity",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/codesandbox/docker/capacity_linux_test.go",
+          "case": "TestDockerCapacityDistinguishesUnknownAndZero"
         }
       ],
       "implementation": [
@@ -5086,7 +5108,8 @@
         "go/bonds/codesandbox/docker/lifecycle.go",
         "go/bonds/codesandbox/docker/network.go",
         "go/bonds/codesandbox/docker/resources.go",
-        "go/bonds/codesandbox/docker/volumes.go"
+        "go/bonds/codesandbox/docker/volumes.go",
+        "go/bonds/codesandbox/docker/capacity_linux.go"
       ]
     },
     "@molecule/api-code-sandbox-e2b": {
@@ -6368,6 +6391,29 @@
           "path": "go/utilities/databaseremote/remote_test.go",
           "case": "TestRemoteSQLiteContract",
           "receipt": "go/evidence/local-live-database-remote-bf3139a364.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteSQLiteContract",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemotePostgreSQLLive",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/databaseremote/remote_test.go",
+          "case": "TestRemoteMySQLLive",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/database-remote"
         }
       ],
       "implementation": [
@@ -6375,7 +6421,8 @@
         "go/utilities/databaseremote/target.go",
         "go/utilities/databaseremote/open.go",
         "go/utilities/databaseremote/query.go",
-        "go/utilities/databaseremote/catalog.go"
+        "go/utilities/databaseremote/catalog.go",
+        "go/utilities/databaseremote/browser_js.go"
       ]
     },
     "@molecule/api-database-sqlite": {
@@ -8792,16 +8839,28 @@
         "@molecule/api-geolocation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/geolocation/conformance/osm_test.go",
           "case": "TestMoleculeGeocodingHostedProtocol"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/geolocation/conformance/osm_test.go",
+          "case": "TestMoleculeGeocodingCredentialScope"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/geolocation-molecule"
         }
       ],
       "implementation": [
-        "go/bonds/geolocation/molecule/molecule.go"
+        "go/bonds/geolocation/molecule/molecule.go",
+        "go/bonds/geolocation/molecule/browser_js.go",
+        "go/internal/moleculewire/service.go"
       ]
     },
     "@molecule/api-geolocation-nominatim": {
@@ -12860,11 +12919,17 @@
           "path": "go/bonds/oauth/apple/jwks_test.go",
           "case": "TestAppleSigningKeysLive",
           "receipt": "go/evidence/vendor-live-apple-public-jwks-5794668408.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/oauth-apple"
         }
       ],
       "implementation": [
         "go/bonds/oauth/apple/apple.go",
-        "go/bonds/oauth/apple/jwks.go"
+        "go/bonds/oauth/apple/jwks.go",
+        "go/bonds/oauth/apple/browser_js.go"
       ]
     },
     "@molecule/api-oauth-client": {
@@ -12935,10 +13000,27 @@
           "path": "go/bonds/oauth/conformance/live_test.go",
           "case": "TestOAuthClientCredentialsLive/github",
           "receipt": "go/evidence/vendor-live-oauth-002abc4a18.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/oauth/conformance/live_test.go",
+          "case": "TestOAuthClientCredentialsLive/github",
+          "receipt": "go/evidence/vendor-live-github-oauth-68923eaa0e.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/github/github_test.go",
+          "case": "TestGitHubCallbackAndMailboxDiscovery"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/oauth-github"
         }
       ],
       "implementation": [
-        "go/bonds/oauth/github/github.go"
+        "go/bonds/oauth/github/github.go",
+        "go/bonds/oauth/github/browser_js.go"
       ]
     },
     "@molecule/api-oauth-gitlab": {
@@ -12958,11 +13040,22 @@
           "mode": "stub-server",
           "path": "go/bonds/oauth/conformance/partners_test.go",
           "case": "TestGitLabMicrosoftAndXOAuth/gitlab"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/gitlab/gitlab_test.go",
+          "case": "TestGitLabSelfHostedRedirectAndProfileTrust"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/oauth-gitlab"
         }
       ],
       "implementation": [
         "go/bonds/oauth/gitlab/gitlab.go",
-        "go/internal/oauthwire/wire.go"
+        "go/internal/oauthwire/wire.go",
+        "go/bonds/oauth/gitlab/browser_js.go"
       ]
     },
     "@molecule/api-oauth-google": {
@@ -14616,17 +14709,28 @@
         "@molecule/api-push-notifications",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/pushnotifications/molecule/molecule_test.go",
           "case": "TestHostedPushServiceProtocolAndVAPIDCache"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/pushnotifications/molecule/molecule_test.go",
+          "case": "TestHostedPushCredentialScopeAndRedirects"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/push-notifications-molecule"
         }
       ],
       "implementation": [
         "go/bonds/pushnotifications/molecule/molecule.go",
-        "go/internal/moleculewire/service.go"
+        "go/internal/moleculewire/service.go",
+        "go/bonds/pushnotifications/molecule/browser_js.go"
       ]
     },
     "@molecule/api-push-notifications-web-push": {
@@ -19883,11 +19987,23 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/search-meilisearch"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestMeilisearchLive",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestSearchCredentialScopeAndRedirects/meilisearch"
         }
       ],
       "implementation": [
         "go/bonds/search/meilisearch/meili.go",
-        "go/bonds/search/meilisearch/browser_js.go"
+        "go/bonds/search/meilisearch/browser_js.go",
+        "go/bonds/search/meilisearch/secrets.go"
       ]
     },
     "@molecule/api-search-postgres": {
@@ -19972,11 +20088,29 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/search-typesense"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestTypesenseLive",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestTypesenseLive/nested",
+          "receipt": "go/evidence/local-live-remote-search-capacity-68923eaa0e.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestSearchCredentialScopeAndRedirects/typesense"
         }
       ],
       "implementation": [
         "go/bonds/search/typesense/typesense.go",
-        "go/bonds/search/typesense/browser_js.go"
+        "go/bonds/search/typesense/browser_js.go",
+        "go/bonds/search/typesense/secrets.go"
       ]
     },
     "@molecule/api-secrets": {
