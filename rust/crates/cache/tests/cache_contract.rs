@@ -674,6 +674,220 @@ async fn memcached_live_contract() {
     cache_contract(&cache, &sibling, Duration::from_secs(2)).await;
 }
 
+#[tokio::test]
+#[ignore = "requires isolated Memcached and its TypeScript-compatible wire layout"]
+async fn memcached_live_typescript_namespace_and_tags_share_the_wire_layout() {
+    let servers = std::env::var("MEMCACHED_SERVERS").expect("set the isolated Memcached server");
+    let prefix = format!("rust-{}:", Uuid::new_v4());
+    let version_key = format!("{prefix}__version__");
+    let version_one = format!("{prefix}v1:");
+    let raw_address = if servers.contains("://") {
+        servers
+    } else {
+        format!("memcache://{servers}")
+    };
+    let raw = memcache::Client::connect(raw_address.as_str()).unwrap();
+    let cache = Arc::new(
+        Memcached::lazy_typescript(MemcachedOptions::default(), &prefix, &Registry::default())
+            .unwrap(),
+    );
+    raw.set(&version_key, "1", 30).unwrap();
+    raw.set(
+        &format!("{version_one}rust-node-value"),
+        r#"{"language":"typescript"}"#,
+        30,
+    )
+    .unwrap();
+    raw.set(&format!("{version_one}rust-legacy"), "rust-legacy-text", 30)
+        .unwrap();
+    assert_eq!(
+        cache.get("rust-node-value").await.unwrap(),
+        Some(json!({"language":"typescript"}))
+    );
+    assert_eq!(
+        cache.get("rust-legacy").await.unwrap(),
+        Some(json!("rust-legacy-text"))
+    );
+
+    let options = Options {
+        tags: vec!["rust-live-tag".into()],
+        ttl: Some(Duration::from_secs(30)),
+    };
+    let mut writes = tokio::task::JoinSet::new();
+    for index in 0..12 {
+        let options = options.clone();
+        let cache = cache.clone();
+        writes.spawn(async move {
+            cache
+                .set(&format!("rust-value-{index}"), json!(index), options)
+                .await
+                .unwrap();
+        });
+    }
+    while let Some(outcome) = writes.join_next().await {
+        outcome.unwrap();
+    }
+
+    let log = format!("{version_one}_tag:rust-live-tag");
+    let recorded = raw.get::<String>(&log).unwrap().unwrap();
+    for index in 0..12 {
+        assert!(
+            recorded
+                .lines()
+                .any(|member| member == format!("{version_one}rust-value-{index}\\"))
+        );
+    }
+    assert_eq!(
+        raw.get::<String>(&format!("{version_one}_tags:rust-value-0"))
+            .unwrap()
+            .as_deref(),
+        Some("rust-live-tag\\\n")
+    );
+
+    cache
+        .set("rust-keep", json!("old"), options.clone())
+        .await
+        .unwrap();
+    cache
+        .set("rust-keep", json!("retagged"), Options::default())
+        .await
+        .unwrap();
+    let side = format!("rust-{}:v1:unrelated", Uuid::new_v4());
+    raw.set(&side, "rust-unrelated", 30).unwrap();
+    raw.append(&log, format!("{version_one}rust-node-value\\\n{side}\\\n"))
+        .unwrap();
+    cache.invalidate_tag("rust-live-tag").await.unwrap();
+    assert!(!cache.has("rust-node-value").await.unwrap());
+    assert!(!cache.has("rust-value-0").await.unwrap());
+    assert_eq!(
+        cache.get("rust-keep").await.unwrap(),
+        Some(json!("retagged"))
+    );
+    assert_eq!(
+        raw.get::<String>(&side).unwrap().as_deref(),
+        Some("rust-unrelated")
+    );
+    assert!(
+        cache
+            .set("_tag:protected", json!(1), Options::default())
+            .await
+            .is_err()
+    );
+    assert!(
+        cache
+            .set("rust-control\r\n", json!(1), Options::default())
+            .await
+            .is_err()
+    );
+    cache.clear().await.unwrap();
+    assert!(!cache.has("rust-keep").await.unwrap());
+    assert_eq!(raw.get::<u64>(&version_key).unwrap(), Some(2));
+    cache
+        .set("rust-current", json!([1, 2]), Options::default())
+        .await
+        .unwrap();
+    assert_eq!(
+        raw.get::<String>(&format!("{prefix}v2:rust-current"))
+            .unwrap()
+            .as_deref(),
+        Some("[1,2]")
+    );
+    for key in [
+        side,
+        version_key,
+        format!("{version_one}rust-legacy"),
+        format!("{version_one}rust-keep"),
+        format!("{prefix}v2:rust-current"),
+    ] {
+        raw.delete(&key).unwrap();
+    }
+    cache.close().await.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires live Memcached and MOLECULE_TEST_MEMCACHED_JS_MODULE pointing to the published bond"]
+async fn memcached_live_typescript_published_package_interoperates() {
+    let module = std::env::var_os("MOLECULE_TEST_MEMCACHED_JS_MODULE")
+        .expect("set the published Memcached entrypoint path");
+    let endpoint = std::env::var("MEMCACHED_SERVERS").expect("set the isolated Memcached server");
+    let fixture = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/tests/fixtures/memcached-published-client.mjs"
+    );
+    let prefix = format!("rust-{}:", Uuid::new_v4());
+    let node = |phase: &'static str| {
+        let mut command = tokio::process::Command::new("node");
+        command
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("MEMCACHED_SERVERS", &endpoint)
+            .arg(fixture)
+            .arg(&module)
+            .arg(&prefix)
+            .arg(phase)
+            .kill_on_drop(true);
+        async move {
+            let output = tokio::time::timeout(Duration::from_secs(8), command.output())
+                .await
+                .expect("published Memcached client timed out")
+                .expect("could not start the published Memcached client");
+            assert!(
+                output.status.success(),
+                "published Memcached client phase {phase} failed with status {}",
+                output.status
+            );
+        }
+    };
+    let native = || {
+        Memcached::lazy_typescript(MemcachedOptions::default(), &prefix, &Registry::default())
+            .unwrap()
+    };
+    node("seed").await;
+    let cache = native();
+    assert_eq!(
+        cache.get("rust-node").await.unwrap(),
+        Some(json!({"writer":"node"}))
+    );
+    cache
+        .set(
+            "rust-native",
+            json!({"writer":"rust"}),
+            Options {
+                tags: vec!["rust-shared".into()],
+                ttl: Some(Duration::from_secs(30)),
+            },
+        )
+        .await
+        .unwrap();
+    cache
+        .set(
+            "rust-replace",
+            json!("after"),
+            Options {
+                ttl: Some(Duration::from_secs(30)),
+                ..Options::default()
+            },
+        )
+        .await
+        .unwrap();
+
+    node("verify").await;
+    assert!(!cache.has("rust-native").await.unwrap());
+    assert!(!cache.has("rust-node").await.unwrap());
+    let fresh = native();
+    assert!(!fresh.has("rust-replace").await.unwrap());
+    assert_eq!(
+        fresh.get("rust-after-clear").await.unwrap(),
+        Some(json!(["node", 2]))
+    );
+    fresh.delete("rust-after-clear").await.unwrap();
+    cache.delete("rust-replace").await.unwrap();
+    fresh.close().await.unwrap();
+    cache.close().await.unwrap();
+    let raw = memcache::Client::connect(format!("memcache://{endpoint}")).unwrap();
+    raw.delete(&format!("{prefix}__version__")).unwrap();
+}
+
 struct FixtureConfig(ConfigValues);
 
 impl ConfigProvider for FixtureConfig {

@@ -18,6 +18,7 @@ uuid.workspace = true
 
 [dev-dependencies]
 molecule-api-process-lifecycle-axum = { path = "../process-lifecycle", version = "=0.1.0" }
+tokio = { workspace = true, features = ["process"] }
 
 [lints]
 workspace = true

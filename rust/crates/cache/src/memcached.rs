@@ -1,4 +1,5 @@
 mod settings;
+mod typescript;
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -35,8 +36,14 @@ struct Entry {
 /// Old values remain subject to normal expiry and server eviction.
 pub struct Memcached {
     client: Mutex<Connection>,
-    namespace: String,
+    namespace: Namespace,
     logger: Arc<dyn Logger>,
+}
+
+#[derive(Clone)]
+enum Namespace {
+    Native(String),
+    Typescript(Arc<typescript::Namespace>),
 }
 
 enum Connection {
@@ -81,16 +88,41 @@ impl Memcached {
         }
     }
 
+    /// Share data, version counters and tag logs with the TypeScript bond on one server.
+    /// Use Memcached's binary protocol for the Rust client on that server.
+    /// Logical keys beginning with `_tag:` or `_tags:` are reserved.
+    pub fn lazy_typescript(
+        options: MemcachedOptions,
+        key_prefix: &str,
+        registry: &Registry,
+    ) -> Result<Self, CacheError> {
+        let settings = match registry.get(CONFIG) {
+            Some(config) => options.resolve(|key| config.get(key)),
+            None => options.resolve(environment),
+        }?;
+        settings.require_shared_layout_support()?;
+        let namespace = Arc::new(typescript::Namespace::new(key_prefix)?);
+        Ok(Self::with_namespace(
+            settings,
+            Namespace::Typescript(namespace),
+        ))
+    }
+
     fn lazy_with_settings(
         options: MemcachedOptions,
         prefix: &str,
         read: impl Fn(&str) -> Option<SecretValue>,
     ) -> Result<Self, CacheError> {
-        Ok(Self {
-            namespace: namespace(prefix)?,
-            client: Mutex::new(Connection::Pending(options.resolve(read)?)),
+        let namespace = Namespace::Native(namespace(prefix)?);
+        Ok(Self::with_namespace(options.resolve(read)?, namespace))
+    }
+
+    fn with_namespace(settings: Settings, namespace: Namespace) -> Self {
+        Self {
+            namespace,
+            client: Mutex::new(Connection::Pending(settings)),
             logger: Arc::new(Console),
-        })
+        }
     }
 
     /// Route read failures through a logger while keeping key names and values private.
@@ -112,8 +144,11 @@ impl Memcached {
         if keys.is_empty() {
             return Ok(BTreeMap::new());
         }
-        self.run(move |client, namespace| read_entries(&client, &namespace, keys))
-            .await
+        self.run(move |client, namespace| match namespace {
+            Namespace::Native(namespace) => read_entries(&client, &namespace, keys),
+            Namespace::Typescript(namespace) => namespace.read(&client, keys),
+        })
+        .await
     }
 
     async fn client(&self) -> Result<Client, CacheError> {
@@ -132,7 +167,7 @@ impl Memcached {
 
     async fn run<T: Send + 'static>(
         &self,
-        operation: impl FnOnce(Client, String) -> Result<T, CacheError> + Send + 'static,
+        operation: impl FnOnce(Client, Namespace) -> Result<T, CacheError> + Send + 'static,
     ) -> Result<T, CacheError> {
         let client = self.client().await?;
         let namespace = self.namespace.clone();
@@ -177,9 +212,16 @@ impl Cache for Memcached {
 
     fn set<'a>(&'a self, key: &'a str, value: Value, options: Options) -> CacheFuture<'a, ()> {
         Box::pin(async move {
-            let key = digest(key);
+            let key = key.to_owned();
             self.run(move |client, namespace| {
                 let ttl = expiration(options.ttl)?;
+                let namespace = match namespace {
+                    Namespace::Native(namespace) => namespace,
+                    Namespace::Typescript(namespace) => {
+                        return namespace.set(&client, &key, &value, &options.tags, ttl);
+                    }
+                };
+                let key = digest(&key);
                 let epoch = generation(&client, &format!("{namespace}epoch"))?;
                 let tags = options
                     .tags
@@ -206,37 +248,72 @@ impl Cache for Memcached {
 
     fn delete<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
         Box::pin(async move {
-            let key = digest(key);
-            self.run(move |client, namespace| {
-                let epoch = generation(&client, &format!("{namespace}epoch"))?;
-                client
-                    .delete(&format!("{namespace}{epoch}:data:{key}"))
-                    .map_err(|_| CacheError::Unavailable)
-            })
-            .await
+            let key = key.to_owned();
+            let result = self
+                .run(move |client, namespace| {
+                    let namespace = match namespace {
+                        Namespace::Native(namespace) => namespace,
+                        Namespace::Typescript(namespace) => return namespace.delete(&client, &key),
+                    };
+                    let key = digest(&key);
+                    let epoch = generation(&client, &format!("{namespace}epoch"))?;
+                    client
+                        .delete(&format!("{namespace}{epoch}:data:{key}"))
+                        .map_err(|_| CacheError::Unavailable)
+                })
+                .await;
+            if matches!(self.namespace, Namespace::Typescript(_)) {
+                return Ok(
+                    cache_read(&*self.logger, "Memcached delete failed", "delete", result)
+                        .unwrap_or(false),
+                );
+            }
+            result
         })
     }
 
     fn invalidate_tag<'a>(&'a self, tag: &'a str) -> CacheFuture<'a, ()> {
         Box::pin(async move {
-            let tag = digest(tag);
-            self.run(move |client, namespace| {
-                let epoch = generation(&client, &format!("{namespace}epoch"))?;
-                client
-                    .set(
-                        &format!("{namespace}{epoch}:tag:{tag}"),
-                        Uuid::new_v4().to_string().as_str(),
-                        0,
-                    )
-                    .map_err(|_| CacheError::Unavailable)
-            })
-            .await
+            let tag = tag.to_owned();
+            let result = self
+                .run(move |client, namespace| {
+                    let namespace = match namespace {
+                        Namespace::Native(namespace) => namespace,
+                        Namespace::Typescript(namespace) => {
+                            return namespace.invalidate(&client, &tag);
+                        }
+                    };
+                    let tag = digest(&tag);
+                    let epoch = generation(&client, &format!("{namespace}epoch"))?;
+                    client
+                        .set(
+                            &format!("{namespace}{epoch}:tag:{tag}"),
+                            Uuid::new_v4().to_string().as_str(),
+                            0,
+                        )
+                        .map_err(|_| CacheError::Unavailable)
+                })
+                .await;
+            if matches!(self.namespace, Namespace::Typescript(_)) {
+                cache_read(
+                    &*self.logger,
+                    "Memcached tag invalidation failed",
+                    "invalidate_tag",
+                    result,
+                );
+                return Ok(());
+            }
+            result
         })
     }
 
     fn clear(&self) -> CacheFuture<'_, ()> {
         Box::pin(async {
             self.run(|client, namespace| {
+                let namespace = match namespace {
+                    Namespace::Native(namespace) => namespace,
+                    Namespace::Typescript(namespace) => return namespace.clear(&client),
+                };
                 client
                     .set(
                         &format!("{namespace}epoch"),

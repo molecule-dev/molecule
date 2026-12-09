@@ -51,6 +51,19 @@ impl MemcachedOptions {
 }
 
 impl Settings {
+    pub(super) fn require_shared_layout_support(&self) -> Result<(), CacheError> {
+        if self.servers.len() != 1
+            || self.servers.iter().any(|server| {
+                server.expose().split_once('?').is_some_and(|(_, query)| {
+                    query.split('&').any(|option| option == "protocol=ascii")
+                })
+            })
+        {
+            return Err(CacheError::InvalidNamespace);
+        }
+        Ok(())
+    }
+
     pub(super) fn connect(self) -> Result<Client, CacheError> {
         let mut builder = Client::builder()
             .with_connection_timeout(self.connection_timeout)
