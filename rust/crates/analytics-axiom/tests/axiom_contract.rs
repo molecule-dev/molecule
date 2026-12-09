@@ -7,8 +7,11 @@ use axum::extract::State;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::{Json, Router, routing::post};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
+use molecule_api::bond::Registry;
+use molecule_api::config::{CONFIG, ConfigProvider, Values};
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Entry, Level, Logger};
+use molecule_api::secrets::SecretValue;
 use molecule_api_analytics_axiom::{Axiom, AxiomLogger, LogFieldsMode, LoggerOptions, Options};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -31,6 +34,77 @@ impl Logger for LocalLogs {
             .unwrap()
             .push((entry.level, entry.message.to_owned()));
     }
+}
+
+#[tokio::test]
+async fn axiom_logger_configuration_and_stamps_are_application_scoped() {
+    struct Settings(Values);
+
+    impl ConfigProvider for Settings {
+        fn get(&self, key: &str) -> Option<SecretValue> {
+            self.0.get(key).cloned()
+        }
+
+        fn get_all(&self) -> Values {
+            self.0.clone()
+        }
+    }
+
+    let (received, mut records) = mpsc::unbounded_channel();
+    let app = Router::new().route(
+        "/v1/ingest/rust-dataset",
+        post(move |headers: HeaderMap, payload: String| {
+            let received = received.clone();
+            async move {
+                assert!(headers[header::AUTHORIZATION] == "Bearer rust-fixture-token");
+                assert!(headers["x-axiom-org-id"] == "rust-fixture-org");
+                received.send(payload).unwrap();
+                Json(json!({"ingested":1,"failed":0}))
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let configured = Registry::default();
+    configured.bond(
+        CONFIG,
+        Arc::new(Settings(
+            [
+                ("AXIOM_TOKEN", "rust-fixture-token"),
+                ("AXIOM_DATASET", "rust-dataset"),
+                ("AXIOM_ORG_ID", "rust-fixture-org"),
+                ("AXIOM_EDGE_URL", endpoint.as_str()),
+                ("NODE_ENV", "rust-fixture-env"),
+            ]
+            .into_iter()
+            .map(|(key, value)| (key.to_owned(), SecretValue::new(value)))
+            .collect(),
+        )),
+    );
+    let unconfigured = Registry::default();
+    unconfigured.bond(CONFIG, Arc::new(Settings(Values::new())));
+    let (disabled, task) = Axiom::start(Options::from_registry(&unconfigured)).unwrap();
+    assert!(!disabled.is_enabled() && task.is_none());
+    let (provider, worker) = Axiom::start(Options::from_registry(&configured)).unwrap();
+    let logger = AxiomLogger::new(
+        Arc::new(provider),
+        LoggerOptions {
+            inner: None,
+            ..LoggerOptions::default()
+        },
+    );
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-scoped-logger",
+        fields: &Properties::new(),
+    });
+    logger.shutdown(Duration::from_secs(2)).await.unwrap();
+    let record: Value = serde_json::from_str(records.try_recv().unwrap().trim()).unwrap();
+    assert_eq!(record["env"], "rust-fixture-env");
+    assert_eq!(record["message"], "rust-scoped-logger");
+    worker.unwrap().await.unwrap().unwrap();
+    server.abort();
 }
 
 #[tokio::test]

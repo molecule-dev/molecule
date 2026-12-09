@@ -7,8 +7,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use chrono::{SecondsFormat, Utc};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
+use molecule_api::bond::Registry;
+use molecule_api::config::CONFIG;
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Console, Entry, Level, Logger};
+use molecule_api::secrets::{SecretValue, environment};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot, watch};
 use tokio::task::{AbortHandle, JoinHandle};
@@ -55,17 +58,28 @@ impl Default for Options {
 impl Options {
     /// Read the configured Axiom credentials and optional edge URL.
     pub fn from_env() -> Self {
+        Self::read(environment)
+    }
+
+    /// Read Axiom and runtime settings from the selected application's configuration bond.
+    pub fn from_registry(registry: &Registry) -> Self {
+        match registry.get(CONFIG) {
+            Some(config) => Self::read(|key| config.get(key)),
+            None => Self::from_env(),
+        }
+    }
+
+    fn read(setting: impl Fn(&str) -> Option<SecretValue>) -> Self {
+        let value = |key| setting(key).map(|value| value.expose().to_owned());
         let mut stamp = Properties::new();
-        if let Ok(env) = std::env::var("NODE_ENV") {
-            if !env.is_empty() {
-                stamp.insert("env".to_owned(), env.into());
-            }
+        if let Some(env) = value("NODE_ENV").filter(|env| !env.is_empty()) {
+            stamp.insert("env".to_owned(), env.into());
         }
         Self {
-            token: std::env::var("AXIOM_TOKEN").unwrap_or_default(),
-            dataset: std::env::var("AXIOM_DATASET").unwrap_or_default(),
-            organization: std::env::var("AXIOM_ORG_ID").ok(),
-            edge_endpoint: std::env::var("AXIOM_EDGE_URL").ok(),
+            token: value("AXIOM_TOKEN").unwrap_or_default(),
+            dataset: value("AXIOM_DATASET").unwrap_or_default(),
+            organization: value("AXIOM_ORG_ID"),
+            edge_endpoint: value("AXIOM_EDGE_URL"),
             stamp,
             ..Self::default()
         }
