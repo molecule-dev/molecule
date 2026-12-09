@@ -1,13 +1,17 @@
 package readability
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/webcontent"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -81,6 +85,9 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 			w.Header().Set("Content-Type", "text/html")
 			w.WriteHeader(http.StatusFound)
 			_, _ = w.Write([]byte("<p>Go response without a redirect location</p>"))
+		case "/go-json":
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"note":"go structured notice"}`))
 		default:
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(strings.Repeat("x", 300)))
@@ -104,16 +111,77 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 	if _, err := client.Fetch(t.Context(), webcontent.Source{URL: url}, webcontent.Options{Mode: webcontent.Browser}); !errors.Is(err, webcontent.ErrMode) {
 		t.Fatal("script-rendered browser mode was incorrectly advertised")
 	}
+	wait := 1
+	if _, err := client.Fetch(t.Context(), webcontent.Source{URL: url}, webcontent.Options{SettleMS: &wait}); !errors.Is(err, webcontent.ErrMode) {
+		t.Fatal("raw fetch accepted a browser rendering delay")
+	}
+	for _, settings := range []webcontent.Options{{Mode: webcontent.Browser}, {SettleMS: &wait}} {
+		if _, err := client.Extract(t.Context(), webcontent.Source{HTML: "<p>go note</p>"}, settings); !errors.Is(err, webcontent.ErrMode) {
+			t.Fatal("raw extraction accepted browser settings")
+		}
+	}
 	withoutLocation := server.URL + "/go-missing-location"
 	result, err = client.Fetch(t.Context(), webcontent.Source{URL: withoutLocation}, webcontent.Options{})
 	if err != nil || result.FinalURL != withoutLocation || result.StatusCode != http.StatusFound ||
 		!strings.Contains(result.Content, "Go response without a redirect location") {
 		t.Fatal("a redirect response without a target did not expose its bounded response body")
 	}
+	result, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-json"}, webcontent.Options{Format: webcontent.Text})
+	if err != nil || result.ContentType != "application/json" || !strings.Contains(result.Content, "go structured notice") {
+		t.Fatal("bounded extraction must preserve readable content from non-HTML responses")
+	}
 	_, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-large"}, webcontent.Options{})
 	var response *webfetch.Failure
 	if !errors.As(err, &response) || response.Code != webfetch.ResponseSize {
 		t.Fatal("too large HTTP body reached the parser")
+	}
+	t.Run("published_provider", func(t *testing.T) {
+		verifyPublishedReadability(t, server.URL)
+	})
+}
+
+func verifyPublishedReadability(t *testing.T, address string) {
+	t.Helper()
+	reference := os.Getenv("MOLECULE_TEST_READABILITY_NODE_DIR")
+	if reference == "" {
+		t.Skip("requires the published TypeScript Readability package")
+	}
+	if !filepath.IsAbs(reference) {
+		t.Fatal("use an absolute path for the TypeScript Readability fixture")
+	}
+	const script = `
+import assert from 'node:assert/strict';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const [dir,address] = process.argv.slice(1);
+const entry = join(dir,'node_modules','@molecule','api-web-content-readability','dist','index.js');
+const {createProvider} = await import(pathToFileURL(entry));
+const provider = createProvider({userAgent:'go-readability-fixture',maxFetchBytes:120,allowPrivateNetworks:true});
+const source = {url:address+'/go-source'};
+const result = await provider.fetch(source);
+assert.equal(result.statusCode,503);
+assert.equal(result.url,source.url);
+assert.equal(result.finalUrl,address+'/go-note');
+assert.equal(result.contentType,'text/html; charset=utf-8');
+assert.match(result.content,/Go retry later/);
+const nonHTML = await provider.fetch({url:address+'/go-json'},{format:'text'});
+assert.equal(nonHTML.contentType,'application/json');
+assert.match(nonHTML.content,/go structured notice/);
+const noRedirect = await provider.fetch({url:address+'/go-missing-location'});
+assert.equal(noRedirect.statusCode,302);
+assert.equal(noRedirect.finalUrl,address+'/go-missing-location');
+await assert.rejects(provider.fetch({url:address+'/go-large'}),/refused rather than read into memory/);
+for(const options of [{mode:'browser'},{settleMs:1}]) {
+  await assert.rejects(provider.fetch(source,options),/never executes|never runs/);
+  await assert.rejects(provider.extract({html:'<p>go note</p>'},options),/never executes|never runs/);
+}
+`
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
+	defer cancel()
+	command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", script, reference, address)
+	command.Env = []string{"PATH=" + os.Getenv("PATH")}
+	if err := command.Run(); err != nil {
+		t.Fatal("the published Readability provider disagreed with the bounded fetch fixture")
 	}
 }
 

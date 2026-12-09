@@ -122,7 +122,8 @@ func (s *Service) List(ctx context.Context, userID string, query Query) (Page, e
 	if total == 0 || page-1 > (total-1)/limit || page-1 > int64(math.MaxInt)/limit {
 		return result, nil
 	}
-	size := int(limit)
+	// The published stores bound the query independently of the reported page size.
+	size := int(min(limit, 10_000))
 	rows, err := s.store.FindMany(ctx, table, database.FindOptions{Where: where, Select: projection, AsText: textual,
 		Order: order, Limit: &size, Offset: int((page - 1) * limit)})
 	if err != nil {

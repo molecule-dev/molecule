@@ -1051,6 +1051,12 @@ jobs:
             @molecule/api-resource-workspace@1.0.12 @molecule/api-database@1.4.0 \
             @molecule/api-database-postgresql@1.4.5 zod@4.6.7
           printf 'MOLECULE_TEST_WORKSPACE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Readability reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-readability-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-web-content-readability@1.2.0 @molecule/api-web-content@1.1.1
+          printf 'MOLECULE_TEST_READABILITY_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}

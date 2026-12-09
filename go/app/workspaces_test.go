@@ -204,4 +204,8 @@ func workspacesHTTP(t *testing.T, db database.Pool) {
 	if json.Unmarshal(f.call(200, "GET", root+"?limit=2items", owner, "").Body.Bytes(), &page) != nil || page.Limit != 2 {
 		t.Fatal("workspace pagination lost TypeScript integer-prefix handling")
 	}
+	if json.Unmarshal(f.call(200, "GET", root+"?offset=-2", owner, "").Body.Bytes(), &page) != nil ||
+		page.Offset != -2 || len(page.Data) != 1 || page.Data[0].ID != second.ID {
+		t.Fatal("workspace pagination must echo a negative offset and read from the first row")
+	}
 }

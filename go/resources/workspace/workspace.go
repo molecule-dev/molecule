@@ -230,7 +230,7 @@ func (s *Service) List(ctx context.Context, actor string, limit, offset int) (Pa
 	if limit == 0 {
 		limit = 20
 	}
-	limit, offset = min(max(1, limit), 500), max(0, offset)
+	limit = min(max(1, limit), 500)
 	out := Page{Data: []Workspace{}, Limit: limit, Offset: offset}
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		links, err := tx.FindMany(ctx, memberships, database.FindOptions{Select: []string{"workspaceId"}, Where: []database.Condition{equal("userId", actor)}})
@@ -242,7 +242,7 @@ func (s *Service) List(ctx context.Context, actor string, limit, offset int) (Pa
 			ids = append(ids, resourcewire.ID(record["workspaceId"]))
 		}
 		scope := []database.Condition{{Field: "id", Operator: database.In, Value: ids}, null("deletedAt")}
-		rows, err := tx.FindMany(ctx, table, database.FindOptions{Where: scope, Limit: &limit, Offset: offset,
+		rows, err := tx.FindMany(ctx, table, database.FindOptions{Where: scope, Limit: &limit, Offset: max(0, offset),
 			Order: []database.Order{{Field: "createdAt", Descending: true, Chronological: true}, {Field: "id"}}})
 		if err != nil {
 			return err

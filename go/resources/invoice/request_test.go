@@ -11,8 +11,36 @@ import (
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
+
+type invoicePageStore struct {
+	database.TransactionalDataStore
+	options database.FindOptions
+}
+
+func (*invoicePageStore) Count(context.Context, string, []database.Condition) (int64, error) {
+	return 50_000, nil
+}
+
+func (store *invoicePageStore) FindMany(_ context.Context, _ string, options database.FindOptions) ([]database.Record, error) {
+	store.options = options
+	return nil, nil
+}
+
+func TestInvoicePagePreservesWireLimitAndBoundsRead(t *testing.T) {
+	store := new(invoicePageStore)
+	service, err := New(store, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	page, err := service.List(t.Context(), "00000000-0000-4000-8000-000000000001", Query{Page: 2, Limit: 20_000})
+	if err != nil || page.Limit != 20_000 || page.Total != 50_000 || store.options.Limit == nil ||
+		*store.options.Limit != 10_000 || store.options.Offset != 20_000 {
+		t.Fatal("invoice page must retain its requested offset and bound the database read")
+	}
+}
 
 func TestPublishedInvoiceValidationWire(t *testing.T) {
 	reference := os.Getenv("MOLECULE_TEST_INVOICE_NODE_DIR")

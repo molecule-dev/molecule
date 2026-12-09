@@ -67,11 +67,10 @@ func (p *Provider) Fetch(ctx context.Context, source webcontent.Source, options 
 	if err != nil {
 		return webcontent.Result{}, err
 	}
-	if options.Mode == webcontent.Browser {
+	if options.Mode == webcontent.Browser || options.SettleMS != nil && *options.SettleMS != 0 {
 		return webcontent.Result{}, webcontent.ErrMode
 	}
 	page, err := p.wire.Get(ctx, plan.URL, webfetch.Request{
-		Accept:       []string{"text/html", "application/xhtml+xml", "text/"},
 		AcceptHeader: "text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1",
 		AllowMissing: true, AllowHTTPError: true,
 	})
@@ -90,6 +89,9 @@ func (p *Provider) Extract(ctx context.Context, source webcontent.Source, option
 	plan, err := webcontent.Validate(source, options, false)
 	if err != nil {
 		return webcontent.Result{}, err
+	}
+	if options.Mode == webcontent.Browser || options.SettleMS != nil && *options.SettleMS != 0 {
+		return webcontent.Result{}, webcontent.ErrMode
 	}
 	return extract(ctx, plan.HTML, plan.BaseURL, options, webcontent.MaxContentChars)
 }

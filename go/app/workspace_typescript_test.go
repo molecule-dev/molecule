@@ -46,13 +46,14 @@ func TestPublishedWorkspaceWritersSharePostgreSQLSlugLock(t *testing.T) {
 	}
 	const referenceWriter = `
 import { once } from 'node:events'
+import assert from 'node:assert/strict'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 const [directory, owner] = process.argv.slice(1)
 const load = (name, file = 'index.js') => import(pathToFileURL(join(directory,'node_modules','@molecule',name,'dist',file)))
 const { setPool, setStore } = await load('api-database')
 const { createPool, createStore } = await load('api-database-postgresql')
-const { createWorkspace } = await load('api-resource-workspace')
+const { createWorkspace, listWorkspacesForUser } = await load('api-resource-workspace')
 const { withWorkspaceSlug } = await load('api-resource-workspace', 'storage.js')
 const pool = createPool({ connectionString: process.env.GO_REFERENCE_DATABASE_URL })
 setPool(pool)
@@ -65,6 +66,9 @@ try {
     await release
   })
   const workspace = await createWorkspace(owner, { name: 'Go Shared Workspace' })
+  const firstPage = await listWorkspacesForUser(owner, { limit: 1, offset: -2 })
+  assert.equal(firstPage.offset, -2)
+  assert.equal(firstPage.data.length, 1)
   process.stdout.write(JSON.stringify({ id: workspace.id, slug: workspace.slug }))
 } finally {
   await pool.end()
