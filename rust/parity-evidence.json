@@ -435,6 +435,12 @@
         "mode": "contract",
         "path": "rust/crates/molecule-api/tests/ai_core_contract.rs",
         "receipt": "rust/evidence/ai-defaults-deepseek-image-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_reports_the_scheduled_retry_without_provider_response_text",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-provider-wait-typescript-contract.json"
       }
     ],
     "implementation": [
@@ -786,6 +792,12 @@
         "mode": "contract",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/ai-defaults-deepseek-image-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_reports_the_scheduled_retry_without_provider_response_text",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-provider-wait-typescript-contract.json"
       }
     ],
     "implementation": [

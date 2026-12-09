@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "ff4e8a7dc2231e66e607ed9578a52842a8b8bdd9",
+  "sourceTree": "0684a51822d2f9d20ce69e0290d58b2db55b1418",
+  "cases": [
+    "deepseek_reports_the_scheduled_retry_without_provider_response_text"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-deepseek@1.2.6",
+    "path": "packages/api/bonds/ai/deepseek/src/provider.ts",
+    "gitBlob": "ba5fcde7db5c44e170d2ff6e06802e1eb9835a9b"
+  },
+  "scope": "The published TypeScript and Rust DeepSeek clients reported a scheduled retry after one loopback HTTP 429 and completed the next request. Provider name, model, status, attempt, retry decision and Retry-After agreed. The Rust event carries the scheduled delay and omits the provider response body.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
