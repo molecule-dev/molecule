@@ -194,6 +194,39 @@ func TestAudioQueuedWorkerAndCancellation(t *testing.T) {
 	}
 }
 
+func TestAudioStagedOutputRemainsPrivateUntilPublication(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_FFMPEG") != "1" {
+		t.Skip("set MOLECULE_TEST_FFMPEG=1 to exercise staged audio publication")
+	}
+	output := t.TempDir()
+	renderer, err := Open(Config{MediaRoot: t.TempDir(), OutputRoot: output})
+	if err != nil {
+		t.Fatal(err)
+	}
+	name := filepath.Join(output, "go-ready.wav")
+	staged, err := renderer.stage(t.Context(), Session{Duration: .03}, Options{Format: WAV, OutputPath: name})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer staged.discard()
+	if _, err := os.Stat(name); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("an encoded file was visible at the final path before publication")
+	}
+	if err := staged.publish(); err != nil {
+		t.Fatal(err)
+	}
+	if err := staged.publish(); !errors.Is(err, ErrRender) {
+		t.Fatal("publication did not protect the file already at the destination")
+	}
+	if contents, err := os.ReadFile(name); err != nil || len(contents) < 12 || string(contents[:4]) != "RIFF" || string(contents[8:12]) != "WAVE" {
+		t.Fatal("publication did not expose the complete WAV file")
+	}
+	staged.discard()
+	if _, err := os.Stat(staged.work); !errors.Is(err, os.ErrNotExist) {
+		t.Fatal("the complete render retained its private working directory")
+	}
+}
+
 func writeTone(t *testing.T, root string) string {
 	t.Helper()
 	const samples = 2000

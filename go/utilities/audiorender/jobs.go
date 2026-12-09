@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"os"
 	"path/filepath"
 	"slices"
 	"sync"
@@ -106,6 +105,8 @@ func (jobs *Jobs) enqueue(ctx context.Context, session Session, options Options,
 		jobs.mu.Lock()
 		if entry.state.Status == Queued {
 			entry.state.Status, entry.state.FinishedAt, entry.state.Error = Failed, time.Now().UTC(), ErrDispatch.Error()
+			delete(jobs.jobs, id)
+			jobs.retainedBytes -= len(entry.session)
 		}
 		state := entry.state
 		jobs.mu.Unlock()
@@ -210,19 +211,20 @@ func (jobs *Jobs) Process(ctx context.Context, message queue.Message) error {
 	defer cancel()
 	state = snapshot(state, raw)
 	state.Options.OutputPath = state.OutputPath
-	result, renderErr := jobs.renderer.Render(jobCtx, state.Session, state.Options)
+	staged, renderErr := jobs.renderer.stage(jobCtx, state.Session, state.Options)
+	defer staged.discard()
 	jobs.mu.Lock()
 	defer jobs.mu.Unlock()
 	entry.cancel = nil
 	if entry.state.Status == Cancelled {
-		if result != "" {
-			os.Remove(result)
-		}
 		return nil
 	}
-	if ctx.Err() != nil && result == "" {
+	if ctx.Err() != nil {
 		entry.state.Status, entry.state.StartedAt = Queued, time.Time{}
 		return ctx.Err()
+	}
+	if renderErr == nil {
+		renderErr = staged.publish()
 	}
 	entry.state.FinishedAt = time.Now().UTC()
 	if renderErr != nil {

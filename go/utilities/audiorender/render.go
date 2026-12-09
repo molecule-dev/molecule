@@ -364,38 +364,79 @@ func mixFilter(inputs, post []string, output string) string {
 
 // Render publishes a complete file inside the configured output root.
 func (r *Renderer) Render(ctx context.Context, session Session, options Options) (string, error) {
-	options, err := normalize(options)
+	staged, err := r.stage(ctx, session, options)
 	if err != nil {
 		return "", err
+	}
+	defer staged.discard()
+	if err := ctx.Err(); err != nil {
+		return "", err
+	}
+	if err := staged.publish(); err != nil {
+		return "", err
+	}
+	return staged.output, nil
+}
+
+type stagedAudio struct {
+	work      string
+	temporary string
+	output    string
+}
+
+func (staged stagedAudio) discard() {
+	if staged.work != "" {
+		// The staging directory is owned by this render and has no public output.
+		_ = os.RemoveAll(staged.work)
+	}
+}
+
+func (staged stagedAudio) publish() error {
+	if err := os.Link(staged.temporary, staged.output); err != nil {
+		return ErrRender
+	}
+	return nil
+}
+
+func (r *Renderer) stage(ctx context.Context, session Session, options Options) (stagedAudio, error) {
+	options, err := normalize(options)
+	if err != nil {
+		return stagedAudio{}, err
 	}
 	ctx, cancel := context.WithTimeout(ctx, r.timeout)
 	defer cancel()
 	output := options.OutputPath
 	if output != "" {
 		if !plainPath(output) || scheme.MatchString(strings.TrimPrefix(output, filepath.VolumeName(output))) {
-			return "", ErrPath
+			return stagedAudio{}, ErrPath
 		}
 		if !filepath.IsAbs(output) {
 			output = filepath.Join(r.output, output)
 		}
 		parent, err := filepath.EvalSymlinks(filepath.Dir(output))
 		if err != nil || parent != r.output && !under(r.output, parent) || filepath.Ext(output) != "."+string(options.Format) {
-			return "", ErrPath
+			return stagedAudio{}, ErrPath
 		}
 		output = filepath.Join(parent, filepath.Base(output))
 	}
 	work, err := os.MkdirTemp(r.output, "go-audio-*")
 	if err != nil {
-		return "", ErrRender
+		return stagedAudio{}, ErrRender
 	}
-	defer os.RemoveAll(work)
 	temporary := filepath.Join(work, "output")
 	if output == "" {
 		output = work + "." + string(options.Format)
 	}
+	staged := stagedAudio{work: work, temporary: temporary, output: output}
+	ready := false
+	defer func() {
+		if !ready {
+			staged.discard()
+		}
+	}()
 	command, err := r.Build(session, options, temporary)
 	if err != nil {
-		return "", err
+		return stagedAudio{}, err
 	}
 	ffmpeg := exec.CommandContext(ctx, r.binary, command.Args...)
 	ffmpeg.Dir = r.media
@@ -403,16 +444,17 @@ func (r *Renderer) Render(ctx context.Context, session Session, options Options)
 	ffmpeg.Stdout, ffmpeg.Stderr = io.Discard, io.Discard
 	if err := ffmpeg.Run(); err != nil {
 		if ctx.Err() != nil {
-			return "", ctx.Err()
+			return stagedAudio{}, ctx.Err()
 		}
-		return "", ErrRender
+		return stagedAudio{}, ErrRender
 	}
 	if ctx.Err() != nil {
-		return "", ctx.Err()
+		return stagedAudio{}, ctx.Err()
 	}
 	if info, err := os.Lstat(temporary); err != nil || !info.Mode().IsRegular() || info.Size() == 0 || info.Size() >= r.maxOutputBytes ||
-		os.Chmod(temporary, 0600) != nil || os.Link(temporary, output) != nil {
-		return "", ErrRender
+		os.Chmod(temporary, 0600) != nil {
+		return stagedAudio{}, ErrRender
 	}
-	return output, nil
+	ready = true
+	return staged, nil
 }

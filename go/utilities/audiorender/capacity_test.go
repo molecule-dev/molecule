@@ -1,6 +1,7 @@
 package audiorender
 
 import (
+	"context"
 	"errors"
 	"fmt"
 	"net/http"
@@ -12,6 +13,51 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/queue/memory"
 	"github.com/molecule-dev/molecule/go/core/queue"
 )
+
+type dispatchFailureQueue struct {
+	queue.Queue
+	onSend func(queue.Message)
+}
+
+func (q dispatchFailureQueue) Send(_ context.Context, message queue.Message) (string, error) {
+	q.onSend(message)
+	return "", errors.New("go-dispatch-fixture")
+}
+
+func TestAudioDispatchFailureReleasesReservation(t *testing.T) {
+	provider, err := memory.New(memory.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer provider.Close()
+	handle, err := provider.Create(t.Context(), "go-audio-dispatch", queue.Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	renderer, err := Open(Config{MediaRoot: t.TempDir(), OutputRoot: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var jobs *Jobs
+	failure := dispatchFailureQueue{Queue: handle, onSend: func(message queue.Message) {
+		if status, found := jobs.Status(message.ID); !found || status.Status != Queued {
+			t.Fatal("the queued job must be observable before a provider can deliver it")
+		}
+	}}
+	jobs, err = NewJobs(renderer, failure)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for range 3 {
+		state, err := jobs.Enqueue(t.Context(), Session{Duration: .05}, Options{Format: WAV})
+		if !errors.Is(err, ErrDispatch) || state.Status != Failed || state.FinishedAt.IsZero() {
+			t.Fatalf("incorrect enqueue failure state: %v", err)
+		}
+		if _, found := jobs.Status(state.ID); found || len(jobs.jobs) != 0 || jobs.retainedBytes != 0 {
+			t.Fatal("failed delivery retained a job or its reserved capacity")
+		}
+	}
+}
 
 func TestAudioCapacityProtectsActiveJobsAndReturnsBackpressure(t *testing.T) {
 	provider, err := memory.New(memory.Config{})
