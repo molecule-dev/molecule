@@ -49,6 +49,7 @@ vi.mock('@molecule/api-logger', async (importOriginal) => ({
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+import type * as BondModule from '@molecule/api-bond'
 import { bond, unbond } from '@molecule/api-bond'
 
 import { createSetupIntent } from '../handlers/createSetupIntent.js'
@@ -115,8 +116,7 @@ describe('@molecule/api-resource-payment-method handlers', () => {
         resetAt: new Date(),
       })
       // The workspace runner can inline api-resource and route its bond lookup through this mock.
-      const { get } =
-        await vi.importActual<typeof import('@molecule/api-bond')>('@molecule/api-bond')
+      const { get } = await vi.importActual<typeof BondModule>('@molecule/api-bond')
       mockGet.mockImplementation(get)
       bond('rate-limit', { consume })
       const res = mockRes()
