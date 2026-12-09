@@ -7,10 +7,10 @@ import (
 	"net/url"
 	"strings"
 	"time"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
-	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 var (
@@ -106,8 +106,7 @@ type Page struct {
 }
 
 func bounded(value string, limit int) bool {
-	_, truncated := wiretext.Prefix(value, limit)
-	return !truncated && !strings.ContainsRune(value, 0)
+	return utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
 }
 
 func nonempty(value string, limit int) bool {

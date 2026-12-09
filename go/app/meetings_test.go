@@ -66,6 +66,13 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 		validation.Issue{Field: "attendees.1.email", Code: "invalid_format", Message: "Invalid email address"})
 	checkIssues("POST", root, owner, `{"title":"go-meeting","attendees":null}`,
 		validation.Issue{Field: "attendees", Code: "invalid_type", Message: "Invalid input: expected array, received null"})
+	checkIssues("POST", root, owner, `{"title":[],"description":[`+strings.Repeat("0,", 2000)+`0],"attendees":[{"name":[]}]}`,
+		validation.Issue{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "title", Code: "too_small", Message: "Too small: expected array to have >=1 items"},
+		validation.Issue{Field: "description", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "description", Code: "too_big", Message: "Too big: expected array to have <=2000 items"},
+		validation.Issue{Field: "attendees.0.name", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "attendees.0.name", Code: "too_small", Message: "Too small: expected array to have >=1 items"})
 	f.call(400, "POST", root, owner, `{"title":"go-invalid","attendees":[{"name":"go-guest","email":"invalid"}]}`)
 	f.call(400, "POST", root, owner, `{"title":"go-invalid","scheduled_at":"invalid date"}`)
 	read := func(response *httptest.ResponseRecorder) meeting.Meeting {
@@ -125,6 +132,15 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 		updated.Transcript == nil || updated.OwnerID != ownerID || updated.Attendees == nil || len(updated.Attendees) != 0 {
 		t.Fatal("duration was lost on concurrent updates or the patch changed unrelated fields")
 	}
+	title, description := strings.Repeat("🧪", 255), strings.Repeat("🧪", 2000)
+	checkIssues("POST", root, owner, `{"title":"`+title+`🧪","description":"`+description+`🧪"}`,
+		validation.Issue{Field: "title", Code: "too_big", Message: "Too big: expected string to have <=255 characters"},
+		validation.Issue{Field: "description", Code: "too_big", Message: "Too big: expected string to have <=2000 characters"})
+	boundaryMeeting := read(f.call(201, "POST", root, owner, `{"title":"`+title+`","description":"`+description+`"}`))
+	stored := read(f.call(200, "GET", root+"/"+boundaryMeeting.ID, owner, ""))
+	if stored.Title != title || stored.Description == nil || *stored.Description != description {
+		t.Fatal("meeting did not retain text at the Unicode character limit")
+	}
 	f.call(400, "PUT", path, owner, `{"ended_at":"2026-12-08T07:00:00Z"}`)
 	reset := read(f.call(200, "PUT", path, owner, `{"ended_at":null}`))
 	if reset.DurationSeconds != 0 || reset.EndedAt != nil || reset.StartedAt == nil {
@@ -133,6 +149,9 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	items := path + "/action-items"
 	f.call(404, "GET", items, other, "")
 	f.call(404, "POST", items, other, `{"description":"go-other-item"}`)
+	checkIssues("POST", items, owner, `{"description":[]}`,
+		validation.Issue{Field: "description", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "description", Code: "too_small", Message: "Too small: expected array to have >=1 items"})
 	response := f.call(201, "POST", items, owner, `{"description":"go-follow-up","assignee":"go-owner","due_date":"2026-12-12",`+
 		`"source_excerpt":"go-signed-off","meeting_id":"go-forged","is_completed":true}`)
 	var item meeting.ActionItem
@@ -150,8 +169,8 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 		validation.Issue{Field: "is_completed", Code: "invalid_type", Message: "Invalid input: expected boolean, received null"})
 	f.call(404, "PUT", target, other, `{"is_completed":true}`)
 	f.call(404, "DELETE", root+"/"+second.ID+"/action-items/"+item.ID, owner, "")
-	if json.Unmarshal(f.call(200, "PUT", target, owner, `{"is_completed":true,"due_date":null}`).Body.Bytes(), &item) != nil ||
-		!item.IsCompleted || item.DueDate != nil || item.SourceExcerpt == nil {
+	if json.Unmarshal(f.call(200, "PUT", target, owner, `{"is_completed":true,"due_date":null,"description":"`+description+`"}`).Body.Bytes(), &item) != nil ||
+		!item.IsCompleted || item.DueDate != nil || item.SourceExcerpt == nil || item.Description != description {
 		t.Fatal("action item update changed scope or discarded untouched content")
 	}
 	f.call(204, "DELETE", target, owner, "")

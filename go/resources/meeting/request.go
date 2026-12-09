@@ -140,22 +140,19 @@ func decodeAttendees(raw json.RawMessage) ([]Attendee, []validation.Issue) {
 }
 
 func checkString(raw json.RawMessage, field requestField) []validation.Issue {
-	if kind := validation.JSONType(raw); kind != "string" {
-		if kind == "null" && field.nullable {
-			return nil
-		}
-		return []validation.Issue{typeIssue(field.name, "string", raw)}
+	if field.nullable && validation.JSONType(raw) == "null" {
+		return nil
 	}
-	limit := field.max
-	if limit == 0 {
-		limit = len(raw)
+	minimum, maximum := 0, field.max
+	if field.nonempty {
+		minimum = 1
 	}
-	value, issues := validation.OptionalString(raw, field.name, limit)
+	if maximum == 0 {
+		maximum = -1
+	}
+	value, issues := validation.StringField(raw, field.name, minimum, maximum)
 	if len(issues) != 0 {
 		return issues
-	}
-	if field.nonempty && *value == "" {
-		return []validation.Issue{{Field: field.name, Code: "too_small", Message: "Too small: expected string to have >=1 characters"}}
 	}
 	if field.name == "recording_url" {
 		if address, err := url.Parse(*value); err != nil || !address.IsAbs() {
