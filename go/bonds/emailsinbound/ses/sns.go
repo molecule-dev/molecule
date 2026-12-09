@@ -32,9 +32,21 @@ var (
 )
 
 type Config struct {
-	TopicARN  string
-	AccountID string
-	Outbound  emails.Transport
+	TopicARN  string           `json:"-"`
+	AccountID string           `json:"-"`
+	Outbound  emails.Transport `json:"-"`
+}
+
+func (Config) String() string     { return "SES inbound email configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the origin pins used to verify SNS notifications.
+func SecretDefinitions() []secrets.Definition {
+	const console = "https://console.aws.amazon.com/ses/"
+	return []secrets.Definition{
+		{Key: "AWS_SES_INBOUND_TOPIC_ARN", Description: "Approved SNS topic for inbound SES notifications", Required: new(false), HelpURL: console},
+		{Key: "AWS_SES_INBOUND_ACCOUNT_ID", Description: "Approved AWS account when the deployment uses account-wide SNS verification", Required: new(false), HelpURL: console, Pattern: accountPattern.String()},
+	}
 }
 
 type Provider struct {
@@ -54,10 +66,8 @@ var _ emailsinbound.Provider = (*Provider)(nil)
 var _ emailsinbound.ReplyProvider = (*Provider)(nil)
 
 func New(config Config) *Provider {
-	if config.TopicARN == "" {
+	if config.TopicARN == "" && config.AccountID == "" {
 		config.TopicARN = os.Getenv("AWS_SES_INBOUND_TOPIC_ARN")
-	}
-	if config.AccountID == "" {
 		config.AccountID = os.Getenv("AWS_SES_INBOUND_ACCOUNT_ID")
 	}
 	client := &http.Client{Timeout: 5 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error {

@@ -11,6 +11,7 @@ import (
 	"encoding/json"
 	"encoding/pem"
 	"errors"
+	"fmt"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -46,6 +47,35 @@ func jsonBytes(t *testing.T, value any) []byte {
 		t.Fatal(err)
 	}
 	return data
+}
+
+func TestSESExplicitOriginDoesNotInheritBroaderPins(t *testing.T) {
+	const account = "123456789012"
+	t.Setenv("AWS_SES_INBOUND_TOPIC_ARN", fixtureTopic)
+	t.Setenv("AWS_SES_INBOUND_ACCOUNT_ID", account)
+	configured := New(Config{})
+	if configured.topic != fixtureTopic || configured.account != account {
+		t.Fatal("environment configuration lost its supported origin pins")
+	}
+	config := Config{TopicARN: strings.Replace(fixtureTopic, "go-test-email", "go-explicit-email", 1)}
+	exact := New(config)
+	if exact.topic != config.TopicARN || exact.account != "" {
+		t.Fatal("an explicit topic silently inherited account-wide verification")
+	}
+	accountOnly := New(Config{AccountID: account})
+	if accountOnly.topic != "" || accountOnly.account != account {
+		t.Fatal("an explicit account silently inherited another topic")
+	}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), config.TopicARN) ||
+		strings.Contains(fmt.Sprintf("%v %#v %v %#v", config, config, exact, exact), config.TopicARN) {
+		t.Fatal("SES configuration diagnostics exposed a provisioned topic")
+	}
+	definitions := SecretDefinitions()
+	if len(definitions) != 2 || definitions[0].Key != "AWS_SES_INBOUND_TOPIC_ARN" || definitions[1].Key != "AWS_SES_INBOUND_ACCOUNT_ID" ||
+		definitions[1].Pattern == "" {
+		t.Fatal("SNS origin declarations are incomplete")
+	}
 }
 
 func TestSESVerifiesPinnedSNSAndCachesCertificates(t *testing.T) {
