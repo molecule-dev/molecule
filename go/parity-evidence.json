@@ -10978,7 +10978,9 @@
       "go/resources/medication/types.go",
       "go/resources/medication/medication.go",
       "go/resources/medication/logs.go",
-      "go/app/medications.go"
+      "go/app/medications.go",
+      "go/resources/medication/request.go",
+      "go/resources/medication/browser_js.go"
     ],
     "checks": [
       {
@@ -11007,6 +11009,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-medication"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medications_test.go",
+        "case": "TestSQLiteMedicationHTTP",
+        "receipt": "go/evidence/local-live-medication-wire-2899717994.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/medications_test.go",
+        "case": "TestPostgreSQLMedicationHTTP",
+        "receipt": "go/evidence/local-live-medication-wire-2899717994.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-medication"
       }
     ]
   },
