@@ -16,9 +16,10 @@ import (
 )
 
 const (
-	DefaultWebhookSecret = "whsec_capture_dev_secret"
-	SignatureHeader      = "Stripe-Signature"
-	SessionPlaceholder   = "{CHECKOUT_SESSION_ID}"
+	DefaultWebhookSecret    = "whsec_capture_dev_secret"
+	DefaultWebhookTolerance = 5 * time.Minute
+	SignatureHeader         = "Stripe-Signature"
+	SessionPlaceholder      = "{CHECKOUT_SESSION_ID}"
 )
 
 type CaptureError struct {
@@ -26,7 +27,15 @@ type CaptureError struct {
 	Key    string
 }
 
-func (e *CaptureError) Error() string { return e.Key }
+func (e *CaptureError) Error() string    { return e.Key }
+func (e *CaptureError) ErrorKey() string { return e.Key }
+func (e *CaptureError) StatusCode() int  { return e.Status }
+
+// IsCaptureError reports an error produced by the capture provider, optionally matching a key.
+func IsCaptureError(err error, key string) bool {
+	var capture *CaptureError
+	return errors.As(err, &capture) && capture != nil && (key == "" || capture.Key == key)
+}
 
 var (
 	ErrNotFound     = &CaptureError{Status: http.StatusNotFound, Key: "payments.capture.notFound"}
@@ -42,10 +51,13 @@ type Config struct {
 	StrictCatalog    bool
 	ManualCheckout   bool
 	Production       bool
-	WebhookSecret    string
+	WebhookSecret    string `json:"-"`
 	WebhookTolerance time.Duration
-	Now              func() time.Time
+	Now              func() time.Time `json:"-"`
 }
+
+func (Config) String() string     { return "simulated payments configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	config Config
@@ -82,7 +94,7 @@ func New(config Config) (*Provider, error) {
 		return nil, payments.ErrProviderConfig
 	}
 	if config.WebhookTolerance == 0 {
-		config.WebhookTolerance = 5 * time.Minute
+		config.WebhookTolerance = DefaultWebhookTolerance
 	}
 	if config.WebhookSecret == "" {
 		config.WebhookSecret = os.Getenv("PAYMENTS_CAPTURE_WEBHOOK_SECRET")
@@ -298,6 +310,9 @@ func (p *Provider) VerifyPayment(ctx context.Context, proof payments.Proof) (pay
 		return payments.Verified{}, err
 	}
 	if proof.Receipt != "" {
+		p.ledger.mu.Lock()
+		p.log("verifyPayment", "", "refused")
+		p.ledger.mu.Unlock()
 		return payments.Verified{}, ErrUnsupported
 	}
 	p.ledger.mu.Lock()

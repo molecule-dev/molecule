@@ -2,7 +2,9 @@ package capture
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"reflect"
 	"strings"
@@ -226,5 +228,55 @@ func TestCaptureSignedNotificationBoundaries(t *testing.T) {
 	}
 	if _, err := production.VerifyNotification(ctx, event.Headers, event.Body, *now); !errors.Is(err, payments.ErrProviderConfig) {
 		t.Fatalf("public signing fixture accepted in production: %v", err)
+	}
+}
+
+func TestCapturePortableWebhookHelpersAndTaggedErrors(t *testing.T) {
+	provider, now := captureFixture(t, false)
+	const example = "go-test-only-signing-value"
+	testError := fmt.Errorf("hosted checkout: %w", ErrUnsupported)
+	var tagged interface {
+		StatusCode() int
+		ErrorKey() string
+	}
+	if !errors.As(testError, &tagged) || tagged.StatusCode() != http.StatusNotImplemented ||
+		tagged.ErrorKey() != "payments.capture.unsupported" || !IsCaptureError(testError, tagged.ErrorKey()) ||
+		IsCaptureError(testError, "payments.capture.notFound") || IsCaptureError(nil, "") {
+		t.Fatal("the wrapped unsupported-flow error lost its public status and key")
+	}
+	if _, err := provider.VerifyPayment(t.Context(), payments.Proof{Receipt: example}); !errors.Is(err, ErrUnsupported) {
+		t.Fatal("a hosted capture fixture accepted a native store proof")
+	}
+	operations := provider.Snapshot().Operations
+	if len(operations) != 1 || operations[0].Outcome != "refused" || operations[0].Reference != "" {
+		t.Fatal("the simulator did not record a refusal without the native receipt")
+	}
+	for _, value := range []any{Config{WebhookSecret: example}, BuildWebhook{Secret: example}} {
+		raw, err := json.Marshal(value)
+		if err != nil || strings.Contains(string(raw), example) || strings.Contains(fmt.Sprintf("%v %#v", value, value), example) {
+			t.Fatal("capture configuration exposed the signing credential")
+		}
+	}
+	raw := []byte(`{"id":"go-webhook"}`)
+	valid := SignWebhookPayload(raw, example, *now)
+	if !VerifyWebhookSignature(raw, valid, example, *now, 0) ||
+		VerifyWebhookSignature(raw, valid, example, now.Add(6*time.Minute), 0) ||
+		VerifyWebhookSignature(raw, valid, example, now.Add(-6*time.Minute), 0) ||
+		VerifyWebhookSignature(raw, valid, example, *now, -time.Second) {
+		t.Fatal("the signature helper did not enforce the selected replay window")
+	}
+	data := []byte(`{"id":"sub_capture_123","customer":"cus_capture_123","status":"trialing","current_period_end":1800000000,"items":{"data":[{"price":{"product":"prod_go-fixture","id":"price_go-fixture"},"current_period_end":1800000001}]}}`)
+	event, err := ParseWebhookEvent(payments.Webhook{Type: "customer.subscription.trial_will_end", Data: data})
+	if err != nil || event.Type != "trial_ending" || event.Subscription == nil {
+		t.Fatalf("trial event = %+v, %v", event, err)
+	}
+	if got := event.Subscription; !got.IsActive || !got.AutoRenews || got.Status != payments.Trialing ||
+		got.CustomerID != "cus_capture_123" || got.ProductID != "prod_go-fixture" || got.PriceID != "price_go-fixture" ||
+		got.ExpiresAt != "2027-01-15T08:00:01.000Z" {
+		t.Fatalf("portable subscription = %+v", got)
+	}
+	other, err := ParseWebhookEvent(payments.Webhook{Type: "invoice.payment_failed", Data: data})
+	if err != nil || other.Type != "invoice.payment_failed" || other.Subscription != nil {
+		t.Fatal("an unrelated event was treated as a subscription update")
 	}
 }

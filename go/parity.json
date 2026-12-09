@@ -12955,6 +12955,11 @@
           "mode": "contract",
           "path": "go/bonds/payments/capture/capture_test.go",
           "case": "TestCaptureSignedNotificationBoundaries"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/payments/capture/capture_test.go",
+          "case": "TestCapturePortableWebhookHelpersAndTaggedErrors"
         }
       ],
       "implementation": [
@@ -12962,7 +12967,8 @@
         "go/bonds/payments/capture/ledger.go",
         "go/bonds/payments/capture/methods.go",
         "go/bonds/payments/capture/subscriptions.go",
-        "go/bonds/payments/capture/webhook.go"
+        "go/bonds/payments/capture/webhook.go",
+        "go/bonds/payments/capture/browser_js.go"
       ]
     },
     "@molecule/api-payments-google": {

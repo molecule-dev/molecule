@@ -21,13 +21,50 @@ type BuildWebhook struct {
 	Type, SubscriptionID, CheckoutSessionID string
 	Object                                  json.RawMessage
 	SignedAt                                time.Time
-	Secret                                  string
+	Secret                                  string `json:"-"`
 }
+
+func (BuildWebhook) String() string     { return "simulated payments webhook fixture" }
+func (w BuildWebhook) GoString() string { return w.String() }
 
 type WebhookRequest struct {
 	Body    []byte
 	Headers http.Header
 	ID      string
+}
+
+type ParsedWebhookEvent struct {
+	Type         string               `json:"type"`
+	Subscription *WebhookSubscription `json:"subscription,omitempty"`
+}
+
+type WebhookSubscription struct {
+	CustomerID string                      `json:"customerId,omitempty"`
+	ProductID  string                      `json:"productId,omitempty"`
+	PriceID    string                      `json:"priceId,omitempty"`
+	ExpiresAt  string                      `json:"expiresAt,omitempty"`
+	Status     payments.SubscriptionStatus `json:"status"`
+	IsActive   bool                        `json:"isActive"`
+	AutoRenews bool                        `json:"autoRenews"`
+}
+
+type subscriptionEvent struct {
+	ID, Customer, Status string
+	PeriodEnd            int64 `json:"current_period_end"`
+	CancelAtPeriodEnd    bool  `json:"cancel_at_period_end"`
+	CanceledAt           int64 `json:"canceled_at"`
+	Items                struct {
+		Data []struct {
+			PeriodEnd int64 `json:"current_period_end"`
+			Price     struct{ ID, Product string }
+		}
+	}
+}
+
+type parsedWebhook struct {
+	ParsedWebhookEvent
+	subscriptionID string
+	expiration     time.Time
 }
 
 // SignWebhookPayload signs the exact bytes received by a capture route.
@@ -37,6 +74,18 @@ func SignWebhookPayload(payload []byte, secret string, at time.Time) string {
 	_, _ = mac.Write([]byte(stamp + "."))
 	_, _ = mac.Write(payload)
 	return "t=" + stamp + ",v1=" + hex.EncodeToString(mac.Sum(nil))
+}
+
+// VerifyWebhookSignature verifies raw fixture bytes within a bounded replay window.
+// A zero tolerance selects the default replay window.
+func VerifyWebhookSignature(payload []byte, header, secret string, now time.Time, tolerance time.Duration) bool {
+	if now.IsZero() {
+		now = time.Now()
+	}
+	if tolerance == 0 {
+		tolerance = DefaultWebhookTolerance
+	}
+	return stripewire.VerifySignature(payload, header, secret, now, tolerance)
 }
 
 func (p *Provider) buildSubscriptionObject(sub *Subscription) ([]byte, error) {
@@ -110,7 +159,8 @@ func (p *Provider) BuildWebhookRequest(input BuildWebhook) (WebhookRequest, erro
 		}
 		object, err = checkoutObject(session)
 	default:
-		if !json.Valid(input.Object) || len(input.Object) == 0 || !strings.HasPrefix(strings.TrimSpace(string(input.Object)), "{") {
+		if len(input.Object) > 2<<20 || !json.Valid(input.Object) || len(input.Object) == 0 ||
+			!strings.HasPrefix(strings.TrimSpace(string(input.Object)), "{") {
 			return WebhookRequest{}, ErrInvalidState
 		}
 		object = input.Object
@@ -171,6 +221,43 @@ func EventType(value string) string {
 	}
 }
 
+// ParseWebhookEvent reads the normalized result from an already authenticated event.
+func ParseWebhookEvent(event payments.Webhook) (ParsedWebhookEvent, error) {
+	result, err := parseWebhookEvent(event)
+	return result.ParsedWebhookEvent, err
+}
+
+func parseWebhookEvent(event payments.Webhook) (parsedWebhook, error) {
+	result := parsedWebhook{ParsedWebhookEvent: ParsedWebhookEvent{Type: EventType(event.Type)}}
+	if !strings.HasPrefix(event.Type, "customer.subscription.") {
+		return result, nil
+	}
+	var object subscriptionEvent
+	if len(event.Data) != 0 && json.Unmarshal(event.Data, &object) != nil {
+		return parsedWebhook{}, payments.ErrInvalidSignature
+	}
+	status := Status(object.Status)
+	subscription := WebhookSubscription{
+		CustomerID: object.Customer, Status: status,
+		IsActive:   payments.IsActiveStatus(status),
+		AutoRenews: event.Type != "customer.subscription.deleted" && object.CanceledAt == 0 && !object.CancelAtPeriodEnd,
+	}
+	end := object.PeriodEnd
+	if len(object.Items.Data) > 0 {
+		item := object.Items.Data[0]
+		subscription.ProductID, subscription.PriceID = item.Price.Product, item.Price.ID
+		if item.PeriodEnd > 0 {
+			end = item.PeriodEnd
+		}
+	}
+	if end > 0 {
+		result.expiration = time.Unix(end, 0).UTC()
+		subscription.ExpiresAt = result.expiration.Format("2006-01-02T15:04:05.000Z")
+	}
+	result.Subscription, result.subscriptionID = &subscription, object.ID
+	return result, nil
+}
+
 func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.Time) (payments.Webhook, error) {
 	if p.config.Production && p.secret == DefaultWebhookSecret {
 		return payments.Webhook{}, payments.ErrProviderConfig
@@ -182,7 +269,7 @@ func (p *Provider) verifyWebhook(headers http.Header, payload []byte, now time.T
 		Data     struct{ Object json.RawMessage }
 	}
 	values := headers.Values(SignatureHeader)
-	signed := len(values) == 1 && stripewire.VerifySignature(payload, values[0], p.secret, now, p.config.WebhookTolerance)
+	signed := len(values) == 1 && VerifyWebhookSignature(payload, values[0], p.secret, now, p.config.WebhookTolerance)
 	valid := signed && json.Unmarshal(payload, &input) == nil && input.Type != "" && input.ID != "" &&
 		input.Created > 0 && !input.LiveMode
 	p.ledger.mu.Lock()
@@ -205,44 +292,25 @@ func (p *Provider) VerifyNotification(ctx context.Context, headers http.Header, 
 	if err != nil {
 		return payments.Notification{}, err
 	}
+	if !strings.HasPrefix(event.Type, "customer.subscription.") {
+		return payments.Notification{}, nil
+	}
 	switch EventType(event.Type) {
 	case "created", "renewed", "canceled", "paused", "expired":
 	default:
 		return payments.Notification{}, nil
 	}
-	if !strings.HasPrefix(event.Type, "customer.subscription.") {
-		return payments.Notification{}, nil
-	}
-	var object struct {
-		ID, Customer, Status string
-		PeriodEnd            int64 `json:"current_period_end"`
-		CancelAtPeriodEnd    bool  `json:"cancel_at_period_end"`
-		CanceledAt           int64 `json:"canceled_at"`
-		Items                struct {
-			Data []struct {
-				PeriodEnd int64 `json:"current_period_end"`
-				Price     struct{ ID, Product string }
-			}
-		}
-	}
-	if json.Unmarshal(event.Data, &object) != nil || object.ID == "" || object.Customer == "" {
+	parsed, err := parseWebhookEvent(event)
+	if err != nil || parsed.Subscription == nil || parsed.subscriptionID == "" || parsed.Subscription.CustomerID == "" {
 		return payments.Notification{}, payments.ErrInvalidSignature
 	}
-	state := Status(object.Status)
-	revoked := event.Type == "customer.subscription.deleted" || state == payments.Canceled || state == payments.Expired
-	result := payments.Notification{ID: event.ID, TransactionID: object.ID, CustomerID: object.Customer, OccurredAt: event.Created,
-		Status: state, Revoked: revoked, AutoRenews: !revoked && object.CanceledAt == 0 && !object.CancelAtPeriodEnd}
-	end := object.PeriodEnd
-	if len(object.Items.Data) > 0 {
-		item := object.Items.Data[0]
-		result.ProductID, result.PriceID = item.Price.Product, item.Price.ID
-		if item.PeriodEnd > 0 {
-			end = item.PeriodEnd
-		}
-	}
-	if end > 0 {
-		expiration := time.Unix(end, 0).UTC()
-		result.ExpiresAt = &expiration
+	subscription := parsed.Subscription
+	revoked := parsed.Type == "canceled" || subscription.Status == payments.Canceled || subscription.Status == payments.Expired
+	result := payments.Notification{ID: event.ID, TransactionID: parsed.subscriptionID, CustomerID: subscription.CustomerID, OccurredAt: event.Created,
+		Status: subscription.Status, Revoked: revoked, AutoRenews: !revoked && subscription.AutoRenews,
+		ProductID: subscription.ProductID, PriceID: subscription.PriceID}
+	if !parsed.expiration.IsZero() {
+		result.ExpiresAt = &parsed.expiration
 	}
 	return result, nil
 }
