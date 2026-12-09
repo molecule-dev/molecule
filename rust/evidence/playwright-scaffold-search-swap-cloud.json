@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "result": "passed",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
+  "cliCommit": "ee90fb0f150de37620a3b827703e86ab9933afe5",
+  "cliSourceTree": "d5567a19f49059e67b8dcbf37462df32cef78726",
+  "verifiedAt": "2026-12-09T08:31:35Z",
+  "isolationPrefix": "rust-",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f",
+  "scope": {
+    "browser": "The generated React app’s own Chromium suite ran through Vite and live Axum on SQLite and PostgreSQL with Docker Redis.",
+    "search": "Both scaffold types ran a generated Rust test that resolves the application SEARCH bond and writes, reads, and removes a disposable index. The verifier ran this test against Meilisearch with SQLite and against Typesense after swapping both providers. The provider index operations ran in Cargo outside Chromium.",
+    "cli": "The verifier checked idempotent injection, rejected simultaneous search providers, replaced Meilisearch with Typesense and SQLite with PostgreSQL, and verified both app shapes with mlcl check and the published client."
+  }
+}
