@@ -6,6 +6,7 @@ use molecule_api::ai::{
     AiProvider, Chat, ChatStream, ImageInputSize, ImageInputTokenEstimate, StreamStallCallback,
 };
 use molecule_api::http::HttpError;
+use molecule_api::middleware::validation::coerce_numeric_text;
 use url::Url;
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
@@ -95,7 +96,7 @@ impl DeepSeek {
         })
     }
 
-    /// Resolve the configured DeepSeek key, endpoint, and optional completions path.
+    /// Resolve the configured key, endpoint, completions path, and stream deadlines.
     pub fn from_env() -> Result<Self, HttpError> {
         let key = std::env::var("DEEPSEEK_API_KEY").ok();
         let mut options = DeepSeekOptions::default();
@@ -105,7 +106,31 @@ impl DeepSeek {
         if let Ok(path) = std::env::var("DEEPSEEK_COMPLETIONS_PATH") {
             options.completions_path = path;
         }
+        let bound = |name, fallback| {
+            std::env::var(name)
+                .ok()
+                .as_deref()
+                .and_then(stream_deadline)
+                .unwrap_or(fallback)
+        };
+        options.first_token_timeout = bound(
+            "MOL_DEEPSEEK_FIRST_TOKEN_TIMEOUT_MS",
+            options.first_token_timeout,
+        );
+        options.stream_silence_timeout = bound(
+            "MOL_DEEPSEEK_STREAM_SILENCE_TIMEOUT_MS",
+            options.stream_silence_timeout,
+        );
         Self::new(key.as_deref(), options)
+    }
+}
+
+fn stream_deadline(raw: &str) -> Option<Duration> {
+    let milliseconds = coerce_numeric_text(raw);
+    if milliseconds > 0.0 && milliseconds <= f64::from(i32::MAX) {
+        Duration::try_from_secs_f64(milliseconds.max(1.0) / 1000.0).ok()
+    } else {
+        None
     }
 }
 
@@ -131,6 +156,25 @@ impl AiProvider for DeepSeek {
             ImageInputTokenEstimate::upper_bound(1024.0)
         } else {
             ImageInputTokenEstimate::UNKNOWN
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn stream_deadlines_follow_the_published_timer_range() {
+        assert_eq!(stream_deadline(" 250 "), Some(Duration::from_millis(250)));
+        assert_eq!(stream_deadline("0x10"), Some(Duration::from_millis(16)));
+        assert_eq!(stream_deadline("0.5"), Some(Duration::from_millis(1)));
+        assert_eq!(
+            stream_deadline("2147483647"),
+            Some(Duration::from_millis(2_147_483_647))
+        );
+        for invalid in ["", "0", "-5", "Infinity", "NaN", "2147483648", "x"] {
+            assert_eq!(stream_deadline(invalid), None);
         }
     }
 }
