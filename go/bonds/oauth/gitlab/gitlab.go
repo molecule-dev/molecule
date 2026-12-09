@@ -4,15 +4,12 @@ package gitlab
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/url"
-	"strconv"
 	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
-	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/oauthwire"
 )
 
@@ -61,22 +58,16 @@ func (c Config) GoString() string    { return c.String() }
 func (*Provider) String() string     { return "GitLab OAuth provider" }
 func (p *Provider) GoString() string { return p.String() }
 
-func (p *Provider) configurationError() error {
-	service := secrets.New(nil)
-	_ = service.Register(SecretDefinitions()...)
-	return errors.Join(oauthwire.ErrConfiguration, service.NotConfigured(p.missingKey, "GitLab OAuth"))
-}
-
 func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 	if p.missingKey != "" {
-		return nil, p.configurationError()
+		return nil, oauthwire.NotConfigured(p.missingKey, "GitLab OAuth", SecretDefinitions())
 	}
 	return p.wire.Authorize(params)
 }
 
 func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
 	if p.missingKey != "" {
-		return oauth.User{}, p.configurationError()
+		return oauth.User{}, oauthwire.NotConfigured(p.missingKey, "GitLab OAuth", SecretDefinitions())
 	}
 	if exchange.RedirectURI == "" {
 		exchange.RedirectURI = p.redirectURI
@@ -95,7 +86,7 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 	if err != nil {
 		return oauth.User{}, err
 	}
-	subject := parseSubject(data.ID)
+	subject := oauthwire.Subject(data.ID)
 	if subject == "" {
 		return oauth.User{}, oauth.ErrRejected
 	}
@@ -106,16 +97,4 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 	_, confirmed := time.Parse(time.RFC3339Nano, data.ConfirmedAt)
 	return oauth.User{Subject: subject, Username: handle + "@" + Name, Name: data.Name, Bio: data.Bio, Avatar: data.Avatar,
 		Email: data.Email, EmailVerified: data.Email != "" && confirmed == nil}, nil
-}
-
-func parseSubject(raw json.RawMessage) string {
-	var subject string
-	if json.Unmarshal(raw, &subject) == nil {
-		return strings.TrimSpace(subject)
-	}
-	number, err := strconv.ParseUint(string(raw), 10, 53)
-	if err != nil || number == 0 {
-		return ""
-	}
-	return strconv.FormatUint(number, 10)
 }
