@@ -1,12 +1,13 @@
-use std::{error::Error as _, sync::Arc};
+use std::{collections::BTreeMap, error::Error as _, sync::Arc};
 
 use async_trait::async_trait;
 use molecule_api::{
     bond::{Configure, Registry},
     deploy_target::{
-        DEPLOY_TARGET, DeployError, DeployTarget, DeployTargets, Hosts, Id, Origin, Release,
-        Request, Routing, UnmatchedPaths,
+        DEPLOY_TARGET, DeployContext, DeployError, DeployTarget, DeployTargets, Hosts, Id, Origin,
+        Phase, Progress, Release, Request, Routing, UnmatchedPaths,
     },
+    secrets::SecretValue,
 };
 use tokio_util::sync::CancellationToken;
 
@@ -52,6 +53,27 @@ impl DeployTarget for Target {
                 .map(|file| file.body.len() as u64)
                 .sum(),
         })
+    }
+
+    async fn deploy_with_context(
+        &self,
+        request: Request<'_>,
+        context: DeployContext<'_>,
+    ) -> Result<Release, DeployError> {
+        if request.cancel.is_cancelled() {
+            return Err(DeployError::Cancelled);
+        }
+        if self.hosts == Hosts::AppServer {
+            context.report_phase(Phase::Building);
+            let runtime = context
+                .environment
+                .and_then(|env| env.get("RUST_TEST_VALUE"))
+                .ok_or(DeployError::InvalidRequest)?;
+            context.report_log(runtime.expose());
+            context.report_log("Building the application");
+        }
+        context.report_phase(Phase::Publishing);
+        self.deploy(request).await
     }
 
     async fn remove(&self, _: &Id, _: &[Id]) -> Result<(), DeployError> {
@@ -125,6 +147,37 @@ async fn deploy_targets_stay_named_and_keep_static_and_server_origins_separate()
     let machine = targets.require_provider("rust-machine").unwrap();
     let app = machine.deploy(request()).await.unwrap();
     assert!(matches!(app.origin, Origin::HttpUpstream { .. }));
+    let environment = BTreeMap::from([(
+        "RUST_TEST_VALUE".to_owned(),
+        SecretValue::new("rust-synthetic-runtime-value"),
+    )]);
+    let (progress, mut events) = tokio::sync::mpsc::channel(3);
+    let context = DeployContext {
+        environment: Some(&environment),
+        progress: Some(&progress),
+    };
+    let app = machine
+        .deploy_with_context(request(), context)
+        .await
+        .unwrap();
+    assert!(matches!(app.origin, Origin::HttpUpstream { .. }));
+    assert_eq!(events.try_recv().unwrap(), Progress::Phase(Phase::Building));
+    assert_eq!(
+        events.try_recv().unwrap(),
+        Progress::Log("Building the application".to_owned()),
+    );
+    assert_eq!(
+        events.try_recv().unwrap(),
+        Progress::Phase(Phase::Publishing)
+    );
+    assert!(events.try_recv().is_err());
+    drop(events);
+    assert!(
+        machine
+            .deploy_with_context(request(), context)
+            .await
+            .is_ok()
+    );
     let assets = targets
         .require_provider("rust-static")
         .unwrap()

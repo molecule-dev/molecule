@@ -7,8 +7,8 @@ use aws_sdk_s3::config::Credentials;
 use bytes::Bytes;
 use futures_util::FutureExt;
 use molecule_api::deploy_target::{
-    DeployError, DeployTarget, File, Id, Manifest, Origin, Request, Routing, SitePath,
-    UnmatchedPaths,
+    DeployContext, DeployError, DeployTarget, File, Id, Manifest, Origin, Phase, Progress, Request,
+    Routing, SitePath, UnmatchedPaths,
 };
 use molecule_api::uploads::{Upload, UploadError, UploadProvider};
 use molecule_api_s3::{Connection, StaticSite, Uploads};
@@ -371,11 +371,26 @@ async fn scoped_static_release(target: StaticSite) {
     let release = Id::new("rust-release").unwrap();
     let files = site_files();
     let result = AssertUnwindSafe(async {
+        let (progress, mut events) = tokio::sync::mpsc::channel(2);
         let receipt = target
-            .deploy(request(&site, &release, &files))
+            .deploy_with_context(
+                request(&site, &release, &files),
+                DeployContext {
+                    progress: Some(&progress),
+                    ..DeployContext::default()
+                },
+            )
             .await
             .unwrap();
         assert_eq!(receipt.file_count, 2);
+        assert_eq!(
+            events.try_recv().unwrap(),
+            Progress::Phase(Phase::Publishing)
+        );
+        assert!(matches!(
+            events.try_recv().unwrap(),
+            Progress::Log(line) if line.starts_with("Uploading 2 files")
+        ));
         assert_eq!(
             target
                 .deploy(request(&site, &release, &files))

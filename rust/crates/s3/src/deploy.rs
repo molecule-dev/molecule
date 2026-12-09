@@ -5,8 +5,8 @@ use aws_sdk_s3::Client;
 use bytes::Bytes;
 use chrono::{SecondsFormat, Utc};
 use molecule_api::deploy_target::{
-    DeployError, DeployTarget, File, Hosts, Id, Manifest, ManifestFile, ManifestFormat, Origin,
-    Release, Request,
+    DeployContext, DeployError, DeployTarget, File, Hosts, Id, Manifest, ManifestFile,
+    ManifestFormat, Origin, Phase, Release, Request,
 };
 use sha2::{Digest, Sha256};
 use url::Url;
@@ -152,6 +152,15 @@ impl DeployTarget for StaticSite {
     }
 
     async fn deploy(&self, request: Request<'_>) -> DeployResult<Release> {
+        self.deploy_with_context(request, DeployContext::default())
+            .await
+    }
+
+    async fn deploy_with_context(
+        &self,
+        request: Request<'_>,
+        context: DeployContext<'_>,
+    ) -> DeployResult<Release> {
         let root = self.storage.key(&format!(
             "{}/{}/",
             request.site_id.as_str(),
@@ -227,6 +236,11 @@ impl DeployTarget for StaticSite {
                 .map_err(|_| DeployError::CleanupFailed)?;
             return Err(exists.err().unwrap_or(DeployError::Conflict));
         }
+        context.report_phase(Phase::Publishing);
+        context.report_log(&format!(
+            "Uploading {} files ({size} bytes)",
+            request.files.len()
+        ));
         let mut created = Vec::with_capacity(request.files.len());
         if let Err(error) = self
             .publish(

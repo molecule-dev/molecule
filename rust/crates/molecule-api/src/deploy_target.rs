@@ -1,5 +1,9 @@
 //! Portable deployment requests and immutable static-site manifests.
 
+mod progress;
+
+pub use progress::{DeployContext, Phase, Progress};
+
 use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
@@ -276,5 +280,16 @@ pub trait DeployTarget: Send + Sync {
     fn name(&self) -> &str;
     fn hosts(&self) -> Hosts;
     async fn deploy(&self, request: Request<'_>) -> Result<Release, DeployError>;
+    async fn deploy_with_context(
+        &self,
+        request: Request<'_>,
+        context: DeployContext<'_>,
+    ) -> Result<Release, DeployError> {
+        if request.cancel.is_cancelled() {
+            return Err(DeployError::Cancelled);
+        }
+        context.report_phase(Phase::Publishing);
+        self.deploy(request).await
+    }
     async fn remove(&self, site: &Id, keep_release_ids: &[Id]) -> Result<(), DeployError>;
 }
