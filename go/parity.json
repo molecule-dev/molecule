@@ -15772,31 +15772,31 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
           "path": "go/app/bookings_test.go",
           "case": "TestSQLiteBookingHTTP",
-          "receipt": "go/evidence/local-live-bookings-b5ae6667b6.json"
+          "receipt": "go/evidence/local-live-booking-utilities-2ec1d1ae06.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/bookings_test.go",
           "case": "TestPostgreSQLBookingHTTP",
-          "receipt": "go/evidence/local-live-bookings-b5ae6667b6.json"
+          "receipt": "go/evidence/local-live-booking-utilities-2ec1d1ae06.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/bookings_test.go",
           "case": "TestSQLiteBookingHTTP",
-          "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
+          "receipt": "go/evidence/local-live-booking-utilities-2ec1d1ae06.json"
         },
         {
           "mode": "local-live",
           "path": "go/app/bookings_test.go",
           "case": "TestPostgreSQLBookingHTTP",
-          "receipt": "go/evidence/local-live-grades-and-bookings-76b2a69a91.json"
+          "receipt": "go/evidence/local-live-booking-utilities-2ec1d1ae06.json"
         },
         {
           "mode": "client-e2e",
@@ -15807,13 +15807,19 @@
           "mode": "contract",
           "path": "go/app/resource_routes_test.go",
           "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-booking"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/booking/booking_test.go",
+          "case": "TestPortableBookingUtilities"
         }
       ],
       "implementation": [
         "go/resources/booking/booking.go",
         "go/resources/booking/actions.go",
         "go/app/bookings.go",
-        "go/internal/resourcewire/shards.go"
+        "go/internal/resourcewire/shards.go",
+        "go/resources/booking/browser_js.go"
       ]
     },
     "@molecule/api-resource-bookmark": {
