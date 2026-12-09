@@ -70,6 +70,36 @@ func TestDeferredCatalogRechecksCurrentPermission(t *testing.T) {
 	}
 }
 
+func TestToolInputNormalization(t *testing.T) {
+	schema := ToolParameters{Properties: map[string]ToolParameter{
+		"content": {Type: "string"}, "path": {Type: "string"}, "name": {Type: "string"},
+		"new_path": {Type: "string"}, "pattern": {Type: "string"}, "query": {Type: "string"},
+	}, Required: []string{"content", "path", "name", "new_path", "pattern"}}
+	secret := rand.Text()
+	raw, err := json.Marshal(map[string]any{
+		"file": "go-fixture.txt", "newPath": "go-other.txt", "skillName": true, "content": "", "query": "go-query", "unknown": secret,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	result, err := NormalizeToolInput(schema, raw)
+	if err != nil || !slices.Equal(result.Missing, []string{"pattern"}) || len(result.Aliased) != 3 ||
+		string(result.Input["path"]) != `"go-fixture.txt"` || string(result.Input["name"]) != `"true"` ||
+		string(result.Input["new_path"]) != `"go-other.txt"` || string(result.Input["query"]) != `"go-query"` ||
+		len(result.Input["unknown"]) == 0 {
+		t.Fatal("alias resolution changed required fields, safe alternate names, or declared field ownership")
+	}
+	encoded, err := json.Marshal(result)
+	if err != nil || strings.Contains(string(encoded), secret) || result.String() == "" {
+		t.Fatal("normalized tool diagnostics serialized raw parameters")
+	}
+	result, err = NormalizeToolInput(schema, json.RawMessage(`{"name":1e+22,"path":" ","content":"","new_path":"go-new","pattern":0}`))
+	if err != nil || !slices.Equal(result.Missing, []string{"path"}) ||
+		string(result.Input["name"]) != `"1e+22"` || string(result.Input["pattern"]) != `"0"` {
+		t.Fatal("numeric strings or blank required parameters differed from the TypeScript contract")
+	}
+}
+
 func TestProjectToolsBoundAndRedactInspection(t *testing.T) {
 	directory := t.TempDir()
 	external := t.TempDir()
@@ -140,8 +170,23 @@ func TestProjectToolsBoundAndRedactInspection(t *testing.T) {
 			t.Fatal("search results revealed a masked secret")
 		}
 	}
-	toolCatalog := NewCatalog(CatalogOptions{InitialNames: []string{"read_file"}, Available: project.Tools})
+	toolCatalog := NewCatalog(CatalogOptions{InitialNames: []string{"read_file", "search_files"}, Available: project.Tools})
 	if _, err := toolCatalog.Call(t.Context(), "read_file", json.RawMessage(`{"path":"src/go-example.go","unknown":true}`)); !errors.Is(err, ErrInput) {
 		t.Fatalf("invalid JSON arguments returned %v", err)
+	}
+	result, err := toolCatalog.Call(t.Context(), "read_file", json.RawMessage(`{"filePath":"src/go-example.go","offset":1,"limit":1}`))
+	file, ok := result.(File)
+	if err != nil || !ok || file.Content != "first fixture line" {
+		t.Fatal("the project tool could not recover a recognized parameter spelling")
+	}
+	_, outsideErr := project.Text(t.Context(), ".env", 0, 0)
+	if _, err := toolCatalog.Call(t.Context(), "read_file", json.RawMessage(`{"file":".env"}`)); outsideErr == nil || !errors.Is(err, outsideErr) {
+		t.Fatal("parameter aliasing bypassed the file scope check")
+	}
+	if _, err := toolCatalog.Call(t.Context(), "search_files", json.RawMessage(`{"query":" "}`)); !errors.Is(err, ErrInput) || !strings.Contains(err.Error(), `"pattern":"<string>"`) {
+		t.Fatal("a missing search pattern omitted a valid example call")
+	}
+	if _, err := toolCatalog.Call(t.Context(), "read_file", json.RawMessage(`[]`)); !errors.Is(err, ErrInput) {
+		t.Fatal("the project tool accepted a non-object request")
 	}
 }

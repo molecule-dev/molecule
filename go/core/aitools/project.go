@@ -476,10 +476,30 @@ func (p *Project) Tools() []Tool {
 }
 
 func bind[T, R any](name, description, schema string, fn func(context.Context, T) (R, error)) Tool {
+	var declared ToolParameters
+	schemaErr := json.Unmarshal([]byte(schema), &declared)
 	return Tool{Schema: ai.Tool{Name: name, Description: description, Schema: json.RawMessage(schema)},
 		Run: func(ctx context.Context, raw json.RawMessage) (any, error) {
+			raw = bytes.TrimSpace(raw)
+			if schemaErr != nil || len(raw) == 0 || raw[0] != '{' {
+				return nil, ErrInput
+			}
+			values, err := NormalizeToolInput(declared, raw)
+			if err != nil {
+				return nil, err
+			}
+			if len(values.Missing) != 0 {
+				return nil, missingParameters(name, declared, values.Missing)
+			}
+			for _, alias := range values.Aliased {
+				delete(values.Input, alias.From)
+			}
+			encoded, err := json.Marshal(values.Input)
+			if err != nil {
+				return nil, ErrInput
+			}
 			var input T
-			if parse(raw, &input) != nil {
+			if parse(encoded, &input) != nil {
 				return nil, ErrInput
 			}
 			return fn(ctx, input)

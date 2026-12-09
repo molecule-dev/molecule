@@ -2648,11 +2648,17 @@
           "mode": "contract",
           "path": "go/core/aitools/aitools_test.go",
           "case": "TestProjectToolsBoundAndRedactInspection"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/aitools/aitools_test.go",
+          "case": "TestToolInputNormalization"
         }
       ],
       "implementation": [
         "go/core/aitools/catalog.go",
-        "go/core/aitools/project.go"
+        "go/core/aitools/project.go",
+        "go/core/aitools/normalize.go"
       ]
     },
     "@molecule/api-ai-translation": {
