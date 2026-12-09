@@ -2373,6 +2373,12 @@
         "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
         "mode": "local-live",
         "path": "rust/crates/cache/tests/cache_contract.rs"
+      },
+      {
+        "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+        "mode": "local-live",
+        "path": "rust/crates/cache/tests/cache_contract.rs",
+        "receipt": "rust/evidence/memcached-registry-read-docker-live.json"
       }
     ],
     "implementation": [

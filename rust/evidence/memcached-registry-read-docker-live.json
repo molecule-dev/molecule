@@ -1,0 +1,31 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "4ba01227b3563598cdd2ae0d2ea6ba14da317bac",
+  "sourceTree": "215ee430d21db669d718a1097b46e79a48836de8",
+  "verifiedAt": "2026-12-09T18:12:00Z",
+  "environment": "molecule saved Cloud with isolated Docker Memcached 1.6 and Redis 7",
+  "isolationPrefix": "rust-",
+  "scope": "Applications used their own Memcached endpoint and deferred lifecycle. An invalid application endpoint did not fall through to the ambient service. The valid cache preserved peer values through shutdown. Failed reads returned cache misses and recorded only operation names. The exact cache suite passed all eight cases, including existing Redis contracts.",
+  "reference": {
+    "path": "packages/api/bonds/cache/memcached/src/provider.ts",
+    "gitBlob": "dca5f6bb374d0150c17a29218ab9fd8f6476c328"
+  },
+  "services": {
+    "Memcached": {
+      "cases": [
+        {
+          "case": "memcached_live_ambient_settings_and_lifecycle_stay_application_scoped",
+          "path": "rust/crates/cache/tests/cache_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
