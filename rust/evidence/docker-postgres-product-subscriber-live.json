@@ -21,6 +21,7 @@
     }
   },
   "localRechecks": [
-    "rust/evidence/product-catalog-http-local.json"
+    "rust/evidence/product-catalog-http-local.json",
+    "rust/evidence/product-bonded-policy-and-failures-local.json"
   ]
 }

@@ -6484,6 +6484,14 @@
           "case": "ecb_lazily_bonds_per_application_and_uses_a_cache_bond_registered_later",
           "mode": "stub-server",
           "path": "rust/crates/fx-rates/tests/fx_contract.rs"
+        },
+        {
+          "case": "Generated application injects and checks the ECB bond on both databases alongside the passing Chromium matrix",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48260529945/job/148152981047",
+          "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
+          "url": "https://github.com/molecule-dev/mlcl/blob/b18da143236f18e9fb2dcfa07667458e4531f1e4/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-ecb-scaffold-live.json"
         }
       ],
       "implementation": [
@@ -13749,6 +13757,11 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "catalog_route_failures_keep_their_operation_specific_error_keys",
+          "mode": "contract",
+          "path": "rust/crates/product/tests/product_contract.rs"
+        },
         {
           "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
           "mode": "contract",
