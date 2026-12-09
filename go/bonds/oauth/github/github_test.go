@@ -7,12 +7,69 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/bonds/oauth/github"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 )
+
+func TestGitHubAmbientCredentialsStayWithConfiguredEndpoints(t *testing.T) {
+	const clientID, clientSecret = "go-ambient-application", "go-ambient-fixture-secret"
+	t.Setenv("OAUTH_GITHUB_CLIENT_ID", clientID)
+	t.Setenv("OAUTH_GITHUB_CLIENT_SECRET", clientSecret)
+	for _, name := range []string{"AUTHORIZE_URL", "TOKEN_URL", "USER_URL", "EMAILS_URL"} {
+		t.Setenv("OAUTH_GITHUB_"+name, "")
+	}
+	var exchanged atomic.Bool
+	fixture := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/go-token" || r.ParseForm() != nil ||
+			r.Form.Get("client_id") != clientID || r.Form.Get("client_secret") != clientSecret {
+			t.Error("deployment credential exchange reached the wrong endpoint or lost its configured credentials")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		exchanged.Store(true)
+		_, _ = fmt.Fprint(w, `{"error":"bad_verification_code"}`)
+	}))
+	defer fixture.Close()
+	client, err := nethttp.New(nethttp.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, config := range []github.Config{
+		{AuthorizeURL: fixture.URL + "/go-authorize"},
+		{ClientID: clientID, TokenURL: fixture.URL + "/go-token"},
+		{ProfileURL: fixture.URL + "/go-profile"},
+		{EmailURL: fixture.URL + "/go-emails"},
+		{Client: client},
+	} {
+		provider, err := github.New(config)
+		if err != nil {
+			t.Fatal("valid explicit GitHub endpoint could not be configured without credentials")
+		}
+		var configuration *secrets.ConfigError
+		if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-code", Verifier: "go-verifier"}); !errors.As(err, &configuration) {
+			t.Fatal("endpoint or transport override inherited deployment credentials")
+		}
+	}
+	if exchanged.Load() {
+		t.Fatal("an endpoint override received the ambient token exchange")
+	}
+	t.Setenv("OAUTH_GITHUB_AUTHORIZE_URL", fixture.URL+"/go-authorize")
+	t.Setenv("OAUTH_GITHUB_TOKEN_URL", fixture.URL+"/go-token")
+	t.Setenv("OAUTH_GITHUB_USER_URL", fixture.URL+"/go-profile")
+	t.Setenv("OAUTH_GITHUB_EMAILS_URL", fixture.URL+"/go-emails")
+	provider, err := github.New(github.Config{})
+	if err != nil {
+		t.Fatal("could not configure the deployment's own GitHub endpoints")
+	}
+	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-code", Verifier: "go-verifier"}); !errors.Is(err, oauth.ErrRejected) || !exchanged.Load() {
+		t.Fatal("the deployment's configured OAuth endpoints did not use its credentials")
+	}
+}
 
 func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 	const credential = "go-synthetic-github-secret"

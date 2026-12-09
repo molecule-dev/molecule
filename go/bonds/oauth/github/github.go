@@ -2,11 +2,13 @@
 package github
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"net/url"
 	"strings"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/oauth"
@@ -17,7 +19,9 @@ const Name = "github"
 
 type Config struct {
 	ClientID     string
-	ClientSecret string            `json:"-"`
+	ClientSecret string `json:"-"`
+	// Endpoint or client overrides require explicit credentials unless their URLs
+	// match the deployment's configured endpoints.
 	AuthorizeURL string            `json:"-"`
 	TokenURL     string            `json:"-"`
 	ProfileURL   string            `json:"-"`
@@ -35,19 +39,30 @@ type Provider struct {
 var _ oauth.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	profileURL := oauthwire.EnvOr(config.ProfileURL, "OAUTH_GITHUB_USER_URL", "https://api.github.com/user")
+	deploymentAuthorize := oauthwire.EnvOr("", "OAUTH_GITHUB_AUTHORIZE_URL", "https://github.com/login/oauth/authorize")
+	deploymentToken := oauthwire.EnvOr("", "OAUTH_GITHUB_TOKEN_URL", "https://github.com/login/oauth/access_token")
+	deploymentProfile := oauthwire.EnvOr("", "OAUTH_GITHUB_USER_URL", "https://api.github.com/user")
+	deploymentEmails := oauthwire.EnvOr("", "OAUTH_GITHUB_EMAILS_URL", "")
+	authorizeURL := cmp.Or(config.AuthorizeURL, deploymentAuthorize)
+	tokenURL := cmp.Or(config.TokenURL, deploymentToken)
+	profileURL := cmp.Or(config.ProfileURL, deploymentProfile)
 	profile, err := url.Parse(profileURL)
 	if err != nil {
 		return nil, errors.New("github OAuth: invalid profile endpoint")
 	}
 	profile.RawPath = strings.TrimRight(profile.EscapedPath(), "/") + "/emails"
 	profile.Path = strings.TrimRight(profile.Path, "/") + "/emails"
-	emails := oauthwire.EnvOr(config.EmailURL, "OAUTH_GITHUB_EMAILS_URL", profile.String())
+	deploymentEmailMatches := config.EmailURL == "" || config.EmailURL == cmp.Or(deploymentEmails, profile.String())
+	emails := cmp.Or(config.EmailURL, deploymentEmails, profile.String())
 	if !oauthwire.ValidEndpoint(emails) {
 		return nil, errors.New("github OAuth: invalid email endpoint")
 	}
-	id := oauthwire.EnvOr(config.ClientID, clientIDKey, "")
-	secret := oauthwire.EnvOr(config.ClientSecret, clientSecretKey, "")
+	id, secret := config.ClientID, config.ClientSecret
+	if config.Client == nil && authorizeURL == deploymentAuthorize && tokenURL == deploymentToken &&
+		profileURL == deploymentProfile && deploymentEmailMatches {
+		id = oauthwire.EnvOr(id, clientIDKey, "")
+		secret = oauthwire.EnvOr(secret, clientSecretKey, "")
+	}
 	missing := ""
 	if id == "" {
 		missing = clientIDKey
@@ -56,11 +71,11 @@ func New(config Config) (*Provider, error) {
 	}
 	wire, err := oauthwire.New(oauthwire.Config{
 		ClientID: id, ClientSecret: secret,
-		AuthorizeURL:       oauthwire.EnvOr(config.AuthorizeURL, "OAUTH_GITHUB_AUTHORIZE_URL", "https://github.com/login/oauth/authorize"),
-		TokenURL:           oauthwire.EnvOr(config.TokenURL, "OAUTH_GITHUB_TOKEN_URL", "https://github.com/login/oauth/access_token"),
+		AuthorizeURL:       authorizeURL,
+		TokenURL:           tokenURL,
 		ProfileURL:         profileURL,
 		DefaultRedirectURI: oauthwire.EnvOr(config.RedirectURI, "APP_ORIGIN", ""),
-		Scopes:             "read:user user:email", Client: config.Client,
+		Scopes:             "read:user user:email", Client: config.Client, Timeout: 15 * time.Second,
 	})
 	if err != nil {
 		return nil, err
