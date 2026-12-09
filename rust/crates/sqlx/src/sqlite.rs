@@ -9,11 +9,12 @@ use chrono::SecondsFormat;
 use futures_util::TryStreamExt;
 use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
-    Cell, DatabaseError, Field, Parameter, QueryResult, Row,
+    Cell, DatabaseError, ErrorKind, Field, Parameter, QueryResult, Row,
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
     sqlite_syntax::{Placeholder, placeholders},
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteRow,
 };
@@ -24,6 +25,8 @@ use tokio::sync::Mutex;
 
 use crate::FailureReporter;
 use crate::adapter::{implement_pool, register_database_lifecycle};
+
+const DEFAULT_PATH: &str = "./data/app.db";
 
 /// A pooled SQLite database. An in-memory database leases one connection.
 pub struct Sqlite {
@@ -72,9 +75,7 @@ impl ConfiguredSqlitePool {
             return Ok(pool.clone());
         }
         let path = self.config.get("SQLITE_PATH");
-        let path = path
-            .as_ref()
-            .map_or("./data/app.db", |value| value.expose());
+        let path = path.as_ref().map_or(DEFAULT_PATH, SecretValue::expose);
         let pool = Arc::new(Sqlite::open_path(path, self.settings, self.reporter.clone()).await?);
         *connection = Some(pool.clone());
         Ok(pool)
@@ -131,6 +132,18 @@ impl Default for SqliteSettings {
 }
 
 impl Sqlite {
+    /// Publish the configured SQLite path in the application's secrets report.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut path = Definition::required(
+            "SQLITE_PATH",
+            "SQLite database path — Filesystem path of the SQLite database file (created on first run).",
+        );
+        path.required = false;
+        path.example = Some(DEFAULT_PATH.to_owned());
+        path.default = Some(SecretValue::new(DEFAULT_PATH));
+        definitions.register(path);
+    }
+
     /// SQL constructs supported by the configured SQLite connection pool.
     pub fn sql_capabilities() -> SqlCapabilities {
         SqlCapabilities::from([
@@ -230,7 +243,13 @@ impl Sqlite {
                 SqliteJournalMode::Delete
             })
         };
-        let pool = SqlitePoolOptions::new().max_connections(1);
+        let reset_reporter = reporter.clone();
+        let pool = SqlitePoolOptions::new().max_connections(1).after_release(
+            move |connection, _metadata| {
+                let reporter = reset_reporter.clone();
+                Box::pin(async move { reset_released_connection(connection, &reporter).await })
+            },
+        );
         let pool = if private {
             // Reaping the only connection drops the entire private database.
             pool.min_connections(1)
@@ -247,7 +266,7 @@ impl Sqlite {
     }
 }
 
-implement_pool!(Sqlite, sqlx::Sqlite, Sqlite);
+implement_pool!(Sqlite, sqlx::Sqlite, Sqlite; check_pool_query);
 crate::migrations::implement_migrator!(
     Sqlite,
     "BEGIN IMMEDIATE",
@@ -258,6 +277,61 @@ crate::migrations::implement_migrator!(
     crate::migrations::TableOwnership::from_plan,
     crate::migrations::reconcile_sqlite
 );
+
+fn check_pool_query(text: &str, reporter: &FailureReporter) -> Result<(), DatabaseError> {
+    use crate::migrations::{Dialect, mask};
+
+    // Ordinary statements do not need a second lexical scan or allocation.
+    let can_open = [b"BEGIN".as_slice(), b"SAVEPOINT"]
+        .into_iter()
+        .any(|keyword| {
+            text.as_bytes()
+                .windows(keyword.len())
+                .any(|word| word.eq_ignore_ascii_case(keyword))
+        });
+    if can_open
+        && mask(text, Dialect::Sqlite).split(';').any(|statement| {
+            let command = statement
+                .trim_start_matches(|character: char| {
+                    character.is_whitespace() || character == '\u{feff}'
+                })
+                .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+                .next()
+                .unwrap_or_default();
+            command.eq_ignore_ascii_case("BEGIN") || command.eq_ignore_ascii_case("SAVEPOINT")
+        })
+    {
+        reporter.record(Operation::Query, ErrorKind::Query, None);
+        return Err(DatabaseError::new(
+            ErrorKind::Query,
+            None,
+            Some(Box::new(std::io::Error::other(
+                "use a Molecule transaction or connection handle to open a SQLite transaction",
+            ))),
+        ));
+    }
+    Ok(())
+}
+
+async fn reset_released_connection(
+    connection: &mut sqlx::SqliteConnection,
+    reporter: &FailureReporter,
+) -> Result<bool, sqlx::Error> {
+    // SQLx tracks transactions opened through its Rust transaction API. SQLite
+    // also allows a checked-out application connection to issue a raw BEGIN.
+    match sqlx::query("ROLLBACK").execute(connection).await {
+        Ok(_) => Ok(true),
+        Err(sqlx::Error::Database(error))
+            if error.message() == "cannot rollback - no transaction is active" =>
+        {
+            Ok(true)
+        }
+        Err(error) => {
+            reporter.driver(Operation::Reset, error);
+            Ok(false)
+        }
+    }
+}
 
 async fn query_on<'a>(
     connection: &'a mut sqlx::SqliteConnection,

@@ -8,7 +8,7 @@ use molecule_api::{
     config::{ConfigProvider, Values},
     database::{Cell, Database, DatabaseError, ErrorKind, Parameter, with_transaction},
     process_lifecycle::{LifecycleClient, ProcessLifecycle},
-    secrets::SecretValue,
+    secrets::{Definitions, SecretValue},
 };
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use molecule_api_sqlx::{
@@ -118,6 +118,17 @@ async fn transactions(database: &dyn Database, table: &str, returning: bool) {
 
 #[tokio::test]
 async fn sqlite_configured_default_is_lazy_shared_and_reopened_after_close() {
+    let definitions = Definitions::default();
+    Sqlite::register_secrets(&definitions);
+    let path_definition = definitions.get("SQLITE_PATH").unwrap();
+    assert!(!path_definition.required);
+    assert_eq!(path_definition.example.as_deref(), Some("./data/app.db"));
+    assert_eq!(
+        path_definition.default.as_ref().map(SecretValue::expose),
+        path_definition.example.as_deref()
+    );
+    assert!(Definitions::default().get("SQLITE_PATH").is_none());
+
     let scratch = Scratch::new();
     let path = scratch.0.join("rust-app").join("rust-configured.sqlite3");
     let reporter = FailureReporter::default();
@@ -184,6 +195,72 @@ async fn sqlite_configured_default_is_lazy_shared_and_reopened_after_close() {
     );
     assert!(!configured.is_open().await);
     unregister();
+}
+
+#[tokio::test]
+async fn sqlite_ends_raw_transactions_before_reusing_a_released_connection() {
+    let (events, reporter) = failures();
+    let database = Sqlite::open("sqlite::memory:", reporter).await.unwrap();
+    database
+        .query("CREATE TABLE fixture (id INTEGER PRIMARY KEY)", &[])
+        .await
+        .unwrap();
+    for statement in [
+        "/* select */ BEGIN IMMEDIATE",
+        "-- first marker\n SAVEPOINT rust_checkout",
+    ] {
+        let error = database.query(statement, &[]).await.unwrap_err();
+        assert_eq!(error.kind(), ErrorKind::Query);
+        assert!(
+            error
+                .source()
+                .unwrap()
+                .to_string()
+                .contains("Molecule transaction or connection handle")
+        );
+    }
+    assert_eq!(
+        database
+            .query("SELECT 'BEGIN; SAVEPOINT' AS phrase", &[])
+            .await
+            .unwrap()
+            .rows[0]["phrase"],
+        Cell::Text("BEGIN; SAVEPOINT".into())
+    );
+
+    let mut lease = database.connect().await.unwrap();
+    lease.query("BEGIN IMMEDIATE", &[]).await.unwrap();
+    lease
+        .query("INSERT INTO fixture (id) VALUES (1)", &[])
+        .await
+        .unwrap();
+    lease.query("SAVEPOINT nested", &[]).await.unwrap();
+    lease
+        .query("INSERT INTO fixture (id) VALUES (2)", &[])
+        .await
+        .unwrap();
+    drop(lease);
+    let next = database.query("SELECT id FROM fixture", &[]).await.unwrap();
+    assert!(next.rows.is_empty());
+
+    let mut lease = database.connect().await.unwrap();
+    lease.query("BEGIN", &[]).await.unwrap();
+    lease
+        .query("INSERT INTO fixture (id) VALUES (3)", &[])
+        .await
+        .unwrap();
+    lease.query("COMMIT", &[]).await.unwrap();
+    drop(lease);
+    let next = database.query("SELECT id FROM fixture", &[]).await.unwrap();
+    assert_eq!(next.rows[0]["id"], Cell::Integer(3));
+    database.close().await;
+    assert!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .all(|event| event.operation == Operation::Query)
+    );
 }
 
 #[tokio::test]

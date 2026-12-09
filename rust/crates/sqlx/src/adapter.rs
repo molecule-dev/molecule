@@ -31,7 +31,7 @@ pub(crate) fn register_database_lifecycle(
 }
 
 macro_rules! implement_pool {
-    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident)?) => {
+    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident)? $(; $check_pool_query:ident)?) => {
         use std::{future::Future, pin::Pin};
 
         use molecule_api::database::{
@@ -63,6 +63,7 @@ macro_rules! implement_pool {
                 parameters: &'a [Parameter<'a>],
             ) -> DatabaseFuture<'a, QueryResult> {
                 Box::pin(async {
+                    $($check_pool_query(text, &self.reporter)?;)?
                     let mut connection = self
                         .pool
                         .acquire()
