@@ -189,7 +189,8 @@
       "go/core/aitools/catalog.go",
       "go/core/aitools/project.go",
       "go/core/aitools/normalize.go",
-      "go/core/aitools/playwright_timings.go"
+      "go/core/aitools/playwright_timings.go",
+      "go/core/aitools/failure.go"
     ],
     "checks": [
       {
@@ -216,6 +217,16 @@
         "mode": "contract",
         "path": "go/core/aitools/playwright_timings_test.go",
         "case": "TestPlaywrightTimingsBoundTheTreeAndPreserveUnknownValues"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aitools/failure_test.go",
+        "case": "TestClassifyRunFailureUsesObservedLayer"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aitools/failure_test.go",
+        "case": "TestBoundedFailureTextPrioritizesDiagnostics"
       }
     ]
   },
@@ -6761,6 +6772,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/instance-leadership-postgresql"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLLeadershipDedicatedFactoryLive",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/instanceleadership/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLLeadershipFailover",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
       }
     ]
   },
@@ -12556,7 +12579,7 @@
     ]
   },
   "@molecule/api-resource-journal-entry": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/journal/types.go",
       "go/resources/journal/journal.go",
@@ -12650,6 +12673,23 @@
         "path": "go/app/journal_test.go",
         "case": "TestPostgreSQLJournalHTTP",
         "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/journal_test.go",
+        "case": "TestSQLiteJournalHTTP",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/journal_test.go",
+        "case": "TestPostgreSQLJournalHTTP",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/resources/journal/export_test.go",
+        "case": "TestJournalBodyUsesJavaScriptWhitespace"
       }
     ]
   },
@@ -13084,6 +13124,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-readings"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/readings_test.go",
+        "case": "TestSQLiteReadingsHTTP",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/readings_test.go",
+        "case": "TestPostgreSQLReadingsHTTP",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
       }
     ]
   },
@@ -14322,6 +14374,18 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/9bc407173b71ee7e6ede2f26b6aea835b8962223/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-9bc407173b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestSQLiteHTTPContract",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/app_test.go",
+        "case": "TestPostgreSQLHTTPContract",
+        "receipt": "go/evidence/local-live-postgresql-handoff-http-regressions-84c41e642e.json"
       }
     ]
   },
