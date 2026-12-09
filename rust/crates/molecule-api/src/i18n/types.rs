@@ -138,6 +138,21 @@ pub struct DateOptions {
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum TimeStyle {
+    Short,
+    Medium,
+    Long,
+    Full,
+}
+
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub struct DateTimeOptions {
+    pub date_style: Option<DateStyle>,
+    pub time_style: Option<TimeStyle>,
+    pub relative: bool,
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum DateValue<'a> {
     EpochMillis(i64),
     Iso(&'a str),

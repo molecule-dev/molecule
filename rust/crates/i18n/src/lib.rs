@@ -5,8 +5,8 @@ mod formats;
 
 pub use dates::format_calendar_date;
 pub use molecule_api::i18n::{
-    CurrencyCode, DateOptions, DateStyle, DateValue, Direction, FormatError, ListKind,
-    LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, UnknownLocale,
+    CurrencyCode, DateOptions, DateStyle, DateTimeOptions, DateValue, Direction, FormatError,
+    ListKind, LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, TimeStyle, UnknownLocale,
 };
 
 use std::sync::{Arc, RwLock};
@@ -245,6 +245,14 @@ impl LocaleProvider for Simple {
         options: DateOptions,
     ) -> Result<String, FormatError> {
         Simple::format_date(self, value, options)
+    }
+
+    fn format_date_time(
+        &self,
+        value: DateValue<'_>,
+        options: DateTimeOptions,
+    ) -> Result<String, FormatError> {
+        Simple::format_date_time(self, value, options)
     }
 
     fn format_relative_time(

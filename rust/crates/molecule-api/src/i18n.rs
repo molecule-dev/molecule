@@ -3,8 +3,8 @@
 mod types;
 
 pub use types::{
-    CurrencyCode, DateOptions, DateStyle, DateValue, Direction, FormatError, ListKind,
-    LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, UnknownLocale,
+    CurrencyCode, DateOptions, DateStyle, DateTimeOptions, DateValue, Direction, FormatError,
+    ListKind, LocaleConfig, NumberOptions, NumberStyle, RelativeUnit, TimeStyle, UnknownLocale,
 };
 
 use std::collections::BTreeMap;
@@ -81,6 +81,11 @@ pub trait LocaleProvider: Send + Sync {
         &self,
         value: DateValue<'_>,
         options: DateOptions,
+    ) -> Result<String, FormatError>;
+    fn format_date_time(
+        &self,
+        value: DateValue<'_>,
+        options: DateTimeOptions,
     ) -> Result<String, FormatError>;
     fn format_relative_time(
         &self,

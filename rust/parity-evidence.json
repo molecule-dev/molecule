@@ -5110,6 +5110,11 @@
         "case": "currency_formatting_uses_locale_symbols_signs_and_currency_precision",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "clock_styles_localize_precision_and_named_time_zones",
+        "mode": "contract",
+        "path": "rust/crates/i18n/src/dates.rs"
       }
     ],
     "implementation": [
@@ -5164,6 +5169,11 @@
         "case": "currency_formatting_uses_locale_symbols_signs_and_currency_precision",
         "mode": "contract",
         "path": "rust/crates/i18n/tests/i18n_contract.rs"
+      },
+      {
+        "case": "clock_styles_localize_precision_and_named_time_zones",
+        "mode": "contract",
+        "path": "rust/crates/i18n/src/dates.rs"
       }
     ],
     "implementation": [

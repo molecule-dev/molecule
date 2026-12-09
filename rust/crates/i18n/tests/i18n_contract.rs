@@ -7,8 +7,9 @@ use molecule_api::i18n::{
 };
 use molecule_api_catalogs::{locale_catalog, locale_packages};
 use molecule_api_i18n_simple::{
-    DateOptions, DateStyle, Direction, FormatError, ListKind, LocaleConfig, NumberOptions,
-    NumberStyle, RelativeUnit, Simple, application_provider, format_calendar_date, plural_category,
+    DateOptions, DateStyle, DateTimeOptions, Direction, FormatError, ListKind, LocaleConfig,
+    NumberOptions, NumberStyle, RelativeUnit, Simple, TimeStyle, application_provider,
+    format_calendar_date, plural_category,
 };
 
 fn messages(entries: &[(&str, &str)]) -> Translations {
@@ -64,6 +65,16 @@ fn locale_controls_and_formatting_follow_the_application_provider() {
             .format_date("2026-01-01".into(), DateOptions::default())
             .is_ok()
     );
+    let clock = provider
+        .format_date_time(
+            "2026-04-25T10:37:42Z".into(),
+            DateTimeOptions {
+                time_style: Some(TimeStyle::Medium),
+                ..DateTimeOptions::default()
+            },
+        )
+        .unwrap();
+    assert!(clock.contains(":42"));
     let now = chrono::Utc::now().timestamp_millis();
     assert_eq!(
         provider

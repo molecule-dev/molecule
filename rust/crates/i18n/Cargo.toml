@@ -8,12 +8,14 @@ license.workspace = true
 [dependencies]
 chrono.workspace = true
 fixed_decimal = "=0.7.3"
+iana-time-zone = "=0.1.65"
 icu_decimal = { version = "=2.1.1", features = ["alloc"] }
 icu_datetime = "=2.1.1"
 icu_experimental = "=0.4.0"
 icu_list = { version = "=2.1.1", features = ["alloc"] }
 icu_locale_core = "=2.1.1"
 icu_plurals = "=2.1.1"
+icu_time = "=2.1.1"
 indexmap.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-catalogs = { path = "../catalogs", version = "=0.1.0" }
