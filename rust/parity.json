@@ -4643,6 +4643,14 @@
           "runtimeCommit": "bf86c3b21fd406e729933b429017c559292f7d53",
           "url": "https://github.com/molecule-dev/mlcl/blob/c33710f481f9794d82ad714425b28cf1129c77e0/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-runtime-bf86c3b-live.json"
+        },
+        {
+          "case": "Hosted and independent Chromium reports matched on live SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48216058909/job/148004066319",
+          "runtimeCommit": "b1806948afc3e7cb3cba43fae0b67ca7d7bbacf1",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a83e6d72f5fbbd5ba1181453425cb9dfe929ad0c/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-runtime-b180694-live.json"
         }
       ],
       "implementation": [
@@ -4866,6 +4874,14 @@
           "runtimeCommit": "bf86c3b21fd406e729933b429017c559292f7d53",
           "url": "https://github.com/molecule-dev/mlcl/blob/c33710f481f9794d82ad714425b28cf1129c77e0/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-runtime-bf86c3b-live.json"
+        },
+        {
+          "case": "Hosted and independent Chromium reports matched on live SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48216058909/job/148004066319",
+          "runtimeCommit": "b1806948afc3e7cb3cba43fae0b67ca7d7bbacf1",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a83e6d72f5fbbd5ba1181453425cb9dfe929ad0c/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-runtime-b180694-live.json"
         }
       ],
       "implementation": [
@@ -11591,6 +11607,14 @@
           "runtimeCommit": "bf86c3b21fd406e729933b429017c559292f7d53",
           "url": "https://github.com/molecule-dev/mlcl/blob/c33710f481f9794d82ad714425b28cf1129c77e0/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-runtime-bf86c3b-live.json"
+        },
+        {
+          "case": "Hosted and independent Chromium reports matched on live SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48216058909/job/148004066319",
+          "runtimeCommit": "b1806948afc3e7cb3cba43fae0b67ca7d7bbacf1",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a83e6d72f5fbbd5ba1181453425cb9dfe929ad0c/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-runtime-b180694-live.json"
         }
       ],
       "implementation": [
@@ -14080,6 +14104,14 @@
           "runtimeCommit": "bf86c3b21fd406e729933b429017c559292f7d53",
           "url": "https://github.com/molecule-dev/mlcl/blob/c33710f481f9794d82ad714425b28cf1129c77e0/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-mlcl-runtime-bf86c3b-live.json"
+        },
+        {
+          "case": "Hosted and independent Chromium reports matched on live SQLite and PostgreSQL",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48216058909/job/148004066319",
+          "runtimeCommit": "b1806948afc3e7cb3cba43fae0b67ca7d7bbacf1",
+          "url": "https://github.com/molecule-dev/mlcl/blob/a83e6d72f5fbbd5ba1181453425cb9dfe929ad0c/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-runtime-b180694-live.json"
         }
       ],
       "implementation": [
