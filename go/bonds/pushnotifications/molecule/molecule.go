@@ -19,6 +19,13 @@ import (
 type Config = moleculewire.Config
 type ServiceError = moleculewire.Error
 
+const (
+	DefaultServicesURL = moleculewire.DefaultServicesURL
+	MaxPayloadBytes    = pushnotifications.MaxPayloadBytes
+	MaxKeyBytes        = pushnotifications.MaxKeyBytes
+	MaxEndpointBytes   = pushnotifications.MaxEndpointBytes
+)
+
 type Provider struct {
 	transport moleculewire.Transport
 	mu        sync.RWMutex
@@ -35,6 +42,8 @@ func New(config Config) (*Provider, error) {
 	}
 	return &Provider{transport: transport}, nil
 }
+
+func (*Provider) Name() string { return "molecule" }
 
 func (*Provider) Configure(config *pushnotifications.VAPIDConfig) error {
 	if config != nil {

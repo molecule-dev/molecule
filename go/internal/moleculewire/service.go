@@ -21,9 +21,10 @@ import (
 const DefaultServicesURL = "https://api.molecule.dev/api/v1/services"
 
 type Config struct {
-	APIKey, ServicesURL string
-	Timeout             time.Duration
-	Client              httpclient.Client
+	APIKey      string `json:"-"`
+	ServicesURL string
+	Timeout     time.Duration
+	Client      httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "Molecule service configuration" }
@@ -81,7 +82,8 @@ func New(config Config, timeout time.Duration, responseLimit int64) (Transport, 
 	}
 	client := config.Client
 	if client == nil {
-		client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: config.Timeout, MaxResponseBytes: responseLimit})
+		client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: config.Timeout,
+			MaxResponseBytes: responseLimit, RejectRedirects: true})
 		if err != nil {
 			return Transport{}, err
 		}

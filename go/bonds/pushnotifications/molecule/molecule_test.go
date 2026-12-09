@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -97,5 +98,42 @@ func TestHostedPushServiceProtocolAndVAPIDCache(t *testing.T) {
 	if _, err := p.Send(t.Context(), sub, pushnotifications.Payload{Title: strings.Repeat("x", 4000)}, opts); !errors.As(err, &rejected) ||
 		rejected.Status != 413 || sends.Load() != 2 {
 		t.Fatal("oversized hosted notification reached the service")
+	}
+}
+
+func TestHostedPushCredentialScopeAndRedirects(t *testing.T) {
+	const credential = "go-synthetic-hosted-push"
+	t.Setenv("MOLECULE_API_KEY", credential)
+	t.Setenv("MOLECULE_SERVICES_URL", "")
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		if r.URL.Path != "/go-services/push/vapid-key" || r.Header.Get("Authorization") != "Bearer "+credential {
+			t.Error("hosted push credential reached an unexpected route")
+		}
+		http.Redirect(w, r, "/go-unexpected", http.StatusTemporaryRedirect)
+	}))
+	defer server.Close()
+	config := Config{ServicesURL: server.URL + "/go-services"}
+	provider, err := New(config)
+	if err != nil {
+		t.Fatal("could not configure push fixture")
+	}
+	var refusal *ServiceError
+	if _, err := provider.FetchPublicKey(t.Context()); !errors.As(err, &refusal) || refusal.Status != 401 || requests.Load() != 0 {
+		t.Fatal("custom notification service received the ambient credential")
+	}
+	t.Setenv("MOLECULE_SERVICES_URL", config.ServicesURL+"/")
+	provider, err = New(Config{})
+	if err != nil || provider.Name() != "molecule" {
+		t.Fatal("could not configure authorized hosted push service")
+	}
+	if _, err := provider.FetchPublicKey(t.Context()); !errors.As(err, &refusal) || refusal.Status != 307 || requests.Load() != 1 {
+		t.Fatal("authenticated notification request followed a redirect")
+	}
+	config.APIKey = credential
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(fmt.Sprintf("%#v %#v", config, provider.transport), credential) {
+		t.Fatal("hosted push configuration exposed its credential")
 	}
 }

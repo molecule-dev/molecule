@@ -132,8 +132,14 @@ func FetchPublicKey(ctx context.Context, provider Provider) (string, error) {
 
 var topic = regexp.MustCompile(`^[A-Za-z0-9_-]{1,32}$`)
 
+const (
+	MaxPayloadBytes  = 3072
+	MaxKeyBytes      = 512
+	MaxEndpointBytes = 2048
+)
+
 func Validate(subscription Subscription, payload Payload, options *Options) ([]byte, error) {
-	if len(subscription.Endpoint) > 2048 || len(subscription.Keys.P256DH) > 512 || len(subscription.Keys.Auth) > 512 {
+	if len(subscription.Endpoint) > MaxEndpointBytes || len(subscription.Keys.P256DH) > MaxKeyBytes || len(subscription.Keys.Auth) > MaxKeyBytes {
 		return nil, ErrTooLarge
 	}
 	endpoint, err := url.Parse(subscription.Endpoint)
@@ -156,7 +162,7 @@ func Validate(subscription Subscription, payload Payload, options *Options) ([]b
 	if err != nil {
 		return nil, ErrInvalid
 	}
-	if len(body) > 3072 {
+	if len(body) > MaxPayloadBytes {
 		return nil, ErrTooLarge
 	}
 	return body, nil
