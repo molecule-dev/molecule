@@ -1,6 +1,7 @@
 package resend
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -153,5 +154,34 @@ func TestResendScopesCredentialsToTheConfiguredEndpoint(t *testing.T) {
 	result, err := provider.Send(t.Context(), input)
 	if err != nil || result.ID != "go-explicit-delivery" || delivered.Load() != 1 || followed.Load() != 0 {
 		t.Fatal("an explicit endpoint could not use its own credential")
+	}
+}
+
+func TestResendRawSendAndUntypedSuccess(t *testing.T) {
+	var requests atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		var sent Request
+		if r.Method != http.MethodPost || r.URL.Path != "/emails" || json.NewDecoder(r.Body).Decode(&sent) != nil ||
+			sent.Subject != "go-raw-wire" || len(sent.To) != 1 || sent.To[0] != "go-recipient@example.invalid" {
+			t.Error("raw send changed the supplied request contract")
+		}
+		w.WriteHeader(http.StatusAccepted)
+		_, _ = w.Write([]byte("Go queued with no message identity"))
+	}))
+	defer server.Close()
+	provider, err := New(Config{APIKey: "go-fixture-key", BaseURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := Request{From: "go-sender@example.invalid", To: []string{"go-recipient@example.invalid"}, Subject: "go-raw-wire", Text: "Go fixture"}
+	accepted, err := provider.Send(t.Context(), input)
+	if err != nil || accepted.Status != http.StatusAccepted || accepted.ID != "" || requests.Load() != 1 {
+		t.Fatal("a 2xx response without a JSON message ID lost its acceptance status")
+	}
+	canceled, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := provider.Send(canceled, input); !errors.Is(err, context.Canceled) || requests.Load() != 1 {
+		t.Fatal("a canceled raw send produced a second delivery")
 	}
 }
