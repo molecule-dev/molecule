@@ -1147,6 +1147,23 @@
         "mode": "local-live",
         "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
         "receipt": "rust/evidence/docker-postgres-moderation-minio-archive-live.json"
+      },
+      {
+        "case": "moderation_error_policy_uses_scoped_config_and_prefers_the_explicit_policy",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+        "mode": "contract"
+      },
+      {
+        "case": "moderation_writes_the_scoped_audit_contract_in_sqlite",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+        "mode": "local-live",
+        "receipt": "rust/evidence/moderation-utf16-audit-docker-live.json"
+      },
+      {
+        "case": "moderation_writes_the_scoped_audit_contract_in_postgres",
+        "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+        "mode": "local-live",
+        "receipt": "rust/evidence/moderation-utf16-audit-docker-live.json"
       }
     ],
     "implementation": [
