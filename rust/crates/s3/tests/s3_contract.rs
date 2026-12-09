@@ -4,6 +4,10 @@ use std::panic::{AssertUnwindSafe, resume_unwind};
 
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::Credentials;
+use aws_sdk_s3::types::{
+    DefaultRetention, ObjectLockConfiguration, ObjectLockEnabled, ObjectLockRetentionMode,
+    ObjectLockRule,
+};
 use bytes::Bytes;
 use futures_util::{FutureExt, StreamExt};
 use molecule_api::deploy_target::{
@@ -11,7 +15,7 @@ use molecule_api::deploy_target::{
     Routing, SitePath, UnmatchedPaths,
 };
 use molecule_api::uploads::{SendUploadOptions, Upload, UploadError, UploadProvider, send_upload};
-use molecule_api_s3::{Connection, StaticSite, Uploads};
+use molecule_api_s3::{BucketVersioning, Connection, RetentionMode, StaticSite, Uploads};
 use tokio::io::AsyncReadExt;
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -26,6 +30,10 @@ struct Fixture {
 
 impl Fixture {
     async fn create() -> Self {
+        Self::create_with_lock(false).await
+    }
+
+    async fn create_with_lock(lock: bool) -> Self {
         let endpoint =
             std::env::var("MOLECULE_TEST_MINIO_URL").expect("set isolated MinIO endpoint");
         let endpoint = Url::parse(&endpoint).unwrap_or_else(|_| panic!("invalid MinIO endpoint"));
@@ -50,6 +58,7 @@ impl Fixture {
         client
             .create_bucket()
             .bucket(&bucket)
+            .set_object_lock_enabled_for_bucket(lock.then_some(true))
             .send()
             .await
             .unwrap_or_else(|_| panic!("could not create fixture bucket"));
@@ -120,6 +129,17 @@ async fn minio_live_upload_contract() {
     )
     .unwrap();
     store.ping().await.unwrap();
+    let protection = store.describe_bucket_protection().await.unwrap();
+    assert_eq!(protection.versioning, BucketVersioning::Off);
+    assert!(!protection.object_lock.enabled);
+    assert_eq!(
+        serde_json::to_value(&protection).unwrap()["versioning"],
+        "off"
+    );
+    assert!(chrono::DateTime::parse_from_rfc3339(&protection.checked_at).is_ok());
+    let minimum = protection.meets(RetentionMode::Governance, 1);
+    assert!(!minimum.ok);
+    assert_eq!(minimum.reasons.len(), 2);
     assert_eq!(
         store
             .upload(upload(b"rejected", "application/atom+xml"))
@@ -190,6 +210,70 @@ async fn minio_live_upload_contract() {
     store.delete_file(&saved.id).await.unwrap();
     assert!(store.get_file(&saved.id).await.unwrap().is_none());
     fixture.drop_bucket().await;
+
+    let locked = Fixture::create_with_lock(true).await;
+    let result = AssertUnwindSafe(protected_bucket_contract(&locked))
+        .catch_unwind()
+        .await;
+    locked.drop_bucket().await;
+    if let Err(error) = result {
+        resume_unwind(error);
+    }
+}
+
+async fn protected_bucket_contract(fixture: &Fixture) {
+    let store = Uploads::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        NonZeroUsize::MIN,
+    )
+    .unwrap();
+    let initial = store.describe_bucket_protection().await.unwrap();
+    assert_eq!(initial.versioning, BucketVersioning::Enabled);
+    assert!(initial.object_lock.enabled);
+    assert_eq!(initial.object_lock.mode, None);
+    assert_eq!(
+        initial.meets(RetentionMode::Governance, 7).reasons,
+        ["the bucket has no default retention rule"]
+    );
+
+    store
+        .client()
+        .put_object_lock_configuration()
+        .bucket(store.bucket())
+        .object_lock_configuration(
+            ObjectLockConfiguration::builder()
+                .object_lock_enabled(ObjectLockEnabled::Enabled)
+                .rule(
+                    ObjectLockRule::builder()
+                        .default_retention(
+                            DefaultRetention::builder()
+                                .mode(ObjectLockRetentionMode::Governance)
+                                .days(7)
+                                .build(),
+                        )
+                        .build(),
+                )
+                .build(),
+        )
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not configure disposable fixture retention"));
+
+    let protection = store.describe_bucket_protection().await.unwrap();
+    assert_eq!(protection.object_lock.mode, Some(RetentionMode::Governance));
+    assert_eq!(protection.object_lock.days, Some(7));
+    assert!(protection.meets(RetentionMode::Governance, 7).ok);
+    let stricter = protection.meets(RetentionMode::Compliance, 8);
+    assert!(!stricter.ok);
+    assert_eq!(
+        stricter.reasons,
+        [
+            "default retention mode is GOVERNANCE, COMPLIANCE is required",
+            "default retention is 7 days, at least 8 are required",
+        ]
+    );
 }
 
 fn site_files() -> [File; 2] {

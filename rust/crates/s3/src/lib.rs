@@ -13,10 +13,12 @@ use aws_smithy_http_client::proxy::ProxyConfig;
 use aws_smithy_http_client::tls::{Provider, rustls_provider::CryptoMode};
 use url::Url;
 
+mod bucket;
 mod deploy;
 mod storage;
 mod upload;
 
+pub use bucket::{BucketProtection, BucketVersioning, ObjectLock, ProtectionCheck, RetentionMode};
 pub use deploy::StaticSite;
 pub use upload::{FileHead, Uploads};
 

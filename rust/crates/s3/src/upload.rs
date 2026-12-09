@@ -10,6 +10,7 @@ use molecule_api::uploads::{
 use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
+use crate::bucket;
 use crate::storage::{Object, Storage};
 use crate::{Connection, Result, S3Error, credentials, endpoint, env};
 
@@ -59,6 +60,19 @@ impl Uploads {
             force_path_style: env("AWS_S3_FORCE_PATH_STYLE").as_deref() == Some("true"),
         };
         Self::new(connection.open()?, bucket, prefix, max_bytes)
+    }
+
+    pub fn bucket(&self) -> &str {
+        &self.storage.bucket
+    }
+
+    pub fn client(&self) -> &Client {
+        &self.storage.client
+    }
+
+    /// Read the bucket's current versioning and default object retention policy.
+    pub async fn describe_bucket_protection(&self) -> Result<bucket::BucketProtection> {
+        bucket::describe(self.client(), self.bucket()).await
     }
 
     /// Read stored object length and provider metadata when the file exists.

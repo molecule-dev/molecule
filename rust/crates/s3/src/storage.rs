@@ -8,8 +8,8 @@ use bytes::Bytes;
 use crate::{Result, S3Error};
 
 pub(crate) struct Storage {
-    client: Client,
-    bucket: String,
+    pub(crate) client: Client,
+    pub(crate) bucket: String,
     prefix: String,
 }
 
