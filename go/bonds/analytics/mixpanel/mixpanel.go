@@ -39,6 +39,9 @@ type Provider struct {
 	debug     *slog.Logger
 }
 
+// ErrRejected distinguishes a vendor ingestion failure from missing optional configuration.
+var ErrRejected = errors.New("Mixpanel Server Error")
+
 var _ analytics.Provider = (*Provider)(nil)
 var _ analytics.GroupProvider = (*Provider)(nil)
 var _ analytics.Flusher = (*Provider)(nil)
@@ -244,13 +247,21 @@ func (p *Provider) emit(ctx context.Context, path string, body analytics.Propert
 		p.debug.DebugContext(ctx, "Mixpanel ingestion", "route", path, "status", response.Status)
 	}
 	if err != nil {
+		var failure *vendorwire.Failure
+		if errors.As(err, &failure) && failure.Status != 0 {
+			return &vendorwire.Failure{Status: failure.Status, Cause: ErrRejected}
+		}
 		return err
 	}
-	var result struct{ Status int }
-	if !bytes.Equal(bytes.TrimSpace(response.Body), []byte("1")) && (json.Unmarshal(response.Body, &result) != nil || result.Status != 1) {
-		return errors.New("mixpanel: upstream rejected the event")
+	if !acknowledged(response.Body) {
+		return ErrRejected
 	}
 	return nil
+}
+
+func acknowledged(body []byte) bool {
+	var result struct{ Status int }
+	return bytes.Equal(bytes.TrimSpace(body), []byte("1")) || json.Unmarshal(body, &result) == nil && result.Status == 1
 }
 
 func identity(properties analytics.Properties, userID, anonymousID string) {

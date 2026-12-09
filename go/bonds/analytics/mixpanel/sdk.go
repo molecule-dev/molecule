@@ -2,7 +2,6 @@ package mixpanel
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"io"
 	"maps"
@@ -94,17 +93,27 @@ func (s sdkOrigin) RoundTrip(request *http.Request) (*http.Response, error) {
 	if err != nil {
 		return nil, err
 	}
-	track := strings.HasSuffix(strings.TrimRight(request.URL.Path, "/"), "/track") && request.URL.Query().Get("verbose") == "1"
-	if response.StatusCode >= 200 && response.StatusCode < 300 && !track {
+	path := strings.TrimRight(request.URL.Path, "/")
+	track := strings.HasSuffix(path, "/track")
+	verbose := track && request.URL.Query().Get("verbose") == "1"
+	usesAcknowledgement := track || strings.HasSuffix(path, "/engage") || strings.HasSuffix(path, "/groups")
+	if response.StatusCode >= 200 && response.StatusCode < 300 && !usesAcknowledgement {
 		return response, nil
 	}
 	defer response.Body.Close()
-	const rejected = `{"status":0,"error":"Mixpanel rejected the request."}`
-	body := rejected
+	body := `{"status":0,"error":"Mixpanel Server Error"}`
 	if response.StatusCode == http.StatusOK {
-		var result struct{ Status int }
-		if json.NewDecoder(io.LimitReader(response.Body, 1<<20)).Decode(&result) == nil && result.Status == 1 {
-			body = `{"status":1}`
+		raw, err := io.ReadAll(io.LimitReader(response.Body, (1<<20)+1))
+		accepted := err == nil && len(raw) <= 1<<20 && acknowledged(raw)
+		if verbose {
+			if accepted {
+				body = `{"status":1}`
+			}
+		} else {
+			body = "0"
+			if accepted {
+				body = "1"
+			}
 		}
 	}
 	response.Body = io.NopCloser(strings.NewReader(body))

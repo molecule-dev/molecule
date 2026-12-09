@@ -1,15 +1,18 @@
 package mixpanel
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
@@ -37,6 +40,10 @@ func TestMixpanelScopedCredentialsAndProfileActions(t *testing.T) {
 		}
 		if payload[0]["event"] == "go-redirect" {
 			http.Redirect(w, r, outside.URL, http.StatusTemporaryRedirect)
+			return
+		}
+		if payload[0]["event"] == "go-rejected" {
+			_, _ = io.WriteString(w, `{"status":0,"error":"`+token+`"}`)
 			return
 		}
 		received <- operation{path: r.URL.Path, body: payload[0]}
@@ -87,9 +94,52 @@ func TestMixpanelScopedCredentialsAndProfileActions(t *testing.T) {
 	if !errors.As(err, &failure) || failure.Status != http.StatusTemporaryRedirect || redirected.Load() != 0 {
 		t.Fatal("Mixpanel allowed a credential-bearing POST to follow a redirect")
 	}
+	if err := client.Track(ctx, analytics.Event{Name: "go-rejected"}); !errors.Is(err, ErrRejected) || strings.Contains(err.Error(), token) {
+		t.Fatal("Mixpanel did not distinguish an upstream rejection without disclosing its body")
+	}
 	config := Config{Token: token, Endpoint: approved.URL}
 	encoded, err := json.Marshal(config)
 	if err != nil || strings.Contains(string(encoded), token) || strings.Contains(fmt.Sprintf("%v %#v %#v", config, config, client), token) {
 		t.Fatal("Mixpanel configuration formatting exposed the project token")
 	}
+}
+
+func TestMixpanelProfilesLive(t *testing.T) {
+	if os.Getenv("MOLECULE_TEST_ANALYTICS_VENDOR") != "1" || os.Getenv("MIXPANEL_TOKEN") == "" {
+		t.Skip("live sandbox analytics fixtures require explicit opt-in and a configured project token")
+	}
+	provider, err := NewClient(Config{})
+	if err != nil {
+		t.Fatal("Mixpanel live profile configuration is invalid")
+	}
+	scope := fmt.Sprintf("go-analytics-profile-%d", time.Now().UnixNano())
+	traits := analytics.Properties{"go-purpose": "go-runtime-contract", "$ignore_time": true}
+	t.Run("person", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		t.Cleanup(func() {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 15*time.Second)
+			defer cancel()
+			if err := provider.DeletePerson(cleanup, scope); err != nil {
+				t.Fatalf("Mixpanel could not remove its isolated person fixture: %v", err)
+			}
+		})
+		if err := provider.Identify(ctx, analytics.User{UserID: scope, Name: "go-runtime-fixture", Traits: traits}); err != nil {
+			t.Fatalf("Mixpanel did not acknowledge the isolated person profile: %v", err)
+		}
+	})
+	t.Run("group", func(t *testing.T) {
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		t.Cleanup(func() {
+			cleanup, cancel := context.WithTimeout(context.WithoutCancel(t.Context()), 15*time.Second)
+			defer cancel()
+			if err := provider.DeleteGroup(cleanup, provider.groupType, scope); err != nil {
+				t.Fatalf("Mixpanel could not remove its isolated group fixture: %v", err)
+			}
+		})
+		if err := provider.Group(ctx, scope, traits); err != nil {
+			t.Fatalf("Mixpanel did not acknowledge the isolated group profile: %v", err)
+		}
+	})
 }
