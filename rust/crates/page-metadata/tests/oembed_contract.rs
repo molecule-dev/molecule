@@ -10,7 +10,7 @@ use std::{
 use async_trait::async_trait;
 use axum::{
     Json, Router,
-    extract::{Query, State},
+    extract::{Query, RawQuery, State},
     http::{HeaderMap, StatusCode, header},
     response::{Html, IntoResponse, Redirect, Response},
     routing::get,
@@ -64,6 +64,27 @@ fn standard_oembed_providers_match_only_their_supported_urls() {
     ] {
         assert!(find_provider(input, &[]).is_none());
     }
+    let custom = Provider::new(
+        "rust-provider",
+        Regex::new("/rust$").unwrap(),
+        Url::parse("https://example.test/oembed?url=original&maxwidth=100&color=rust%20blue")
+            .unwrap(),
+    )
+    .unwrap();
+    let endpoint = build_provider_endpoint(
+        &custom,
+        "https://video.test/rust",
+        Dimensions {
+            max_width: Some(420),
+            max_height: None,
+        },
+    );
+    assert_eq!(
+        endpoint.query(),
+        Some(
+            "url=original&maxwidth=100&color=rust%20blue&url=https%3A%2F%2Fvideo.test%2Frust&maxwidth=420"
+        )
+    );
 }
 
 #[test]
@@ -95,6 +116,17 @@ fn oembed_payloads_keep_provider_fields_and_sanitize_markup_with_frame_isolation
     assert_eq!(parsed.attributes["cache_age"], 60);
     assert_eq!(parsed.attributes["height"], "auto");
     assert_eq!(parsed.attributes["custom"], json!({"kept":true}));
+    let digits = json!({"type":"video","width":"9007199254740993","height":"18446744073709551616","cache_age":"9".repeat(400)});
+    let numbers = parse_oembed(&digits.to_string(), "https://example.test/embed").unwrap();
+    assert_eq!(
+        numbers.attributes["width"].as_f64(),
+        Some(9007199254740992.0)
+    );
+    assert_eq!(
+        numbers.attributes["height"].as_f64(),
+        Some(18446744073709551616.0)
+    );
+    assert!(numbers.attributes["cache_age"].is_null());
     assert!(
         parse_oembed(r#"{"type":"link","html":7}"#, "https://example.test")
             .unwrap()
@@ -133,11 +165,24 @@ async fn oembed_discovers_over_http_preserves_query_and_caches_only_valid_respon
     assert_eq!(first.attributes["width"], 420);
     assert_eq!(
         first.attributes["query"],
-        json!({"color":"blue","maxwidth":"420"})
+        json!({"color":"blue","maxwidth":"420","style":"rust compact"})
+    );
+    assert_eq!(
+        first.attributes["queryString"],
+        "color=blue&maxwidth=420&style=rust+compact"
     );
     assert_eq!(first.attributes["agent"], "Rust fixture oEmbed robot");
     assert_eq!(client.resolve(&input).await.unwrap(), first);
     assert_eq!(endpoint.fetches.load(Ordering::SeqCst), 1);
+    let redirected = client
+        .resolve(&endpoint.uri("/invalid-page"))
+        .await
+        .unwrap_err();
+    assert_eq!(redirected.code(), "invalid-oembed-payload");
+    assert_eq!(
+        redirected.url(),
+        endpoint.uri("/invalid-start?maxwidth=420")
+    );
     let ttl = cache.entries.lock().unwrap()[&input].1;
     assert_eq!(ttl, Duration::from_secs(87));
     let absent = client.resolve(&endpoint.uri("/no")).await.unwrap_err();
@@ -223,8 +268,11 @@ impl Service {
         let fetches = Arc::new(AtomicUsize::new(0));
         let routes=Router::new()
             .route("/start",get(||async {Redirect::temporary("/pages/article")}))
-            .route("/pages/article",get(||async{Html(r#"<link rel="alternate" type="application/json+oembed" href="embed?color=blue&amp;maxwidth=999">"#)}))
+            .route("/pages/article",get(||async{Html(r#"<link rel="alternate" type="application/json+oembed" href="embed?color=blue&amp;maxwidth=999&amp;style=rust%20compact&amp;maxwidth=101">"#)}))
             .route("/pages/embed",get(embed))
+            .route("/invalid-page",get(||async{Html(r#"<link rel="alternate" type="application/json+oembed" href="/invalid-start">"#)}))
+            .route("/invalid-start",get(||async{Redirect::temporary("/invalid-json")}))
+            .route("/invalid-json",get(||async{Json(json!({"type":"rust-invalid"}))}))
             .route("/no",get(||async{Html("<title>No embed</title>")}))
             .route("/foreign",get(||async{Html(r#"<link type="application/json+oembed" href="https://example.test/oembed">"#)}))
             .with_state(fetches.clone());
@@ -251,6 +299,7 @@ impl Drop for Service {
 async fn embed(
     State(fetches): State<Arc<AtomicUsize>>,
     Query(query): Query<BTreeMap<String, String>>,
+    RawQuery(query_string): RawQuery,
     headers: HeaderMap,
 ) -> Response {
     if !headers[header::ACCEPT]
@@ -262,5 +311,8 @@ async fn embed(
     }
     fetches.fetch_add(1, Ordering::SeqCst);
     let agent = headers[header::USER_AGENT].to_str().unwrap();
-    Json(json!({"type":"rich","width":"420","query":query,"agent":agent})).into_response()
+    Json(
+        json!({"type":"rich","width":"420","query":query,"queryString":query_string,"agent":agent}),
+    )
+    .into_response()
 }

@@ -111,7 +111,10 @@ pub fn find_provider<'a>(url: &str, providers: &'a [Provider]) -> Option<&'a Pro
 
 pub fn build_provider_endpoint(provider: &Provider, input: &str, dimensions: Dimensions) -> Url {
     let mut endpoint = provider.endpoint.clone();
-    apply_query(&mut endpoint, Some(input), dimensions);
+    endpoint
+        .query_pairs_mut()
+        .append_pair("url", input)
+        .extend_pairs(dimension_pairs(dimensions));
     endpoint
 }
 
@@ -120,21 +123,31 @@ pub fn discover_oembed_url(html: &str, base_url: &str) -> Option<String> {
     public_link(document.oembed.as_deref(), base_url)
 }
 
-fn apply_query(endpoint: &mut Url, original: Option<&str>, dimensions: Dimensions) {
+fn dimension_pairs(dimensions: Dimensions) -> impl Iterator<Item = (&'static str, String)> {
+    [
+        ("maxwidth", dimensions.max_width),
+        ("maxheight", dimensions.max_height),
+    ]
+    .into_iter()
+    .filter_map(|(name, value)| value.map(|value| (name, value.to_string())))
+}
+
+fn set_dimensions(endpoint: &mut Url, dimensions: Dimensions) {
     let mut pairs = endpoint.query_pairs().into_owned().collect::<Vec<_>>();
-    for (name, value) in [
-        ("url", original.map(str::to_owned)),
-        (
-            "maxwidth",
-            dimensions.max_width.map(|value| value.to_string()),
-        ),
-        (
-            "maxheight",
-            dimensions.max_height.map(|value| value.to_string()),
-        ),
-    ] {
-        if let Some(value) = value {
-            pairs.retain(|(key, _)| key != name);
+    for (name, value) in dimension_pairs(dimensions) {
+        let mut replaced = false;
+        pairs.retain_mut(|(key, previous)| {
+            if key != name {
+                return true;
+            }
+            if replaced {
+                return false;
+            }
+            previous.clone_from(&value);
+            replaced = true;
+            true
+        });
+        if !replaced {
             pairs.push((name.to_owned(), value));
         }
     }
@@ -318,13 +331,13 @@ impl OEmbed {
                 let mut endpoint = Url::parse(&found)
                     .map_err(|_| FetchError::new(FetchCode::InvalidUrl, &found))?;
                 if self.dimensions.max_width.is_some() || self.dimensions.max_height.is_some() {
-                    apply_query(&mut endpoint, None, self.dimensions);
+                    set_dimensions(&mut endpoint, self.dimensions);
                 }
                 endpoint
             }
         };
         let document = self.json.get(endpoint.as_str()).await?;
-        let response = parse_oembed(&document.body, document.final_url.as_str())?;
+        let response = parse_oembed(&document.body, endpoint.as_str())?;
         if let Some(cache) = &self.cache {
             cache.set(url, &response, self.cache_ttl).await?;
         }
@@ -352,12 +365,18 @@ pub fn parse_oembed(raw: &str, source: &str) -> Result<OEmbedResponse, OEmbedErr
         "cache_age",
     ] {
         if let Some(value) = attributes.get_mut(field) {
-            if let Some(number) = value
+            if let Some(text) = value
                 .as_str()
                 .filter(|text| !text.is_empty() && text.bytes().all(|byte| byte.is_ascii_digit()))
-                .and_then(|text| text.parse::<u64>().ok())
             {
-                *value = Value::from(number);
+                *value = text
+                    .parse::<u64>()
+                    .ok()
+                    .filter(|&number| number <= (1 << 53))
+                    .map_or_else(
+                        || Value::from(text.parse::<f64>().unwrap_or(f64::INFINITY)),
+                        Value::from,
+                    );
             }
         }
     }
