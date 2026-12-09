@@ -355,7 +355,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -366,7 +366,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -377,7 +377,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/moonshot",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -388,7 +388,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/alibaba",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -399,7 +399,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/xai",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -410,7 +410,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/zhipu",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -421,7 +421,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/minimax",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -437,7 +437,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -448,7 +448,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/google",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "contract",
@@ -553,7 +553,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/alibaba",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
@@ -577,7 +577,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/anthropic",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
@@ -932,7 +932,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/deepseek",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "contract",
@@ -1201,7 +1201,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/conformance/native_test.go",
         "case": "TestNativeVendorsLive/google",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
@@ -1461,7 +1461,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/minimax",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
@@ -1549,7 +1549,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/moonshot",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
@@ -1573,7 +1573,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/openai",
-        "receipt": "go/evidence/vendor-live-ai-final-21aad6e893.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -1594,7 +1594,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/responses_test.go",
         "case": "TestOpenAIResponsesLive",
-        "receipt": "go/evidence/vendor-live-openai-native-1be963683f.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       },
       {
         "mode": "stub-server",
@@ -2462,7 +2462,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/xai",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
@@ -2483,7 +2483,7 @@
         "mode": "vendor-live",
         "path": "go/bonds/ai/opencompat/client_test.go",
         "case": "TestCompatibleVendorsLive/zhipu",
-        "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        "receipt": "go/evidence/vendor-live-chat-1d257da3c1.json"
       }
     ]
   },
