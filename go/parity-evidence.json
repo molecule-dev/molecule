@@ -5309,10 +5309,12 @@
     ]
   },
   "@molecule/api-fx-rates-ecb": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/fxrates/ecb/ecb.go",
-      "go/bonds/fxrates/internal/fxwire/cache.go"
+      "go/bonds/fxrates/internal/fxwire/cache.go",
+      "go/bonds/fxrates/ecb/browser_js.go",
+      "go/bonds/fxrates/internal/fxwire/conversion.go"
     ],
     "checks": [
       {
@@ -5325,6 +5327,22 @@
         "path": "go/bonds/fxrates/ecb/ecb_test.go",
         "case": "TestECBLiveRates",
         "receipt": "go/evidence/vendor-live-fx-rates-69ffd1b504.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/fxrates/ecb/ecb_test.go",
+        "case": "TestECBEnvironmentAndCachePolicy"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/fx-rates-ecb"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/fxrates/ecb/ecb_test.go",
+        "case": "TestECBLiveRates",
+        "receipt": "go/evidence/vendor-live-ecb-922ad4ad44.json"
       }
     ]
   },
