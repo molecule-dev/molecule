@@ -73,10 +73,16 @@ fn console_terminal_routes_trace_and_warnings_to_stderr() {
         (Level::Warn, "rust-warn"),
         (Level::Error, "rust-error"),
     ];
-    if std::env::var_os(CHILD).is_some() {
+    if let Some(provider) = std::env::var_os(CHILD) {
         let console = Console::default();
+        let loglevel = Loglevel::default();
+        let logger: &dyn Logger = if provider == "loglevel" {
+            loglevel.provider()
+        } else {
+            &console
+        };
         for (level, message) in LEVELS {
-            console.emit(Entry {
+            logger.emit(Entry {
                 level,
                 message,
                 fields: &Map::new(),
@@ -84,16 +90,6 @@ fn console_terminal_routes_trace_and_warnings_to_stderr() {
         }
         return;
     }
-    let child = Command::new(std::env::current_exe().unwrap())
-        .args([
-            "--exact",
-            "console_terminal_routes_trace_and_warnings_to_stderr",
-            "--nocapture",
-        ])
-        .env(CHILD, "1")
-        .output()
-        .unwrap();
-    assert!(child.status.success());
     let messages = |stream: &[u8]| {
         String::from_utf8_lossy(stream)
             .lines()
@@ -101,11 +97,23 @@ fn console_terminal_routes_trace_and_warnings_to_stderr() {
             .map(|record| record["message"].as_str().unwrap().to_owned())
             .collect::<Vec<_>>()
     };
-    assert_eq!(messages(&child.stdout), ["rust-debug", "rust-info"]);
-    assert_eq!(
-        messages(&child.stderr),
-        ["rust-trace", "rust-warn", "rust-error"]
-    );
+    for provider in ["console", "loglevel"] {
+        let child = Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "console_terminal_routes_trace_and_warnings_to_stderr",
+                "--nocapture",
+            ])
+            .env(CHILD, provider)
+            .output()
+            .unwrap();
+        assert!(child.status.success());
+        assert_eq!(messages(&child.stdout), ["rust-debug", "rust-info"]);
+        assert_eq!(
+            messages(&child.stderr),
+            ["rust-trace", "rust-warn", "rust-error"]
+        );
+    }
 }
 
 #[test]
@@ -198,6 +206,47 @@ fn loglevel_names_share_thresholds_within_an_application() {
             message
         );
     }
+}
+
+#[test]
+fn loglevel_default_threshold_round_trips_all_levels_and_preserves_trace_details() {
+    let captured = Arc::new(Capture::default());
+    let default = Loglevel::new(captured.clone());
+    let handle = default.create_logger(None, None).unwrap();
+    let levels = [
+        Level::Trace,
+        Level::Debug,
+        Level::Info,
+        Level::Warn,
+        Level::Error,
+        Level::Silent,
+    ];
+    for (number, level) in levels.into_iter().enumerate() {
+        assert_eq!(usize::from(loglevel_number(level)), number);
+        default.set_level(level);
+        assert_eq!(default.level(), level);
+        assert_eq!(handle.level(), level);
+    }
+    let context = object(json!({"component": "rust-loglevel-fixture"}));
+    let entry = Entry {
+        level: Level::Trace,
+        message: "rust-trace",
+        fields: &context,
+    };
+    default.provider().emit(entry);
+    assert!(captured.records.lock().unwrap().is_empty());
+    default.set_level(Level::Trace);
+    handle.emit(entry);
+    let records = captured.records.lock().unwrap();
+    assert_eq!(records.len(), 1);
+    let trace: Value = serde_json::from_str(&records[0].1).unwrap();
+    assert_eq!(trace["message"], "rust-trace");
+    assert_eq!(trace["fields"], json!(context));
+    assert!(
+        trace["stack"]
+            .as_str()
+            .is_some_and(|stack| !stack.is_empty())
+    );
 }
 
 #[test]

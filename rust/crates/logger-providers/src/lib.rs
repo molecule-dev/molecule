@@ -61,13 +61,9 @@ impl Logger for Console {
         }
         let mut fields = entry.fields.clone();
         redact_fields(&mut fields);
-        let mut record = json!({"level": entry.level, "message": entry.message, "fields": fields});
-        if entry.level == Level::Trace {
-            record["stack"] = Value::String(Backtrace::force_capture().to_string());
-        }
         let _ = self
             .destination
-            .write_line(entry.level, &record.to_string());
+            .write_line(entry.level, &console_line(entry, fields, true));
     }
 }
 
@@ -198,6 +194,16 @@ impl Loglevel {
         &self.default
     }
 
+    /// Set the threshold shared by the default logger and its named handles.
+    pub fn set_level(&self, minimum: Level) {
+        self.default.set_level(minimum);
+    }
+
+    /// Read the current threshold of the default logger.
+    pub fn level(&self) -> Level {
+        self.default.level()
+    }
+
     /// Reuse a named provider and update the threshold seen by all its handles.
     pub fn create_logger(
         &self,
@@ -227,6 +233,12 @@ impl Loglevel {
         });
         provider.set_level(minimum);
         Ok(provider.clone())
+    }
+}
+
+impl Default for Loglevel {
+    fn default() -> Self {
+        Self::new(Arc::new(ConsoleTerminal))
     }
 }
 
@@ -397,10 +409,17 @@ fn format_line(
             }
             line
         }
-        Format::Console | Format::Loglevel => {
-            json!({"level":entry.level,"message":entry.message,"fields":fields}).to_string()
-        }
+        Format::Console => console_line(entry, fields, false),
+        Format::Loglevel => console_line(entry, fields, true),
     }
+}
+
+fn console_line(entry: Entry<'_>, fields: Map<String, Value>, trace_stack: bool) -> String {
+    let mut record = json!({"level": entry.level, "message": entry.message, "fields": fields});
+    if trace_stack && entry.level == Level::Trace {
+        record["stack"] = Value::String(Backtrace::force_capture().to_string());
+    }
+    record.to_string()
 }
 
 fn one_line(input: &str) -> String {
