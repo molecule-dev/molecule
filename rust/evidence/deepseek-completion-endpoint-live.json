@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "36fa06723583b2c742c863cf9f489f68590301a1",
+  "sourceTree": "e6ec4465e7a009f01aa22b6497c3340cc1f4ab4e",
+  "runDate": "2026-12-09",
+  "case": "deepseek_live_chat_reports_text_and_native_usage",
+  "environment": "molecule saved Cloud with the configured DeepSeek sandbox binding",
+  "command": [
+    "cargo", "test", "--locked", "-p", "molecule-api-ai-openai", "--test", "deepseek_contract",
+    "deepseek_live_chat_reports_text_and_native_usage", "--", "--exact", "--ignored"
+  ],
+  "scope": {
+    "onlySyntheticInputs": true,
+    "streamedText": true,
+    "nativeUsage": true,
+    "liveConfigurationResolved": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
