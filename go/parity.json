@@ -17648,6 +17648,12 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestWebSocketProtocol",
           "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestBondedRealtimeSharesLiveAPIPort",
+          "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
         }
       ],
       "implementation": [
@@ -17755,13 +17761,20 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestSocketIOProtocol",
           "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestBondedRealtimeSharesLiveAPIPort/socketio",
+          "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
         }
       ],
       "implementation": [
         "go/bonds/realtime/socketio/socketio.go",
         "go/internal/realtimehub/hub.go",
         "go/internal/realtimehub/protocol.go",
-        "go/bonds/realtime/socketio/handshake.go"
+        "go/bonds/realtime/socketio/handshake.go",
+        "go/internal/realtimehub/attachment.go"
       ]
     },
     "@molecule/api-realtime-sse": {
@@ -17802,13 +17815,20 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/realtime-sse"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestBondedRealtimeSharesLiveAPIPort/sse",
+          "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
         }
       ],
       "implementation": [
         "go/bonds/realtime/sse/sse.go",
         "go/internal/realtimehub/hub.go",
         "go/internal/realtimehub/protocol.go",
-        "go/bonds/realtime/sse/browser_js.go"
+        "go/bonds/realtime/sse/browser_js.go",
+        "go/internal/realtimehub/attachment.go"
       ]
     },
     "@molecule/api-realtime-ws": {
@@ -17832,12 +17852,19 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestWebSocketProtocol",
           "receipt": "go/evidence/local-live-realtime-00c677e214.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestBondedRealtimeSharesLiveAPIPort/ws",
+          "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
         }
       ],
       "implementation": [
         "go/bonds/realtime/ws/ws.go",
         "go/internal/realtimehub/hub.go",
-        "go/internal/realtimehub/protocol.go"
+        "go/internal/realtimehub/protocol.go",
+        "go/internal/realtimehub/attachment.go"
       ]
     },
     "@molecule/api-realtime-yjs": {
@@ -23293,6 +23320,12 @@
           "path": "go/infrastructure/defaultbonds/standard_test.go",
           "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
           "receipt": "go/evidence/local-live-http-diagnostics-17361c5b74.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/attachment_test.go",
+          "case": "TestBondedRealtimeSharesLiveAPIPort",
+          "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
         }
       ],
       "implementation": [
