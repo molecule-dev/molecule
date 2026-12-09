@@ -1572,12 +1572,13 @@
         "@molecule/api-logger",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "moderation_routes_in_band_and_malformed_model_failures_without_logging_content",
           "mode": "contract",
-          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs"
+          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+          "receipt": "rust/evidence/moderation-pipeline-typescript-contract.json"
         },
         {
           "case": "moderation_writes_the_scoped_audit_contract_in_sqlite",
@@ -1606,6 +1607,18 @@
           "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
           "mode": "local-live",
           "receipt": "rust/evidence/moderation-utf16-audit-docker-live.json"
+        },
+        {
+          "case": "moderation_classifies_ordered_coercible_scores_and_distinguishes_invalid_categories",
+          "mode": "contract",
+          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+          "receipt": "rust/evidence/moderation-pipeline-typescript-contract.json"
+        },
+        {
+          "case": "moderation_reports_missing_or_ambiguous_configuration_without_a_decision",
+          "mode": "contract",
+          "path": "rust/crates/ai-pipelines/tests/pipeline_contract.rs",
+          "receipt": "rust/evidence/moderation-pipeline-typescript-contract.json"
         }
       ],
       "implementation": [

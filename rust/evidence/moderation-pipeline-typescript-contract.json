@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "e63a4d52af7c2b5777ccf3579e71794978530a39",
+  "sourceTree": "e3ee91ad87b8722252cf2e880c3ec78a77666c0d",
+  "cases": [
+    "moderation_classifies_ordered_coercible_scores_and_distinguishes_invalid_categories",
+    "moderation_routes_in_band_and_malformed_model_failures_without_logging_content",
+    "moderation_reports_missing_or_ambiguous_configuration_without_a_decision"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-moderation-pipeline@1.0.7",
+    "path": "packages/api/ai/moderation-pipeline/src/pipeline.ts",
+    "gitBlob": "b45882cf888b0b2f9890e1872eacaae086d306ec"
+  },
+  "scope": "The unchanged TypeScript pipeline and Rust matched score ordering and numeric coercion, empty score maps, malformed replies, invalid categories, fail-safe policy decisions, missing and ambiguous provider resolution, and credential-safe classifier failure logs. Separate contract cases wrote and checked actual SQLite and isolated PostgreSQL audit rows.",
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
