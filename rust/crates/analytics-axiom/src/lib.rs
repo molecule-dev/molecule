@@ -8,7 +8,7 @@ use async_trait::async_trait;
 use chrono::{SecondsFormat, Utc};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::HttpError;
-use molecule_api::logger::{Entry, Level, Logger};
+use molecule_api::logger::{Console, Entry, Level, Logger};
 use serde_json::Value;
 use tokio::sync::{mpsc, oneshot};
 use tokio::task::JoinHandle;
@@ -284,21 +284,79 @@ impl Analytics for Axiom {
     }
 }
 
-/// A logger bond that queues structured records on an Axiom ingestion handle.
-pub struct AxiomLogger(pub Arc<Axiom>);
+/// Represent log fields in a single JSON string by default, or as a nested object.
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
+pub enum LogFieldsMode {
+    #[default]
+    Json,
+    Object,
+}
+
+pub struct LoggerOptions {
+    pub inner: Option<Arc<dyn Logger>>,
+    pub level: Level,
+    pub fields_mode: LogFieldsMode,
+}
+
+impl Default for LoggerOptions {
+    fn default() -> Self {
+        Self {
+            inner: Some(Arc::new(Console)),
+            level: Level::Info,
+            fields_mode: LogFieldsMode::Json,
+        }
+    }
+}
+
+/// Forward local logs and mirror selected records to Axiom.
+pub struct AxiomLogger {
+    provider: Arc<Axiom>,
+    options: LoggerOptions,
+}
+
+impl AxiomLogger {
+    pub fn new(provider: Arc<Axiom>, options: LoggerOptions) -> Self {
+        Self { provider, options }
+    }
+
+    pub fn is_enabled(&self) -> bool {
+        self.provider.is_enabled()
+    }
+
+    pub async fn flush(&self) -> Result<(), AnalyticsError> {
+        self.provider.flush().await
+    }
+}
 
 impl Logger for AxiomLogger {
     fn emit(&self, entry: Entry<'_>) {
         if entry.level == Level::Silent {
             return;
         }
-        let mut fields = entry.fields.clone();
-        fields.insert("_time".to_owned(), now().into());
-        fields.insert(
-            "level".to_owned(),
-            serde_json::to_value(entry.level).unwrap_or(Value::Null),
-        );
-        fields.insert("message".to_owned(), entry.message.into());
-        let _ = self.0.emit(fields);
+        if let Some(inner) = &self.options.inner {
+            inner.emit(entry);
+        }
+        if entry.level < self.options.level || !self.is_enabled() {
+            return;
+        }
+        let mut record = Properties::from_iter([
+            ("kind".to_owned(), "log".into()),
+            ("_time".to_owned(), now().into()),
+            (
+                "level".to_owned(),
+                serde_json::to_value(entry.level).unwrap_or(Value::Null),
+            ),
+            ("message".to_owned(), entry.message.into()),
+        ]);
+        if !entry.fields.is_empty() {
+            let fields = match self.options.fields_mode {
+                LogFieldsMode::Json => Value::String(
+                    serde_json::to_string(entry.fields).unwrap_or_else(|_| "{}".to_owned()),
+                ),
+                LogFieldsMode::Object => Value::Object(entry.fields.clone()),
+            };
+            record.insert("fields".to_owned(), fields);
+        }
+        let _ = self.provider.emit(record);
     }
 }

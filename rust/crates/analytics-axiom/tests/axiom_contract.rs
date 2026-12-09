@@ -1,6 +1,6 @@
 use std::num::NonZeroUsize;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::extract::State;
@@ -9,7 +9,7 @@ use axum::{Json, Router, routing::post};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Entry, Level, Logger};
-use molecule_api_analytics_axiom::{Axiom, AxiomLogger, Options};
+use molecule_api_analytics_axiom::{Axiom, AxiomLogger, LogFieldsMode, LoggerOptions, Options};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -19,6 +19,18 @@ use uuid::Uuid;
 struct Fixture {
     observed: mpsc::UnboundedSender<Vec<Value>>,
     calls: Arc<AtomicUsize>,
+}
+
+#[derive(Default)]
+struct LocalLogs(Mutex<Vec<(Level, String)>>);
+
+impl Logger for LocalLogs {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0
+            .lock()
+            .unwrap()
+            .push((entry.level, entry.message.to_owned()));
+    }
 }
 
 #[tokio::test]
@@ -49,7 +61,14 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
     .unwrap();
     assert!(provider.is_enabled());
     let provider = Arc::new(provider);
-    let logger = AxiomLogger(provider.clone());
+    let local = Arc::new(LocalLogs::default());
+    let logger = AxiomLogger::new(
+        provider.clone(),
+        LoggerOptions {
+            inner: Some(local.clone()),
+            ..LoggerOptions::default()
+        },
+    );
     provider
         .identify(User {
             user_id: "rust-user".to_owned(),
@@ -77,15 +96,31 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
         .await
         .unwrap();
     provider.group("rust-group", None).await.unwrap();
-    logger.emit(Entry {
-        level: Level::Warn,
-        message: "rust-log",
-        fields: &Properties::new(),
+    let fields = Properties::from_iter([("fixtureId".to_owned(), json!("rust-axiom-log"))]);
+    for (level, message) in [(Level::Debug, "rust-local-only"), (Level::Warn, "rust-log")] {
+        logger.emit(Entry {
+            level,
+            message,
+            fields: &fields,
+        });
+    }
+    let object_logger = AxiomLogger::new(
+        provider.clone(),
+        LoggerOptions {
+            inner: None,
+            fields_mode: LogFieldsMode::Object,
+            ..LoggerOptions::default()
+        },
+    );
+    object_logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-log-object",
+        fields: &fields,
     });
-    provider.flush().await.unwrap();
+    logger.flush().await.unwrap();
     let docs = batches.try_recv().unwrap();
     assert_eq!(calls.load(Ordering::Relaxed), 2);
-    assert_eq!(docs.len(), 5);
+    assert_eq!(docs.len(), 6);
     assert!(docs.iter().all(|doc| doc["service"] == "rust-fixture"));
     assert_eq!(docs[0]["event"], "user.identified");
     assert_eq!(docs[0]["properties"], json!({"name":"Fixture"}));
@@ -96,6 +131,20 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
     assert_eq!(docs[3]["groupId"], "rust-group");
     assert_eq!(docs[4]["message"], "rust-log");
     assert_eq!(docs[4]["level"], "warn");
+    assert_eq!(docs[4]["kind"], "log");
+    assert_eq!(
+        serde_json::from_str::<Value>(docs[4]["fields"].as_str().unwrap()).unwrap(),
+        json!(fields)
+    );
+    assert_eq!(docs[5]["message"], "rust-log-object");
+    assert_eq!(docs[5]["fields"], json!(fields));
+    assert_eq!(
+        local.0.lock().unwrap().as_slice(),
+        &[
+            (Level::Debug, "rust-local-only".into()),
+            (Level::Warn, "rust-log".into())
+        ]
+    );
 
     provider
         .track(Event {
@@ -117,6 +166,7 @@ async fn axiom_batches_analytics_and_logs_retries_and_reports_partial_ingest() {
         .await
         .unwrap();
     drop(logger);
+    drop(object_logger);
     drop(provider);
     worker.unwrap().await.unwrap().unwrap();
     assert_eq!(batches.try_recv().unwrap()[0]["event"], "rust-drain");
@@ -184,5 +234,31 @@ async fn axiom_live_rust_sandbox_event() {
         .unwrap();
     provider.flush().await.unwrap();
     drop(provider);
+    worker.unwrap().await.unwrap().unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires configured Axiom sandbox credentials and writes one rust-* log"]
+async fn axiom_log_live_rust_sandbox_record() {
+    let (provider, worker) = Axiom::start(Options::from_env()).unwrap();
+    let logger = AxiomLogger::new(
+        Arc::new(provider),
+        LoggerOptions {
+            inner: None,
+            ..LoggerOptions::default()
+        },
+    );
+    assert!(logger.is_enabled(), "Axiom sandbox credentials are missing");
+    let fields = Properties::from_iter([(
+        "fixtureId".to_owned(),
+        json!(format!("rust-log-{}", Uuid::new_v4())),
+    )]);
+    logger.emit(Entry {
+        level: Level::Info,
+        message: "rust-axiom-logger-conformance",
+        fields: &fields,
+    });
+    logger.flush().await.unwrap();
+    drop(logger);
     worker.unwrap().await.unwrap().unwrap();
 }
