@@ -5,6 +5,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
+import httpx
 import pytest
 
 from molecule_api.bonds.alpha_vantage import AlphaVantageEquityPrices
@@ -12,6 +13,7 @@ from molecule_api.bonds.brave_web_search import BraveWebSearch
 from molecule_api.bonds.coinmarketcap import CoinMarketCapCryptoPrices
 from molecule_api.bonds.e2b_sandbox import E2BSandboxProvider
 from molecule_api.bonds.mapbox_geolocation import MapboxGeolocation
+from molecule_api.bonds.mixpanel_analytics import MixpanelAnalytics
 from molecule_api.bonds.openexchange_fx import OpenExchangeFxRates
 from molecule_api.bonds.polygon import PolygonEquityPrices
 from molecule_api.bonds.remote_secrets import DopplerSecrets
@@ -203,3 +205,38 @@ async def test_configured_ancillary_vendor(
         status = getattr(error, "status", None)
         status_message = f" (HTTP {status})" if type(status) is int else ""
         pytest.fail(type(error).__name__ + status_message, pytrace=False)
+
+
+async def test_live_mixpanel_disposable_profile():
+    """Identify a disposable sandbox profile and verify the deletion acknowledgement."""
+    token = os.environ.get("MIXPANEL_TOKEN")
+    if not token:
+        pytest.skip("MIXPANEL_TOKEN is required for the Mixpanel profile check.")
+    distinct_id = f"py-{uuid4().hex}"
+    async with httpx.AsyncClient(base_url="https://api.mixpanel.com", timeout=15) as http:
+
+        async def delete():
+            response = await http.post(
+                "/engage",
+                params={"verbose": 1, "ip": 0},
+                json=[{"$token": token, "$distinct_id": distinct_id, "$delete": ""}],
+            )
+            check(
+                response.status_code == 200 and response.json().get("status") == 1,
+                f"Mixpanel did not acknowledge profile deletion (HTTP {response.status_code}).",
+            )
+
+        try:
+            await delete()
+            provider = MixpanelAnalytics(token=token)
+            try:
+                await provider.identify(
+                    {"userId": distinct_id, "traits": {"fixture": True}}
+                )
+            finally:
+                try:
+                    await provider.close()
+                finally:
+                    await delete()
+        except Exception as error:
+            pytest.fail(f"Mixpanel profile check failed ({type(error).__name__}).", pytrace=False)

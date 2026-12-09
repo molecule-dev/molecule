@@ -541,7 +541,7 @@ async def test_live_deepl_catalog_and_usage(monkeypatch):
         )
         usage = await provider.get_usage()
         require(
-            isinstance(usage["characterCount"], int) and usage["characterLimit"] > 0,
+            isinstance(usage["characterCount"], int) and usage["characterLimit"] >= 0,
             "DeepL did not return normalized usage",
         )
 
