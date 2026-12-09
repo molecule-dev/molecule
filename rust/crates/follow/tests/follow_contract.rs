@@ -180,7 +180,10 @@ async fn follow_contract(database: Arc<dyn Database>) {
         following,
         json!({"data":[first.1],"total":1,"limit":500,"offset":0})
     );
-    let targets = [target.clone(), target.clone(), "rust-missing".to_owned()];
+    let targets = (0..1050)
+        .map(|index| format!("rust-missing-{index:04}"))
+        .chain([target.clone(), target.clone()])
+        .collect::<Vec<_>>();
     assert_eq!(
         store
             .followed_ids(Some(owner), "project", &targets)
@@ -221,6 +224,21 @@ async fn follow_contract(database: Arc<dyn Database>) {
             .unwrap();
     }
     database.close().await;
+    assert!(
+        store
+            .followed_ids(Some(owner), "project", &[])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        store
+            .followed_ids(None, "project", &targets)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(!store.is_following(None, "project", &target).await.unwrap());
     let (status, localized_failure) = request(&app, "GET", &followers, None, Value::Null).await;
     assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
     assert_eq!(
