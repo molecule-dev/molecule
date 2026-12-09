@@ -207,7 +207,8 @@ func TestFlyMachinesScopedLifecycleAndFileProtocol(t *testing.T) {
 	if err != nil || row.Status != codesandbox.Running || row.Labels["owner"] != "go-owner" || row.ProjectID != project || row.EndsAt.IsZero() {
 		t.Fatalf("private machine description: %v", err)
 	}
-	if rows, err := provider.List(ctx, codesandbox.Query{}); err != nil || len(rows) != 1 || rows[0].ID != sandbox.ID() {
+	if rows, err := provider.List(ctx, codesandbox.Query{Statuses: []codesandbox.Status{codesandbox.Running},
+		Labels: map[string]string{"owner": "go-owner"}}); err != nil || len(rows) != 1 || rows[0].ID != sandbox.ID() {
 		t.Fatalf("machine listing: %v", err)
 	}
 	if unrelated, err := provider.Get(ctx, appName+":abcdef99"); unrelated != nil || !errors.Is(err, codesandbox.ErrNotFound) {

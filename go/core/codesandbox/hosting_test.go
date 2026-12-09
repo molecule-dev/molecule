@@ -7,6 +7,29 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
+func TestQueryMatchesOnlyRequestedSandboxMetadata(t *testing.T) {
+	descriptor := Descriptor{ProjectID: "go-project", Status: Sleeping, Labels: map[string]string{"purpose": "go-fixture", "explicit": ""}}
+	query := Query{ProjectID: "go-project", Statuses: []Status{Running, Sleeping}, Labels: map[string]string{"purpose": "go-fixture", "explicit": ""}}
+	if err := query.Validate(); err != nil || !query.Matches(descriptor) {
+		t.Fatal("matching project, state, and labels did not select the descriptor")
+	}
+	query.Status = Running
+	if query.Matches(descriptor) {
+		t.Fatal("a constrained single status did not narrow the allowed status set")
+	}
+	query.Status = ""
+	query.Labels["absent"] = ""
+	if query.Matches(descriptor) {
+		t.Fatal("an absent label matched an explicitly empty label")
+	}
+	if err := (Query{Statuses: []Status{"go-unknown"}}).Validate(); err != ErrInput {
+		t.Fatal("the query accepted an unknown lifecycle state")
+	}
+	if (Query{Statuses: []Status{}}).Matches(descriptor) || !(Query{}).Matches(descriptor) {
+		t.Fatal("an empty set of states did not differ from an omitted filter")
+	}
+}
+
 type fixtureProvider struct{ Provider }
 
 type fixtureHost struct {

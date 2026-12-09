@@ -53,7 +53,8 @@ func TestE2BIsolatedSandboxLive(t *testing.T) {
 		descriptor.TemplateRef == "" || descriptor.TemplateRef != descriptor.Template {
 		t.Fatal("sandbox descriptor did not retain its scope, template, or running state")
 	}
-	items, err := provider.List(t.Context(), codesandbox.Query{ProjectID: scope})
+	items, err := provider.List(t.Context(), codesandbox.Query{ProjectID: scope, Statuses: []codesandbox.Status{codesandbox.Running},
+		Labels: map[string]string{"purpose": "go-live-sandbox"}})
 	check("list isolated project sandbox", err)
 	if len(items) != 1 || items[0].ID != handle.ID() || !items[0].EndsAt.Equal(descriptor.EndsAt) {
 		t.Fatal("scoped passive listing reset the sandbox deadline or returned another resource")

@@ -385,6 +385,9 @@ func (p *Provider) Destroy(ctx context.Context, id string) error {
 }
 
 func (p *Provider) List(ctx context.Context, filter codesandbox.Query) ([]codesandbox.Descriptor, error) {
+	if err := filter.Validate(); err != nil {
+		return nil, err
+	}
 	results := make([]codesandbox.Descriptor, 0)
 	var list []string
 	if filter.ProjectID != "" {
@@ -410,8 +413,7 @@ func (p *Provider) List(ctx context.Context, filter codesandbox.Query) ([]codesa
 			return nil, err
 		}
 		for _, item := range machines {
-			if record, ok := p.descriptor(name, item); ok && (filter.ProjectID == "" || filter.ProjectID == record.ProjectID) &&
-				(filter.Status == "" || filter.Status == record.Status) {
+			if record, ok := p.descriptor(name, item); ok && filter.Matches(record) {
 				results = append(results, record)
 			}
 		}

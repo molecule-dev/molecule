@@ -298,10 +298,15 @@ func TestLiveDockerSandbox(t *testing.T) {
 		!current.EndsAt.After(current.StartedAt) {
 		t.Fatal("sandbox descriptor does not match the created workload")
 	}
-	list, err := provider.List(ctx, codesandbox.Query{ProjectID: scope, Status: codesandbox.Running})
+	list, err := provider.List(ctx, codesandbox.Query{ProjectID: scope, Statuses: []codesandbox.Status{codesandbox.Running},
+		Labels: map[string]string{"sample": scope}})
 	check("list sandbox by project and status", err)
 	if len(list) != 1 || list[0].ID != handle.ID() {
 		t.Fatal("scoped listing did not return the matching sandbox")
+	}
+	excluded, err := provider.List(ctx, codesandbox.Query{ProjectID: scope, Labels: map[string]string{"sample": scope + "-other"}})
+	if err != nil || len(excluded) != 0 {
+		t.Fatal("a sandbox with a different label matched the scoped listing")
 	}
 	other, err := New(Config{Scope: scope + "-other", BaseImage: volumeInitImage})
 	check("initialize independent scope", err)

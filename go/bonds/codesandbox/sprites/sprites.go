@@ -344,6 +344,9 @@ func (p *Provider) Destroy(ctx context.Context, name string) error {
 }
 
 func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesandbox.Descriptor, error) {
+	if err := query.Validate(); err != nil {
+		return nil, err
+	}
 	results := make([]codesandbox.Descriptor, 0)
 	if query.ProjectID != "" {
 		name, err := p.name(query.ProjectID)
@@ -357,7 +360,7 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 		if err != nil {
 			return nil, err
 		}
-		if query.Status == "" || row.Status == query.Status {
+		if query.Matches(row) {
 			results = append(results, row)
 		}
 		return results, nil
@@ -370,7 +373,7 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 			return nil, err
 		}
 		for _, info := range page.Sprites {
-			if row, ok := p.descriptor(info); ok && (query.Status == "" || row.Status == query.Status) {
+			if row, ok := p.descriptor(info); ok && query.Matches(row) {
 				results = append(results, row)
 			}
 		}

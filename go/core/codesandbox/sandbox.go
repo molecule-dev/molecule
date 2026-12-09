@@ -4,6 +4,7 @@ package codesandbox
 import (
 	"context"
 	"errors"
+	"slices"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
@@ -112,6 +113,36 @@ type VolumeProvider interface {
 type Query struct {
 	ProjectID string
 	Status    Status
+	Statuses  []Status
+	Labels    map[string]string
+}
+
+// Validate checks lifecycle states before a provider requests the remote inventory.
+func (q Query) Validate() error {
+	if q.Status != "" && q.Status != Running && q.Status != Sleeping {
+		return ErrInput
+	}
+	for _, status := range q.Statuses {
+		if status != Running && status != Sleeping {
+			return ErrInput
+		}
+	}
+	return nil
+}
+
+// Matches applies optional filters after a provider has established resource ownership.
+func (q Query) Matches(sandbox Descriptor) bool {
+	if q.ProjectID != "" && sandbox.ProjectID != q.ProjectID ||
+		q.Status != "" && sandbox.Status != q.Status ||
+		q.Statuses != nil && !slices.Contains(q.Statuses, sandbox.Status) {
+		return false
+	}
+	for key, value := range q.Labels {
+		if actual, exists := sandbox.Labels[key]; !exists || actual != value {
+			return false
+		}
+	}
+	return true
 }
 
 // PortMapping is the observed route from the caller to a sandbox's listening port.

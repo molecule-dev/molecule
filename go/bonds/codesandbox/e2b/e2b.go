@@ -320,6 +320,9 @@ func describe(wire sandboxWire) (codesandbox.Descriptor, error) {
 }
 
 func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesandbox.Descriptor, error) {
+	if err := query.Validate(); err != nil {
+		return nil, err
+	}
 	filter := url.Values{scopeLabel: {p.config.Scope}}
 	if query.ProjectID != "" {
 		if !segmentPattern.MatchString(query.ProjectID) {
@@ -334,8 +337,6 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 		parameters.Set("state", "running")
 	case codesandbox.Sleeping:
 		parameters.Set("state", "paused")
-	default:
-		return nil, codesandbox.ErrInput
 	}
 	result := make([]codesandbox.Descriptor, 0)
 	seen := make(map[string]bool)
@@ -356,7 +357,7 @@ func (p *Provider) List(ctx context.Context, query codesandbox.Query) ([]codesan
 			if err != nil || !segmentPattern.MatchString(row.ID) {
 				return nil, codesandbox.ErrUpstream
 			}
-			if query.Status == "" || item.Status == query.Status {
+			if query.Matches(item) {
 				result = append(result, item)
 			}
 		}

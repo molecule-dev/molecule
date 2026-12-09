@@ -125,8 +125,7 @@ func (p *Provider) deadline(value inspection) time.Time {
 }
 
 func (p *Provider) List(ctx context.Context, options codesandbox.Query) ([]codesandbox.Descriptor, error) {
-	if (options.ProjectID != "" && !nameSyntax.MatchString(options.ProjectID)) ||
-		(options.Status != "" && options.Status != codesandbox.Running && options.Status != codesandbox.Sleeping) {
+	if (options.ProjectID != "" && !nameSyntax.MatchString(options.ProjectID)) || options.Validate() != nil {
 		return nil, codesandbox.ErrInput
 	}
 	labels := []string{labelScope + "=" + p.config.Scope}
@@ -147,7 +146,7 @@ func (p *Provider) List(ctx context.Context, options codesandbox.Query) ([]codes
 		if err != nil {
 			return nil, err
 		}
-		if (options.ProjectID == "" || sandbox.ProjectID == options.ProjectID) && (options.Status == "" || sandbox.Status == options.Status) {
+		if options.Matches(sandbox) {
 			result = append(result, sandbox)
 		}
 	}

@@ -271,7 +271,8 @@ func TestSpritesRESTAndWebSocketProtocol(t *testing.T) {
 	if preview, err := widget.PreviewURL(5173); err != nil || preview != "https://go-sprite-fixture.sprites.app" {
 		t.Fatalf("Sprite preview URL: %v", err)
 	}
-	rows, err := provider.List(ctx, codesandbox.Query{Status: codesandbox.Running})
+	rows, err := provider.List(ctx, codesandbox.Query{Statuses: []codesandbox.Status{codesandbox.Running},
+		Labels: map[string]string{"owner": "go-owner"}})
 	if err != nil || len(rows) != 1 || rows[0].ProjectID != "go-project" || rows[0].Labels["owner"] != "go-owner" {
 		t.Fatalf("namespace-scoped paginated listing: %v", err)
 	}
