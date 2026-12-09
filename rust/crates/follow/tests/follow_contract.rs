@@ -95,9 +95,16 @@ async fn follow_contract(database: Arc<dyn Database>) {
     let check = format!("/follow/check/project/{target}");
     let followers = format!("/project/{target}/followers");
 
-    let (status, failure) = request(&app, "POST", &follow, None, Value::Null).await;
-    assert_eq!(status, StatusCode::UNAUTHORIZED);
-    assert_eq!(failure["errorKey"], "resource.error.unauthorized");
+    for (method, path) in [
+        ("POST", follow.as_str()),
+        ("DELETE", follow.as_str()),
+        ("GET", check.as_str()),
+        ("GET", "/following"),
+    ] {
+        let (status, failure) = request(&app, method, path, None, Value::Null).await;
+        assert_eq!(status, StatusCode::UNAUTHORIZED);
+        assert_eq!(failure["errorKey"], "resource.error.unauthorized");
+    }
     let (status, empty) = request(&app, "GET", &followers, None, Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(empty, json!({"data":[],"total":0,"limit":20,"offset":0}));
@@ -111,7 +118,13 @@ async fn follow_contract(database: Arc<dyn Database>) {
     );
 
     let (first, duplicate) = tokio::join!(
-        request(&app, "POST", &follow, token, Value::Null),
+        request(
+            &app,
+            "POST",
+            &follow,
+            token,
+            json!({"followerId":other,"targetType":"rust-unrelated"})
+        ),
         request(&app, "POST", &follow, token, Value::Null),
     );
     assert_eq!(first, duplicate);
@@ -213,6 +226,7 @@ async fn follow_contract(database: Arc<dyn Database>) {
         json!({"following":true})
     );
     store.unfollow(other, "project", &target).await.unwrap();
+    assert_eq!(store.follower_count("project", &target).await.unwrap(), 0);
 
     for user in [owner, other] {
         database
