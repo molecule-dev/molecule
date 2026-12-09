@@ -16,9 +16,10 @@ import (
 )
 
 type Config struct {
-	APIKey, BaseURL string
-	Timeout         time.Duration
-	Client          httpclient.Client
+	APIKey  string `json:"-"`
+	BaseURL string
+	Timeout time.Duration
+	Client  httpclient.Client `json:"-"`
 }
 
 func (Config) String() string     { return "OpenWeather provider configuration" }
@@ -45,13 +46,14 @@ func New(config Config) (*Provider, error) {
 	if config.BaseURL == "" {
 		config.BaseURL = "https://api.openweathermap.org/data/3.0"
 	}
-	transport, err := vendorwire.New(config.BaseURL, config.Timeout, config.Client)
+	transport, err := vendorwire.NewWithoutRedirects(config.BaseURL, config.Timeout, config.Client)
 	if err != nil {
 		return nil, err
 	}
 	endpoint, err := url.Parse(config.BaseURL)
 	trusted := strings.TrimRight(config.BaseURL, "/") == environmentURL ||
-		err == nil && endpoint.Scheme == "https" && strings.EqualFold(endpoint.Hostname(), "api.openweathermap.org")
+		err == nil && endpoint.Scheme == "https" && strings.EqualFold(endpoint.Hostname(), "api.openweathermap.org") &&
+			(endpoint.Port() == "" || endpoint.Port() == "443")
 	return &Provider{key: config.APIKey, useEnvKey: trusted, transport: transport}, nil
 }
 

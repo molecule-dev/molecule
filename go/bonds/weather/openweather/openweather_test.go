@@ -2,6 +2,7 @@ package openweather_test
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -157,6 +158,47 @@ func TestOneCallErrorsAreSanitized(t *testing.T) {
 	}
 }
 
+func TestOneCallCredentialScopeRejectsRedirectAndNoncanonicalPort(t *testing.T) {
+	const key = "go-openweather-credential-fixture"
+	t.Setenv("OPENWEATHER_API_KEY", key)
+	t.Setenv("OPENWEATHER_BASE_URL", "")
+	var redirected atomic.Int64
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(other.Close)
+	vendor := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Query().Get("appid") != key {
+			t.Error("weather request lacked its explicitly configured credential")
+		}
+		http.Redirect(w, r, other.URL+"/go-weather?"+r.URL.RawQuery, http.StatusTemporaryRedirect)
+	}))
+	t.Cleanup(vendor.Close)
+	config := openweather.Config{APIKey: key, BaseURL: vendor.URL}
+	encoded, err := json.Marshal(config)
+	if err != nil || bytes.Contains(encoded, []byte(key)) {
+		t.Fatal("serialized OpenWeather configuration exposed its credential")
+	}
+	configured, err := openweather.New(config)
+	if err != nil {
+		t.Fatal("could not configure the loopback weather fixture")
+	}
+	if _, err := configured.Current(t.Context(), weather.Location{}); !errors.Is(err, weather.ErrUpstream) ||
+		strings.Contains(err.Error(), key) || redirected.Load() != 0 {
+		t.Fatal("weather followed a redirect or exposed its credential")
+	}
+	portOverride, err := openweather.New(openweather.Config{BaseURL: "https://api.openweathermap.org:444/data/3.0"})
+	if err != nil {
+		t.Fatal("could not configure the isolated port-scope fixture")
+	}
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := portOverride.Current(ctx, weather.Location{}); !errors.Is(err, openweather.ErrMissingKey) {
+		t.Fatal("a noncanonical HTTPS port inherited the ambient credential")
+	}
+}
+
 func TestOpenWeatherLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_LIVE_OPENWEATHER_ONECALL") != "1" {
 		t.Skip("set MOLECULE_TEST_LIVE_OPENWEATHER_ONECALL=1 when One Call 3.0 access is configured")
@@ -185,7 +227,7 @@ func TestOpenWeatherCurrentProductCredentialLive(t *testing.T) {
 	if key == "" {
 		t.Skip("credential binding is absent")
 	}
-	transport, err := vendorwire.New("https://api.openweathermap.org/data/2.5", 0, nil)
+	transport, err := vendorwire.NewWithoutRedirects("https://api.openweathermap.org/data/2.5", 0, nil)
 	if err != nil {
 		t.Fatal("could not initialize public weather credential check")
 	}
