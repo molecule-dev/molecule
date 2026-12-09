@@ -875,6 +875,12 @@
         "mode": "stub-server",
         "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
         "receipt": "rust/evidence/deepseek-retry-date-typescript-contract.json"
+      },
+      {
+        "case": "deepseek_usage_snapshots_distinguish_omitted_null_and_zero_counters",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-usage-snapshots-typescript-contract.json"
       }
     ],
     "implementation": [
@@ -883,7 +889,7 @@
       "rust/crates/ai-openai/src/request.rs",
       "rust/crates/ai-openai/src/wire.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-ai-document-extraction": {
     "checks": [

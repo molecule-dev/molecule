@@ -1061,7 +1061,7 @@
         "@molecule/api-i18n",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "deepseek_wire_preserves_model_alias_reasoning_history_and_native_usage",
@@ -1156,6 +1156,12 @@
           "mode": "stub-server",
           "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
           "receipt": "rust/evidence/deepseek-retry-date-typescript-contract.json"
+        },
+        {
+          "case": "deepseek_usage_snapshots_distinguish_omitted_null_and_zero_counters",
+          "mode": "stub-server",
+          "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+          "receipt": "rust/evidence/deepseek-usage-snapshots-typescript-contract.json"
         }
       ],
       "implementation": [
