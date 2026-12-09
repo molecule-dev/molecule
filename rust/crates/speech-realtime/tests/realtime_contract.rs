@@ -8,10 +8,12 @@ use axum::{
 };
 use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{StreamExt, stream};
-use molecule_api::http::HttpError;
+use molecule_api::{
+    ai_speech::{SpeechProvider, TranscribeStreamParams},
+    http::HttpError,
+};
 use molecule_api_ai_speech_realtime::{
     Audio8, Audio8Config, CONFUCIUS4_EOS, Confucius4, Confucius4Config, StreamOptions,
-    TranscriptionEvent,
 };
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
@@ -26,29 +28,25 @@ async fn audio8_uses_vllm_commit_and_base64_protocol_with_split_pcm() {
         ..Audio8Config::default()
     })
     .unwrap();
+    let provider: &dyn SpeechProvider = &provider;
     assert!(!provider.streaming_append_only());
     let chunks = vec![Ok(vec![0x10]), Ok(vec![0, 0x20, 0])];
     let stream = provider
         .transcribe_stream(
             Box::pin(stream::iter(chunks)),
-            StreamOptions {
-                sample_rate: 8_000,
+            TranscribeStreamParams {
+                sample_rate: std::num::NonZeroU32::new(8_000),
                 language: Some("zh-CN".into()),
                 model: Some("rust-fixture-model".into()),
-                ..StreamOptions::default()
+                ..TranscribeStreamParams::default()
             },
         )
         .await
         .unwrap();
     let events = stream.collect::<Vec<_>>().await;
     assert_eq!(
-        events,
-        [
-            Ok(TranscriptionEvent::Partial { text: "你".into() }),
-            Ok(TranscriptionEvent::Final {
-                text: "你好".into()
-            }),
-        ]
+        json!(events),
+        json!([{"type":"partial","text":"你"},{"type":"final","text":"你好"}])
     );
 }
 
@@ -103,13 +101,14 @@ async fn confucius4_stream_publishes_delta_segment_and_turn_end() {
         ..Confucius4Config::default()
     };
     let provider = Confucius4::new(config, Some("rust-protocol-fixture")).unwrap();
+    let provider: &dyn SpeechProvider = &provider;
     assert!(provider.streaming_append_only());
     let output = provider
         .transcribe_stream(
             Box::pin(stream::iter([Ok(vec![1, 0, 2, 0])])),
-            StreamOptions {
+            TranscribeStreamParams {
                 prompt: Some("Recognize cloud terms".into()),
-                ..StreamOptions::default()
+                ..TranscribeStreamParams::default()
             },
         )
         .await
@@ -117,22 +116,12 @@ async fn confucius4_stream_publishes_delta_segment_and_turn_end() {
         .collect::<Vec<_>>()
         .await;
     assert_eq!(
-        output,
-        [
-            Ok(TranscriptionEvent::Delta {
-                text: "first".into()
-            }),
-            Ok(TranscriptionEvent::Final {
-                text: "first".into()
-            }),
-            Ok(TranscriptionEvent::TurnEnd),
-            Ok(TranscriptionEvent::Delta {
-                text: "second".into()
-            }),
-            Ok(TranscriptionEvent::Final {
-                text: "second".into()
-            }),
-        ]
+        json!(output),
+        json!([
+            {"type":"delta","text":"first"}, {"type":"final","text":"first"},
+            {"type":"turn-end"}, {"type":"delta","text":"second"},
+            {"type":"final","text":"second"}
+        ])
     );
 }
 

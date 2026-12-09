@@ -16,8 +16,9 @@ use async_trait::async_trait;
 use molecule_api::{
     ai_speech::{
         AudioStream, SpeechParams, SpeechProvider, SpeechResult, TimestampGranularity,
-        TranscribeParams, Transcription, TranscriptionSegment, TranscriptionWord, Voice,
-        pcm::SAMPLE_RATE,
+        TranscribeParams, TranscribeStreamParams, Transcription, TranscriptionSegment,
+        TranscriptionStream as CoreTranscriptionStream, TranscriptionStreamEvent,
+        TranscriptionWord, Voice, map_transcription_stream, pcm::SAMPLE_RATE,
     },
     http::HttpError,
 };
@@ -192,6 +193,40 @@ impl SpeechProvider for Whistle {
 
     async fn list_voices(&self) -> Result<Vec<Voice>, HttpError> {
         Err(HttpError::InvalidRequest)
+    }
+
+    fn streaming_append_only(&self) -> bool {
+        true
+    }
+
+    async fn transcribe_stream(
+        &self,
+        audio: AudioStream,
+        params: TranscribeStreamParams,
+    ) -> Result<CoreTranscriptionStream, HttpError> {
+        if params.diarize == Some(true) {
+            return Err(HttpError::InvalidRequest);
+        }
+        let events = Whistle::transcribe_stream(
+            self,
+            audio,
+            StreamOptions {
+                sample_rate: params.sample_rate_hz().get(),
+                language: params.language,
+                keywords: params.prompt,
+            },
+        )?;
+        Ok(map_transcription_stream(
+            events,
+            params.cancellation,
+            |event| match event {
+                TranscriptionEvent::Delta { text } => TranscriptionStreamEvent::Delta { text },
+                TranscriptionEvent::Partial { text } => TranscriptionStreamEvent::Partial { text },
+                TranscriptionEvent::Final { text } => {
+                    TranscriptionStreamEvent::Final { text, words: None }
+                }
+            },
+        ))
     }
 
     async fn transcribe(&self, params: &TranscribeParams) -> Result<Transcription, HttpError> {

@@ -9,8 +9,10 @@ use async_trait::async_trait;
 use http::{HeaderValue, Method, header};
 use molecule_api::{
     ai_speech::{
-        AudioStream, SpeechParams, SpeechProvider, SpeechResult, TranscribeParams, Transcription,
-        TranscriptionFormat, TranscriptionSegment, TranscriptionWord, Voice,
+        AudioStream, Diarization, DiarizationSegment, DiarizeParams, SpeechParams, SpeechProvider,
+        SpeechResult, TranscribeParams, TranscribeStreamParams, Transcription, TranscriptionFormat,
+        TranscriptionSegment, TranscriptionStream as CoreTranscriptionStream,
+        TranscriptionStreamEvent, TranscriptionWord, Voice, map_transcription_stream,
     },
     http::HttpError,
 };
@@ -152,10 +154,59 @@ impl SpeechProvider for NemoSpeech {
         Ok(Vec::new())
     }
 
+    async fn transcribe_stream(
+        &self,
+        audio: AudioStream,
+        params: TranscribeStreamParams,
+    ) -> Result<CoreTranscriptionStream> {
+        let options = RealtimeOptions {
+            sample_rate: params.sample_rate_hz().get(),
+            ..RealtimeOptions::default()
+        };
+        let events = tokio::select! {
+            biased;
+            () = params.cancellation.cancelled() => return Ok(Box::pin(futures_util::stream::empty())),
+            result = NemoSpeech::transcribe_stream(self, audio, options) => result?,
+        };
+        Ok(map_transcription_stream(
+            events,
+            params.cancellation,
+            |event| match event {
+                TranscriptionEvent::Partial { text } => TranscriptionStreamEvent::Partial { text },
+                TranscriptionEvent::Final { text, words } => TranscriptionStreamEvent::Final {
+                    text,
+                    words: (!words.is_empty()).then_some(words),
+                },
+            },
+        ))
+    }
+
+    async fn diarize(&self, params: &DiarizeParams) -> Result<Diarization> {
+        let spans = NemoSpeech::diarize(
+            self,
+            &params.audio,
+            params.max_speakers.map(std::num::NonZeroU32::get),
+        )
+        .await?;
+        Ok(Diarization {
+            segments: spans
+                .into_iter()
+                .map(|span| DiarizationSegment {
+                    start: span.start,
+                    end: span.end,
+                    speaker: span.speaker,
+                })
+                .collect(),
+        })
+    }
+
     async fn transcribe(&self, params: &TranscribeParams) -> Result<Transcription> {
         validate_speakers(params.max_speakers)?;
         let diarize = params.diarize.unwrap_or(false);
-        let format = params.recording.response_format.unwrap_or_default();
+        let format = params
+            .recording
+            .response_format
+            .unwrap_or(TranscriptionFormat::VerboseJson);
         if diarize && format != TranscriptionFormat::VerboseJson {
             return Err(HttpError::InvalidRequest);
         }

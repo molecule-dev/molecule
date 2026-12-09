@@ -16,7 +16,10 @@ use axum::{
 };
 use futures_util::{StreamExt, stream};
 use molecule_api::{
-    ai_speech::{SpeechProvider, SpeechRecording, TranscribeParams, TranscriptionFormat},
+    ai_speech::{
+        DiarizeParams, SpeechProvider, SpeechRecording, TranscribeParams, TranscribeStreamParams,
+        TranscriptionFormat, TranscriptionStreamEvent,
+    },
     http::HttpError,
 };
 use molecule_api_ai_speech_nemo_speech::{Config, NemoSpeech, RealtimeOptions, TranscriptionEvent};
@@ -96,6 +99,45 @@ async fn nemo_streams_split_pcm_frames_and_waits_for_completed_transcriptions() 
     };
     assert_eq!(text, "rust audio");
     assert_eq!(words[0].speaker.as_deref(), Some("speaker_4"));
+    assert!(events.next().await.is_none());
+}
+
+#[tokio::test]
+async fn nemo_exposes_streaming_and_diarization_through_the_speech_bond() {
+    let (provider, seen) = fixture().await;
+    let provider: &dyn SpeechProvider = &provider;
+    assert!(!provider.streaming_append_only());
+    let diarization = provider
+        .diarize(&DiarizeParams {
+            audio: stereo_wave(),
+            ..DiarizeParams::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(diarization.segments[0].speaker, "speaker_2");
+    assert_eq!(seen.lock().unwrap().diarizations, 1);
+
+    let audio = Box::pin(stream::iter([Ok(vec![0xe8]), Ok(vec![0x03, 0xb8, 0x0b])]));
+    let settings = TranscribeStreamParams {
+        sample_rate: std::num::NonZeroU32::new(8_000),
+        ..TranscribeStreamParams::default()
+    };
+    let mut events = provider.transcribe_stream(audio, settings).await.unwrap();
+    assert!(
+        matches!(events.next().await, Some(TranscriptionStreamEvent::Partial { text }) if text == "rust")
+    );
+    assert!(
+        matches!(events.next().await, Some(TranscriptionStreamEvent::Final { text, words: Some(words) })
+        if text == "rust audio" && words[0].speaker.as_deref() == Some("speaker_4"))
+    );
+    assert!(events.next().await.is_none());
+
+    let cancelled = TranscribeStreamParams::default();
+    cancelled.cancellation.cancel();
+    let mut events = provider
+        .transcribe_stream(Box::pin(stream::pending()), cancelled)
+        .await
+        .unwrap();
     assert!(events.next().await.is_none());
 }
 

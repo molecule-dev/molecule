@@ -9,7 +9,8 @@ use http::{Method, header};
 use molecule_api::{
     ai_speech::{
         AudioStream, SpeechParams, SpeechProvider, SpeechRecording, SpeechResult, SynthesisParams,
-        TimestampGranularity, TranscribeParams, Transcription, TtsAudioFormat, Voice,
+        TimestampGranularity, TranscribeParams, Transcription, TranscriptionFormat, TtsAudioFormat,
+        Voice,
     },
     http::HttpError,
 };
@@ -283,7 +284,7 @@ struct RecordingForm<'a> {
     audio: Bytes,
     filename: &'a str,
     model: &'a str,
-    format: molecule_api::ai_speech::TranscriptionFormat,
+    format: TranscriptionFormat,
     prompt: Option<&'a str>,
     temperature: Option<f64>,
     language: Option<&'a str>,
@@ -313,7 +314,9 @@ impl<'a> RecordingForm<'a> {
             audio: Bytes::copy_from_slice(&recording.audio),
             filename,
             model,
-            format: recording.response_format.unwrap_or_default(),
+            format: recording
+                .response_format
+                .unwrap_or(TranscriptionFormat::VerboseJson),
             prompt: recording.prompt.as_deref(),
             temperature: recording.temperature,
             language: transcription.and_then(|data| data.language.as_deref()),

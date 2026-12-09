@@ -2,7 +2,8 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use molecule_api::{
     ai_speech::{
-        AudioStream, SpeechParams, SpeechProvider, SpeechResult, TranscribeParams, Transcription,
+        AudioStream, SpeechParams, SpeechProvider, SpeechResult, TranscribeParams,
+        TranscribeStreamParams, Transcription, TranscriptionStream as CoreTranscriptionStream,
         Voice,
     },
     http::HttpError,
@@ -14,8 +15,8 @@ use url::Url;
 
 use crate::{
     AudioEncoding, DEFAULT_FINAL_TIMEOUT, Protocol, Result, SAMPLE_RATE, StreamOptions,
-    TranscriptionEvent, TranscriptionStream, connect, endpoint, frame_json, json_message,
-    wav_audio,
+    TranscriptionEvent, TranscriptionStream, connect, core_stream, endpoint, frame_json,
+    json_message, wav_audio,
 };
 
 pub const DEFAULT_AUDIO8_REALTIME_URL: &str = "ws://127.0.0.1:18191/v1/realtime";
@@ -157,6 +158,17 @@ impl SpeechProvider for Audio8 {
 
     async fn list_voices(&self) -> Result<Vec<Voice>> {
         Ok(Vec::new())
+    }
+
+    async fn transcribe_stream(
+        &self,
+        audio: AudioStream,
+        params: TranscribeStreamParams,
+    ) -> Result<CoreTranscriptionStream> {
+        let options = StreamOptions::from_core(params)?;
+        let cancellation = options.cancellation.clone();
+        let events = Audio8::transcribe_stream(self, audio, options).await?;
+        Ok(core_stream(events, cancellation))
     }
 
     async fn transcribe(&self, params: &TranscribeParams) -> Result<Transcription> {

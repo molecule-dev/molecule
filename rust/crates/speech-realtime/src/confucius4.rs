@@ -4,7 +4,8 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use molecule_api::{
     ai_speech::{
-        AudioStream, SpeechParams, SpeechProvider, SpeechResult, TranscribeParams, Transcription,
+        AudioStream, SpeechParams, SpeechProvider, SpeechResult, TranscribeParams,
+        TranscribeStreamParams, Transcription, TranscriptionStream as CoreTranscriptionStream,
         Voice,
     },
     http::HttpError,
@@ -17,8 +18,8 @@ use zeroize::Zeroizing;
 
 use crate::{
     AudioEncoding, DEFAULT_FINAL_TIMEOUT, MAX_TRANSCRIPT_BYTES, Protocol, Result, SAMPLE_RATE,
-    StreamOptions, TranscriptionEvent, TranscriptionStream, connect, endpoint, frame_json,
-    json_message, wav_audio,
+    StreamOptions, TranscriptionEvent, TranscriptionStream, connect, core_stream, endpoint,
+    frame_json, json_message, wav_audio,
 };
 
 pub const DEFAULT_CONFUCIUS4_WS_URL: &str = "ws://127.0.0.1:8272/asr_stream_api_v1";
@@ -146,6 +147,21 @@ impl SpeechProvider for Confucius4 {
 
     async fn list_voices(&self) -> Result<Vec<Voice>> {
         Ok(Vec::new())
+    }
+
+    fn streaming_append_only(&self) -> bool {
+        true
+    }
+
+    async fn transcribe_stream(
+        &self,
+        audio: AudioStream,
+        params: TranscribeStreamParams,
+    ) -> Result<CoreTranscriptionStream> {
+        let options = StreamOptions::from_core(params)?;
+        let cancellation = options.cancellation.clone();
+        let events = Confucius4::transcribe_stream(self, audio, options).await?;
+        Ok(core_stream(events, cancellation))
     }
 
     async fn transcribe(&self, params: &TranscribeParams) -> Result<Transcription> {

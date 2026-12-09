@@ -4,8 +4,9 @@ use futures_util::{StreamExt, stream};
 use hound::{SampleFormat, WavSpec, WavWriter};
 use molecule_api::ai_speech::{
     AudioStream, SpeechProvider, SpeechRecording, TimestampGranularity, TranscribeParams,
+    TranscribeStreamParams, TranscriptionStreamEvent,
 };
-use molecule_api_ai_speech_whistle::{Config, StreamOptions, TranscriptionEvent, Whistle};
+use molecule_api_ai_speech_whistle::{Config, StreamOptions, Whistle};
 
 fn path(key: &str) -> PathBuf {
     PathBuf::from(std::env::var_os(key).unwrap())
@@ -123,27 +124,36 @@ async fn whistle_live_stream_flushes_split_pcm_and_emits_append_only_transcripts
         .map(|frame| Ok(frame.to_vec()))
         .collect::<Vec<_>>();
     let audio: AudioStream = Box::pin(stream::iter(frames));
-    let settings = StreamOptions {
+    let settings = TranscribeStreamParams {
         language: Some("en-US".into()),
-        ..StreamOptions::default()
+        ..TranscribeStreamParams::default()
     };
-    let mut events = provider.transcribe_stream(audio, settings).unwrap();
+    let bonded: &dyn SpeechProvider = &provider;
+    assert!(bonded.streaming_append_only());
+    let mut events = bonded.transcribe_stream(audio, settings).await.unwrap();
     let mut delta = Vec::new();
     let mut last_partial = None;
     let mut final_text = None;
     while let Some(event) = events.next().await {
         assert!(final_text.is_none());
-        match event.unwrap() {
-            TranscriptionEvent::Delta { text } => delta.push(text),
-            TranscriptionEvent::Partial { text } => {
+        match event {
+            TranscriptionStreamEvent::Delta { text } => delta.push(text),
+            TranscriptionStreamEvent::Partial { text } => {
                 assert_ne!(last_partial, Some(text.clone()));
                 last_partial = Some(text);
             }
-            TranscriptionEvent::Final { text } => final_text = Some(text),
+            TranscriptionStreamEvent::Final { text, words: None } => final_text = Some(text),
+            _ => panic!("unexpected Whistle stream event"),
         }
     }
     let text = final_text.unwrap();
     assert_eq!(text, delta.join(" "));
     assert!(text.to_lowercase().contains("speech recognition test"));
+    let params = TranscribeStreamParams::default();
+    let cancellation = params.cancellation.clone();
+    let pending: AudioStream = Box::pin(stream::pending());
+    let mut cancelled = bonded.transcribe_stream(pending, params).await.unwrap();
+    cancellation.cancel();
+    assert!(cancelled.next().await.is_none());
     drop(stalled);
 }

@@ -18,7 +18,8 @@ use base64::{Engine, engine::general_purpose::STANDARD};
 use futures_util::{SinkExt, Stream, StreamExt, stream};
 use molecule_api::{
     ai_speech::{
-        AudioStream,
+        AudioStream, TranscribeStreamParams, TranscriptionStream as CoreTranscriptionStream,
+        TranscriptionStreamEvent, map_transcription_stream,
         pcm::{Pcm, SAMPLE_RATE, target_wave},
     },
     http::HttpError,
@@ -62,6 +63,21 @@ impl Default for StreamOptions {
     }
 }
 
+impl StreamOptions {
+    fn from_core(params: TranscribeStreamParams) -> Result<Self> {
+        if params.diarize == Some(true) {
+            return Err(HttpError::InvalidRequest);
+        }
+        Ok(Self {
+            sample_rate: params.sample_rate_hz().get(),
+            language: params.language,
+            model: params.model,
+            prompt: params.prompt,
+            cancellation: params.cancellation,
+        })
+    }
+}
+
 #[derive(Clone, Debug, Eq, PartialEq, Serialize)]
 #[serde(tag = "type", rename_all = "kebab-case")]
 pub enum TranscriptionEvent {
@@ -72,6 +88,18 @@ pub enum TranscriptionEvent {
 }
 
 pub type TranscriptionStream = Pin<Box<dyn Stream<Item = Result<TranscriptionEvent>> + Send>>;
+
+fn core_stream(
+    events: TranscriptionStream,
+    cancellation: CancellationToken,
+) -> CoreTranscriptionStream {
+    map_transcription_stream(events, cancellation, |event| match event {
+        TranscriptionEvent::Partial { text } => TranscriptionStreamEvent::Partial { text },
+        TranscriptionEvent::Delta { text } => TranscriptionStreamEvent::Delta { text },
+        TranscriptionEvent::Final { text } => TranscriptionStreamEvent::Final { text, words: None },
+        TranscriptionEvent::TurnEnd => TranscriptionStreamEvent::TurnEnd,
+    })
+}
 
 fn endpoint(url: &str) -> Result<Url> {
     let url = Url::parse(url).map_err(|_| HttpError::InvalidConfiguration)?;
