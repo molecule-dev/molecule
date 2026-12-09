@@ -1,12 +1,14 @@
 use std::{collections::BTreeMap, sync::Arc};
 
 use axum::extract::{OriginalUri, State};
+use axum::http::StatusCode;
 use axum::routing::get;
 use axum::{Json, Router};
 use molecule_api::bond::Registry;
 use molecule_api::geolocation::{
     AutocompleteOptions, DistanceUnit, GeolocationClient, GeolocationProvider, LatLng,
 };
+use molecule_api::{http::HttpError, secrets::Definitions};
 use molecule_api_geolocation_mapbox::{Mapbox, Options};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::mpsc};
@@ -16,31 +18,55 @@ use uuid::Uuid;
 async fn reply(
     State(observed): State<mpsc::UnboundedSender<(String, BTreeMap<String, String>)>>,
     OriginalUri(uri): OriginalUri,
-) -> Json<Value> {
-    let query = form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
-        .into_owned()
-        .collect();
+) -> (StatusCode, Json<Value>) {
+    let query: BTreeMap<String, String> =
+        form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
+            .into_owned()
+            .collect();
+    let denied = query
+        .get("q")
+        .is_some_and(|address| address == "rust-denied");
     observed.send((uri.path().to_owned(), query)).unwrap();
-    if uri.path().ends_with("suggest") {
-        Json(
-            json!({"suggestions":[{"mapbox_id":"rust-suggestion","name":"Rust","place_formatted":"Rust, Germany","full_address":"Rust, Baden-Württemberg, Germany"}]}),
+    if denied {
+        (
+            StatusCode::FORBIDDEN,
+            Json(json!({"message":"rust-mapbox-fixture"})),
+        )
+    } else if uri.path().ends_with("suggest") {
+        (
+            StatusCode::OK,
+            Json(
+                json!({"suggestions":[{"mapbox_id":"rust-suggestion","name":"Rust","place_formatted":"Rust, Germany","full_address":"Rust, Baden-Württemberg, Germany"}]}),
+            ),
         )
     } else {
-        Json(json!({"features":[{
-            "geometry":{"coordinates":[7.72,48.26]},
-            "bbox":[7.70,48.24,7.74,48.28],
-            "properties":{"mapbox_id":"rust-location","name":"Rust","place_formatted":"Rust, Germany","full_address":"Rust, Baden-Württemberg, Germany",
-                "context":{
-                    "country":{"name":"Germany","country_code":"de"},"region":{"name":"Baden-Württemberg","region_code":"BW"},
-                    "place":{"name":"Rust"},"postcode":{"name":"77977"},"address":{"address_number":"1","name":"Rust fixture street"}
+        (
+            StatusCode::OK,
+            Json(json!({"features":[{
+                "geometry":{"coordinates":[7.72,48.26]},
+                "bbox":[7.70,48.24,7.74,48.28],
+                "properties":{"mapbox_id":"rust-location","name":"Rust","place_formatted":"Rust, Germany","full_address":"Rust, Baden-Württemberg, Germany",
+                    "context":{
+                        "country":{"name":"Germany","country_code":"de"},"region":{"name":"Baden-Württemberg","region_code":"BW"},
+                        "place":{"name":"Rust"},"postcode":{"name":"77977"},"address":{"address_number":"1","name":"Rust fixture street"}
+                    }
                 }
-            }
-        }]}))
+            }]})),
+        )
     }
 }
 
 #[tokio::test]
 async fn mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions() {
+    let catalog = Definitions::default();
+    Mapbox::register_secrets(&catalog);
+    let access = catalog.get("MAPBOX_ACCESS_TOKEN").unwrap();
+    assert!(access.required);
+    assert_eq!(
+        access.help_url.as_deref(),
+        Some("https://account.mapbox.com/access-tokens/")
+    );
+    assert_eq!(access.example.as_deref(), Some("pk.ey..."));
     let (observed, mut requests) = mpsc::unbounded_channel();
     let app = Router::new()
         .route("/search/geocode/v6/forward", get(reply))
@@ -124,6 +150,9 @@ async fn mapbox_preserves_v6_coordinates_structured_addresses_and_suggestions() 
     let kilometers = provider.distance(point, other, DistanceUnit::Km);
     assert!((73.0..75.0).contains(&kilometers));
     assert!((45.0..47.0).contains(&provider.distance(point, other, DistanceUnit::Mi)));
+    let error = provider.geocode("rust-denied").await.unwrap_err();
+    assert_eq!(error, HttpError::Rejected(403));
+    assert!(!format!("{error:?} {error}").contains("rust-mapbox-fixture"));
     server.abort();
 }
 

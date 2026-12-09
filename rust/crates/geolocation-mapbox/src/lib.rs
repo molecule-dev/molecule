@@ -9,10 +9,13 @@ use molecule_api::geolocation::{
     PlaceSuggestion,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions, SecretValue, environment};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde_json::Value;
 use url::Url;
+
+const ACCESS_TOKEN: &str = "MAPBOX_ACCESS_TOKEN";
 
 pub struct Options {
     pub base_url: String,
@@ -34,11 +37,22 @@ impl Default for Options {
 
 pub struct Mapbox {
     client: ServiceClient,
-    token: String,
+    token: SecretValue,
     options: Options,
 }
 
 impl Mapbox {
+    /// Publish the credential name and setup metadata for configuration reporting.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut token = Definition::required(
+            ACCESS_TOKEN,
+            "Mapbox access token — Copy the default public token (or create a scoped one) from your Mapbox account.",
+        );
+        token.help_url = Some("https://account.mapbox.com/access-tokens/".into());
+        token.example = Some("pk.ey...".into());
+        definitions.register(token);
+    }
+
     pub fn new(token: &str, options: Options) -> Result<Self, HttpError> {
         let endpoint =
             Url::parse(&options.base_url).map_err(|_| HttpError::InvalidConfiguration)?;
@@ -48,19 +62,18 @@ impl Mapbox {
         let client = ServiceClient::new(endpoint.as_str(), None, options.timeout)?;
         Ok(Self {
             client,
-            token: token.to_owned(),
+            token: SecretValue::new(token),
             options,
         })
     }
 
     pub fn from_env() -> Result<Self, HttpError> {
-        let token =
-            std::env::var("MAPBOX_ACCESS_TOKEN").map_err(|_| HttpError::InvalidConfiguration)?;
+        let token = environment(ACCESS_TOKEN).ok_or(HttpError::InvalidConfiguration)?;
         let mut options = Options::default();
         if let Ok(url) = std::env::var("MAPBOX_BASE_URL") {
             options.base_url = url;
         }
-        Self::new(&token, options)
+        Self::new(token.expose(), options)
     }
 
     async fn query(&self, path: &[&str], query: &[(&str, String)]) -> Result<Value, HttpError> {
@@ -68,7 +81,7 @@ impl Mapbox {
         let request = self
             .client
             .request(Method::GET, path)?
-            .query(&[("access_token", self.token.as_str())])
+            .query(&[("access_token", self.token.expose())])
             .query(query);
         json(accepted(send(request).await?)?).await
     }
