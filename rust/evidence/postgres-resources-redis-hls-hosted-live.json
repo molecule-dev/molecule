@@ -51,5 +51,8 @@
       ]
     }
   },
-  "coverage": "Docker PostgreSQL for project, review, workspace and activity-feed routes, native queued leases on Docker Redis, and real FFmpeg HLS segmentation and adaptive transcoding."
+  "coverage": "Docker PostgreSQL for project, review, workspace and activity-feed routes, native queued leases on Docker Redis, and real FFmpeg HLS segmentation and adaptive transcoding.",
+  "localRechecks": [
+    "rust/evidence/native-queue-brokers-live.json"
+  ]
 }

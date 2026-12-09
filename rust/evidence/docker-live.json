@@ -131,5 +131,8 @@
         }
       ]
     }
-  }
+  },
+  "localRechecks": [
+    "rust/evidence/native-queue-brokers-live.json"
+  ]
 }
