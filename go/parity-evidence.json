@@ -11397,11 +11397,12 @@
     ]
   },
   "@molecule/api-resource-room-type": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/roomtype/catalog.go",
       "go/app/room_types.go",
-      "go/resources/roomtype/browser_js.go"
+      "go/resources/roomtype/browser_js.go",
+      "go/resources/roomtype/request.go"
     ],
     "checks": [
       {
@@ -11452,6 +11453,18 @@
         "path": "go/app/room_types_test.go",
         "case": "TestPostgreSQLRoomTypeHTTP",
         "receipt": "go/evidence/local-live-room-status-7ec42a5f37.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/room_types_test.go",
+        "case": "TestSQLiteRoomTypeHTTP",
+        "receipt": "go/evidence/local-live-room-type-b71f1bfbf9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/room_types_test.go",
+        "case": "TestPostgreSQLRoomTypeHTTP",
+        "receipt": "go/evidence/local-live-room-type-b71f1bfbf9.json"
       }
     ]
   },
