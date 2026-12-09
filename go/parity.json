@@ -7891,6 +7891,22 @@
           "path": "go/utilities/exportpptx/pptx_test.go",
           "case": "TestOfficeLive",
           "receipt": "go/evidence/local-live-powerpoint-libreoffice-329a4019ac.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestLegacyAndResolvedImageDataURIs"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/export-pptx"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/utilities/exportpptx/pptx_test.go",
+          "case": "TestOfficeLive",
+          "receipt": "go/evidence/local-live-powerpoint-libreoffice-75f2dd217d.json"
         }
       ],
       "implementation": [
@@ -7898,7 +7914,8 @@
         "go/utilities/exportpptx/document.go",
         "go/utilities/exportpptx/drawing.go",
         "go/utilities/exportpptx/chart.go",
-        "go/utilities/exportpptx/http.go"
+        "go/utilities/exportpptx/http.go",
+        "go/utilities/exportpptx/browser_js.go"
       ]
     },
     "@molecule/api-external-auth": {
