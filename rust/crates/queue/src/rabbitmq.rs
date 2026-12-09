@@ -4,7 +4,10 @@ pub use settings::RabbitMqOptions;
 use settings::Settings;
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::sync::{Arc, Mutex};
+use std::sync::{
+    Arc, Mutex, Weak,
+    atomic::{AtomicBool, Ordering},
+};
 use std::time::{Duration, SystemTime};
 
 use lapin::acker::Acker;
@@ -30,6 +33,10 @@ use uuid::Uuid;
 
 /// RabbitMQ queues using durable delivery and publisher confirmations.
 pub struct RabbitMq {
+    shared: Arc<Shared>,
+}
+
+struct Shared {
     settings: Settings,
     state: tokio::sync::Mutex<Broker>,
 }
@@ -56,26 +63,11 @@ impl RabbitMq {
 
     fn new(settings: Settings) -> Self {
         Self {
-            settings,
-            state: tokio::sync::Mutex::new(Broker::default()),
+            shared: Arc::new(Shared {
+                settings,
+                state: tokio::sync::Mutex::new(Broker::default()),
+            }),
         }
-    }
-
-    async fn connect<'a>(&self, state: &'a mut Broker) -> Result<&'a Connection, QueueError> {
-        if state.closed {
-            return Err(QueueError::Closed);
-        }
-        if state.connection.is_none() {
-            let connection = timeout(
-                self.settings.connect_timeout,
-                Connection::connect(self.settings.url.expose(), ConnectionProperties::default()),
-            )
-            .await
-            .map_err(|_| QueueError::Unavailable)?
-            .map_err(|_| QueueError::Unavailable)?;
-            state.connection = Some(connection);
-        }
-        state.connection.as_ref().ok_or(QueueError::Unavailable)
     }
 
     /// Register the noncritical broker probe and the ordered shutdown with the application's lifecycle.
@@ -116,32 +108,67 @@ impl RabbitMq {
     }
 }
 
+impl Shared {
+    async fn connect<'a>(&self, state: &'a mut Broker) -> Result<&'a Connection, QueueError> {
+        if state.closed {
+            return Err(QueueError::Closed);
+        }
+        if !state
+            .connection
+            .as_ref()
+            .is_some_and(|connection| connection.status().connected())
+        {
+            let connection = timeout(
+                self.settings.connect_timeout,
+                Connection::connect(self.settings.url.expose(), ConnectionProperties::default()),
+            )
+            .await
+            .map_err(|_| QueueError::Unavailable)?
+            .map_err(|_| QueueError::Unavailable)?;
+            state.connection = Some(connection);
+        }
+        state.connection.as_ref().ok_or(QueueError::Unavailable)
+    }
+
+    async fn open_queue(
+        &self,
+        state: &mut Broker,
+        name: &QueueName,
+    ) -> Result<Channel, QueueError> {
+        let channel = self
+            .connect(state)
+            .await?
+            .create_channel()
+            .await
+            .map_err(|_| QueueError::Unavailable)?;
+        if let Some(prefetch) = self.settings.prefetch {
+            channel
+                .basic_qos(prefetch.get(), BasicQosOptions::default())
+                .await
+                .map_err(|_| QueueError::Unavailable)?;
+        }
+        channel
+            .confirm_select(ConfirmSelectOptions::default())
+            .await
+            .map_err(|_| QueueError::Unavailable)?;
+        declare(&channel, name.as_str(), FieldTable::default()).await?;
+        Ok(channel)
+    }
+}
+
 impl QueueProvider for RabbitMq {
     fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
         Box::pin(async move {
-            let mut broker = self.state.lock().await;
+            let mut broker = self.shared.state.lock().await;
             if let Some(queue) = broker.queues.get(&name) {
                 return Ok(queue.clone() as Arc<dyn Queue>);
             }
-            let connection = self.connect(&mut broker).await?;
-            let channel = connection
-                .create_channel()
-                .await
-                .map_err(|_| QueueError::Unavailable)?;
-            if let Some(prefetch) = self.settings.prefetch {
-                channel
-                    .basic_qos(prefetch.get(), BasicQosOptions::default())
-                    .await
-                    .map_err(|_| QueueError::Unavailable)?;
-            }
-            channel
-                .confirm_select(ConfirmSelectOptions::default())
-                .await
-                .map_err(|_| QueueError::Unavailable)?;
-            declare(&channel, name.as_str(), FieldTable::default()).await?;
+            let channel = self.shared.open_queue(&mut broker, &name).await?;
             let queue = Arc::new(RabbitQueue {
                 name: name.clone(),
-                channel,
+                provider: Arc::downgrade(&self.shared),
+                channel: tokio::sync::Mutex::new(channel),
+                retired: AtomicBool::new(false),
                 wait_queues: Mutex::default(),
             });
             broker.queues.insert(name, queue.clone());
@@ -150,36 +177,45 @@ impl QueueProvider for RabbitMq {
     }
 
     fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
-        Box::pin(async { Ok(self.state.lock().await.queues.keys().cloned().collect()) })
+        Box::pin(async {
+            Ok(self
+                .shared
+                .state
+                .lock()
+                .await
+                .queues
+                .keys()
+                .cloned()
+                .collect())
+        })
     }
 
     fn delete_queue(&self, name: QueueName) -> QueueFuture<'_, ()> {
         Box::pin(async move {
-            let mut broker = self.state.lock().await;
-            if let Some(queue) = broker.queues.get(&name) {
+            let mut broker = self.shared.state.lock().await;
+            if let Some(queue) = broker.queues.get(&name).cloned() {
+                let channel = queue.channel_with_broker(&self.shared, &mut broker).await?;
                 let waits = queue
                     .wait_queues
                     .lock()
                     .expect("RabbitMQ delay queue lock poisoned")
                     .clone();
                 for name in waits {
-                    queue
-                        .channel
+                    channel
                         .queue_delete(&name, QueueDeleteOptions::default())
                         .await
                         .map_err(|_| QueueError::Unavailable)?;
                 }
-                queue
-                    .channel
+                channel
                     .queue_delete(name.as_str(), QueueDeleteOptions::default())
                     .await
                     .map_err(|_| QueueError::Unavailable)?;
-                queue
-                    .channel
+                queue.retired.store(true, Ordering::Release);
+                broker.queues.remove(&name);
+                channel
                     .close(200, "queue removed")
                     .await
                     .map_err(|_| QueueError::Unavailable)?;
-                broker.queues.remove(&name);
             }
             Ok(())
         })
@@ -187,8 +223,8 @@ impl QueueProvider for RabbitMq {
 
     fn ping(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
-            let mut broker = self.state.lock().await;
-            let connection = self.connect(&mut broker).await?;
+            let mut broker = self.shared.state.lock().await;
+            let connection = self.shared.connect(&mut broker).await?;
             let channel = connection
                 .create_channel()
                 .await
@@ -202,7 +238,7 @@ impl QueueProvider for RabbitMq {
 
     fn close(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
-            let mut broker = self.state.lock().await;
+            let mut broker = self.shared.state.lock().await;
             broker.closed = true;
             broker.queues.clear();
             if let Some(connection) = broker.connection.take() {
@@ -218,7 +254,9 @@ impl QueueProvider for RabbitMq {
 
 struct RabbitQueue {
     name: QueueName,
-    channel: Channel,
+    provider: Weak<Shared>,
+    channel: tokio::sync::Mutex<Channel>,
+    retired: AtomicBool,
     wait_queues: Mutex<BTreeSet<String>>,
 }
 
@@ -241,7 +279,28 @@ async fn declare(
 }
 
 impl RabbitQueue {
-    async fn publish_to(&self, delay: Duration) -> Result<String, QueueError> {
+    async fn channel(&self) -> Result<Channel, QueueError> {
+        let provider = self.provider.upgrade().ok_or(QueueError::Closed)?;
+        let mut broker = provider.state.lock().await;
+        self.channel_with_broker(&provider, &mut broker).await
+    }
+
+    async fn channel_with_broker(
+        &self,
+        provider: &Shared,
+        broker: &mut Broker,
+    ) -> Result<Channel, QueueError> {
+        if broker.closed || self.retired.load(Ordering::Acquire) {
+            return Err(QueueError::Closed);
+        }
+        let mut channel = self.channel.lock().await;
+        if !channel.status().connected() {
+            *channel = provider.open_queue(broker, &self.name).await?;
+        }
+        Ok(channel.clone())
+    }
+
+    async fn publish_to(&self, channel: &Channel, delay: Duration) -> Result<String, QueueError> {
         if delay.is_zero() {
             return Ok(self.name.as_str().to_owned());
         }
@@ -261,7 +320,7 @@ impl RabbitQueue {
             "x-dead-letter-routing-key".into(),
             AMQPValue::LongString(self.name.as_str().into()),
         );
-        declare(&self.channel, &wait, arguments).await?;
+        declare(channel, &wait, arguments).await?;
         self.wait_queues
             .lock()
             .expect("RabbitMQ delay queue lock poisoned")
@@ -302,9 +361,9 @@ impl Queue for RabbitQueue {
                 .with_timestamp(seconds)
                 .with_headers(headers);
             let wire = serde_json::to_vec(&message.body).map_err(|_| QueueError::InvalidMessage)?;
-            let queue = self.publish_to(message.delay).await?;
-            let confirm = self
-                .channel
+            let channel = self.channel().await?;
+            let queue = self.publish_to(&channel, message.delay).await?;
+            let confirm = channel
                 .basic_publish(
                     "",
                     &queue,
@@ -333,8 +392,8 @@ impl Queue for RabbitQueue {
                 .checked_add(options.wait)
                 .ok_or(QueueError::InvalidMessage)?;
             while received.len() < options.max_messages {
-                let message = self
-                    .channel
+                let channel = self.channel().await?;
+                let message = channel
                     .basic_get(self.name.as_str(), BasicGetOptions::default())
                     .await
                     .map_err(|_| QueueError::Unavailable)?;
@@ -368,7 +427,10 @@ impl Queue for RabbitQueue {
                         id,
                         Some(count),
                         timestamp,
-                        Box::new(RabbitReceipt(Some(message.acker))),
+                        Box::new(RabbitReceipt {
+                            acker: Some(message.acker),
+                            channel,
+                        }),
                     ));
                 } else if !received.is_empty() || Instant::now() >= deadline {
                     break;
@@ -386,17 +448,20 @@ impl Queue for RabbitQueue {
 
     fn size(&self) -> QueueFuture<'_, usize> {
         Box::pin(async {
-            Ok(
-                declare(&self.channel, self.name.as_str(), FieldTable::default())
-                    .await?
-                    .message_count() as usize,
+            Ok(declare(
+                &self.channel().await?,
+                self.name.as_str(),
+                FieldTable::default(),
             )
+            .await?
+            .message_count() as usize)
         })
     }
 
     fn purge(&self) -> QueueFuture<'_, ()> {
         Box::pin(async {
-            self.channel
+            self.channel()
+                .await?
                 .queue_purge(self.name.as_str(), QueuePurgeOptions::default())
                 .await
                 .map(|_| ())
@@ -405,12 +470,18 @@ impl Queue for RabbitQueue {
     }
 }
 
-struct RabbitReceipt(Option<Acker>);
+struct RabbitReceipt {
+    acker: Option<Acker>,
+    channel: Channel,
+}
 
 impl Receipt for RabbitReceipt {
     fn complete(mut self: Box<Self>, disposition: Disposition) -> QueueFuture<'static, ()> {
         Box::pin(async move {
-            let acker = self.0.take().ok_or(QueueError::InvalidReceipt)?;
+            let acker = self.acker.take().ok_or(QueueError::InvalidReceipt)?;
+            if !self.channel.status().connected() {
+                return Err(QueueError::InvalidReceipt);
+            }
             let settled = match disposition {
                 Disposition::Ack => acker.ack(BasicAckOptions::default()).await,
                 Disposition::Retry | Disposition::Reject => {
@@ -434,18 +505,19 @@ impl Receipt for RabbitReceipt {
 
 impl Drop for RabbitReceipt {
     fn drop(&mut self) {
-        if let Some(acker) = self.0.take() {
-            if let Ok(runtime) = tokio::runtime::Handle::try_current() {
-                runtime.spawn(async move {
-                    // If the channel closed, RabbitMQ already owns redelivery of its unacked messages.
-                    let _requeue = acker
-                        .nack(BasicNackOptions {
-                            requeue: true,
-                            ..BasicNackOptions::default()
-                        })
-                        .await;
-                });
-            }
+        // A closed channel already returned its unacknowledged messages to the broker.
+        if self.channel.status().connected()
+            && let Some(acker) = self.acker.take()
+            && let Ok(runtime) = tokio::runtime::Handle::try_current()
+        {
+            runtime.spawn(async move {
+                let _requeue = acker
+                    .nack(BasicNackOptions {
+                        requeue: true,
+                        ..BasicNackOptions::default()
+                    })
+                    .await;
+            });
         }
     }
 }

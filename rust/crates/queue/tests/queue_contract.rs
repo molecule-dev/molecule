@@ -1,4 +1,11 @@
-use std::{num::NonZeroU32, sync::Arc, time::Duration};
+use std::{
+    num::NonZeroU32,
+    sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    },
+    time::Duration,
+};
 
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
@@ -11,7 +18,14 @@ use molecule_api::secrets::SecretValue;
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use molecule_api_queue::{Memory, MemoryOptions, RabbitMq, RabbitMqOptions, RedisQueue};
 use serde_json::json;
-use tokio::sync::mpsc;
+use tokio::{
+    io::copy_bidirectional,
+    net::{TcpListener, TcpStream},
+    sync::{mpsc, watch},
+    task::JoinSet,
+    time::{sleep, timeout},
+};
+use url::Url;
 use uuid::Uuid;
 
 struct Translations;
@@ -739,6 +753,117 @@ async fn rabbitmq_live_queue_contract() {
     assert_eq!(shutdown.hooks[0].name, "queue");
     assert!(shutdown.hooks[0].ok);
     assert_eq!(lazy.ping().await, Err(QueueError::Closed));
+}
+
+#[tokio::test]
+#[ignore = "requires isolated RabbitMQ backing service in RABBITMQ_URL"]
+async fn rabbitmq_live_queue_contract_recovers_existing_handles_after_transport_drop() {
+    let endpoint = std::env::var("RABBITMQ_URL").expect("set the isolated RabbitMQ URL");
+    let mut endpoint = Url::parse(&endpoint).expect("valid RabbitMQ endpoint");
+    assert_eq!(endpoint.scheme(), "amqp");
+    let target_host = endpoint.host_str().expect("RabbitMQ host").to_owned();
+    let target_port = endpoint.port().unwrap_or(5672);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    endpoint.set_host(Some("127.0.0.1")).unwrap();
+    endpoint
+        .set_port(Some(listener.local_addr().unwrap().port()))
+        .unwrap();
+    let (interrupt, generation) = watch::channel(0_u8);
+    let accepted = Arc::new(AtomicUsize::new(0));
+    let proxy_connections = accepted.clone();
+    let proxy = tokio::spawn(async move {
+        let mut tunnels = JoinSet::new();
+        loop {
+            tokio::select! {
+                result = listener.accept() => {
+                    let (mut downstream, _) = result.unwrap();
+                    let target_host = target_host.clone();
+                    let mut generation = generation.clone();
+                    // Mark the current generation before handing the socket off to its task.
+                    generation.borrow_and_update();
+                    proxy_connections.fetch_add(1, Ordering::SeqCst);
+                    tunnels.spawn(async move {
+                        tokio::select! {
+                            _ = generation.changed() => {},
+                            _ = async {
+                                let mut upstream = TcpStream::connect((target_host.as_str(), target_port)).await?;
+                                copy_bidirectional(&mut downstream, &mut upstream).await
+                            } => {},
+                        }
+                    });
+                },
+                _ = tunnels.join_next(), if !tunnels.is_empty() => {},
+            }
+        }
+    });
+
+    let provider = RabbitMq::open(endpoint.as_str()).await.unwrap();
+    let name = QueueName::new(format!("rust-rabbit-recover-{}", Uuid::new_v4().simple())).unwrap();
+    let queue = provider.queue(name.clone()).await.unwrap();
+    let initial_id = queue
+        .send(Message::new(json!("rust-before-drop")))
+        .await
+        .unwrap();
+    let before_drop = queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(before_drop.id, initial_id);
+    assert_eq!(before_drop.receive_count, Some(1));
+    let (observed, mut deliveries) = mpsc::unbounded_channel();
+    let subscription = subscribe(queue.clone(), ReceiveOptions::default(), move |delivery| {
+        let outcome = observed.send((
+            delivery.id.clone(),
+            delivery.body.clone(),
+            delivery.receive_count,
+        ));
+        Box::pin(async move { outcome.map_err(|_| QueueError::Closed) })
+    });
+
+    interrupt.send(1).unwrap();
+    timeout(Duration::from_secs(12), async {
+        loop {
+            let ready = provider.ping().await.is_ok();
+            if ready && accepted.load(Ordering::SeqCst) >= 2 && queue.size().await.is_ok() {
+                break;
+            }
+            sleep(Duration::from_millis(25)).await;
+        }
+    })
+    .await
+    .expect("existing queue handle recovered after the isolated TCP drop");
+    assert_eq!(
+        timeout(Duration::from_secs(2), before_drop.ack())
+            .await
+            .expect("stale receipt was rejected promptly"),
+        Err(QueueError::InvalidReceipt)
+    );
+    let fresh_id = queue
+        .send(Message::new(json!("rust-after-drop")))
+        .await
+        .unwrap();
+    let recovered = timeout(Duration::from_secs(8), async {
+        (
+            deliveries.recv().await.unwrap(),
+            deliveries.recv().await.unwrap(),
+        )
+    })
+    .await
+    .expect("existing subscription resumed after the isolated TCP drop");
+    assert_eq!(
+        recovered.0,
+        (initial_id, json!("rust-before-drop"), Some(2))
+    );
+    assert_eq!(recovered.1, (fresh_id, json!("rust-after-drop"), Some(1)));
+
+    subscription.unsubscribe().await;
+    provider.delete_queue(name).await.unwrap();
+    assert_eq!(queue.size().await, Err(QueueError::Closed));
+    provider.close().await.unwrap();
+    proxy.abort();
+    assert!(proxy.await.unwrap_err().is_cancelled());
 }
 
 #[tokio::test]
