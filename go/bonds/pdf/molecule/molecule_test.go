@@ -197,3 +197,66 @@ func TestHostedPDFAmbientScopeMetadataAndWatermarkSuccess(t *testing.T) {
 		t.Fatal("hosted PDF did not advertise its required project credential")
 	}
 }
+
+func TestHostedPDFRejectsInvalidInputsBeforeNetwork(t *testing.T) {
+	var calls atomic.Int32
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		calls.Add(1)
+		w.WriteHeader(http.StatusInternalServerError)
+	}))
+	t.Cleanup(upstream.Close)
+	provider, err := molecule.New(molecule.Config{APIKey: "go-pdf-local-check", ServicesURL: upstream.URL})
+	if err != nil {
+		t.Fatal("could not configure the hosted PDF validation fixture")
+	}
+	ctx := t.Context()
+	document := make([]byte, molecule.MaxDocumentBytes+1)
+	limit := document[:molecule.MaxDocumentBytes]
+	for _, test := range []struct {
+		name   string
+		status int
+		call   func() error
+	}{
+		{"empty HTML", 400, func() error { _, err := provider.Render(ctx, "", nil); return err }},
+		{"empty merge", 400, func() error { _, err := provider.Merge(ctx, nil); return err }},
+		{"empty merge entry", 400, func() error { _, err := provider.Merge(ctx, [][]byte{nil}); return err }},
+		{"merge count", 413, func() error {
+			_, err := provider.Merge(ctx, make([][]byte, molecule.MaxMergeInputs+1))
+			return err
+		}},
+		{"individual document size", 413, func() error {
+			_, err := provider.Merge(ctx, [][]byte{document})
+			return err
+		}},
+		{"aggregate merge size", 413, func() error {
+			_, err := provider.Merge(ctx, [][]byte{limit, limit, limit, limit})
+			return err
+		}},
+		{"empty watermark document", 400, func() error {
+			_, err := provider.AddWatermark(ctx, nil, "Go text", nil)
+			return err
+		}},
+		{"oversized watermark document", 413, func() error {
+			_, err := provider.AddWatermark(ctx, document, "Go text", nil)
+			return err
+		}},
+		{"blank watermark", 400, func() error {
+			_, err := provider.AddWatermark(ctx, []byte("go-pdf"), " \t", nil)
+			return err
+		}},
+		{"long watermark", 400, func() error {
+			_, err := provider.AddWatermark(ctx, []byte("go-pdf"), strings.Repeat("🧪", molecule.MaxWatermarkChars/2+1), nil)
+			return err
+		}},
+	} {
+		t.Run(test.name, func(t *testing.T) {
+			var refusal *molecule.ServiceError
+			if err := test.call(); !errors.As(err, &refusal) || refusal.Status != test.status {
+				t.Fatalf("hosted PDF input returned the wrong refusal: %v", err)
+			}
+		})
+	}
+	if calls.Load() != 0 {
+		t.Fatal("invalid PDF input contacted the hosted service")
+	}
+}
