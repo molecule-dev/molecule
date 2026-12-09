@@ -290,7 +290,13 @@ async fn mailgun_inbound_checks_a_synthetic_signature_with_configured_key() {
         Utc::now().timestamp(),
         &[("Subject", "rust-synthetic signing verification")],
     );
-    let provider = MailgunInbound::from_environment(Arc::new(Registry::default()));
+    let application = Registry::default();
+    let provider = InboundEmailClient::new(&application);
+    provider
+        .set_provider(Arc::new(MailgunInbound::from_environment(Arc::new(
+            Registry::default(),
+        ))))
+        .unwrap();
     assert!(
         provider
             .verify_signature(&http::HeaderMap::new(), &payload)
