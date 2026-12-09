@@ -1,5 +1,9 @@
 //! Upload streams, cancellation, and portable storage operations.
 
+mod download;
+
+pub use download::{INLINE_UPLOAD_TYPES, SendUploadOptions, is_inline_upload_type, send_upload};
+
 use std::fmt;
 use std::pin::Pin;
 
@@ -72,14 +76,21 @@ impl fmt::Display for UploadError {
 
 impl std::error::Error for UploadError {}
 
-/// Determine whether the MIME type requires explicit permission to store.
-pub fn is_active_type(mime_type: &str) -> bool {
-    let base = mime_type
+/// Normalize a declared MIME type by removing parameters.
+pub fn base_upload_type(mime_type: &str) -> String {
+    mime_type
         .split(';')
         .next()
         .unwrap_or_default()
-        .trim()
-        .to_ascii_lowercase();
+        .trim_matches(|character: char| {
+            character == '\u{feff}' || (character.is_whitespace() && character != '\u{0085}')
+        })
+        .to_lowercase()
+}
+
+/// Determine whether the MIME type requires explicit permission to store.
+pub fn is_active_type(mime_type: &str) -> bool {
+    let base = base_upload_type(mime_type);
     let subtype = base
         .split_once('/')
         .map_or(base.as_str(), |(_, subtype)| subtype);

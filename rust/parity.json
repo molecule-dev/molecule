@@ -15994,6 +15994,21 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "upload_downloads_use_the_safe_disposition_and_stream_the_original_bytes",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_download_contract.rs"
+        },
+        {
+          "case": "upload_download_names_are_bounded_and_encoded_for_both_header_parameters",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_download_contract.rs"
+        },
+        {
+          "case": "upload_download_transmits_stream_failures_to_the_response_body",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_download_contract.rs"
+        },
+        {
           "case": "upload_content_and_deployment_paths_fail_closed",
           "mode": "contract",
           "path": "rust/crates/s3/tests/s3_contract.rs"
@@ -16027,6 +16042,7 @@
       ],
       "implementation": [
         "rust/crates/molecule-api/src/uploads.rs",
+        "rust/crates/molecule-api/src/uploads/download.rs",
         "rust/crates/molecule-api/src/middleware/upload.rs"
       ]
     },
