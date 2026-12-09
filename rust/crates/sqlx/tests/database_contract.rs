@@ -1,6 +1,8 @@
 use std::error::Error;
+use std::num::NonZeroU32;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use molecule_api::{
     bond::Registry,
@@ -11,7 +13,8 @@ use molecule_api::{
 };
 use molecule_api_process_lifecycle_axum::Lifecycle;
 use molecule_api_sqlx::{
-    ConfiguredSqlitePool, Failure, FailureReporter, Operation, Postgres, Sqlite, SqliteSettings,
+    ConfiguredSqlitePool, Failure, FailureReporter, Operation, Postgres, PostgresSettings, Sqlite,
+    SqliteSettings,
 };
 use url::Url;
 use uuid::Uuid;
@@ -359,7 +362,49 @@ async fn sqlite_bindings_pragmas_returning_and_rollback() {
 
 #[tokio::test]
 #[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
-async fn postgres_bindings_metadata_errors_and_rollback() {
+async fn postgres_applies_session_timeouts_to_every_configured_pool_connection() {
+    let url = disposable_postgres_url();
+    let (events, reporter) = failures();
+    let database = Postgres::open_with_settings(
+        &url,
+        PostgresSettings {
+            max_connections: NonZeroU32::new(2).unwrap(),
+            acquire_timeout: Duration::from_secs(2),
+            ..PostgresSettings::default()
+        },
+        reporter,
+    )
+    .await
+    .unwrap();
+    let mut first = database.connect().await.unwrap();
+    let mut second = database.connect().await.unwrap();
+    for connection in [&mut first, &mut second] {
+        let result = connection
+            .query(
+                "SELECT current_setting('statement_timeout') AS statement, \
+                 current_setting('idle_in_transaction_session_timeout') AS idle",
+                &[],
+            )
+            .await
+            .unwrap();
+        assert_eq!(result.rows[0]["statement"], Cell::Text("30s".into()));
+        assert_eq!(result.rows[0]["idle"], Cell::Text("1min".into()));
+    }
+    let failure = match database.connect().await {
+        Ok(_) => panic!("a third checkout exceeded the configured pool limit"),
+        Err(error) => error,
+    };
+    assert_eq!(failure.kind(), ErrorKind::Connection);
+    drop(first);
+    assert!(database.connect().await.is_ok());
+    drop(second);
+    database.close().await;
+    assert!(events.lock().unwrap().iter().any(|event| {
+        event.operation == Operation::Connect && event.kind == ErrorKind::Connection
+    }));
+}
+
+fn disposable_postgres_url() -> String {
     let url = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
         .expect("set the disposable PostgreSQL database URL");
     let url_parts =
@@ -368,6 +413,13 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
         url_parts.path().starts_with("/rust-"),
         "database name must start with rust-"
     );
+    url
+}
+
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_bindings_metadata_errors_and_rollback() {
+    let url = disposable_postgres_url();
     let (events, reporter) = failures();
     let database = Postgres::open(&url, reporter).await.unwrap();
     let parameters = [

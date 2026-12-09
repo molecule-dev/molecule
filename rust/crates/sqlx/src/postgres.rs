@@ -1,6 +1,7 @@
 //! Native PostgreSQL queries, SQLSTATE errors and transactional connection leases.
 
 use std::net::IpAddr;
+use std::num::NonZeroU32;
 #[cfg(unix)]
 use std::path::Path;
 use std::str::FromStr;
@@ -23,6 +24,24 @@ use crate::adapter::implement_pool;
 pub struct Postgres {
     pool: PgPool,
     reporter: FailureReporter,
+}
+
+/// Connection limits and pool timeouts for a PostgreSQL bond.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct PostgresSettings {
+    pub max_connections: NonZeroU32,
+    pub acquire_timeout: Duration,
+    pub idle_timeout: Option<Duration>,
+}
+
+impl Default for PostgresSettings {
+    fn default() -> Self {
+        Self {
+            max_connections: NonZeroU32::new(10).expect("the default pool size is positive"),
+            acquire_timeout: Duration::from_secs(10),
+            idle_timeout: Some(Duration::from_secs(30)),
+        }
+    }
 }
 
 impl Postgres {
@@ -52,10 +71,19 @@ impl Postgres {
 
     /// Open PostgreSQL with verified TLS for remote hosts and redacted statement telemetry.
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
+        Self::open_with_settings(url, PostgresSettings::default(), reporter).await
+    }
+
+    /// Open PostgreSQL with explicit pool limits and the standard session timeouts.
+    pub async fn open_with_settings(
+        url: &str,
+        settings: PostgresSettings,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
         let options = connection_options(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
-        let pool = standard_pool()
+        let pool = standard_pool(settings)
             .connect_with(options)
             .await
             .map_err(|error| reporter.driver(Operation::Open, error))?;
@@ -70,7 +98,8 @@ impl Postgres {
         let options = connection_options(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?
             .disable_statement_logging();
-        let initial = match standard_pool().connect_with(options.clone()).await {
+        let settings = PostgresSettings::default();
+        let initial = match standard_pool(settings).connect_with(options.clone()).await {
             Ok(pool) => return Ok(Self { pool, reporter }),
             Err(error) => error,
         };
@@ -95,7 +124,10 @@ impl Postgres {
         let provision = admin
             .execute(format!("CREATE DATABASE \"{quoted}\"").as_str())
             .await;
-        let pool = match (provision, standard_pool().connect_with(options).await) {
+        let pool = match (
+            provision,
+            standard_pool(settings).connect_with(options).await,
+        ) {
             (_, Ok(pool)) => pool,
             (Err(error), Err(_)) => return Err(reporter.driver(Operation::Migrate, error)),
             (Ok(_), Err(error)) => return Err(reporter.driver(Operation::Open, error)),
@@ -130,11 +162,21 @@ impl Postgres {
     }
 }
 
-fn standard_pool() -> PgPoolOptions {
+fn standard_pool(settings: PostgresSettings) -> PgPoolOptions {
     PgPoolOptions::new()
-        .max_connections(10)
-        .acquire_timeout(Duration::from_secs(10))
-        .idle_timeout(Duration::from_secs(30))
+        .max_connections(settings.max_connections.get())
+        .acquire_timeout(settings.acquire_timeout)
+        .idle_timeout(settings.idle_timeout)
+        .after_connect(|connection, _metadata| {
+            Box::pin(async move {
+                connection
+                    .execute(
+                        "SET statement_timeout = '30s'; SET idle_in_transaction_session_timeout = '60s';",
+                    )
+                    .await?;
+                Ok(())
+            })
+        })
 }
 
 fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
