@@ -5573,7 +5573,9 @@
     "status": "partial",
     "implementation": [
       "go/bonds/emails/mailgun/mailgun.go",
-      "go/internal/emailwire/message.go"
+      "go/internal/emailwire/message.go",
+      "go/bonds/emails/mailgun/browser_js.go",
+      "go/internal/emailwire/credentials.go"
     ],
     "checks": [
       {
@@ -5592,6 +5594,22 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestMailgunCredentialLive",
         "receipt": "go/evidence/vendor-live-mail-credentials-fd3d3c41bc.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-mailgun"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorCredentialsStayScoped"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestMailgunCredentialLive",
+        "receipt": "go/evidence/vendor-live-email-credentials-e66ef096de.json"
       }
     ]
   },
@@ -5599,7 +5617,9 @@
     "status": "partial",
     "implementation": [
       "go/bonds/emails/sendgrid/sendgrid.go",
-      "go/internal/emailwire/message.go"
+      "go/internal/emailwire/message.go",
+      "go/bonds/emails/sendgrid/browser_js.go",
+      "go/internal/emailwire/credentials.go"
     ],
     "checks": [
       {
@@ -5618,6 +5638,22 @@
         "path": "go/bonds/emails/conformance/http_test.go",
         "case": "TestSendGridCredentialLive",
         "receipt": "go/evidence/vendor-live-mail-credentials-fd3d3c41bc.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-sendgrid"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestEmailVendorCredentialsStayScoped"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/emails/conformance/http_test.go",
+        "case": "TestSendGridCredentialLive",
+        "receipt": "go/evidence/vendor-live-email-credentials-e66ef096de.json"
       }
     ]
   },
@@ -5625,7 +5661,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/emails/ses/ses.go",
-      "go/internal/emailwire/mime.go"
+      "go/internal/emailwire/mime.go",
+      "go/bonds/emails/ses/browser_js.go"
     ],
     "checks": [
       {
@@ -5643,6 +5680,16 @@
         "path": "go/bonds/emails/ses/ses_test.go",
         "case": "TestSESMailboxSimulatorLive",
         "receipt": "go/evidence/vendor-live-sandbox-and-ses-ff7060417f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-ses"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emails/ses/ses_test.go",
+        "case": "TestSESRejectsUnscopedEndpointAndRedactsConfiguration"
       }
     ]
   },
@@ -17463,7 +17510,9 @@
   "@molecule/api-emails-resend": {
     "status": "partial",
     "implementation": [
-      "go/bonds/emails/resend/resend.go"
+      "go/bonds/emails/resend/resend.go",
+      "go/bonds/emails/resend/browser_js.go",
+      "go/internal/emailwire/credentials.go"
     ],
     "checks": [
       {
@@ -17475,6 +17524,16 @@
         "mode": "stub-server",
         "path": "go/bonds/emails/resend/resend_test.go",
         "case": "TestResendNoRetryAndSanitizedVendorError"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-resend"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/resend/resend_test.go",
+        "case": "TestResendScopesCredentialsToTheConfiguredEndpoint"
       }
     ]
   },
