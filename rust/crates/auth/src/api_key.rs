@@ -11,14 +11,16 @@ use molecule_api::database::{
 };
 use serde::Serialize;
 use sha2::{Digest, Sha256};
-use subtle::ConstantTimeEq;
+use subtle::{Choice, ConstantTimeEq};
 use uuid::Uuid;
 
 use crate::store::{
     AccountColumns, AccountId, AccountTimestamp, decode_error, identifier, required, text,
 };
 
-const DEFAULT_PREFIX: &str = "sk_";
+pub const API_KEY_DEFAULT_PREFIX: &str = "sk_";
+pub const API_KEY_PLAINTEXT_BYTES: usize = 32;
+pub const API_KEY_MASKED_TAIL_LENGTH: usize = 4;
 
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS api_keys (
     id TEXT PRIMARY KEY,
@@ -141,7 +143,7 @@ impl ApiKeys {
         scopes: &[String],
         expires: Option<DateTime<Utc>>,
     ) -> Result<IssuedKey, DatabaseError> {
-        self.create_with_prefix(user, name, scopes, expires, DEFAULT_PREFIX)
+        self.create_with_prefix(user, name, scopes, expires, API_KEY_DEFAULT_PREFIX)
             .await
     }
 
@@ -223,7 +225,7 @@ impl ApiKeys {
             &previous.name,
             &previous.scopes,
             expires,
-            DEFAULT_PREFIX,
+            API_KEY_DEFAULT_PREFIX,
         )
         .await?;
         tx.commit().await?;
@@ -232,7 +234,7 @@ impl ApiKeys {
 
     /// Resolve a live credential. Scope enforcement belongs to the consuming endpoint.
     pub async fn verify(&self, plaintext: &str) -> Result<Option<ApiKey>, DatabaseError> {
-        let digest = hash(plaintext);
+        let digest = hash_plaintext_token(plaintext);
         let result = self
             .database
             .query(
@@ -244,7 +246,7 @@ impl ApiKeys {
             return Ok(None);
         };
         let known = required(row, "hashed_token")?;
-        if !bool::from(known.as_bytes().ct_eq(digest.as_bytes())) {
+        if !constant_time_equal(&known, &digest) {
             return Ok(None);
         }
         let key = ApiKey::try_from(row)?;
@@ -283,12 +285,10 @@ async fn insert(
     expires: Option<DateTime<Utc>>,
     prefix: &str,
 ) -> Result<IssuedKey, DatabaseError> {
-    let mut random = [0; 32];
-    getrandom::fill(&mut random).map_err(|_| DatabaseError::new(ErrorKind::Query, None, None))?;
-    let base = URL_SAFE_NO_PAD.encode(random);
-    let plaintext = format!("{prefix}{base}");
-    let masked = format!("{prefix}…{}", &base[base.len() - 4..]);
-    let digest = hash(&plaintext);
+    let plaintext = generate_plaintext_token(Some(prefix))
+        .map_err(|_| DatabaseError::new(ErrorKind::Query, None, None))?;
+    let masked = mask_plaintext_token(&plaintext, Some(prefix));
+    let digest = hash_plaintext_token(&plaintext);
     let user = AccountId::new(user);
     let id = AccountId::new(Uuid::new_v4());
     let now = AccountTimestamp::now();
@@ -315,8 +315,67 @@ async fn insert(
     Ok(IssuedKey { api_key, plaintext })
 }
 
-fn hash(value: &str) -> String {
+/// Generate a prefixed API credential containing 256 bits of random material.
+pub fn generate_plaintext_token(prefix: Option<&str>) -> Result<String, getrandom::Error> {
+    let mut random = [0; API_KEY_PLAINTEXT_BYTES];
+    getrandom::fill(&mut random)?;
+    let material = URL_SAFE_NO_PAD.encode(random);
+    Ok(format!(
+        "{}{material}",
+        prefix.unwrap_or(API_KEY_DEFAULT_PREFIX)
+    ))
+}
+
+/// Return the lowercase hexadecimal SHA-256 digest of a UTF-8 credential.
+pub fn hash_plaintext_token(value: &str) -> String {
     format!("{:x}", Sha256::digest(value.as_bytes()))
+}
+
+/// Keep the display prefix and the final four UTF-16 units of a credential.
+/// The tail ends on whole Unicode characters.
+pub fn mask_plaintext_token(plaintext: &str, prefix: Option<&str>) -> String {
+    let prefix = prefix.unwrap_or_else(|| inferred_prefix(plaintext));
+    let mut remaining = API_KEY_MASKED_TAIL_LENGTH;
+    let mut start = plaintext.len();
+    for (index, character) in plaintext.char_indices().rev() {
+        let Some(next) = remaining.checked_sub(character.len_utf16()) else {
+            break;
+        };
+        start = index;
+        remaining = next;
+    }
+    format!("{prefix}…{}", &plaintext[start..])
+}
+
+/// Compare every byte up to the longer input length without inspecting content early.
+pub fn constant_time_equal(left: &str, right: &str) -> bool {
+    let left = left.as_bytes();
+    let right = right.as_bytes();
+    let mut equal = Choice::from(u8::from(left.len() == right.len()));
+    for index in 0..left.len().max(right.len()) {
+        let first = left.get(index).copied().unwrap_or(0);
+        let second = right.get(index).copied().unwrap_or(0);
+        equal &= first.ct_eq(&second);
+    }
+    bool::from(equal)
+}
+
+fn inferred_prefix(plaintext: &str) -> &str {
+    let mut end = 0;
+    for piece in plaintext.split_inclusive('_') {
+        let Some(segment) = piece.strip_suffix('_') else {
+            break;
+        };
+        if segment.is_empty() || !segment.bytes().all(|byte| byte.is_ascii_lowercase()) {
+            break;
+        }
+        end += piece.len();
+    }
+    if end == 0 {
+        API_KEY_DEFAULT_PREFIX
+    } else {
+        &plaintext[..end]
+    }
 }
 
 fn parse_date(value: &str) -> Result<DateTime<Utc>, DatabaseError> {

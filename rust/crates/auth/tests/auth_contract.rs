@@ -31,7 +31,11 @@ use molecule_api::{
     },
     secrets::SecretValue,
 };
-use molecule_api_auth::{ApiKeys, Auth, AuthConfig, DeviceRevocation};
+use molecule_api_auth::{
+    API_KEY_DEFAULT_PREFIX, API_KEY_MASKED_TAIL_LENGTH, API_KEY_PLAINTEXT_BYTES, ApiKeys, Auth,
+    AuthConfig, DeviceRevocation, constant_time_equal, generate_plaintext_token,
+    hash_plaintext_token, mask_plaintext_token,
+};
 use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -451,6 +455,39 @@ async fn device_analytics_reports_lifecycle_without_forwarding_subscription_cont
     assert_eq!(deleted.name, "device.deleted");
     assert_eq!(json!(deleted.properties), json!({"deviceId":device}));
     assert!(!service.exists(device).await.unwrap());
+}
+
+#[test]
+fn api_key_utilities_follow_the_published_token_contract() {
+    use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
+
+    assert_eq!(API_KEY_DEFAULT_PREFIX, "sk_");
+    assert_eq!(API_KEY_MASKED_TAIL_LENGTH, 4);
+    for prefix in [None, Some("rust-service_"), Some("")] {
+        let first = generate_plaintext_token(prefix).unwrap();
+        let second = generate_plaintext_token(prefix).unwrap();
+        assert!(first != second);
+        let material = first.strip_prefix(prefix.unwrap_or(API_KEY_DEFAULT_PREFIX));
+        assert!(material.is_some_and(|value| {
+            URL_SAFE_NO_PAD
+                .decode(value)
+                .is_ok_and(|bytes| bytes.len() == API_KEY_PLAINTEXT_BYTES)
+        }));
+    }
+    assert_eq!(
+        hash_plaintext_token("rust-token-μ"),
+        "4375ea59d0f439cbcc355a522056413511d7663d9f63c72d5cd5d23ddb0b23e2"
+    );
+    assert_eq!(
+        mask_plaintext_token("pat_test_0Mn45", None),
+        "pat_test_…Mn45"
+    );
+    assert_eq!(mask_plaintext_token("rust-α🙂ab", None), "sk_…🙂ab");
+    assert_eq!(mask_plaintext_token("abc", Some("")), "…abc");
+    assert!(constant_time_equal("rust-μ", "rust-μ"));
+    assert!(constant_time_equal("", ""));
+    assert!(!constant_time_equal("rust-μ", "rust-λ"));
+    assert!(!constant_time_equal("rust", "rust\0"));
 }
 
 async fn api_key_prefix_contract(keys: &ApiKeys, owner: Uuid) {

@@ -9,7 +9,11 @@ mod routes;
 mod session;
 mod store;
 
-pub use api_key::{ApiKey, ApiKeys, IssuedKey};
+pub use api_key::{
+    API_KEY_DEFAULT_PREFIX, API_KEY_MASKED_TAIL_LENGTH, API_KEY_PLAINTEXT_BYTES, ApiKey, ApiKeys,
+    IssuedKey, constant_time_equal, generate_plaintext_token, hash_plaintext_token,
+    mask_plaintext_token,
+};
 pub use resource::{
     ResourceUser, VerifiedResourceClaims, authenticate_resource, can_manage_resource,
 };
