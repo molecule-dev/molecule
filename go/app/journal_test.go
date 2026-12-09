@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/journal"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteJournalHTTP(t *testing.T) {
@@ -53,6 +55,25 @@ func journalHTTP(t *testing.T, pool database.Pool) {
 	f.call(400, "POST", entries, owner, `{"body":"Go entry","mood":"go-forged"}`)
 	f.call(400, "POST", entries, owner, `{"body":"Go entry","tags":null}`)
 	f.call(400, "POST", entries, owner, `{"body":"Go entry","written_at":"go-invalid-date"}`)
+	invalid := f.call(400, "POST", entries, owner, `{"mood":"go-other","title":null,"body":"","tags":[null,""],"prompt_id":"go-invalid","written_at":17}`)
+	var failure struct {
+		Error  string             `json:"error"`
+		Issues []validation.Issue `json:"errors"`
+	}
+	expectedIssues := []validation.Issue{
+		{Field: "mood", Code: "invalid_value", Message: `Invalid option: expected one of "radiant"|"good"|"neutral"|"low"|"struggling"`},
+		{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		{Field: "body", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		{Field: "tags.0", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		{Field: "tags.1", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		{Field: "prompt_id", Code: "invalid_format", Message: "Invalid UUID"},
+		{Field: "written_at", Code: "invalid_type", Message: "Invalid input: expected string, received number"},
+	}
+	if json.Unmarshal(invalid.Body.Bytes(), &failure) != nil || failure.Error != "Validation failed" || !slices.Equal(failure.Issues, expectedIssues) {
+		t.Fatalf("journal validation changed its envelope: %s", invalid.Body.String())
+	}
+	f.call(400, "POST", entries, owner, `{"Body":"Go entry"}`)
+	f.call(400, "POST", entries, owner, `false`)
 	read := func(response *httptest.ResponseRecorder) journal.Entry {
 		t.Helper()
 		var result journal.Entry

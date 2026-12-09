@@ -1,6 +1,7 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"math"
 	"net/http"
@@ -10,6 +11,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	"github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/journal"
 )
 
@@ -62,8 +64,8 @@ func (h handlers) readJournalEntry(w http.ResponseWriter, r *http.Request, viewe
 }
 
 func (h handlers) createJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input journal.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	input, ok := journalInput(w, r, true)
+	if !ok {
 		return
 	}
 	result, err := h.journal.Create(r.Context(), viewer.UserID, input)
@@ -71,12 +73,25 @@ func (h handlers) createJournalEntry(w http.ResponseWriter, r *http.Request, vie
 }
 
 func (h handlers) updateJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input journal.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	input, ok := journalInput(w, r, false)
+	if !ok {
 		return
 	}
 	result, err := h.journal.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	journalResponse(w, http.StatusOK, result, err)
+}
+
+func journalInput(w http.ResponseWriter, r *http.Request, create bool) (journal.Input, bool) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return journal.Input{}, false
+	}
+	input, issues := journal.DecodeInput(raw, create)
+	if len(issues) != 0 {
+		validation.WriteFailure(w, validation.Options{}, issues)
+		return journal.Input{}, false
+	}
+	return input, true
 }
 
 func (h handlers) deleteJournalEntry(w http.ResponseWriter, r *http.Request, viewer identity) {
