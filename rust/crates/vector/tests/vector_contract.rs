@@ -182,6 +182,155 @@ async fn memory_vector_contract() {
     assert!(serde_json::from_str::<Embedding>("[]").is_err());
 }
 
+#[tokio::test]
+async fn memory_matches_stable_replacement_and_collection_order() {
+    let store = Memory::default();
+    assert_eq!(store.name(), "memory");
+    let name = "rust-a";
+    let mut collection = Collection {
+        name: "rust-\u{e000}".into(),
+        dimension: NonZeroUsize::new(2).unwrap(),
+        metric: None,
+    };
+    store.create_collection(&collection).await.unwrap();
+    collection.name = "rust-\u{10000}".into();
+    store.create_collection(&collection).await.unwrap();
+    collection.name = name.into();
+    store.create_collection(&collection).await.unwrap();
+    assert_eq!(
+        store.list_collections().await.unwrap(),
+        [name, "rust-\u{10000}", "rust-\u{e000}"]
+    );
+
+    let first = record("rust-z", &[1.0, 0.0], true);
+    let second = record("rust-a", &[1.0, 0.0], false);
+    store
+        .upsert(name, &[first.clone(), second.clone()])
+        .await
+        .unwrap();
+    let mut changed = first.clone();
+    changed.content = Some("rust-updated".into());
+    store
+        .upsert(name, std::slice::from_ref(&changed))
+        .await
+        .unwrap();
+    let mut query = Query::new(vector(&[1.0, 0.0]));
+    query.top_k = NonZeroUsize::MIN;
+    let initial = store.query(name, &query).await.unwrap();
+    assert_eq!(initial[0].record, changed);
+    let mut fetched = store
+        .fetch(
+            name,
+            &[second.id.clone(), first.id.clone(), second.id.clone()],
+        )
+        .await
+        .unwrap();
+    assert_eq!(fetched, [second.clone(), changed.clone(), second.clone()]);
+    fetched[1].content = None;
+    assert_eq!(store.query(name, &query).await.unwrap()[0].record, changed);
+    store
+        .delete(name, std::slice::from_ref(&first.id))
+        .await
+        .unwrap();
+    store.upsert(name, &[first]).await.unwrap();
+    assert_eq!(store.query(name, &query).await.unwrap()[0].record, second);
+}
+
+#[tokio::test]
+async fn memory_exercises_all_metrics_and_filter_operators() {
+    let store = Memory::default();
+    let name = "rust-metrics";
+    let mut collection = Collection {
+        name: name.into(),
+        dimension: NonZeroUsize::new(2).unwrap(),
+        metric: None,
+    };
+    let mut query = Query::new(vector(&[1.0, 0.0]));
+    assert_eq!(
+        store.query(name, &query).await.unwrap_err(),
+        VectorError::NotFound
+    );
+    assert_eq!(
+        store.upsert(name, &[]).await.unwrap_err(),
+        VectorError::NotFound
+    );
+    assert!(
+        store
+            .fetch(name, &["rust-zero".into()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    store.delete(name, &["rust-zero".into()]).await.unwrap();
+    let mut zero = record("rust-zero", &[0.0, 0.0], false);
+    zero.metadata.clear();
+    let mut near = record("rust-near", &[1.0, 0.0], true);
+    near.metadata.insert("rank".into(), json!(5));
+    let mut far = record("rust-far", &[3.0, 0.0], false);
+    far.metadata.insert("rank".into(), json!(2));
+    let mut text = record("rust-text", &[-1.0, 0.0], false);
+    text.metadata.insert("rank".into(), json!("5"));
+    let records = [near, far, zero, text];
+    for (metric, ids, scores) in [
+        (
+            None,
+            ["rust-near", "rust-far", "rust-zero", "rust-text"],
+            [1.0, 1.0, 0.5, 0.0],
+        ),
+        (
+            Some(Metric::Euclidean),
+            ["rust-near", "rust-zero", "rust-far", "rust-text"],
+            [1.0, 0.5, 1.0 / 3.0, 1.0 / 3.0],
+        ),
+        (
+            Some(Metric::InnerProduct),
+            ["rust-far", "rust-near", "rust-zero", "rust-text"],
+            [3.0, 1.0, 0.0, -1.0],
+        ),
+    ] {
+        collection.metric = metric;
+        store.delete_collection(name).await.unwrap();
+        store.create_collection(&collection).await.unwrap();
+        let mut alternative = collection.clone();
+        alternative.metric = Some(Metric::Cosine);
+        store.create_collection(&alternative).await.unwrap();
+        store.upsert(name, &records).await.unwrap();
+        let results = store.query(name, &query).await.unwrap();
+        assert_eq!(
+            results
+                .iter()
+                .map(|result| result.record.id.as_str())
+                .collect::<Vec<_>>(),
+            ids
+        );
+        for (result, expected) in results.iter().zip(scores) {
+            assert!((result.score - expected).abs() <= f64::EPSILON);
+        }
+    }
+    for (operator, operand, expected) in [
+        ("eq", json!(5), vec!["rust-near"]),
+        ("ne", json!(5), vec!["rust-far", "rust-text"]),
+        ("gt", json!(2), vec!["rust-near"]),
+        ("gte", json!(2), vec!["rust-far", "rust-near"]),
+        ("lt", json!(5), vec!["rust-far"]),
+        ("lte", json!(5), vec!["rust-far", "rust-near"]),
+        ("in", json!([2, "5"]), vec!["rust-far", "rust-text"]),
+    ] {
+        query.filters = serde_json::from_value(
+            json!([{ "field": "rank", "operator": operator, "value": operand }]),
+        )
+        .unwrap();
+        let results = store.query(name, &query).await.unwrap();
+        assert_eq!(
+            results
+                .iter()
+                .map(|result| result.record.id.as_str())
+                .collect::<Vec<_>>(),
+            expected
+        );
+    }
+}
+
 #[test]
 fn chroma_requires_a_secure_endpoint_for_authentication() {
     assert!(matches!(

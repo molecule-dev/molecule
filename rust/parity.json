@@ -2358,10 +2358,20 @@
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "memory_vector_contract",
+          "mode": "contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        },
+        {
+          "case": "memory_matches_stable_replacement_and_collection_order",
+          "mode": "contract",
+          "path": "rust/crates/vector/tests/vector_contract.rs"
+        },
+        {
+          "case": "memory_exercises_all_metrics_and_filter_operators",
           "mode": "contract",
           "path": "rust/crates/vector/tests/vector_contract.rs"
         }

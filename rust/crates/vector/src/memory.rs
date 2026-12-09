@@ -1,8 +1,10 @@
+use std::cmp::Ordering;
 use std::collections::BTreeMap;
 use std::num::NonZeroUsize;
 use std::sync::RwLock;
 
 use async_trait::async_trait;
+use indexmap::IndexMap;
 use molecule_api::vector::{
     Collection, Condition, Filter, Match, Membership, MembershipValue, Metric, Query, Record,
     Scalar, VectorError, VectorStore,
@@ -14,7 +16,7 @@ use crate::Result;
 struct Table {
     dimension: NonZeroUsize,
     metric: Metric,
-    records: BTreeMap<String, Record>,
+    records: IndexMap<String, Record>,
 }
 
 /// An instance-local vector store that ranks all matching embeddings.
@@ -34,7 +36,7 @@ impl VectorStore for Memory {
             .or_insert_with(|| Table {
                 dimension: collection.dimension,
                 metric: collection.metric.unwrap_or_default(),
-                records: BTreeMap::new(),
+                records: IndexMap::new(),
             });
         if existing.dimension != collection.dimension {
             return Err(VectorError::DimensionConflict);
@@ -51,13 +53,15 @@ impl VectorStore for Memory {
     }
 
     async fn list_collections(&self) -> Result<Vec<String>> {
-        Ok(self
+        let mut names = self
             .0
             .read()
             .map_err(|_| VectorError::Unavailable)?
             .keys()
             .cloned()
-            .collect())
+            .collect::<Vec<_>>();
+        names.sort_by(|left, right| left.encode_utf16().cmp(right.encode_utf16()));
+        Ok(names)
     }
 
     async fn upsert(&self, name: &str, records: &[Record]) -> Result<()> {
@@ -92,7 +96,9 @@ impl VectorStore for Memory {
                     .then_some((record, score))
             })
             .collect::<Vec<_>>();
-        results.sort_by(|(_, first), (_, second)| second.total_cmp(first));
+        results.sort_by(|(_, first), (_, second)| {
+            second.partial_cmp(first).unwrap_or(Ordering::Equal)
+        });
         Ok(results
             .into_iter()
             .take(query.top_k.get())
@@ -118,7 +124,7 @@ impl VectorStore for Memory {
         let mut collections = self.0.write().map_err(|_| VectorError::Unavailable)?;
         if let Some(collection) = collections.get_mut(name) {
             for id in ids {
-                collection.records.remove(id);
+                collection.records.shift_remove(id);
             }
         }
         Ok(())
