@@ -8,6 +8,8 @@ use memcache::{Client, CommandError, MemcacheError};
 use molecule_api::{
     bond::Registry,
     cache::{Cache, CacheError, CacheFuture, Options},
+    config::CONFIG,
+    logger::{Console, Logger},
     process_lifecycle::Unregister,
     secrets::{SecretValue, environment},
 };
@@ -17,7 +19,7 @@ use sha2::{Digest, Sha256};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
-use crate::namespace;
+use crate::{cache_read, namespace};
 pub use settings::MemcachedOptions;
 use settings::Settings;
 
@@ -34,6 +36,7 @@ struct Entry {
 pub struct Memcached {
     client: Mutex<Connection>,
     namespace: String,
+    logger: Arc<dyn Logger>,
 }
 
 enum Connection {
@@ -63,14 +66,54 @@ impl Memcached {
 
     /// Resolve the cache settings and wait for the first operation to connect.
     pub fn lazy(options: MemcachedOptions, prefix: &str) -> Result<Self, CacheError> {
+        Self::lazy_with_settings(options, prefix, environment)
+    }
+
+    /// Resolve the endpoint from the application's configuration provider if it has one.
+    pub fn lazy_in_registry(
+        options: MemcachedOptions,
+        prefix: &str,
+        registry: &Registry,
+    ) -> Result<Self, CacheError> {
+        match registry.get(CONFIG) {
+            Some(config) => Self::lazy_with_settings(options, prefix, |key| config.get(key)),
+            None => Self::lazy(options, prefix),
+        }
+    }
+
+    fn lazy_with_settings(
+        options: MemcachedOptions,
+        prefix: &str,
+        read: impl Fn(&str) -> Option<SecretValue>,
+    ) -> Result<Self, CacheError> {
         Ok(Self {
             namespace: namespace(prefix)?,
-            client: Mutex::new(Connection::Pending(options.resolve(environment)?)),
+            client: Mutex::new(Connection::Pending(options.resolve(read)?)),
+            logger: Arc::new(Console),
         })
+    }
+
+    /// Route read failures through a logger while keeping key names and values private.
+    pub fn with_logger(mut self, logger: Arc<dyn Logger>) -> Self {
+        self.logger = logger;
+        self
     }
 
     pub fn register_lifecycle(self: &Arc<Self>, registry: &Registry) -> Option<[Unregister; 2]> {
         crate::lifecycle::register_cache(self, registry)
+    }
+
+    /// Register the readiness and shutdown hooks before the lifecycle provider is installed.
+    pub fn register_lifecycle_deferred(self: &Arc<Self>, registry: &Registry) -> [Unregister; 2] {
+        crate::lifecycle::register_cache_deferred(self, registry)
+    }
+
+    async fn read_entries(&self, keys: Vec<String>) -> Result<BTreeMap<String, Value>, CacheError> {
+        if keys.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        self.run(move |client, namespace| read_entries(&client, &namespace, keys))
+            .await
     }
 
     async fn client(&self) -> Result<Client, CacheError> {
@@ -102,21 +145,33 @@ impl Memcached {
 impl Cache for Memcached {
     fn get<'a>(&'a self, key: &'a str) -> CacheFuture<'a, Option<Value>> {
         Box::pin(async move {
-            let mut values = self.get_many(&[key.to_owned()]).await?;
-            Ok(values.remove(key))
+            let result = self.read_entries(vec![key.to_owned()]).await;
+            Ok(
+                cache_read(&*self.logger, "Memcached cache read failed", "get", result)
+                    .and_then(|mut values| values.remove(key)),
+            )
+        })
+    }
+
+    fn has<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
+        Box::pin(async move {
+            Ok(self
+                .read_entries(vec![key.to_owned()])
+                .await
+                .is_ok_and(|values| values.contains_key(key)))
         })
     }
 
     fn get_many<'a>(&'a self, keys: &'a [String]) -> CacheFuture<'a, BTreeMap<String, Value>> {
         Box::pin(async move {
-            if keys.is_empty() {
-                return Ok(BTreeMap::new());
-            }
-            let keys = keys.to_vec();
-            Ok(self
-                .run(move |client, namespace| read_entries(&client, &namespace, keys))
-                .await
-                .unwrap_or_default())
+            let result = self.read_entries(keys.to_vec()).await;
+            Ok(cache_read(
+                &*self.logger,
+                "Memcached cache read failed",
+                "get_many",
+                result,
+            )
+            .unwrap_or_default())
         })
     }
 

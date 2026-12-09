@@ -1,5 +1,8 @@
 //! In-memory and local-service-backed Molecule cache providers.
 
+use molecule_api::logger::{Entry, Level, Logger};
+use serde_json::Map;
+
 mod lifecycle;
 mod memcached;
 mod memory;
@@ -20,4 +23,23 @@ fn namespace(prefix: &str) -> Result<String, molecule_api::cache::CacheError> {
         return Err(molecule_api::cache::CacheError::InvalidNamespace);
     }
     Ok(format!("{prefix}:cache:"))
+}
+
+fn cache_read<T, E>(
+    logger: &dyn Logger,
+    message: &str,
+    operation: &'static str,
+    response: Result<T, E>,
+) -> Option<T> {
+    match response {
+        Ok(value) => Some(value),
+        Err(_) => {
+            logger.emit(Entry {
+                level: Level::Error,
+                message,
+                fields: &Map::from_iter([("operation".to_owned(), operation.into())]),
+            });
+            None
+        }
+    }
 }

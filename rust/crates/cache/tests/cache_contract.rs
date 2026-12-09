@@ -11,8 +11,9 @@ use molecule_api::{
     cache::{
         BoundCache, CACHE, Cache, CacheError, CacheFuture, CacheLoader, Options, get_or_set, read,
     },
+    config::{CONFIG, ConfigProvider, Values as ConfigValues},
     logger::{Entry, Logger},
-    process_lifecycle::{LifecycleClient, PROCESS_LIFECYCLE, ProcessLifecycle},
+    process_lifecycle::{LifecycleClient, ProcessLifecycle},
     secrets::{Definitions, SecretValue},
 };
 use molecule_api_cache::{
@@ -673,12 +674,43 @@ async fn memcached_live_contract() {
     cache_contract(&cache, &sibling, Duration::from_secs(2)).await;
 }
 
+struct FixtureConfig(ConfigValues);
+
+impl ConfigProvider for FixtureConfig {
+    fn get(&self, name: &str) -> Option<SecretValue> {
+        self.0.get(name).cloned()
+    }
+
+    fn get_all(&self) -> ConfigValues {
+        self.0.clone()
+    }
+}
+
 #[tokio::test]
 #[ignore = "requires the isolated Memcached backing service in MEMCACHED_SERVERS"]
 async fn memcached_live_ambient_settings_and_lifecycle_stay_application_scoped() {
-    assert!(std::env::var_os("MEMCACHED_SERVERS").is_some());
+    let url = std::env::var("MEMCACHED_SERVERS").expect("set the isolated Memcached servers");
     let prefix = format!("rust-{}", Uuid::new_v4());
-    let cache = Arc::new(Memcached::lazy(MemcachedOptions::default(), &prefix).unwrap());
+    let bonds = Registry::default();
+    let unreachable = Registry::default();
+    for (registry, url) in [(&bonds, url.as_str()), (&unreachable, "memcache://")] {
+        registry.bond(
+            CONFIG,
+            Arc::new(FixtureConfig(ConfigValues::from([(
+                "MEMCACHED_SERVERS".to_owned(),
+                SecretValue::new(url),
+            )]))),
+        );
+    }
+    let logs = Arc::new(CacheReadLogs::default());
+    let cache = Arc::new(
+        Memcached::lazy_in_registry(MemcachedOptions::default(), &prefix, &bonds)
+            .unwrap()
+            .with_logger(logs.clone()),
+    );
+    let disconnected =
+        Memcached::lazy_in_registry(MemcachedOptions::default(), &prefix, &unreachable).unwrap();
+    assert_eq!(disconnected.ping().await, Err(CacheError::Unavailable));
     let unrelated = Memcached::connect(MemcachedOptions::default(), &format!("{prefix}-peer"))
         .await
         .unwrap();
@@ -686,11 +718,12 @@ async fn memcached_live_ambient_settings_and_lifecycle_stay_application_scoped()
         .set("rust-scope", json!("peer"), Options::default())
         .await
         .unwrap();
-    let bonds = Registry::default();
     assert!(cache.register_lifecycle(&bonds).is_none());
+    let _registrations = cache.register_lifecycle_deferred(&bonds);
     let lifecycle = Arc::new(Lifecycle::default());
-    bonds.bond(PROCESS_LIFECYCLE, lifecycle.clone());
-    let _registrations = cache.register_lifecycle(&bonds).unwrap();
+    LifecycleClient::new(&bonds)
+        .set_provider(lifecycle.clone())
+        .unwrap();
     assert!(lifecycle.run_warmup().await.ok);
     lifecycle.mark_ready();
     let _first = lifecycle.readiness().await;
@@ -712,6 +745,22 @@ async fn memcached_live_ambient_settings_and_lifecycle_stay_application_scoped()
     assert_eq!(shutdown.hooks.len(), 1);
     assert!(shutdown.hooks[0].ok);
     assert_eq!(cache.ping().await, Err(CacheError::Unavailable));
+    assert_eq!(cache.get("rust-closed-key").await.unwrap(), None);
+    assert!(!cache.has("rust-closed-key").await.unwrap());
+    assert!(
+        cache
+            .get_many(&["rust-closed-key".to_owned()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(
+        *logs.0.lock().unwrap(),
+        [
+            json!({"message":"Memcached cache read failed","fields":{"operation":"get"}}),
+            json!({"message":"Memcached cache read failed","fields":{"operation":"get_many"}}),
+        ]
+    );
     assert_eq!(
         unrelated.get("rust-scope").await.unwrap(),
         Some(json!("peer"))

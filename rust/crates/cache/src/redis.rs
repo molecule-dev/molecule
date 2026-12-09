@@ -9,13 +9,13 @@ use std::sync::{Arc, Mutex};
 use molecule_api::{
     bond::Registry,
     cache::{Cache, CacheError, CacheFuture, Options},
-    logger::{Console, Entry, Level, Logger},
+    logger::{Console, Logger},
     process_lifecycle::Unregister,
     secrets::SecretValue,
 };
 use redis::aio::ConnectionManager;
 use redis::{AsyncCommands, Script};
-use serde_json::{Map, Value};
+use serde_json::Value;
 
 use crate::namespace;
 
@@ -132,17 +132,7 @@ impl Redis {
     }
 
     fn read_response<T, E>(&self, operation: &'static str, result: Result<T, E>) -> Option<T> {
-        match result {
-            Ok(value) => Some(value),
-            Err(_) => {
-                self.logger.emit(Entry {
-                    level: Level::Error,
-                    message: "Redis cache read failed",
-                    fields: &Map::from_iter([("operation".to_owned(), operation.into())]),
-                });
-                None
-            }
-        }
+        crate::cache_read(&*self.logger, "Redis cache read failed", operation, result)
     }
 
     fn data(&self, key: &str) -> String {
