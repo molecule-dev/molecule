@@ -834,6 +834,12 @@
         "case": "stream_deadlines_follow_the_published_timer_range",
         "mode": "contract",
         "path": "rust/crates/ai-openai/src/deepseek.rs"
+      },
+      {
+        "case": "deepseek_observes_retry_exhaustion_and_waits_for_credit_only_when_enabled",
+        "mode": "stub-server",
+        "path": "rust/crates/ai-openai/tests/deepseek_contract.rs",
+        "receipt": "rust/evidence/deepseek-credit-wait-typescript-contract.json"
       }
     ],
     "implementation": [
