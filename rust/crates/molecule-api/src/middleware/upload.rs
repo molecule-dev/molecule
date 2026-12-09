@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::io;
+use std::panic::AssertUnwindSafe;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
@@ -11,7 +12,7 @@ use axum::http::{StatusCode, header};
 use axum::middleware::{Next, from_fn_with_state};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router};
-use futures_util::{StreamExt, stream};
+use futures_util::{FutureExt, StreamExt, stream};
 use multer::{Constraints, Field, Multipart, SizeLimit};
 use serde_json::{Map, json};
 use tokio::sync::Mutex as AsyncMutex;
@@ -22,7 +23,8 @@ use crate::bond::{Category, MissingBond, Registry};
 use crate::i18n::{Interpolation, TranslateOptions, Values, translate};
 use crate::logger::{Entry, LOGGER, Level};
 use crate::uploads::{
-    UPLOADS, Upload, UploadError, UploadProvider, UploadRefusal, UploadedFile, is_active_type,
+    BLOCKED_TYPE_KEY, UPLOADS, Upload, UploadError, UploadProvider, UploadRefusal, UploadedFile,
+    blocked_type_refusal,
 };
 
 pub const DEFAULT_MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
@@ -337,7 +339,6 @@ fn translated_answer(
 enum ReceiptError {
     General(Failure),
     UnexpectedFile(String),
-    ActiveType(String),
     ProviderRefusal(Box<UploadRefusal>),
 }
 
@@ -367,8 +368,11 @@ impl ReceiptError {
                     ),
                 ]),
             ),
-            Self::ActiveType(media_type) => {
-                if let Some(logger) = registry.get(LOGGER) {
+            Self::ProviderRefusal(refusal) => {
+                if let Some(logger) = registry
+                    .get(LOGGER)
+                    .filter(|_| refusal.error_key == BLOCKED_TYPE_KEY)
+                {
                     let (level, message) = if warned.swap(true, Ordering::Relaxed) {
                         (Level::Debug, "Upload refused another active media type")
                     } else {
@@ -383,15 +387,6 @@ impl ReceiptError {
                         fields: &Map::new(),
                     });
                 }
-                translated_answer(
-                    registry,
-                    StatusCode::UNSUPPORTED_MEDIA_TYPE,
-                    "uploads.error.fileTypeBlocked",
-                    &format!("Files of type {media_type} cannot be uploaded."),
-                    &Values::from([("type".to_owned(), Interpolation::Text(media_type.clone()))]),
-                )
-            }
-            Self::ProviderRefusal(refusal) => {
                 let values = refusal
                     .values
                     .into_iter()
@@ -496,9 +491,11 @@ async fn handle_uploads(
     receiving.0 = None;
     parts.extensions.insert(UploadFields(fields));
     parts.extensions.insert(ParsedUploads(Arc::clone(&batch)));
-    let response = next
-        .run(Request::from_parts(parts, axum::body::Body::empty()))
-        .await;
+    let handler = next.run(Request::from_parts(parts, axum::body::Body::empty()));
+    let response = AssertUnwindSafe(handler)
+        .catch_unwind()
+        .await
+        .unwrap_or_else(|_| Failure::Storage.answer(&batch.registry, &options));
     if response.status().as_u16() >= 400 {
         discard_batch(&batch).await;
     }
@@ -531,8 +528,8 @@ async fn receive(
             if !accepts_type(&options.types, &mime) {
                 return Err(Failure::InvalidType.into());
             }
-            if !options.allow_active_types && is_active_type(&mime) {
-                return Err(ReceiptError::ActiveType(mime));
+            if let Some(refusal) = blocked_type_refusal(&mime, options.allow_active_types) {
+                return Err(ReceiptError::ProviderRefusal(Box::new(refusal)));
             }
             store_file(part, name, mime, options, Arc::clone(batch)).await?;
             file_count += 1;

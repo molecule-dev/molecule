@@ -19,9 +19,10 @@ use molecule_api::middleware::upload::{
     accepts_type, create_upload_parser, format_byte_limit,
 };
 use molecule_api::uploads::{
-    FileStream, ReceiveUploadsError, RefusalValue, SendUploadOptions, UPLOADS, Upload, UploadError,
-    UploadProvider, UploadRefusal, UploadedFile, get_provider, has_provider, receive_uploads,
-    send_upload, set_provider,
+    BLOCKED_UPLOAD_TYPES, FileStream, ReceiveUploadsError, RefusalValue, SendUploadOptions,
+    UPLOADS, Upload, UploadError, UploadProvider, UploadRefusal, UploadedFile,
+    blocked_type_refusal, discard_uploads, get_provider, get_uploads, has_provider,
+    receive_uploads, send_upload, set_provider,
 };
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -190,7 +191,7 @@ async fn multipart_routes_receive_bounded_streams_and_preserve_successful_files(
         (
             StatusCode::CREATED,
             json!({
-                "fields":{"label":"last"}, "files":[{"id":"rust-file-0","fieldname":"photo","filename":"rust-file.txt","encoding":"7bit","mimetype":"text/plain","size":5,"uploaded":true,"location":null}]
+                "fields":{"label":"last"}, "files":[{"id":"rust-file-0","fieldname":"photo","filename":"rust-file.txt","encoding":"7bit","mimetype":"text/plain","size":5,"uploaded":true}]
             })
         )
     );
@@ -237,7 +238,17 @@ async fn upload_routes_validate_active_types_and_refuse_before_storage_by_defaul
     let storage = Arc::new(Storage::default());
     let logger = Arc::new(RecordedLevels::default());
     assert!(!has_provider(&registry));
-    assert!(get_provider(&registry).is_err());
+    let missing = get_provider(&registry)
+        .err()
+        .expect("uploads are not bonded yet");
+    assert_eq!(
+        missing.to_string(),
+        "Upload provider not configured. Call setProvider() first."
+    );
+    assert!(std::error::Error::source(&missing).is_some());
+    assert!(BLOCKED_UPLOAD_TYPES.contains(&"image/svg+xml"));
+    assert!(blocked_type_refusal("Application/Atom+XML; charset=utf-8", false).is_some());
+    assert!(blocked_type_refusal("Application/Atom+XML; charset=utf-8", true).is_none());
     assert!(matches!(
         receive_uploads(&registry, UploadOptions::new("photo")),
         Err(ReceiveUploadsError::MissingParser(_))
@@ -252,7 +263,7 @@ async fn upload_routes_validate_active_types_and_refuse_before_storage_by_defaul
     };
     assert!(matches!(
         receive_uploads(&registry, explicit.clone()),
-        Err(ReceiveUploadsError::ActiveTypeListed(media_type)) if media_type == "text/html"
+        Err(ReceiveUploadsError::ActiveTypeListed { media_type, message }) if media_type == "text/html" && message.contains("receiveUploads() lists text/html")
     ));
     let denied = receive_uploads(&registry, UploadOptions::new("photo")).unwrap();
     let allowed = receive_uploads(
@@ -428,6 +439,105 @@ async fn storage_policy_refusals_return_checked_status_and_translated_details() 
         )
     );
     assert!(store.files.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn upload_request_helpers_keep_only_failed_discards_and_handle_missing_parts() {
+    let absent = axum::http::Extensions::new();
+    assert!(get_uploads(&absent, None).is_empty());
+    discard_uploads(&absent).await;
+
+    let store = Arc::new(Storage::default());
+    store.fail_next_delete.store(true, Ordering::SeqCst);
+    let app = mounted(
+        Router::new().route(
+            "/file",
+            post(|request: Request<Body>| async move {
+                assert_eq!(get_uploads(request.extensions(), Some("photo")).len(), 3);
+                assert!(get_uploads(request.extensions(), Some("document")).is_empty());
+                discard_uploads(request.extensions()).await;
+                let remaining = get_uploads(request.extensions(), None);
+                assert_eq!(remaining.len(), 1);
+                assert_eq!(remaining[0].id, "rust-file-0");
+                discard_uploads(request.extensions()).await;
+                assert!(get_uploads(request.extensions(), None).is_empty());
+                StatusCode::OK
+            }),
+        ),
+        store.clone(),
+        UploadOptions {
+            max_files: 3,
+            ..UploadOptions::new("photo")
+        },
+    );
+    let response = app
+        .oneshot(request(
+            "/file",
+            &[
+                file_part("photo", "rust-first.txt", "text/plain", "rust upload 1"),
+                file_part("photo", "rust-second.txt", "text/plain", "rust upload 2"),
+                file_part("photo", "rust-third.txt", "text/plain", "rust upload 3"),
+            ],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert_eq!(
+        *store.deletions.lock().unwrap(),
+        ["rust-file-0", "rust-file-1", "rust-file-2", "rust-file-0"]
+    );
+    assert!(store.files.lock().unwrap().is_empty());
+}
+
+#[tokio::test]
+async fn upload_handler_panics_clean_up_and_handler_disconnects_preserve_owned_files() {
+    async fn fails() -> StatusCode {
+        panic!("rust upload handler test failure");
+    }
+    let store = Arc::new(Storage::default());
+    let entered = Arc::new(Notify::new());
+    let disconnect = {
+        let entered = entered.clone();
+        move || {
+            let entered = entered.clone();
+            async move {
+                entered.notify_one();
+                std::future::pending::<StatusCode>().await
+            }
+        }
+    };
+    let app = mounted(
+        Router::new()
+            .route("/panic", post(fails))
+            .route("/disconnect", post(disconnect)),
+        store.clone(),
+        UploadOptions::new("photo"),
+    );
+    let file = file_part("photo", "rust-handler.txt", "text/plain", "rust upload");
+    let response = app
+        .clone()
+        .oneshot(request("/panic", std::slice::from_ref(&file)))
+        .await
+        .unwrap();
+    assert_eq!(
+        read(response).await,
+        (
+            StatusCode::INTERNAL_SERVER_ERROR,
+            json!({
+                "error": "Something went wrong.", "errorKey": "middleware.error.internalServerError"
+            })
+        )
+    );
+    assert!(store.files.lock().unwrap().is_empty());
+
+    let running = tokio::spawn(app.oneshot(request("/disconnect", &[file])));
+    timeout(Duration::from_secs(2), entered.notified())
+        .await
+        .unwrap();
+    running.abort();
+    assert!(running.await.unwrap_err().is_cancelled());
+    assert_eq!(store.files.lock().unwrap()["rust-file-1"], b"rust upload");
+    assert_eq!(*store.deletions.lock().unwrap(), ["rust-file-0"]);
 }
 
 #[tokio::test]

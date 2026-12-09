@@ -15991,8 +15991,18 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-body-parser"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "upload_request_helpers_keep_only_failed_discards_and_handle_missing_parts",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "upload_handler_panics_clean_up_and_handler_disconnects_preserve_owned_files",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
         {
           "case": "storage_policy_refusals_return_checked_status_and_translated_details",
           "mode": "contract",

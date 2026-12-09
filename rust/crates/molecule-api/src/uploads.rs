@@ -11,15 +11,18 @@ use std::pin::Pin;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use http::Extensions;
 use serde::Serialize;
 use tokio::io::AsyncRead;
 use tokio_util::sync::CancellationToken;
 
 use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
-use crate::middleware::upload::{UploadOptions, UploadParser, create_upload_parser};
+use crate::i18n::{Interpolation, TranslateOptions, Values, translate};
+use crate::middleware::upload::{ParsedUploads, UploadOptions, UploadParser, create_upload_parser};
 
 /// The configured provider for user uploads.
 pub const UPLOADS: Category<dyn UploadProvider> = Category::new("uploads");
+pub(crate) const BLOCKED_TYPE_KEY: &str = "uploads.error.fileTypeBlocked";
 
 pub fn set_provider(
     registry: &Registry,
@@ -28,8 +31,23 @@ pub fn set_provider(
     registry.register(UPLOADS, provider).map(|_| ())
 }
 
-pub fn get_provider(registry: &Registry) -> Result<Arc<dyn UploadProvider>, MissingBond> {
-    registry.require(UPLOADS)
+pub fn get_provider(registry: &Registry) -> Result<Arc<dyn UploadProvider>, MissingUploadProvider> {
+    registry
+        .require(UPLOADS)
+        .map_err(|source| MissingUploadProvider {
+            message: translate(
+                registry,
+                "uploads.error.noProvider",
+                None,
+                TranslateOptions {
+                    default_value: Some(
+                        "Upload provider not configured. Call setProvider() first.",
+                    ),
+                    ..TranslateOptions::default()
+                },
+            ),
+            source,
+        })
 }
 
 pub fn has_provider(registry: &Registry) -> bool {
@@ -37,18 +55,33 @@ pub fn has_provider(registry: &Registry) -> bool {
 }
 
 #[derive(Debug, Eq, PartialEq)]
+pub struct MissingUploadProvider {
+    message: String,
+    source: MissingBond,
+}
+
+impl fmt::Display for MissingUploadProvider {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        formatter.write_str(&self.message)
+    }
+}
+
+impl std::error::Error for MissingUploadProvider {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.source)
+    }
+}
+
+#[derive(Debug, Eq, PartialEq)]
 pub enum ReceiveUploadsError {
-    ActiveTypeListed(String),
+    ActiveTypeListed { media_type: String, message: String },
     MissingParser(MissingBond),
 }
 
 impl fmt::Display for ReceiveUploadsError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::ActiveTypeListed(media_type) => write!(
-                formatter,
-                "receive_uploads lists {media_type}, a type a browser runs. Enable allow_active_types to store it and serve those files with send_upload."
-            ),
+            Self::ActiveTypeListed { message, .. } => formatter.write_str(message),
             Self::MissingParser(error) => error.fmt(formatter),
         }
     }
@@ -66,9 +99,41 @@ pub fn receive_uploads(
         .iter()
         .find(|media_type| !options.allow_active_types && is_active_type(media_type))
     {
-        return Err(ReceiveUploadsError::ActiveTypeListed(media_type.clone()));
+        let values = Values::from([(
+            String::from("type"),
+            Interpolation::Text(media_type.clone()),
+        )]);
+        return Err(ReceiveUploadsError::ActiveTypeListed {
+            media_type: media_type.clone(),
+            message: translate(
+                registry,
+                "uploads.error.activeTypeListed",
+                Some(&values),
+                TranslateOptions {
+                    default_value: Some(
+                        "receiveUploads() lists {{type}}, a type a browser runs. Pass allowActiveTypes: true to store it, and serve those files with sendUpload().",
+                    ),
+                    ..TranslateOptions::default()
+                },
+            ),
+        });
     }
     create_upload_parser(registry, options).map_err(ReceiveUploadsError::MissingParser)
+}
+
+/// Return files still owned by this request, optionally limited to a form field.
+pub fn get_uploads(extensions: &Extensions, field: Option<&str>) -> Vec<UploadedFile> {
+    let Some(files) = extensions.get::<ParsedUploads>() else {
+        return Vec::new();
+    };
+    field.map_or_else(|| files.files(), |field| files.files_for(field))
+}
+
+/// Discard files still owned by this request and retain any failed deletions for retry.
+pub async fn discard_uploads(extensions: &Extensions) {
+    if let Some(files) = extensions.get::<ParsedUploads>() {
+        files.discard().await;
+    }
 }
 
 /// An asynchronous file stream owned by the request or provider.
@@ -95,6 +160,7 @@ pub struct UploadedFile {
     pub mimetype: String,
     pub size: u64,
     pub uploaded: bool,
+    #[serde(skip_serializing_if = "Option::is_none")]
     pub location: Option<String>,
 }
 
@@ -150,17 +216,45 @@ pub fn base_upload_type(mime_type: &str) -> String {
         .to_lowercase()
 }
 
+/// Types explicitly listed in the upload contract. The rules also catch related MIME types.
+pub const BLOCKED_UPLOAD_TYPES: &[&str] = &[
+    "text/html",
+    "application/xhtml+xml",
+    "application/javascript",
+    "text/javascript",
+    "application/x-javascript",
+    "image/svg+xml",
+    "text/xml",
+    "application/xml",
+];
+
 /// Determine whether the MIME type requires explicit permission to store.
 pub fn is_active_type(mime_type: &str) -> bool {
-    let base = base_upload_type(mime_type);
-    let subtype = base
-        .split_once('/')
-        .map_or(base.as_str(), |(_, subtype)| subtype);
-    matches!(base.as_str(), "text/html" | "text/xml" | "application/xml")
+    is_active_base_type(&base_upload_type(mime_type))
+}
+
+fn is_active_base_type(base: &str) -> bool {
+    let subtype = base.split_once('/').map_or(base, |(_, subtype)| subtype);
+    BLOCKED_UPLOAD_TYPES.contains(&base)
         || subtype.ends_with("+xml")
         || ["javascript", "ecmascript", "jscript", "livescript"]
             .iter()
             .any(|part| subtype.contains(part))
+}
+
+/// Resolve the default refusal for active media before a provider reads its stream.
+pub fn blocked_type_refusal(mime_type: &str, allow_active_types: bool) -> Option<UploadRefusal> {
+    if allow_active_types {
+        return None;
+    }
+    let base = base_upload_type(mime_type);
+    is_active_base_type(&base).then(|| {
+        UploadRefusal::new(
+            BLOCKED_TYPE_KEY,
+            "Files of type {{type}} cannot be uploaded.",
+        )
+        .with_value("type", RefusalValue::Text(base))
+    })
 }
 
 /// Durable file storage with a cancellable write and streaming reads.
