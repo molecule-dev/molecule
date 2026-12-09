@@ -60,6 +60,13 @@ const owner = await client.connect(address,{autoReconnect:false,auth:{marker:'go
 const outsider = await client.connect(address,{autoReconnect:false,auth:{marker:'go-outsider'}});
 let stage = 'join';
 try {
+  const bounded = operation => {
+    let timer;
+    const deadline = new Promise((_, reject) => {
+      timer = setTimeout(() => reject(new Error('Go transport did not respond')), 3500);
+    });
+    return Promise.race([operation,deadline]).finally(() => clearTimeout(timer));
+  };
   const waitFor = async condition => {
     for (let attempt=0; attempt<200; attempt++) {
       if (condition()) return;
@@ -76,9 +83,9 @@ try {
   owner.on('go-server-reply', value => { incoming=value; });
   owner.on('go-left-ack', value => { left=value; });
   outsider.on('go-server-reply', () => { leaked=true; });
-  await owner.joinRoom(room);
+  await bounded(owner.joinRoom(room));
   stage = 'denial';
-  await assert.rejects(() => outsider.joinRoom(room), /not authorized/);
+  await assert.rejects(() => bounded(outsider.joinRoom(room)), /not authorized/);
   stage = 'presence';
   await waitFor(() => present.get(room)?.length===1);
   assert.ok(present.get(room)[0].clientId);
@@ -87,9 +94,10 @@ try {
   await waitFor(() => incoming !== undefined);
   assert.deepEqual(incoming,{message:'go-published-client'});
   assert.equal(leaked,false);
-  stage = 'leave';
+  stage = 'control join';
   const control = 'go-release-control';
-  await owner.joinRoom(control);
+  await bounded(owner.joinRoom(control));
+  stage = 'leave';
   await owner.leaveRoom(room);
   owner.sendTo(control,'go-left-control',{});
   await waitFor(() => left !== undefined);
@@ -112,7 +120,7 @@ try {
 			if err != nil || string(output) != "go-published-client-passed" {
 				var failure *exec.ExitError
 				if errors.As(err, &failure) {
-					for _, stage := range []string{"join", "denial", "presence", "delivery", "leave"} {
+					for _, stage := range []string{"join", "denial", "presence", "delivery", "control join", "leave"} {
 						if strings.Contains(string(failure.Stderr), "go-fixture-stage:"+stage) {
 							t.Fatalf("published Molecule Socket.IO journey failed on %s during %s", transport, stage)
 						}
