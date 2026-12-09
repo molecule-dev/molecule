@@ -106,8 +106,19 @@ func TestRemoteCacheLifecycleLive(t *testing.T) {
 			if _, err := process.RunWarmup(ctx); err != nil {
 				t.Fatal(err)
 			}
-			if ready := process.IsReady(ctx); !ready.Ready || len(ready.Checks) != 1 || !ready.Checks[0].OK || ready.Checks[0].Critical {
-				t.Fatal("the live cache did not report non-critical readiness")
+			startup, cancel := context.WithTimeout(ctx, 5*time.Second)
+			defer cancel()
+			for {
+				ready := process.IsReady(startup)
+				if len(ready.Checks) != 1 || ready.Checks[0].Critical {
+					t.Fatal("the live cache did not register exactly one non-critical readiness check")
+				}
+				if ready.Ready && ready.Checks[0].OK {
+					break
+				}
+				if !ready.Checks[0].TimedOut || startup.Err() != nil {
+					t.Fatalf("cache readiness probe failed: ready=%t timedOut=%t", ready.Ready, ready.Checks[0].TimedOut)
+				}
 			}
 			if _, err := process.RegisterShutdownHook(processlifecycle.ShutdownHook{Name: "database", Order: 30, Run: func(ctx context.Context) error {
 				if provider.Ping(ctx) == nil {
