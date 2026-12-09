@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -14,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/cart"
 	"github.com/molecule-dev/molecule/go/resources/product"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var cartSchema = []string{
@@ -105,36 +107,56 @@ func (h handlers) getCartSummary(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) addCartItem(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var body json.RawMessage
+	var body map[string]json.RawMessage
 	if !httpmiddleware.ParseJSON(r, w, &body) {
 		return
 	}
-	var input cart.AddInput
-	if err := json.Unmarshal(body, &input); err != nil {
-		var field *json.UnmarshalTypeError
-		if errors.As(err, &field) && field.Field == "quantity" {
-			cartResponse(w, 400, nil, cart.ErrInvalidQuantity, "", "")
-		} else {
-			cartResponse(w, 400, nil, cart.ErrItemRequired, "", "")
-		}
+	input := cart.AddInput{Metadata: body["metadata"]}
+	variant := body["variantId"]
+	quantity := body["quantity"]
+	metadataType := validation.JSONType(input.Metadata)
+	quantityType := validation.JSONType(quantity)
+	if json.Unmarshal(body["productId"], &input.ProductID) != nil || input.ProductID == "" ||
+		len(variant) > 0 && json.Unmarshal(variant, &input.VariantID) != nil ||
+		metadataType != "undefined" && metadataType != "null" && metadataType != "object" ||
+		quantityType == "undefined" || quantityType == "null" {
+		cartResponse(w, 400, nil, cart.ErrItemRequired, "", "")
 		return
 	}
+	number, err := cartQuantity(quantity)
+	if err != nil {
+		cartResponse(w, 400, nil, err, "", "")
+		return
+	}
+	input.Quantity = &number
 	result, err := h.carts.Add(r.Context(), viewer.UserID, input)
 	cartResponse(w, 201, result, err, "addItemFailed", "Failed to add item to cart")
 }
 
 func (h handlers) updateCartQuantity(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
+	var body map[string]json.RawMessage
+	if !httpmiddleware.ParseJSON(r, w, &body) {
 		return
 	}
-	var input struct{ Quantity int64 }
-	if err := json.Unmarshal(raw, &input); err != nil {
-		cartResponse(w, 400, nil, cart.ErrInvalidQuantity, "", "")
+	quantity, err := cartQuantity(body["quantity"])
+	if err != nil {
+		cartResponse(w, 400, nil, err, "", "")
 		return
 	}
-	result, err := h.carts.UpdateQuantity(r.Context(), viewer.UserID, chi.URLParam(r, "itemId"), input.Quantity)
+	result, err := h.carts.UpdateQuantity(r.Context(), viewer.UserID, chi.URLParam(r, "itemId"), quantity)
 	cartResponse(w, 200, result, err, "updateQuantityFailed", "Failed to update cart item quantity")
+}
+
+func cartQuantity(raw json.RawMessage) (int64, error) {
+	var value float64
+	if validation.JSONType(raw) != "number" || json.Unmarshal(raw, &value) != nil {
+		return 0, cart.ErrInvalidQuantity
+	}
+	quantity, issues := validation.BoundedInteger("quantity", value, validation.IntegerBounds{Min: 1, Max: math.MaxInt32})
+	if len(issues) != 0 {
+		return 0, cart.ErrInvalidQuantity
+	}
+	return int64(quantity), nil
 }
 
 func (h handlers) removeCartItem(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -151,16 +173,16 @@ func (h handlers) applyCartCoupon(w http.ResponseWriter, r *http.Request, viewer
 	if !h.limiter.allow(w, r, "cart:coupon", viewer.UserID, 30) {
 		return
 	}
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
+	var body map[string]json.RawMessage
+	if !httpmiddleware.ParseJSON(r, w, &body) {
 		return
 	}
-	var input struct{ Code string }
-	if err := json.Unmarshal(raw, &input); err != nil {
+	var code string
+	if err := json.Unmarshal(body["code"], &code); err != nil {
 		cartResponse(w, 400, nil, cart.ErrCouponRequired, "", "")
 		return
 	}
-	result, err := h.carts.ApplyCoupon(r.Context(), viewer.UserID, input.Code)
+	result, err := h.carts.ApplyCoupon(r.Context(), viewer.UserID, code)
 	cartResponse(w, 200, result, err, "applyCouponFailed", "Failed to apply coupon")
 }
 

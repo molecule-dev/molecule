@@ -99,17 +99,23 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 	itemPath := entries + "/items"
 	f.call(400, "POST", itemPath, owner, `{"quantity":1}`)
 	f.call(400, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1.5}`, base.ID))
+	if response := f.call(400, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"Quantity":1}`, base.ID)); !strings.Contains(response.Body.String(), `"cart.error.itemRequired"`) {
+		t.Fatal("a differently cased quantity field was treated as the requested field")
+	}
+	if response := f.call(400, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1,"metadata":[]}`, base.ID)); !strings.Contains(response.Body.String(), `"cart.error.itemRequired"`) {
+		t.Fatal("a non-object cart metadata field was accepted")
+	}
 	f.call(404, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1}`, inactive.ID))
 	f.call(400, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"quantity":1}`, euros.ID))
 	f.call(404, "POST", itemPath, owner, fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1}`, base.ID, uuid.New()))
-	body := fmt.Sprintf(`{"productId":%q,"quantity":2,"price":0,"name":"Go forged","image":"go-forged","metadata":{"intent":"go-fixture"}}`, base.ID)
+	body := fmt.Sprintf(`{"productId":%q,"quantity":2.0,"price":0,"name":"Go forged","image":"go-forged","metadata":{"intent":"go-fixture"}}`, base.ID)
 	added := read(f.call(201, "POST", itemPath, owner, body).Body.Bytes())
 	if added.Subtotal != 39.98 || added.Total != 39.98 || len(added.Items) != 1 || added.Items[0].Price != 19.99 ||
 		added.Items[0].Name != base.Name || added.Items[0].Image == nil || *added.Items[0].Image != *base.ImageURL || added.Items[0].Metadata == nil {
 		t.Fatal("cart accepted client pricing or lost the authoritative product details")
 	}
 	lineID := added.Items[0].ID
-	body = fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1}`, base.ID, variant.ID)
+	body = fmt.Sprintf(`{"productId":%q,"variantId":%q,"quantity":1e0}`, base.ID, variant.ID)
 	added = read(f.call(201, "POST", itemPath, owner, body).Body.Bytes())
 	if added.Total != 64.98 || len(added.Items) != 2 || added.Items[1].VariantID == nil || *added.Items[1].VariantID != variant.ID ||
 		added.Items[1].Price != 25 || added.Items[1].Name != "Go coffee — Go large" {
@@ -119,6 +125,9 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 	f.call(404, "PUT", itemPath+"/"+lineID, outsider, `{"quantity":1}`)
 	f.call(404, "DELETE", itemPath+"/"+lineID, outsider, "")
 	f.call(400, "PUT", itemPath+"/"+lineID, owner, `{"quantity":0}`)
+	f.call(400, "PUT", itemPath+"/"+lineID, owner, `{"quantity":"2"}`)
+	f.call(400, "PUT", itemPath+"/"+lineID, owner, `{"quantity":2147483648}`)
+	f.call(400, "POST", entries+"/coupon", owner, `{"Code":"go-invalid"}`)
 	f.call(404, "POST", entries+"/coupon", owner, `{"code":"go-invalid"}`)
 	if _, err := store.Create(t.Context(), "coupons", database.Record{"id": uuid.New(), "code": "go-twenty",
 		"type": "percentage", "value": "20.00", "active": true}); err != nil {
@@ -131,7 +140,7 @@ func cartHTTP(t *testing.T, pool database.Pool) {
 	if reverted := read(f.call(200, "DELETE", entries+"/coupon", owner, "").Body.Bytes()); reverted.Coupon != nil || reverted.Total != 64.98 {
 		t.Fatal("removing the coupon did not restore the normal total")
 	}
-	if quantity := read(f.call(200, "PUT", itemPath+"/"+lineID, owner, `{"quantity":3}`).Body.Bytes()); quantity.Subtotal != 84.97 {
+	if quantity := read(f.call(200, "PUT", itemPath+"/"+lineID, owner, `{"quantity":3e0}`).Body.Bytes()); quantity.Subtotal != 84.97 {
 		t.Fatal("unit cents and quantity did not produce the exact monetary total")
 	}
 
