@@ -17,6 +17,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
 	"github.com/molecule-dev/molecule/go/core/realtime"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
@@ -40,6 +41,7 @@ type Options struct {
 	// Lifecycle is bonded before migrations and application setup so dependencies
 	// can register their health checks and shutdown hooks at startup.
 	Lifecycle     processlifecycle.Provider
+	Configuration *secrets.Service // Optional startup diagnostics for declared secrets.
 	ClientAddress func(*http.Request) netip.Addr
 	Production    bool
 	Clock         func() time.Time

@@ -5,9 +5,11 @@ import (
 	"errors"
 	"net"
 	"net/http"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 // Serve owns listener for the lifetime of the standard API server. Readiness
@@ -44,5 +46,17 @@ func Serve(ctx context.Context, listener net.Listener, options Options, lifecycl
 		}
 	}
 	lifecycle.Production = options.Production
+	if options.Configuration != nil {
+		go logStartupReport(ctx, options.Configuration)
+	}
 	return nethttp.ServeSignals(ctx, server, listener, provider, lifecycle)
+}
+
+func logStartupReport(ctx context.Context, service *secrets.Service) {
+	defer func() { _ = recover() }()
+	ctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+	defer cancel()
+	if report, err := service.Report(ctx, nil); err == nil {
+		service.LogReport(ctx, report)
+	}
 }

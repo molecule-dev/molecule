@@ -4,19 +4,29 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net"
 	"net/http"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/molecule-dev/molecule/go/bonds/processlifecycle/nethttp"
+	"github.com/molecule-dev/molecule/go/core/logger"
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
+
+type reportSink chan string
+
+func (sink reportSink) Log(_ context.Context, _ logger.Level, message string, fields ...logger.Field) {
+	sink <- fmt.Sprint(message, " ", fields)
+}
 
 func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 	ctx, cancel := context.WithCancel(t.Context())
@@ -27,10 +37,22 @@ func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 	}
 	defer listener.Close()
 	registry := new(bond.Registry)
+	diagnostics := make(reportSink, 4)
+	if err := bond.Register[logger.Logger](registry, logger.Category, diagnostics); err != nil {
+		t.Fatal(err)
+	}
+	const binding = "GO_PROCESS_REPORT_FIXTURE"
+	const configuredValue = "go-value-not-for-startup-logs"
+	t.Setenv(binding, configuredValue)
+	t.Setenv("GO_PROCESS_REPORT_MISSING", "")
+	configuration := secrets.New(registry)
+	if err := configuration.Register(secrets.Definition{Key: binding}, secrets.Definition{Key: "GO_PROCESS_REPORT_MISSING"}); err != nil {
+		t.Fatal(err)
+	}
 	var dependencyReady atomic.Bool
 	draining, release := make(chan struct{}), make(chan struct{}, 1)
 	options := defaulthttp.Options{
-		Registry: registry, Production: true,
+		Registry: registry, Production: true, Configuration: configuration,
 		Migrate: func(context.Context) error {
 			_, err := processlifecycle.GetProvider(registry)
 			return err
@@ -102,6 +124,22 @@ func TestStandardProcessServesLiveReadinessAndDrains(t *testing.T) {
 	if !check("/health/live", "live", http.StatusOK) || !check("/health/ready", "not_ready", http.StatusServiceUnavailable) ||
 		!check("/api/go-process", "", http.StatusNoContent) {
 		t.Fatal("starting server did not report dependency readiness independently of liveness")
+	}
+	var missing, counted bool
+	for range 2 {
+		select {
+		case entry := <-diagnostics:
+			if strings.Contains(entry, configuredValue) {
+				t.Fatal("startup report exposed a configuration value")
+			}
+			missing = missing || strings.Contains(entry, "GO_PROCESS_REPORT_MISSING")
+			counted = counted || strings.Contains(entry, "configured 1")
+		case <-time.After(time.Second):
+			t.Fatal("the server did not report its declared configuration")
+		}
+	}
+	if !missing || !counted {
+		t.Fatal("startup report did not distinguish configured and missing variables")
 	}
 	dependencyReady.Store(true)
 	deadline := time.After(time.Second)
