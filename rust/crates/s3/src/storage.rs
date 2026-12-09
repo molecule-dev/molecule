@@ -2,7 +2,7 @@ use aws_sdk_s3::Client;
 use aws_sdk_s3::operation::get_object::GetObjectOutput;
 use aws_sdk_s3::operation::head_object::HeadObjectOutput;
 use aws_sdk_s3::primitives::ByteStream;
-use aws_sdk_s3::types::{Delete, ObjectIdentifier};
+use aws_sdk_s3::types::{Delete, ObjectIdentifier, StorageClass};
 use bytes::Bytes;
 
 use crate::{Result, S3Error};
@@ -18,6 +18,7 @@ pub(crate) struct Object<'a> {
     pub(crate) content_type: &'a str,
     pub(crate) cache_control: Option<&'a str>,
     pub(crate) attachment: bool,
+    pub(crate) storage_class: Option<StorageClass>,
 }
 
 impl Storage {
@@ -63,6 +64,7 @@ impl Storage {
             .content_type(object.content_type)
             .set_cache_control(object.cache_control.map(str::to_owned))
             .set_content_disposition(object.attachment.then(|| "attachment".to_owned()))
+            .set_storage_class(object.storage_class)
             .send()
             .await;
         match result {

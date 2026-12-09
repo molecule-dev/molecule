@@ -6,7 +6,7 @@ use aws_sdk_s3::Client;
 use aws_sdk_s3::config::Credentials;
 use aws_sdk_s3::types::{
     DefaultRetention, ObjectLockConfiguration, ObjectLockEnabled, ObjectLockRetentionMode,
-    ObjectLockRule,
+    ObjectLockRule, StorageClass,
 };
 use bytes::Bytes;
 use futures_util::{FutureExt, StreamExt};
@@ -15,7 +15,9 @@ use molecule_api::deploy_target::{
     Routing, SitePath, UnmatchedPaths,
 };
 use molecule_api::uploads::{SendUploadOptions, Upload, UploadError, UploadProvider, send_upload};
-use molecule_api_s3::{BucketVersioning, Connection, RetentionMode, StaticSite, Uploads};
+use molecule_api_s3::{
+    BucketVersioning, Connection, RetentionMode, StaticSite, UploadOptions, Uploads,
+};
 use tokio::io::AsyncReadExt;
 use tokio_util::sync::CancellationToken;
 use url::Url;
@@ -223,18 +225,59 @@ async fn minio_live_upload_contract() {
 }
 
 async fn multipart_upload_contract(fixture: &Fixture) {
-    let limit = 6 * 1024 * 1024;
-    let store = Uploads::new(
+    let part_size = 6 * 1024 * 1024;
+    let limit = part_size + 1;
+    let invalid = Uploads::with_options(
         fixture.client.clone(),
         fixture.bucket.clone(),
         fixture.prefix.clone(),
-        NonZeroUsize::new(limit).unwrap(),
+        UploadOptions {
+            max_bytes: NonZeroUsize::new(limit).unwrap(),
+            part_size_bytes: NonZeroUsize::new(1024),
+            storage_class: None,
+        },
+    );
+    assert!(invalid.is_err());
+    let store = Uploads::with_options(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        UploadOptions {
+            max_bytes: NonZeroUsize::new(limit).unwrap(),
+            part_size_bytes: NonZeroUsize::new(part_size),
+            storage_class: Some(StorageClass::ReducedRedundancy),
+        },
     )
     .unwrap();
+    let small = store
+        .upload(upload(b"rust-storage-class", "text/plain"))
+        .await
+        .unwrap();
+    let small_object = fixture
+        .client
+        .head_object()
+        .bucket(&fixture.bucket)
+        .key(&small.id)
+        .send()
+        .await;
+    store.delete_file(&small.id).await.unwrap();
+    assert_eq!(
+        small_object
+            .unwrap_or_else(|_| panic!("could not verify single-object storage class"))
+            .storage_class(),
+        Some(&StorageClass::ReducedRedundancy),
+    );
     let bytes = vec![b'r'; limit];
     let saved = store.upload(upload(&bytes, "text/plain")).await.unwrap();
     assert!(saved.id.starts_with(&fixture.prefix));
     let metadata = store.head_file(&saved.id).await.unwrap().unwrap();
+    let object = fixture
+        .client
+        .head_object()
+        .bucket(&fixture.bucket)
+        .key(&saved.id)
+        .send()
+        .await;
     let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
     let mut body = Vec::new();
     stream.read_to_end(&mut body).await.unwrap();
@@ -242,6 +285,18 @@ async fn multipart_upload_contract(fixture: &Fixture) {
     assert_eq!(saved.size, limit as u64);
     assert_eq!(metadata.bytes, limit as u64);
     assert!(body == bytes);
+    assert_eq!(
+        object
+            .unwrap_or_else(|_| panic!("could not verify multipart storage class"))
+            .storage_class(),
+        Some(&StorageClass::ReducedRedundancy),
+    );
+    assert!(
+        metadata
+            .etag
+            .as_deref()
+            .is_some_and(|etag| etag.trim_matches('"').ends_with("-2"))
+    );
 
     let too_large = store
         .upload(upload(&vec![b'r'; limit + 1], "text/plain"))

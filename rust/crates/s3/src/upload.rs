@@ -5,7 +5,7 @@ use aws_sdk_s3::{
     Client,
     error::ProvideErrorMetadata,
     primitives::ByteStream,
-    types::{CompletedMultipartUpload, CompletedPart},
+    types::{CompletedMultipartUpload, CompletedPart, StorageClass},
 };
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
@@ -19,8 +19,33 @@ use crate::bucket;
 use crate::storage::{Object, Storage};
 use crate::{Connection, Result, S3Error, credentials, endpoint, env};
 
-const PART_BYTES: usize = 5 * 1024 * 1024;
+const MIN_PART_BYTES: usize = 5 * 1024 * 1024;
+const MAX_PART_BYTES: u64 = 5 * 1024 * 1024 * 1024;
+const MAX_OBJECT_BYTES: u64 = 5 * 1024 * 1024 * 1024 * 1024;
 const MAX_PARTS: usize = 10_000;
+
+/// Per-store upload limits and optional S3 storage class.
+#[derive(Clone, Debug)]
+pub struct UploadOptions {
+    /// Maximum size of any uploaded object.
+    pub max_bytes: NonZeroUsize,
+    /// Size of each multipart chunk. When unset, choose a size for the configured ceiling.
+    pub part_size_bytes: Option<NonZeroUsize>,
+    /// Storage class sent with both single-object and multipart uploads.
+    pub storage_class: Option<StorageClass>,
+}
+
+impl UploadOptions {
+    fn part_size(&self) -> Result<usize> {
+        let max_bytes = self.max_bytes.get();
+        let minimum = MIN_PART_BYTES.max(max_bytes.div_ceil(MAX_PARTS));
+        let size = self.part_size_bytes.map_or(minimum, NonZeroUsize::get);
+        if size < minimum || size as u64 > MAX_PART_BYTES || max_bytes as u64 > MAX_OBJECT_BYTES {
+            return Err(S3Error::InvalidConfiguration);
+        }
+        Ok(size)
+    }
+}
 
 /// Metadata for a file stored under the upload namespace.
 #[derive(Debug)]
@@ -34,6 +59,8 @@ pub struct FileHead {
 pub struct Uploads {
     storage: Storage,
     max_bytes: NonZeroUsize,
+    part_size: usize,
+    storage_class: Option<StorageClass>,
 }
 
 impl Uploads {
@@ -44,9 +71,31 @@ impl Uploads {
         prefix: String,
         max_bytes: NonZeroUsize,
     ) -> Result<Self> {
+        Self::with_options(
+            client,
+            bucket,
+            prefix,
+            UploadOptions {
+                max_bytes,
+                part_size_bytes: None,
+                storage_class: None,
+            },
+        )
+    }
+
+    /// Constrain upload operations and configure their multipart and storage policy.
+    pub fn with_options(
+        client: Client,
+        bucket: String,
+        prefix: String,
+        options: UploadOptions,
+    ) -> Result<Self> {
+        let part_size = options.part_size()?;
         Ok(Self {
             storage: Storage::new(client, bucket, prefix)?,
-            max_bytes,
+            max_bytes: options.max_bytes,
+            part_size,
+            storage_class: options.storage_class,
         })
     }
 
@@ -98,6 +147,7 @@ impl Uploads {
             .key(id)
             .content_type(mime)
             .content_disposition("attachment")
+            .set_storage_class(self.storage_class.clone())
             .send()
             .await
             .map_err(|_| UploadError::Unavailable)?;
@@ -161,7 +211,7 @@ impl Uploads {
     ) -> std::result::Result<(Vec<CompletedPart>, u64), UploadError> {
         let limit = self.max_bytes.get() as u64;
         let mut total = initial.len() as u64;
-        let mut next = initial.split_off(PART_BYTES);
+        let mut next = initial.split_off(self.part_size);
         let mut chunk = initial;
         let mut parts = Vec::new();
         while !chunk.is_empty() {
@@ -184,7 +234,7 @@ impl Uploads {
                     .e_tag(etag)
                     .build(),
             );
-            let allowance = (PART_BYTES - next.len()) as u64;
+            let allowance = (self.part_size - next.len()) as u64;
             let count = read_chunk(
                 upload,
                 &mut next,
@@ -276,7 +326,7 @@ impl UploadProvider for Uploads {
         read_chunk(
             &mut upload,
             &mut bytes,
-            limit.saturating_add(1).min(PART_BYTES as u64 + 1),
+            limit.saturating_add(1).min(self.part_size as u64 + 1),
         )
         .await?;
         let size = bytes.len() as u64;
@@ -287,7 +337,7 @@ impl UploadProvider for Uploads {
             return Err(UploadError::Aborted);
         }
         let id = self.storage.key(&Uuid::new_v4().to_string());
-        let size = if bytes.len() > PART_BYTES {
+        let size = if bytes.len() > self.part_size {
             self.put_multipart(&id, &mime, bytes, &mut upload).await?
         } else {
             let result = self
@@ -299,6 +349,7 @@ impl UploadProvider for Uploads {
                         content_type: &mime,
                         cache_control: None,
                         attachment: true,
+                        storage_class: self.storage_class.clone(),
                     },
                 )
                 .await;

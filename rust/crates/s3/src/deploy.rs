@@ -93,6 +93,7 @@ impl StaticSite {
                         content_type: &manifest.files[&file.path].content_type,
                         cache_control: Some(IMMUTABLE),
                         attachment: false,
+                        storage_class: None,
                     },
                 )
                 .await;
@@ -114,6 +115,7 @@ impl StaticSite {
                     content_type: "application/json; charset=utf-8",
                     cache_control: Some(IMMUTABLE),
                     attachment: false,
+                    storage_class: None,
                 },
             )
             .await;
@@ -224,6 +226,7 @@ impl DeployTarget for StaticSite {
                     content_type: "application/octet-stream",
                     cache_control: None,
                     attachment: true,
+                    storage_class: None,
                 },
             )
             .await
