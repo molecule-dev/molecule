@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
-	"strconv"
 	"strings"
 	"time"
 
@@ -319,8 +318,12 @@ func assemble(ctx context.Context, tx database.DataStore, row database.Record) (
 	for _, row := range rows {
 		price, err := cents(text(row["price"]))
 		quantity := integer(row["quantity"])
-		if err != nil || !validQuantity(quantity) || price > maxUnitCents || price > (maxTotalCents-subtotal)/quantity {
-			return Cart{}, ErrInvalidPrice
+		if err != nil {
+			return Cart{}, err
+		}
+		subtotal, err = addLine(subtotal, price, quantity)
+		if err != nil {
+			return Cart{}, err
 		}
 		item := Item{ID: resourcewire.ID(row["id"]), ProductID: text(row["productId"]), VariantID: resourcewire.OptionalString(row["variantId"]),
 			Name: text(row["name"]), Price: money(price), Quantity: quantity, Image: resourcewire.OptionalString(row["image"])}
@@ -328,24 +331,19 @@ func assemble(ctx context.Context, tx database.DataStore, row database.Record) (
 		if meta != "" && meta != "null" && json.Valid([]byte(meta)) {
 			item.Metadata = json.RawMessage(meta)
 		}
-		subtotal += price * quantity
 		out.Items = append(out.Items, item)
 	}
 	out.Subtotal = money(subtotal)
 	coupon, err := resourcewire.DecodeJSON[*Coupon](row["coupon"])
 	var discount int64
 	if err == nil && coupon != nil && coupon.Code != "" {
-		value, err := cents(strconv.FormatFloat(coupon.Value, 'f', -1, 64))
-		if err == nil && validCoupon(coupon.Type, value) {
+		if amount, err := ComputeDiscount(subtotal, coupon); err == nil {
 			out.Coupon = coupon
-			discount = value
-			if coupon.Type == "percentage" {
-				discount = subtotal/10_000*value + (subtotal%10_000*value+5000)/10_000
-			}
-			discount = min(discount, subtotal)
+			discount = amount
 		}
 	}
-	out.Discount, out.Total = money(discount), money(subtotal-discount)
+	tax := ComputeTax(subtotal - discount)
+	out.Discount, out.Tax, out.Total = money(discount), money(tax), money(subtotal-discount+tax)
 	return out, nil
 }
 
