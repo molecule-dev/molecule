@@ -1,5 +1,6 @@
 use std::{future::Future, pin::Pin, sync::Arc};
 
+use async_trait::async_trait;
 use axum::{
     Json, Router,
     body::{Body, Bytes, to_bytes},
@@ -11,7 +12,10 @@ use molecule_api::{
     config::{ConfigProvider, Values},
     database::{DATABASE, Database, Parameter},
     email::{EMAILS, Message},
-    jwt::{Algorithm, Claims, JWT, SignOptions, VerifyOptions},
+    jwt::{
+        Algorithm, AsyncJwtProvider, Claims, JWT, JwtError, JwtProvider, SignOptions,
+        UnverifiedToken, VerifiedToken, VerifyOptions, set_async_provider, verify_session,
+    },
     middleware::{
         body::{BODY_PARSER, JSON_PARSER_FACTORY, JsonBody, create_json_parser},
         cookies::{COOKIE_PARSER, COOKIE_PARSER_FACTORY, Cookies},
@@ -50,6 +54,29 @@ struct DatabaseReadiness(Arc<dyn Database>);
 impl Readiness for DatabaseReadiness {
     fn is_ready(&self) -> Pin<Box<dyn Future<Output = bool> + Send + '_>> {
         Box::pin(async { self.0.query("SELECT 1", &[]).await.is_ok() })
+    }
+}
+
+struct AsyncSigner(JsonWebToken);
+
+#[async_trait]
+impl AsyncJwtProvider for AsyncSigner {
+    async fn sign_async(&self, payload: Claims, options: SignOptions) -> Result<String, JwtError> {
+        tokio::task::yield_now().await;
+        self.0.sign(payload, options)
+    }
+
+    async fn verify_async(
+        &self,
+        token: &str,
+        options: VerifyOptions,
+    ) -> Result<VerifiedToken, JwtError> {
+        tokio::task::yield_now().await;
+        self.0.verify(token, options)
+    }
+
+    fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError> {
+        self.0.decode_unverified(token)
     }
 }
 
@@ -275,9 +302,19 @@ async fn journey(router: Router, app: App, username: String) {
             .is_ok()
     );
     let alternate_key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
-    bonds.bond(
-        JWT,
-        Arc::new(JsonWebToken::hmac(Algorithm::HS256, &alternate_key).unwrap()),
+    set_async_provider(
+        &bonds,
+        Arc::new(AsyncSigner(
+            JsonWebToken::hmac(Algorithm::HS256, &alternate_key).unwrap(),
+        )),
+    )
+    .unwrap();
+    assert_eq!(
+        bonds
+            .require(JWT)
+            .unwrap()
+            .sign(Claims::new(), SignOptions::default()),
+        Err(JwtError::AsyncRequired)
     );
     let request = Request::get("/api/users/me")
         .header(header::COOKIE, format!("__Host-token={session}"))
@@ -302,10 +339,8 @@ async fn journey(router: Router, app: App, username: String) {
     let login: Value =
         serde_json::from_slice(&to_bytes(login.into_body(), 65536).await.unwrap()).unwrap();
     let fresh_session = login["accessToken"].as_str().unwrap();
-    let claims = bonds
-        .require(JWT)
-        .unwrap()
-        .verify(fresh_session, VerifyOptions::default())
+    let claims = verify_session(&bonds, fresh_session, VerifyOptions::default())
+        .await
         .unwrap()
         .claims;
     assert_eq!(claims["userId"], account["user"]["id"]);

@@ -366,13 +366,19 @@ async fn finish(
             }),
         )),
         OAuthLogin::SignedIn { user, device } => {
-            let (claims, token) = state.auth.sessions.issue(user.id, device).map_err(|_| {
-                ApiFailure(
-                    StatusCode::INTERNAL_SERVER_ERROR,
-                    "user.error.failedToCreateSession",
-                    "Could not create a session.",
-                )
-            })?;
+            let (claims, token) =
+                state
+                    .auth
+                    .sessions
+                    .issue(user.id, device)
+                    .await
+                    .map_err(|_| {
+                        ApiFailure(
+                            StatusCode::INTERNAL_SERVER_ERROR,
+                            "user.error.failedToCreateSession",
+                            "Could not create a session.",
+                        )
+                    })?;
             let mut reply = (StatusCode::OK, Json(json!({"props":user}))).into_response();
             state
                 .auth

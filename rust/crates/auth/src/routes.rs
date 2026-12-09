@@ -549,7 +549,7 @@ async fn register(
         }
         Err(error) => return Err(error.into()),
     };
-    signed_in(&state, StatusCode::CREATED, user, device)
+    signed_in(&state, StatusCode::CREATED, user, device).await
 }
 
 async fn login(
@@ -620,11 +620,11 @@ async fn login(
         .login(&user, &device_name(value.device_name), reset.as_ref())
         .await?
         .ok_or_else(invalid_credentials)?;
-    signed_in(&state, StatusCode::OK, user.user, device)
+    signed_in(&state, StatusCode::OK, user.user, device).await
 }
 
-fn signed_in(state: &Inner, status: StatusCode, user: User, device: Uuid) -> ResultResponse {
-    let (claims, token) = state.sessions.issue(user.id, device).map_err(|_| {
+async fn signed_in(state: &Inner, status: StatusCode, user: User, device: Uuid) -> ResultResponse {
+    let (claims, token) = state.sessions.issue(user.id, device).await.map_err(|_| {
         ApiFailure(
             StatusCode::INTERNAL_SERVER_ERROR,
             "user.error.failedToCreateSession",
@@ -647,6 +647,7 @@ async fn authenticate(
     let credential = state
         .sessions
         .read(headers, method)
+        .await
         .ok_or_else(unauthorized)?;
     if !state
         .store

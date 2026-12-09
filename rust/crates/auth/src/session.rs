@@ -45,7 +45,7 @@ impl Sessions {
         }
     }
 
-    pub(crate) fn issue(
+    pub(crate) async fn issue(
         &self,
         user_id: Uuid,
         device_id: Uuid,
@@ -63,14 +63,14 @@ impl Sessions {
         else {
             return Err(JwtError::InvalidClaims);
         };
-        let token = jwt::sign(&self.registry, payload, SignOptions::default())?;
+        let token = jwt::sign_session(&self.registry, payload, SignOptions::default()).await?;
         if !safe_compact_token(&token) {
             return Err(JwtError::InvalidToken);
         }
         Ok((claims, token))
     }
 
-    pub(crate) fn read(&self, headers: &HeaderMap, method: &Method) -> Option<Credential> {
+    pub(crate) async fn read(&self, headers: &HeaderMap, method: &Method) -> Option<Credential> {
         let bearer = if let Some(value) = headers.get(header::AUTHORIZATION) {
             let (scheme, token) = value.to_str().ok()?.trim().split_once(' ')?;
             if !scheme.eq_ignore_ascii_case("bearer") && !scheme.eq_ignore_ascii_case("token") {
@@ -86,7 +86,9 @@ impl Sessions {
             .then(|| cookies.get(self.name("token"))?.as_str())
             .flatten();
         let token = bearer.as_deref().or(cookie)?;
-        let verified = jwt::verify(&self.registry, token, VerifyOptions::default()).ok()?;
+        let verified = jwt::verify_session(&self.registry, token, VerifyOptions::default())
+            .await
+            .ok()?;
         let claims = serde_json::from_value(Value::Object(verified.claims)).ok()?;
         Some(Credential { claims, bearer })
     }

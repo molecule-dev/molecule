@@ -1,11 +1,16 @@
 //! Typed JSON Web Token signing and verification through an explicit bond.
 
-use std::{fmt, str::FromStr, time::Duration};
+mod session;
 
+pub use session::{AsyncJwtProvider, set_async_provider, sign_session, verify_session};
+
+use std::{fmt, str::FromStr, sync::Arc, time::Duration};
+
+use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, Value};
 
-use crate::bond::{Category, Registry};
+use crate::bond::{AlreadyBonded, Category, Registry};
 
 pub const JWT: Category<dyn JwtProvider> = Category::new("jwt");
 pub const DEFAULT_EXPIRES_IN: Duration = Duration::from_secs(7 * 24 * 60 * 60);
@@ -98,6 +103,7 @@ pub struct UnverifiedToken {
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum JwtError {
     MissingProvider,
+    AsyncRequired,
     InvalidKey,
     UnsupportedAlgorithm,
     InvalidClaims,
@@ -110,6 +116,9 @@ impl fmt::Display for JwtError {
     fn fmt(&self, out: &mut fmt::Formatter<'_>) -> fmt::Result {
         out.write_str(match self {
             Self::MissingProvider => "JWT provider is not configured",
+            Self::AsyncRequired => {
+                "the active JWT provider requires asynchronous session operations"
+            }
             Self::InvalidKey => "JWT key does not satisfy the selected algorithm",
             Self::UnsupportedAlgorithm => "JWT signature algorithm is unavailable",
             Self::InvalidClaims => "JWT claims or claim restrictions are invalid",
@@ -122,10 +131,42 @@ impl fmt::Display for JwtError {
 
 impl std::error::Error for JwtError {}
 
+#[async_trait]
 pub trait JwtProvider: Send + Sync {
     fn sign(&self, payload: Claims, options: SignOptions) -> Result<String, JwtError>;
     fn verify(&self, token: &str, options: VerifyOptions) -> Result<VerifiedToken, JwtError>;
     fn decode_unverified(&self, token: &str) -> Result<UnverifiedToken, JwtError>;
+
+    async fn sign_session(
+        &self,
+        payload: Claims,
+        options: SignOptions,
+    ) -> Result<String, JwtError> {
+        self.sign(payload, options)
+    }
+
+    async fn verify_session(
+        &self,
+        token: &str,
+        options: VerifyOptions,
+    ) -> Result<VerifiedToken, JwtError> {
+        self.verify(token, options)
+    }
+}
+
+pub fn set_provider(
+    registry: &Registry,
+    provider: Arc<dyn JwtProvider>,
+) -> Result<(), AlreadyBonded> {
+    registry.register(JWT, provider).map(|_| ())
+}
+
+pub fn get_provider(registry: &Registry) -> Result<Arc<dyn JwtProvider>, JwtError> {
+    registry.require(JWT).map_err(|_| JwtError::MissingProvider)
+}
+
+pub fn has_provider(registry: &Registry) -> bool {
+    registry.is_bonded(JWT)
 }
 
 pub fn sign(
@@ -133,10 +174,7 @@ pub fn sign(
     payload: Claims,
     options: SignOptions,
 ) -> Result<String, JwtError> {
-    registry
-        .require(JWT)
-        .map_err(|_| JwtError::MissingProvider)?
-        .sign(payload, options)
+    get_provider(registry)?.sign(payload, options)
 }
 
 pub fn verify(
@@ -144,15 +182,9 @@ pub fn verify(
     token: &str,
     options: VerifyOptions,
 ) -> Result<VerifiedToken, JwtError> {
-    registry
-        .require(JWT)
-        .map_err(|_| JwtError::MissingProvider)?
-        .verify(token, options)
+    get_provider(registry)?.verify(token, options)
 }
 
 pub fn decode_unverified(registry: &Registry, token: &str) -> Result<UnverifiedToken, JwtError> {
-    registry
-        .require(JWT)
-        .map_err(|_| JwtError::MissingProvider)?
-        .decode_unverified(token)
+    get_provider(registry)?.decode_unverified(token)
 }

@@ -7147,6 +7147,7 @@ dependencies = [
 name = "molecule-api-runtime-defaults"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "axum",
  "molecule-api",
  "molecule-api-auth",
