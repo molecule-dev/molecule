@@ -285,6 +285,36 @@ impl Comments {
         .await
     }
 
+    /// Read existing integer identities for a trusted caller without numbering legacy rows.
+    pub async fn numbers_for(
+        &self,
+        comment_ids: &[Uuid],
+    ) -> Result<BTreeMap<Uuid, NonZeroU32>, CommentError> {
+        if comment_ids.is_empty() {
+            return Ok(BTreeMap::new());
+        }
+        let ids = comment_ids
+            .iter()
+            .copied()
+            .map(Parameter::Uuid)
+            .collect::<Vec<_>>();
+        let rows = self
+            .data
+            .project(
+                &name(NUMBERS),
+                &[name("commentId"), name("number")],
+                &[Filter {
+                    column: name("commentId"),
+                    comparison: Comparison::In(&ids),
+                }],
+            )
+            .await?;
+        Ok(rows
+            .iter()
+            .map(|row| Ok((uuid(row, "commentId")?, number(row)?)))
+            .collect::<Result<_, DatabaseError>>()?)
+    }
+
     /// Read a bounded page of visible top-level comments.
     pub async fn list(
         &self,
@@ -484,25 +514,8 @@ impl Comments {
             .collect::<Result<Vec<_>, _>>()?;
         let total = self.data.count(&table, filters).await?;
         if !comments.is_empty() {
-            let ids = comments
-                .iter()
-                .map(|comment| Parameter::Uuid(comment.id))
-                .collect::<Vec<_>>();
-            let rows = self
-                .data
-                .project(
-                    &name(NUMBERS),
-                    &[name("commentId"), name("number")],
-                    &[Filter {
-                        column: name("commentId"),
-                        comparison: Comparison::In(&ids),
-                    }],
-                )
-                .await?;
-            let numbers = rows
-                .iter()
-                .map(|row| Ok((uuid(row, "commentId")?, number(row)?)))
-                .collect::<Result<BTreeMap<_, _>, DatabaseError>>()?;
+            let ids: Vec<Uuid> = comments.iter().map(|comment| comment.id).collect();
+            let numbers = self.numbers_for(&ids).await?;
             for comment in &mut comments {
                 comment.number = numbers.get(&comment.id).copied();
             }

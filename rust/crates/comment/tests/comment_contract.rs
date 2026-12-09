@@ -418,7 +418,22 @@ async fn comment_contract(database: Arc<impl Database + Migrator + 'static>) {
         .find(|row| row["id"] == legacy.to_string())
         .unwrap();
     assert!(legacy_row.get("number").is_none());
+    let existing_numbers = resource
+        .store()
+        .numbers_for(&[id(&first), legacy, id(&first)])
+        .await
+        .unwrap();
+    assert_eq!(existing_numbers.len(), 1);
+    assert_eq!(
+        u64::from(existing_numbers[&id(&first)].get()),
+        first["number"].as_u64().unwrap()
+    );
+    assert!(resource.store().numbers_for(&[]).await.unwrap().is_empty());
     let number = resource.store().number_comment(legacy).await.unwrap();
+    assert_eq!(
+        resource.store().numbers_for(&[legacy]).await.unwrap()[&legacy],
+        number
+    );
     assert_eq!(
         resource
             .store()
