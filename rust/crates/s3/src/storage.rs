@@ -1,8 +1,10 @@
 use aws_sdk_s3::Client;
 use aws_sdk_s3::operation::get_object::GetObjectOutput;
 use aws_sdk_s3::operation::head_object::HeadObjectOutput;
-use aws_sdk_s3::primitives::ByteStream;
-use aws_sdk_s3::types::{Delete, ObjectIdentifier, StorageClass};
+use aws_sdk_s3::primitives::{ByteStream, DateTime};
+use aws_sdk_s3::types::{
+    ChecksumAlgorithm, Delete, ObjectIdentifier, ObjectLockMode, StorageClass,
+};
 use bytes::Bytes;
 
 use crate::{Result, S3Error};
@@ -19,6 +21,12 @@ pub(crate) struct Object<'a> {
     pub(crate) cache_control: Option<&'a str>,
     pub(crate) attachment: bool,
     pub(crate) storage_class: Option<StorageClass>,
+    pub(crate) retention: Option<AppliedRetention>,
+}
+
+pub(crate) struct AppliedRetention {
+    pub(crate) mode: ObjectLockMode,
+    pub(crate) until: DateTime,
 }
 
 impl Storage {
@@ -54,6 +62,9 @@ impl Storage {
 
     pub(crate) async fn put_new(&self, key: &str, object: Object<'_>) -> Result<()> {
         self.check(key)?;
+        let (mode, until) = object.retention.map_or((None, None), |retention| {
+            (Some(retention.mode), Some(retention.until))
+        });
         let result = self
             .client
             .put_object()
@@ -65,6 +76,9 @@ impl Storage {
             .set_cache_control(object.cache_control.map(str::to_owned))
             .set_content_disposition(object.attachment.then(|| "attachment".to_owned()))
             .set_storage_class(object.storage_class)
+            .set_checksum_algorithm(mode.as_ref().map(|_| ChecksumAlgorithm::Crc32))
+            .set_object_lock_mode(mode)
+            .set_object_lock_retain_until_date(until)
             .send()
             .await;
         match result {

@@ -21,7 +21,7 @@ mod upload;
 
 pub use bucket::{BucketProtection, BucketVersioning, ObjectLock, ProtectionCheck, RetentionMode};
 pub use deploy::StaticSite;
-pub use upload::{FileHead, UploadOptions, Uploads};
+pub use upload::{FileHead, ObjectRetention, UploadOptions, Uploads};
 
 /// Endpoint and credentials supplied to an S3-compatible client.
 pub struct Connection {

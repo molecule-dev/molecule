@@ -1,5 +1,5 @@
 use std::io::Cursor;
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 use std::panic::{AssertUnwindSafe, resume_unwind};
 use std::process::Command;
 use std::time::Duration;
@@ -11,6 +11,7 @@ use aws_sdk_s3::types::{
     ObjectLockRule, StorageClass,
 };
 use bytes::Bytes;
+use chrono::Utc;
 use futures_util::{FutureExt, StreamExt};
 use molecule_api::deploy_target::{
     DeployContext, DeployError, DeployTarget, File, Id, Manifest, Origin, Phase, Progress, Request,
@@ -18,7 +19,8 @@ use molecule_api::deploy_target::{
 };
 use molecule_api::uploads::{SendUploadOptions, Upload, UploadError, UploadProvider, send_upload};
 use molecule_api_s3::{
-    BucketVersioning, Connection, RetentionMode, StaticSite, UploadOptions, Uploads,
+    BucketVersioning, Connection, ObjectRetention, RetentionMode, StaticSite, UploadOptions,
+    Uploads,
 };
 use tokio::io::AsyncReadExt;
 use tokio_util::sync::CancellationToken;
@@ -360,6 +362,103 @@ async fn multipart_upload_contract(fixture: &Fixture) {
         .await
         .unwrap_or_else(|_| panic!("could not verify multipart fixture cleanup"));
     assert!(pending.uploads().is_empty());
+}
+
+#[tokio::test]
+#[ignore = "requires the isolated Docker MinIO service"]
+async fn minio_live_retention_is_applied_to_single_and_multipart_uploads() {
+    let fixture = Fixture::create_with_lock(true).await;
+    let result = AssertUnwindSafe(object_retention_contract(&fixture))
+        .catch_unwind()
+        .await;
+    let versions = fixture
+        .client
+        .list_object_versions()
+        .bucket(&fixture.bucket)
+        .prefix(&fixture.prefix)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not list scoped locked fixture versions"));
+    assert!(!versions.is_truncated().unwrap_or_default());
+    let objects = versions
+        .versions()
+        .iter()
+        .map(|version| (version.key(), version.version_id()));
+    let markers = versions
+        .delete_markers()
+        .iter()
+        .map(|marker| (marker.key(), marker.version_id()));
+    for (key, version) in objects.chain(markers) {
+        let key = key.unwrap();
+        assert!(key.starts_with(&fixture.prefix));
+        fixture
+            .client
+            .delete_object()
+            .bucket(&fixture.bucket)
+            .key(key)
+            .version_id(version.unwrap())
+            .bypass_governance_retention(true)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not remove scoped locked fixture version"));
+    }
+    fixture.drop_bucket().await;
+    if let Err(error) = result {
+        resume_unwind(error);
+    }
+}
+
+async fn object_retention_contract(fixture: &Fixture) {
+    let limit = 6 * 1024 * 1024;
+    let store = Uploads::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        NonZeroUsize::new(limit).unwrap(),
+    )
+    .unwrap()
+    .with_retention(ObjectRetention {
+        mode: RetentionMode::Governance,
+        days: NonZeroU32::MIN,
+    })
+    .unwrap();
+    assert_eq!(
+        store
+            .describe_bucket_protection()
+            .await
+            .unwrap()
+            .object_lock
+            .mode,
+        None,
+    );
+    for bytes in [b"rust-single-retention-fixture".to_vec(), vec![b'r'; limit]] {
+        const DAY_MILLIS: i64 = 24 * 60 * 60 * 1_000;
+        let before = Utc::now().timestamp_millis();
+        let saved = store.upload(upload(&bytes, "text/plain")).await.unwrap();
+        let after = Utc::now().timestamp_millis();
+        assert!(saved.id.starts_with(&fixture.prefix));
+        let stored = fixture
+            .client
+            .get_object_retention()
+            .bucket(&fixture.bucket)
+            .key(&saved.id)
+            .send()
+            .await
+            .unwrap_or_else(|_| panic!("could not read the locked fixture object"));
+        let settings = stored.retention().unwrap();
+        assert_eq!(settings.mode(), Some(&ObjectLockRetentionMode::Governance));
+        let until = settings.retain_until_date().unwrap().to_millis().unwrap();
+        assert!((before - 1_000 + DAY_MILLIS..=after + DAY_MILLIS).contains(&until));
+        let head = store.head_file(&saved.id).await.unwrap().unwrap();
+        assert_eq!(head.bytes, bytes.len() as u64);
+        if bytes.len() == limit {
+            assert!(
+                head.etag
+                    .as_deref()
+                    .is_some_and(|etag| etag.trim_matches('"').ends_with("-2"))
+            );
+        }
+    }
 }
 
 async fn protected_bucket_contract(fixture: &Fixture) {

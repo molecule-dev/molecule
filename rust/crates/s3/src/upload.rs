@@ -1,15 +1,17 @@
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU32, NonZeroUsize};
 use std::time::Duration;
 
 use async_trait::async_trait;
 use aws_sdk_s3::{
     Client,
     error::ProvideErrorMetadata,
-    primitives::ByteStream,
-    types::{CompletedMultipartUpload, CompletedPart, StorageClass},
+    primitives::{ByteStream, DateTime as S3DateTime},
+    types::{
+        ChecksumAlgorithm, CompletedMultipartUpload, CompletedPart, ObjectLockMode, StorageClass,
+    },
 };
 use bytes::Bytes;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, TimeDelta, Utc};
 use molecule_api::middleware::validation::coerce_number;
 use molecule_api::uploads::{
     FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type,
@@ -18,7 +20,7 @@ use tokio::io::AsyncReadExt;
 use uuid::Uuid;
 
 use crate::bucket;
-use crate::storage::{Object, Storage};
+use crate::storage::{AppliedRetention, Object, Storage};
 use crate::{Connection, ConnectionOptions, Result, S3Error, credentials, endpoint, env};
 
 const MIN_PART_BYTES: usize = 5 * 1024 * 1024;
@@ -57,12 +59,36 @@ pub struct FileHead {
     pub last_modified: Option<DateTime<Utc>>,
 }
 
+/// Object Lock policy asserted on each upload to an Object Lock-enabled bucket.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub struct ObjectRetention {
+    pub mode: bucket::RetentionMode,
+    pub days: NonZeroU32,
+}
+
+impl ObjectRetention {
+    fn for_upload(self, now: DateTime<Utc>) -> Result<AppliedRetention> {
+        let until = now
+            .checked_add_signed(TimeDelta::days(i64::from(self.days.get())))
+            .ok_or(S3Error::InvalidConfiguration)?;
+        let mode = match self.mode {
+            bucket::RetentionMode::Governance => ObjectLockMode::Governance,
+            bucket::RetentionMode::Compliance => ObjectLockMode::Compliance,
+        };
+        Ok(AppliedRetention {
+            mode,
+            until: S3DateTime::from_millis(until.timestamp_millis()),
+        })
+    }
+}
+
 /// S3 upload storage with bounded reads and an attachment delivery policy.
 pub struct Uploads {
     storage: Storage,
     max_bytes: NonZeroUsize,
     part_size: usize,
     storage_class: Option<StorageClass>,
+    retention: Option<ObjectRetention>,
 }
 
 impl Uploads {
@@ -98,6 +124,7 @@ impl Uploads {
             max_bytes: options.max_bytes,
             part_size,
             storage_class: options.storage_class,
+            retention: None,
         })
     }
 
@@ -137,6 +164,13 @@ impl Uploads {
         &self.storage.client
     }
 
+    /// Apply per-object retention independently of the bucket's default rule.
+    pub fn with_retention(mut self, retention: ObjectRetention) -> Result<Self> {
+        retention.for_upload(Utc::now())?;
+        self.retention = Some(retention);
+        Ok(self)
+    }
+
     /// Read the bucket's current versioning and default object retention policy.
     pub async fn describe_bucket_protection(&self) -> Result<bucket::BucketProtection> {
         bucket::describe(self.client(), self.bucket()).await
@@ -148,8 +182,13 @@ impl Uploads {
         mime: &str,
         first: Vec<u8>,
         upload: &mut Upload,
+        retention: Option<AppliedRetention>,
     ) -> std::result::Result<u64, UploadError> {
         self.storage.check(id).map_err(upload_error)?;
+        let (mode, until) = retention.map_or((None, None), |retention| {
+            (Some(retention.mode), Some(retention.until))
+        });
+        let include_crc32 = mode.is_some();
         let created = self
             .client()
             .create_multipart_upload()
@@ -158,11 +197,17 @@ impl Uploads {
             .content_type(mime)
             .content_disposition("attachment")
             .set_storage_class(self.storage_class.clone())
+            .set_checksum_algorithm(include_crc32.then_some(ChecksumAlgorithm::Crc32))
+            .set_object_lock_mode(mode)
+            .set_object_lock_retain_until_date(until)
             .send()
             .await
             .map_err(|_| UploadError::Unavailable)?;
         let upload_id = created.upload_id().ok_or(UploadError::Unavailable)?;
-        let (parts, total) = match self.write_parts(id, upload_id, first, upload).await {
+        let (parts, total) = match self
+            .write_parts(id, upload_id, first, upload, include_crc32)
+            .await
+        {
             Ok(parts) => parts,
             Err(error) => {
                 self.abort_multipart(id, upload_id).await?;
@@ -218,6 +263,7 @@ impl Uploads {
         upload_id: &str,
         mut initial: Vec<u8>,
         upload: &mut Upload,
+        include_crc32: bool,
     ) -> std::result::Result<(Vec<CompletedPart>, u64), UploadError> {
         let limit = self.max_bytes.get() as u64;
         let mut total = initial.len() as u64;
@@ -233,15 +279,28 @@ impl Uploads {
                 biased;
                 () = upload.cancel.cancelled() => return Err(UploadError::Aborted),
                 result = self.client().upload_part().bucket(self.bucket()).key(id)
-                    .upload_id(upload_id).part_number(number).body(ByteStream::from(chunk)).send() => {
+                    .upload_id(upload_id).part_number(number).body(ByteStream::from(chunk))
+                    .set_checksum_algorithm(include_crc32.then_some(ChecksumAlgorithm::Crc32))
+                    .send() => {
                     result.map_err(|_| UploadError::Unavailable)?
                 }
             };
             let etag = response.e_tag().ok_or(UploadError::Unavailable)?;
+            let crc32 = if include_crc32 {
+                Some(
+                    response
+                        .checksum_crc32()
+                        .ok_or(UploadError::Unavailable)?
+                        .to_owned(),
+                )
+            } else {
+                None
+            };
             parts.push(
                 CompletedPart::builder()
                     .part_number(number)
                     .e_tag(etag)
+                    .set_checksum_crc32(crc32)
                     .build(),
             );
             let allowance = (self.part_size - next.len()) as u64;
@@ -331,6 +390,11 @@ impl UploadProvider for Uploads {
         if !upload.allow_active_types && is_active_type(&upload.mime_type) {
             return Err(UploadError::RefusedType);
         }
+        let retention = self
+            .retention
+            .map(|retention| retention.for_upload(Utc::now()))
+            .transpose()
+            .map_err(upload_error)?;
         let mut bytes = Vec::new();
         let limit = self.max_bytes.get() as u64;
         read_chunk(
@@ -348,7 +412,8 @@ impl UploadProvider for Uploads {
         }
         let id = self.storage.key(&Uuid::new_v4().to_string());
         let size = if bytes.len() > self.part_size {
-            self.put_multipart(&id, &mime, bytes, &mut upload).await?
+            self.put_multipart(&id, &mime, bytes, &mut upload, retention)
+                .await?
         } else {
             let result = self
                 .storage
@@ -360,6 +425,7 @@ impl UploadProvider for Uploads {
                         cache_control: None,
                         attachment: true,
                         storage_class: self.storage_class.clone(),
+                        retention,
                     },
                 )
                 .await;

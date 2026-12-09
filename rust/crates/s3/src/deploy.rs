@@ -94,6 +94,7 @@ impl StaticSite {
                         cache_control: Some(IMMUTABLE),
                         attachment: false,
                         storage_class: None,
+                        retention: None,
                     },
                 )
                 .await;
@@ -116,6 +117,7 @@ impl StaticSite {
                     cache_control: Some(IMMUTABLE),
                     attachment: false,
                     storage_class: None,
+                    retention: None,
                 },
             )
             .await;
@@ -227,6 +229,7 @@ impl DeployTarget for StaticSite {
                     cache_control: None,
                     attachment: true,
                     storage_class: None,
+                    retention: None,
                 },
             )
             .await
