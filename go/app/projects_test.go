@@ -22,6 +22,8 @@ func TestSQLiteProjectsHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("SQLite fixture could not open")
 	}
+	t.Cleanup(func() { _ = pool.Close() })
+	seedProjectWithoutRegion(t, pool, projectSchema[0])
 	projectsHTTP(t, pool)
 }
 
@@ -31,17 +33,35 @@ func TestPostgreSQLProjectsHTTP(t *testing.T) {
 		t.Fatal("PostgreSQL fixture could not open")
 	}
 	t.Cleanup(func() { _ = pool.Close() })
-	if _, err := pool.Exec(t.Context(), userSchema[0]); err != nil {
-		t.Fatal("could not initialize the PostgreSQL user fixture")
-	}
 	schema := strings.NewReplacer(
 		`"packages" TEXT`, `"packages" JSONB`, `"brandingSpec" TEXT`, `"brandingSpec" JSONB`,
 		`"envVars" TEXT`, `"envVars" JSONB`, `"settings" TEXT`, `"settings" JSONB`,
 	).Replace(projectSchema[0])
-	if _, err := pool.Exec(t.Context(), schema); err != nil {
-		t.Fatal("could not initialize the PostgreSQL JSONB fixture")
-	}
+	seedProjectWithoutRegion(t, pool, schema)
 	projectsHTTP(t, pool)
+}
+
+const (
+	legacyProjectOwner = "20000000-0000-4000-8000-000000000001"
+	legacyProjectID    = "20000000-0000-4000-8000-000000000002"
+)
+
+func seedProjectWithoutRegion(t *testing.T, pool database.Pool, schema string) {
+	t.Helper()
+	if _, err := pool.Exec(t.Context(), userSchema[0]); err != nil {
+		t.Fatal("could not initialize the legacy project user schema")
+	}
+	if _, err := pool.Exec(t.Context(), strings.Replace(schema, `"productionRegion" TEXT, `, "", 1)); err != nil {
+		t.Fatal("could not initialize the legacy project schema")
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO "users" ("id", "username", "createdAt", "updatedAt")
+		VALUES ($1, 'go-legacy-project-owner', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`, legacyProjectOwner); err != nil {
+		t.Fatal("could not seed the legacy project owner")
+	}
+	if _, err := pool.Exec(t.Context(), `INSERT INTO "projects" ("id", "userId", "name", "slug", "createdAt", "updatedAt")
+		VALUES ($1, $2, 'Go legacy project', 'go-legacy-project', CURRENT_TIMESTAMP, CURRENT_TIMESTAMP)`, legacyProjectID, legacyProjectOwner); err != nil {
+		t.Fatal("could not seed the legacy project")
+	}
 }
 
 func projectsHTTP(t *testing.T, pool database.Pool) {
@@ -68,10 +88,11 @@ func projectsHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("missing name did not return the original validation key")
 	}
 	f.call(400, "POST", entries, owner, `{"name":"Go project","projectType":"go-invalid"}`)
-	first := read(f.call(201, "POST", entries, owner, `{"name":"Go café","projectType":"api","template":"go-seed","framework":"go","packages":["go-example"],"userId":"go-forged"}`).Body.Bytes())
+	first := read(f.call(201, "POST", entries, owner, `{"name":"Go café","projectType":"api","template":"go-seed","framework":"go","packages":["go-example"],"userId":"go-forged","productionRegion":"go-zone"}`).Body.Bytes())
 	second := read(f.call(201, "POST", entries, outsider, `{"name":"Go cafe","projectType":"full-stack"}`).Body.Bytes())
 	if first.Slug != "go-cafe" || second.Slug != "go-cafe-2" || first.UserID != id || len(first.Packages) != 1 ||
-		len(second.Packages) != 0 || first.SandboxStatus != "stopped" || first.TemplateSlug != nil || first.EnvVars == nil || first.Settings == nil {
+		len(second.Packages) != 0 || first.SandboxStatus != "stopped" || first.TemplateSlug != nil || first.EnvVars == nil || first.Settings == nil ||
+		first.ProductionRegion == nil || *first.ProductionRegion != "go-zone" || second.ProductionRegion != nil {
 		t.Fatal("project allocation changed slug, owner or defaults")
 	}
 	key := entries + "/" + first.ID
@@ -87,10 +108,11 @@ func projectsHTTP(t *testing.T, pool database.Pool) {
 		len(list) != 1 || list[0].ID != first.ID {
 		t.Fatal("query input bypassed project owner scope")
 	}
-	firstPatch := `{"name":"Go patch","projectType":"app","framework":null,"templateSlug":"go-starter","packages":["go-one","go-two"],"brandingSpec":{"appName":"Go example","source":"user"},"settings":{"model":"go-1","limits":{"try":2}},"envVars":{"GO_MODE":"fixture"},"sandboxId":"go-sandbox","sandboxStatus":"queued"}`
+	firstPatch := `{"name":"Go patch","projectType":"app","framework":null,"templateSlug":"go-starter","packages":["go-one","go-two"],"brandingSpec":{"appName":"Go example","source":"user"},"settings":{"model":"go-1","limits":{"try":2}},"envVars":{"GO_MODE":"fixture"},"sandboxId":"go-sandbox","sandboxStatus":"queued","productionRegion":"go-ignored"}`
 	updated := read(f.call(200, "PATCH", key, owner, firstPatch).Body.Bytes())
 	if updated.Type != project.App || updated.Framework != nil || updated.TemplateSlug == nil || *updated.TemplateSlug != "go-starter" ||
-		updated.SandboxID == nil || updated.SandboxStatus != "queued" || len(updated.Packages) != 2 || len(updated.BrandingSpec) != 2 || updated.Slug != first.Slug {
+		updated.SandboxID == nil || updated.SandboxStatus != "queued" || len(updated.Packages) != 2 || len(updated.BrandingSpec) != 2 || updated.Slug != first.Slug ||
+		updated.ProductionRegion == nil || *updated.ProductionRegion != "go-zone" {
 		t.Fatal("project update did not persist its public writable fields")
 	}
 	updated = read(f.call(200, "PATCH", key, owner, `{"brandingSpec":null,"templateSlug":null,"sandboxId":null,"settings":{"effort":"go-high"},"envVars":{"GO_OTHER":"fixture"}}`).Body.Bytes())
@@ -101,6 +123,10 @@ func projectsHTTP(t *testing.T, pool database.Pool) {
 	f.call(400, "PATCH", key, owner, `{"projectType":"go-invalid"}`)
 	f.call(400, "PATCH", key, owner, `{"sandboxStatus":"go-invalid"}`)
 	service := project.New(pool.(database.Stores).DataStore().(database.TransactionalDataStore), nil)
+	legacy, err := service.Get(t.Context(), legacyProjectOwner, legacyProjectID)
+	if err != nil || legacy.ProductionRegion != nil || legacy.Name != "Go legacy project" {
+		t.Fatal("the project migration altered an existing row")
+	}
 	var wg sync.WaitGroup
 	const writers = 8
 	for seq := range writers {

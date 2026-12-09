@@ -1,13 +1,16 @@
 package app
 
 import (
+	"context"
 	"errors"
 	"net/http"
+	"slices"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/core/analytics"
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/project"
 )
@@ -18,10 +21,19 @@ var projectSchema = []string{
 		"name" TEXT NOT NULL, "slug" TEXT NOT NULL UNIQUE, "projectType" TEXT NOT NULL DEFAULT 'api',
 		"framework" TEXT, "packages" TEXT NOT NULL DEFAULT '[]', "templateSlug" TEXT, "brandingSpec" TEXT,
 		"envVars" TEXT NOT NULL DEFAULT '{}', "sandboxId" TEXT, "sandboxStatus" TEXT NOT NULL DEFAULT 'stopped',
-		"lastActiveAt" TIMESTAMPTZ, "settings" TEXT NOT NULL DEFAULT '{}',
+		"productionRegion" TEXT, "lastActiveAt" TIMESTAMPTZ, "settings" TEXT NOT NULL DEFAULT '{}',
 		"createdAt" TIMESTAMPTZ NOT NULL, "updatedAt" TIMESTAMPTZ NOT NULL
 	)`,
 	`CREATE INDEX IF NOT EXISTS "idx_projects_user_updated" ON "projects" ("userId", "updatedAt" DESC)`,
+}
+
+func migrateProjectRegions(ctx context.Context, tx database.Transaction) error {
+	columns, err := schemaColumns(ctx, tx, "projects", `SELECT * FROM "projects" WHERE 1 = 0`)
+	if err != nil || slices.Contains(columns, "productionRegion") {
+		return err
+	}
+	_, err = tx.Exec(ctx, `ALTER TABLE "projects" ADD COLUMN "productionRegion" TEXT`)
+	return err
 }
 
 func (h handlers) mountProjects(r chi.Router) {

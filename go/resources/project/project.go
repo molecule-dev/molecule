@@ -66,11 +66,12 @@ type Project struct {
 }
 
 type CreateInput struct {
-	Name      string   `json:"name"`
-	Type      Type     `json:"projectType"`
-	Framework *string  `json:"framework"`
-	Packages  []string `json:"packages"`
-	Template  *string  `json:"template"`
+	Name             string   `json:"name"`
+	Type             Type     `json:"projectType"`
+	Framework        *string  `json:"framework"`
+	Packages         []string `json:"packages"`
+	Template         *string  `json:"template"`
+	ProductionRegion *string  `json:"productionRegion"`
 }
 
 // Optional records whether a PATCH supplied a field, including a null value.
@@ -136,9 +137,13 @@ func (s *Service) Create(ctx context.Context, owner string, input CreateInput) (
 		if err != nil {
 			return Project{}, err
 		}
-		result, err := s.store.Create(ctx, table, database.Record{"id": uuid.New(), "userId": owner, "name": input.Name,
+		values := database.Record{"id": uuid.New(), "userId": owner, "name": input.Name,
 			"slug": name, "projectType": string(input.Type), "framework": input.Framework, "packages": string(encoded),
-			"envVars": "{}", "settings": "{}", "sandboxStatus": "stopped", "createdAt": now, "updatedAt": now})
+			"envVars": "{}", "settings": "{}", "sandboxStatus": "stopped", "createdAt": now, "updatedAt": now}
+		if input.ProductionRegion != nil {
+			values["productionRegion"] = *input.ProductionRegion
+		}
+		result, err := s.store.Create(ctx, table, values)
 		if err == nil {
 			return decode(result.Data)
 		}

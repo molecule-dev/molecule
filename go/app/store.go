@@ -274,6 +274,11 @@ func (s store) migrate(ctx context.Context, selected map[Resource]bool, withOAut
 				return err
 			}
 		}
+		if selected[ResourceProject] {
+			if err := migrateProjectRegions(ctx, tx); err != nil {
+				return err
+			}
+		}
 		if selected[ResourceArticle] {
 			return migrateArticles(ctx, tx, selected, access)
 		}
