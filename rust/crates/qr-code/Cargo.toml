@@ -18,6 +18,7 @@ serde_json.workspace = true
 [dev-dependencies]
 image = { version = "=0.25.9", default-features = false, features = ["png"] }
 rqrr = "=0.10.1"
+sha2.workspace = true
 tokio.workspace = true
 
 [lints]

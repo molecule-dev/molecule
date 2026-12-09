@@ -1,11 +1,12 @@
 //! QR codes rendered as SVG, PNG, or an embeddable data URL.
 
 mod handler;
+mod mask;
 
 use std::{fmt, fmt::Write as _};
 
 use base64::{Engine as _, engine::general_purpose::STANDARD};
-use qrcodegen::{QrCode, QrCodeEcc, QrSegment, Version};
+use qrcodegen::{Mask, QrCode, QrCodeEcc, QrSegment, Version};
 
 pub use handler::{Handler, HandlerOptions, Validator};
 
@@ -126,23 +127,30 @@ pub fn build_matrix(value: &str, correction: Correction, margin: u32) -> Result<
     if value.len() > MAX_QR_BYTES {
         return Err(QrError::DataTooLong);
     }
+    let ascii = value.is_ascii();
+    let correction = correction.into();
     let mut segments = Vec::with_capacity(2);
-    if !value.is_ascii() {
+    if !ascii {
         segments.push(QrSegment::make_eci(26));
     }
     segments.push(QrSegment::make_bytes(value.as_bytes()));
     let qr = QrCode::encode_segments_advanced(
         &segments,
-        correction.into(),
+        correction,
         Version::MIN,
         Version::MAX,
-        None,
+        ascii.then_some(Mask::new(0)),
         false,
     )
     .map_err(|_| QrError::DataTooLong)?;
     if margin > (MAX_IMAGE_SIDE - qr.size() as u32) / 2 {
         return Err(QrError::InvalidMargin);
     }
+    let qr = if ascii {
+        mask::client_compatible(&segments, correction, qr)?
+    } else {
+        qr
+    };
     Ok(Matrix { qr, margin })
 }
 

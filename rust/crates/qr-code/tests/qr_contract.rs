@@ -11,6 +11,7 @@ use molecule_api_qr_code::{
     svg_path,
 };
 use serde_json::Value;
+use sha2::{Digest as _, Sha256};
 
 #[test]
 fn qr_matrix_svg_data_url_and_png_preserve_geometry_and_color() {
@@ -126,6 +127,53 @@ fn rendered_qr_codes_round_trip_ascii_and_utf8_with_an_independent_decoder() {
         assert_eq!(grids.len(), 1);
         let (_, decoded) = grids[0].decode().expect("decode the symbol");
         assert_eq!(decoded, value);
+    }
+}
+
+#[test]
+fn ascii_qr_modules_match_the_pinned_browser_encoder_at_every_correction_level() {
+    let long_value = "rust-v7-".repeat(34);
+    // SHA-256 of the row-major 0/1 modules from qrcode-generator 2.0.4.
+    let cases = [
+        (
+            "rust-client-compatibility",
+            Correction::Low,
+            25,
+            "35e34b9322e2d651fefd72adb46bc226beffcf4d28bd3b7580bd58d2d87f2cd4",
+        ),
+        (
+            "https://example.test/rust-scaffold?mode=standalone",
+            Correction::Medium,
+            33,
+            "03700c10d9be2004574d54e397e9a21b58103b70030898b186f6f1ae9edf8a34",
+        ),
+        (
+            "RUST-BOOKING-0123456789",
+            Correction::Quartile,
+            29,
+            "2b818c8486a48f84d8f7c84e4fb849ae0036e9e8ef420b36f40a0e725ad33a18",
+        ),
+        (
+            long_value.as_str(),
+            Correction::High,
+            85,
+            "d9ad8ee45230161e5dd41de5170f9596522449121bbc3ad1e057543072b43b67",
+        ),
+    ];
+    for (value, correction, width, expected) in cases {
+        let matrix = build_matrix(value, correction, 2).unwrap();
+        assert_eq!(matrix.module_count(), width);
+        let mut digest = Sha256::new();
+        for row in 0..width {
+            for column in 0..width {
+                digest.update([u8::from(matrix.is_dark(row, column))]);
+            }
+        }
+        assert_eq!(
+            format!("{:x}", digest.finalize()),
+            expected,
+            "{correction:?}"
+        );
     }
 }
 
