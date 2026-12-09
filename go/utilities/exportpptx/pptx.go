@@ -285,6 +285,9 @@ func imageData(ctx context.Context, element Element, options Options) ([]byte, s
 	if len(data) == 0 || len(data) > 8<<20 || count != 1 {
 		return nil, "", ErrImage
 	}
+	if err := CheckImageFormat(data, declared, ""); err != nil {
+		return nil, "", err
+	}
 	if head := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))); len(head) != 0 && head[0] == '<' {
 		if (declared != "" && declared != svgMIME) || !staticSVG(head) {
 			return nil, "", ErrImage

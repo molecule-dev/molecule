@@ -69,7 +69,11 @@ func shapeXML(element Element, id int, box string) (string, error) {
 	if err != nil {
 		return "", err
 	}
-	border, err := fill(element.Line)
+	line := element.Line
+	if line == "" && element.LineWidth != 0 {
+		line = "000000"
+	}
+	border, err := fill(line)
 	if err != nil {
 		return "", err
 	}
@@ -81,9 +85,9 @@ func shapeXML(element Element, id int, box string) (string, error) {
 		return "", ErrDeck
 	}
 	adjustment := ""
-	if element.RectRadius != nil {
+	if element.RectRadius != nil && preset == "roundRect" {
 		radius := *element.RectRadius
-		if !(radius >= 0 && radius <= 1) || preset != "roundRect" {
+		if !(radius >= 0 && radius <= 1) {
 			return "", ErrDeck
 		}
 		adjustment = fmt.Sprintf(`<a:gd name="adj" fmla="val %d"/>`, int(math.Round(radius*50000)))

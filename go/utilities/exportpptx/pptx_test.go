@@ -154,6 +154,19 @@ func TestErrorsAndTrustedImageResolution(t *testing.T) {
 	}
 }
 
+func TestShapeLineWidthWithoutColorUsesBlack(t *testing.T) {
+	radius := 0.2
+	deck := Deck{Slides: []Slide{{Elements: []Element{{Kind: "shape", Shape: "rect", Box: Box{W: 1, H: 1}, LineWidth: 2, RectRadius: &radius}}}}}
+	result, err := Export(t.Context(), deck, Options{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	slide := unzip(t, result.Buffer)["ppt/slides/slide1.xml"]
+	if !bytes.Contains(slide, []byte(`<a:ln w="25400"><a:solidFill><a:srgbClr val="000000"/>`)) || bytes.Contains(slide, []byte(`<a:gd name="adj"`)) {
+		t.Fatal("the rectangle did not receive its black border and ordinary corners")
+	}
+}
+
 func TestLegacyAndResolvedImageDataURIs(t *testing.T) {
 	deck := sampleDeck(t)
 	element := &deck.Slides[0].Elements[2]
@@ -288,6 +301,34 @@ func TestExportStaticSVG(t *testing.T) {
 				t.Fatalf("unsafe image reached export: %v", err)
 			}
 		})
+	}
+}
+
+func TestImageFormatInspection(t *testing.T) {
+	for _, entry := range []struct {
+		bytes []byte
+		label string
+		mime  string
+		block ImageFormat
+	}{
+		{bytes: []byte("\x89PNG"), mime: "image/png"},
+		{bytes: []byte("\xff\xd8\xff"), mime: "image/jpeg"},
+		{bytes: []byte("GIF89a"), mime: "image/gif"},
+		{bytes: []byte("RIFF\x00\x00\x00\x00WEBP"), mime: "image/webp"},
+		{bytes: []byte("BM"), mime: "image/bmp"},
+		{bytes: []byte(vectorArtwork), mime: svgMIME},
+		{bytes: []byte("icns"), label: "image/x-icns", block: ImageFormatICNS},
+		{bytes: []byte("\xff\x0a\x00\x00"), label: "/go-artwork.JXL", block: ImageFormatJXL},
+		{bytes: []byte("\x00\x00\x00\x0cftypheic"), label: "image/heic", block: ImageFormatHEIF},
+		{bytes: []byte("go-plain-text")},
+	} {
+		if SniffImageMIME(entry.bytes) != entry.mime || SniffBlockedFormat(entry.bytes) != entry.block || BlockedFormatFromLabel(entry.label) != entry.block {
+			t.Errorf("image classification changed for MIME %q and label %q", entry.mime, entry.label)
+		}
+		err := CheckImageFormat(entry.bytes, "image/png", "")
+		if errors.Is(err, ErrImage) != (entry.block != "") {
+			t.Errorf("image format refusal changed for MIME %q and label %q", entry.mime, entry.label)
+		}
 	}
 }
 
