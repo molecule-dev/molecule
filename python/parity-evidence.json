@@ -6772,7 +6772,7 @@
     "implementation": ["python/src/molecule_api/workflow_conditions.py", "python/src/molecule_api/workflow_engine.py"],
     "checks": [
       {"path": "python/tests/test_workflow_engine.py", "case": "safe expression semantics and malformed-condition fallback compared against original TypeScript", "mode": "contract"},
-      {"path": "python/tests/test_workflow_engine.py", "case": "application triggers and actions, context templates, short-circuiting, HTTP request and failure traces, custom condition evaluation and optional AI steps", "mode": "stub-server"}
+      {"path": "python/tests/test_workflow_engine.py", "case": "Original and Python workflows return the same complete execution traces, contexts, loopback HTTP requests, and AI prompts. Opt-in ECMAScript expressions preserve ordinary context writes, and the custom evaluator takes precedence. Python evaluates expressions in a bounded guest runtime with access to ECMAScript built-ins and the workflow context.", "mode": "stub-server"}
     ]
   },
   "@molecule/api-uploads-filesystem": {

@@ -15,6 +15,7 @@ from molecule_api.workflow_conditions import (
     js_string,
     safe_evaluate_condition,
     safe_member,
+    unsafe_evaluate_condition,
 )
 
 type WorkflowStepType = Literal["condition", "action", "delay", "http", "ai_prompt"]
@@ -130,11 +131,12 @@ class WorkflowEngine:
         self._triggers = dict(options["triggers"])
         self._actions = dict(options["actions"])
         evaluator = options.get("conditionEvaluator")
-        if evaluator is None and options.get("allowUnsafeConditionEval"):
-            raise ValueError(
-                "A custom condition evaluator is required for arbitrary JavaScript expressions"
-            )
-        self._evaluate = evaluator or safe_evaluate_condition
+        builtin = (
+            unsafe_evaluate_condition
+            if options.get("allowUnsafeConditionEval")
+            else safe_evaluate_condition
+        )
+        self._evaluate = builtin if evaluator is None else evaluator
         registry = bonds if bonds is not None else BondRegistry()
         self._models = AI(registry)
         self._http = Http(registry)
@@ -208,9 +210,7 @@ class WorkflowEngine:
         elif step["type"] == "ai_prompt":
             model = self._models.get_provider()
             if model is None:
-                raise LookupError(
-                    "No AI provider bonded. An ai_prompt step requires a default provider."
-                )
+                raise LookupError("No AI provider bonded — ai_prompt step requires one")
             prompt = cast(str, _render(step["prompt"], context))
             answer = "".join(
                 [

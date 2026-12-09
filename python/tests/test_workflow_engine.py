@@ -1,6 +1,7 @@
 """Verify safe condition semantics and workflow execution through app bonds."""
 
 import json
+import os
 import shutil
 import subprocess
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -8,10 +9,12 @@ from pathlib import Path
 from threading import Thread
 
 import pytest
-
 from molecule_api.ai import AI
 from molecule_api.bond import BondRegistry
-from molecule_api.workflow_conditions import safe_evaluate_condition
+from molecule_api.workflow_conditions import (
+    safe_evaluate_condition,
+    unsafe_evaluate_condition,
+)
 from molecule_api.workflow_engine import create_workflow_engine
 
 
@@ -91,6 +94,9 @@ def workflow_receiver():
     class Receiver(BaseHTTPRequestHandler):
         def log_message(self, *args):
             pass
+
+        def date_time_string(self, timestamp=None):
+            return "Wed, 01 Apr 2026 12:00:00 GMT"
 
         def do_POST(self):
             data = self.rfile.read(int(self.headers.get("Content-Length", "0")))
@@ -235,3 +241,183 @@ async def test_workflow_failures_and_application_evaluator(workflow_receiver):
             }
         )
     )["trace"][0]["outcome"] == "skipped"
+
+
+async def test_original_workflow_runs_match_python(
+    workflow_receiver, run_original_provider
+):
+    fixture = os.getenv("MOLECULE_TEST_HOSTED_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned original workflow dependencies are unavailable")
+    endpoint, calls = workflow_receiver
+    definitions = [
+        {
+            "trigger": "start",
+            "triggerInput": {
+                "endpoint": endpoint,
+                "ticket": "A1",
+                "initial": "replace",
+            },
+            "steps": [
+                {
+                    "type": "condition",
+                    "expression": "$.rows[1].score >= 7 && $.accepted",
+                },
+                {"type": "delay", "ms": 1},
+                {
+                    "type": "action",
+                    "action": "notify",
+                    "output": "initial.notice",
+                    "params": {
+                        "link": "${$.ticket}/${$.rows.1.score}/${$.missing}",
+                        "regions": ["${$.region}"],
+                    },
+                },
+                {
+                    "type": "http",
+                    "method": "POST",
+                    "url": "${$.endpoint}/cases/${$.ticket}",
+                    "params": {"region": "${$.region}"},
+                    "headers": {"X-Workflow-Id": "${$.ticket}"},
+                    "body": {"notice": "${$.initial.notice.message}"},
+                    "output": "remote",
+                },
+                {
+                    "type": "ai_prompt",
+                    "prompt": "Summarize ${$.remote.data.result}",
+                    "output": "summary",
+                },
+                {"type": "condition", "expression": "$.summary == 'Recorded case.'"},
+                {"type": "condition", "expression": "$.score == 'missing'"},
+                {"type": "action", "action": "unreachable"},
+            ],
+        },
+        {"trigger": "unknown", "steps": []},
+        {"trigger": "broken", "triggerInput": {"request": "R"}, "steps": []},
+        {"trigger": "start", "steps": [{"type": "action", "action": "unknown"}]},
+        {"trigger": "start", "steps": [{"type": "action", "action": "broken"}]},
+        {"trigger": "start", "steps": [{"type": "http", "url": endpoint + "/missing"}]},
+        {"trigger": "start", "steps": [{"type": "condition", "expression": "$.rows("}]},
+        {"trigger": "start", "steps": [{"type": "unsupported"}]},
+        {
+            "trigger": "start",
+            "steps": [
+                {
+                    "type": "condition",
+                    "expression": "$.rows.map(row => row.score).reduce((a,b) => a+b) === 12",
+                }
+            ],
+        },
+        {
+            "trigger": "start",
+            "steps": [{"type": "condition", "expression": "($.revision = 4) === 4"}],
+        },
+        {
+            "trigger": "start",
+            "steps": [{"type": "condition", "expression": "JSON.parse('invalid')"}],
+        },
+        {
+            "trigger": "start",
+            "steps": [{"type": "condition", "expression": "registered evaluator"}],
+        },
+    ]
+    original = await run_original_provider(
+        "ai/workflow-engine",
+        """
+        const {setProvider} = await import('@molecule/api-ai');
+        const prompts = [];
+        setProvider({name: 'fixture', async *chat(input) {
+          prompts.push(input);
+          yield {type: 'text', content: 'Recorded '};
+          yield {type: 'keep_alive'};
+          yield {type: 'text', content: 'case.'};
+        }});
+        function fail() { throw new Error('Workflow callback rejected the request'); }
+        const callbacks = {
+          triggers: {
+            async start() { return {rows: [{score: 5}, {score: 7}], accepted: true, region: 'test'}; },
+            broken: fail,
+          },
+          actions: {
+            notify(params) { return {message: 'confirmed', input: params}; },
+            broken: fail,
+          },
+        };
+        const engine = provider.createWorkflowEngine(callbacks);
+        const fullExpressions = provider.createWorkflowEngine({...callbacks, allowUnsafeConditionEval: true});
+        const custom = provider.createWorkflowEngine({...callbacks, allowUnsafeConditionEval: true,
+          conditionEvaluator: (source, ctx) => source === 'registered evaluator' && ctx.accepted});
+        const runs = [];
+        for (const [index, definition] of data.entries()) {
+          const implementation = index < 8 ? engine : index < 11 ? fullExpressions : custom;
+          runs.push(await implementation.execute(definition));
+        }
+        console.log(JSON.stringify({runs, prompts}));
+        """,
+        definitions,
+        fixtures=[fixture],
+    )
+    assert calls == [("/cases/A1?region=test", "A1", {"notice": "confirmed"})]
+    calls.clear()
+    bonds = BondRegistry()
+    prompts = []
+
+    class ChatFixture:
+        name = "fixture"
+
+        async def chat(self, request):
+            prompts.append(request)
+            yield {"type": "text", "content": "Recorded "}
+            yield {"type": "keep_alive"}
+            yield {"type": "text", "content": "case."}
+
+    def fail(_):
+        raise ValueError("Workflow callback rejected the request")
+
+    async def start(_):
+        return {
+            "rows": [{"score": 5}, {"score": 7}],
+            "accepted": True,
+            "region": "test",
+        }
+
+    AI(bonds).set_provider(ChatFixture())
+    callbacks = {
+        "triggers": {"start": start, "broken": fail},
+        "actions": {
+            "notify": lambda params: {"message": "confirmed", "input": params},
+            "broken": fail,
+        },
+    }
+    default = create_workflow_engine(callbacks, bonds=bonds)
+    full_expressions = create_workflow_engine(
+        {**callbacks, "allowUnsafeConditionEval": True}, bonds=bonds
+    )
+    custom = create_workflow_engine(
+        {
+            **callbacks,
+            "allowUnsafeConditionEval": True,
+            "conditionEvaluator": lambda source, ctx: (
+                source == "registered evaluator" and ctx["accepted"]
+            ),
+        },
+        bonds=bonds,
+    )
+    runs = [
+        await (
+            default if index < 8 else full_expressions if index < 11 else custom
+        ).execute(definition)
+        for index, definition in enumerate(definitions)
+    ]
+    assert calls == [("/cases/A1?region=test", "A1", {"notice": "confirmed"})]
+    assert prompts == original["prompts"]
+    for result, native in zip(runs, original["runs"], strict=True):
+        assert result == native
+
+
+def test_legacy_ecmascript_contains_host_and_time():
+    assert unsafe_evaluate_condition("Math.max(...$.values) === 5", {"values": [2, 5]})
+    assert unsafe_evaluate_condition(
+        "typeof process === 'undefined' && typeof fetch === 'undefined'", {}
+    )
+    assert not unsafe_evaluate_condition("(() => { while (true) {} })()", {})

@@ -1,10 +1,13 @@
 """Interpret workflow conditions using literals, context paths, and operators."""
 
+import json
 import operator
 import re
 from math import isnan
 
-from molecule_api.js_values import UNDEFINED, js_number, js_string
+from quickjs import Context, JSException
+
+from molecule_api.js_values import UNDEFINED, js_json_stringify, js_number, js_string
 
 BLOCKED_KEYS = frozenset({"__proto__", "constructor", "prototype"})
 _SPACE = re.compile(r"[ \t\n\r]+")
@@ -227,3 +230,37 @@ def safe_evaluate_condition(expression: str, context: dict[str, object]) -> bool
         return condition.position == len(condition.tokens) and js_truthy(value)
     except (ValueError, OverflowError, RecursionError):
         return False
+
+
+def unsafe_evaluate_condition(expression: str, context: dict[str, object]) -> bool:
+    """Evaluate a trusted legacy condition in a bounded ECMAScript context."""
+    javascript = Context()
+    javascript.set_memory_limit(16 * 1024 * 1024)
+    javascript.set_max_stack_size(512 * 1024)
+    javascript.set_time_limit(0.25)
+    try:
+        encoded_context = js_json_stringify(context)
+        evaluate = javascript.eval(
+            """(source, encoded) => {
+                const state = JSON.parse(encoded);
+                const stringify = JSON.stringify;
+                let passed = false;
+                try { passed = !!new Function("$", "return (" + source + ")")(state); }
+                catch (error) { passed = false; }
+                return stringify([passed, state]);
+            }"""
+        )
+        passed, updated = json.loads(evaluate(expression, encoded_context))
+    except (JSException, OverflowError, RecursionError, TypeError, ValueError):
+        return False
+    original = json.loads(encoded_context)
+    if isinstance(updated, dict):
+        for key in original.keys() - updated.keys():
+            context.pop(key, None)
+        for key, value in updated.items():
+            if key not in BLOCKED_KEYS and (
+                key not in original
+                or js_json_stringify(value) != js_json_stringify(original[key])
+            ):
+                context[key] = value
+    return passed

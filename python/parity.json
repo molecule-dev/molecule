@@ -2200,7 +2200,7 @@
         },
         {
           "path": "python/tests/test_workflow_engine.py",
-          "case": "application triggers and actions, context templates, short-circuiting, HTTP request and failure traces, custom condition evaluation and optional AI steps",
+          "case": "Original and Python workflows return the same complete execution traces, contexts, loopback HTTP requests, and AI prompts. Opt-in ECMAScript expressions preserve ordinary context writes, and the custom evaluator takes precedence. Python evaluates expressions in a bounded guest runtime with access to ECMAScript built-ins and the workflow context.",
           "mode": "stub-server"
         }
       ],
