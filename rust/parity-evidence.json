@@ -13094,10 +13094,15 @@
         "path": "rust/crates/video-rooms/tests/provider_contract.rs"
       },
       {
+        "case": "daily_disables_recording_with_explicit_null_and_reads_both_response_shapes",
+        "mode": "stub-server",
+        "path": "rust/crates/video-rooms/tests/provider_contract.rs"
+      },
+      {
         "case": "daily_live_creates_reads_lists_and_removes_an_isolated_room",
         "mode": "vendor-live",
         "path": "rust/crates/video-rooms/tests/provider_contract.rs",
-        "receipt": "rust/evidence/daily-video-rooms-live.json"
+        "receipt": "rust/evidence/daily-recording-disabled-live.json"
       }
     ],
     "implementation": [

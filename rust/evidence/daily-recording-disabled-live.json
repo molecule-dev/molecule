@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "case": "daily_live_creates_reads_lists_and_removes_an_isolated_room",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T10:22:33Z",
+  "runtimeCommit": "b2f6a9202f92dd3cec0082564d0644bd6de31185",
+  "sourceTree": "a165a61712da365f5aeb9101a4f710ce116e221c",
+  "environment": "molecule saved Cloud",
+  "scope": {
+    "operation": "Created a disposable private room with recording explicitly disabled, read it, issued a scoped meeting token, checked the empty recording list, and deleted the room",
+    "isolationPrefix": "rust-",
+    "configuredCredentialBindings": 1,
+    "roomsCreated": 1,
+    "roomsDeleted": 1,
+    "recordingEnabled": false,
+    "cleanup": "Read confirmed the disposable room was absent after deletion"
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
