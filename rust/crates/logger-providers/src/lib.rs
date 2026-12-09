@@ -37,6 +37,14 @@ impl Destination for Terminal {
     }
 }
 
+struct Stdout;
+
+impl Destination for Stdout {
+    fn write_line(&self, _level: Level, record: &str) -> io::Result<()> {
+        writeln!(io::stdout().lock(), "{record}")
+    }
+}
+
 /// Console logging with core-level filtering and a backtrace for trace records.
 pub struct Console {
     destination: Arc<dyn Destination>,
@@ -144,6 +152,16 @@ pub struct Options {
     pub minimum: Level,
     pub format: Format,
     pub transports: Vec<Transport>,
+}
+
+/// Pino output options with pass-through filtering unless a minimum is specified.
+#[derive(Default)]
+pub struct PinoOptions {
+    pub name: Option<String>,
+    pub minimum: Option<Level>,
+    pub pretty: bool,
+    pub transports: Vec<Transport>,
+    pub destination: Option<Arc<dyn Destination>>,
 }
 
 impl Default for Options {
@@ -279,6 +297,29 @@ impl StructuredLogger {
         })
     }
 
+    /// Use a destination first, then pretty output, then configured transports.
+    pub fn with_pino_options(options: PinoOptions) -> Self {
+        let output = |destination| Transport {
+            destination,
+            minimum: None,
+        };
+        let (format, transports) = if let Some(destination) = options.destination {
+            (Format::PinoJson, vec![output(destination)])
+        } else if options.pretty {
+            (Format::PinoPretty, vec![output(Arc::new(Stdout))])
+        } else if options.transports.is_empty() {
+            (Format::PinoJson, vec![output(Arc::new(Stdout))])
+        } else {
+            (Format::PinoJson, options.transports)
+        };
+        Self::new(Options {
+            name: options.name,
+            minimum: options.minimum.unwrap_or(Level::Trace),
+            format,
+            transports,
+        })
+    }
+
     pub fn winston(pretty: bool, transports: Vec<Transport>) -> Self {
         let format = if pretty {
             Format::WinstonConsole
@@ -338,7 +379,13 @@ impl Logger for StructuredLogger {
             return;
         }
         let minimum = self.level();
-        if minimum == Level::Silent {
+        if minimum == Level::Silent
+            || (entry.level < minimum
+                && matches!(
+                    self.configuration.format,
+                    Format::PinoJson | Format::PinoPretty
+                ))
+        {
             return;
         }
         let transports = self

@@ -8954,6 +8954,11 @@
           "case": "pino_child_and_winston_transports_preserve_context_and_redact_sensitive_fields",
           "mode": "contract",
           "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+        },
+        {
+          "case": "pino_uses_the_explicit_destination_and_preserves_instance_and_target_levels",
+          "mode": "contract",
+          "path": "rust/crates/logger-providers/tests/logger_contract.rs"
         }
       ],
       "implementation": [

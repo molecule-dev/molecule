@@ -10,8 +10,8 @@ use molecule_api::{
     logger::{Entry, LOGGER, Level, Log, Logger},
 };
 use molecule_api_logger_providers::{
-    Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Stream,
-    StructuredLogger, Transport, loglevel_number,
+    Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options,
+    PinoOptions, Stream, StructuredLogger, Transport, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
@@ -314,6 +314,57 @@ fn pino_child_and_winston_transports_preserve_context_and_redact_sensitive_field
     );
     assert_eq!(first[1], second[0]);
     assert!(!second[0].1.contains("synthetic-"));
+}
+
+#[test]
+fn pino_uses_the_explicit_destination_and_preserves_instance_and_target_levels() {
+    let explicit = Arc::new(Capture::default());
+    let alternate = Arc::new(Capture::default());
+    let transport = Transport {
+        destination: alternate.clone(),
+        minimum: Some(Level::Trace),
+    };
+    let logger = StructuredLogger::with_pino_options(PinoOptions {
+        name: Some("rust-pino".into()),
+        minimum: Some(Level::Warn),
+        pretty: true,
+        transports: vec![transport.clone()],
+        destination: Some(explicit.clone()),
+    });
+    let fields = object(json!({"phase": "rust-fixture"}));
+    let records = |level| Entry {
+        level,
+        message: "rust-message",
+        fields: &fields,
+    };
+    logger.emit(records(Level::Debug));
+    logger.emit(records(Level::Error));
+    let output = explicit.records.lock().unwrap();
+    assert_eq!(output.len(), 1);
+    let record: Value = serde_json::from_str(&output[0].1).unwrap();
+    assert_eq!(record["name"], "rust-pino");
+    assert_eq!(record["level"], 50);
+    assert_eq!(record["phase"], "rust-fixture");
+    assert!(alternate.records.lock().unwrap().is_empty());
+
+    let strict = Arc::new(Capture::default());
+    let logger = StructuredLogger::with_pino_options(PinoOptions {
+        transports: vec![
+            transport,
+            Transport {
+                destination: strict.clone(),
+                minimum: Some(Level::Error),
+            },
+        ],
+        ..PinoOptions::default()
+    });
+    logger.emit(records(Level::Trace));
+    let child = logger.child(Map::new());
+    logger.set_level(Level::Warn);
+    child.emit(records(Level::Info));
+    child.emit(records(Level::Error));
+    assert_eq!(alternate.records.lock().unwrap().len(), 2);
+    assert_eq!(strict.records.lock().unwrap().len(), 1);
 }
 
 #[test]
