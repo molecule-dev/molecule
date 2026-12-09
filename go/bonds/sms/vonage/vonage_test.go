@@ -1,7 +1,9 @@
 package vonage
 
 import (
+	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -10,6 +12,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/sms"
 )
 
@@ -59,5 +62,75 @@ func TestVonageSMSProtocol(t *testing.T) {
 	}
 	if _, err := p.GetStatus(t.Context(), "go-vonage"); !errors.Is(err, sms.ErrStatusPolling) || hits.Load() != 4 {
 		t.Fatal("Vonage status or invalid requests reached the transport")
+	}
+}
+
+func TestVonageCredentialScopeAndAcceptance(t *testing.T) {
+	const key, secret = "go-local-key", "go-local-secret"
+	const to = "+15005550006"
+	var followed, posted atomic.Int32
+	target := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		followed.Add(1)
+		w.WriteHeader(http.StatusAccepted)
+	}))
+	defer target.Close()
+	endpoint := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.ParseForm() != nil || r.Form.Get("api_key") != key || r.Form.Get("api_secret") != secret || r.Form.Get("from") != "GoOverride" {
+			t.Error("the owned endpoint lost its explicit credentials or sender override")
+		}
+		posted.Add(1)
+		switch r.Form.Get("text") {
+		case "go-redirect":
+			http.Redirect(w, r, target.URL, http.StatusTemporaryRedirect)
+		case "go-accepted":
+			_, _ = io.WriteString(w, `{"messages":[{"message-id":"go-raw-id","messageId":"go-sdk-id","status":"0"},{"message-id":"go-next-part","status":"0"}]}`)
+		case "go-missing-id":
+			_, _ = io.WriteString(w, `{"messages":[{"status":"0"}]}`)
+		case "go-echoed":
+			_, _ = fmt.Fprintf(w, `{"messages":[{"messageId":%q,"status":"0","to":%q}]}`, secret, secret)
+		default:
+			_, _ = io.WriteString(w, `{"messages":[{"status":"unknown"}]}`)
+		}
+	}))
+	defer endpoint.Close()
+	t.Setenv(keyName, "go-ambient-key")
+	t.Setenv(secretName, "go-ambient-secret")
+	t.Setenv(senderName, "")
+	options := sms.Options{From: "GoOverride"}
+	unauthorized, err := New(Config{BaseURL: endpoint.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var missing *secrets.ConfigError
+	if _, err := unauthorized.Send(t.Context(), to, "go-scope", options); !errors.As(err, &missing) || missing.ErrorKey() != "config.notConfigured" ||
+		!strings.Contains(missing.Error(), keyName) || posted.Load() != 0 {
+		t.Fatal("a custom endpoint inherited ambient credentials or lost setup guidance")
+	}
+	cfg := Config{BaseURL: endpoint.URL, APIKey: key, APISecret: secret}
+	provider, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := json.Marshal(cfg)
+	if err != nil || strings.Contains(string(data), secret) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, provider), secret) {
+		t.Fatal("diagnostics exposed the Vonage credential")
+	}
+	if _, err := provider.Send(t.Context(), to, "go-no-sender", sms.Options{}); !errors.Is(err, sms.ErrSenderRequired) ||
+		!errors.As(err, &missing) || !strings.Contains(missing.Error(), senderName) || posted.Load() != 0 {
+		t.Fatal("missing sender did not return its setup diagnostic before delivery")
+	}
+	for _, entry := range []struct{ input, id string }{
+		{"go-accepted", "go-sdk-id"}, {"go-missing-id", ""}, {"go-echoed", ""},
+	} {
+		result, err := provider.Send(t.Context(), to, entry.input, options)
+		if err != nil || result.Status != sms.Queued || result.ID != entry.id || result.To != to {
+			t.Fatal("accepted message lost its provider-neutral result or exposed credentials")
+		}
+	}
+	if _, err := provider.Send(t.Context(), to, "go-malformed", options); err == nil || strings.Contains(err.Error(), secret) {
+		t.Fatal("an invalid provider status was accepted or exposed credentials")
+	}
+	if _, err := provider.Send(t.Context(), to, "go-redirect", options); err == nil || followed.Load() != 0 || posted.Load() != 5 {
+		t.Fatal("the transport followed a credentialed redirect or retried delivery")
 	}
 }
