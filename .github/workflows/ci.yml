@@ -885,8 +885,12 @@ jobs:
           MOLECULE_TEST_PGLITE_NODE_DIR="$RUNNER_TEMP/go-pglite"
           mkdir -p "$MOLECULE_TEST_PGLITE_NODE_DIR"
           npm install --prefix "$MOLECULE_TEST_PGLITE_NODE_DIR" --ignore-scripts --no-audit \
-            --no-fund --save-exact @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
-          printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\n' "$MOLECULE_TEST_PGLITE_NODE_DIR" >> "$GITHUB_ENV"
+            --no-fund --save-exact @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14 \
+            @molecule/api-project-archive-external-state-pglite@1.0.3
+          pglite_archive="$MOLECULE_TEST_PGLITE_NODE_DIR/node_modules/@molecule/api-project-archive-external-state-pglite/dist/index.js"
+          test -f "$pglite_archive"
+          printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\nMOLECULE_TEST_PGLITE_ARCHIVE_TS_ENTRY=%s\n' \
+            "$MOLECULE_TEST_PGLITE_NODE_DIR" "$pglite_archive" >> "$GITHUB_ENV"
       - name: Install pinned BullMQ cron runtime
         run: |
           MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"
@@ -899,8 +903,11 @@ jobs:
         run: |
           d1_runtime="$RUNNER_TEMP/go-d1"
           mkdir -p "$d1_runtime"
-          npm install --prefix "$d1_runtime" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0
-          printf 'MOLECULE_TEST_D1_NODE_DIR=%s\n' "$d1_runtime/node_modules" >> "$GITHUB_ENV"
+          npm install --prefix "$d1_runtime" --ignore-scripts --no-audit --no-fund --save-exact \
+            miniflare@4.20260730.0 wrangler@4.171.1
+          test -x "$d1_runtime/node_modules/.bin/wrangler"
+          printf 'MOLECULE_TEST_D1_NODE_DIR=%s\nMOLECULE_TEST_ARCHIVE_D1_WRANGLER=%s\n' \
+            "$d1_runtime/node_modules" "$d1_runtime/node_modules/.bin/wrangler" >> "$GITHUB_ENV"
       - name: Check Go formatting
         run: test -z "$(gofmt -l .)"
       - name: Check concurrent Sprites WebSocket shutdown

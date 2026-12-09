@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"compress/gzip"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -90,6 +91,39 @@ await db.close()
 process.stdout.write(rows[0].verified)
 `
 
+const publishedArchiveFixture = `
+import { readFile, writeFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+
+const [mode, source, workspace, recordsPath, archivePath, entry] = process.argv.slice(1)
+const { createPgliteExternalStateProvider } = await import(pathToFileURL(entry))
+const projectId = 'go-pglite-reference'
+const provider = createPgliteExternalStateProvider({ dataDirs: async () => [source, 'memory://'] })
+const verifyRecords = (records) => {
+  const [database, memory] = records
+  if (records.length !== 2 || database?.id !== source || database.kind !== 'pglite' || !database.part ||
+      memory?.id !== 'memory://' || memory.detail?.durable !== false || memory.part) {
+    throw new Error('Unexpected PGlite records')
+  }
+  return database.part
+}
+if (mode === 'restore') {
+  const records = JSON.parse(await readFile(recordsPath, 'utf8'))
+  const part = verifyRecords(records)
+  await provider.restore({ projectId, records, partPath: (name) => {
+    if (name !== part) throw new Error('Unexpected PGlite part')
+    return archivePath
+  } })
+} else if (mode === 'capture') {
+  const { records, parts } = await provider.capture({ projectId, workDir: workspace })
+  if (parts.length !== 1 || parts[0].path !== verifyRecords(records)) throw new Error('Unexpected PGlite parts')
+  await writeFile(archivePath, parts[0].content, { mode: 0o600 })
+  await writeFile(recordsPath, JSON.stringify(records), { mode: 0o600 })
+} else {
+  throw new Error('Unexpected PGlite fixture mode')
+}
+`
+
 func TestLivePGliteArchiveRestoresRowsAndSequence(t *testing.T) {
 	modules := os.Getenv("MOLECULE_TEST_PGLITE_NODE_DIR")
 	if modules == "" {
@@ -168,4 +202,52 @@ func TestLivePGliteArchiveRestoresRowsAndSequence(t *testing.T) {
 	if err := dumptool.Run(ctx, command); err != nil || output.String() != "go-preserved:2" {
 		t.Fatalf("restored row or sequence differs: %q %v", output.String(), err)
 	}
+
+	t.Run("PublishedTypeScriptRoundTrip", func(t *testing.T) {
+		entry := os.Getenv("MOLECULE_TEST_PGLITE_ARCHIVE_TS_ENTRY")
+		if entry == "" {
+			t.Skip("requires the pinned published PGlite archive bond")
+		}
+		scratch := t.TempDir()
+		recordsPath := filepath.Join(scratch, "go-pglite-records.json")
+		records, err := json.Marshal(capture.Records)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(recordsPath, records, 0600); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Rename(source, source+"-native-restore"); err != nil {
+			t.Fatal(err)
+		}
+		reference := func(mode string) {
+			t.Helper()
+			command := dumptool.Invocation{Program: "node", Directory: modules,
+				Args: []string{"--input-type=module", "-e", publishedArchiveFixture, mode, source, scratch, recordsPath, stored, entry}}
+			if err := dumptool.Run(t.Context(), command); err != nil {
+				t.Fatalf("published PGlite archive %s failed: %v", mode, err)
+			}
+		}
+		assertFixture := func(want string) {
+			t.Helper()
+			output.Reset()
+			if err := dumptool.Run(t.Context(), command); err != nil || output.String() != want {
+				t.Fatalf("cross-runtime PGlite archive did not restore the row and sequence: %q %v", output.String(), err)
+			}
+		}
+		reference("restore")
+		assertFixture("go-preserved:2")
+		reference("capture")
+		encoded, err := os.ReadFile(recordsPath)
+		if err != nil || json.Unmarshal(encoded, &input.Records) != nil || len(input.Records) != 2 {
+			t.Fatal("published PGlite capture did not describe the database and memory declaration")
+		}
+		if err := os.Rename(source, source+"-published-restore"); err != nil {
+			t.Fatal(err)
+		}
+		if err := p.Restore(t.Context(), input); err != nil {
+			t.Fatalf("native restore of the published PGlite snapshot failed: %v", err)
+		}
+		assertFixture("go-preserved:3")
+	})
 }
