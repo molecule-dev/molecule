@@ -6,7 +6,9 @@ use std::time::Duration;
 use molecule_api::{
     bond::Registry,
     config::{ConfigProvider, Values},
-    database::{Cell, Database, DatabaseError, ErrorKind, Parameter, with_transaction},
+    database::{
+        Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, with_transaction,
+    },
     process_lifecycle::{LifecycleClient, ProcessLifecycle},
     secrets::{Definitions, SecretValue},
 };
@@ -260,6 +262,89 @@ async fn sqlite_ends_raw_transactions_before_reusing_a_released_connection() {
             .unwrap()
             .iter()
             .all(|event| event.operation == Operation::Query)
+    );
+}
+
+#[tokio::test]
+async fn sqlite_engine_rollback_invalidates_every_open_scope() {
+    let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
+        .await
+        .unwrap();
+    database
+        .query("CREATE TABLE fixture (id INTEGER PRIMARY KEY)", &[])
+        .await
+        .unwrap();
+    let mut root = database.begin().await.unwrap();
+    root.query("INSERT INTO fixture VALUES (1)", &[])
+        .await
+        .unwrap();
+    let mut child = root.begin_nested().await.unwrap();
+    let unique = child
+        .query("INSERT OR ROLLBACK INTO fixture VALUES (1)", &[])
+        .await
+        .unwrap_err();
+    assert_eq!(unique.kind(), ErrorKind::UniqueViolation);
+    assert!(
+        child
+            .query("INSERT INTO fixture VALUES (2)", &[])
+            .await
+            .is_err()
+    );
+    assert!(child.commit().await.is_err());
+    assert!(root.begin_nested().await.is_err());
+    assert!(
+        root.query("INSERT INTO fixture VALUES (3)", &[])
+            .await
+            .is_err()
+    );
+    assert!(root.commit().await.is_err());
+    assert!(
+        database
+            .query("SELECT id FROM fixture", &[])
+            .await
+            .unwrap()
+            .rows
+            .is_empty()
+    );
+
+    let mut root = database.begin().await.unwrap();
+    root.query("INSERT INTO fixture VALUES (4)", &[])
+        .await
+        .unwrap();
+    let mut child = root.begin_nested().await.unwrap();
+    child
+        .query("INSERT INTO fixture VALUES (5)", &[])
+        .await
+        .unwrap();
+    let mut grandchild = child.begin_nested().await.unwrap();
+    grandchild
+        .query("INSERT INTO fixture VALUES (6)", &[])
+        .await
+        .unwrap();
+    drop(grandchild);
+    drop(child);
+    for statement in [
+        "\u{feff}/* rust-transaction */ COMMIT",
+        "SELECT ';'; -- rust-rollback\n ROLLBACK",
+    ] {
+        assert!(root.query(statement, &[]).await.is_err());
+    }
+    root.query("CREATE TRIGGER rust_fixture AFTER INSERT ON fixture BEGIN UPDATE fixture SET id=id WHERE id=NEW.id; END", &[]).await.unwrap();
+    root.query("INSERT INTO fixture VALUES (7)", &[])
+        .await
+        .unwrap();
+    root.commit().await.unwrap();
+    let verified = database
+        .query("SELECT id FROM fixture ORDER BY id", &[])
+        .await
+        .unwrap();
+    assert_eq!(
+        verified
+            .rows
+            .iter()
+            .map(|row| row["id"].clone())
+            .collect::<Vec<_>>(),
+        [Cell::Integer(4), Cell::Integer(7)]
     );
 }
 
@@ -644,6 +729,40 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
     assert_eq!(result.rows[0]["c"], result.rows[0]["b"]);
     assert_eq!(result.rows[0]["quoted"], Cell::Text(" $9 ? ".into()));
     assert_eq!(result.fields[0].data_type_id, Some(25));
+    let empty = database
+        .query(
+            "SELECT $1 AS missing_id, $2::text AS supplied_label WHERE false",
+            &[
+                Parameter::Null(ParameterType::Uuid),
+                Parameter::Text("rust-no-result"),
+            ],
+        )
+        .await
+        .unwrap();
+    assert!(empty.rows.is_empty());
+    assert_eq!(empty.row_count, Some(0));
+    assert_eq!(empty.fields[0].name, "missing_id");
+    assert!(empty.fields[0].is_postgres_uuid());
+    assert_eq!(empty.fields[1].name, "supplied_label");
+    assert_eq!(empty.fields[1].data_type_id, Some(25));
+
+    let mut connection = database.connect().await.unwrap();
+    connection
+        .query(
+            "SELECT $1 AS absent_id WHERE false",
+            &[Parameter::Uuid(Uuid::nil())],
+        )
+        .await
+        .unwrap();
+    let retained = connection
+        .query(
+            "SELECT count(*) AS retained FROM pg_prepared_statements",
+            &[],
+        )
+        .await
+        .unwrap();
+    assert_eq!(retained.rows[0]["retained"], Cell::Integer(0));
+    drop(connection);
 
     let table = format!("\"rust-{}\"", Uuid::new_v4());
     database
@@ -673,13 +792,13 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
         .await
         .unwrap();
     let result = transaction
-        .query(&format!("SELECT * FROM {table} ORDER BY id"), &[])
+        .query(&format!("SELECT * FROM {table} WHERE false"), &[])
         .await
         .unwrap();
     assert_eq!(result.fields[2].name, "temporary");
     transaction.rollback().await.unwrap();
     let after_rollback = database
-        .query(&format!("SELECT * FROM {table} ORDER BY id"), &[])
+        .query(&format!("SELECT * FROM {table} WHERE false"), &[])
         .await
         .unwrap();
     assert_eq!(after_rollback.fields.len(), 2);

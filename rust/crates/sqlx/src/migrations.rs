@@ -172,7 +172,12 @@ pub(crate) fn transaction_body(sql: &str, dialect: Dialect) -> Option<&str> {
     for statement in masked.split_inclusive(';') {
         let start = offset;
         offset += statement.len();
-        let command = statement.trim().trim_end_matches(';').trim();
+        let command = statement
+            .trim_start_matches(|character: char| {
+                character.is_whitespace() || character == '\u{feff}'
+            })
+            .trim_end_matches(';')
+            .trim();
         if command.is_empty() {
             continue;
         }

@@ -16,8 +16,13 @@ use molecule_api::database::{
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
 };
 use molecule_api::process_lifecycle::{LifecycleClient, Unregister};
-use sqlx::postgres::{PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode};
-use sqlx::{Column, ConnectOptions, Either, Executor, Row as _, TypeInfo, ValueRef};
+use sqlx::postgres::{
+    PgColumn, PgConnectOptions, PgPool, PgPoolOptions, PgRow, PgSslMode, PgTypeInfo,
+};
+use sqlx::{
+    Column, ConnectOptions, Connection as _, Either, Executor, Row as _, Statement as _, Type,
+    TypeInfo, ValueRef,
+};
 use tokio::sync::Mutex;
 use uuid::Uuid;
 
@@ -332,7 +337,9 @@ fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
         None | Some("allow" | "prefer") if local => PgSslMode::Disable,
         _ => PgSslMode::VerifyFull,
     };
-    Ok(options.ssl_mode(mode))
+    // Normal execution uses unnamed statements. Empty results briefly cache a
+    // named statement so the protocol can describe it and explicitly close it.
+    Ok(options.ssl_mode(mode).statement_cache_capacity(1))
 }
 
 implement_pool!(Postgres, sqlx::Postgres, Postgres, check_commit);
@@ -360,6 +367,12 @@ async fn query_on<'a>(
     text: &'a str,
     parameters: &'a [Parameter<'a>],
 ) -> Result<QueryResult, DatabaseError> {
+    if executor.cached_statements_size() != 0 {
+        executor
+            .clear_cached_statements()
+            .await
+            .map_err(|error| reporter.driver(Operation::Query, error))?;
+    }
     let mut query = sqlx::query(text).persistent(false);
     for &parameter in parameters {
         query = match parameter {
@@ -396,14 +409,7 @@ async fn query_on<'a>(
             Either::Left(result) => output.row_count = Some(result.rows_affected()),
             Either::Right(row) => {
                 if output.fields.is_empty() {
-                    output.fields = row
-                        .columns()
-                        .iter()
-                        .map(|column| Field {
-                            name: column.name().to_owned(),
-                            data_type_id: column.type_info().oid().map(|oid| oid.0),
-                        })
-                        .collect();
+                    output.fields = fields(row.columns());
                 }
                 output.rows.push(
                     parse_row(&row).map_err(|error| reporter.driver(Operation::Query, error))?,
@@ -411,7 +417,52 @@ async fn query_on<'a>(
             }
         }
     }
+    drop(rows);
+    if output.rows.is_empty() {
+        let types: Vec<_> = parameters.iter().map(parameter_type).collect();
+        let statement = executor
+            .prepare_with(text, &types)
+            .await
+            .map_err(|error| reporter.driver(Operation::Query, error))?;
+        output.fields = fields(statement.columns());
+        executor
+            .clear_cached_statements()
+            .await
+            .map_err(|error| reporter.driver(Operation::Query, error))?;
+    }
     Ok(output)
+}
+
+fn fields(columns: &[PgColumn]) -> Vec<Field> {
+    columns
+        .iter()
+        .map(|column| Field {
+            name: column.name().to_owned(),
+            data_type_id: column.type_info().oid().map(|oid| oid.0),
+        })
+        .collect()
+}
+
+fn parameter_type(parameter: &Parameter<'_>) -> PgTypeInfo {
+    match parameter {
+        Parameter::Boolean(_) | Parameter::Null(ParameterType::Boolean) => pg_type::<bool>(),
+        Parameter::Integer(_) | Parameter::Null(ParameterType::Integer) => pg_type::<i64>(),
+        Parameter::Float(_) | Parameter::Null(ParameterType::Float) => pg_type::<f64>(),
+        Parameter::Text(_) | Parameter::Null(ParameterType::Text) => pg_type::<&str>(),
+        Parameter::Bytes(_) | Parameter::Null(ParameterType::Bytes) => pg_type::<&[u8]>(),
+        Parameter::Uuid(_) | Parameter::Null(ParameterType::Uuid) => pg_type::<Uuid>(),
+        Parameter::Date(_) | Parameter::Null(ParameterType::Date) => pg_type::<NaiveDate>(),
+        Parameter::Timestamp(_) | Parameter::Null(ParameterType::Timestamp) => {
+            pg_type::<DateTime<Utc>>()
+        }
+        Parameter::Json(_) | Parameter::Null(ParameterType::Json) => {
+            pg_type::<sqlx::types::Json<serde_json::Value>>()
+        }
+    }
+}
+
+fn pg_type<T: Type<sqlx::Postgres>>() -> PgTypeInfo {
+    T::type_info()
 }
 
 fn parse_row(row: &PgRow) -> Result<Row, sqlx::Error> {

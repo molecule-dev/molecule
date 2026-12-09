@@ -9,7 +9,8 @@ use chrono::SecondsFormat;
 use futures_util::TryStreamExt;
 use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
-    Cell, DatabaseError, ErrorKind, Field, Parameter, QueryResult, Row,
+    Cell, Connection, Database, DatabaseError, DatabaseFuture, ErrorKind, Field, Parameter,
+    QueryResult, Row, SqlDialect, Transaction,
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
     sqlite_syntax::{Placeholder, placeholders},
 };
@@ -21,10 +22,13 @@ use sqlx::sqlite::{
 use sqlx::{
     Column, ConnectOptions, Either, Executor, Row as _, Statement as _, TypeInfo, ValueRef,
 };
+use std::{future::Future, pin::Pin};
 use tokio::sync::Mutex;
 
-use crate::FailureReporter;
-use crate::adapter::{implement_pool, register_database_lifecycle};
+use crate::adapter::register_database_lifecycle;
+use crate::{FailureReporter, Operation};
+
+mod transaction;
 
 const DEFAULT_PATH: &str = "./data/app.db";
 
@@ -266,7 +270,78 @@ impl Sqlite {
     }
 }
 
-implement_pool!(Sqlite, sqlx::Sqlite, Sqlite; check_pool_query);
+impl Database for Sqlite {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Sqlite
+    }
+
+    fn query<'a>(
+        &'a self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(async {
+            check_sql_control(text, &self.reporter, false)?;
+            let mut connection = self.acquire().await?;
+            query_on(&mut connection, &self.reporter, text, parameters).await
+        })
+    }
+
+    fn connect(&self) -> DatabaseFuture<'_, Box<dyn Connection>> {
+        Box::pin(async {
+            Ok(Box::new(Dedicated {
+                connection: self.acquire().await?,
+                reporter: self.reporter.clone(),
+            }) as Box<dyn Connection>)
+        })
+    }
+
+    fn begin(&self) -> DatabaseFuture<'_, Box<dyn Transaction>> {
+        Box::pin(async {
+            let root =
+                transaction::Root::begin(self.acquire().await?, self.reporter.clone()).await?;
+            Ok(Box::new(root) as Box<dyn Transaction>)
+        })
+    }
+
+    fn close(&self) -> Pin<Box<dyn Future<Output = ()> + Send + '_>> {
+        Box::pin(self.pool.close())
+    }
+}
+
+impl Sqlite {
+    async fn acquire(&self) -> Result<sqlx::pool::PoolConnection<sqlx::Sqlite>, DatabaseError> {
+        self.pool
+            .acquire()
+            .await
+            .map_err(|error| self.reporter.driver(Operation::Connect, error))
+    }
+}
+
+struct Dedicated {
+    connection: sqlx::pool::PoolConnection<sqlx::Sqlite>,
+    reporter: FailureReporter,
+}
+
+impl Connection for Dedicated {
+    fn sql_dialect(&self) -> SqlDialect {
+        SqlDialect::Sqlite
+    }
+
+    fn query<'a>(
+        &'a mut self,
+        text: &'a str,
+        parameters: &'a [Parameter<'a>],
+    ) -> DatabaseFuture<'a, QueryResult> {
+        Box::pin(query_on(
+            &mut self.connection,
+            &self.reporter,
+            text,
+            parameters,
+        ))
+    }
+}
+
 crate::migrations::implement_migrator!(
     Sqlite,
     "BEGIN IMMEDIATE",
@@ -278,36 +353,56 @@ crate::migrations::implement_migrator!(
     crate::migrations::reconcile_sqlite
 );
 
-fn check_pool_query(text: &str, reporter: &FailureReporter) -> Result<(), DatabaseError> {
-    use crate::migrations::{Dialect, mask};
+fn check_sql_control(
+    text: &str,
+    reporter: &FailureReporter,
+    in_transaction: bool,
+) -> Result<(), DatabaseError> {
+    use crate::migrations::{Dialect, mask, transaction_body};
 
+    const OPEN: &[&[u8]] = &[b"BEGIN", b"SAVEPOINT"];
+    const CHANGE: &[&[u8]] = &[
+        b"BEGIN",
+        b"SAVEPOINT",
+        b"COMMIT",
+        b"END",
+        b"ROLLBACK",
+        b"RELEASE",
+    ];
+    let blocked = if in_transaction { CHANGE } else { OPEN };
     // Ordinary statements do not need a second lexical scan or allocation.
-    let can_open = [b"BEGIN".as_slice(), b"SAVEPOINT"]
-        .into_iter()
-        .any(|keyword| {
-            text.as_bytes()
-                .windows(keyword.len())
-                .any(|word| word.eq_ignore_ascii_case(keyword))
-        });
-    if can_open
-        && mask(text, Dialect::Sqlite).split(';').any(|statement| {
-            let command = statement
-                .trim_start_matches(|character: char| {
-                    character.is_whitespace() || character == '\u{feff}'
-                })
-                .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
-                .next()
-                .unwrap_or_default();
-            command.eq_ignore_ascii_case("BEGIN") || command.eq_ignore_ascii_case("SAVEPOINT")
-        })
-    {
+    let includes_keyword = blocked.iter().any(|keyword| {
+        text.as_bytes()
+            .windows(keyword.len())
+            .any(|word| word.eq_ignore_ascii_case(keyword))
+    });
+    let blocked_control = includes_keyword
+        && if in_transaction {
+            transaction_body(text, Dialect::Sqlite).is_none_or(|body| body.len() != text.len())
+        } else {
+            mask(text, Dialect::Sqlite).split(';').any(|statement| {
+                let command = statement
+                    .trim_start_matches(|character: char| {
+                        character.is_whitespace() || character == '\u{feff}'
+                    })
+                    .split(|character: char| !character.is_ascii_alphanumeric() && character != '_')
+                    .next()
+                    .unwrap_or_default();
+                blocked
+                    .iter()
+                    .any(|keyword| command.as_bytes().eq_ignore_ascii_case(keyword))
+            })
+        };
+    if blocked_control {
         reporter.record(Operation::Query, ErrorKind::Query, None);
         return Err(DatabaseError::new(
             ErrorKind::Query,
             None,
-            Some(Box::new(std::io::Error::other(
-                "use a Molecule transaction or connection handle to open a SQLite transaction",
-            ))),
+            Some(Box::new(std::io::Error::other(if in_transaction {
+                "change transaction state through the Molecule transaction handle"
+            } else {
+                "use a Molecule transaction or connection handle to open a SQLite transaction"
+            }))),
         ));
     }
     Ok(())
@@ -319,6 +414,7 @@ async fn reset_released_connection(
 ) -> Result<bool, sqlx::Error> {
     // SQLx tracks transactions opened through its Rust transaction API. SQLite
     // also allows a checked-out application connection to issue a raw BEGIN.
+    connection.lock_handle().await?.remove_rollback_hook();
     match sqlx::query("ROLLBACK").execute(connection).await {
         Ok(_) => Ok(true),
         Err(sqlx::Error::Database(error))
