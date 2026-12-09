@@ -6378,6 +6378,7 @@ dependencies = [
  "jsonwebtoken",
  "molecule-api",
  "molecule-api-http",
+ "percent-encoding",
  "rsa",
  "serde",
  "serde_json",

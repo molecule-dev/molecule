@@ -4,14 +4,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use axum::extract::{Path, State};
-use axum::http::{HeaderMap, StatusCode, header};
+use axum::http::{HeaderMap, StatusCode, Uri, header};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{get, post};
 use axum::{Json, Router};
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 use jsonwebtoken::{Algorithm, EncodingKey, Header, encode};
+use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
-use molecule_api::oauth::{AuthorizeParams, OAuthProvider, PkceMethod, VerifyParams};
+use molecule_api::oauth::{AuthorizeParams, OAUTH, OAuthProvider, PkceMethod, VerifyParams};
 use molecule_api::secrets::{Definitions, SecretValue};
 use molecule_api_oauth_external::{ExternalOAuth, Kind, Options, microsoft_issuers};
 use rsa::RsaPrivateKey;
@@ -61,18 +62,32 @@ async fn token(Path(provider): Path<String>, headers: HeaderMap, body: String) -
         .collect::<BTreeMap<_, _>>();
     assert_eq!(fields["client_id"], "rust-client");
     assert_eq!(fields["client_secret"], "rust-example-only=&");
-    if fields["grant_type"] == "refresh_token" {
+    let grant_type = fields.get("grant_type").map(String::as_str);
+    if grant_type == Some("refresh_token") {
         assert_eq!(provider, "microsoft");
         assert_eq!(fields["refresh_token"], "rust-refresh-original");
         return Json(json!({"access_token":"rust-new-token","expires_in":315,"refresh_token":"rust-rotated"})).into_response();
     }
-    assert_eq!(fields["grant_type"], "authorization_code");
+    assert_eq!(
+        grant_type,
+        (provider != "facebook").then_some("authorization_code")
+    );
     assert_eq!(fields["redirect_uri"], CALLBACK);
-    assert_eq!(fields["code_verifier"], "rust-pkce-with-plus+ampersand&");
+    assert_eq!(
+        fields.get("code_verifier").map(String::as_str),
+        (!matches!(provider.as_str(), "facebook" | "linkedin"))
+            .then_some("rust-pkce-with-plus+ampersand&"),
+    );
     match fields["code"].as_str() {
         "rust-bad-grant" if provider == "github" => Json(json!({"error":"bad_verification_code"})).into_response(),
         "rust-bad-grant" => (StatusCode::BAD_REQUEST, Json(json!({"error":"invalid_grant"}))).into_response(),
         "rust-bad-client" => (StatusCode::UNAUTHORIZED, Json(json!({"error":"invalid_client"}))).into_response(),
+        "rust-facebook-code" => (StatusCode::BAD_REQUEST, Json(json!({"error":{"type":"OAuthException","code":100,"error_subcode":36008}}))).into_response(),
+        "rust-facebook-config" => (StatusCode::BAD_REQUEST, Json(json!({"error":{"type":"OAuthException","code":100,"error_subcode":9}}))).into_response(),
+        "rust-onward" => (StatusCode::TEMPORARY_REDIRECT, [(header::LOCATION, "/discord/profile")]).into_response(),
+        "rust-whitespace-token" => Json(json!({"access_token":"rust invalid-token"})).into_response(),
+        "rust-no-token" => Json(json!({})).into_response(),
+        "rust-fallback" => Json(json!({"access_token":"rust-fallback-token"})).into_response(),
         "rust-valid" => Json(json!({"access_token":"rust-valid-token","id_token":"rust-id","expires_in":120,"token_type":"Bearer"})).into_response(),
         "rust-no-address-scope" => Json(json!({"access_token":"rust-legacy-token"})).into_response(),
         _ => StatusCode::NOT_IMPLEMENTED.into_response(),
@@ -83,13 +98,37 @@ async fn profile(
     State(fixture): State<Arc<Fixture>>,
     Path(provider): Path<String>,
     headers: HeaderMap,
+    uri: Uri,
 ) -> impl IntoResponse {
+    let authorization = headers[header::AUTHORIZATION].to_str().unwrap();
+    let fallback = authorization == "Bearer rust-fallback-token";
     assert!(matches!(
-        headers[header::AUTHORIZATION].to_str().unwrap(),
-        "Bearer rust-valid-token" | "Bearer rust-legacy-token"
+        authorization,
+        "Bearer rust-valid-token" | "Bearer rust-legacy-token" | "Bearer rust-fallback-token"
     ));
     fixture.profile_calls.fetch_add(1, Ordering::SeqCst);
     Json(match provider.as_str() {
+        "discord" if fallback => json!({"id":"rust-discord-fallback","email":null,"verified":true}),
+        "discord" => {
+            json!({"id":"rust-discord/id","username":"rust-discord","global_name":"Rust Discord","avatar":"rust avatar","email":"rust-discord@example.test","verified":true})
+        }
+        "facebook" => {
+            let query = url::form_urlencoded::parse(uri.query().unwrap_or_default().as_bytes())
+                .into_owned()
+                .collect::<BTreeMap<_, _>>();
+            assert_eq!(query["fields"], "id,name,email,picture.type(large)");
+            if fallback {
+                json!({"id":"rust-facebook-fallback","picture":{"data":{"url":"https://avatar.example/facebook","is_silhouette":false}}})
+            } else {
+                json!({"id":"rust-facebook-id","name":"Rust Facebook","email":"rust-facebook@example.test","email_verified":true,"picture":{"data":{"url":"https://avatar.example/facebook","is_silhouette":true}}})
+            }
+        }
+        "linkedin" if fallback => {
+            json!({"sub":"rust-linkedin-fallback","email":"rust-linkedin-fallback@example.test","email_verified":true,"name":"Rust Preferred Name","given_name":"Ignored"})
+        }
+        "linkedin" => {
+            json!({"sub":"rust-linkedin-id","email":"rust-linkedin@example.test","email_verified":"true","given_name":"Rust","family_name":"LinkedIn","picture":"https://avatar.example/linkedin"})
+        }
         "google" => {
             json!({"sub":"rust-google-id","email":"rust-google@example.test","verified_email":true,"given_name":"Rust","family_name":"Google","picture":"https://avatar.example/google"})
         }
@@ -134,6 +173,12 @@ fn configured(base: &Url, kind: Kind, tenant: Option<&str>) -> ExternalOAuth {
         .unwrap();
     options.token_endpoint = base.join(&format!("{}/token", kind.name())).unwrap();
     options.profile_endpoint = base.join(&format!("{}/profile", kind.name())).unwrap();
+    if kind == Kind::Facebook {
+        options
+            .profile_endpoint
+            .query_pairs_mut()
+            .append_pair("fields", "id,name,email,picture.type(large)");
+    }
     options.redirect_uri = Some(CALLBACK.to_owned());
     if kind == Kind::Github {
         options.emails_endpoint = Some(base.join("github/emails").unwrap());
@@ -148,6 +193,137 @@ fn configured(base: &Url, kind: Kind, tenant: Option<&str>) -> ExternalOAuth {
         options,
     )
     .unwrap()
+}
+
+#[tokio::test]
+async fn social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules() {
+    let state = Arc::new(Fixture::default());
+    let (base, server) = boot(state.clone()).await;
+    let registry = Registry::default();
+    let definitions = Definitions::default();
+    for (kind, scope, id, username, name, verified, avatar) in [
+        (
+            Kind::Discord,
+            "identify email",
+            "rust-discord/id",
+            "rust-discord@discord",
+            "Rust Discord",
+            true,
+            Some("https://cdn.discordapp.com/avatars/rust-discord%2Fid/rust%20avatar.png"),
+        ),
+        (
+            Kind::Facebook,
+            "email,public_profile",
+            "rust-facebook-id",
+            "rust-facebook@example.test@facebook",
+            "Rust Facebook",
+            false,
+            None,
+        ),
+        (
+            Kind::LinkedIn,
+            "openid profile email",
+            "rust-linkedin-id",
+            "rust-linkedin@example.test@linkedin",
+            "Rust LinkedIn",
+            false,
+            Some("https://avatar.example/linkedin"),
+        ),
+    ] {
+        let defaults = Options::for_provider(kind, None).unwrap();
+        assert_eq!(defaults.scope, scope);
+        kind.register_secrets(&definitions);
+        for suffix in ["CLIENT_ID", "CLIENT_SECRET"] {
+            let key = format!("OAUTH_{}_{suffix}", kind.name().to_ascii_uppercase());
+            let definition = definitions.get(&key).unwrap();
+            assert!(definition.required && definition.help_url.is_some());
+        }
+        registry.bond_named(OAUTH, kind.name(), Arc::new(configured(&base, kind, None)));
+        let provider = registry.require_named(OAUTH, kind.name()).unwrap();
+        let authorization = provider
+            .authorize_url(AuthorizeParams {
+                redirect_uri: Some(CALLBACK),
+                state: "rust-state",
+                code_challenge: Some("rust-challenge"),
+                code_challenge_method: PkceMethod::S256,
+            })
+            .unwrap()
+            .unwrap();
+        let params = Url::parse(&authorization)
+            .unwrap()
+            .query_pairs()
+            .into_owned()
+            .collect::<BTreeMap<_, _>>();
+        assert_eq!(params["client_id"], "rust-client");
+        assert_eq!(params["state"], "rust-state");
+        assert_eq!(params["scope"], scope);
+        assert_eq!(params["redirect_uri"], CALLBACK);
+        assert_eq!(params["response_type"], "code");
+        assert_eq!(
+            params.get("code_challenge").map(String::as_str),
+            (kind == Kind::Discord).then_some("rust-challenge"),
+        );
+        assert_eq!(
+            params.get("code_challenge_method").map(String::as_str),
+            (kind == Kind::Discord).then_some("S256"),
+        );
+        assert!(matches!(
+            provider.verify(grant("rust-bad-grant")).await,
+            Ok(None)
+        ));
+        assert!(matches!(
+            provider.verify(grant("rust-no-token")).await,
+            Ok(None)
+        ));
+        assert!(matches!(
+            provider.verify(grant("rust-whitespace-token")).await,
+            Err(HttpError::InvalidResponse)
+        ));
+        assert!(provider.verify(grant("rust-onward")).await.is_err());
+        assert!(matches!(
+            provider.verify(grant("rust-bad-client")).await,
+            Err(HttpError::Rejected(401))
+        ));
+        if kind == Kind::Facebook {
+            assert!(matches!(
+                provider.verify(grant("rust-facebook-code")).await,
+                Ok(None)
+            ));
+            assert!(matches!(
+                provider.verify(grant("rust-facebook-config")).await,
+                Err(HttpError::Rejected(400))
+            ));
+        }
+        let account = provider.verify(grant("rust-valid")).await.unwrap().unwrap();
+        assert_eq!(account.oauth_id, id);
+        assert_eq!(account.oauth_server, kind.name());
+        assert_eq!(account.username, username);
+        assert_eq!(account.name.as_deref(), Some(name));
+        assert_eq!(account.email_verified, Some(verified));
+        assert_eq!(account.avatar.as_deref(), avatar);
+        let fallback = provider
+            .verify(grant("rust-fallback"))
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(fallback.email_verified, Some(kind == Kind::LinkedIn));
+        assert_eq!(
+            fallback.avatar.as_deref(),
+            (kind == Kind::Facebook).then_some("https://avatar.example/facebook")
+        );
+        if kind == Kind::LinkedIn {
+            assert_eq!(fallback.name.as_deref(), Some("Rust Preferred Name"));
+        } else {
+            assert_eq!(
+                fallback.username,
+                format!("rust-{}-fallback@{}", kind.name(), kind.name())
+            );
+            assert!(fallback.email.is_none());
+        }
+    }
+    assert_eq!(state.profile_calls.load(Ordering::SeqCst), 6);
+    server.abort();
+    assert!(server.await.unwrap_err().is_cancelled());
 }
 
 fn grant(code: &str) -> VerifyParams<'_> {

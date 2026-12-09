@@ -13,6 +13,7 @@ http.workspace = true
 jsonwebtoken.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-http = { path = "../http", version = "=0.1.0" }
+percent-encoding.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 tokio.workspace = true

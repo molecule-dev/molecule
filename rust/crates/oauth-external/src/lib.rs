@@ -1,4 +1,4 @@
-//! Google, GitHub, Microsoft, and X OAuth authorization-code providers.
+//! External OAuth authorization-code providers.
 
 pub mod client;
 mod jwks;
@@ -14,6 +14,7 @@ use molecule_api::oauth::{AuthorizeParams, OAuthProvider, OAuthUserProps, Verify
 use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, accepted, json, send};
+use percent_encoding::{AsciiSet, NON_ALPHANUMERIC, utf8_percent_encode};
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -27,8 +28,11 @@ const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Kind {
+    Discord,
+    Facebook,
     Google,
     Github,
+    LinkedIn,
     Microsoft,
     Twitter,
 }
@@ -36,8 +40,11 @@ pub enum Kind {
 impl Kind {
     pub const fn name(self) -> &'static str {
         match self {
+            Self::Discord => "discord",
+            Self::Facebook => "facebook",
             Self::Google => "google",
             Self::Github => "github",
+            Self::LinkedIn => "linkedin",
             Self::Microsoft => "microsoft",
             Self::Twitter => "twitter",
         }
@@ -45,8 +52,11 @@ impl Kind {
 
     const fn prefix(self) -> &'static str {
         match self {
+            Self::Discord => "OAUTH_DISCORD",
+            Self::Facebook => "OAUTH_FACEBOOK",
             Self::Google => "OAUTH_GOOGLE",
             Self::Github => "OAUTH_GITHUB",
+            Self::LinkedIn => "OAUTH_LINKEDIN",
             Self::Microsoft => "OAUTH_MICROSOFT",
             Self::Twitter => "OAUTH_TWITTER",
         }
@@ -54,24 +64,39 @@ impl Kind {
 
     const fn default_scope(self) -> &'static str {
         match self {
+            Self::Discord => "identify email",
+            Self::Facebook => "email,public_profile",
             Self::Google => "openid email profile",
             Self::Github => "read:user user:email",
+            Self::LinkedIn => "openid profile email",
             Self::Microsoft => "openid email profile User.Read",
             Self::Twitter => "users.read tweet.read",
         }
     }
 
+    const fn uses_pkce(self) -> bool {
+        !matches!(self, Self::Facebook | Self::LinkedIn)
+    }
+
     pub fn register_secrets(self, definitions: &Definitions) {
         let prefix = self.prefix();
         let name = self.name();
+        let help_url = match self {
+            Self::Discord => Some("https://discord.com/developers/applications"),
+            Self::Facebook => Some("https://developers.facebook.com/apps/"),
+            Self::LinkedIn => Some("https://www.linkedin.com/developers/apps"),
+            _ => None,
+        };
         for (suffix, label) in [
             ("CLIENT_ID", "application client identifier"),
             ("CLIENT_SECRET", "application client secret"),
         ] {
-            definitions.register(Definition::required(
+            let mut definition = Definition::required(
                 format!("{prefix}_{suffix}"),
                 format!("{name} OAuth {label}."),
-            ));
+            );
+            definition.help_url = help_url.map(str::to_owned);
+            definitions.register(definition);
         }
         if self == Self::Microsoft {
             let mut tenant = Definition::required(
@@ -113,6 +138,22 @@ impl Options {
         let defaults = |url| Url::parse(url).expect("valid built-in OAuth endpoint");
         let (authorize_endpoint, token_endpoint, profile_endpoint, emails_endpoint, jwks_endpoint) =
             match kind {
+                Kind::Discord => (
+                    defaults("https://discord.com/oauth2/authorize"),
+                    defaults("https://discord.com/api/oauth2/token"),
+                    defaults("https://discord.com/api/users/@me"),
+                    None,
+                    None,
+                ),
+                Kind::Facebook => (
+                    defaults("https://www.facebook.com/dialog/oauth"),
+                    defaults("https://graph.facebook.com/oauth/access_token"),
+                    defaults(
+                        "https://graph.facebook.com/me?fields=id,name,email,picture.type(large)",
+                    ),
+                    None,
+                    None,
+                ),
                 Kind::Google => (
                     defaults("https://accounts.google.com/o/oauth2/v2/auth"),
                     defaults("https://www.googleapis.com/oauth2/v4/token"),
@@ -125,6 +166,13 @@ impl Options {
                     defaults("https://github.com/login/oauth/access_token"),
                     defaults("https://api.github.com/user"),
                     Some(defaults("https://api.github.com/user/emails")),
+                    None,
+                ),
+                Kind::LinkedIn => (
+                    defaults("https://www.linkedin.com/oauth/v2/authorization"),
+                    defaults("https://www.linkedin.com/oauth/v2/accessToken"),
+                    defaults("https://api.linkedin.com/v2/userinfo"),
+                    None,
                     None,
                 ),
                 Kind::Microsoft => (
@@ -187,7 +235,7 @@ struct TokenResponse {
     token_type: Option<String>,
     expires_in: Option<u64>,
     scope: Option<String>,
-    error: Option<String>,
+    error: Option<Value>,
     error_description: Option<String>,
 }
 
@@ -209,9 +257,9 @@ impl ExternalOAuth {
     ) -> Result<Self, HttpError> {
         validate_endpoint(&options.authorize_endpoint)?;
         let mut profile_query = Vec::new();
-        if kind == Kind::Twitter {
+        if matches!(kind, Kind::Twitter | Kind::Facebook) {
             profile_query.extend(options.profile_endpoint.query_pairs().into_owned());
-            if !profile_query.iter().any(|(key, _)| key == "user.fields") {
+            if kind == Kind::Twitter && !profile_query.iter().any(|(key, _)| key == "user.fields") {
                 profile_query.push((
                     "user.fields".to_owned(),
                     "description,profile_image_url".to_owned(),
@@ -274,8 +322,14 @@ impl ExternalOAuth {
         }
         self.token(&[
             ("code", Some(params.code)),
-            ("grant_type", Some("authorization_code")),
-            ("code_verifier", params.code_verifier),
+            (
+                "grant_type",
+                (self.kind != Kind::Facebook).then_some("authorization_code"),
+            ),
+            (
+                "code_verifier",
+                params.code_verifier.filter(|_| self.kind.uses_pkce()),
+            ),
             (
                 "redirect_uri",
                 params
@@ -396,10 +450,13 @@ impl ExternalOAuth {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let body: TokenResponse = json(response).await?;
+        let error_code = body.error.as_ref().and_then(Value::as_str);
         if status == StatusCode::BAD_REQUEST {
-            let rejected = body.error.as_deref() == Some("invalid_grant")
+            let rejected = error_code == Some("invalid_grant")
+                || (self.kind == Kind::Facebook
+                    && body.error.as_ref().is_some_and(facebook_code_rejected))
                 || (self.kind == Kind::Twitter
-                    && body.error.as_deref() == Some("invalid_request")
+                    && error_code == Some("invalid_request")
                     && body.error_description.as_deref().is_some_and(|text| {
                         text.to_ascii_lowercase().contains("authorization code")
                     }));
@@ -409,10 +466,12 @@ impl ExternalOAuth {
                 Err(HttpError::Rejected(status.as_u16()))
             };
         }
-        if self.kind == Kind::Github && body.error.as_deref() == Some("bad_verification_code") {
+        if self.kind == Kind::Github && error_code == Some("bad_verification_code") {
             return Ok(None);
         }
-        if body.error.is_some() && self.kind != Kind::Twitter {
+        if body.error.is_some()
+            && matches!(self.kind, Kind::Google | Kind::Github | Kind::Microsoft)
+        {
             return Err(HttpError::Rejected(status.as_u16()));
         }
         let Some(access_token) = nonempty(body.access_token) else {
@@ -479,7 +538,10 @@ impl OAuthProvider for ExternalOAuth {
             if let Some(redirect) = params.redirect_uri.filter(|value| !value.is_empty()) {
                 query.append_pair("redirect_uri", redirect);
             }
-            if let Some(challenge) = params.code_challenge.filter(|value| !value.is_empty()) {
+            if let Some(challenge) = params
+                .code_challenge
+                .filter(|value| !value.is_empty() && self.kind.uses_pkce())
+            {
                 query.append_pair("code_challenge", challenge).append_pair(
                     "code_challenge_method",
                     params.code_challenge_method.as_str(),
@@ -518,10 +580,22 @@ fn nonempty(value: Option<String>) -> Option<String> {
 }
 
 fn bearer_value(token: &str) -> Result<HeaderValue, HttpError> {
+    if token.is_empty() || !token.bytes().all(|byte| byte.is_ascii_graphic()) {
+        return Err(HttpError::InvalidResponse);
+    }
     let mut header = HeaderValue::from_str(&format!("Bearer {token}"))
         .map_err(|_| HttpError::InvalidResponse)?;
     header.set_sensitive(true);
     Ok(header)
+}
+
+fn facebook_code_rejected(error: &Value) -> bool {
+    error.get("type").and_then(Value::as_str) == Some("OAuthException")
+        && error.get("code").and_then(Value::as_u64) == Some(100)
+        && matches!(
+            error.get("error_subcode").and_then(Value::as_u64),
+            Some(36007..=36009)
+        )
 }
 
 async fn fetch_bearer<T: DeserializeOwned>(
@@ -551,6 +625,11 @@ fn profile_user(
             .and_then(Value::as_str)
             .filter(|value| !value.trim().is_empty())
     };
+    let display_field = |key| {
+        data.get(key)
+            .and_then(Value::as_str)
+            .filter(|value| !value.is_empty())
+    };
     let name_from_parts = |first, last| {
         nonempty(Some(
             [field(first), field(last)]
@@ -560,7 +639,11 @@ fn profile_user(
                 .join(" "),
         ))
     };
-    let identifier = if kind == Kind::Google { "sub" } else { "id" };
+    let identifier = if matches!(kind, Kind::Google | Kind::LinkedIn) {
+        "sub"
+    } else {
+        "id"
+    };
     let id = field(identifier)
         .map(str::to_owned)
         .or_else(|| {
@@ -575,6 +658,70 @@ fn profile_user(
         })
         .ok_or(HttpError::InvalidResponse)?;
     let (username, name, bio, avatar, email, verified) = match kind {
+        Kind::Discord => {
+            const COMPONENT: &AsciiSet = &NON_ALPHANUMERIC
+                .remove(b'-')
+                .remove(b'_')
+                .remove(b'.')
+                .remove(b'!')
+                .remove(b'~')
+                .remove(b'*')
+                .remove(b'\'')
+                .remove(b'(')
+                .remove(b')');
+            let email = display_field("email");
+            let handle = display_field("username");
+            let avatar = display_field("avatar").map(|hash| {
+                let id = utf8_percent_encode(&id, COMPONENT);
+                let hash = utf8_percent_encode(hash, COMPONENT);
+                format!("https://cdn.discordapp.com/avatars/{id}/{hash}.png")
+            });
+            (
+                handle.unwrap_or(&id).to_owned(),
+                display_field("global_name").or(handle).map(str::to_owned),
+                None,
+                avatar,
+                email.map(str::to_owned),
+                email.is_some() && data.get("verified").and_then(Value::as_bool) == Some(true),
+            )
+        }
+        Kind::Facebook => {
+            let email = display_field("email");
+            let picture = data.get("picture").and_then(|value| value.get("data"));
+            let avatar = picture
+                .filter(|value| value.get("is_silhouette").and_then(Value::as_bool) != Some(true))
+                .and_then(|value| value.get("url"))
+                .and_then(Value::as_str)
+                .filter(|value| !value.is_empty())
+                .map(str::to_owned);
+            (
+                email.unwrap_or(&id).to_owned(),
+                display_field("name").map(str::to_owned),
+                None,
+                avatar,
+                email.map(str::to_owned),
+                false,
+            )
+        }
+        Kind::LinkedIn => {
+            let email = display_field("email");
+            let fallback_name = [display_field("given_name"), display_field("family_name")]
+                .into_iter()
+                .flatten()
+                .collect::<Vec<_>>()
+                .join(" ");
+            (
+                email.unwrap_or(&id).to_owned(),
+                display_field("name")
+                    .map(str::to_owned)
+                    .or_else(|| nonempty(Some(fallback_name.trim().to_owned()))),
+                None,
+                display_field("picture").map(str::to_owned),
+                email.map(str::to_owned),
+                email.is_some()
+                    && data.get("email_verified").and_then(Value::as_bool) == Some(true),
+            )
+        }
         Kind::Google => {
             let email = field("email");
             let verified = email.is_some()
