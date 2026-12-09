@@ -9193,6 +9193,14 @@
         "case": "an_unsupported_realtime_transport_reports_scoped_join_guard_warnings",
         "mode": "contract",
         "path": "rust/crates/realtime-yjs/tests/yjs_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium reports match for live WebSocket presence through Vite on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48235662832/job/148069993498",
+        "runtimeCommit": "b1e43fb8aacd05bcde1a04be4dcf70040ed18897",
+        "url": "https://github.com/molecule-dev/mlcl/blob/26b5f130ce94db91b40c0b5639f0fa4b3971eb50/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-runtime-b1e43fb-live.json"
       }
     ],
     "implementation": [
@@ -9263,6 +9271,14 @@
         "case": "websocket_defaults_reject_unconfigured_joins_and_managed_rooms_enforce_limits",
         "mode": "contract",
         "path": "rust/crates/realtime/tests/ws_contract.rs"
+      },
+      {
+        "case": "Hosted and independent Chromium reports match for live WebSocket presence through Vite on SQLite and PostgreSQL",
+        "mode": "client-e2e",
+        "run": "https://github.com/molecule-dev/mlcl/actions/runs/48235662832/job/148069993498",
+        "runtimeCommit": "b1e43fb8aacd05bcde1a04be4dcf70040ed18897",
+        "url": "https://github.com/molecule-dev/mlcl/blob/26b5f130ce94db91b40c0b5639f0fa4b3971eb50/scripts/verify-rust-backend.mjs",
+        "receipt": "rust/evidence/playwright-mlcl-runtime-b1e43fb-live.json"
       }
     ],
     "implementation": [
