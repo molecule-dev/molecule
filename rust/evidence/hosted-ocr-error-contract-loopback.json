@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "e50a5214f6cc9086a1b6322bb63b04b06ccc48eb",
+  "sourceTree": "d1960c14d698ed846f94944aca8576bd57331a37",
+  "verifiedAt": "2026-12-09T10:29:43Z",
+  "environment": "molecule saved Cloud with a native Axum loopback gateway",
+  "scope": {
+    "configuredOcrCredentialBindings": 0,
+    "operations": "OCR recognition payloads, oversized refusal cutoff, fractional and HTTP-date retry hints, and allowlisted error keys",
+    "externalRequests": 0
+  },
+  "cases": [
+    "hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals",
+    "hosted_speech_encodes_audio_options_and_preserves_broker_errors",
+    "hosted_translation_preserves_wire_order_and_tracks_accepted_characters"
+  ],
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -10303,7 +10303,8 @@
         {
           "case": "hosted_ocr_encodes_exact_image_payload_and_preserves_stable_refusals",
           "mode": "stub-server",
-          "path": "rust/crates/hosted-ai/tests/gateway_contract.rs"
+          "path": "rust/crates/hosted-ai/tests/gateway_contract.rs",
+          "receipt": "rust/evidence/hosted-ocr-error-contract-loopback.json"
         }
       ],
       "implementation": [
