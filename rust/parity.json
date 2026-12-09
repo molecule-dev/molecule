@@ -12950,6 +12950,11 @@
           "case": "mysql_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
           "mode": "local-live",
           "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+        },
+        {
+          "case": "sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_upgrade",
+          "mode": "contract",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
         }
       ],
       "implementation": [

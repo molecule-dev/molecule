@@ -143,6 +143,68 @@ async fn sqlite_token_rotation_rolls_back_when_the_new_insert_fails() {
     assert_eq!(service.list(device).await.unwrap().len(), 1);
 }
 
+#[tokio::test]
+async fn sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_upgrade() {
+    use molecule_api_device_auth_token::utilities::hash_plaintext_token;
+
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    database
+        .query(
+            r#"CREATE TABLE device_auth_tokens (
+        id TEXT PRIMARY KEY, "deviceId" TEXT NOT NULL, "hashedToken" TEXT UNIQUE NOT NULL,
+        masked TEXT NOT NULL, scopes TEXT NOT NULL, "createdAt" TEXT NOT NULL,
+        "lastUsedAt" TEXT, "lastUsedIp" TEXT, "expiresAt" TEXT, "revokedAt" TEXT,
+        version INTEGER NOT NULL, last_used_ip TEXT
+    )"#,
+            &[],
+        )
+        .await
+        .unwrap();
+    let id = Uuid::new_v4();
+    let device = Uuid::new_v4();
+    let plaintext = "rust-migrated-token-fixture";
+    let hash = hash_plaintext_token(plaintext);
+    database.query(r#"INSERT INTO device_auth_tokens (
+        id, "deviceId", "hashedToken", masked, scopes, "createdAt", "lastUsedAt", "lastUsedIp", version
+    ) VALUES ($1, $2, $3, 'rust-…ture', '["rust-telemetry"]', '2026-08-02T00:00:00Z', '2026-08-03T01:02:03Z', '192.0.2.2', 1)"#,
+        &[Parameter::Uuid(id), Parameter::Uuid(device), Parameter::Text(&hash)],
+    ).await.unwrap();
+
+    let registry = Registry::default();
+    registry.register(DATABASE, database.clone()).unwrap();
+    assert!(matches!(
+        DeviceTokens::from_registry(&registry).await,
+        Err(TokenError::ConflictingLegacyColumn("last_used_ip"))
+    ));
+    let legacy = database.query("SELECT COUNT(*) AS total FROM pragma_table_info('device_auth_tokens') WHERE name = 'hashedToken'", &[]).await.unwrap();
+    assert_eq!(legacy.rows[0].get("total"), Some(&Cell::Integer(1)));
+    database
+        .query(
+            "ALTER TABLE device_auth_tokens DROP COLUMN last_used_ip",
+            &[],
+        )
+        .await
+        .unwrap();
+
+    for _ in 0..2 {
+        let service = DeviceTokens::from_registry(&registry).await.unwrap();
+        let token = service.verify(plaintext).await.unwrap().unwrap();
+        assert_eq!(token.id, id);
+        assert_eq!(token.device_id, device);
+        assert_eq!(token.scopes, ["rust-telemetry"]);
+        assert_eq!(token.last_used_ip.as_deref(), Some("192.0.2.2"));
+        assert_eq!(
+            token.last_used_at.unwrap().to_rfc3339(),
+            "2026-08-03T01:02:03+00:00"
+        );
+        assert_eq!(token.masked, "rust-…ture");
+    }
+}
+
 async fn verify_lifecycle(database: Arc<dyn Database>, device: Uuid) {
     let registry = Registry::default();
     assert!(matches!(

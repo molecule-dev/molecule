@@ -1,6 +1,6 @@
 //! Scoped device bearer tokens with portable persistence and one-time issuance.
 
-use std::{error::Error, fmt, sync::Arc};
+use std::{collections::BTreeSet, error::Error, fmt, sync::Arc};
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use molecule_api::{
@@ -8,6 +8,7 @@ use molecule_api::{
     data_store::{Comparison, DataStore, Filter, Identifier, Order},
     database::{
         Cell, DATABASE, Database, DatabaseError, Parameter, ParameterType, Row, SqlDialect,
+        Transaction,
     },
 };
 use serde::Serialize;
@@ -20,6 +21,15 @@ use utilities::{constant_time_equal, generate_plaintext_token, hash_plaintext_to
 
 const HASH_VERSION: u16 = 1;
 const EMPTY_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
+const LEGACY_COLUMNS: [(&str, &str); 7] = [
+    ("createdAt", "created_at"),
+    ("deviceId", "device_id"),
+    ("hashedToken", "hashed_token"),
+    ("lastUsedAt", "last_used_at"),
+    ("lastUsedIp", "last_used_ip"),
+    ("expiresAt", "expires_at"),
+    ("revokedAt", "revoked_at"),
+];
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Dialect {
@@ -32,6 +42,7 @@ pub enum Dialect {
 pub enum TokenError {
     Database(DatabaseError),
     MissingDatabase(MissingBond),
+    ConflictingLegacyColumn(&'static str),
     Missing,
     AlreadyRevoked,
     RandomUnavailable,
@@ -44,6 +55,12 @@ impl fmt::Display for TokenError {
         f.write_str(match self {
             Self::Database(_) => "device token storage failed",
             Self::MissingDatabase(_) => "device token storage requires a bonded database",
+            Self::ConflictingLegacyColumn(column) => {
+                return write!(
+                    f,
+                    "device token storage has both the legacy and current columns for {column}"
+                );
+            }
             Self::Missing => "device auth token not found",
             Self::AlreadyRevoked => "device auth token has already been revoked",
             Self::RandomUnavailable => "secure randomness is unavailable",
@@ -145,6 +162,7 @@ impl DeviceTokens {
             Dialect::Mysql => include_str!("../schema/mysql.sql"),
         };
         let mut migration = database.begin().await?;
+        upgrade_legacy_columns(migration.as_mut(), dialect).await?;
         for statement in schema
             .split(';')
             .map(str::trim)
@@ -264,6 +282,50 @@ impl DeviceTokens {
     fn store(&self) -> DataStore<'static> {
         DataStore::new(Arc::clone(&self.database))
     }
+}
+
+async fn upgrade_legacy_columns(
+    migration: &mut dyn Transaction,
+    dialect: Dialect,
+) -> Result<(), TokenError> {
+    let (metadata, quote) = match dialect {
+        Dialect::Sqlite => (
+            "SELECT name FROM pragma_table_info('device_auth_tokens')",
+            '"',
+        ),
+        Dialect::Postgres => (
+            "SELECT attname::text AS name FROM pg_attribute WHERE attrelid = to_regclass('device_auth_tokens') AND attnum > 0 AND NOT attisdropped",
+            '"',
+        ),
+        Dialect::Mysql => (
+            "SELECT COLUMN_NAME AS name FROM information_schema.COLUMNS WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'device_auth_tokens'",
+            '`',
+        ),
+    };
+    let columns = migration.query(metadata, &[]).await?;
+    let names = columns
+        .rows
+        .iter()
+        .map(|row| match row.get("name") {
+            Some(Cell::Text(name)) => Ok(name.as_str()),
+            Some(Cell::Bytes(name)) => {
+                std::str::from_utf8(name).map_err(|_| TokenError::InvalidRow)
+            }
+            _ => Err(TokenError::InvalidRow),
+        })
+        .collect::<Result<BTreeSet<_>, _>>()?;
+    if let Some((_, current)) = LEGACY_COLUMNS
+        .iter()
+        .find(|(old, current)| names.contains(old) && names.contains(current))
+    {
+        return Err(TokenError::ConflictingLegacyColumn(current));
+    }
+    for (previous, current) in LEGACY_COLUMNS {
+        if names.contains(previous) {
+            migration.query(&format!("ALTER TABLE {quote}device_auth_tokens{quote} RENAME COLUMN {quote}{previous}{quote} TO {quote}{current}{quote}"), &[]).await?;
+        }
+    }
+    Ok(())
 }
 
 async fn issue(store: &DataStore<'_>, input: IssueToken) -> Result<IssuedToken, TokenError> {
