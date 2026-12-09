@@ -1,5 +1,11 @@
 # @molecule/api-ocr-molecule
 
+## 1.1.4
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.1.2
 
 ### Patch Changes

@@ -5426,6 +5426,52 @@
         ]
       }
     },
+    "@molecule/api-oauth-discord": {
+      "path": "packages/api/bonds/oauth/discord",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "http"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-http",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-oauth-facebook": {
+      "path": "packages/api/bonds/oauth/facebook",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "http"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-http",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
     "@molecule/api-oauth-github": {
       "path": "packages/api/bonds/oauth/github",
       "runtimes": {
@@ -5474,6 +5520,29 @@
     },
     "@molecule/api-oauth-google": {
       "path": "packages/api/bonds/oauth/google",
+      "runtimes": {
+        "node": "portable-candidate",
+        "bun": "needs-validation",
+        "cloudflare-workers": "requires-node-compat",
+        "deno": "needs-validation"
+      },
+      "evidence": {
+        "nodeImports": [
+          "http"
+        ],
+        "globals": [
+          "process"
+        ],
+        "moleculeImports": [
+          "@molecule/api-analytics",
+          "@molecule/api-bond",
+          "@molecule/api-http",
+          "@molecule/api-secrets"
+        ]
+      }
+    },
+    "@molecule/api-oauth-linkedin": {
+      "path": "packages/api/bonds/oauth/linkedin",
       "runtimes": {
         "node": "portable-candidate",
         "bun": "needs-validation",

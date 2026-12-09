@@ -1,5 +1,11 @@
 # @molecule/api-ai-video-generation-kandinsky
 
+## 1.2.4
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.2.2
 
 ### Patch Changes

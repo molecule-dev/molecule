@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-payments-capture",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "In-memory payments provider for the dev, browser and offline profile — simulates a hosted-checkout vendor with no network calls: checkouts complete, subscriptions activate, refunds record, and signed webhook events can be built locally. Answers to the stripe name by default so app code is identical; production swaps the stripe bond in.",
   "type": "module",
   "main": "dist/index.js",
@@ -33,7 +33,7 @@
     "@molecule/api-payments": "^1.2.1"
   },
   "devDependencies": {
-    "@molecule/api-payments": "1.2.3",
+    "@molecule/api-payments": "1.2.4",
     "@types/node": "26.6.5",
     "stripe": "22.4.0",
     "typescript": "6.0.3",

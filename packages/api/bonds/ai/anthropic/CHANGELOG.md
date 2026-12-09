@@ -1,5 +1,11 @@
 # @molecule/api-ai-anthropic
 
+## 1.3.11
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.3.10
 
 ### Patch Changes

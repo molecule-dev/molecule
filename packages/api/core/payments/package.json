@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-payments",
-  "version": "1.2.3",
+  "version": "1.2.4",
   "description": "Subscriptions and in-app purchases",
   "type": "module",
   "main": "dist/index.js",

@@ -1519,44 +1519,49 @@ describe('the Tailwind build', () => {
     '[&>*]:',
   ]
 
-  it('knows every class the primitives can emit, under every kind of condition', async () => {
-    const classes = [
-      ...emittedClasses(),
-      'max-sm:hidden',
-      'max-md:hidden',
-      'max-lg:hidden',
-      'max-xl:hidden',
-      'sm:hidden',
-      'md:hidden',
-      'lg:hidden',
-      'xl:hidden',
-      'space-y-4',
-      'space-x-2',
-      'p-3',
-      '-mt-2',
-      'mx-auto',
-      // A half step above three and a half, and a margin of a logical side.
-      'pl-4.5',
-      'p-11.5',
-      'me-1',
-      '-ms-2',
-      'truncate',
-      'text-center',
-      // No scrollbar drawn, and an element entering or leaving from every side.
-      ...classMap.hideScrollbar.split(/\s+/),
-      ...['top', 'bottom', 'left', 'right'].flatMap((side) => [
-        ...classMap.enter({ opacity: 0, scale: 50, side }).split(/\s+/),
-        ...classMap.exit({ opacity: 0, scale: 50, side }).split(/\s+/),
-      ]),
-    ]
-    const candidates = classes.flatMap((className) =>
-      CONDITIONS.map((prefix) => prefix + className),
-    )
-    const build = await stylesheet()
-    const withRule = classesWithRule(build(candidates))
-    const unknown = candidates.filter((candidate) => !withRule.has(candidate))
-    expect(unknown).toEqual([])
-  })
+  // Compiles the full primitive × condition matrix through Tailwind v4 (~4.4 s on CI runners).
+  it(
+    'knows every class the primitives can emit, under every kind of condition',
+    { timeout: 15_000 },
+    async () => {
+      const classes = [
+        ...emittedClasses(),
+        'max-sm:hidden',
+        'max-md:hidden',
+        'max-lg:hidden',
+        'max-xl:hidden',
+        'sm:hidden',
+        'md:hidden',
+        'lg:hidden',
+        'xl:hidden',
+        'space-y-4',
+        'space-x-2',
+        'p-3',
+        '-mt-2',
+        'mx-auto',
+        // A half step above three and a half, and a margin of a logical side.
+        'pl-4.5',
+        'p-11.5',
+        'me-1',
+        '-ms-2',
+        'truncate',
+        'text-center',
+        // No scrollbar drawn, and an element entering or leaving from every side.
+        ...classMap.hideScrollbar.split(/\s+/),
+        ...['top', 'bottom', 'left', 'right'].flatMap((side) => [
+          ...classMap.enter({ opacity: 0, scale: 50, side }).split(/\s+/),
+          ...classMap.exit({ opacity: 0, scale: 50, side }).split(/\s+/),
+        ]),
+      ]
+      const candidates = classes.flatMap((className) =>
+        CONDITIONS.map((prefix) => prefix + className),
+      )
+      const build = await stylesheet()
+      const withRule = classesWithRule(build(candidates))
+      const unknown = candidates.filter((candidate) => !withRule.has(candidate))
+      expect(unknown).toEqual([])
+    },
+  )
 
   it('is asked about each class it is said to know', async () => {
     const build = await stylesheet()

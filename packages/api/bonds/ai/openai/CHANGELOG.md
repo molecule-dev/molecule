@@ -1,5 +1,11 @@
 # @molecule/api-ai-openai
 
+## 1.5.5
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.5.4
 
 ### Patch Changes

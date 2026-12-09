@@ -1,5 +1,11 @@
 # @molecule/api-resource-workspace
 
+## 1.0.12
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.0.11
 
 ### Patch Changes

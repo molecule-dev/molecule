@@ -1,5 +1,11 @@
 # @molecule/app-e2e-playwright
 
+## 1.1.2
+
+### Patch Changes
+
+- Skip spawning `playwright install` when the requested managed browsers already have `INSTALLATION_COMPLETE` in the browser cache.
+
 ## 1.1.1
 
 ### Patch Changes

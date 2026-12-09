@@ -1,6 +1,6 @@
 {
   "name": "@molecule/app-e2e-playwright",
-  "version": "1.1.1",
+  "version": "1.1.2",
   "description": "Real Playwright browsers for the e2e bond — the user's machine and CI",
   "type": "module",
   "main": "dist/index.js",
@@ -46,7 +46,7 @@
   },
   "devDependencies": {
     "@molecule/app-bond": "1.1.0",
-    "@molecule/app-e2e": "1.3.2",
+    "@molecule/app-e2e": "1.3.3",
     "@playwright/test": "1.64.1",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

@@ -1,5 +1,11 @@
 # @molecule/api-equity-prices-alpha-vantage
 
+## 1.0.4
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.0.1
 
 ### Patch Changes
