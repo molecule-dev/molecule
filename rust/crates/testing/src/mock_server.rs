@@ -17,6 +17,7 @@ use axum::{
     http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response},
 };
+use molecule_api::middleware::validation::coerce_numeric_text;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, sync::oneshot, task::JoinHandle, time};
@@ -26,7 +27,8 @@ pub use fixtures::{Endpoint, Fixture, FixtureSet, InvalidRoute, MatchedRoute, Ro
 
 use crate::lock;
 
-const MAX_MOCK_DELAY_MS: u64 = 60_000;
+/// Maximum wait applied to either a configured or a requested fixture delay, in milliseconds.
+pub const MAX_MOCK_DELAY_MS: u64 = 60_000;
 const MAX_BODY: usize = 100 * 1024;
 
 #[derive(Clone, Copy, Debug, Default, Deserialize, Serialize, Eq, PartialEq)]
@@ -273,7 +275,12 @@ fn request_controls(
         matches
             .next()
             .filter(|value| matches.next().is_none() && !value.is_empty())
-            .or_else(|| headers.get(header).and_then(|header| header.to_str().ok()))
+            .or_else(|| {
+                headers
+                    .get(header)
+                    .and_then(|header| header.to_str().ok())
+                    .filter(|value| !value.is_empty())
+            })
     };
     let raw = control("_state", "x-mock-state");
     let typed = raw.and_then(Scenario::parse);
@@ -281,12 +288,13 @@ fn request_controls(
         .filter(|_| typed.is_none())
         .and_then(|value| HeaderValue::from_str(value).ok());
     let milliseconds = control("_delay", "x-mock-delay")
-        .and_then(|delay| delay.parse::<u64>().ok())
-        .map(Duration::from_millis);
+        .map(coerce_numeric_text)
+        .filter(|delay| *delay >= 0.0)
+        .map(|delay| Duration::from_millis(delay.min(MAX_MOCK_DELAY_MS as f64) as u64));
     let status = control("_status", "x-mock-status")
-        .and_then(|status| status.parse::<u16>().ok())
-        .filter(|status| (200..600).contains(status))
-        .and_then(|status| StatusCode::from_u16(status).ok());
+        .map(coerce_numeric_text)
+        .filter(|status| (200.0..600.0).contains(status) && status.fract() == 0.0)
+        .and_then(|status| StatusCode::from_u16(status as u16).ok());
     (
         ResponseState {
             state: typed.unwrap_or(default),

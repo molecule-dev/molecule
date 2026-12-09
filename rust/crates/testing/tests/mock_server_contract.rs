@@ -143,6 +143,34 @@ async fn mock_http_fixture_server_enforces_state_precedence_and_shuts_down() {
         json!({"error":"rust-static-error"})
     );
     server.clear_state("GET /api/profile/me");
+    let before = Instant::now();
+    let coerced = client
+        .get(format!(
+            "{profile}?_state=success&_delay=0x14&_status=%200xCA%20"
+        ))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(coerced.status(), StatusCode::ACCEPTED);
+    assert!(before.elapsed() >= Duration::from_millis(15));
+    let fractional_delay = client
+        .get(&profile)
+        .header("X-Mock-State", "success")
+        .header("X-Mock-Delay", "2.07e1")
+        .header("X-Mock-Status", "2.04e2")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(fractional_delay.status(), StatusCode::NO_CONTENT);
+    assert!(fractional_delay.bytes().await.unwrap().is_empty());
+    let empty_control = client
+        .get(&profile)
+        .header("X-Mock-State", "")
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(empty_control.status(), StatusCode::UNAUTHORIZED);
+    assert!(!empty_control.headers().contains_key("x-mock-invalid-state"));
     let malformed = client
         .get(format!("{profile}?_state=rust-spelling"))
         .send()
