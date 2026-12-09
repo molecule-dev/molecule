@@ -1008,9 +1008,11 @@
     ]
   },
   "@molecule/api-ai-embeddings-gemini": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/embeddings/gemini/gemini.go"
+      "go/bonds/embeddings/gemini/gemini.go",
+      "go/bonds/embeddings/gemini/config.go",
+      "go/bonds/embeddings/gemini/browser_js.go"
     ],
     "checks": [
       {
@@ -1023,6 +1025,22 @@
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
         "case": "TestEmbeddingsVendorsLive/gemini",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/gemini/gemini_test.go",
+        "case": "TestGeminiEmbeddingCredentialsAndVendorError"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/embeddings/gemini/gemini_test.go",
+        "case": "TestGeminiEmbeddingConvenienceLive",
+        "receipt": "go/evidence/vendor-live-gemini-embeddings-0156591f76.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-embeddings-gemini"
       }
     ]
   },
@@ -1432,6 +1450,11 @@
         "path": "go/bonds/ai/opencompat/responses_test.go",
         "case": "TestOpenAIResponsesLive",
         "receipt": "go/evidence/vendor-live-openai-native-1be963683f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/ai/opencompat/retry_test.go",
+        "case": "TestOpenAIQuotaClassification"
       }
     ]
   },
