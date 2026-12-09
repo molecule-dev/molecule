@@ -11971,6 +11971,18 @@
         "path": "go/app/activity_feed_test.go",
         "case": "TestPostgreSQLActivityFeedHTTP",
         "receipt": "go/evidence/local-live-activity-cart-compatibility-7c5431c68f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestSQLiteActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/activity_feed_test.go",
+        "case": "TestPostgreSQLActivityFeedHTTP",
+        "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
       }
     ]
   },
@@ -13332,6 +13344,18 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/resource-meeting"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meetings_test.go",
+        "case": "TestSQLiteMeetingHTTP",
+        "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/meetings_test.go",
+        "case": "TestPostgreSQLMeetingHTTP",
+        "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
       }
     ]
   },
@@ -15890,6 +15914,12 @@
         "mode": "contract",
         "path": "go/bonds/sms/capture/capture_test.go",
         "case": "TestSMSCaptureKeepsDeliveryOutcomeAndPayloadPrivate"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/reporting_delivery_test.go",
+        "case": "TestAppReportingAndSMSProviderBindings",
+        "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
       }
     ]
   },
@@ -17087,6 +17117,12 @@
         "mode": "contract",
         "path": "go/bonds/errortracking/conformance/tracking_test.go",
         "case": "TestErrorTrackingCoreAndConsole"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/reporting_delivery_test.go",
+        "case": "TestAppReportingAndSMSProviderBindings",
+        "receipt": "go/evidence/local-live-meeting-activity-delivery-14c95a00bd.json"
       }
     ]
   },
