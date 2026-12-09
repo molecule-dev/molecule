@@ -4173,7 +4173,10 @@
     "status": "partial",
     "implementation": [
       "go/bonds/database/mysql/mysql.go",
-      "go/bonds/database/mysql/bind.go"
+      "go/bonds/database/mysql/bind.go",
+      "go/bonds/database/mysql/browser_js.go",
+      "go/bonds/database/internal/sqlstore/store.go",
+      "go/bonds/database/internal/sqlstore/mysql.go"
     ],
     "checks": [
       {
@@ -4181,6 +4184,34 @@
         "path": "go/bonds/database/mysql/mysql_test.go",
         "case": "TestMySQLConformance",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/mysql/mysql_test.go",
+        "case": "TestMySQLApplicationLifecycleLive",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/mysql/mysql_test.go",
+        "case": "TestMySQLConformance",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/mysql/store_test.go",
+        "case": "TestMySQLDataStoreLive",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/database/mysql/mysql_test.go",
+        "case": "TestMySQLConfigurationDoesNotExposeCredentials"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/database-mysql"
       }
     ]
   },
@@ -4672,6 +4703,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/bc441b3f0c8126ed6f5b8dfcfb054736f9a4653b/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on PostgreSQL",
         "receipt": "go/evidence/browser-e2e-bc441b3f0c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestPostgreSQLDataStore",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
       }
     ]
   },
@@ -5235,6 +5272,12 @@
         "url": "https://github.com/molecule-dev/mlcl/blob/bc441b3f0c8126ed6f5b8dfcfb054736f9a4653b/scripts/verify-go-backend.mjs",
         "case": "Generated React Chromium journey on SQLite",
         "receipt": "go/evidence/browser-e2e-bc441b3f0c.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/database/conformance/store_test.go",
+        "case": "TestSQLiteDataStore",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
       }
     ]
   },
@@ -16350,7 +16393,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/shipping/shippo/shippo.go",
-      "go/bonds/shipping/shippo/tracking.go"
+      "go/bonds/shipping/shippo/tracking.go",
+      "go/bonds/shipping/shippo/browser_js.go"
     ],
     "checks": [
       {
@@ -16381,6 +16425,11 @@
         "path": "go/bonds/shipping/shippo/shippo_test.go",
         "case": "TestShippoSyntheticTrackingLive",
         "receipt": "go/evidence/vendor-live-shippo-524b9b052f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/shipping-shippo"
       }
     ]
   },
@@ -17905,6 +17954,29 @@
         "mode": "contract",
         "path": "go/staging/dockercompose/offline_embeddings_test.go",
         "case": "TestOfflineEmbeddingsStagingContract"
+      },
+      {
+        "mode": "contract",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestStagingComposePortablePortAndLogHelpers"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestLiveDockerComposeConfig",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/nginx_test.go",
+        "case": "TestLiveStagingFrontendRoutingAndCache",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/offline_embeddings_test.go",
+        "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
       }
     ]
   },
@@ -18129,7 +18201,8 @@
       "go/testing/mockserver/schema.go",
       "go/testing/mockserver/semantic.go",
       "go/testing/mockserver/semantic_pools.go",
-      "go/testing/mockserver/states.go"
+      "go/testing/mockserver/states.go",
+      "go/testing/mockserver/serialize.go"
     ],
     "checks": [
       {
@@ -18185,6 +18258,29 @@
         "mode": "contract",
         "path": "go/testing/mockserver/server_test.go",
         "case": "TestFixtureResponseStateUtilities"
+      },
+      {
+        "mode": "contract",
+        "path": "go/testing/mockserver/serialize_test.go",
+        "case": "TestSerializeFixturesKeepsRegistrationOrderAndJSONShape"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/serialize_test.go",
+        "case": "TestSerializedFixturesWithTypeScriptFetchLive",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/server_test.go",
+        "case": "TestFixtureServerStatesOverHTTP",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/server_test.go",
+        "case": "TestLoadFixtureDirectoryOverHTTP",
+        "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
       }
     ]
   },
@@ -18655,7 +18751,8 @@
     "implementation": [
       "go/bonds/shipping/easypost/easypost.go",
       "go/bonds/shipping/easypost/shipment.go",
-      "go/bonds/shipping/easypost/tracking.go"
+      "go/bonds/shipping/easypost/tracking.go",
+      "go/bonds/shipping/easypost/browser_js.go"
     ],
     "checks": [
       {
@@ -18672,6 +18769,11 @@
         "mode": "contract",
         "path": "go/bonds/shipping/easypost/easypost_test.go",
         "case": "TestEasyPostDimensionsAndInvalidMeasurements"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/shipping-easypost"
       }
     ]
   },
@@ -20771,7 +20873,8 @@
     "implementation": [
       "go/bonds/screenshots/puppeteer/puppeteer.go",
       "go/internal/browsercapture/browser.go",
-      "go/internal/browsercapture/proxy.go"
+      "go/internal/browsercapture/proxy.go",
+      "go/bonds/screenshots/puppeteer/browser_js.go"
     ],
     "checks": [
       {
@@ -20785,6 +20888,11 @@
         "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
         "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
         "receipt": "go/evidence/local-live-chromium-providers-b0bf8c0a8f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/screenshots-puppeteer"
       }
     ]
   },
@@ -20794,7 +20902,8 @@
       "go/bonds/pdf/puppeteer/pdf.go",
       "go/bonds/pdf/puppeteer/raster.go",
       "go/internal/browsercapture/browser.go",
-      "go/internal/pdftemplate/template.go"
+      "go/internal/pdftemplate/template.go",
+      "go/bonds/pdf/puppeteer/browser_js.go"
     ],
     "checks": [
       {
@@ -20808,6 +20917,11 @@
         "path": "go/bonds/pdf/puppeteer/pdf_test.go",
         "case": "TestChromiumPopplerPDFLive",
         "receipt": "go/evidence/local-live-chromium-providers-b0bf8c0a8f.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/pdf-puppeteer"
       }
     ]
   },
