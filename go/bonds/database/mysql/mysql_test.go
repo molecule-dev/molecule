@@ -35,8 +35,13 @@ func TestMySQLApplicationLifecycleLive(t *testing.T) {
 	if address == "" {
 		t.Skip("set MOLECULE_TEST_MYSQL_URL for a live MySQL contract test")
 	}
+	dsn, err := url.Parse(address)
+	if err != nil {
+		t.Fatal("invalid MySQL test URL")
+	}
+	dsn.Path, dsn.RawPath = "", ""
 	ctx := t.Context()
-	pool, err := OpenConfig(ctx, Config{URL: address})
+	pool, err := OpenConfig(ctx, Config{URL: dsn.String()})
 	if err != nil {
 		t.Fatal("could not create the app-owned MySQL readiness pool")
 	}
