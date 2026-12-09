@@ -28,6 +28,7 @@ pub enum Dialect {
 pub(crate) enum Failure {
     Database,
     Invalid(InvalidInvoice),
+    InvalidAmount,
     InvalidDueDate,
 }
 
@@ -39,7 +40,11 @@ impl From<DatabaseError> for Failure {
 
 impl From<InvalidInvoice> for Failure {
     fn from(error: InvalidInvoice) -> Self {
-        Self::Invalid(error)
+        if error.exceeds_amount_limit() {
+            Self::InvalidAmount
+        } else {
+            Self::Invalid(error)
+        }
     }
 }
 

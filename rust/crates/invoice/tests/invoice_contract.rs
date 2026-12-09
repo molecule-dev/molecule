@@ -144,6 +144,20 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
         call(&app, "POST", "/invoices", Some(&token), invalid_payload).await,
         invalid_date
     );
+    assert_eq!(
+        call(
+            &app,
+            "POST",
+            "/invoices",
+            Some(&token),
+            json!({"client_id":client,"items":[{"description":"rust-overflow","quantity":2,"unit_price":9999999999.99}]}),
+        )
+        .await,
+        (
+            StatusCode::BAD_REQUEST,
+            json!({"error":"Invoice amount exceeds the supported range","errorKey":"invoice.invalidAmount"}),
+        )
+    );
     let (one, two) = tokio::join!(
         call(&app, "POST", "/invoices", Some(&token), payload.clone()),
         call(&app, "POST", "/invoices", Some(&token), payload),
@@ -253,8 +267,29 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     assert_eq!(paid_by_status.1["total"].as_f64(), Some(72.0));
     assert_eq!(paid_by_status.1["amount_paid"].as_f64(), Some(72.0));
     assert_eq!(paid_by_status.1["due_date"], "2028-02-29");
-    let bad_payment = call(&app, "POST", &payment, Some(&token), json!({"amount":0})).await;
-    assert_eq!(bad_payment.0, StatusCode::BAD_REQUEST);
+    for (amount, code, message) in [
+        (0_i64, "too_small", "Too small: expected number to be >0"),
+        (
+            10_000_000_000,
+            "too_big",
+            "Too big: expected number to be <=9999999999.99",
+        ),
+    ] {
+        assert_eq!(
+            call(
+                &app,
+                "POST",
+                &payment,
+                Some(&token),
+                json!({"amount":amount})
+            )
+            .await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed","errors":[{"field":"amount","code":code,"message":message}]}),
+            )
+        );
+    }
     let fractional_payment = call(
         &app,
         "POST",

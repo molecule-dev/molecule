@@ -6,6 +6,7 @@ use serde::{Deserialize, Deserializer, Serialize};
 use uuid::Uuid;
 
 const MAX_CENTS: u64 = 999_999_999_999;
+pub(crate) const MAX_AMOUNT: f64 = MAX_CENTS as f64 / 100.0;
 
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -85,6 +86,10 @@ impl InvalidInvoice {
             code,
             message,
         }
+    }
+
+    pub(crate) fn exceeds_amount_limit(&self) -> bool {
+        self.field == "total" && self.code == "too_big"
     }
 }
 

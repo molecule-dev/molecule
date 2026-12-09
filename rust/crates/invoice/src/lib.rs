@@ -29,7 +29,7 @@ use uuid::Uuid;
 pub use model::{InvalidInvoice, Invoice, InvoiceStatus, LineItem, Totals, compute_totals};
 pub use store::{Dialect, InvoiceStore};
 
-use model::{InvoicePatch, NewInvoice};
+use model::{InvoicePatch, MAX_AMOUNT, NewInvoice};
 use store::{Change, Failure, Listing};
 
 #[derive(Clone)]
@@ -91,6 +91,16 @@ impl Invoices {
                     Json(json!({
                         "error":"Invoice due date is invalid",
                         "errorKey":"invoice.invalidDueDate"
+                    })),
+                )
+                    .into_response(),
+            ),
+            Failure::InvalidAmount => InvoiceError(
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error":"Invoice amount exceeds the supported range",
+                        "errorKey":"invoice.invalidAmount"
                     })),
                 )
                     .into_response(),
@@ -232,8 +242,20 @@ async fn pay(
     JsonBody { value, .. }: JsonBody<Payment>,
 ) -> Result<Json<Invoice>, InvoiceError> {
     if value.amount <= 0.0 {
-        return Err(app
-            .failed(InvalidInvoice::new("amount", "too_small", "Amount must be positive").into()));
+        return Err(app.failed(
+            InvalidInvoice::new("amount", "too_small", "Too small: expected number to be >0")
+                .into(),
+        ));
+    }
+    if value.amount > MAX_AMOUNT {
+        return Err(app.failed(
+            InvalidInvoice::new(
+                "amount",
+                "too_big",
+                "Too big: expected number to be <=9999999999.99",
+            )
+            .into(),
+        ));
     }
     change(&app, user.0, &id, Change::Payment(value.amount))
         .await
