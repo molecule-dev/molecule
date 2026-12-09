@@ -1,9 +1,12 @@
 package app
 
 import (
+	"bytes"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -14,8 +17,10 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	searchsqlite "github.com/molecule-dev/molecule/go/bonds/search/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/article"
 )
 
@@ -51,6 +56,107 @@ func TestPostgreSQLArticleSearchHTTP(t *testing.T) {
 		t.Fatal("could not open the PostgreSQL article search fixture")
 	}
 	articleSearchHTTP(t, pool)
+}
+
+func TestSQLiteArticleWireHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-article-wire.sqlite"))
+	if err != nil {
+		t.Fatal("could not open the SQLite article wire fixture")
+	}
+	articleWireHTTP(t, pool)
+}
+
+func TestPostgreSQLArticleWireHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not open the PostgreSQL article wire fixture")
+	}
+	articleWireHTTP(t, pool)
+}
+
+func articleWireHTTP(t *testing.T, pool database.Pool) {
+	t.Helper()
+	const path = "/api/articles"
+	var otherToken, ownerID string
+	options := resource.HandlerOptions{
+		MapRequest: func(r *http.Request) (resource.RequestMapping, error) {
+			if r.URL.Path == path && r.Method == http.MethodPost {
+				var input struct{ Entry json.RawMessage }
+				if err := json.NewDecoder(r.Body).Decode(&input); err != nil {
+					return resource.RequestMapping{}, err
+				}
+				r.Body = io.NopCloser(bytes.NewReader(input.Entry))
+				r.Header.Set("Authorization", "Bearer "+otherToken)
+			}
+			if strings.HasSuffix(r.URL.Path, "/favorite") && r.Method == http.MethodDelete {
+				r.Method = http.MethodPost
+			}
+			if alias := r.URL.Query().Get("author"); alias != "" {
+				if alias != "go-author-handle" {
+					return resource.RequestMapping{Response: &resource.Response{StatusCode: 200, Body: article.Page{Data: []article.Article{}, Limit: 20}}}, nil
+				}
+				query := r.URL.Query()
+				query.Set("authorId", ownerID)
+				r.URL.RawQuery = query.Encode()
+			}
+			return resource.RequestMapping{}, nil
+		},
+		MapResponse: func(response resource.Response, r *http.Request) (resource.Response, error) {
+			response.Headers = http.Header{"cache-control": []string{"public, max-age=120"}, "X-Go-Wire": []string{"mapped"}}
+			switch body := response.Body.(type) {
+			case article.Article:
+				if r.URL.Query().Get("view") == "title" {
+					response.Body = body.Title
+				} else {
+					response.Body = map[string]any{"entry": body}
+				}
+			case article.Page:
+				response.Body = map[string]any{"entries": body.Data, "count": body.Total}
+			case httpmiddleware.ErrorBody:
+				response.Body = map[string]any{"failure": body}
+			case nil:
+				response.Body = "must stay out of a 204 response"
+			}
+			return response, nil
+		},
+	}
+	f := newResourceFixture(t, Config{Database: pool, ArticleWire: options, Resources: []Resource{ResourceUser, ResourceArticle, ResourceReaction}})
+	author, id := f.signup("go-article-wire-author")
+	ownerID = id
+	otherToken, _ = f.signup("go-article-wire-other")
+	input := `{"entry":{"title":"Go Wire","body":"Go nested body","authorId":"go-spoofed"}}`
+	if unauthorized := f.call(401, "POST", path, "", input); !strings.Contains(unauthorized.Body.String(), `"failure":{"error":"Unauthorized.","errorKey":"resource.error.unauthorized"}`) {
+		t.Fatal("response mapping lost the unauthorized article error")
+	}
+	if invalid := f.call(400, "POST", path, author, `{"entry":{}}`); !strings.Contains(invalid.Body.String(), `"errorKey":"article.error.validationFailed"`) {
+		t.Fatal("adapted article input skipped normal validation")
+	}
+	created := f.call(201, "POST", path, author, input)
+	var envelope struct{ Entry article.Article }
+	if json.Unmarshal(created.Body.Bytes(), &envelope) != nil || envelope.Entry.AuthorID != id || envelope.Entry.Body != "Go nested body" ||
+		created.Header().Get("Cache-Control") != "no-store" || created.Header().Get("X-Go-Wire") != "mapped" {
+		t.Fatal("article adaptation changed the verified actor or lost the projected response")
+	}
+	location := path + "/" + envelope.Entry.Slug
+	if got := f.call(200, "GET", location+"?view=title", "", ""); got.Body.String() != `"Go Wire"` || !strings.HasPrefix(got.Header().Get("Content-Type"), "application/json") {
+		t.Fatal("an article string projection did not retain JSON encoding")
+	}
+	if got := f.call(200, "GET", path+"?author=go-missing", "", ""); got.Body.String() != `{"count":0,"entries":[]}` {
+		t.Fatal("an early article response lost its projection or leaked the unfiltered list")
+	}
+	if got := f.call(200, "GET", path+"?author=go-author-handle", "", ""); !strings.Contains(got.Body.String(), `"count":1`) {
+		t.Fatal("mapped article filters did not reach the real list")
+	}
+	f.call(200, "POST", location+"/favorite", otherToken, "")
+	if got := f.call(200, "DELETE", location+"/favorite", otherToken, ""); !strings.Contains(got.Body.String(), `"favorited":false`) {
+		t.Fatal("request mapping changed the selected favorite operation")
+	}
+	if denied := f.call(403, "DELETE", location, otherToken, ""); !strings.Contains(denied.Body.String(), `"errorKey":"article.error.notAuthor"`) {
+		t.Fatal("mapped article writes lost their author authorization")
+	}
+	if removed := f.call(204, "DELETE", location, author, ""); removed.Body.Len() != 0 {
+		t.Fatal("an article 204 mapping emitted a body")
+	}
 }
 
 func articleSearchHTTP(t *testing.T, pool database.Pool) {

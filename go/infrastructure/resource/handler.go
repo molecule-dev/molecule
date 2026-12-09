@@ -92,14 +92,18 @@ func CreateRequestHandler(handler Handler, options HandlerOptions) func(http.Han
 				next.ServeHTTP(w, r)
 				return
 			}
-			if err != nil || writeResponse(w, r, response) != nil {
+			if err != nil || WriteResponse(w, r, response) != nil {
 				httpmiddleware.WriteError(w, http.StatusInternalServerError, "resource.error.unknownError", "Unknown error.")
 			}
 		})
 	}
 }
 
-func writeResponse(w http.ResponseWriter, request *http.Request, response *Response) error {
+// WriteResponse serializes a structured response after validating its status and body.
+func WriteResponse(w http.ResponseWriter, request *http.Request, response *Response) error {
+	if response == nil {
+		return errors.New("resource: expected a response")
+	}
 	status := response.StatusCode
 	if status < 200 || status > 599 {
 		return errors.New("resource: expected a final HTTP status code")

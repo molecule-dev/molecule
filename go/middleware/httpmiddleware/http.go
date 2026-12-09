@@ -17,6 +17,9 @@ type ErrorBody struct {
 	ErrorKey string `json:"errorKey"`
 }
 
+// MaxJSONBodyBytes limits JSON request parsing, including resource adapters.
+const MaxJSONBodyBytes = 1 << 20
+
 // WriteJSON writes a JSON response with the given HTTP status.
 func WriteJSON(w http.ResponseWriter, status int, value any) {
 	body, err := json.Marshal(value)
@@ -71,13 +74,36 @@ func ParseJSONValue(r *http.Request, w http.ResponseWriter, target any) bool {
 	return parseJSON(r, w, target, 0)
 }
 
+// JSONFailure describes a JSON boundary error before the response is written.
+type JSONFailure struct {
+	StatusCode int
+	ErrorBody
+}
+
+// DecodeJSONValue reads the same bounded value as ParseJSONValue and leaves the
+// response uncommitted so a resource can adapt its error envelope.
+func DecodeJSONValue(r *http.Request, w http.ResponseWriter, target any) *JSONFailure {
+	return decodeJSON(r, w, target, 0)
+}
+
 func parseJSON(r *http.Request, w http.ResponseWriter, target any, opening byte) bool {
-	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
-	if r.Header.Get("Content-Type") != "" && (err != nil || mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
-		WriteError(w, http.StatusUnsupportedMediaType, "middleware.bodyParser.unsupportedMediaType", "Expected a JSON body.")
+	if failure := decodeJSON(r, w, target, opening); failure != nil {
+		WriteError(w, failure.StatusCode, failure.ErrorKey, failure.Error)
 		return false
 	}
-	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 1<<20))
+	return true
+}
+
+func decodeJSON(r *http.Request, w http.ResponseWriter, target any, opening byte) *JSONFailure {
+	mediaType, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
+	if r.Header.Get("Content-Type") != "" && (err != nil || mediaType != "application/json" && !strings.HasSuffix(mediaType, "+json")) {
+		return &JSONFailure{http.StatusUnsupportedMediaType, ErrorBody{ErrorKey: "middleware.bodyParser.unsupportedMediaType", Error: "Expected a JSON body."}}
+	}
+	body := r.Body
+	if body == nil {
+		body = http.NoBody
+	}
+	decoder := json.NewDecoder(http.MaxBytesReader(w, body, MaxJSONBodyBytes))
 	var object json.RawMessage
 	if err = decoder.Decode(&object); err == nil {
 		if opening != 0 && (len(object) == 0 || object[0] != opening) {
@@ -91,13 +117,11 @@ func parseJSON(r *http.Request, w http.ResponseWriter, target any, opening byte)
 	if err != nil {
 		var tooLarge *http.MaxBytesError
 		if errors.As(err, &tooLarge) {
-			WriteError(w, http.StatusRequestEntityTooLarge, "middleware.bodyParser.payloadTooLarge", "Request body is too large.")
-		} else {
-			WriteError(w, http.StatusBadRequest, "middleware.bodyParser.invalidJson", "Invalid JSON request body.")
+			return &JSONFailure{http.StatusRequestEntityTooLarge, ErrorBody{ErrorKey: "middleware.bodyParser.payloadTooLarge", Error: "Request body is too large."}}
 		}
-		return false
+		return &JSONFailure{http.StatusBadRequest, ErrorBody{ErrorKey: "middleware.bodyParser.invalidJson", Error: "Invalid JSON request body."}}
 	}
-	return true
+	return nil
 }
 
 // Cookie resolves a cookie name exactly once. Duplicate names are ambiguous.

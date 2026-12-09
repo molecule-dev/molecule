@@ -102,39 +102,103 @@ func migrateArticles(ctx context.Context, tx database.Transaction, selected map[
 	return err
 }
 
+type articleOperation func(http.ResponseWriter, *http.Request, identity) *resource.Response
+
 func (h handlers) mountArticles(r chi.Router, resources map[Resource]bool) {
-	require := func(next authenticatedHandler) http.HandlerFunc {
-		return h.auth.requireWithError(next, func(w http.ResponseWriter) {
-			httpmiddleware.WriteError(w, 401, "resource.error.unauthorized", "Unauthorized.")
-		})
+	serve := func(w http.ResponseWriter, r *http.Request, viewer identity, op articleOperation, options resource.HandlerOptions) {
+		if options.MapRequest != nil && r.Body != nil {
+			r = r.Clone(r.Context())
+			r.Body = http.MaxBytesReader(w, r.Body, httpmiddleware.MaxJSONBodyBytes)
+		}
+		handler := resource.AdaptHandler(func(mapped *http.Request) (*resource.Response, error) {
+			return op(w, mapped, viewer), nil
+		}, options)
+		response, err := handler(r)
+		if err == nil && response != nil {
+			err = writeArticleResponse(w, r, response)
+			if err == nil {
+				return
+			}
+		}
+		httpmiddleware.WriteError(w, http.StatusInternalServerError, "resource.error.unknownError", "Something went wrong.")
+	}
+	require := func(op articleOperation) http.HandlerFunc {
+		admitted := func(w http.ResponseWriter, r *http.Request, viewer identity) {
+			serve(w, r, viewer, op, h.articleWire)
+		}
+		return func(w http.ResponseWriter, r *http.Request) {
+			h.auth.requireWithError(admitted, func(w http.ResponseWriter) {
+				serve(w, r, identity{}, func(w http.ResponseWriter, _ *http.Request, _ identity) *resource.Response {
+					return articleError(w, http.StatusUnauthorized, "resource.error.unauthorized", "Unauthorized.")
+				}, resource.HandlerOptions{MapResponse: h.articleWire.MapResponse})
+			})(w, r)
+		}
+	}
+	public := func(op articleOperation, personalized bool) http.HandlerFunc {
+		return func(w http.ResponseWriter, r *http.Request) {
+			var viewer identity
+			if personalized {
+				viewer, _ = h.auth.authenticate(r)
+			}
+			w.Header().Set("Cache-Control", "no-store")
+			serve(w, r, viewer, op, h.articleWire)
+		}
 	}
 	r.Post("/articles", require(h.createArticle))
-	r.Get("/articles", h.listArticles)
+	r.Get("/articles", public(h.listArticles, true))
 	if resources[ResourceFollow] {
 		r.Get("/articles/feed", require(h.articleFeed))
 	}
-	r.Get("/articles/tags", h.articleTags)
-	r.Get("/articles/{slug}", h.readArticle)
+	r.Get("/articles/tags", public(h.articleTags, false))
+	r.Get("/articles/{slug}", public(h.readArticle, true))
 	r.Put("/articles/{slug}", require(h.updateArticle))
 	r.Delete("/articles/{slug}", require(h.deleteArticle))
 	if resources[ResourceReaction] {
-		r.Post("/articles/{slug}/favorite", require(h.favoriteArticle))
-		r.Delete("/articles/{slug}/favorite", require(h.favoriteArticle))
+		r.Post("/articles/{slug}/favorite", require(h.favoriteArticle(true)))
+		r.Delete("/articles/{slug}/favorite", require(h.favoriteArticle(false)))
 	}
 }
 
-func (h handlers) createArticle(w http.ResponseWriter, r *http.Request, viewer identity) {
-	in, ok := parseArticle(w, r, true)
-	if !ok {
-		return
+func writeArticleResponse(w http.ResponseWriter, r *http.Request, response *resource.Response) error {
+	// Article handlers always use JSON for responses with a body, including
+	// when a mapped projection returns a string.
+	result := *response
+	switch result.StatusCode {
+	case http.StatusNoContent, http.StatusResetContent, http.StatusNotModified:
+	default:
+		if result.Body != nil {
+			encoded, err := json.Marshal(result.Body)
+			if err != nil {
+				return err
+			}
+			result.Body = json.RawMessage(encoded)
+		}
+	}
+	if w.Header().Get("Cache-Control") == "no-store" {
+		result.Headers = result.Headers.Clone()
+		if result.Headers == nil {
+			result.Headers = make(http.Header)
+		}
+		for key := range result.Headers {
+			if strings.EqualFold(key, "Cache-Control") {
+				delete(result.Headers, key)
+			}
+		}
+		result.Headers.Set("Cache-Control", "no-store")
+	}
+	return resource.WriteResponse(w, r, &result)
+}
+
+func (h handlers) createArticle(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
+	in, failure := parseArticle(w, r, true)
+	if failure != nil {
+		return failure
 	}
 	result, err := h.articles.Create(r.Context(), viewer.UserID, in)
-	articleResponse(w, 201, result, err, "createFailed", "Failed to create article")
+	return articleResponse(w, 201, result, err, "createFailed", "Failed to create article")
 }
 
-func (h handlers) listArticles(w http.ResponseWriter, r *http.Request) {
-	viewer, _ := h.auth.authenticate(r)
-	w.Header().Set("Cache-Control", "no-store")
+func (h handlers) listArticles(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
 	q := r.URL.Query()
 	author := articleQueryString(q, "authorId")
 	if author == "" {
@@ -143,73 +207,78 @@ func (h handlers) listArticles(w http.ResponseWriter, r *http.Request) {
 	limit, offset := articlePaging(r)
 	result, err := h.articles.List(r.Context(), article.Filter{ViewerID: viewer.UserID, AuthorID: author, FavoritedBy: articleQueryString(q, "favoritedBy"),
 		Tag: articleQueryString(q, "tag"), Status: articleQueryString(q, "status"), Query: articleQueryString(q, "q"), Limit: limit, Offset: offset})
-	articleResponse(w, 200, result, err, "listFailed", "Failed to list articles")
+	return articleResponse(w, 200, result, err, "listFailed", "Failed to list articles")
 }
 
-func (h handlers) articleFeed(w http.ResponseWriter, r *http.Request, viewer identity) {
-	w.Header().Set("Cache-Control", "no-store")
+func (h handlers) articleFeed(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
 	limit, offset := articlePaging(r)
 	result, err := h.articles.Feed(r.Context(), viewer.UserID, limit, offset)
-	articleResponse(w, 200, result, err, "feedFailed", "Failed to load the feed")
+	return articleResponse(w, 200, result, err, "feedFailed", "Failed to load the feed")
 }
 
-func (h handlers) articleTags(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Cache-Control", "no-store")
+func (h handlers) articleTags(w http.ResponseWriter, r *http.Request, _ identity) *resource.Response {
 	var cap *int
-	if limit, ok := validation.QueryDecimalPrefixValue(r.URL.Query().Get("limit")); ok {
+	if limit, ok := articleQueryInt(r.URL.Query(), "limit"); ok {
 		cap = &limit
 	}
 	result, err := h.articles.Tags(r.Context(), cap)
-	articleResponse(w, 200, result, err, "tagsFailed", "Failed to list tags")
+	return articleResponse(w, 200, result, err, "tagsFailed", "Failed to list tags")
 }
 
-func (h handlers) readArticle(w http.ResponseWriter, r *http.Request) {
-	viewer, _ := h.auth.authenticate(r)
-	w.Header().Set("Cache-Control", "no-store")
+func (h handlers) readArticle(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
 	result, err := h.articles.Read(r.Context(), chi.URLParam(r, "slug"), viewer.UserID)
-	articleResponse(w, 200, result, err, "readFailed", "Failed to load the article")
+	return articleResponse(w, 200, result, err, "readFailed", "Failed to load the article")
 }
 
-func (h handlers) updateArticle(w http.ResponseWriter, r *http.Request, viewer identity) {
-	in, ok := parseArticle(w, r, false)
-	if !ok {
-		return
+func (h handlers) updateArticle(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
+	in, failure := parseArticle(w, r, false)
+	if failure != nil {
+		return failure
 	}
 	result, err := h.articles.Update(r.Context(), chi.URLParam(r, "slug"), viewer.UserID, in)
-	articleResponse(w, 200, result, err, "updateFailed", "Failed to update article")
+	return articleResponse(w, 200, result, err, "updateFailed", "Failed to update article")
 }
 
-func (h handlers) deleteArticle(w http.ResponseWriter, r *http.Request, viewer identity) {
+func (h handlers) deleteArticle(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
 	err := h.articles.Delete(r.Context(), chi.URLParam(r, "slug"), viewer.UserID)
-	articleResponse(w, 204, nil, err, "deleteFailed", "Failed to delete article")
+	return articleResponse(w, 204, nil, err, "deleteFailed", "Failed to delete article")
 }
 
-func (h handlers) favoriteArticle(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.articles.SetFavorite(r.Context(), chi.URLParam(r, "slug"), viewer.UserID, r.Method == http.MethodPost)
-	articleResponse(w, 200, result, err, "favoriteFailed", "Failed to update the favorite")
+func (h handlers) favoriteArticle(on bool) articleOperation {
+	return func(w http.ResponseWriter, r *http.Request, viewer identity) *resource.Response {
+		result, err := h.articles.SetFavorite(r.Context(), chi.URLParam(r, "slug"), viewer.UserID, on)
+		return articleResponse(w, 200, result, err, "favoriteFailed", "Failed to update the favorite")
+	}
 }
 
-func parseArticle(w http.ResponseWriter, r *http.Request, create bool) (article.Input, bool) {
+func parseArticle(w http.ResponseWriter, r *http.Request, create bool) (article.Input, *resource.Response) {
 	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		return article.Input{}, false
+	if failure := httpmiddleware.DecodeJSONValue(r, w, &raw); failure != nil {
+		return article.Input{}, articleError(w, failure.StatusCode, failure.ErrorKey, failure.Error)
 	}
 	in, err := article.DecodeInput(raw, create)
 	if err != nil {
-		articleResponse(w, 400, nil, err, "", "")
-		return article.Input{}, false
+		return article.Input{}, articleResponse(w, 400, nil, err, "", "")
 	}
-	return in, true
+	return in, nil
 }
 
 func articlePaging(r *http.Request) (int, int) {
 	query := r.URL.Query()
-	limit, valid := validation.QueryDecimalPrefixValue(query.Get("limit"))
+	limit, valid := articleQueryInt(query, "limit")
 	if !valid {
 		limit = 20
 	}
-	offset := validation.QueryDecimalPrefix(query.Get("offset"))
+	offset, _ := articleQueryInt(query, "offset")
 	return max(1, limit), max(0, offset)
+}
+
+func articleQueryInt(values url.Values, key string) (int, bool) {
+	items := values[key]
+	if len(items) != 1 {
+		return 0, false
+	}
+	return validation.QueryDecimalPrefixValue(items[0])
 }
 
 func articleQueryString(values url.Values, key string) string {
@@ -219,20 +288,24 @@ func articleQueryString(values url.Values, key string) string {
 	return ""
 }
 
-func articleResponse(w http.ResponseWriter, status int, result any, err error, suffix, message string) {
+func articleResponse(w http.ResponseWriter, status int, result any, err error, suffix, message string) *resource.Response {
 	var invalid article.Invalid
 	switch {
 	case errors.As(err, &invalid):
-		httpmiddleware.WriteJSON(w, 400, httpmiddleware.ErrorBody{ErrorKey: "article.error.validationFailed", Error: invalid.Error()})
+		return &resource.Response{StatusCode: http.StatusBadRequest, Body: httpmiddleware.ErrorBody{ErrorKey: "article.error.validationFailed", Error: invalid.Error()}}
 	case errors.Is(err, article.ErrNotFound):
-		httpmiddleware.WriteError(w, 404, "article.error.notFound", "Article not found")
+		return articleError(w, http.StatusNotFound, "article.error.notFound", "Article not found")
 	case errors.Is(err, article.ErrNotAuthor):
-		httpmiddleware.WriteError(w, 403, "article.error.notAuthor", "Only the author can change this article")
+		return articleError(w, http.StatusForbidden, "article.error.notAuthor", "Only the author can change this article")
 	case err != nil:
-		httpmiddleware.WriteError(w, 500, "article.error."+suffix, message)
-	case status == 204:
-		w.WriteHeader(status)
+		return articleError(w, http.StatusInternalServerError, "article.error."+suffix, message)
 	default:
-		httpmiddleware.WriteJSON(w, status, result)
+		return &resource.Response{StatusCode: status, Body: result}
 	}
+}
+
+func articleError(w http.ResponseWriter, status int, key, message string) *resource.Response {
+	return &resource.Response{StatusCode: status, Body: httpmiddleware.ErrorBody{
+		ErrorKey: key, Error: httpmiddleware.ErrorMessage(w, key, message),
+	}}
 }

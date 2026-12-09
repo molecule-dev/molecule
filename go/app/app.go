@@ -273,6 +273,8 @@ type Config struct {
 	StreakRules streak.ConfigResolver
 	// WikiPageSearch optionally indexes wiki text in a trusted search provider.
 	WikiPageSearch wikipage.Indexer
+	// ArticleWire adapts the article API's request and response shapes for this app.
+	ArticleWire resource.HandlerOptions
 	// PaymentMethods supplies the provider for saved-card setup and management.
 	PaymentMethods payments.MethodProvider
 	// BillingPlans defines the trusted provider identifiers for paid plans.
@@ -887,6 +889,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		h.articles = article.New(transactionalStore, article.Options{
 			Follows: resources[ResourceFollow], Reactions: resources[ResourceReaction], Comments: resources[ResourceComment], Clock: clock, Search: articleSearch,
 		})
+		h.articleWire = cfg.ArticleWire
 	}
 	if resources[ResourceActivityFeed] {
 		h.activities = activityfeed.New(transactionalStore, clock)
@@ -1246,6 +1249,7 @@ type handlers struct {
 	aiModels                http.HandlerFunc
 	addresses               *address.Service
 	articles                *article.Service
+	articleWire             resource.HandlerOptions
 	activities              *activityfeed.Service
 	follows                 *follow.Service
 	featureFlags            *featureflag.Service
