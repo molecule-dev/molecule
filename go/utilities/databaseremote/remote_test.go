@@ -58,7 +58,30 @@ func TestRemoteConnectionPolicy(t *testing.T) {
 func TestRemoteSQLiteContract(t *testing.T) {
 	root := t.TempDir()
 	input := Connection{Type: SQLite, URL: filepath.Join(root, "go-remote.sqlite")}
-	checkRemoteDatabase(t, input, Options{SQLiteRoots: []string{root}}, "main", "?", "")
+	policy := Options{SQLiteRoots: []string{root}}
+	checkRemoteDatabase(t, input, policy, "main", "?", "")
+	db, err := Connect(t.Context(), input, policy)
+	if err != nil {
+		t.Fatal("could not reopen SQLite metadata fixture")
+	}
+	defer db.Disconnect()
+	for _, statement := range []string{
+		`CREATE TABLE go_legacy_keys (code TEXT PRIMARY KEY, description TEXT)`,
+		`CREATE TEMP TABLE go_legacy_keys (code TEXT NOT NULL PRIMARY KEY, shadow TEXT)`,
+	} {
+		if _, err := db.RunQuery(t.Context(), statement, nil, QueryOptions{}); err != nil {
+			t.Fatal("could not seed SQLite catalog fixture")
+		}
+	}
+	tables, err := db.ListTables(t.Context(), "go-unused-schema")
+	if err != nil || !slices.Contains(tables, TableInfo{"main", "go_legacy_keys", "table"}) {
+		t.Fatal("SQLite browsing did not use its main schema")
+	}
+	description, err := db.DescribeTable(t.Context(), "go-unused-schema", "go_legacy_keys")
+	if err != nil || description.Schema != "main" || len(description.Columns) != 2 ||
+		!description.Columns[0].Nullable || !description.Columns[0].PrimaryKey || description.Columns[1].Name != "description" {
+		t.Fatal("SQLite catalog lost a nullable legacy primary key or loaded a temporary shadow table")
+	}
 }
 
 func TestRemotePostgreSQLLive(t *testing.T) {

@@ -18,13 +18,15 @@ var catalogs = map[Engine]catalog{
 		schemas: `SELECT 'main'`,
 		tables: `SELECT ?, name, type FROM main.sqlite_schema
 			WHERE type IN ('table', 'view') AND substr(name, 1, 7) <> 'sqlite_' ORDER BY name`,
-		columns: `SELECT name, type, NOT ("notnull" OR pk > 0), pk > 0, dflt_value
-			FROM pragma_table_info(?) ORDER BY cid`,
-		indexes: `SELECT l.name, i.name, l."unique" FROM pragma_index_list(?) l
-			JOIN pragma_index_info(l.name) i WHERE i.name IS NOT NULL ORDER BY l.name, i.seqno`,
+		columns: `SELECT name, type, NOT ("notnull" OR pk > 0 AND NOT EXISTS (
+				SELECT 1 FROM pragma_index_list(?1, 'main') WHERE origin = 'pk')), pk > 0, dflt_value
+			FROM pragma_table_info(?1, 'main')
+			WHERE EXISTS (SELECT 1 FROM main.sqlite_schema WHERE name = ?1 AND type IN ('table', 'view')) ORDER BY cid`,
+		indexes: `SELECT l.name, i.name, l."unique" FROM pragma_index_list(?1, 'main') l
+			JOIN pragma_index_info(l.name, 'main') i WHERE i.name IS NOT NULL ORDER BY l.name, i.seqno`,
 		keys: `SELECT 'fk_' || f.id, f."from", '', f."table",
-			COALESCE(f."to", (SELECT p.name FROM pragma_table_info(f."table") p WHERE p.pk = f.seq + 1), '')
-			FROM pragma_foreign_key_list(?) f ORDER BY f.id, f.seq`,
+			COALESCE(f."to", (SELECT p.name FROM pragma_table_info(f."table", 'main') p WHERE p.pk = f.seq + 1), '')
+			FROM pragma_foreign_key_list(?1, 'main') f ORDER BY f.id, f.seq`,
 	},
 	PostgreSQL: {
 		schemas: `SELECT nspname FROM pg_catalog.pg_namespace
@@ -84,14 +86,8 @@ func (db *handle) ListSchemas(ctx context.Context) ([]SchemaInfo, error) {
 }
 
 func (db *handle) ListTables(ctx context.Context, schema string) ([]TableInfo, error) {
-	if schema == "" {
+	if schema == "" || db.engine == SQLite {
 		schema = db.database
-	}
-	if db.engine == SQLite && schema != "main" {
-		if db.closed.Load() {
-			return nil, &Error{NotConnected}
-		}
-		return []TableInfo{}, nil
 	}
 	return collect(ctx, db, catalogs[db.engine].tables, []any{schema}, func(rows *sql.Rows) (TableInfo, error) {
 		var table TableInfo
@@ -104,15 +100,12 @@ func (db *handle) DescribeTable(ctx context.Context, schema, table string) (Tabl
 	if db.closed.Load() {
 		return TableSchema{}, &Error{NotConnected}
 	}
-	if schema == "" {
+	if schema == "" || db.engine == SQLite {
 		schema = db.database
 	}
 	queries := catalogs[db.engine]
 	args := []any{schema, table}
 	if db.engine == SQLite {
-		if schema != "main" {
-			return TableSchema{}, &Error{TableNotFound}
-		}
 		args = []any{table}
 	}
 	ctx, cancel := context.WithTimeout(ctx, defaultTimeout)
