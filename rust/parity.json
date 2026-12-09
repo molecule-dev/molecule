@@ -3032,6 +3032,18 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
           "receipt": "rust/evidence/mixpanel-live.json"
+        },
+        {
+          "case": "mixpanel_normalizes_events_profiles_and_groups",
+          "mode": "contract",
+          "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+          "receipt": "rust/evidence/mixpanel-published-typescript-contract.json"
+        },
+        {
+          "case": "mixpanel_live_rust_sandbox_event",
+          "mode": "vendor-live",
+          "path": "rust/crates/analytics-mixpanel/tests/mixpanel_contract.rs",
+          "receipt": "rust/evidence/mixpanel-profile-contract-live.json"
         }
       ],
       "implementation": [
