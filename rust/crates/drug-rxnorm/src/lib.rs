@@ -9,6 +9,7 @@ use molecule_api::{
         DrugMatch, Severity,
     },
     http::HttpError,
+    middleware::validation::trim_coercion_whitespace,
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use reqwest::{Method, RequestBuilder, Url};
@@ -79,7 +80,7 @@ impl RxNorm {
 #[async_trait]
 impl DrugDatabase for RxNorm {
     async fn search_drug(&self, query: &str) -> Result<Vec<DrugMatch>, DrugDatabaseError> {
-        if query.trim().is_empty() {
+        if trim_coercion_whitespace(query).is_empty() {
             return Ok(Vec::new());
         }
         if query.len() > 1024 {
@@ -364,9 +365,7 @@ fn concept_id(concept: Concept) -> Option<DrugId> {
 }
 
 fn severity(value: Option<&str>) -> Severity {
-    match value
-        .unwrap_or_default()
-        .trim()
+    match trim_coercion_whitespace(value.unwrap_or_default())
         .to_ascii_lowercase()
         .as_str()
     {

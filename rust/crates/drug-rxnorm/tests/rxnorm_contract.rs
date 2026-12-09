@@ -63,6 +63,12 @@ async fn rxnorm_normalizes_catalog_records_and_degrades_retired_interactions() {
     assert!(registry.validate_bonds().is_ok());
     assert!(search_drug(&registry, "  ").await.unwrap().is_empty());
     assert!(
+        search_drug(&registry, "\u{feff} \u{a0}")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
         check_interactions(&registry, &[DrugId::from("12")])
             .await
             .unwrap()
@@ -249,7 +255,7 @@ async fn interactions(Query(query): Query<BTreeMap<String, String>>) -> Response
             "sourceName":"Fixture catalog","fullInteractionType":[{
                 "minConcept":[{"rxcui":"12"},{"rxcui":"34"}],
                 "interactionPair":[
-                    {"severity":" Severe ","description":"Fixture report","interactionConcept":[
+                    {"severity":"\u{feff} Severe \u{a0}","description":"Fixture report","interactionConcept":[
                         {"minConceptItem":{"rxcui":"12"}},{"minConceptItem":{"rxcui":"34"}}
                     ]},
                     {"severity":"minor","interactionConcept":null}
