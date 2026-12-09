@@ -512,6 +512,37 @@ async fn api_key_prefix_contract(keys: &ApiKeys, owner: Uuid) {
         assert_eq!(active.id, rotated.api_key.id);
         assert!(keys.revoke(owner, active.id).await.unwrap());
     }
+
+    let expired = keys
+        .create(
+            owner,
+            "rust-expired",
+            &["read".into()],
+            Some(Utc::now() - chrono::TimeDelta::minutes(10)),
+        )
+        .await
+        .unwrap();
+    assert!(keys.verify(&expired.plaintext).await.unwrap().is_none());
+
+    let future = keys
+        .create(
+            owner,
+            "rust-expiring",
+            &["read".into(), "report".into()],
+            Some(Utc::now() + chrono::TimeDelta::hours(1)),
+        )
+        .await
+        .unwrap();
+    let rotated = keys
+        .rotate(owner, future.api_key.id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(rotated.api_key.expires_at, future.api_key.expires_at);
+    assert_eq!(rotated.api_key.scopes, future.api_key.scopes);
+    assert_eq!(rotated.api_key.name, future.api_key.name);
+    assert!(keys.verify(&future.plaintext).await.unwrap().is_none());
+    assert!(keys.verify(&rotated.plaintext).await.unwrap().is_some());
 }
 
 async fn device_service_contract(auth: &Auth, database: &dyn Database) {
