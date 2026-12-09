@@ -11624,6 +11624,11 @@
         "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
         "mode": "local-live",
         "path": "rust/crates/search/tests/database_search_contract.rs"
+      },
+      {
+        "case": "postgres_bulk_upserts_once_and_retries_failed_batches_in_order",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs"
       }
     ],
     "implementation": [
