@@ -15242,6 +15242,14 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/search_contract.rs",
           "receipt": "rust/evidence/search-configured-docker-live.json"
+        },
+        {
+          "case": "The generated app checks the live Typesense bond after a search swap alongside the passing Chromium matrix",
+          "mode": "client-e2e",
+          "run": "https://github.com/molecule-dev/mlcl/actions/runs/48268500145/job/148179939201",
+          "runtimeCommit": "ad3e1716a08be1473c42cc8285c2bb0fca67ba6a",
+          "url": "https://github.com/molecule-dev/mlcl/blob/ee90fb0f150de37620a3b827703e86ab9933afe5/scripts/verify-rust-backend.mjs",
+          "receipt": "rust/evidence/playwright-mlcl-search-swap-hosted.json"
         }
       ],
       "implementation": [
