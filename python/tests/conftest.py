@@ -100,16 +100,16 @@ async def resource_database(request):
 
 @pytest.fixture
 def run_original_provider():
-    async def run(package_path, program, payload, *, fixtures=(), timeout=35):
+    async def run(package_path, program, payload, *, fixtures=(), timeout=35, entry="index"):
         node = shutil.which("node")
         loader = Path(__file__).with_name("node_api_provider.ts").resolve().as_uri()
         if not node:
             pytest.skip("Node is required to run the original Molecule provider")
         script = """
         import {readFileSync} from 'node:fs';
-        const [loader, name, ...fixtures] = process.argv.slice(1);
+        const [loader, name, entry, ...fixtures] = process.argv.slice(1);
         const {loadApiProvider} = await import(loader);
-        const provider = await loadApiProvider(name, fixtures);
+        const provider = await loadApiProvider(name, fixtures, entry);
         const data = JSON.parse(readFileSync(0,'utf8'));
         """
         parents = [
@@ -123,6 +123,7 @@ def run_original_provider():
             script + program,
             loader,
             package_path,
+            entry,
             *parents,
             stdin=asyncio.subprocess.PIPE,
             stdout=asyncio.subprocess.PIPE,

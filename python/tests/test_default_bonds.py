@@ -1,6 +1,7 @@
 """Composed ASGI defaults, development profiles, route groups, and migrations."""
 
 import asyncio
+import os
 from uuid import uuid4
 
 import httpx
@@ -11,26 +12,345 @@ from molecule_api.analytics import Analytics
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.bonds.totp import Totp
 from molecule_api.database import DataStore
 from molecule_api.default_bonds import (
     DefaultBonds,
+    IdParam,
     NoopAnalytics,
+    UuidParam,
+    create_default_billing_router,
     create_migrator,
     mount_default_device_routes,
     mount_default_user_routes,
     require_ownership,
     require_user_ownership,
     track_auth_event,
+    validation_error,
 )
+from molecule_api.entitlements import Entitlements, PlanCache, Tier, TierRegistry
+from molecule_api.oauth import OAuth
 from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resources.password_reset import UserPasswordReset
+from molecule_api.resources.payment_records import PaymentPlans
+from molecule_api.resources.two_factor import UserTwoFactor
 from molecule_api.resources.users import UserRoutes
 from molecule_api.server import USER
 from molecule_api.session import AuthOptions, Sessions
+from pydantic import ValidationError
 
 
 def _credential():
     material = uuid4().hex + uuid4().hex
     return JwtSessionTokens(material, material, "HS256")
+
+
+async def test_default_stripe_router_matches_original_express(run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Express resource fixture is required")
+    tiers = [
+        {"key": "free", "name": "Free", "prices": []},
+        {
+            "key": "team",
+            "name": "Team",
+            "prices": [
+                {"stripePriceId": "team_m", "period": "month", "price": "$10"},
+                {"stripePriceId": "team_y", "period": "year", "price": "$100"},
+            ],
+        },
+        {"key": "unmapped", "prices": [{"stripePriceId": "unmapped"}]},
+    ]
+    keys = {"free": "free", "teamMonthly": "team-m", "teamYearly": "team-y"}
+    cases = [
+        ("GET", "tiers", None, None),
+        ("GET", "status", None, None),
+        ("GET", "status", "owner", None),
+        ("GET", "status", "expired", None),
+        ("POST", "checkout", None, {}),
+        ("POST", "checkout", None, {"priceId": "team_m"}),
+        ("POST", "checkout", "owner", {"priceId": ""}),
+        ("POST", "checkout", "owner", {"priceId": False}),
+        ("POST", "checkout", "owner", {"priceId": "missing"}),
+        ("POST", "checkout", "owner", {"priceId": "team_m"}),
+        ("POST", "checkout", "owner", {"priceId": "team_y"}),
+        ("POST", "checkout", "owner", {"priceId": "unmapped"}),
+        ("POST", "cancel", None, None),
+        ("POST", "cancel", "expired", None),
+        ("POST", "cancel", "owner", None),
+        ("POST", "checkout", "owner", {"priceId": "late"}),
+    ]
+    records = {
+        "owner": {"planKey": "team-m"},
+        "expired": {"planKey": "team-m", "planExpiresAt": "2020-01-01T00:00:00Z"},
+    }
+    entitled = {
+        "free": {"category": "free", "name": "Free", "limits": {"seats": 1}},
+        "team-m": {"category": "team", "name": "Team", "limits": {"seats": 5}},
+    }
+    native = await run_original_provider(
+        "infrastructure/bonds-default-express",
+        """
+        const {once} = await import('node:events');
+        const {default:express} = await import('express');
+        const {bond} = await import('@molecule/api-bond');
+        const {plans} = await import('@molecule/api-resource-payment');
+        bond('datastore', {findById: (_table, id) => data.records[id]});
+        const findTier = key => ({
+          planKey: key in data.entitled ? key : 'free', ...(data.entitled[key] ?? data.entitled.free),
+        });
+        bond('entitlements', {findTier});
+        const calls = [];
+        bond('payments','stripe',{
+          updateSubscription({userId, newProductId}) {
+            calls.push(['checkout', userId, newProductId]);
+            if (newProductId === 'unmapped') return {};
+            if (newProductId === 'team_y')
+              return {updated:true,subscription:{productId:newProductId}};
+            return {checkoutUrl:'https://payments.example.test/checkout'};
+          },
+          cancelSubscription({userId}) {
+            calls.push(['cancel', userId]);
+            return userId === 'owner';
+          },
+        });
+        const app = express();
+        app.use(express.json());
+        app.use((req,res,next) => {
+          res.locals.session = {userId:req.get('X-Billing-Fixture')};
+          next();
+        });
+        app.use(provider.createBillingRouter({getPricingTiers:()=>data.tiers,planKeys:data.keys}));
+        const server = app.listen(0,'127.0.0.1');
+        await once(server,'listening');
+        const result = [];
+        try {
+          for (const [method,endpoint,user,body] of data.cases) {
+            if (body?.priceId === 'late') data.tiers[1].prices[0].stripePriceId = 'late';
+            const response = await fetch(`http://127.0.0.1:${server.address().port}/${endpoint}`, {
+              method, headers:{'Content-Type':'application/json',...(user?{'X-Billing-Fixture':user}:{})},
+              body:body===null ? undefined : JSON.stringify(body),
+            });
+            result.push([response.status,await response.json()]);
+          }
+        } finally { await new Promise(resolve => server.close(resolve)); }
+        console.log(JSON.stringify({result,calls,plans:[plans['team-m'],plans['team-y']]}));
+        """,
+        {
+            "tiers": tiers,
+            "keys": keys,
+            "cases": cases,
+            "records": records,
+            "entitled": entitled,
+        },
+        fixtures=(fixture,),
+        entry="billing",
+    )
+
+    calls = []
+
+    class Stripe:
+        provider_name = "stripe"
+
+        async def update_subscription(self, user_id, product):
+            calls.append(["checkout", user_id, product])
+            if product == "unmapped":
+                return {}
+            if product == "team_y":
+                return {"updated": True, "subscription": {"productId": product}}
+            return {"checkoutUrl": "https://payments.example.test/checkout"}
+
+        async def cancel_subscription(self, user_id):
+            calls.append(["cancel", user_id])
+            return user_id == "owner"
+
+    async def load(user_id):
+        return records.get(user_id)
+
+    bonds = BondRegistry()
+    plans = PaymentPlans()
+    bonds.bond("plans", plans)
+    bonds.bond("payments", "stripe", Stripe())
+    entitlements = Entitlements(bonds)
+    entitlements.set_provider(
+        TierRegistry(
+            {key: Tier(key, **tier) for key, tier in entitled.items()},
+            "free",
+            ["free", "team"],
+        )
+    )
+    entitlements.set_plan_cache(PlanCache(load))
+    app = FastAPI()
+    app.include_router(
+        create_default_billing_router(
+            bonds,
+            get_pricing_tiers=lambda: tiers,
+            plan_keys=keys,
+            resolve_user_id=lambda request: request.headers.get("X-Billing-Fixture"),
+        )
+    )
+    result = []
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app), base_url="http://fixture.test"
+    ) as client:
+        for method, endpoint, user, body in cases:
+            if body and body.get("priceId") == "late":
+                tiers[1]["prices"][0]["stripePriceId"] = "late"
+            response = await client.request(
+                method,
+                f"/{endpoint}",
+                headers={"X-Billing-Fixture": user} if user else {},
+                json=body,
+            )
+            result.append([response.status_code, response.json()])
+    assert {
+        "result": result,
+        "calls": calls,
+        "plans": [plans.find_plan("team-m"), plans.find_plan("team-y")],
+    } == native
+
+
+async def test_default_param_schemas_and_handlers_match_original(run_original_provider):
+    fixture = os.getenv("MOLECULE_TEST_RESOURCE_JS_DIR")
+    if not fixture:
+        pytest.skip("The pinned Express resource fixture is required")
+    values = [
+        {"id": "arbitrary"},
+        {"id": ""},
+        {"id": 9},
+        {},
+        {"id": "191E1774-97B3-7579-9DEB-0D99D064955F"},
+        {"id": "00000000-0000-0000-0000-000000000000"},
+        {"id": "ffffffff-ffff-ffff-ffff-ffffffffffff"},
+        {"id": "a8b8eba9-2da2-0bb4-8452-2b5ca7b835a8"},
+    ]
+    rows = {
+        "number": {"id": "number", "owner_id": 123, "user_id": "123"},
+        "owner": {"id": "owner", "owner_id": "owner", "user_id": "reader"},
+        "absent": {"id": "absent"},
+    }
+    cases = [
+        ("number", "123"),
+        ("owner", "owner"),
+        ("owner", "reader"),
+        ("missing", "owner"),
+        ("absent", "owner"),
+    ]
+    issues = [{"field": "id", "code": "invalid_type"}]
+    native = await run_original_provider(
+        "infrastructure/bonds-default-express",
+        """
+        const {bond} = await import('@molecule/api-bond');
+        const schemas = await loadApiProvider(name, fixtures, 'schemas');
+        bond('datastore', {findById: (_table, id) => data.rows[id]});
+        const ownership = [];
+        for (const [id,user] of data.cases) {
+          ownership.push([await provider.requireOwnership('fixture',id,user),
+            await provider.requireUserOwnership('fixture',id,user)]);
+        }
+        const validation = {};
+        provider.validationError({
+          status(code){validation.code=code; return this;},
+          json(body){validation.body=body; return this;},
+        }, data.issues);
+        console.log(JSON.stringify({ownership,validation,
+          schemas:data.values.map(value=>[schemas.idParamSchema.safeParse(value).success,
+            schemas.uuidParamSchema.safeParse(value).success])}));
+        """,
+        {"values": values, "rows": rows, "cases": cases, "issues": issues},
+        fixtures=(fixture,),
+        entry="handlers",
+    )
+
+    class Store:
+        async def find_by_id(self, table, identifier):
+            assert table == "fixture"
+            return rows.get(identifier)
+
+    def accepts(schema, value):
+        try:
+            schema.model_validate(value)
+        except ValidationError:
+            return False
+        return True
+
+    store = Store()
+    validation = validation_error(issues)
+    assert {
+        "ownership": [
+            [
+                await require_ownership(store, "fixture", id_, user),
+                await require_user_ownership(store, "fixture", id_, user),
+            ]
+            for id_, user in cases
+        ],
+        "validation": {"code": validation.status_code, "body": validation.body},
+        "schemas": [
+            [accepts(IdParam, value), accepts(UuidParam, value)] for value in values
+        ],
+    } == native
+
+
+async def test_default_route_groups_mount_the_same_methods(run_original_provider):
+    native = await run_original_provider(
+        "resources/user",
+        r"""
+        const devices = await loadApiProvider('resources/device', fixtures, 'mount');
+        const handlers = new Proxy({}, {get:()=>()=>null});
+        const operations = [];
+        const router = new Proxy({}, {get:(_target, method) => path =>
+          operations.push([method.toUpperCase(), path.replace(/:([a-zA-Z]+)/g, '{$1}')])
+        });
+        provider.mountDefaultUserAuthRoutes(router, handlers);
+        provider.mountDefaultUserOAuthLoginRoute(router, handlers);
+        provider.mountDefaultUserResetPasswordRoute(router, handlers);
+        provider.mountDefaultUserCrudRoutes(router, handlers);
+        provider.mountDefaultUserSecurityRoutes(router, handlers);
+        provider.mountDefaultUserBillingRoutes(router, handlers);
+        provider.mountDefaultUserVerifyPaymentRoutes(router, handlers);
+        devices.mountDefaultDeviceRoutes(router, handlers);
+        console.log(JSON.stringify(operations));
+        """,
+        {},
+        entry="mount",
+    )
+    bonds = BondRegistry()
+    router = APIRouter()
+    store = DataStore(SQLitePool(":memory:"))
+    sessions, passwords = (
+        Sessions(store, _credential(), AuthOptions()),
+        BcryptPassword(4),
+    )
+    user = UserRoutes(
+        store,
+        sessions,
+        passwords,
+        UserTwoFactor(store, Totp()),
+        UserPasswordReset(store, passwords, None),
+        oauth=OAuth(bonds),
+        payment_bonds=bonds,
+    )
+    mount_default_user_routes(
+        router,
+        user,
+        "auth",
+        "oauth",
+        "reset-password",
+        "crud",
+        "security",
+        "billing",
+        "verify-payment",
+    )
+    mount_default_device_routes(router, DeviceRoutes(store, sessions), bonds=bonds)
+
+    def operations(current):
+        for route in current.routes:
+            if included := getattr(route, "original_router", None):
+                yield from operations(included)
+            else:
+                yield from ([method, route.path] for method in route.methods)
+
+    assert list(operations(router)) == native
 
 
 def test_default_bonds_select_dev_fallbacks_and_production_provider_types(monkeypatch):

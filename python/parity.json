@@ -2649,18 +2649,28 @@
         "@molecule/api-workflow",
         "@molecule/api-workflow-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_default_bonds.py",
           "case": "ASGI provider selections and development fallbacks, named and default completion models, session route composition, mount ordering, scoped ownership and auth analytics, and ordered live SQLite and PostgreSQL migrations",
+          "mode": "local-live"
+        },
+        {
+          "path": "python/tests/test_default_bonds.py",
+          "case": "Original Express and ASGI default route groups, request parameter schemas, ownership responses, and all four Stripe billing routes agree, including monthly and annual plans, late price configuration, and expired entitlements.",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_database_pglite.py",
+          "case": "The default PGlite migrator operates on the assembled embedded PostgreSQL pool, rolls back failed SQL files, and records and safely retries migrations.",
           "mode": "local-live"
         }
       ],
       "implementation": [
         "python/src/molecule_api/default_bonds.py",
         "python/src/molecule_api/project.py",
-        "python/src/molecule_api/billing_routes.py"
+        "python/src/molecule_api/default_billing.py"
       ]
     },
     "@molecule/api-bonds-default-hono": {

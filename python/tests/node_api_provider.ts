@@ -6,6 +6,7 @@ import { pathToFileURL, URL } from 'node:url'
 export async function loadApiProvider(
   packagePath: string,
   fixturePaths: readonly string[],
+  entry = 'index',
 ): Promise<Record<string, unknown>> {
   const apiRoot = new URL('../../packages/api/', import.meta.url)
   const parents = fixturePaths.map((file) => pathToFileURL(file).href)
@@ -49,5 +50,5 @@ export async function loadApiProvider(
       return next(name, context)
     },
   })
-  return import(new URL(`${packagePath}/src/index.ts`, apiRoot).href)
+  return import(new URL(`${packagePath}/src/${entry}.ts`, apiRoot).href)
 }

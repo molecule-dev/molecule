@@ -123,7 +123,16 @@ jobs:
       - run: node python/scripts/sync-email-templates.mjs --check
       - run: node python/scripts/sync-ai-models.mjs --check
       - run: npm install --prefix "$RUNNER_TEMP/molecule-python-test" --package-lock=false --ignore-scripts --no-audit --no-fund socket.io-client@4.8.4 socket.io@4.8.4 engine.io@6.6.13 socket.io-adapter@2.5.8 @molecule/api-bond@1.0.5 yjs@13.6.33 y-protocols@1.0.7 unpdf@2.2.2 pdfjs-dist@6.5.438 fast-xml-parser@5.12.1 mixpanel@0.23.0 posthog-node@5.57.1 @posthog/core@1.60.1 @molecule/api-qr-code@1.0.4 @molecule/api-staging-state@1.0.3 node-cron@4.6.0 pg@8.23.1 bullmq@5.81.3 ws@8.23.1 casbin@5.51.1 @supabase/supabase-js@2.118.0 livekit-server-sdk@2.19.2
-      - run: npm install --prefix "$RUNNER_TEMP/molecule-notification-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-database@1.4.0 @molecule/api-database-sqlite@1.5.0 @molecule/api-database-postgresql@1.4.5 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-secrets@1.0.2 @molecule/api-resource@1.6.0 @molecule/api-logger@1.0.3 @molecule/api-middleware-validation@1.2.0 @molecule/api-utilities-validation@1.0.4 @molecule/api-slug@1.0.4 @molecule/api-locales-property@1.0.3 @molecule/api-locales-resource-course@1.0.3 @molecule/api-locales-resource-grade@1.0.4 @molecule/api-locales-product@1.0.4 @molecule/api-locales-resource-message@1.0.3 @molecule/api-resource-reaction@1.1.2 @molecule/api-search@1.0.5 @molecule/api-search-sqlite@1.0.1 @molecule/api-ai@1.6.3 @molecule/api-locales-ai-conversation@1.0.4 @molecule/api-realtime@1.0.4 express@5.3.0 zod@4.6.7 decimal.js@10.6.0
+      - run: >-
+          npm install --prefix "$RUNNER_TEMP/molecule-notification-test" --package-lock=false --ignore-scripts --no-audit --no-fund
+          @molecule/api-database@1.4.0 @molecule/api-database-sqlite@1.5.0 @molecule/api-database-postgresql@1.4.5
+          @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-secrets@1.0.2 @molecule/api-resource@1.6.0
+          @molecule/api-logger@1.0.3 @molecule/api-middleware-validation@1.2.0 @molecule/api-utilities-validation@1.0.4 @molecule/api-slug@1.0.4
+          @molecule/api-locales-property@1.0.3 @molecule/api-locales-resource-course@1.0.3 @molecule/api-locales-resource-grade@1.0.4
+          @molecule/api-locales-product@1.0.4 @molecule/api-locales-resource-message@1.0.3 @molecule/api-resource-reaction@1.1.2
+          @molecule/api-search@1.0.5 @molecule/api-search-sqlite@1.0.1 @molecule/api-ai@1.6.3 @molecule/api-locales-ai-conversation@1.0.4
+          @molecule/api-realtime@1.0.4 @molecule/api-entitlements@1.1.5 @molecule/api-resource-payment@1.0.9
+          @molecule/api-locales-payment@1.0.3 @molecule/api-payments@1.2.3 @molecule/api-rate-limit@1.1.0 express@5.3.0 zod@4.6.7 decimal.js@10.6.0
       - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
       - run: npm install --prefix "$RUNNER_TEMP/molecule-database-test" --package-lock=false --no-audit --no-fund @duckdb/node-api@2.0.0-r.1 mysql2@3.24.6 pg@8.23.1 better-sqlite3@13.0.3 @molecule/api-analytics@1.1.2 @molecule/api-uptime@1.1.0
       - run: npm install --prefix "$RUNNER_TEMP/molecule-vector-test" --package-lock=false --ignore-scripts --no-audit --no-fund chromadb@3.5.0 pg@8.23.1 pgvector@0.3.0 @pinecone-database/pinecone@8.1.0

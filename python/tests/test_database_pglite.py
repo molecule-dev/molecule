@@ -16,7 +16,8 @@ from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.pglite import PGlitePool
 from molecule_api.database import DataStore
-from molecule_api.migrations import MIGRATION_LEDGER, create_migrator
+from molecule_api.default_bonds import DefaultBonds
+from molecule_api.migrations import MIGRATION_LEDGER
 from molecule_api.server import USER, create_app
 
 requires_pglite_engine = pytest.mark.skipif(
@@ -29,10 +30,13 @@ def test_pglite_scaffold_requires_only_its_selected_driver():
         [
             sys.executable,
             "-c",
-            "import sys; sys.modules['asyncpg'] = None; "
-            "from molecule_api.default_bonds import DefaultBonds; "
-            "assert DefaultBonds().setup('database-pglite').database.provider == 'pglite'",
+            (
+                "import sys; sys.modules['asyncpg'] = None; "
+                "from molecule_api.default_bonds import DefaultBonds; "
+                "assert DefaultBonds().setup('database-pglite').database.provider == 'pglite'"
+            ),
         ],
+        check=False,
         capture_output=True,
         timeout=10,
     )
@@ -124,7 +128,7 @@ async def test_pglite_file_migrations_record_success_and_retry_failed_files(tmp_
     pool = PGlitePool(str(tmp_path / "data"), int8_as_string=False)
     try:
         assert {feature["support"] for feature in pool.sql_capabilities.values()} == {"native"}
-        migrate = create_migrator(pool, migrations)
+        migrate = DefaultBonds(pool).create_migrator_pglite(migrations)
         with pytest.raises(ExceptionGroup, match="PGlite migration files failed") as failure:
             await migrate()
         assert [str(error).split()[1] for error in failure.value.exceptions] == ["003.sql", "004.sql"]

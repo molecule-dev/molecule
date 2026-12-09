@@ -2,15 +2,16 @@
 
 import logging
 import os
-from collections.abc import Awaitable, Iterable, Mapping
+from collections.abc import Awaitable, Callable, Iterable, Mapping
 from dataclasses import dataclass
 from importlib import import_module
+from pathlib import Path
 from typing import Any, Literal, TypedDict
 
 from fastapi import APIRouter, FastAPI, Request
 from fastapi.responses import Response
 from fastapi.routing import APIRoute
-from pydantic import ValidationError
+from pydantic import Field, ValidationError
 from starlette.background import BackgroundTask
 
 from molecule_api.analytics import (
@@ -21,7 +22,11 @@ from molecule_api.analytics import (
 )
 from molecule_api.bond import BondRegistry
 from molecule_api.database import Database, DataStore, Row
+from molecule_api.default_billing import (
+    create_default_billing_router as create_default_billing_router,  # noqa: PLC0414
+)
 from molecule_api.i18n import I18nProvider
+from molecule_api.js_values import js_string
 from molecule_api.logger import Logs
 from molecule_api.migrations import create_migrator as create_migrator  # noqa: PLC0414
 from molecule_api.project import from_environment
@@ -32,7 +37,16 @@ from molecule_api.resource import (
     ResourceResponse,
     get_user_id,
 )
-from molecule_api.resources.devices import DeviceRoutes
+from molecule_api.resource import (
+    IdParam as IdParam,  # noqa: PLC0414
+)
+from molecule_api.resource import (
+    get_param_id as get_param_id,  # noqa: PLC0414
+)
+from molecule_api.resource import (
+    require_user as require_user,  # noqa: PLC0414
+)
+from molecule_api.resources.devices import DeviceRoutes, device_push_router
 from molecule_api.resources.users import UserRoutes
 
 _LOGGER = logging.getLogger(__name__)
@@ -254,6 +268,17 @@ class NoopAnalytics:
         return None
 
 
+class UuidParam(IdParam):
+    """Validate an RFC UUID route parameter while retaining its original text."""
+
+    id: str = Field(
+        pattern=(
+            r"^(?i:[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"
+            r"|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$"
+        )
+    )
+
+
 class DefaultBonds:
     """Select app defaults, with explicit choices and development-only fallbacks."""
 
@@ -354,6 +379,15 @@ class DefaultBonds:
             named_providers=named,
         )
 
+    def create_migrator_pglite(
+        self, directory: str | Path, *extra_directories: str | Path
+    ) -> Callable[[], Awaitable[None]]:
+        """Migrate the same PGlite database the assembled app will use."""
+        database = self.database
+        if database is None or getattr(database, "provider", None) != "pglite":
+            raise LookupError("Set up the PGlite database before creating its migrator")
+        return create_migrator(database, directory, *extra_directories)
+
 
 class _Authorized(TypedDict):
     ok: Literal[True]
@@ -371,7 +405,12 @@ type AuthzResult = _Authorized | _NotFound
 async def require_ownership(
     store: DataStore, table: str, resource_id: str, user_id: str
 ) -> AuthzResult:
-    if row := await store.find_one(table, id=resource_id, owner_id=user_id):
+    row = await store.find_by_id(table, resource_id)
+    if (
+        row is not None
+        and row.get("owner_id") is not None
+        and js_string(row["owner_id"]) == js_string(user_id)
+    ):
         return {"ok": True, "row": row}
     return {"ok": False, "status": 404}
 
@@ -379,7 +418,12 @@ async def require_ownership(
 async def require_user_ownership(
     store: DataStore, table: str, resource_id: str, user_id: str
 ) -> AuthzResult:
-    if row := await store.find_one(table, id=resource_id, user_id=user_id):
+    row = await store.find_by_id(table, resource_id)
+    if (
+        row is not None
+        and row.get("user_id") is not None
+        and js_string(row["user_id"]) == js_string(user_id)
+    ):
         return {"ok": True, "row": row}
     return {"ok": False, "status": 404}
 
@@ -401,9 +445,13 @@ def require_auth(handler: Handler, *, i18n: I18nProvider | None = None) -> Handl
 
 
 def validation_error(
-    error: ValidationError, *, i18n: I18nProvider | None = None
+    error: object, *, i18n: I18nProvider | None = None
 ) -> ResourceResponse:
-    issues = error.errors(include_input=False, include_context=False, include_url=False)
+    issues = (
+        error.errors(include_input=False, include_context=False, include_url=False)
+        if isinstance(error, ValidationError)
+        else error
+    )
     message = (
         i18n.translate("validation.failed", default="Validation failed")
         if i18n
@@ -438,7 +486,12 @@ _USER_ROUTES = {
 }
 
 
-def mount_default_device_routes(router: APIRouter, device: DeviceRoutes) -> None:
+def mount_default_device_routes(
+    router: APIRouter, device: DeviceRoutes, *, bonds: BondRegistry | None = None
+) -> None:
+    router.include_router(
+        device_push_router(bonds if bonds is not None else BondRegistry())
+    )
     router.include_router(device.router())
 
 
@@ -446,15 +499,16 @@ def mount_default_user_routes(
     router: APIRouter, user: UserRoutes, *groups: str
 ) -> None:
     """Mount selected default user route groups with their original handlers and guards."""
-    selected = {path for group in groups for path in _USER_ROUTES[group]}
     if not groups:
         router.include_router(user.router())
         return
+    selected = dict.fromkeys(path for group in groups for path in _USER_ROUTES[group])
     source = user.router()
     source.routes[:] = [
         route
+        for path in selected
         for route in source.routes
-        if isinstance(route, APIRoute) and route.path in selected
+        if isinstance(route, APIRoute) and route.path == path
     ]
     router.include_router(source)
 

@@ -293,9 +293,9 @@
     "checks": [{"path": "python/tests/test_fly_rollout.py", "case": "Fly CLI protocol fixture for machine versions, image digest and readiness grace verification, stopped-machine recovery, ordered in-place rollback, and grow-then-shrink retirement", "mode": "contract"}, {"path": "python/tests/test_fly_rollout.py", "case": "Both runtimes invoke the same test flyctl executable and agree on versioned target selection, redacted nonzero exits, app and duplicate validation, parked Machine recovery, callback arguments, readiness, bounded retirement, and force destruction arguments.", "mode": "stub-server"}]
   },
   "@molecule/api-bonds-default-express": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/default_bonds.py", "python/src/molecule_api/project.py", "python/src/molecule_api/billing_routes.py"],
-    "checks": [{"path": "python/tests/test_default_bonds.py", "case": "ASGI provider selections and development fallbacks, named and default completion models, session route composition, mount ordering, scoped ownership and auth analytics, and ordered live SQLite and PostgreSQL migrations", "mode": "local-live"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/default_bonds.py", "python/src/molecule_api/project.py", "python/src/molecule_api/default_billing.py"],
+    "checks": [{"path": "python/tests/test_default_bonds.py", "case": "ASGI provider selections and development fallbacks, named and default completion models, session route composition, mount ordering, scoped ownership and auth analytics, and ordered live SQLite and PostgreSQL migrations", "mode": "local-live"}, {"path": "python/tests/test_default_bonds.py", "case": "Original Express and ASGI default route groups, request parameter schemas, ownership responses, and all four Stripe billing routes agree, including monthly and annual plans, late price configuration, and expired entitlements.", "mode": "contract"}, {"path": "python/tests/test_database_pglite.py", "case": "The default PGlite migrator operates on the assembled embedded PostgreSQL pool, rolls back failed SQL files, and records and safely retries migrations.", "mode": "local-live"}]
   },
   "@molecule/api-resource": {
     "status": "verified",
