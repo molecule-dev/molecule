@@ -7,7 +7,7 @@ use std::{num::NonZeroU32, sync::Arc};
 
 use axum::{
     Extension, Json, Router,
-    extract::{Path, Query, Request, State},
+    extract::{Path, RawQuery, Request, State},
     http::StatusCode,
     middleware::{self, Next},
     response::{IntoResponse, Response},
@@ -15,13 +15,15 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::body::JsonBody,
+    middleware::{
+        body::JsonBody,
+        validation::{coerce_number, query_values},
+    },
 };
 use molecule_api_auth::{Auth, AuthenticationError, ResourceUser};
 use serde::Deserialize;
-use serde_json::json;
+use serde_json::{Value, json};
 use uuid::Uuid;
 
 pub use model::{InvalidInvoice, Invoice, InvoiceStatus, LineItem, Totals, compute_totals};
@@ -139,34 +141,32 @@ async fn authenticate(
     Ok(next.run(request).await)
 }
 
-#[derive(Deserialize)]
-struct ListingOptions {
-    client_id: Option<String>,
-    status: Option<String>,
-    page: Option<String>,
-    limit: Option<String>,
+fn positive_page(value: Option<&Value>, fallback: u32) -> u32 {
+    value
+        .filter(|value| value.is_string())
+        .map(coerce_number)
+        .filter(|number| number.is_finite())
+        .map_or(fallback, |number| {
+            number.trunc().clamp(1.0, f64::from(i32::MAX)) as u32
+        })
 }
 
 async fn list(
     State(app): State<Invoices>,
     Extension(user): Extension<ResourceUser>,
-    Query(options): Query<ListingOptions>,
+    RawQuery(raw): RawQuery,
 ) -> Result<Json<Listing>, InvoiceError> {
-    let default = NonZeroU32::new(50).expect("nonzero invoice page size");
-    let maximum = NonZeroU32::new(100).expect("nonzero maximum invoice page size");
-    let page = Page::from_query(
-        options.limit.as_deref(),
-        options.page.as_deref(),
-        default,
-        maximum,
-    );
+    let query = query_values(raw.as_deref().unwrap_or_default());
+    let page = positive_page(query.get("page"), 1);
+    let limit = NonZeroU32::new(positive_page(query.get("limit"), 50))
+        .expect("invoice page length is positive");
     app.store
         .list(
             user.0,
-            options.client_id.as_deref(),
-            options.status.as_deref(),
-            page.offset.max(1),
-            page.limit,
+            query.get("client_id").and_then(Value::as_str),
+            query.get("status").and_then(Value::as_str),
+            page,
+            limit,
         )
         .await
         .map(Json)

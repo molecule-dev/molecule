@@ -175,6 +175,33 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     assert_eq!(provided.1["data"][0]["id"], json!(first_id.min(second_id)));
     assert_eq!(provided.1["limit"], 1);
     assert_eq!(provided.1["data"].as_array().unwrap().len(), 1);
+    let repeats = call(
+        &app,
+        "GET",
+        "/invoices?status=sent&status=paid&limit=1&limit=2&page=1&page=2",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(repeats.0, StatusCode::OK);
+    assert_eq!(repeats.1["limit"], 50);
+    assert_eq!(repeats.1["page"], 1);
+    assert_eq!(repeats.1["data"].as_array().unwrap().len(), 2);
+    let wide = call(
+        &app,
+        "GET",
+        "/invoices?page=0x10&limit=4294967296",
+        Some(&token),
+        Value::Null,
+    )
+    .await;
+    assert_eq!(
+        wide,
+        (
+            StatusCode::OK,
+            json!({"total":2,"page":16,"limit":2147483647_i64,"data":[]}),
+        )
+    );
     assert_eq!(
         call(&app, "GET", &list, Some(&other_token), Value::Null)
             .await

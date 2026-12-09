@@ -105,6 +105,15 @@ impl InvoiceStore {
         let store = DataStore::new(self.database.clone());
         let table = identifier("invoices");
         let total = store.count(&table, &filters).await?;
+        let offset = u64::from(page - 1) * u64::from(limit.get());
+        if offset >= total {
+            return Ok(Listing {
+                data: Vec::new(),
+                total,
+                page,
+                limit: limit.get(),
+            });
+        }
         let order = [("issue_date", true), ("created_at", true), ("id", false)].map(
             |(name, descending)| Order {
                 column: identifier(name),
@@ -113,7 +122,7 @@ impl InvoiceStore {
         );
         let window = Page {
             limit,
-            offset: (page - 1).saturating_mul(limit.get()),
+            offset: offset.try_into().map_err(|_| Failure::Database)?,
         };
         let rows = store.find_many(&table, &filters, &order, window).await?;
         let data = rows
