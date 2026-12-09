@@ -83,6 +83,16 @@ impl Invoices {
                 "resource.error.unknownError",
                 "Something went wrong.",
             ),
+            Failure::InvalidDueDate => InvoiceError(
+                (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error":"Invoice due date is invalid",
+                        "errorKey":"invoice.invalidDueDate"
+                    })),
+                )
+                    .into_response(),
+            ),
             Failure::Invalid(error) => InvoiceError(
                 (
                     StatusCode::BAD_REQUEST,

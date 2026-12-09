@@ -14,7 +14,7 @@ use uuid::Uuid;
 
 use crate::{
     InvalidInvoice, Invoice, InvoiceStatus, Totals, compute_totals,
-    model::{InvoicePatch, NewInvoice, add_money, round_money},
+    model::{InvoicePatch, NewInvoice, add_money, due_date, round_money},
 };
 
 type Result<T> = std::result::Result<T, Failure>;
@@ -28,6 +28,7 @@ pub enum Dialect {
 pub(crate) enum Failure {
     Database,
     Invalid(InvalidInvoice),
+    InvalidDueDate,
 }
 
 impl From<DatabaseError> for Failure {
@@ -104,10 +105,12 @@ impl InvoiceStore {
         let store = DataStore::new(self.database.clone());
         let table = identifier("invoices");
         let total = store.count(&table, &filters).await?;
-        let order = ["issue_date", "created_at", "id"].map(|name| Order {
-            column: identifier(name),
-            descending: true,
-        });
+        let order = [("issue_date", true), ("created_at", true), ("id", false)].map(
+            |(name, descending)| Order {
+                column: identifier(name),
+                descending,
+            },
+        );
         let window = Page {
             limit,
             offset: (page - 1).saturating_mul(limit.get()),
@@ -142,6 +145,11 @@ impl InvoiceStore {
 
     pub(crate) async fn create(&self, user: Uuid, input: NewInvoice) -> Result<Invoice> {
         let totals = input.validate()?;
+        let due = input
+            .due_date
+            .as_deref()
+            .map(|value| due_date(value).ok_or(Failure::InvalidDueDate))
+            .transpose()?;
         let dialect = self.dialect;
         with_transaction(self.database.as_ref(), move |transaction| {
             Box::pin(async move {
@@ -166,9 +174,7 @@ impl InvoiceStore {
                     bind("issue_date", Parameter::Date(now.date_naive())),
                     bind(
                         "due_date",
-                        input
-                            .due_date
-                            .map_or(Parameter::Null(ParameterType::Date), Parameter::Date),
+                        due.map_or(Parameter::Null(ParameterType::Date), Parameter::Date),
                     ),
                     bind(
                         "notes",
@@ -310,9 +316,7 @@ async fn update(
     if patch.items.is_some() || patch.tax_rate.is_some() {
         let totals = compute_totals(patch.items.as_deref().unwrap_or(&previous.items), rate)?;
         changes.extend(totals_fields(totals));
-        if patch.items.is_some() {
-            total_for_paid = totals.total;
-        }
+        total_for_paid = totals.total;
     }
     let items = patch
         .items
@@ -326,7 +330,8 @@ async fn update(
     if let Some(tax) = patch.tax_rate {
         changes.push(bind("tax_rate", Parameter::Float(round_money(tax)?)));
     }
-    if let Some(date) = patch.due_date {
+    if let Some(value) = &patch.due_date {
+        let date = due_date(value).ok_or(Failure::InvalidDueDate)?;
         changes.push(bind("due_date", Parameter::Date(date)));
     }
     if let Some(notes) = &patch.notes {

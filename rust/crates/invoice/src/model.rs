@@ -181,6 +181,12 @@ fn validate_currency(value: &str) -> Result<(), InvalidInvoice> {
     Ok(())
 }
 
+pub(crate) fn due_date(value: &str) -> Option<NaiveDate> {
+    let day = value.get(..10)?;
+    let date = NaiveDate::parse_from_str(day, "%Y-%m-%d").ok()?;
+    (!day.starts_with("0000-") && date.to_string() == day).then_some(date)
+}
+
 fn present<'de, T: Deserialize<'de>, D: Deserializer<'de>>(
     input: D,
 ) -> Result<Option<T>, D::Error> {
@@ -206,7 +212,7 @@ pub(crate) struct NewInvoice {
     pub client_id: String,
     pub items: Vec<LineItem>,
     #[serde(default, deserialize_with = "present")]
-    pub due_date: Option<NaiveDate>,
+    pub due_date: Option<String>,
     #[serde(default, deserialize_with = "present")]
     pub notes: Option<String>,
     #[serde(default, deserialize_with = "present")]
@@ -243,7 +249,7 @@ pub(crate) struct InvoicePatch {
     #[serde(default, deserialize_with = "present")]
     pub items: Option<Vec<LineItem>>,
     #[serde(default, deserialize_with = "present")]
-    pub due_date: Option<NaiveDate>,
+    pub due_date: Option<String>,
     #[serde(default, deserialize_with = "present")]
     pub notes: Option<String>,
     #[serde(default, deserialize_with = "present")]

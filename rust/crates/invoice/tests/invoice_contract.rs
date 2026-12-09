@@ -108,7 +108,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     let auth = Auth::new(database.clone(), &auth_id, AuthConfig::default())
         .await
         .unwrap();
-    let store = InvoiceStore::open(database, dialect).await.unwrap();
+    let store = InvoiceStore::open(database.clone(), dialect).await.unwrap();
     let app = auth
         .router()
         .merge(Invoices::new(store, auth, Arc::new(Registry::default())).router());
@@ -117,7 +117,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     let client = format!("{prefix}-customer");
     let payload = json!({
         "client_id":client,"items":[{"description":"rust-invoice-line","quantity":2.5,"unit_price":24}],
-        "tax_rate":7.25,"due_date":"2026-12-20","notes":"rust-draft","user_id":other,
+        "tax_rate":7.25,"due_date":"2026-12-20T07:30:00+02:00","notes":"rust-draft","user_id":other,
     });
     let denied = call(&app, "GET", "/invoices", None, Value::Null).await;
     assert_eq!(
@@ -134,6 +134,16 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     .await;
     assert_eq!(malformed.0, StatusCode::BAD_REQUEST);
     assert_eq!(malformed.1["errors"][0]["field"], "items");
+    let invalid_date = (
+        StatusCode::BAD_REQUEST,
+        json!({"error":"Invoice due date is invalid","errorKey":"invoice.invalidDueDate"}),
+    );
+    let mut invalid_payload = payload.clone();
+    invalid_payload["due_date"] = json!("0000-01-01");
+    assert_eq!(
+        call(&app, "POST", "/invoices", Some(&token), invalid_payload).await,
+        invalid_date
+    );
     let (one, two) = tokio::join!(
         call(&app, "POST", "/invoices", Some(&token), payload.clone()),
         call(&app, "POST", "/invoices", Some(&token), payload),
@@ -149,10 +159,20 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     assert_eq!(first["tax_amount"].as_f64(), Some(4.35));
     assert_eq!(first["total"].as_f64(), Some(64.35));
     let path = format!("/invoices/{}", first["id"].as_str().unwrap());
+    let first_id: Uuid = first["id"].as_str().unwrap().parse().unwrap();
+    let second_id: Uuid = two.1["id"].as_str().unwrap().parse().unwrap();
+    database
+        .query(
+            "UPDATE invoices SET created_at = (SELECT created_at FROM invoices WHERE id = $1) WHERE id = $2",
+            &[Parameter::Uuid(first_id), Parameter::Uuid(second_id)],
+        )
+        .await
+        .unwrap();
     let payment = format!("{path}/payment");
     let list = format!("/invoices?client_id={client}&status=draft&limit=1&page=1");
     let provided = call(&app, "GET", &list, Some(&token), Value::Null).await;
     assert_eq!(provided.1["total"], 2);
+    assert_eq!(provided.1["data"][0]["id"], json!(first_id.min(second_id)));
     assert_eq!(provided.1["limit"], 1);
     assert_eq!(provided.1["data"].as_array().unwrap().len(), 1);
     assert_eq!(
@@ -183,6 +203,29 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, prefix: &str) {
     .await;
     assert_eq!(sent.1["notes"], "rust-sent");
     assert_eq!(sent.1["status"], "sent");
+    assert_eq!(
+        call(
+            &app,
+            "PUT",
+            &path,
+            Some(&token),
+            json!({"due_date":"2026-02-30T00:00:00Z"}),
+        )
+        .await,
+        invalid_date
+    );
+    let paid_by_status = call(
+        &app,
+        "PUT",
+        &format!("/invoices/{second_id}"),
+        Some(&token),
+        json!({"status":"paid","tax_rate":20,"due_date":"2028-02-29T23:59:59Z"}),
+    )
+    .await;
+    assert_eq!(paid_by_status.0, StatusCode::OK);
+    assert_eq!(paid_by_status.1["total"].as_f64(), Some(72.0));
+    assert_eq!(paid_by_status.1["amount_paid"].as_f64(), Some(72.0));
+    assert_eq!(paid_by_status.1["due_date"], "2028-02-29");
     let bad_payment = call(&app, "POST", &payment, Some(&token), json!({"amount":0})).await;
     assert_eq!(bad_payment.0, StatusCode::BAD_REQUEST);
     let fractional_payment = call(
