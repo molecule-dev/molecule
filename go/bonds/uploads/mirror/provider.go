@@ -208,17 +208,14 @@ func (p *Provider) Upload(ctx context.Context, input uploads.Input) (uploads.Fil
 func (p *Provider) cleanup(ctx context.Context, writes []writeResult, failed bool) error {
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
-	var failures error
+	var copies []Copy
 	for i, write := range writes {
 		if !validID(write.file.ID) || !failed && write.err == nil {
 			continue
 		}
-		target := p.config.Targets[i]
-		if err := uploads.AbortUpload(cleanup, target.Storage, write.file.ID); err != nil && !errors.Is(err, uploads.ErrMissing) {
-			failures = errors.Join(failures, p.report(target.Name, "abort", err))
-		}
+		copies = append(copies, Copy{Target: p.config.Targets[i].Name, ID: write.file.ID})
 	}
-	return failures
+	return p.removeCopies(cleanup, copies, "abort", true)
 }
 
 func (p *Provider) Get(ctx context.Context, id string) (io.ReadCloser, error) {
@@ -274,26 +271,48 @@ func (p *Provider) deleteCopies(ctx context.Context, id, operation string) error
 	if err != nil {
 		return err
 	}
-	var required error
-	for _, copy := range copies {
+	return errors.Join(p.removeCopies(ctx, copies, operation, false), ctx.Err())
+}
+
+func (p *Provider) removeCopies(ctx context.Context, copies []Copy, operation string, reportOptional bool) error {
+	type removal struct {
+		err      error
+		optional bool
+	}
+	results := make([]removal, len(copies))
+	var removals sync.WaitGroup
+	for i, copy := range copies {
 		target, ok := p.target(copy.Target)
 		if !ok {
-			required = errors.Join(required, p.report(copy.Target, operation, ErrUnknownTarget))
+			results[i].err = ErrUnknownTarget
 			continue
 		}
-		if operation == "abort" {
-			err = uploads.AbortUpload(ctx, target.Storage, copy.ID)
-		} else {
-			err = target.Storage.Delete(ctx, copy.ID)
-		}
-		if err != nil && !errors.Is(err, uploads.ErrMissing) {
-			failure := p.report(copy.Target, operation, err)
-			if !target.Optional {
-				required = errors.Join(required, failure)
+		removals.Go(func() {
+			defer func() {
+				if recover() != nil {
+					results[i] = removal{err: errors.New("uploads mirror: target removal failed"), optional: target.Optional}
+				}
+			}()
+			var err error
+			if operation == "abort" {
+				err = uploads.AbortUpload(ctx, target.Storage, copy.ID)
+			} else {
+				err = target.Storage.Delete(ctx, copy.ID)
+			}
+			results[i] = removal{err: err, optional: target.Optional}
+		})
+	}
+	removals.Wait()
+	var failures error
+	for index, result := range results {
+		if result.err != nil && !errors.Is(result.err, uploads.ErrMissing) {
+			failure := p.report(copies[index].Target, operation, result.err)
+			if reportOptional || !result.optional {
+				failures = errors.Join(failures, failure)
 			}
 		}
 	}
-	return errors.Join(required, ctx.Err())
+	return failures
 }
 
 type Location struct {

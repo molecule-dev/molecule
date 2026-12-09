@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/uploads/filesystem"
 	"github.com/molecule-dev/molecule/go/bonds/uploads/mirror"
@@ -27,11 +28,17 @@ func (p overrideUpload) Upload(ctx context.Context, input uploads.Input) (upload
 
 type abortTarget struct {
 	uploads.Provider
-	ids []string
+	ids     []string
+	onAbort func(context.Context) error
 }
 
 func (p *abortTarget) Abort(ctx context.Context, id string) error {
 	p.ids = append(p.ids, id)
+	if p.onAbort != nil {
+		if err := p.onAbort(ctx); err != nil {
+			return err
+		}
+	}
 	return p.Provider.Delete(ctx, id)
 }
 
@@ -81,11 +88,25 @@ func TestMirrorAbortsEachScopedCopy(t *testing.T) {
 	local, _ := localStorage(t)
 	remote, _ := localStorage(t)
 	primary, secondary := &abortTarget{Provider: local}, &abortTarget{Provider: remote}
+	secondaryStarted := make(chan struct{})
+	primary.onAbort = func(ctx context.Context) error {
+		select {
+		case <-secondaryStarted:
+			return nil
+		case <-ctx.Done():
+			return ctx.Err()
+		}
+	}
+	secondary.onAbort = func(context.Context) error {
+		close(secondaryStarted)
+		return nil
+	}
 	provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-primary", Storage: primary}, {Name: "go-secondary", Storage: secondary}}, TempDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
 	}
-	ctx := t.Context()
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
 	file, err := provider.Upload(ctx, uploads.Input{Body: strings.NewReader("go-scoped-abort-fixture"), MIMEType: "text/plain"})
 	if err != nil {
 		t.Fatal(err)
