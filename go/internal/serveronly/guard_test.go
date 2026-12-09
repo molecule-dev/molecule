@@ -151,6 +151,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"workflow-database", "bonds/workflow/database"},
 		{"search-meilisearch", "bonds/search/meilisearch"}, {"search-typesense", "bonds/search/typesense"},
 		{"search-sqlite", "bonds/search/sqlite"},
+		{"search-postgres", "bonds/search/postgres"},
 		{"feed", "utilities/feed"},
 		{"realtime-rooms", "utilities/realtimerooms"},
 		{"realtime-sse", "bonds/realtime/sse"},

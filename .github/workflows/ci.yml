@@ -971,6 +971,13 @@ jobs:
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
             @molecule/api-cache-memcached@1.1.3
           printf 'MOLECULE_TEST_MEMCACHED_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript PostgreSQL search reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-postgres-search-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-search-postgres@1.0.5 @molecule/api-search@1.0.5 \
+            @molecule/api-database@1.4.0 @molecule/api-database-postgresql@1.4.5
+          printf 'MOLECULE_TEST_POSTGRES_SEARCH_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
