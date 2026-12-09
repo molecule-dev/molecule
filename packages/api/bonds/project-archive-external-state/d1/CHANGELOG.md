@@ -1,5 +1,11 @@
 # @molecule/api-project-archive-external-state-d1
 
+## 1.0.6
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.0.4
 
 ### Patch Changes

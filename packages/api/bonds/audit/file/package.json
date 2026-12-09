@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-audit-file",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "File-based audit trail provider for molecule.dev — NDJSON storage with rotation",
   "type": "module",
   "main": "dist/index.js",

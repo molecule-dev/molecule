@@ -42,7 +42,7 @@
     "@molecule/api-config": "1.0.4",
     "@molecule/api-locales-user": "1.2.2",
     "@molecule/api-locales-user-payments": "1.0.6",
-    "@molecule/api-payments": "1.2.3",
+    "@molecule/api-payments": "1.2.4",
     "@molecule/api-push-notifications": "1.2.0",
     "@molecule/api-rate-limit": "1.1.0",
     "@molecule/api-two-factor": "1.0.2",

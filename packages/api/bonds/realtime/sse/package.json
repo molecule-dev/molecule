@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-realtime-sse",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Server-Sent Events (SSE) realtime provider for molecule.dev",
   "type": "module",
   "main": "dist/index.js",

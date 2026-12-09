@@ -1,5 +1,11 @@
 # @molecule/api-payments-google
 
+## 2.0.2
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 2.0.1
 
 ### Patch Changes

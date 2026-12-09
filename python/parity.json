@@ -58,7 +58,7 @@
     "@molecule/api-activity-console": {
       "group": "bonds",
       "source": "packages/api/bonds/activity/console",
-      "version": "1.0.2",
+      "version": "1.0.3",
       "dependencies": [
         "@molecule/api-activity",
         "@molecule/api-logger"
@@ -474,7 +474,7 @@
     "@molecule/api-ai-agents-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-agents/llm",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-agents",
@@ -534,7 +534,7 @@
     "@molecule/api-ai-anthropic": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/anthropic",
-      "version": "1.3.10",
+      "version": "1.3.11",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -589,7 +589,7 @@
     "@molecule/api-ai-classification-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-classification/llm",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-classification",
@@ -975,7 +975,7 @@
     "@molecule/api-ai-embeddings-gemini": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/gemini",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
@@ -1036,7 +1036,7 @@
     "@molecule/api-ai-embeddings-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/molecule",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
@@ -1057,7 +1057,7 @@
     "@molecule/api-ai-embeddings-openai": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-embeddings/openai",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [
         "@molecule/api-ai-embeddings",
         "@molecule/api-secrets"
@@ -1083,7 +1083,7 @@
     "@molecule/api-ai-google": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/google",
-      "version": "1.3.9",
+      "version": "1.3.10",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1130,7 +1130,7 @@
     "@molecule/api-ai-image-generation-minimax": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-image-generation/minimax",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-ai-image-generation",
         "@molecule/api-bond",
@@ -1296,7 +1296,7 @@
     "@molecule/api-ai-local": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/local",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1349,7 +1349,7 @@
     "@molecule/api-ai-moderation-pipeline": {
       "group": "ai",
       "source": "packages/api/ai/moderation-pipeline",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-database",
@@ -1408,7 +1408,7 @@
     "@molecule/api-ai-openai": {
       "group": "bonds",
       "source": "packages/api/bonds/ai/openai",
-      "version": "1.5.4",
+      "version": "1.5.5",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -1482,7 +1482,7 @@
     "@molecule/api-ai-rag-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-rag/llm",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-rag",
@@ -1580,7 +1580,7 @@
     "@molecule/api-ai-speech-confucius4": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-speech/confucius4",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-ai-speech",
         "@molecule/api-secrets"
@@ -1821,7 +1821,7 @@
     "@molecule/api-ai-summarization-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-summarization/molecule",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-ai-summarization",
         "@molecule/api-secrets"
@@ -2001,7 +2001,7 @@
     "@molecule/api-ai-translation-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-translation/llm",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ai-translation"
@@ -2151,7 +2151,7 @@
     "@molecule/api-ai-vector-store-pgvector": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-vector-store/pgvector",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-ai-vector-store"
       ],
@@ -2224,7 +2224,7 @@
     "@molecule/api-ai-video-generation-kandinsky": {
       "group": "bonds",
       "source": "packages/api/bonds/ai-video-generation/kandinsky",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "dependencies": [
         "@molecule/api-ai-video-generation",
         "@molecule/api-secrets"
@@ -2416,7 +2416,7 @@
     "@molecule/api-analytics-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/analytics/axiom",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-analytics"
       ],
@@ -2524,7 +2524,7 @@
     "@molecule/api-animation-renderer": {
       "group": "utilities",
       "source": "packages/api/utilities/animation-renderer",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -2547,7 +2547,7 @@
     "@molecule/api-audio-render": {
       "group": "utilities",
       "source": "packages/api/utilities/audio-render",
-      "version": "2.0.4",
+      "version": "2.0.5",
       "dependencies": [
         "@molecule/api-queue"
       ],
@@ -2592,7 +2592,7 @@
     "@molecule/api-audit-database": {
       "group": "bonds",
       "source": "packages/api/bonds/audit/database",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-audit",
         "@molecule/api-database"
@@ -2619,7 +2619,7 @@
     "@molecule/api-audit-file": {
       "group": "bonds",
       "source": "packages/api/bonds/audit/file",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-audit"
       ],
@@ -3066,7 +3066,7 @@
     "@molecule/api-canvas-render": {
       "group": "utilities",
       "source": "packages/api/utilities/canvas-render",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -3130,7 +3130,7 @@
     "@molecule/api-channel-discord": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/discord",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-channel",
         "@molecule/api-secrets"
@@ -3152,7 +3152,7 @@
     "@molecule/api-channel-messenger": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/messenger",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-channel",
         "@molecule/api-secrets"
@@ -3175,7 +3175,7 @@
     "@molecule/api-channel-slack": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/slack",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-channel",
         "@molecule/api-secrets"
@@ -3197,7 +3197,7 @@
     "@molecule/api-channel-telegram": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/telegram",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-channel",
         "@molecule/api-secrets"
@@ -3219,7 +3219,7 @@
     "@molecule/api-channel-whatsapp": {
       "group": "bonds",
       "source": "packages/api/bonds/channel/whatsapp",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-channel",
         "@molecule/api-secrets"
@@ -3242,7 +3242,7 @@
     "@molecule/api-ci-github-actions": {
       "group": "ci",
       "source": "packages/api/ci/github-actions",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -3382,7 +3382,7 @@
     "@molecule/api-code-sandbox-flyio-sprites": {
       "group": "bonds",
       "source": "packages/api/bonds/code-sandbox/flyio-sprites",
-      "version": "1.0.10",
+      "version": "1.0.11",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-code-sandbox",
@@ -3549,7 +3549,7 @@
     "@molecule/api-content-moderation-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/moderation/molecule",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
@@ -3570,7 +3570,7 @@
     "@molecule/api-content-moderation-openai": {
       "group": "bonds",
       "source": "packages/api/bonds/moderation/openai",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-content-moderation",
         "@molecule/api-secrets"
@@ -3615,7 +3615,7 @@
     "@molecule/api-cron-bullmq": {
       "group": "bonds",
       "source": "packages/api/bonds/cron/bullmq",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-cron"
@@ -3637,7 +3637,7 @@
     "@molecule/api-cron-node-cron": {
       "group": "bonds",
       "source": "packages/api/bonds/cron/node-cron",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-cron",
         "@molecule/api-logger"
@@ -4258,7 +4258,7 @@
     "@molecule/api-deploy-rollout-default": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/default",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
@@ -4282,7 +4282,7 @@
     "@molecule/api-deploy-rollout-fly": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-rollout/fly",
-      "version": "2.0.2",
+      "version": "2.0.3",
       "dependencies": [
         "@molecule/api-deploy-rollout"
       ],
@@ -4346,7 +4346,7 @@
     "@molecule/api-deploy-target-s3": {
       "group": "bonds",
       "source": "packages/api/bonds/deploy-target/s3",
-      "version": "1.1.2",
+      "version": "1.1.3",
       "dependencies": [
         "@molecule/api-deploy-target",
         "@molecule/api-proxy-agent"
@@ -4402,7 +4402,7 @@
     "@molecule/api-document-text-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/document-text/molecule",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-document-text",
         "@molecule/api-secrets"
@@ -4664,7 +4664,7 @@
     "@molecule/api-emails-mailgun": {
       "group": "bonds",
       "source": "packages/api/bonds/emails/mailgun",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4732,7 +4732,7 @@
     "@molecule/api-emails-sendmail": {
       "group": "bonds",
       "source": "packages/api/bonds/emails/sendmail",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4754,7 +4754,7 @@
     "@molecule/api-emails-ses": {
       "group": "bonds",
       "source": "packages/api/bonds/emails/ses",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -4892,7 +4892,7 @@
     "@molecule/api-equity-prices-alpha-vantage": {
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/alpha-vantage",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
@@ -4937,7 +4937,7 @@
     "@molecule/api-equity-prices-polygon": {
       "group": "bonds",
       "source": "packages/api/bonds/equity-prices/polygon",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-equity-prices",
         "@molecule/api-secrets"
@@ -5110,7 +5110,7 @@
     "@molecule/api-external-auth-supabase": {
       "group": "bonds",
       "source": "packages/api/bonds/external-auth/supabase",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-external-auth"
       ],
@@ -5696,7 +5696,7 @@
     "@molecule/api-http": {
       "group": "core",
       "source": "packages/api/core/http",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-bond"
       ],
@@ -5716,7 +5716,7 @@
     "@molecule/api-http-axios": {
       "group": "bonds",
       "source": "packages/api/bonds/http/axios",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-http"
       ],
@@ -5735,7 +5735,7 @@
     "@molecule/api-http-fetch": {
       "group": "bonds",
       "source": "packages/api/bonds/http/fetch",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-http"
       ],
@@ -5936,7 +5936,7 @@
     "@molecule/api-imap": {
       "group": "utilities",
       "source": "packages/api/utilities/imap",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -5979,7 +5979,7 @@
     "@molecule/api-import-export-csv": {
       "group": "bonds",
       "source": "packages/api/bonds/import-export/csv",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-import-export"
@@ -6769,7 +6769,7 @@
     "@molecule/api-locales-resource": {
       "group": "locales",
       "source": "packages/api/locales/resource",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-i18n"
       ],
@@ -7164,7 +7164,7 @@
     "@molecule/api-logger-axiom": {
       "group": "bonds",
       "source": "packages/api/bonds/logger/axiom",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-analytics-axiom",
         "@molecule/api-logger"
@@ -7625,7 +7625,7 @@
     "@molecule/api-model-hosting-cloud-run": {
       "group": "bonds",
       "source": "packages/api/bonds/model-hosting/cloud-run",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -7689,7 +7689,7 @@
     "@molecule/api-model-hosting-koyeb": {
       "group": "bonds",
       "source": "packages/api/bonds/model-hosting/koyeb",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -7716,7 +7716,7 @@
     "@molecule/api-model-hosting-modal": {
       "group": "bonds",
       "source": "packages/api/bonds/model-hosting/modal",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -7743,7 +7743,7 @@
     "@molecule/api-model-hosting-runpod": {
       "group": "bonds",
       "source": "packages/api/bonds/model-hosting/runpod",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -7871,7 +7871,7 @@
     "@molecule/api-notification-center-database": {
       "group": "bonds",
       "source": "packages/api/bonds/notifications/database",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-notification-center"
@@ -8048,7 +8048,7 @@
     "@molecule/api-oauth-apple": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/apple",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8093,7 +8093,7 @@
     "@molecule/api-oauth-client-generic": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth-client/generic",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-oauth-client"
       ],
@@ -8110,10 +8110,36 @@
         "python/src/molecule_api/bonds/private_endpoint.py"
       ]
     },
+    "@molecule/api-oauth-discord": {
+      "group": "bonds",
+      "source": "packages/api/bonds/oauth/discord",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-http",
+        "@molecule/api-oauth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
+    "@molecule/api-oauth-facebook": {
+      "group": "bonds",
+      "source": "packages/api/bonds/oauth/facebook",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-http",
+        "@molecule/api-oauth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-oauth-github": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/github",
-      "version": "1.2.4",
+      "version": "1.2.5",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8138,7 +8164,7 @@
     "@molecule/api-oauth-gitlab": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/gitlab",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8162,7 +8188,7 @@
     "@molecule/api-oauth-google": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/google",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8183,10 +8209,23 @@
         "python/src/molecule_api/bonds/oauth_http.py"
       ]
     },
+    "@molecule/api-oauth-linkedin": {
+      "group": "bonds",
+      "source": "packages/api/bonds/oauth/linkedin",
+      "version": "1.0.0",
+      "dependencies": [
+        "@molecule/api-analytics",
+        "@molecule/api-bond",
+        "@molecule/api-http",
+        "@molecule/api-oauth",
+        "@molecule/api-secrets"
+      ],
+      "status": "unported"
+    },
     "@molecule/api-oauth-microsoft": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/microsoft",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8216,7 +8255,7 @@
     "@molecule/api-oauth-twitter": {
       "group": "bonds",
       "source": "packages/api/bonds/oauth/twitter",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8261,7 +8300,7 @@
     "@molecule/api-ocr-llm": {
       "group": "bonds",
       "source": "packages/api/bonds/ocr/llm",
-      "version": "1.1.1",
+      "version": "1.1.2",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-ocr"
@@ -8281,7 +8320,7 @@
     "@molecule/api-ocr-molecule": {
       "group": "bonds",
       "source": "packages/api/bonds/ocr/molecule",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-ocr",
         "@molecule/api-secrets"
@@ -8532,7 +8571,7 @@
     "@molecule/api-payments": {
       "group": "core",
       "source": "packages/api/core/payments",
-      "version": "1.2.3",
+      "version": "1.2.4",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -8559,7 +8598,7 @@
     "@molecule/api-payments-apple": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/apple",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-config",
@@ -8589,7 +8628,7 @@
     "@molecule/api-payments-capture": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/capture",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-payments"
       ],
@@ -8619,7 +8658,7 @@
     "@molecule/api-payments-google": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/google",
-      "version": "2.0.1",
+      "version": "2.0.2",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -8652,7 +8691,7 @@
     "@molecule/api-payments-paypal": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/paypal",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-payments",
@@ -8717,7 +8756,7 @@
     "@molecule/api-payments-stripe": {
       "group": "bonds",
       "source": "packages/api/bonds/payments/stripe",
-      "version": "1.2.13",
+      "version": "1.2.14",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-bond",
@@ -8817,7 +8856,7 @@
     "@molecule/api-pdf-pdfkit": {
       "group": "bonds",
       "source": "packages/api/bonds/pdf/pdfkit",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-pdf"
       ],
@@ -8842,7 +8881,7 @@
     "@molecule/api-pdf-puppeteer": {
       "group": "bonds",
       "source": "packages/api/bonds/pdf/puppeteer",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-pdf",
         "@molecule/api-uptime"
@@ -8890,7 +8929,7 @@
     "@molecule/api-permissions-casbin": {
       "group": "bonds",
       "source": "packages/api/bonds/permissions/casbin",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-permissions"
       ],
@@ -8910,7 +8949,7 @@
     "@molecule/api-permissions-custom": {
       "group": "bonds",
       "source": "packages/api/bonds/permissions/custom",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-permissions"
       ],
@@ -9000,7 +9039,7 @@
     "@molecule/api-project-archive-external-state-d1": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/d1",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-project-archive"
       ],
@@ -9039,7 +9078,7 @@
     "@molecule/api-project-archive-external-state-motherduck": {
       "group": "bonds",
       "source": "packages/api/bonds/project-archive-external-state/motherduck",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-project-archive"
       ],
@@ -9346,7 +9385,7 @@
     "@molecule/api-queue-rabbitmq": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/rabbitmq",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-i18n",
@@ -9383,7 +9422,7 @@
     "@molecule/api-queue-redis": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/redis",
-      "version": "1.1.3",
+      "version": "1.1.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-queue",
@@ -9419,7 +9458,7 @@
     "@molecule/api-queue-sqs": {
       "group": "bonds",
       "source": "packages/api/bonds/queue/sqs",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-proxy-agent",
@@ -9614,7 +9653,7 @@
     "@molecule/api-realtime-socketio": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/socketio",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9640,7 +9679,7 @@
     "@molecule/api-realtime-sse": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/sse",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9662,7 +9701,7 @@
     "@molecule/api-realtime-ws": {
       "group": "bonds",
       "source": "packages/api/bonds/realtime/ws",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-realtime"
@@ -9880,7 +9919,7 @@
     "@molecule/api-resource-ai-conversation": {
       "group": "resources",
       "source": "packages/api/resources/ai-conversation",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-ai",
         "@molecule/api-bond",
@@ -9970,7 +10009,7 @@
     "@molecule/api-resource-article": {
       "group": "resources",
       "source": "packages/api/resources/article",
-      "version": "1.10.0",
+      "version": "1.10.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10022,7 +10061,7 @@
     "@molecule/api-resource-booking": {
       "group": "resources",
       "source": "packages/api/resources/booking",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10085,7 +10124,7 @@
     "@molecule/api-resource-cart": {
       "group": "resources",
       "source": "packages/api/resources/cart",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10148,7 +10187,7 @@
     "@molecule/api-resource-course": {
       "group": "resources",
       "source": "packages/api/resources/course",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10335,7 +10374,7 @@
     "@molecule/api-resource-firmware": {
       "group": "resources",
       "source": "packages/api/resources/firmware",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10390,7 +10429,7 @@
     "@molecule/api-resource-forum-thread": {
       "group": "resources",
       "source": "packages/api/resources/forum-thread",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10425,7 +10464,7 @@
     "@molecule/api-resource-grade": {
       "group": "resources",
       "source": "packages/api/resources/grade",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10461,7 +10500,7 @@
     "@molecule/api-resource-inventory": {
       "group": "resources",
       "source": "packages/api/resources/inventory",
-      "version": "1.0.8",
+      "version": "1.0.9",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10495,7 +10534,7 @@
     "@molecule/api-resource-invoice": {
       "group": "resources",
       "source": "packages/api/resources/invoice",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10584,7 +10623,7 @@
     "@molecule/api-resource-meeting": {
       "group": "resources",
       "source": "packages/api/resources/meeting",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10613,7 +10652,7 @@
     "@molecule/api-resource-message": {
       "group": "resources",
       "source": "packages/api/resources/message",
-      "version": "1.0.12",
+      "version": "1.0.13",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10670,7 +10709,7 @@
     "@molecule/api-resource-order": {
       "group": "resources",
       "source": "packages/api/resources/order",
-      "version": "1.1.9",
+      "version": "1.1.10",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10704,7 +10743,7 @@
     "@molecule/api-resource-payment": {
       "group": "resources",
       "source": "packages/api/resources/payment",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -10740,7 +10779,7 @@
     "@molecule/api-resource-payment-method": {
       "group": "resources",
       "source": "packages/api/resources/payment-method",
-      "version": "1.0.7",
+      "version": "1.0.8",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -10767,7 +10806,7 @@
     "@molecule/api-resource-product": {
       "group": "resources",
       "source": "packages/api/resources/product",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -10996,7 +11035,7 @@
     "@molecule/api-resource-share": {
       "group": "resources",
       "source": "packages/api/resources/share",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11027,7 +11066,7 @@
     "@molecule/api-resource-status-page": {
       "group": "resources",
       "source": "packages/api/resources/status-page",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-database",
@@ -11175,7 +11214,7 @@
     "@molecule/api-resource-thread": {
       "group": "resources",
       "source": "packages/api/resources/thread",
-      "version": "1.0.9",
+      "version": "1.0.10",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11352,7 +11391,7 @@
     "@molecule/api-resource-wiki-page": {
       "group": "resources",
       "source": "packages/api/resources/wiki-page",
-      "version": "1.1.0",
+      "version": "1.1.1",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11383,7 +11422,7 @@
     "@molecule/api-resource-workspace": {
       "group": "resources",
       "source": "packages/api/resources/workspace",
-      "version": "1.0.11",
+      "version": "1.0.12",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-i18n",
@@ -11433,7 +11472,7 @@
     "@molecule/api-scheduler-cloudflare": {
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/cloudflare",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-scheduler"
@@ -11454,7 +11493,7 @@
     "@molecule/api-scheduler-default": {
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/default",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-scheduler"
@@ -11475,7 +11514,7 @@
     "@molecule/api-scheduler-postgresql": {
       "group": "bonds",
       "source": "packages/api/bonds/scheduler/postgresql",
-      "version": "1.1.4",
+      "version": "1.1.5",
       "dependencies": [
         "@molecule/api-bond",
         "@molecule/api-scheduler"
@@ -11601,7 +11640,7 @@
     "@molecule/api-search-elasticsearch": {
       "group": "bonds",
       "source": "packages/api/bonds/search/elasticsearch",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [
         "@molecule/api-proxy-agent",
         "@molecule/api-search"
@@ -11627,7 +11666,7 @@
     "@molecule/api-search-meilisearch": {
       "group": "bonds",
       "source": "packages/api/bonds/search/meilisearch",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-search",
         "@molecule/api-secrets"
@@ -11663,7 +11702,7 @@
     "@molecule/api-search-postgres": {
       "group": "bonds",
       "source": "packages/api/bonds/search/postgres",
-      "version": "1.0.4",
+      "version": "1.0.5",
       "dependencies": [
         "@molecule/api-database",
         "@molecule/api-search"
@@ -11688,7 +11727,7 @@
     "@molecule/api-search-sqlite": {
       "group": "bonds",
       "source": "packages/api/bonds/search/sqlite",
-      "version": "1.0.1",
+      "version": "1.0.2",
       "dependencies": [
         "@molecule/api-analytics",
         "@molecule/api-database",
@@ -11711,7 +11750,7 @@
     "@molecule/api-search-typesense": {
       "group": "bonds",
       "source": "packages/api/bonds/search/typesense",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-search",
         "@molecule/api-secrets"
@@ -12336,7 +12375,7 @@
     "@molecule/api-server-default-hono": {
       "group": "infrastructure",
       "source": "packages/api/infrastructure/server-default-hono",
-      "version": "1.0.0",
+      "version": "1.0.1",
       "dependencies": [
         "@molecule/api-error-tracking",
         "@molecule/api-logger",
@@ -12583,7 +12622,7 @@
     "@molecule/api-smtp": {
       "group": "utilities",
       "source": "packages/api/utilities/smtp",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [],
       "status": "verified",
       "evidence": [
@@ -13139,7 +13178,7 @@
     "@molecule/api-templating-mjml": {
       "group": "bonds",
       "source": "packages/api/bonds/templating/mjml",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-templating"
       ],
@@ -13669,7 +13708,7 @@
     "@molecule/api-video-render": {
       "group": "utilities",
       "source": "packages/api/utilities/video-render",
-      "version": "2.0.3",
+      "version": "2.0.4",
       "dependencies": [
         "@molecule/api-queue"
       ],
@@ -13714,7 +13753,7 @@
     "@molecule/api-video-rooms-daily-co": {
       "group": "bonds",
       "source": "packages/api/bonds/video-rooms/daily-co",
-      "version": "1.0.3",
+      "version": "1.0.4",
       "dependencies": [
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
@@ -13744,7 +13783,7 @@
     "@molecule/api-video-rooms-livekit": {
       "group": "bonds",
       "source": "packages/api/bonds/video-rooms/livekit",
-      "version": "1.0.5",
+      "version": "1.0.6",
       "dependencies": [
         "@molecule/api-secrets",
         "@molecule/api-video-rooms"
@@ -13784,7 +13823,7 @@
     "@molecule/api-wallet-pass": {
       "group": "utilities",
       "source": "packages/api/utilities/wallet-pass",
-      "version": "1.0.6",
+      "version": "1.0.7",
       "dependencies": [],
       "status": "verified",
       "evidence": [

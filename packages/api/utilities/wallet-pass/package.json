@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-wallet-pass",
-  "version": "1.0.6",
+  "version": "1.0.7",
   "description": "Apple Wallet (.pkpass) + Google Wallet pass-object generation. Signs Apple manifests with CMS detached signatures and Google pass JWTs with RS256. Framework-neutral HTTP handlers for ticket / coupon delivery.",
   "homepage": "https://www.molecule.dev/packages/api-wallet-pass",
   "type": "module",

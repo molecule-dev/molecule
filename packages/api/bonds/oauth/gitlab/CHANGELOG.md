@@ -1,5 +1,11 @@
 # @molecule/api-oauth-gitlab
 
+## 1.2.4
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.2.3
 
 ### Patch Changes

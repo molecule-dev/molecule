@@ -1,5 +1,11 @@
 # @molecule/api-payments-stripe
 
+## 1.2.14
+
+### Patch Changes
+
+- Fix request validation, error handling, provider compatibility, and peer dependency ranges across API packages.
+
 ## 1.2.13
 
 ### Patch Changes

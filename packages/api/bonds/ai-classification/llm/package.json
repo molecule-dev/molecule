@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-ai-classification-llm",
-  "version": "1.0.4",
+  "version": "1.0.5",
   "description": "LLM-backed classification provider for molecule.dev — composes the swappable ai chat bond to score text against candidate labels",
   "homepage": "https://www.molecule.dev/packages/api-ai-classification-llm",
   "type": "module",

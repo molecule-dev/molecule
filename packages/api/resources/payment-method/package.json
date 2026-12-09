@@ -1,6 +1,6 @@
 {
   "name": "@molecule/api-resource-payment-method",
-  "version": "1.0.7",
+  "version": "1.0.8",
   "description": "Saved Stripe PaymentMethods with metadata + default flag.",
   "type": "module",
   "main": "dist/index.js",
@@ -35,7 +35,7 @@
     "@molecule/api-database": "1.4.0",
     "@molecule/api-i18n": "1.0.6",
     "@molecule/api-logger": "1.0.3",
-    "@molecule/api-payments": "1.2.3",
+    "@molecule/api-payments": "1.2.4",
     "@molecule/api-resource": "1.6.0",
     "@types/node": "26.6.5",
     "typescript": "6.0.3",

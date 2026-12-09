@@ -1,5 +1,11 @@
 # @molecule/app-e2e
 
+## 1.3.3
+
+### Patch Changes
+
+- Default to a single Playwright worker on single-CPU environments to prevent memory and CPU contention.
+
 ## 1.3.2
 
 ### Patch Changes
