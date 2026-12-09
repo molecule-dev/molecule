@@ -185,7 +185,7 @@ async fn quiz_supports_all_question_types_and_grades_an_empty_quiz_as_zero() {
         .await,
         Err(Error::MissingProvider)
     ));
-    registry.bond(AI, model.clone());
+    registry.bond_named(AI, "rust-quiz-fixture", model.clone());
     let kinds = vec![
         QuestionType::MultipleChoice,
         QuestionType::TrueFalse,

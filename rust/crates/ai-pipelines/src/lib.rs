@@ -7,7 +7,7 @@ use std::{fmt, sync::LazyLock};
 
 use futures_util::StreamExt;
 use molecule_api::{
-    ai::{AI, Chat, Content, Event, Message, Role},
+    ai::{Chat, Content, Event, Message, Role, provider},
     bond::Registry,
 };
 use regex_lite::Regex;
@@ -69,7 +69,7 @@ async fn collect_chat(
     if prompt.len() > MAX_INPUT_BYTES {
         return Err(Error::SizeLimit);
     }
-    let provider = registry.require(AI).map_err(|_| Error::MissingProvider)?;
+    let provider = provider(registry, None).ok_or(Error::MissingProvider)?;
     let mut events = provider.chat(Chat {
         messages: vec![Message {
             role: Role::User,
