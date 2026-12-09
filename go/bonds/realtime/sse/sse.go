@@ -2,6 +2,7 @@
 package sse
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"io"
@@ -28,11 +29,13 @@ type Config struct {
 
 type Provider struct {
 	*realtimehub.Hub
-	cfg     Config
-	origins httpmiddleware.OriginPolicy
+	cfg        Config
+	origins    httpmiddleware.OriginPolicy
+	attachment realtimehub.HTTPAttachment
 }
 
 var _ realtime.Provider = (*Provider)(nil)
+var _ realtime.HTTPAttacher = (*Provider)(nil)
 var _ http.Handler = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
@@ -55,6 +58,15 @@ func New(cfg Config) (*Provider, error) {
 		return nil, err
 	}
 	return &Provider{Hub: hub, cfg: cfg, origins: origins}, nil
+}
+
+func (p *Provider) AttachHTTPServer(ctx context.Context, server *http.Server) error {
+	return p.attachment.Bind(ctx, server, p.cfg.Path, false, p)
+}
+
+func (p *Provider) Close() error {
+	p.attachment.Close()
+	return p.Hub.Close()
 }
 
 func (p *Provider) ServeHTTP(w http.ResponseWriter, r *http.Request) {

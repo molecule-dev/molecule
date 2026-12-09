@@ -26,11 +26,12 @@ type Config struct {
 
 type Provider struct {
 	*realtimehub.Hub
-	cfg     Config
-	engine  *socket.Server
-	handler http.Handler
-	origins httpmiddleware.OriginPolicy
-	close   sync.Once
+	cfg        Config
+	engine     *socket.Server
+	handler    http.Handler
+	origins    httpmiddleware.OriginPolicy
+	attachment realtimehub.HTTPAttachment
+	close      sync.Once
 }
 
 type session struct {
@@ -41,6 +42,7 @@ type session struct {
 }
 
 var _ realtime.Provider = (*Provider)(nil)
+var _ realtime.HTTPAttacher = (*Provider)(nil)
 var _ http.Handler = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
@@ -214,10 +216,15 @@ func (p *Provider) forward(client *socket.Socket, active session) {
 
 func (p *Provider) Close() error {
 	p.close.Do(func() {
+		p.attachment.Close()
 		_ = p.Hub.Close()
 		p.engine.Close(nil)
 	})
 	return nil
+}
+
+func (p *Provider) AttachHTTPServer(ctx context.Context, server *http.Server) error {
+	return p.attachment.Bind(ctx, server, p.cfg.Path, true, p)
 }
 
 func validPath(path string) bool {

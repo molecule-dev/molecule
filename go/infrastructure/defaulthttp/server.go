@@ -76,9 +76,7 @@ func NewHTTPServer(ctx context.Context, address string, options Options, hooks .
 			return nil, err
 		}
 	}
-	if provider, ok := bond.Get[interface {
-		AttachHTTPServer(context.Context, *http.Server) error
-	}](registry, realtime.Category); ok {
+	if provider, ok := bond.Get[realtime.HTTPAttacher](registry, realtime.Category); ok {
 		if err := provider.AttachHTTPServer(ctx, server); err != nil {
 			return nil, err
 		}

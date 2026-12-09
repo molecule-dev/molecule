@@ -77,6 +77,11 @@ type Provider interface {
 	Close() error
 }
 
+// HTTPAttacher connects a realtime provider to a shared server before it listens.
+type HTTPAttacher interface {
+	AttachHTTPServer(context.Context, *http.Server) error
+}
+
 type Frame struct {
 	Event string          `json:"event"`
 	Data  json.RawMessage `json:"data"`
