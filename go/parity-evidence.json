@@ -19686,7 +19686,7 @@
     ]
   },
   "@molecule/api-search-sqlite": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/search/sqlite/provider.go",
       "go/bonds/search/sqlite/query.go",
@@ -19739,6 +19739,24 @@
         "path": "go/bonds/search/sqlite/sqlite_test.go",
         "case": "TestSQLiteFTS5SearchAndPersistence",
         "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptSQLiteSearchBidirectionalLive",
+        "receipt": "go/evidence/local-live-sqlite-search-c22cd1e996.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SearchAndPersistence",
+        "receipt": "go/evidence/local-live-sqlite-search-c22cd1e996.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
+        "receipt": "go/evidence/local-live-sqlite-search-c22cd1e996.json"
       }
     ]
   },
