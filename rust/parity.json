@@ -15848,7 +15848,7 @@
       "dependencies": [
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "env_layers_keep_precedence_and_persist_private_updates_atomically",
@@ -15859,6 +15859,18 @@
           "case": "env_at_a_symbolic_link_replaces_the_target_without_replacing_the_link",
           "mode": "contract",
           "path": "rust/crates/secrets-env/tests/env_contract.rs"
+        },
+        {
+          "case": "env_keeps_read_only_targets_intact_and_accepts_a_later_writable_update",
+          "mode": "contract",
+          "path": "rust/crates/secrets-env/tests/env_contract.rs",
+          "receipt": "rust/evidence/secrets-env-storage-contract.json"
+        },
+        {
+          "case": "env_without_file_layers_uses_only_the_application_environment",
+          "mode": "contract",
+          "path": "rust/crates/secrets-env/tests/env_contract.rs",
+          "receipt": "rust/evidence/secrets-env-storage-contract.json"
         }
       ],
       "implementation": [
