@@ -10046,6 +10046,21 @@
         "case": "sqlite_legacy_device_tokens_keep_their_hash_scopes_and_metadata_after_upgrade",
         "mode": "contract",
         "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+      },
+      {
+        "case": "device_tokens_expose_the_canonical_storage_schema",
+        "mode": "contract",
+        "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+      },
+      {
+        "case": "postgres_legacy_device_tokens_preserve_rows_and_replace_the_lookup_index",
+        "mode": "local-live",
+        "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
+      },
+      {
+        "case": "mysql_legacy_device_tokens_preserve_rows_and_replace_the_lookup_index",
+        "mode": "local-live",
+        "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
       }
     ],
     "implementation": [
@@ -10055,7 +10070,7 @@
       "rust/crates/device-auth-token/schema/sqlite.sql",
       "rust/crates/device-auth-token/schema/mysql.sql"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-event-type": {
     "checks": [

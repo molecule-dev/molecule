@@ -5,7 +5,9 @@ use molecule_api::{
     bond::Registry,
     database::{Cell, DATABASE, Database, Parameter},
 };
-use molecule_api_device_auth_token::{DeviceTokens, Dialect, IssueToken, TokenError};
+use molecule_api_device_auth_token::{
+    DeviceTokens, Dialect, IssueToken, TABLE_NAME, TokenError, resource_definition,
+};
 #[cfg(feature = "mysql")]
 use molecule_api_sqlx::Mysql;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -17,7 +19,7 @@ fn device_token_utilities_match_typescript_hashes_and_never_infer_a_random_prefi
     use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
     use molecule_api_device_auth_token::utilities::{
         DEFAULT_PREFIX, MASKED_TAIL_LENGTH, PLAINTEXT_BYTES, constant_time_equal,
-        generate_plaintext_token, hash_plaintext_token,
+        generate_plaintext_token, hash_plaintext_token, mask_plaintext_token,
     };
 
     assert_eq!(
@@ -29,6 +31,17 @@ fn device_token_utilities_match_typescript_hashes_and_never_infer_a_random_prefi
     assert!(!constant_time_equal("rust-x", "rust-y"));
     assert!(constant_time_equal("", ""));
     assert!(!constant_time_equal("rust-é", "rust-e\u{301}"));
+    assert_eq!(
+        mask_plaintext_token("dvt_live_valid1234", None),
+        "dvt_live_…1234"
+    );
+    assert_eq!(mask_plaintext_token("legacy9876", None), "dvt_…9876");
+    assert_eq!(
+        mask_plaintext_token("fixture1234", Some("rust-example_")),
+        "rust-example_…1234"
+    );
+    let proof = format!("iot_test_{}B", "a_".repeat(21));
+    assert_eq!(mask_plaintext_token(&proof, None), "iot_test_…_a_B");
 
     for explicit in [None, Some("rust-live_"), Some("rust-device_2026_")] {
         let token = generate_plaintext_token(explicit).unwrap();
@@ -53,6 +66,26 @@ fn device_token_utilities_match_typescript_hashes_and_never_infer_a_random_prefi
             Err(TokenError::InvalidPrefix)
         ));
     }
+}
+
+#[test]
+fn device_tokens_expose_the_canonical_storage_schema() {
+    let schema = resource_definition();
+    assert_eq!(schema["name"], "DeviceAuthToken");
+    assert_eq!(schema["tableName"], TABLE_NAME);
+    assert_eq!(schema["schema"]["additionalProperties"], false);
+    assert_eq!(
+        schema["schema"]["properties"]["hashed_token"]["type"],
+        "string"
+    );
+    assert_eq!(
+        schema["schema"]["properties"]["scopes"]["items"]["type"],
+        "string"
+    );
+    assert_eq!(
+        schema["schema"]["required"],
+        serde_json::json!(["device_id", "hashed_token", "masked", "scopes", "version"])
+    );
 }
 
 #[tokio::test]
@@ -338,6 +371,14 @@ async fn verify_live_legacy(database: Arc<dyn Database>, dialect: Dialect, name:
 
     let registry = Registry::default();
     registry.register(DATABASE, database.clone()).unwrap();
+    if dialect == Dialect::Postgres {
+        let (first, second) = tokio::join!(
+            DeviceTokens::from_registry(&registry),
+            DeviceTokens::from_registry(&registry),
+        );
+        first.unwrap();
+        second.unwrap();
+    }
     for _ in 0..2 {
         let service = DeviceTokens::from_registry(&registry).await.unwrap();
         let token = service.verify(plaintext).await.unwrap().unwrap();

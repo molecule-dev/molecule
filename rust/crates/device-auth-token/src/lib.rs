@@ -20,6 +20,8 @@ pub mod utilities;
 use utilities::{constant_time_equal, generate_plaintext_token, hash_plaintext_token};
 
 const HASH_VERSION: u16 = 1;
+/// Canonical table used by the database schema and service operations.
+pub const TABLE_NAME: &str = "device_auth_tokens";
 const EMPTY_HASH: &str = "0000000000000000000000000000000000000000000000000000000000000000";
 const LEGACY_DEVICE_INDEX: &str = "device_auth_tokens_deviceId_index";
 const DEVICE_CREATED_INDEX: &str = "device_auth_tokens_device_created_index";
@@ -32,6 +34,32 @@ const LEGACY_COLUMNS: [(&str, &str); 7] = [
     ("expiresAt", "expires_at"),
     ("revokedAt", "revoked_at"),
 ];
+
+/// Storage metadata for the device token resource. The public token type omits the digest.
+pub fn resource_definition() -> Value {
+    serde_json::json!({
+        "name": "DeviceAuthToken",
+        "tableName": TABLE_NAME,
+        "schema": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+                "id": { "type": "string" },
+                "device_id": { "type": "string" },
+                "hashed_token": { "type": "string" },
+                "masked": { "type": "string" },
+                "scopes": { "type": "array", "items": { "type": "string" } },
+                "last_used_at": { "type": "string", "nullable": true },
+                "last_used_ip": { "type": "string", "nullable": true },
+                "expires_at": { "type": "string", "nullable": true },
+                "created_at": { "type": "string" },
+                "revoked_at": { "type": "string", "nullable": true },
+                "version": { "type": "integer" },
+            },
+            "required": ["device_id", "hashed_token", "masked", "scopes", "version"],
+        },
+    })
+}
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Dialect {
@@ -164,6 +192,12 @@ impl DeviceTokens {
             Dialect::Mysql => include_str!("../schema/mysql.sql"),
         };
         let mut migration = database.begin().await?;
+        if dialect == Dialect::Postgres {
+            migration.query(
+                "SELECT 1 FROM pg_advisory_xact_lock(hashtextextended('molecule-device-auth-tokens', 0))",
+                &[],
+            ).await?;
+        }
         upgrade_legacy_columns(migration.as_mut(), dialect).await?;
         for statement in schema
             .split(';')
@@ -317,6 +351,22 @@ async fn upgrade_legacy_columns(
     {
         return Err(TokenError::ConflictingLegacyColumn(current));
     }
+    if dialect == Dialect::Mysql {
+        let changes = LEGACY_COLUMNS
+            .iter()
+            .filter(|(old, _)| names.contains(old))
+            .map(|(old, new)| format!("RENAME COLUMN `{old}` TO `{new}`"))
+            .collect::<Vec<_>>();
+        if !changes.is_empty() {
+            migration
+                .query(
+                    &format!("ALTER TABLE `device_auth_tokens` {}", changes.join(", ")),
+                    &[],
+                )
+                .await?;
+        }
+        return Ok(());
+    }
     for (previous, current) in LEGACY_COLUMNS {
         if names.contains(previous) {
             migration.query(&format!("ALTER TABLE {quote}device_auth_tokens{quote} RENAME COLUMN {quote}{previous}{quote} TO {quote}{current}{quote}"), &[]).await?;
@@ -433,7 +483,7 @@ async fn issue(store: &DataStore<'_>, input: IssueToken) -> Result<IssuedToken, 
 }
 
 fn table() -> Identifier {
-    column("device_auth_tokens")
+    column(TABLE_NAME)
 }
 
 fn column(name: &str) -> Identifier {

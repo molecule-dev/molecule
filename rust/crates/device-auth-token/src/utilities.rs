@@ -21,8 +21,7 @@ impl PlaintextToken {
 
     /// Show the issuance prefix and the last four characters of the encoded token.
     pub fn masked(&self) -> String {
-        let tail = &self.value[self.value.len() - MASKED_TAIL_LENGTH..];
-        format!("{}…{tail}", &self.value[..self.prefix_len])
+        mask_plaintext_token(&self.value, Some(&self.value[..self.prefix_len]))
     }
 
     pub(crate) fn into_string(self) -> String {
@@ -50,6 +49,53 @@ pub fn generate_plaintext_token(prefix: Option<&str>) -> Result<PlaintextToken, 
 
 pub fn hash_plaintext_token(plaintext: &str) -> String {
     format!("{:x}", Sha256::digest(plaintext.as_bytes()))
+}
+
+/// Display the trusted issuance prefix and the last four characters of a device token.
+/// For existing tokens, prefer the stored mask. An omitted prefix recognizes the legacy format.
+pub fn mask_plaintext_token(plaintext: &str, prefix: Option<&str>) -> String {
+    let resolved = prefix.unwrap_or_else(|| inferred_prefix(plaintext));
+    let mut units = 0;
+    let start = plaintext
+        .char_indices()
+        .rev()
+        .take_while(|(_, value)| {
+            units += value.len_utf16();
+            units <= MASKED_TAIL_LENGTH
+        })
+        .last()
+        .map_or(plaintext.len(), |(index, _)| index);
+    format!("{resolved}…{}", &plaintext[start..])
+}
+
+fn inferred_prefix(plaintext: &str) -> &str {
+    let encoded_length = (PLAINTEXT_BYTES * 8).div_ceil(6);
+    if let Some((prefix, random)) =
+        plaintext.split_at_checked(plaintext.len().saturating_sub(encoded_length))
+        && !prefix.is_empty()
+        && prefix.ends_with('_')
+        && prefix
+            .bytes()
+            .all(|value| value.is_ascii_alphanumeric() || matches!(value, b'_' | b'-'))
+        && random
+            .bytes()
+            .all(|value| value.is_ascii_alphanumeric() || matches!(value, b'_' | b'-'))
+    {
+        return prefix;
+    }
+    let length: usize = plaintext
+        .split_inclusive('_')
+        .map_while(|segment| {
+            let word = segment.strip_suffix('_')?;
+            (!word.is_empty() && word.bytes().all(|value| value.is_ascii_lowercase()))
+                .then_some(segment.len())
+        })
+        .sum();
+    if length == 0 {
+        DEFAULT_PREFIX
+    } else {
+        &plaintext[..length]
+    }
 }
 
 /// Compare UTF-8 bytes without branching on the location of a differing byte.
