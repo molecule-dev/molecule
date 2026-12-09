@@ -44,9 +44,20 @@ func TestSSEProtocol(t *testing.T) {
 }
 
 func TestSSEVerifiesHandshakeCredentialsAndBodyLimit(t *testing.T) {
-	provider, err := sse.New(sse.Config{})
+	headers := http.Header{"X-Go-Stream": {"go-original", "go-second"}}
+	provider, err := sse.New(sse.Config{Headers: headers})
 	if err != nil {
 		t.Fatal(err)
+	}
+	headers["X-Go-Stream"][0] = "go-mutation"
+	for name, value := range map[string]string{
+		"Access-Control-Allow-Origin": "*",
+		"Content-Length":              "500",
+		"X-Go-Fixture":                "go-bad\r\nX-Go-Unwanted: injected",
+	} {
+		if _, err := sse.New(sse.Config{Headers: http.Header{name: {value}}}); !errors.Is(err, realtime.ErrInvalid) {
+			t.Fatalf("unsafe SSE configuration for %s was accepted", name)
+		}
 	}
 	connected := make(chan string, 2)
 	provider.OnConnection(func(id string) { connected <- id })
@@ -71,6 +82,9 @@ func TestSSEVerifiesHandshakeCredentialsAndBodyLimit(t *testing.T) {
 		t.Cleanup(func() { _ = response.Body.Close() })
 		if response.StatusCode != http.StatusOK {
 			t.Fatalf("SSE subscription returned HTTP %d", response.StatusCode)
+		}
+		if values := response.Header.Values("X-Go-Stream"); len(values) != 2 || values[0] != "go-original" || values[1] != "go-second" {
+			t.Fatal("SSE headers lost their configured values or kept caller-owned mutable state")
 		}
 		select {
 		case id := <-connected:

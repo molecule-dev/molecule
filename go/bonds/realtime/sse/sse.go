@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"golang.org/x/net/http/httpguts"
+
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/internal/realtimehub"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -22,6 +24,8 @@ type Config struct {
 	KeepAlive                                          time.Duration
 	MaxClients, MaxRooms, MaxRoomsPerClient, QueueSize int
 	AllowUnrestrictedJoins                             bool
+	// Headers adds response headers to streams without changing their framing or CORS policy.
+	Headers http.Header
 	// Authenticate binds stream operations to an application-verified account.
 	// Follow-up POSTs also match credentials used to establish the stream.
 	Authenticate func(*http.Request) (string, bool)
@@ -48,6 +52,11 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.KeepAlive == 0 {
 		cfg.KeepAlive = 30 * time.Second
 	}
+	headers, err := streamHeaders(cfg.Headers)
+	if err != nil {
+		return nil, err
+	}
+	cfg.Headers = headers
 	origins, err := httpmiddleware.NewOriginPolicy(cfg.AllowedOrigins)
 	if err != nil {
 		return nil, err
@@ -58,6 +67,31 @@ func New(cfg Config) (*Provider, error) {
 		return nil, err
 	}
 	return &Provider{Hub: hub, cfg: cfg, origins: origins}, nil
+}
+
+func streamHeaders(input http.Header) (http.Header, error) {
+	headers := make(http.Header, len(input))
+	for key, values := range input {
+		if !httpguts.ValidHeaderFieldName(key) {
+			return nil, realtime.ErrInvalid
+		}
+		name := http.CanonicalHeaderKey(key)
+		switch name {
+		case "Cache-Control", "Connection", "Content-Encoding", "Content-Length", "Content-Type", "Keep-Alive",
+			"Set-Cookie", "Trailer", "Transfer-Encoding", "Upgrade", "Vary", "X-Accel-Buffering":
+			return nil, realtime.ErrInvalid
+		}
+		if strings.HasPrefix(name, "Access-Control-") {
+			return nil, realtime.ErrInvalid
+		}
+		for _, value := range values {
+			if !httpguts.ValidHeaderFieldValue(value) {
+				return nil, realtime.ErrInvalid
+			}
+			headers.Add(name, value)
+		}
+	}
+	return headers, nil
 }
 
 func (p *Provider) AttachHTTPServer(ctx context.Context, server *http.Server) error {
@@ -130,6 +164,11 @@ func (p *Provider) subscribe(w http.ResponseWriter, r *http.Request, user string
 		return
 	}
 	defer p.Disconnect(id, "connection closed")
+	for name, values := range p.cfg.Headers {
+		for _, value := range values {
+			w.Header().Add(name, value)
+		}
+	}
 	w.Header().Set("Content-Type", "text/event-stream; charset=utf-8")
 	w.Header().Set("Cache-Control", "no-store")
 	w.Header().Set("X-Accel-Buffering", "no")
