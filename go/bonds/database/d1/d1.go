@@ -7,8 +7,11 @@ import (
 	"errors"
 	"math"
 	"regexp"
+	"strconv"
 	"strings"
 	"time"
+
+	"github.com/ncruces/go-sqlite3"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
@@ -24,6 +27,12 @@ var (
 )
 
 var sqliteCode = regexp.MustCompile(`^SQLITE_[A-Z0-9_]{1,60}$`)
+
+type bindingError struct{ cause error }
+
+func (e *bindingError) Error() string        { return ErrRemote.Error() }
+func (e *bindingError) Unwrap() error        { return e.cause }
+func (e *bindingError) Is(target error) bool { return target == ErrRemote }
 
 type Statement struct {
 	SQL    string `json:"sql"`
@@ -244,11 +253,15 @@ func (p *Pool) failure(ctx context.Context, operation string, err error) error {
 	}
 	code := "D1Error"
 	var coded interface{ SQLiteCode() string }
-	if errors.As(err, &coded) && sqliteCode.MatchString(coded.SQLiteCode()) {
+	var native *sqlite3.Error
+	switch {
+	case errors.As(err, &coded) && sqliteCode.MatchString(coded.SQLiteCode()):
 		code = coded.SQLiteCode()
+	case errors.As(err, &native):
+		code = strconv.FormatUint(uint64(native.ExtendedCode()), 10)
 	}
 	if p.observe != nil {
 		p.observe(database.Failure{Bond: "database-d1", Operation: operation, Code: code})
 	}
-	return ErrRemote
+	return &bindingError{cause: err}
 }

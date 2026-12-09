@@ -12,6 +12,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/ncruces/go-sqlite3"
+
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
@@ -54,7 +56,8 @@ func TestD1BindingAgainstNativeSQLite(t *testing.T) {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = native.Close() })
-	p, err := New(Config{Binding: sqliteBinding{native}})
+	var failure database.Failure
+	p, err := New(Config{Binding: sqliteBinding{native}, ObserveFailure: func(item database.Failure) { failure = item }})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -97,7 +100,8 @@ func TestD1BindingAgainstNativeSQLite(t *testing.T) {
 	if _, err := p.Batch(ctx, []Statement{
 		{SQL: insert, Params: []any{"go-two", "go-batch", false}},
 		{SQL: insert, Params: []any{"go-one", "go-conflict", false}},
-	}); !errors.Is(err, ErrRemote) {
+	}); !errors.Is(err, ErrRemote) || !errors.Is(err, sqlite3.CONSTRAINT_PRIMARYKEY) ||
+		failure != (database.Failure{Bond: "database-d1", Operation: "batch", Code: "1555"}) || strings.Contains(err.Error(), "go-items") {
 		t.Fatalf("failed atomic batch reported success: %v", err)
 	}
 	if found, err := store.FindByID(ctx, "go-items", "go-two"); found != nil || err != nil {
@@ -185,7 +189,9 @@ func TestD1CloudflareRESTProtocol(t *testing.T) {
 		!reflect.DeepEqual(rows.Values, [][]any{{int64(3), "go-row"}, {int64(4), "go-row-2"}}) {
 		t.Fatalf("D1 response rows and ordering: %+v %v", rows, err)
 	}
+	var httpStatus cloudflareError
 	if _, err := pool.Query(t.Context(), "SELECT go_private"); !errors.Is(err, ErrRemote) || strings.Contains(err.Error(), "go-sensitive-fixture") ||
+		!errors.As(err, &httpStatus) || int(httpStatus) != http.StatusServiceUnavailable ||
 		failure != (database.Failure{Bond: "database-d1", Operation: "query", Code: "D1Error"}) {
 		t.Fatalf("D1 error leaked upstream data or lost telemetry: %+v %v", failure, err)
 	}
