@@ -32,6 +32,7 @@ import type {
 } from './types.js'
 import { legacyMessage, MESSAGE_ID } from './validation.js'
 
+const BUSY_TIMEOUT_MS = 5_000
 const DEFAULT_LEASE_MS = 30_000
 const DELIVERY_SUFFIX = '.delivered'
 const EPOCH = '1970-01-01T00:00:00.000Z'
@@ -39,7 +40,53 @@ const LEGACY_UNREADABLE = 'legacy-unreadable'
 const RECENT_WRITE_MS = 60_000
 /** Base-36 digits of the largest SQLite rowid, so the id's sequence part sorts numerically. */
 const SEQUENCE_WIDTH = 13
+const SLEEP_BUFFER = new Int32Array(new SharedArrayBuffer(4))
+const SQLITE_BUSY = 5
+const SQLITE_LOCKED = 6
 const UNREADABLE = Symbol('unreadable legacy JSON')
+const WAL_RETRY_BASE_MS = 10
+const WAL_RETRY_CAP_MS = 200
+
+const isSqliteBusy = (error: unknown): boolean => {
+  if (typeof error !== 'object' || error === null || !('errcode' in error)) return false
+  return error.errcode === SQLITE_BUSY || error.errcode === SQLITE_LOCKED
+}
+
+const sleepSync = (ms: number): void => {
+  Atomics.wait(SLEEP_BUFFER, 0, 0, ms)
+}
+
+/**
+ * Enable WAL mode, retrying SQLite's immediate busy error when two processes
+ * open a fresh DELETE-mode database at the same time (SQLite skips
+ * `busy_timeout` on a journal-mode lock-upgrade conflict).
+ */
+const enableWalMode = (db: DatabaseSync): void => {
+  const deadline = Date.now() + BUSY_TIMEOUT_MS
+  let delay = WAL_RETRY_BASE_MS
+  for (;;) {
+    try {
+      const current = db.prepare('PRAGMA journal_mode').get()
+      if (
+        typeof current === 'object' &&
+        current !== null &&
+        'journal_mode' in current &&
+        typeof current.journal_mode === 'string' &&
+        current.journal_mode.toLowerCase() === 'wal'
+      ) {
+        return
+      }
+      db.exec('PRAGMA journal_mode = WAL')
+      return
+    } catch (error) {
+      if (!isSqliteBusy(error) || Date.now() >= deadline) throw error
+      const jitter = Math.floor(Math.random() * delay)
+      const remaining = Math.max(1, deadline - Date.now())
+      sleepSync(Math.min(delay + jitter, remaining))
+      delay = Math.min(delay * 2, WAL_RETRY_CAP_MS)
+    }
+  }
+}
 
 type MessageRow = {
   id: string
@@ -91,8 +138,8 @@ export class ParacrineDatabase {
     this.db = new DatabaseSync(filename)
     try {
       chmodSync(filename, 0o600)
-      this.db.exec('PRAGMA busy_timeout = 5000')
-      this.db.exec('PRAGMA journal_mode = WAL')
+      this.db.exec(`PRAGMA busy_timeout = ${BUSY_TIMEOUT_MS}`)
+      enableWalMode(this.db)
       this.db.exec('PRAGMA synchronous = FULL')
       this.db.exec('PRAGMA foreign_keys = ON')
       this.transaction(() => {
