@@ -160,6 +160,68 @@ func TestCaptureSetupMethodsRefundAndSnapshots(t *testing.T) {
 	}
 }
 
+func TestCaptureUserSubscriptionAndPortal(t *testing.T) {
+	p, clock := captureFixture(t, true)
+	ctx := t.Context()
+	buyer := UserSubscriptionUpdate{UserID: "go-capture-buyer", NewProductID: "price_go-monthly"}
+	if portal, err := p.CreateUserPortal(ctx, buyer.UserID, ""); err != nil || portal != nil {
+		t.Fatal("looking up a portal created a customer")
+	}
+	first, err := p.UpdateUserSubscription(ctx, buyer)
+	if err != nil || first.Updated || first.Subscription != nil || first.CheckoutURL == "" {
+		t.Fatalf("new buyer did not receive a checkout: %+v, %v", first, err)
+	}
+	var wg sync.WaitGroup
+	for range 12 {
+		wg.Go(func() {
+			retry, err := p.UpdateUserSubscription(ctx, buyer)
+			if err != nil || retry != first {
+				t.Error("a concurrent retry did not reuse the checkout")
+			}
+		})
+	}
+	wg.Wait()
+	if count := len(p.Snapshot().Checkouts); count != 1 {
+		t.Fatalf("concurrent retries created %d checkouts", count)
+	}
+	*clock = clock.Add(5 * time.Minute)
+	second, err := p.UpdateUserSubscription(ctx, buyer)
+	if err != nil || second.CheckoutURL == "" || second.CheckoutURL == first.CheckoutURL {
+		t.Fatal("checkout session was reused beyond its retry window")
+	}
+	sessions := p.Snapshot().Checkouts
+	paid, err := p.CompleteCheckout(sessions[1].ID, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	buyer.NewProductID = "price_go-yearly"
+	changed, err := p.UpdateUserSubscription(ctx, buyer)
+	if err != nil || !changed.Updated || changed.CheckoutURL != "" || changed.Subscription == nil || !changed.Subscription.AutoRenews {
+		t.Fatalf("paid account did not keep its subscription: %+v, %v", changed, err)
+	}
+	if own, err := p.CreateUserPortal(ctx, buyer.UserID, ""); err != nil || own == nil || own.URL == "" {
+		t.Fatal("existing buyer could not open the portal")
+	}
+	if foreign, err := p.CreateUserPortal(ctx, "go-capture-other", ""); err != nil || foreign != nil {
+		t.Fatal("a foreign user could open a portal")
+	}
+	if canceled, err := p.CancelUserSubscription(ctx, "go-capture-other"); err != nil || canceled {
+		t.Fatal("a foreign user scheduled a cancellation")
+	}
+	if _, err := p.FailRenewal(paid.SubscriptionID); err != nil {
+		t.Fatal(err)
+	}
+	if unusable, err := p.UpdateUserSubscription(ctx, buyer); err != nil || unusable != (UserSubscriptionResult{}) {
+		t.Fatal("a delinquent subscription could change plan or start an extra checkout")
+	}
+	if canceled, err := p.CancelUserSubscription(ctx, buyer.UserID); err != nil || !canceled {
+		t.Fatal("buyer could not schedule cancellation")
+	}
+	if snapshot := p.Snapshot(); len(snapshot.Checkouts) != 2 || len(snapshot.Subscriptions) != 1 || !snapshot.Subscriptions[0].CancelAtPeriodEnd {
+		t.Fatal("user operations mutated unrelated billing state")
+	}
+}
+
 func TestCaptureIsolatedConcurrentCheckout(t *testing.T) {
 	p, _ := captureFixture(t, false)
 	input := payments.Checkout{PriceID: "price_go-monthly", ReferenceID: "go-concurrent", IdempotencyKey: "go-parallel"}

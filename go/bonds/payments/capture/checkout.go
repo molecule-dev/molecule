@@ -236,6 +236,11 @@ func (p *Provider) CreateCheckout(ctx context.Context, req payments.Checkout) (p
 	}
 	p.ledger.mu.Lock()
 	defer p.ledger.mu.Unlock()
+	return p.checkout(req, price)
+}
+
+// checkout creates a session while the caller holds the ledger lock.
+func (p *Provider) checkout(req payments.Checkout, price Price) (payments.HostedSession, error) {
 	prior, hash, err := p.operation("checkout", req.IdempotencyKey, req)
 	if err != nil {
 		return payments.HostedSession{}, err
@@ -253,13 +258,9 @@ func (p *Provider) CreateCheckout(ctx context.Context, req payments.Checkout) (p
 			return payments.HostedSession{}, payments.ErrInvalidProof
 		}
 	} else {
-		for _, entry := range p.ledger.records.Customers {
-			if entry.UserID == pending.UserID {
-				pending.CustomerID = entry.ID
-				break
-			}
-		}
-		if pending.CustomerID == "" {
+		if customer := p.customerForUser(pending.UserID); customer != nil {
+			pending.CustomerID = customer.ID
+		} else {
 			pending.CustomerID = p.addCustomer(pending.UserID)
 		}
 	}
@@ -347,6 +348,11 @@ func (p *Provider) Portal(ctx context.Context, customerID, destination string) (
 	if customer == nil {
 		return payments.HostedSession{}, ErrNotFound
 	}
+	return p.portal(customer, destination)
+}
+
+// portal creates a billing portal receipt while the caller holds the ledger lock.
+func (p *Provider) portal(customer *Customer, destination string) (payments.HostedSession, error) {
 	if !sameOrigin(destination, p.config.Redirects.Origin()) {
 		var err error
 		destination, err = p.config.Redirects.BillingPortal(destination)
