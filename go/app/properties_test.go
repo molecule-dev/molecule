@@ -69,6 +69,16 @@ func propertyHTTP(t *testing.T, pool database.Pool) {
 	checkError(f.call(401, "POST", root, "", "{}"), "unauthorized")
 	checkError(f.call(400, "POST", root, owner, "{}"), "nameRequired")
 	checkError(f.call(400, "POST", root, owner, `{"name":"Go missing address"}`), "addressRequired")
+	missing := httptest.NewRequest(http.MethodGet, root+"/"+randomID(), nil)
+	missing.Header.Set("Accept-Language", "de;q=0.3, fr-CA;q=0.9")
+	localized := httptest.NewRecorder()
+	f.runtime.ServeHTTP(localized, missing)
+	var localizedError httpmiddleware.ErrorBody
+	if localized.Code != http.StatusNotFound || json.Unmarshal(localized.Body.Bytes(), &localizedError) != nil ||
+		localizedError.ErrorKey != "property.error.notFound" || localizedError.Error != "Propriété introuvable" ||
+		!strings.Contains(strings.Join(localized.Header().Values("Vary"), ","), "Accept-Language") {
+		t.Fatal("property route lost its synced locale or translation response metadata")
+	}
 	const location = `"addressLine1":" Go street ","city":" Go town ","countryCode":" ee "`
 	checkError(f.call(400, "POST", root, owner, `{"name":"👋",`+location+`}`), "invalidName")
 	first := read(f.call(201, "POST", root, owner, `{"name":" Go café ","ownerId":"`+otherID+`",`+location+
