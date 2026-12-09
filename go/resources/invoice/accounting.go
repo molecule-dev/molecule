@@ -21,6 +21,13 @@ func (s *Service) edit(ctx context.Context, userID, id string, fn func(context.C
 		if !locked {
 			return ErrNotFound
 		}
+		row, err := tx.UpdateMany(ctx, table, []database.Condition{eq("id", id), eq("user_id", userID)}, database.Record{"id": id})
+		if err != nil {
+			return err
+		}
+		if row.Affected != 1 {
+			return ErrNotFound
+		}
 		invoice, err := get(ctx, tx, userID, id)
 		if err != nil {
 			return err

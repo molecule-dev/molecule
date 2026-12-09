@@ -48,6 +48,14 @@ func (s *Store) WithinTransaction(ctx context.Context, fn func(context.Context, 
 	})
 }
 
+func (s *Store) LockKey(ctx context.Context, key string) (bool, error) {
+	locker, ok := transaction.Executor(ctx, s.db).(database.TransactionKeyLocker)
+	if !ok {
+		return false, nil
+	}
+	return locker.LockKey(ctx, key)
+}
+
 var sqlIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 var sqlTableIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 

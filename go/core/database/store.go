@@ -85,6 +85,12 @@ type TransactionalDataStore interface {
 	WithinTransaction(context.Context, func(context.Context, DataStore) error) error
 }
 
+// TransactionKeyLocker is an optional transaction-scoped named lock.
+// A false return means that the current database has no compatible named lock.
+type TransactionKeyLocker interface {
+	LockKey(context.Context, string) (bool, error)
+}
+
 // Stores creates a resource data store backed by a database bond.
 type Stores interface {
 	DataStore() DataStore

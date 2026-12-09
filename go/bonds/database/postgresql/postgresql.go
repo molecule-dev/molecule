@@ -186,6 +186,11 @@ func (p *Pool) WithinTransaction(ctx context.Context, fn func(context.Context, d
 	return transaction.Within(ctx, p, fn)
 }
 
+func (tx *txHandle) LockKey(ctx context.Context, key string) (bool, error) {
+	_, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`, key)
+	return true, err
+}
+
 func (p *Pool) record(operation string, err error) {
 	if p.observe == nil || err == nil {
 		return

@@ -26,6 +26,7 @@ var invoiceSchema = []string{
 		"created_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP, "updated_at" TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP
 	)`,
 	`CREATE INDEX IF NOT EXISTS "invoices_user_id_index" ON "invoices" ("user_id")`,
+	`CREATE INDEX IF NOT EXISTS "invoices_user_number_index" ON "invoices" ("user_id", "number")`,
 	`CREATE INDEX IF NOT EXISTS "invoices_client_id_index" ON "invoices" ("client_id")`,
 	`CREATE INDEX IF NOT EXISTS "invoices_status_index" ON "invoices" ("status")`,
 	`CREATE INDEX IF NOT EXISTS "invoices_issue_date_index" ON "invoices" ("issue_date")`,

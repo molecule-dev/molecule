@@ -145,7 +145,12 @@ func nextNumber(ctx context.Context, tx database.DataStore, userID string, year 
 		return "", err
 	}
 	var count int64
-	if stored == nil {
+	if stored != nil {
+		count, _ = stored["last_number"].(int64)
+		if count < 1 {
+			return "", errors.New("invoice: invalid sequence")
+		}
+	} else {
 		legacy, err := tx.FindMany(ctx, table, database.FindOptions{Where: []database.Condition{eq("user_id", userID)}, Select: []string{"number"}})
 		if err != nil {
 			return "", err
@@ -160,23 +165,29 @@ func nextNumber(ctx context.Context, tx database.DataStore, userID string, year 
 				}
 			}
 		}
-		if count == math.MaxInt64 {
-			return "", errors.New("invoice: numbering exhausted")
-		}
-		_, err = tx.Create(ctx, sequence, database.Record{"id": userID, "last_number": count + 1})
+	}
+	var number string
+	for count < math.MaxInt64 {
+		count++
+		candidate := fmt.Sprintf("INV-%d-%04d", year, count)
+		occupied, err := tx.Count(ctx, table, []database.Condition{eq("user_id", userID), eq("number", candidate)})
 		if err != nil {
 			return "", err
 		}
-	} else {
-		count, _ = stored["last_number"].(int64)
-		if count < 1 || count == math.MaxInt64 {
-			return "", errors.New("invoice: invalid sequence")
-		}
-		if _, err := tx.UpdateByID(ctx, sequence, userID, database.Record{"last_number": count + 1}); err != nil {
-			return "", err
+		if occupied == 0 {
+			number = candidate
+			break
 		}
 	}
-	return fmt.Sprintf("INV-%d-%04d", year, count+1), nil
+	if number == "" {
+		return "", errors.New("invoice: numbering exhausted")
+	}
+	if stored == nil {
+		_, err = tx.Create(ctx, sequence, database.Record{"id": userID, "last_number": count})
+	} else {
+		_, err = tx.UpdateByID(ctx, sequence, userID, database.Record{"last_number": count})
+	}
+	return number, err
 }
 
 func (s *Service) Create(ctx context.Context, userID string, input CreateInput) (Invoice, error) {
@@ -215,6 +226,11 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 	id, now := uuid.New(), s.clock().UTC()
 	var result Invoice
 	err = s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+		if locker, ok := tx.(database.TransactionKeyLocker); ok {
+			if _, err := locker.LockKey(ctx, "invoice:number:"+userID); err != nil {
+				return err
+			}
+		}
 		locked, err := resourcewire.LockOwner(ctx, tx, userID)
 		if err != nil {
 			return err
