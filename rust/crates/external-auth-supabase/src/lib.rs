@@ -15,6 +15,7 @@ use molecule_api::{
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
 use reqwest::RequestBuilder;
 use serde::Deserialize;
+use serde_json::Value;
 use url::Url;
 
 const TIMEOUT: Duration = Duration::from_secs(30);
@@ -197,7 +198,7 @@ impl Client {
 #[derive(Deserialize)]
 struct Identity {
     id: String,
-    email: Option<String>,
+    email: Option<Value>,
 }
 
 #[async_trait]
@@ -220,7 +221,9 @@ impl ExternalAuthProvider for Supabase {
             .filter(|row| !row.id.is_empty())
             .map(|row| ExternalUser {
                 user_id: row.id,
-                email: row.email,
+                email: row
+                    .email
+                    .and_then(|value| value.as_str().map(str::to_owned)),
             }))
     }
 }

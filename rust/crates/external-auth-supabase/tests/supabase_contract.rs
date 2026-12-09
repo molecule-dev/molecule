@@ -33,6 +33,9 @@ async fn vendor(
         Some("Bearer rust-user-no-email") => {
             Json(json!({"id":"rust-user-id-2","email":null})).into_response()
         }
+        Some("Bearer rust-user-malformed-email") => {
+            Json(json!({"id":"rust-user-id-3","email":42})).into_response()
+        }
         Some("Bearer rust-error") => {
             (StatusCode::INTERNAL_SERVER_ERROR, "rust-credential-echo").into_response()
         }
@@ -104,6 +107,16 @@ async fn supabase_verifies_only_through_the_bonded_project_and_separates_admin_c
     assert_eq!(
         serde_json::to_value(anonymous).unwrap(),
         json!({"userId":"rust-user-id-2"})
+    );
+    calls.try_recv().unwrap();
+    let malformed_email =
+        verify_user_token(&registry, &SecretValue::new("rust-user-malformed-email"))
+            .await
+            .unwrap()
+            .unwrap();
+    assert_eq!(
+        serde_json::to_value(malformed_email).unwrap(),
+        json!({"userId":"rust-user-id-3"})
     );
     calls.try_recv().unwrap();
     for token in [
