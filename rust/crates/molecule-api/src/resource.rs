@@ -1,4 +1,8 @@
-//! HTTP error responses shared by Molecule resources.
+//! HTTP conventions shared by Molecule resources.
+
+mod request;
+
+pub use request::{HandlerFuture, RequestMapping, WireMapping, adapt_handler};
 
 use std::borrow::Cow;
 use std::sync::Arc;
