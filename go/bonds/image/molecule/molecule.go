@@ -5,6 +5,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 	"time"
 
@@ -14,8 +15,11 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/imagewire"
 )
 
-const MaxImageBytes = 8 << 20
-const MaxOperations = 6
+const (
+	DefaultServicesURL = hostedwire.DefaultServicesURL
+	MaxImageBytes      = 8 << 20
+	MaxOperations      = 6
+)
 
 // Config configures the endpoint and its project credential.
 type Config hostedwire.Config
@@ -119,11 +123,15 @@ func New(config Config) (*Provider, error) {
 func (*Provider) Name() string { return "molecule" }
 
 func (p *Provider) Transform(ctx context.Context, input []byte, operations []Operation) (Result, error) {
-	if len(input) == 0 || len(operations) == 0 {
+	if len(input) == 0 {
 		return Result{}, invalidInput()
 	}
 	if len(input) > MaxImageBytes || len(operations) > MaxOperations {
-		return Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"}
+		return Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge",
+			Hint: refusalHint(http.StatusRequestEntityTooLarge)}
+	}
+	if len(operations) == 0 {
+		return Result{}, invalidInput()
 	}
 	steps := make([]any, len(operations))
 	for i, operation := range operations {
@@ -137,6 +145,10 @@ func (p *Provider) Transform(ctx context.Context, input []byte, operations []Ope
 		Ops   []any  `json:"ops"`
 	}{base64.StdEncoding.EncodeToString(input), steps})
 	if err != nil {
+		var refusal *ServiceError
+		if errors.As(err, &refusal) {
+			refusal.Hint = refusalHint(refusal.Status)
+		}
 		return Result{}, err
 	}
 	format := bondimage.Format(result.Format)
@@ -189,9 +201,27 @@ func (p *Provider) Flop(ctx context.Context, input []byte) ([]byte, error) {
 }
 
 func (*Provider) GetMetadata(context.Context, []byte) (bondimage.Metadata, error) {
-	return bondimage.Metadata{}, invalidInput()
+	return bondimage.Metadata{}, &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput",
+		Hint: "Use Transform to read the resulting image's width, height, format, and byte count."}
 }
 
 func invalidInput() error {
 	return &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput"}
+}
+
+func refusalHint(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return "Set MOLECULE_API_KEY to an active project API key with broker or broker:image scope."
+	case http.StatusPaymentRequired:
+		return "Enable usage billing on molecule.dev or configure a local image provider."
+	case http.StatusRequestEntityTooLarge:
+		return "Use images up to 8 MiB and pipelines of at most six operations."
+	case http.StatusTooManyRequests:
+		return "Slow down and retry after the indicated delay."
+	case http.StatusServiceUnavailable:
+		return "Retry after the indicated service pause."
+	default:
+		return ""
+	}
 }
