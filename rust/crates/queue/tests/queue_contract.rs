@@ -190,6 +190,37 @@ async fn queue_lifecycle(provider: &dyn QueueProvider) {
 }
 
 #[tokio::test]
+async fn memory_lists_queues_in_creation_order_after_deletion_and_recreation() {
+    let provider = Memory::default();
+    let first = QueueName::new("rust-z").unwrap();
+    let second = QueueName::new("rust-a").unwrap();
+    let third = QueueName::new("rust-m").unwrap();
+    let previous = provider.queue(first.clone()).await.unwrap();
+    provider
+        .create_queue(second.clone(), CreateOptions::default())
+        .await
+        .unwrap();
+    provider.queue(third.clone()).await.unwrap();
+    provider.queue(second.clone()).await.unwrap();
+    assert_eq!(
+        provider.list_queues().await.unwrap(),
+        [first.clone(), second.clone(), third.clone()]
+    );
+    provider.delete_queue(first.clone()).await.unwrap();
+    let current = provider.queue(first.clone()).await.unwrap();
+    assert_eq!(
+        provider.list_queues().await.unwrap(),
+        [second, third, first]
+    );
+    assert_eq!(
+        previous.send(Message::new(json!("rust-old"))).await,
+        Err(QueueError::Closed)
+    );
+    current.send(Message::new(json!("rust-new"))).await.unwrap();
+    assert_eq!(current.size().await.unwrap(), 1);
+}
+
+#[tokio::test]
 async fn memory_queue_contract_and_expired_receipts() {
     queue_lifecycle(&Memory::default()).await;
     let provider = Memory::default();

@@ -6,6 +6,7 @@ rust-version.workspace = true
 license.workspace = true
 
 [dependencies]
+indexmap.workspace = true
 lapin.workspace = true
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 redis.workspace = true

@@ -6920,6 +6920,7 @@ dependencies = [
 name = "molecule-api-queue"
 version = "0.1.0"
 dependencies = [
+ "indexmap",
  "lapin",
  "molecule-api",
  "redis",

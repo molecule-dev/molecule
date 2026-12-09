@@ -1,8 +1,9 @@
-use std::collections::{BTreeMap, HashMap, HashSet, VecDeque};
+use std::collections::{HashMap, HashSet, VecDeque};
 use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::{Duration, SystemTime};
 
+use indexmap::IndexMap;
 use molecule_api::queue::{
     CreateOptions, Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName,
     QueueProvider, Receipt, ReceiveOptions,
@@ -41,7 +42,7 @@ impl Default for MemoryOptions {
 
 #[derive(Default)]
 struct Provider {
-    queues: BTreeMap<QueueName, Arc<MemoryQueue>>,
+    queues: IndexMap<QueueName, Arc<MemoryQueue>>,
     closed: bool,
 }
 
@@ -148,7 +149,7 @@ impl QueueProvider for Memory {
                 .lock()
                 .expect("queue provider lock poisoned")
                 .queues
-                .remove(&name);
+                .shift_remove(&name);
             if let Some(queue) = queue {
                 queue.close();
             }

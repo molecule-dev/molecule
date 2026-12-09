@@ -9066,6 +9066,11 @@
         "path": "rust/crates/queue/tests/queue_contract.rs"
       },
       {
+        "case": "memory_lists_queues_in_creation_order_after_deletion_and_recreation",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      },
+      {
         "case": "memory_fifo_preserves_group_order_and_bounded_deduplication",
         "mode": "contract",
         "path": "rust/crates/queue/tests/queue_contract.rs"
