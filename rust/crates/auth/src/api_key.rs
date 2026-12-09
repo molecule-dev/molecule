@@ -4,15 +4,18 @@ use std::sync::Arc;
 
 use base64::Engine;
 use base64::engine::general_purpose::URL_SAFE_NO_PAD;
-use chrono::{DateTime, SecondsFormat, Utc};
-use molecule_api::database::{Connection, Database, DatabaseError, ErrorKind, Parameter, Row};
+use chrono::{DateTime, Utc};
+use molecule_api::database::{
+    Cell, Connection, Database, DatabaseError, ErrorKind, Field, Parameter, ParameterType, Row,
+    Transaction,
+};
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 use subtle::ConstantTimeEq;
 use uuid::Uuid;
 
 use crate::store::{
-    AccountColumns, AccountId, decode_error, identifier, nullable, required, text, timestamp,
+    AccountColumns, AccountId, AccountTimestamp, decode_error, identifier, required, text,
 };
 
 const DEFAULT_PREFIX: &str = "sk_";
@@ -58,7 +61,34 @@ pub struct IssuedKey {
 #[derive(Clone)]
 pub struct ApiKeys {
     database: Arc<dyn Database>,
-    columns: AccountColumns,
+    columns: KeyColumns,
+}
+
+#[derive(Clone, Copy)]
+struct KeyColumns {
+    record: AccountColumns,
+    owner: AccountColumns,
+}
+
+impl KeyColumns {
+    async fn lock_owner(
+        self,
+        transaction: &mut dyn Transaction,
+        user: Uuid,
+    ) -> Result<bool, DatabaseError> {
+        if self.record == AccountColumns::Text {
+            return Ok(true);
+        }
+        // The TypeScript key table has no foreign key. Keep issuance and
+        // rotation synchronized with removal of the owning PostgreSQL user.
+        let owner = transaction
+            .query(
+                "SELECT id FROM users WHERE id = $1 FOR KEY SHARE",
+                &[Parameter::Uuid(user)],
+            )
+            .await?;
+        Ok(!owner.rows.is_empty())
+    }
 }
 
 impl ApiKeys {
@@ -70,15 +100,35 @@ impl ApiKeys {
 
     pub(crate) async fn open_for_columns(
         database: Arc<dyn Database>,
-        columns: AccountColumns,
+        owner: AccountColumns,
     ) -> Result<Self, DatabaseError> {
-        match columns {
+        match owner {
             AccountColumns::Text => database.query(SCHEMA, &[]).await?,
             AccountColumns::PostgresNative => {
                 database
                     .query(&SCHEMA.replace("user_id TEXT", "user_id UUID"), &[])
                     .await?
             }
+        };
+        // Existing TypeScript tables use UUID, JSONB and timestamptz for keys.
+        // Earlier Rust tables used text for those fields even with a UUID owner.
+        let projection = database
+            .query(
+                "SELECT api_keys.id, api_keys.user_id FROM (SELECT 1) AS one LEFT JOIN api_keys ON FALSE",
+                &[],
+            )
+            .await?;
+        let columns = KeyColumns {
+            record: AccountColumns::from_id_projection(&projection),
+            owner: if projection
+                .fields
+                .get(1)
+                .is_some_and(Field::is_postgres_uuid)
+            {
+                AccountColumns::PostgresNative
+            } else {
+                AccountColumns::Text
+            },
         };
         Ok(Self { database, columns })
     }
@@ -104,9 +154,17 @@ impl ApiKeys {
         expires: Option<DateTime<Utc>>,
         prefix: &str,
     ) -> Result<IssuedKey, DatabaseError> {
-        let mut connection = self.database.connect().await?;
-        insert(
-            connection.as_mut(),
+        let mut transaction = self.database.begin().await?;
+        if !self.columns.lock_owner(transaction.as_mut(), user).await? {
+            transaction.rollback().await?;
+            return Err(DatabaseError::new(
+                ErrorKind::ForeignKeyViolation,
+                None,
+                None,
+            ));
+        }
+        let issued = insert(
+            transaction.as_mut(),
             self.columns,
             user,
             name,
@@ -114,7 +172,9 @@ impl ApiKeys {
             expires,
             prefix,
         )
-        .await
+        .await?;
+        transaction.commit().await?;
+        Ok(issued)
     }
 
     /// Return keys belonging to a user in newest-first order.
@@ -124,7 +184,7 @@ impl ApiKeys {
             .database
             .query(
                 "SELECT * FROM api_keys WHERE user_id = $1 ORDER BY created_at DESC, id LIMIT 100",
-                &[self.columns.id(&user)],
+                &[self.columns.owner.id(&user)],
             )
             .await?;
         result.rows.iter().map(ApiKey::try_from).collect()
@@ -133,17 +193,23 @@ impl ApiKeys {
     /// Delete the validity of an owned credential immediately.
     pub async fn revoke(&self, user: Uuid, key: Uuid) -> Result<bool, DatabaseError> {
         let user = AccountId::new(user);
-        let key = key.to_string();
-        let result = self.database.query("UPDATE api_keys SET revoked_at = COALESCE(revoked_at, $3) WHERE user_id = $1 AND id = $2 RETURNING id", &[self.columns.id(&user), Parameter::Text(&key), Parameter::Text(&timestamp())]).await?;
+        let key = AccountId::new(key);
+        let now = AccountTimestamp::now();
+        let result = self.database.query("UPDATE api_keys SET revoked_at = COALESCE(revoked_at, $3) WHERE user_id = $1 AND id = $2 RETURNING id", &[self.columns.owner.id(&user), self.columns.record.id(&key), self.columns.record.timestamp(&now)]).await?;
         Ok(!result.rows.is_empty())
     }
 
     /// Issue a replacement with the same scope and expiry in the revocation transaction.
     pub async fn rotate(&self, user: Uuid, key: Uuid) -> Result<Option<IssuedKey>, DatabaseError> {
         let user_id = AccountId::new(user);
-        let key = key.to_string();
+        let key = AccountId::new(key);
+        let now = AccountTimestamp::now();
         let mut tx = self.database.begin().await?;
-        let previous = tx.query("UPDATE api_keys SET revoked_at = $3 WHERE user_id = $1 AND id = $2 AND revoked_at IS NULL RETURNING *", &[self.columns.id(&user_id), Parameter::Text(&key), Parameter::Text(&timestamp())]).await?;
+        if !self.columns.lock_owner(tx.as_mut(), user).await? {
+            tx.rollback().await?;
+            return Ok(None);
+        }
+        let previous = tx.query("UPDATE api_keys SET revoked_at = $3 WHERE user_id = $1 AND id = $2 AND revoked_at IS NULL RETURNING *", &[self.columns.owner.id(&user_id), self.columns.record.id(&key), self.columns.record.timestamp(&now)]).await?;
         let Some(previous) = previous.rows.first() else {
             tx.rollback().await?;
             return Ok(None);
@@ -193,11 +259,15 @@ impl ApiKeys {
 
     /// Record a successful authentication even if the key was revoked before this write.
     pub async fn record_use(&self, key: Uuid) -> Result<(), DatabaseError> {
-        let key = key.to_string();
+        let key = AccountId::new(key);
+        let now = AccountTimestamp::now();
         self.database
             .query(
                 "UPDATE api_keys SET last_used_at = $2 WHERE id = $1",
-                &[Parameter::Text(&key), Parameter::Text(&timestamp())],
+                &[
+                    self.columns.record.id(&key),
+                    self.columns.record.timestamp(&now),
+                ],
             )
             .await?;
         Ok(())
@@ -206,7 +276,7 @@ impl ApiKeys {
 
 async fn insert(
     connection: &mut (impl Connection + ?Sized),
-    columns: AccountColumns,
+    columns: KeyColumns,
     user: Uuid,
     name: &str,
     scopes: &[String],
@@ -220,12 +290,26 @@ async fn insert(
     let masked = format!("{prefix}…{}", &base[base.len() - 4..]);
     let digest = hash(&plaintext);
     let user = AccountId::new(user);
-    let id = Uuid::new_v4().to_string();
-    let scopes = serde_json::to_string(scopes).map_err(|_| decode_error())?;
-    let expires = expires.map(|value| value.to_rfc3339_opts(SecondsFormat::Millis, true));
+    let id = AccountId::new(Uuid::new_v4());
+    let now = AccountTimestamp::now();
+    let expires = expires.map(AccountTimestamp::new);
+    let scopes = serde_json::to_value(scopes).map_err(|_| decode_error())?;
+    let text_scopes;
+    let (scopes, null_timestamp) = match columns.record {
+        AccountColumns::Text => {
+            text_scopes = scopes.to_string();
+            (Parameter::Text(&text_scopes), ParameterType::Text)
+        }
+        AccountColumns::PostgresNative => (Parameter::Json(&scopes), ParameterType::Timestamp),
+    };
+    let expires = expires
+        .as_ref()
+        .map_or(Parameter::Null(null_timestamp), |date| {
+            columns.record.timestamp(date)
+        });
     let result = connection.query(
         "INSERT INTO api_keys (id, user_id, name, hashed_token, masked, scopes, expires_at, created_at) VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING *",
-        &[Parameter::Text(&id), columns.id(&user), Parameter::Text(name), Parameter::Text(&digest), Parameter::Text(&masked), Parameter::Text(&scopes), nullable(expires.as_deref()), Parameter::Text(&timestamp())],
+        &[columns.record.id(&id), columns.owner.id(&user), Parameter::Text(name), Parameter::Text(&digest), Parameter::Text(&masked), scopes, expires, columns.record.timestamp(&now)],
     ).await?;
     let api_key = ApiKey::try_from(result.rows.first().ok_or_else(decode_error)?)?;
     Ok(IssuedKey { api_key, plaintext })
@@ -245,7 +329,12 @@ impl TryFrom<&Row> for ApiKey {
     type Error = DatabaseError;
 
     fn try_from(row: &Row) -> Result<Self, Self::Error> {
-        let scopes = serde_json::from_str(&required(row, "scopes")?).map_err(|_| decode_error())?;
+        let scopes = match row.get("scopes") {
+            Some(Cell::Text(scopes)) => serde_json::from_str(scopes),
+            Some(Cell::Json(scopes)) => serde_json::from_value(scopes.clone()),
+            _ => return Err(decode_error()),
+        }
+        .map_err(|_| decode_error())?;
         Ok(Self {
             id: identifier(row, "id")?,
             user_id: identifier(row, "user_id")?,

@@ -10,7 +10,6 @@ mod storage;
 use std::borrow::Cow;
 use std::sync::{Arc, Weak};
 
-use chrono::{SecondsFormat, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::database::{
     Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row,
@@ -384,9 +383,15 @@ impl Store {
         if self.columns == AccountColumns::PostgresNative {
             let mut tx = self.database.begin().await?;
             self.columns.lock_devices(tx.as_mut(), &id).await?;
+            tx.query(
+                "SELECT id FROM users WHERE id = $1 FOR UPDATE",
+                &[self.columns.id(&id)],
+            )
+            .await?;
             for statement in [
                 r#"DELETE FROM "usersSecrets" WHERE id = $1"#,
                 r#"DELETE FROM devices WHERE "userId" = $1"#,
+                "DELETE FROM api_keys WHERE user_id = $1",
                 "DELETE FROM users WHERE id = $1",
             ] {
                 tx.query(statement, &[self.columns.id(&id)]).await?;
@@ -624,10 +629,6 @@ impl Store {
         tx.commit().await?;
         Ok(true)
     }
-}
-
-pub(crate) fn timestamp() -> String {
-    Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true)
 }
 
 pub(crate) fn nullable(value: Option<&str>) -> Parameter<'_> {

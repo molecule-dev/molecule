@@ -13,7 +13,7 @@ use molecule_api::{
     bond::Registry,
     config::{CONFIG, ConfigProvider, Values},
     database::{
-        Cell, Database, Parameter,
+        Cell, Database, ErrorKind, Parameter,
         migration::{MigrationPlan, Migrator},
     },
     jwt::{self, Algorithm as JwtAlgorithm, JWT},
@@ -31,6 +31,7 @@ use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use molecule_api_two_factor::Totp;
 use serde_json::{Value, json};
+use sha2::{Digest, Sha256};
 use totp_rs::{Algorithm, Secret, TOTP};
 use tower::ServiceExt;
 use uuid::Uuid;
@@ -930,7 +931,7 @@ async fn postgres_auth_opens_existing_typescript_user_and_device_tables() {
         async move {
             let resources =
                 Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../packages/api/resources");
-            for resource in ["user", "device"] {
+            for resource in ["user", "device", "api-key"] {
                 let source = resources.join(resource).join("src/__setup__");
                 database
                     .migrate(&MigrationPlan::load(&source, Some(resource)).unwrap())
@@ -974,6 +975,27 @@ async fn postgres_auth_opens_existing_typescript_user_and_device_tables() {
                 )
                 .await
                 .unwrap();
+            let legacy_key = Uuid::new_v4();
+            let legacy_plaintext = format!("rust-fixture-{}", Uuid::new_v4());
+            let legacy_digest = format!("{:x}", Sha256::digest(legacy_plaintext.as_bytes()));
+            let scope = json!(["read:legacy"]);
+            let expires = Utc::now() + chrono::TimeDelta::hours(1);
+            database.query(
+                "INSERT INTO api_keys (id, user_id, name, hashed_token, masked, scopes, expires_at) VALUES ($1, $2, $3, $4, $5, $6, $7)",
+                &[Parameter::Uuid(legacy_key), Parameter::Uuid(original_owner), Parameter::Text("rust-legacy-key"), Parameter::Text(&legacy_digest), Parameter::Text("sk_…test"), Parameter::Json(&scope), Parameter::Timestamp(expires)],
+            ).await.unwrap();
+            let keys = ApiKeys::open(database.clone()).await.unwrap();
+            let verified = keys.verify(&legacy_plaintext).await.unwrap().unwrap();
+            assert_eq!(verified.id, legacy_key);
+            assert_eq!(verified.scopes, ["read:legacy"]);
+            assert!(verified.expires_at.is_some());
+            keys.record_use(legacy_key).await.unwrap();
+            assert!(keys.verify(&legacy_plaintext).await.unwrap().unwrap().last_used_at.is_some());
+            let rotated = keys.rotate(original_owner, legacy_key).await.unwrap().unwrap();
+            assert!(keys.verify(&legacy_plaintext).await.unwrap().is_none());
+            assert_eq!(rotated.api_key.scopes, ["read:legacy"]);
+            assert_eq!(rotated.api_key.expires_at, verified.expires_at);
+            assert!(keys.verify(&rotated.plaintext).await.unwrap().is_some());
             let auth = Auth::new(database.clone(), &signing_key, AuthConfig::default())
                 .await
                 .unwrap();
@@ -981,12 +1003,15 @@ async fn postgres_auth_opens_existing_typescript_user_and_device_tables() {
             exercise_legacy_account(
                 &database,
                 &app,
+                &keys,
                 original_owner,
                 original_device,
                 &original_email,
                 &password,
             )
             .await;
+            assert!(keys.verify(&rotated.plaintext).await.unwrap().is_none());
+            assert!(keys.create(original_owner, "rust-detached-key", &[], None).await.is_err());
             let request = json!({"email":email,"password":password,"name":"rust-existing-schema"});
             let (status, _, registered) = call(&app, "POST", "/users", None, request).await;
             assert_eq!(status, StatusCode::CREATED);
@@ -1036,6 +1061,7 @@ async fn postgres_auth_opens_existing_typescript_user_and_device_tables() {
 async fn exercise_legacy_account(
     database: &Postgres,
     app: &Router,
+    keys: &ApiKeys,
     owner: Uuid,
     original_device: Uuid,
     email: &str,
@@ -1096,18 +1122,16 @@ async fn exercise_legacy_account(
         StatusCode::OK
     );
 
-    assert_eq!(
-        call(
-            app,
-            "DELETE",
-            &format!("/users/{owner}"),
-            token,
-            Value::Null
-        )
-        .await
-        .0,
-        StatusCode::OK
+    let account_path = format!("/users/{owner}");
+    let (deleted, issued) = tokio::join!(
+        call(app, "DELETE", &account_path, token, Value::Null),
+        keys.create(owner, "rust-overlapping-key", &[], None),
     );
+    assert_eq!(deleted.0, StatusCode::OK);
+    match issued {
+        Ok(key) => assert!(keys.verify(&key.plaintext).await.unwrap().is_none()),
+        Err(error) => assert_eq!(error.kind(), ErrorKind::ForeignKeyViolation),
+    }
     for statement in [
         "SELECT id FROM users WHERE id = $1",
         r#"SELECT id FROM "usersSecrets" WHERE id = $1"#,
