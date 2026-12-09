@@ -3014,11 +3014,29 @@
           "path": "go/bonds/vectorstore/conformance/conformance_test.go",
           "case": "TestPGVectorLive",
           "receipt": "go/evidence/local-live-369b0b9d75.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-vector-store-pgvector"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/conformance/conformance_test.go",
+          "case": "TestPGVectorLive",
+          "receipt": "go/evidence/local-live-pgvector-7709f04751.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/vectorstore/pgvector/layout_test.go",
+          "case": "TestPGVectorTypeScriptLayoutLive",
+          "receipt": "go/evidence/local-live-pgvector-7709f04751.json"
         }
       ],
       "implementation": [
         "go/bonds/vectorstore/pgvector/pgvector.go",
-        "go/bonds/vectorstore/pgvector/query.go"
+        "go/bonds/vectorstore/pgvector/query.go",
+        "go/bonds/vectorstore/pgvector/browser_js.go"
       ]
     },
     "@molecule/api-ai-vector-store-pinecone": {
