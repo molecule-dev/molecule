@@ -9526,10 +9526,27 @@
         "mode": "local-live",
         "path": "rust/crates/queue/tests/queue_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "rabbitmq_can_close_before_first_broker_connection",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      },
+      {
+        "case": "explicit_url_wins_over_ambient_and_separate_fields_are_encoded",
+        "mode": "contract",
+        "path": "rust/crates/queue/src/rabbitmq/settings.rs"
+      },
+      {
+        "case": "rabbitmq_live_queue_contract",
+        "mode": "local-live",
+        "path": "rust/crates/queue/tests/queue_contract.rs",
+        "receipt": "rust/evidence/rabbitmq-application-settings-docker-live.json"
       }
     ],
     "implementation": [
-      "rust/crates/queue/src/rabbitmq.rs"
+      "rust/crates/queue/src/rabbitmq.rs",
+      "rust/crates/queue/src/rabbitmq/settings.rs"
     ],
     "status": "partial"
   },

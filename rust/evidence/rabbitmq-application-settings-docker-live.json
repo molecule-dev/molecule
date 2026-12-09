@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "52189a8496ebf31551a603f557b50444494e0ef7",
+  "sourceTree": "9aa78e85ea9c966b6744f4221f02656949fda602",
+  "verifiedAt": "2026-12-09T18:05:00Z",
+  "environment": "molecule saved Cloud with isolated Docker RabbitMQ 3",
+  "isolationPrefix": "rust-",
+  "scope": "The native broker passed its existing delivery and queue lifecycle suite against real AMQP. An application-scoped deferred provider registered the noncritical queue readiness check and the ordered shutdown hook, connected on demand, and refused reopening after shutdown. Focused tests also verified credential encoding, option precedence and closing before the first connection.",
+  "references": [
+    {
+      "path": "packages/api/bonds/queue/rabbitmq/src/provider.ts",
+      "gitBlob": "735aa64a02f131788a58fd095552444714f173d9"
+    },
+    {
+      "path": "packages/api/bonds/queue/rabbitmq/src/lifecycle.ts",
+      "gitBlob": "d01d6e5afe213f6a337501b49c179adb251b62b1"
+    }
+  ],
+  "services": {
+    "RabbitMQ": {
+      "cases": [
+        {
+          "case": "rabbitmq_live_queue_contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
