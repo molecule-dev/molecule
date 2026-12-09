@@ -107,7 +107,59 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect) {
     )
     .await;
     assert_eq!(status, StatusCode::BAD_REQUEST);
-    assert_eq!(invalid["errors"][0]["field"], "title");
+    assert_eq!(
+        invalid,
+        json!({"error":"Validation failed", "errors":[
+            {"field":"title", "message":"Too small: expected string to have >=1 characters", "code":"too_small"},
+            {"field":"attendees.0.email", "message":"Invalid email address", "code":"invalid_format"}
+        ]})
+    );
+
+    let parent_fixture = format!("{root}/00000000-0000-4000-8000-000000000002");
+    let actions_fixture = format!("{parent_fixture}/action-items");
+    let item_fixture = format!("{actions_fixture}/00000000-0000-4000-8000-000000000003");
+    for (method, route, sample, errors) in [
+        (
+            "PUT",
+            &parent_fixture,
+            json!({"title":null,"status":"invalid","recording_url":"example.test","attendees":[{"name":2,"email":null}]}),
+            json!([
+                {"field":"title","message":"Invalid input: expected string, received null","code":"invalid_type"},
+                {"field":"status","message":"Invalid option: expected one of \"scheduled\"|\"in_progress\"|\"completed\"|\"cancelled\"","code":"invalid_value"},
+                {"field":"recording_url","message":"Invalid URL","code":"invalid_format"},
+                {"field":"attendees.0.name","message":"Invalid input: expected string, received number","code":"invalid_type"},
+                {"field":"attendees.0.email","message":"Invalid input: expected string, received null","code":"invalid_type"}
+            ]),
+        ),
+        (
+            "POST",
+            &actions_fixture,
+            json!({"description":3,"assignee":false,"due_date":5,"source_excerpt":{}}),
+            json!([
+                {"field":"description","message":"Invalid input: expected string, received number","code":"invalid_type"},
+                {"field":"assignee","message":"Invalid input: expected string, received boolean","code":"invalid_type"},
+                {"field":"due_date","message":"Invalid input: expected string, received number","code":"invalid_type"},
+                {"field":"source_excerpt","message":"Invalid input: expected string, received object","code":"invalid_type"}
+            ]),
+        ),
+        (
+            "PUT",
+            &item_fixture,
+            json!({"description":"","is_completed":"false"}),
+            json!([
+                {"field":"description","message":"Too small: expected string to have >=1 characters","code":"too_small"},
+                {"field":"is_completed","message":"Invalid input: expected boolean, received string","code":"invalid_type"}
+            ]),
+        ),
+    ] {
+        assert_eq!(
+            call(&api, method, route, owner_token, sample).await,
+            (
+                StatusCode::BAD_REQUEST,
+                json!({"error":"Validation failed", "errors":errors})
+            )
+        );
+    }
 
     let (status, meeting) = call(
         &api,

@@ -10,7 +10,7 @@ axum.workspace = true
 chrono = { workspace = true, features = ["serde"] }
 molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 molecule-api-auth = { path = "../auth", version = "=0.1.0" }
-molecule-api-utilities = { path = "../utilities", version = "=0.1.0" }
+regex = "=1.13.2"
 serde.workspace = true
 serde_json.workspace = true
 url.workspace = true

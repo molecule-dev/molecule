@@ -7,11 +7,11 @@ use molecule_api::{
         Cell, Database, DatabaseError, ErrorKind, Parameter, ParameterType, Row, Transaction,
     },
 };
-use molecule_api_utilities::validation::is_email;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
+use crate::validation::valid_email;
 use crate::{
     ActionDetails, ActionItem, ActionPatch, Attendee, CreateAction, CreateMeeting, Meeting,
     MeetingDetails, MeetingPage, MeetingPatch, Status,
@@ -374,7 +374,7 @@ fn validate_meeting(title: Option<&str>, details: &MeetingDetails) -> Result<()>
         if attendee
             .email
             .as_ref()
-            .is_some_and(|email| !is_email(email, true))
+            .is_some_and(|email| !valid_email(email))
         {
             return Err(invalid(
                 format!("attendees.{index}.email"),

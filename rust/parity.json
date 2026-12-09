@@ -12822,7 +12822,8 @@
         "rust/crates/meeting/src/routes.rs",
         "rust/crates/meeting/src/store.rs",
         "rust/crates/meeting/schema/postgresql.sql",
-        "rust/crates/meeting/schema/sqlite.sql"
+        "rust/crates/meeting/schema/sqlite.sql",
+        "rust/crates/meeting/src/validation.rs"
       ]
     },
     "@molecule/api-resource-message": {

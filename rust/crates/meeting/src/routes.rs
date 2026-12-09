@@ -12,17 +12,15 @@ use molecule_api::{
     bond::Registry,
     data_store::Page,
     i18n::{TranslateOptions, translate},
-    middleware::{
-        body::JsonBody,
-        validation::{coerce_number, query_values},
-    },
+    middleware::validation::{ValidatedBody, coerce_number, query_values},
 };
 use molecule_api_auth::{Auth, ResourceUser, authenticate_resource};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
 use crate::{
-    ActionPatch, CreateAction, CreateMeeting, MeetingPage, MeetingPatch, MeetingStore, StoreError,
+    MeetingPage, MeetingStore, StoreError,
+    validation::{ActionCreate, ActionUpdate, MeetingCreate, MeetingUpdate},
 };
 
 #[derive(Clone)]
@@ -61,6 +59,7 @@ impl Meetings {
                 (self.auth.clone(), self.resource.bonds.clone()),
                 authorize,
             ))
+            .layer(Extension(self.resource.bonds.clone()))
             .with_state(self.resource.clone())
     }
 }
@@ -206,7 +205,7 @@ async fn list(
 async fn create(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
-    JsonBody { value, .. }: JsonBody<CreateMeeting>,
+    ValidatedBody(value): ValidatedBody<MeetingCreate>,
 ) -> ApiResult {
     let created = resource.store.create(owner.0, &value).await?;
     Ok((StatusCode::CREATED, Json(created)).into_response())
@@ -229,7 +228,7 @@ async fn update(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<MeetingPatch>,
+    ValidatedBody(value): ValidatedBody<MeetingUpdate>,
 ) -> ApiResult {
     let meeting = resource
         .store
@@ -271,7 +270,7 @@ async fn create_action(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
     Path(id): Path<String>,
-    JsonBody { value, .. }: JsonBody<CreateAction>,
+    ValidatedBody(value): ValidatedBody<ActionCreate>,
 ) -> ApiResult {
     let action = resource
         .store
@@ -285,7 +284,7 @@ async fn update_action(
     State(resource): State<Resource>,
     Extension(owner): Extension<ResourceUser>,
     Path((parent, action_id)): Path<(String, String)>,
-    JsonBody { value, .. }: JsonBody<ActionPatch>,
+    ValidatedBody(value): ValidatedBody<ActionUpdate>,
 ) -> ApiResult {
     let (parent, action_id) = resource.action_ids(&parent, &action_id)?;
     let action = resource
