@@ -1810,7 +1810,7 @@
     ]
   },
   "@molecule/api-ai-summarization-llm": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/aisummary/llm/llm.go",
       "go/bonds/aisummary/llm/cache.go",
@@ -1844,6 +1844,17 @@
         "mode": "contract",
         "path": "go/bonds/aisummary/llm/llm_test.go",
         "case": "TestSummaryKeyMatchesTypeScriptUnicode"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/aisummary/llm/llm_test.go",
+        "case": "TestOpenAISummarizationLive",
+        "receipt": "go/evidence/vendor-live-openai-summary-amazon-translate-77f4840ec5.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/aisummary/llm/llm_test.go",
+        "case": "TestSummaryPromptsAndSentenceBoundaries"
       }
     ]
   },
@@ -1921,9 +1932,10 @@
     ]
   },
   "@molecule/api-ai-translation-amazon": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/translation/amazon/amazon.go"
+      "go/bonds/translation/amazon/amazon.go",
+      "go/bonds/translation/amazon/browser_js.go"
     ],
     "checks": [
       {
@@ -1936,6 +1948,22 @@
         "path": "go/bonds/translation/amazon/amazon_test.go",
         "case": "TestAmazonTranslationLive",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/translation/amazon/amazon_test.go",
+        "case": "TestAmazonTranslationLive",
+        "receipt": "go/evidence/vendor-live-openai-summary-amazon-translate-77f4840ec5.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/amazon/amazon_test.go",
+        "case": "TestAmazonTranslateCredentialScopeAndRedirects"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-translation-amazon"
       }
     ]
   },
@@ -9822,6 +9850,16 @@
         "mode": "contract",
         "path": "go/bonds/permissions/conformance/permissions_test.go",
         "case": "TestCustomPermissionLifecycleRevokesOnlyNamedScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestCustomPermissionConditionsUseAuthoritativeScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/permissions-custom"
       }
     ]
   },
@@ -14702,9 +14740,10 @@
     ]
   },
   "@molecule/api-scheduler-postgresql": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/scheduler/postgresql/postgresql.go"
+      "go/bonds/scheduler/postgresql/postgresql.go",
+      "go/bonds/scheduler/postgresql/browser_js.go"
     ],
     "checks": [
       {
@@ -14717,6 +14756,28 @@
         "mode": "contract",
         "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
         "case": "TestPostgreSQLSchedulerLockFailurePolicyAndKey"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLSchedulerAmbientCredentialsAndOrderlyHandoff",
+        "receipt": "go/evidence/local-live-audio-search-scheduler-77f4840ec5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLSchedulerRunLock",
+        "receipt": "go/evidence/local-live-audio-search-scheduler-77f4840ec5.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/scheduler/postgresql/postgresql_test.go",
+        "case": "TestPostgreSQLSchedulerConfigurationRedactsConnection"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/scheduler-postgresql"
       }
     ]
   },
@@ -17772,7 +17833,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/search/sqlite/provider.go",
-      "go/bonds/search/sqlite/query.go"
+      "go/bonds/search/sqlite/query.go",
+      "go/bonds/search/sqlite/browser_js.go"
     ],
     "checks": [
       {
@@ -17786,6 +17848,23 @@
         "path": "go/bonds/search/sqlite/sqlite_test.go",
         "case": "TestSQLiteFTS5SearchAndPersistence",
         "receipt": "go/evidence/local-live-sqlite-search-7635bff808.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
+        "receipt": "go/evidence/local-live-audio-search-scheduler-77f4840ec5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SearchAndPersistence",
+        "receipt": "go/evidence/local-live-audio-search-scheduler-77f4840ec5.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/search-sqlite"
       }
     ]
   },
@@ -18362,6 +18441,23 @@
         "path": "go/utilities/audiorender/render_test.go",
         "case": "TestAudioRenderFFmpegFormatsAndTimeline",
         "receipt": "go/evidence/local-live-audio-capacity-f69e68d705.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioStagedOutputRemainsPrivateUntilPublication",
+        "receipt": "go/evidence/local-live-audio-search-scheduler-77f4840ec5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/utilities/audiorender/render_test.go",
+        "case": "TestAudioQueuedWorkerAndCancellation",
+        "receipt": "go/evidence/local-live-audio-search-scheduler-77f4840ec5.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/utilities/audiorender/capacity_test.go",
+        "case": "TestAudioDispatchFailureReleasesReservation"
       }
     ]
   },
