@@ -355,7 +355,9 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
     });
     assert!(matches!(reply, Err(RequestError::Cancelled)));
 
-    client.set_client(Arc::new(RefusingClient)).unwrap();
+    let fallback = client.client();
+    let refused: Arc<dyn HttpClient> = Arc::new(RefusingClient);
+    client.set_client(refused.clone()).unwrap();
     assert!(client.has_client());
     assert!(matches!(
         client.get("/echo", options()).await,
@@ -366,6 +368,13 @@ async fn application_http_dispatches_all_verbs_with_scoped_fallback_and_cancella
         ..Configure::default()
     });
     assert!(client.set_client(Arc::new(RefusingClient)).is_err());
+    let former = client.replace_client(fallback.clone()).unwrap();
+    assert!(Arc::ptr_eq(&former, &refused));
+    assert!(Arc::ptr_eq(&client.client(), &fallback));
+    assert_eq!(
+        client.get("/echo", options()).await.unwrap().status(),
+        StatusCode::OK
+    );
     assert!(
         !application_client(&Registry::default())
             .unwrap()

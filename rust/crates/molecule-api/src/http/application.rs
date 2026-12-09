@@ -125,6 +125,11 @@ impl<'a> ApplicationClient<'a> {
         self.registry.register(HTTP, client).map(|_| ())
     }
 
+    /// Swap the application's transport and return the previous binding.
+    pub fn replace_client(&self, client: Arc<dyn HttpClient>) -> Option<Arc<dyn HttpClient>> {
+        self.registry.bond(HTTP, client)
+    }
+
     pub fn has_client(&self) -> bool {
         self.registry.is_bonded(HTTP)
     }
