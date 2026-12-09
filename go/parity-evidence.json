@@ -10633,10 +10633,11 @@
     ]
   },
   "@molecule/api-project-archive-external-state-sqlite": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/projectarchive/sqlite/sqlite.go",
-      "go/bonds/projectarchive/dumptool/dumptool.go"
+      "go/bonds/projectarchive/dumptool/dumptool.go",
+      "go/bonds/projectarchive/sqlite/browser_js.go"
     ],
     "checks": [
       {
@@ -10650,6 +10651,28 @@
         "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
         "case": "TestSQLitePortableSnapshotLive",
         "receipt": "go/evidence/local-live-duckdb-and-sqlite-1f78075fd4.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/projectarchive/dumptool/sqlite_node_test.go",
+        "case": "TestSQLiteArchivePreflightsAllDeclaredFiles"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/project-archive-external-state-sqlite"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/dumptool/sqlite_node_test.go",
+        "case": "TestSQLiteTypeScriptArchiveInteroperabilityLive",
+        "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/dumptool/conformance_test.go",
+        "case": "TestSQLitePortableSnapshotLive",
+        "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
       }
     ]
   },
@@ -15818,6 +15841,7 @@
     "status": "verified",
     "implementation": [
       "go/core/search/search.go",
+      "go/core/search/pagination.go",
       "go/core/search/service.go",
       "go/app/app.go"
     ],
@@ -15861,6 +15885,11 @@
         "path": "go/bonds/search/conformance/search_test.go",
         "case": "TestTypesenseLive",
         "receipt": "go/evidence/local-live-search-68a04c4b49.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/search/pagination_test.go",
+        "case": "TestQueryPaginationKeepsAnExplicitCountOnlyRequest"
       }
     ]
   },
@@ -16028,6 +16057,28 @@
         "path": "go/bonds/search/conformance/search_test.go",
         "case": "TestTypesenseLive/nested",
         "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/search/typesense/typesense_test.go",
+        "case": "TestTypesenseSchemaAndBulkConfirmation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/search/typesense/typesense_test.go",
+        "case": "TestTypesenseSearchPaginatesAndEscapesSnippets"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive/large-page-and-safe-highlights",
+        "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/conformance/search_test.go",
+        "case": "TestTypesenseLive/nested",
+        "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
       }
     ]
   },
@@ -16229,6 +16280,18 @@
         "path": "go/bonds/shipping/shippo/shippo_test.go",
         "case": "TestShippoSyntheticTrackingLive",
         "receipt": "go/evidence/vendor-live-shippo-83168f0004.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippoCredentialLive",
+        "receipt": "go/evidence/vendor-live-shippo-524b9b052f.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/shipping/shippo/shippo_test.go",
+        "case": "TestShippoSyntheticTrackingLive",
+        "receipt": "go/evidence/vendor-live-shippo-524b9b052f.json"
       }
     ]
   },
@@ -19033,6 +19096,12 @@
         "path": "go/bonds/search/sqlite/sqlite_test.go",
         "case": "TestSQLiteFTS5SharedStorageAndNumericFilters",
         "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/sqlite/sqlite_test.go",
+        "case": "TestSQLiteFTS5SearchAndPersistence",
+        "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
       }
     ]
   },
@@ -19054,6 +19123,12 @@
         "path": "go/bonds/search/postgres/postgres_test.go",
         "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
         "receipt": "go/evidence/local-live-postgres-search-0f6fd38757.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/postgres/postgres_test.go",
+        "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+        "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
       }
     ]
   },
