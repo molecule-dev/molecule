@@ -9,12 +9,18 @@ import (
 	"net/http"
 
 	"github.com/molecule-dev/molecule/go/core/screenshots"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 	"github.com/molecule-dev/molecule/go/internal/screenshotwire"
 )
 
+const DefaultServicesURL = hostedwire.DefaultServicesURL
+
 type Config = hostedwire.Config
 type ServiceError = hostedwire.ServiceError
+
+// SecretDefinitions describes the hosted screenshot project key.
+func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretDefinitions() }
 
 type Result struct {
 	Data     string `json:"data"`
@@ -52,7 +58,8 @@ func (p *Provider) Capture(ctx context.Context, source screenshots.Source, optio
 func (p *Provider) CaptureWithMeta(ctx context.Context, source screenshots.Source, options *screenshots.Options) (Result, error) {
 	plan, err := screenshotwire.Prepare(source, options, true)
 	if errors.Is(err, screenshotwire.ErrLarge) {
-		return Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"}
+		return Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge",
+			Hint: refusalHint(http.StatusRequestEntityTooLarge)}
 	}
 	if err != nil {
 		return Result{}, &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput"}
@@ -62,6 +69,10 @@ func (p *Provider) CaptureWithMeta(ctx context.Context, source screenshots.Sourc
 		Options *screenshots.Options `json:"options,omitempty"`
 	}{source, options})
 	if err != nil {
+		var refusal *ServiceError
+		if errors.As(err, &refusal) {
+			refusal.Hint = refusalHint(refusal.Status)
+		}
 		return Result{}, err
 	}
 	if result.Bytes < 1 || result.Bytes > screenshotwire.MaxBytes || base64.StdEncoding.EncodedLen(result.Bytes) != len(result.Data) {
@@ -80,3 +91,20 @@ func (p *Provider) CaptureWithMeta(ctx context.Context, source screenshots.Sourc
 }
 
 func invalidResponse() error { return &ServiceError{Status: http.StatusBadGateway} }
+
+func refusalHint(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return "Set MOLECULE_API_KEY to an active project API key with broker or broker:screenshots scope."
+	case http.StatusPaymentRequired:
+		return "Enable usage billing on molecule.dev or configure a local screenshot provider."
+	case http.StatusRequestEntityTooLarge:
+		return "Use up to 2,000,000 HTML characters, a 3840 by 3840 viewport, and a 25-megapixel raster."
+	case http.StatusTooManyRequests:
+		return "Slow down and retry after the indicated delay."
+	case http.StatusServiceUnavailable:
+		return "Retry after the indicated service pause."
+	default:
+		return ""
+	}
+}

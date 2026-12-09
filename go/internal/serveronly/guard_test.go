@@ -102,6 +102,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"image-molecule", "bonds/image/molecule"},
 		{"ocr-molecule", "bonds/ocr/molecule"},
 		{"pdf-molecule", "bonds/pdf/molecule"},
+		{"screenshots-molecule", "bonds/screenshots/molecule"},
 		{"web-content-molecule", "bonds/webcontent/molecule"},
 		{"ocr-tesseract", "bonds/ocr/tesseract"},
 		{"content-moderation-openai", "bonds/moderation/openai"},
