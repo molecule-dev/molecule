@@ -12,7 +12,7 @@ use axum::{
     body::{Body, to_bytes},
     extract::Request,
     http::{StatusCode, request::Parts},
-    routing::get,
+    routing::{get, post},
 };
 use chrono::{TimeDelta, Utc};
 use indexmap::IndexMap;
@@ -20,6 +20,7 @@ use molecule_api::{
     bond::Registry,
     database::{Database, DatabaseError, Parameter},
     entitlements::{Limit, Tier, TierError, Tiers, category, provider},
+    middleware::body::{BodyParser, JsonBody, ParsedBody},
 };
 use molecule_api_auth::{Auth, AuthConfig, ResourceUser};
 use molecule_api_entitlements::{
@@ -222,12 +223,10 @@ async fn tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade
         "/rust-metered",
         get(|| async { axum::Json(json!({"passed":true})) }),
     );
-    let gate = Gate::UsageLimit(LimitRule {
-        limit_type: "maxItems".to_owned(),
-        read_limit: Arc::new(|limit| *limit),
-        usage: Arc::new(Counter),
-        rate_limited: true,
-    });
+    let gate = Gate::UsageLimit(
+        LimitRule::new("maxItems", |limit| *limit, Arc::new(Counter))
+            .with_rejection_status(StatusCode::TOO_MANY_REQUESTS),
+    );
     let app = gate.apply(resource.clone(), access.clone());
     assert_eq!(
         call(app.clone(), "GET", "/rust-metered", Value::Null).await,
@@ -299,6 +298,75 @@ async fn tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade
     assert!(anonymous.requires_signup);
     assert_eq!(anonymous.retry_after, Some(5));
     assert_eq!(anonymous.upgrade_tier.as_deref(), Some("free"));
+}
+
+struct ProjectUsage;
+
+#[async_trait]
+impl Usage for ProjectUsage {
+    async fn current(&self, _: &str, request: &Parts) -> Result<u64, DatabaseError> {
+        let body = &request
+            .extensions
+            .get::<ParsedBody>()
+            .expect("body parsed first")
+            .value;
+        Ok(u64::from(body["project"] == "rust-full"))
+    }
+}
+
+#[tokio::test]
+async fn usage_limit_honors_custom_status_and_preserves_parsed_body_for_the_handler() {
+    let access = Arc::new(
+        Access::new(
+            Arc::new(tiers()),
+            Arc::new(PlanCache::new(
+                Arc::new(ControlledReader::new(StoredPlan::default(), false)),
+                CacheOptions::default(),
+            )),
+            Arc::new(Registry::default()),
+        )
+        .unwrap(),
+    );
+    let resource = Router::new().route(
+        "/rust-metered",
+        post(|JsonBody { value, .. }: JsonBody<Value>| async move { axum::Json(value) }),
+    );
+    for (override_status, expected) in [
+        (None, StatusCode::FORBIDDEN),
+        (
+            Some(StatusCode::PAYMENT_REQUIRED),
+            StatusCode::PAYMENT_REQUIRED,
+        ),
+    ] {
+        let rule = LimitRule::new(
+            "projectItems",
+            |limit: &Limit| *limit,
+            Arc::new(ProjectUsage),
+        );
+        let rule = match override_status {
+            Some(status) => rule.with_rejection_status(status),
+            None => rule,
+        };
+        let api = BodyParser::hono_json(None).mount(
+            Gate::UsageLimit(rule)
+                .apply(resource.clone(), access.clone())
+                .layer(Extension(ResourceUser(Uuid::new_v4()))),
+        );
+        let (status, body) = call(
+            api.clone(),
+            "POST",
+            "/rust-metered",
+            json!({"project":"rust-full"}),
+        )
+        .await;
+        assert_eq!(status, expected);
+        assert_eq!(body["limitType"], "projectItems");
+        let input = json!({"project":"rust-empty"});
+        assert_eq!(
+            call(api, "POST", "/rust-metered", input.clone()).await,
+            (StatusCode::OK, input)
+        );
+    }
 }
 
 async fn database_contract(database: Arc<dyn Database>) {

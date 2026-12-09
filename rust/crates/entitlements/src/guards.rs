@@ -129,6 +129,7 @@ pub fn build_limit_error<L>(
 
 #[async_trait]
 pub trait Usage: Send + Sync {
+    /// The request parts include the parsed body when mounted after the body parser.
     async fn current(&self, user: &str, request: &Parts) -> Result<u64, DatabaseError>;
 }
 
@@ -138,7 +139,27 @@ pub struct LimitRule<L> {
     pub limit_type: String,
     pub read_limit: ReadLimit<L>,
     pub usage: Arc<dyn Usage>,
-    pub rate_limited: bool,
+    rejection_status: StatusCode,
+}
+
+impl<L> LimitRule<L> {
+    pub fn new(
+        limit_type: impl Into<String>,
+        read_limit: impl Fn(&L) -> Limit + Send + Sync + 'static,
+        usage: Arc<dyn Usage>,
+    ) -> Self {
+        Self {
+            limit_type: limit_type.into(),
+            read_limit: Arc::new(read_limit),
+            usage,
+            rejection_status: StatusCode::FORBIDDEN,
+        }
+    }
+
+    pub fn with_rejection_status(mut self, status: StatusCode) -> Self {
+        self.rejection_status = status;
+        self
+    }
 }
 
 pub enum Gate<L> {
@@ -210,25 +231,21 @@ async fn authorize<L: Send + Sync + 'static>(
             }
         }
         Gate::UsageLimit(rule) => {
-            if let Limit::Bounded(limit) = (rule.read_limit)(&tier.limits) {
-                let Ok(current) = rule.usage.current(&user, &parts).await else {
-                    return unavailable();
-                };
-                if current >= limit {
-                    let status = if rule.rate_limited {
-                        StatusCode::TOO_MANY_REQUESTS
-                    } else {
-                        StatusCode::FORBIDDEN
-                    };
-                    return reject(
-                        access,
-                        tier,
-                        &rule.limit_type,
-                        limit,
-                        status,
-                        Some(rule.read_limit.as_ref()),
-                    );
-                }
+            let limit = (rule.read_limit)(&tier.limits);
+            let Ok(current) = rule.usage.current(&user, &parts).await else {
+                return unavailable();
+            };
+            if let Limit::Bounded(limit) = limit
+                && current >= limit
+            {
+                return reject(
+                    access,
+                    tier,
+                    &rule.limit_type,
+                    limit,
+                    rule.rejection_status,
+                    Some(rule.read_limit.as_ref()),
+                );
             }
         }
         Gate::Categories(_) => {}
