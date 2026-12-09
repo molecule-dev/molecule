@@ -3,9 +3,11 @@ use std::{collections::BTreeMap, sync::Arc};
 use indexmap::IndexMap;
 use molecule_api::{
     bond::Registry,
+    config::CONFIG,
     data_store::{DataStore, Identifier},
     database::{DATABASE, Database, DatabaseError, Parameter, ParameterType},
     logger::{Entry, Level, Log},
+    secrets::environment,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{Map, json};
@@ -175,7 +177,7 @@ pub async fn classify(registry: &Registry, content: &str) -> Classification {
         },
         Err(error) => Classification {
             scores: Vec::new(),
-            reasoning: format!("classifier failed: {error}"),
+            reasoning: "classifier failed to return a usable signal".into(),
             error: Some(error),
         },
     }
@@ -230,7 +232,7 @@ pub async fn moderate(registry: &Arc<Registry>, input: Input<'_>) -> Decision {
     let classified = classify(registry, input.content).await;
     let logger = Log::from_env(registry.clone());
     let decision = if let Some(error) = classified.error {
-        let action: Action = error_action(policy).into();
+        let action: Action = error_action(registry, policy).into();
         logger.emit(Entry {
             level: Level::Error,
             message: "Moderation classifier failed",
@@ -266,11 +268,14 @@ pub async fn moderate(registry: &Arc<Registry>, input: Input<'_>) -> Decision {
     decision
 }
 
-fn error_action(policy: &Policy) -> ErrorAction {
+fn error_action(registry: &Registry, policy: &Policy) -> ErrorAction {
     policy.on_error.unwrap_or_else(|| {
-        match std::env::var("MODERATION_ON_ERROR")
-            .ok()
-            .map(|value| value.to_ascii_lowercase())
+        let configured = match registry.get(CONFIG) {
+            Some(config) => config.get("MODERATION_ON_ERROR"),
+            None => environment("MODERATION_ON_ERROR"),
+        };
+        match configured
+            .map(|value| value.expose().to_ascii_lowercase())
             .as_deref()
         {
             Some("allow") => ErrorAction::Allow,
@@ -322,7 +327,20 @@ async fn write_audit(
     decision: &Decision,
 ) -> Result<(), DatabaseError> {
     let column = |name| Identifier::new(name).expect("static moderation audit column");
-    let excerpt = input.content.chars().take(500).collect::<String>();
+    let mut remaining = 500_usize;
+    let end = input
+        .content
+        .char_indices()
+        .find_map(|(index, character)| {
+            if let Some(next) = remaining.checked_sub(character.len_utf16()) {
+                remaining = next;
+                None
+            } else {
+                Some(index)
+            }
+        })
+        .unwrap_or(input.content.len());
+    let excerpt = &input.content[..end];
     let scores = json!(decision.scores);
     let owner = input
         .owner_id
@@ -330,7 +348,7 @@ async fn write_audit(
     let columns = [
         (column("id"), Parameter::Uuid(Uuid::new_v4())),
         (column("owner_id"), owner),
-        (column("content_excerpt"), Parameter::Text(&excerpt)),
+        (column("content_excerpt"), Parameter::Text(excerpt)),
         (
             column("decision"),
             Parameter::Text(decision.action.as_str()),

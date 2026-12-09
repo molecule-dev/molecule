@@ -7,8 +7,10 @@ use futures_util::stream;
 use molecule_api::{
     ai::{AI, AiProvider, Chat, ChatStream, Content, Event},
     bond::Registry,
+    config::{CONFIG, ConfigProvider, Values},
     database::{Cell, DATABASE, Database, Parameter},
     logger::{Entry, LOGGER, Level, Logger},
+    secrets::SecretValue,
 };
 use molecule_api_ai_pipelines::{
     Error,
@@ -188,6 +190,66 @@ async fn moderation_routes_in_band_and_malformed_model_failures_without_logging_
 }
 
 #[tokio::test]
+async fn moderation_error_policy_uses_scoped_config_and_prefers_the_explicit_policy() {
+    struct Preference(&'static str);
+    impl ConfigProvider for Preference {
+        fn get(&self, key: &str) -> Option<SecretValue> {
+            (key == "MODERATION_ON_ERROR").then(|| SecretValue::new(self.0))
+        }
+
+        fn get_all(&self) -> Values {
+            Values::from([("MODERATION_ON_ERROR".into(), SecretValue::new(self.0))])
+        }
+    }
+
+    let use_configuration = Policy {
+        on_error: None,
+        ..Policy::default()
+    };
+    let explicit = Policy {
+        on_error: Some(ErrorAction::Flag),
+        ..Policy::default()
+    };
+    for (configuration, expected) in [
+        ("BLOCK", Action::Block),
+        ("allow", Action::Allow),
+        ("unknown", Action::Flag),
+    ] {
+        let registry = Arc::new(Registry::default());
+        registry.bond(CONFIG, Arc::new(Preference(configuration)));
+        registry.bond(LOGGER, Arc::new(Logs::default()));
+        registry.bond(
+            AI,
+            Arc::new(Fixture::new((0..2).map(|_| {
+                vec![Ok(Event::Error {
+                    message: "rust-private-provider-diagnostic".into(),
+                    error_key: None,
+                })]
+            }))),
+        );
+        for (policy, action) in [(&use_configuration, expected), (&explicit, Action::Flag)] {
+            let decision = moderation::moderate(
+                &registry,
+                Input {
+                    content: "rust-test",
+                    policy: Some(policy),
+                    audit: Some(false),
+                    ..Input::default()
+                },
+            )
+            .await;
+            assert_eq!(decision.action, action);
+            assert_eq!(decision.flagged, action != Action::Allow);
+            assert_eq!(decision.errored, Some(true));
+            assert_eq!(
+                decision.reasoning,
+                "classifier failed to return a usable signal"
+            );
+        }
+    }
+}
+
+#[tokio::test]
 async fn moderation_writes_the_scoped_audit_contract_in_sqlite() {
     let db = Sqlite::open("sqlite::memory:", FailureReporter::default())
         .await
@@ -224,7 +286,8 @@ async fn audit_contract(db: Arc<dyn Database>, dialect: AuditDialect) {
         )])),
     );
     let owner = Uuid::new_v4();
-    let content = "❄".repeat(510);
+    let expected_excerpt = format!("{}❄", "🌕".repeat(249));
+    let content = format!("{expected_excerpt}🌕rust-trailing-text");
     let decision = moderation::moderate(
         &registry,
         Input {
@@ -243,7 +306,7 @@ async fn audit_contract(db: Arc<dyn Database>, dialect: AuditDialect) {
     let result = db.query("SELECT content_excerpt, decision, matched_category, scores, resource_type, resource_id FROM moderation_audit_log WHERE owner_id = $1", &[Parameter::Uuid(owner)]).await.unwrap();
     assert_eq!(result.rows.len(), 1);
     let row = &result.rows[0];
-    assert_eq!(row["content_excerpt"], Cell::Text("❄".repeat(500)));
+    assert_eq!(row["content_excerpt"], Cell::Text(expected_excerpt));
     assert_eq!(row["decision"], Cell::Text("flag".into()));
     assert_eq!(row["matched_category"], Cell::Text("spam".into()));
     assert_eq!(row["resource_type"], Cell::Text("rust-article".into()));
