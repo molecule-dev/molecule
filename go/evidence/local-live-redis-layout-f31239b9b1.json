@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f31239b9b118f51c927ab46ecfa5323368eaa055",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T04:40:31Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cache/redis/typescript_test.go",
+      "case": "TestTypeScriptRedisSharedLayoutLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRedisCacheLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestRemoteCacheLifecycleLive/redis",
+      "status": "passed"
+    }
+  ]
+}

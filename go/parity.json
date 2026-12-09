@@ -4327,7 +4327,7 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -4356,6 +4356,29 @@
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestRemoteCacheLifecycleLive/redis",
           "receipt": "go/evidence/local-live-cache-lifecycle-7a03fe65e3.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cache/redis/typescript_test.go",
+          "case": "TestTypeScriptRedisConfigAndOutageBehavior"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/redis/typescript_test.go",
+          "case": "TestTypeScriptRedisSharedLayoutLive",
+          "receipt": "go/evidence/local-live-redis-layout-f31239b9b1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRedisCacheLive",
+          "receipt": "go/evidence/local-live-redis-layout-f31239b9b1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRemoteCacheLifecycleLive/redis",
+          "receipt": "go/evidence/local-live-redis-layout-f31239b9b1.json"
         }
       ],
       "implementation": [
@@ -4363,7 +4386,8 @@
         "go/bonds/cache/redis/config.go",
         "go/bonds/cache/redis/browser_js.go",
         "go/bonds/cache/internal/versioned/lifecycle.go",
-        "go/bonds/cache/internal/versioned/versioned.go"
+        "go/bonds/cache/internal/versioned/versioned.go",
+        "go/bonds/cache/redis/typescript.go"
       ]
     },
     "@molecule/api-calendar": {
