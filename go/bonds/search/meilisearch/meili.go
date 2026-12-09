@@ -2,6 +2,7 @@
 package meilisearch
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -318,14 +319,77 @@ func (p *Provider) Search(ctx context.Context, name string, query search.Query) 
 }
 
 func (p *Provider) Suggest(ctx context.Context, name, text string, options search.SuggestOptions) ([]search.Suggestion, error) {
-	if options.Limit == 0 {
-		options.Limit = 10
-	}
-	result, err := p.Search(ctx, name, search.Query{Text: text, PerPage: options.Limit, Fields: options.Fields})
+	path, err := p.path(name)
 	if err != nil {
 		return nil, err
 	}
-	return searchwire.Suggestions(result, options.Fields), nil
+	if options.Limit == 0 {
+		options.Limit = 10
+	}
+	if _, _, _, err := searchwire.Page(search.Query{PerPage: options.Limit}); err != nil {
+		return nil, err
+	}
+	if err := searchwire.Fields(options.Fields); err != nil {
+		return nil, err
+	}
+	payload := map[string]any{"q": strings.TrimSpace(text), "limit": options.Limit, "showRankingScore": true}
+	if len(options.Fields) > 0 {
+		payload["attributesToSearchOn"] = options.Fields
+	}
+	result, _, err := httpclient.JSON[struct{ Hits []json.RawMessage }](ctx, p.client, httpclient.Request{
+		Method: http.MethodPost, URL: path + "/search", Body: payload,
+	})
+	if err != nil {
+		return nil, err
+	}
+	count := min(len(result.Hits), options.Limit)
+	suggestions := make([]search.Suggestion, 0, count)
+	for _, hit := range result.Hits[:count] {
+		suggestion, err := suggestionFromHit(hit, options.Fields)
+		if err != nil {
+			return nil, err
+		}
+		suggestions = append(suggestions, suggestion)
+	}
+	return suggestions, nil
+}
+
+func suggestionFromHit(hit json.RawMessage, fields []string) (search.Suggestion, error) {
+	reader := json.NewDecoder(bytes.NewReader(hit))
+	start, err := reader.Token()
+	if err != nil || start != json.Delim('{') {
+		return search.Suggestion{}, errors.New("meilisearch: invalid suggestion hit")
+	}
+	var suggestion search.Suggestion
+	// With no field preference, keep the first textual field in the response.
+	priority := max(1, len(fields))
+	for reader.More() {
+		key, err := reader.Token()
+		name, ok := key.(string)
+		if err != nil || !ok {
+			return search.Suggestion{}, errors.New("meilisearch: invalid suggestion field")
+		}
+		var value any
+		if err := reader.Decode(&value); err != nil {
+			return search.Suggestion{}, errors.New("meilisearch: invalid suggestion value")
+		}
+		if name == "_rankingScore" {
+			suggestion.Score, _ = value.(float64)
+		}
+		if name == "id" || strings.HasPrefix(name, "_") {
+			continue
+		}
+		if text, ok := value.(string); ok {
+			rank := 0
+			if len(fields) > 0 {
+				rank = slices.Index(fields, name)
+			}
+			if rank >= 0 && rank < priority {
+				suggestion.Text, priority = text, rank
+			}
+		}
+	}
+	return suggestion, nil
 }
 
 func (p *Provider) Get(ctx context.Context, name, id string) (map[string]any, error) {

@@ -2,6 +2,7 @@ package meilisearch_test
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
@@ -74,6 +75,40 @@ func TestSearchPreservesNumericIDsAndEmptyFacets(t *testing.T) {
 	if hit.ID != "42" || hit.Document["id"] != float64(42) || hit.Document["_formatted"] != nil ||
 		hit.Score != 0.85 || len(hit.Highlights["title"]) != 1 {
 		t.Fatalf("search changed the public hit shape: %+v", hit)
+	}
+}
+
+func TestSuggestionsPreserveResponseOrderAndOptionalFieldSelection(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Method != http.MethodPost || r.URL.Path != "/indexes/go-suggestions/search" {
+			t.Error("unexpected Meilisearch suggestion request")
+		}
+		var request struct {
+			Q                    string
+			Limit                int
+			ShowRankingScore     bool
+			AttributesToSearchOn []string
+		}
+		if err := json.NewDecoder(r.Body).Decode(&request); err != nil || !request.ShowRankingScore {
+			t.Error("suggestion request did not ask for ranking")
+		}
+		if request.Q == "go-preferred" && (request.Limit != 1 || len(request.AttributesToSearchOn) != 1 || request.AttributesToSearchOn[0] != "article") {
+			t.Error("suggestion request omitted the preferred field or limit")
+		}
+		_, _ = io.WriteString(w, `{"hits":[{"id":"go-item","_metadata":"go-private","title":"Go Title","article":"Go Article","_rankingScore":0.7},{"id":"go-empty","rank":2,"_rankingScore":0.4}]}`)
+	}))
+	t.Cleanup(server.Close)
+	provider, err := meilisearch.New(meilisearch.Config{URL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defaultResults, err := provider.Suggest(t.Context(), "go-suggestions", "go-default", search.SuggestOptions{})
+	if err != nil || len(defaultResults) != 2 || defaultResults[0].Text != "Go Title" || defaultResults[0].Score != 0.7 || defaultResults[1].Text != "" {
+		t.Fatalf("suggestions lost response order, rank or empty results: %+v %v", defaultResults, err)
+	}
+	filtered, err := provider.Suggest(t.Context(), "go-suggestions", "go-preferred", search.SuggestOptions{Limit: 1, Fields: []string{"article"}})
+	if err != nil || len(filtered) != 1 || filtered[0].Text != "Go Article" {
+		t.Fatalf("suggestions did not use the preferred text field: %+v %v", filtered, err)
 	}
 }
 
