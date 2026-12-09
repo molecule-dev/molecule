@@ -17969,6 +17969,24 @@
           "path": "go/bonds/realtime/conformance/realtime_test.go",
           "case": "TestSocketIOProtocol",
           "receipt": "go/evidence/local-live-realtime-room-boundaries-f9d7373ae1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOPolling",
+          "receipt": "go/evidence/local-live-socketio-packet-order-7b5768d3e6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+          "case": "TestPublishedMoleculeSocketIOClientLive/polling",
+          "receipt": "go/evidence/local-live-socketio-packet-order-7b5768d3e6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
+          "case": "TestPublishedMoleculeSocketIOClientLive/websocket",
+          "receipt": "go/evidence/local-live-socketio-packet-order-7b5768d3e6.json"
         }
       ],
       "implementation": [
@@ -17976,7 +17994,8 @@
         "go/internal/realtimehub/hub.go",
         "go/internal/realtimehub/protocol.go",
         "go/bonds/realtime/socketio/handshake.go",
-        "go/internal/realtimehub/attachment.go"
+        "go/internal/realtimehub/attachment.go",
+        "go/bonds/realtime/socketio/order.go"
       ]
     },
     "@molecule/api-realtime-sse": {
