@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/core/aispeech"
+	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
@@ -133,8 +134,9 @@ func TestElevenLabsDiscardsTerminalErrorsAndDoesNotReplayStreams(t *testing.T) {
 				}
 				_, err = io.ReadAll(stream)
 				_ = stream.Close()
-				if !errors.Is(err, io.ErrUnexpectedEOF) {
-					t.Fatalf("stream did not preserve its read error: %v", err)
+				var readError *httpclient.Error
+				if !errors.As(err, &readError) || readError.Code != "TRANSPORT" {
+					t.Fatalf("stream did not report a safe transport read error: %v", err)
 				}
 			} else {
 				var failure *vendorwire.Failure

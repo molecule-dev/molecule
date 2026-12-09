@@ -26,12 +26,9 @@ func (t Transport) OpenWithRetry(ctx context.Context, request httpclient.Request
 	var response httpclient.StreamResponse
 	err := retryRefusals(ctx, statuses, func() (int, http.Header, error) {
 		var err error
-		response, err = t.Open(ctx, request)
+		response, err = t.open(ctx, request)
 		return response.Status, response.Header, err
 	})
-	if err != nil {
-		response.Body = nil
-	}
 	return response, err
 }
 

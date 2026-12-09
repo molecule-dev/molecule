@@ -93,6 +93,14 @@ func (t Transport) Do(ctx context.Context, request httpclient.Request) (httpclie
 
 // Open starts a bounded-time stream without exposing failed upstream bodies.
 func (t Transport) Open(ctx context.Context, request httpclient.Request) (httpclient.StreamResponse, error) {
+	response, err := t.open(ctx, request)
+	if err != nil {
+		return httpclient.StreamResponse{}, err
+	}
+	return response, nil
+}
+
+func (t Transport) open(ctx context.Context, request httpclient.Request) (httpclient.StreamResponse, error) {
 	client, ok := t.client.(httpclient.StreamingClient)
 	if !ok || request.URL != "" && !strings.HasPrefix(request.URL, "/") {
 		return httpclient.StreamResponse{}, errors.New("provider HTTP: streaming transport or request path is unavailable")
@@ -103,11 +111,12 @@ func (t Transport) Open(ctx context.Context, request httpclient.Request) (httpcl
 	if err != nil || response.Status < 200 || response.Status >= 300 || response.Body == nil {
 		if response.Body != nil {
 			_ = response.Body.Close()
+			response.Body = nil
 		}
 		if ctx.Err() != nil {
-			return httpclient.StreamResponse{}, ctx.Err()
+			return response, ctx.Err()
 		}
-		return httpclient.StreamResponse{}, &Failure{Status: response.Status, Cause: errors.New("provider HTTP: upstream stream failed")}
+		return response, &Failure{Status: response.Status, Cause: errors.New("provider HTTP: upstream stream failed")}
 	}
 	return response, nil
 }
