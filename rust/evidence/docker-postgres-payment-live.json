@@ -20,5 +20,8 @@
       ]
     }
   },
-  "coverage": "Account-scoped entitlement writes with synthetic provider responses and a live PostgreSQL database."
+  "coverage": "Account-scoped entitlement writes with synthetic provider responses and a live PostgreSQL database.",
+  "localRechecks": [
+    "rust/evidence/payment-entitlement-cache-local-live.json"
+  ]
 }

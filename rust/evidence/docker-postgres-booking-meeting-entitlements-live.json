@@ -34,5 +34,8 @@
       ]
     }
   },
-  "coverage": "PostgreSQL booking overlap, meeting action items and billing entitlements, plus the uptime probe’s loopback TLS certificate contract."
+  "coverage": "PostgreSQL booking overlap, meeting action items and billing entitlements, plus the uptime probe\u2019s loopback TLS certificate contract.",
+  "localRechecks": [
+    "rust/evidence/payment-entitlement-cache-local-live.json"
+  ]
 }
