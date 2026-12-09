@@ -126,10 +126,12 @@ impl Mixpanel {
         if let Some(ip) = properties.remove("ip") {
             record.insert("$ip".to_owned(), ip);
         }
-        if properties.get("$ignore_time").is_some_and(truthy)
-            && let Some(ignore_time) = properties.remove("$ignore_time")
-        {
-            record.insert("$ignore_time".to_owned(), ignore_time);
+        if properties.get("$ignore_time").is_some_and(truthy) {
+            record.extend(
+                properties
+                    .remove("$ignore_time")
+                    .map(|value| ("$ignore_time".to_owned(), value)),
+            );
         }
         record.insert("$set".to_owned(), Value::Object(properties));
         self.emit(endpoint, Value::Object(record)).await
