@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "fa49ce6732427ac1fa7eb5ef09b8db4a2a08a264",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T13:44:12Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cache/memcached/typescript_test.go",
+      "case": "TestTypeScriptMemcachedSharedLayoutLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/memcached/typescript_test.go",
+      "case": "TestTypeScriptMemcachedMultipleServersLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/conformance/conformance_test.go",
+      "case": "TestMemcachedLive",
+      "status": "passed"
+    }
+  ],
+  "testLogSHA256": "2f30e11258c2a5f8bd81f24692716cd7de0e0aa1a73f373184cacdb164263001",
+  "backend": {
+    "product": "Memcached",
+    "serviceCount": 2
+  },
+  "typescriptOracle": {
+    "clientVersion": "2.2.2",
+    "hashringVersion": "3.2.0",
+    "outputSHA256": "c2e3b7c5c9364b686ad8bfd1eddb1213b27a24d74e3521363165860ad212dbd9",
+    "caseCount": 12
+  }
+}

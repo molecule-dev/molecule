@@ -4589,6 +4589,29 @@
           "mode": "contract",
           "path": "go/bonds/cache/memcached/config_test.go",
           "case": "TestMemcachedReadinessCancellation"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedKetamaMatchesNode"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedSharedLayoutLive",
+          "receipt": "go/evidence/local-live-memcached-ketama-fa49ce6732.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedMultipleServersLive",
+          "receipt": "go/evidence/local-live-memcached-ketama-fa49ce6732.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestMemcachedLive",
+          "receipt": "go/evidence/local-live-memcached-ketama-fa49ce6732.json"
         }
       ],
       "implementation": [
@@ -4597,7 +4620,8 @@
         "go/bonds/cache/memcached/browser_js.go",
         "go/bonds/cache/internal/versioned/lifecycle.go",
         "go/bonds/cache/internal/versioned/versioned.go",
-        "go/bonds/cache/memcached/typescript.go"
+        "go/bonds/cache/memcached/typescript.go",
+        "go/bonds/cache/memcached/ketama.go"
       ]
     },
     "@molecule/api-cache-memory": {
