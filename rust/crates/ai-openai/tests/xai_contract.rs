@@ -1,11 +1,16 @@
-use std::time::Duration;
+use std::{
+    sync::{Arc, Mutex},
+    time::Duration,
+};
 
 use axum::extract::State;
-use axum::http::{HeaderMap, header};
+use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::IntoResponse;
 use axum::{Json, Router, routing::post};
 use futures_util::StreamExt;
-use molecule_api::ai::{AiProvider, Chat, Content, Event, Message, Role, ServerTool, Thinking};
+use molecule_api::ai::{
+    AiProvider, Chat, Content, Event, Message, RateLimitEvent, Role, ServerTool, Thinking,
+};
 use molecule_api_ai_openai::{Xai, XaiOptions};
 use serde_json::{Map, Value, json};
 use tokio::net::TcpListener;
@@ -35,6 +40,120 @@ fn message(text: &str) -> Message {
         content: Content::Text(text.to_owned()),
         reasoning: None,
     }
+}
+
+#[tokio::test]
+async fn xai_retries_rate_limits_and_classifies_both_vendor_rejection_shapes() {
+    let app = Router::new().route(
+        "/v1/chat/completions",
+        post(|Json(body): Json<Value>| async move {
+            match body["model"].as_str().unwrap() {
+                "rust-xai-rate" => (
+                    StatusCode::TOO_MANY_REQUESTS,
+                    [(header::RETRY_AFTER, "0")],
+                    Json(json!({
+                        "code":"rust-vendor-throttle", "error":"rust-provider-detail"
+                    })),
+                )
+                    .into_response(),
+                "rust-xai-image" => (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "code":"invalid_image", "error":"rust-provider-detail"
+                    })),
+                )
+                    .into_response(),
+                "rust-xai-context" => (
+                    StatusCode::BAD_REQUEST,
+                    Json(json!({
+                        "error":{"message":"rust-provider-detail: too many tokens"}
+                    })),
+                )
+                    .into_response(),
+                "rust-xai-stream" => (
+                    [(header::CONTENT_TYPE, "text/event-stream")],
+                    "data: {\"error\":{\"code\":529,\"message\":\"rust-provider-detail\"}}\n\n",
+                )
+                    .into_response(),
+                _ => (StatusCode::BAD_GATEWAY, "rust-provider-detail").into_response(),
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let base_url = format!("http://{}", listener.local_addr().unwrap());
+    let service = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let reports = Arc::new(Mutex::new(Vec::<RateLimitEvent>::new()));
+    let captured = Arc::clone(&reports);
+    let provider = Xai::new(
+        Some("rust-xai-fixture"),
+        XaiOptions {
+            base_url,
+            timeout: Duration::from_secs(10),
+            ..XaiOptions::default()
+        },
+    )
+    .unwrap()
+    .with_rate_limit_observer(Arc::new(move |report| {
+        captured.lock().unwrap().push(report.clone())
+    }));
+    for (model, expected) in [
+        (
+            "rust-xai-rate",
+            "AI rate limit exceeded. Please try again shortly.",
+        ),
+        (
+            "rust-xai-image",
+            "An attached image was rejected by the AI provider (too small or invalid). Remove or replace the attachment and try again.",
+        ),
+        (
+            "rust-xai-context",
+            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation.",
+        ),
+        (
+            "rust-xai-stream",
+            "AI service is temporarily overloaded. Please try again in a moment.",
+        ),
+        ("rust-xai-other", "AI service error. Please try again."),
+    ] {
+        let events = provider
+            .chat(Chat {
+                messages: vec![message("rust-fixture")],
+                model: Some(model.into()),
+                ..Chat::default()
+            })
+            .map(Result::unwrap)
+            .collect::<Vec<_>>()
+            .await;
+        assert!(
+            matches!(events.as_slice(), [Event::Error { message, error_key }] if message == expected && error_key.as_deref() == Some("ai.error.apiError"))
+        );
+    }
+    let reports = reports.lock().unwrap();
+    assert_eq!(reports.len(), 4);
+    for (index, report) in reports.iter().enumerate() {
+        assert_eq!(report.attempt, index as u64 + 1);
+        assert_eq!(report.provider, "xai");
+        assert_eq!(report.status, 429);
+        assert_eq!(report.retry_after_seconds, Some(0));
+        assert_eq!(report.will_retry, index < 3);
+        let upstream = report.upstream_error.as_ref().unwrap();
+        assert_eq!(
+            upstream.error_type.as_ref().unwrap().expose(),
+            "rust-vendor-throttle"
+        );
+        assert_eq!(
+            upstream.message.as_ref().unwrap().expose(),
+            "rust-provider-detail"
+        );
+        assert!(!format!("{report:?}").contains("rust-provider-detail"));
+        assert!(
+            !serde_json::to_string(report)
+                .unwrap()
+                .contains("rust-provider-detail")
+        );
+    }
+    assert_eq!(reports[3].retry_in_ms, 0);
+    service.abort();
 }
 
 #[tokio::test]

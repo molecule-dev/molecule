@@ -1,9 +1,47 @@
-use std::time::Duration;
+use std::{borrow::Cow, fmt, sync::LazyLock, time::Duration};
 
-use molecule_api::ai::{AiProvider, Chat, ChatStream};
+use molecule_api::ai::{AiProvider, Chat, ChatStream, RateLimitCallback};
 use molecule_api::http::HttpError;
+use molecule_api::secrets::ConfigNotConfigured;
+use molecule_api_http::ai_transport::{GENERAL_ERROR, OVERLOADED, RATE_LIMITED};
+use regex_lite::Regex;
+use serde_json::Value;
 
 use crate::{OpenAi, Options, Vendor};
+
+const API_KEY: &str = "XAI_API_KEY";
+
+static CONTEXT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)prompt is too long|too many tokens|token.*limit|context.*length")
+        .expect("static xAI context matcher")
+});
+static IMAGE_ERROR: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)invalid_image|image dimensions|image.*too small")
+        .expect("static xAI image matcher")
+});
+static STREAM_OVERLOAD: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)overload|capacity|503|529").expect("static xAI overload matcher")
+});
+static STREAM_LIMIT: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new("(?i)rate.?limit|429|quota").expect("static xAI rate limit matcher")
+});
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum XaiConfigError {
+    MissingCredential(ConfigNotConfigured),
+    Transport(HttpError),
+}
+
+impl fmt::Display for XaiConfigError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingCredential(error) => error.fmt(formatter),
+            Self::Transport(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for XaiConfigError {}
 
 /// xAI transport configuration. The official host enables Responses for server tools.
 pub struct XaiOptions {
@@ -28,7 +66,10 @@ impl Default for XaiOptions {
 pub struct Xai(OpenAi);
 
 impl Xai {
-    pub fn new(key: Option<&str>, options: XaiOptions) -> Result<Self, HttpError> {
+    pub fn new(key: Option<&str>, options: XaiOptions) -> Result<Self, XaiConfigError> {
+        let key = key.filter(|value| !value.is_empty()).ok_or_else(|| {
+            XaiConfigError::MissingCredential(ConfigNotConfigured::new(API_KEY, Some("xAI Grok")))
+        })?;
         let options = Options {
             base_url: options.base_url,
             model: options.model,
@@ -37,17 +78,86 @@ impl Xai {
             api: None,
             native_quota_semantics: Some(false),
         };
-        Ok(Self(OpenAi::for_vendor(key, options, Vendor::Xai)?))
+        OpenAi::for_vendor(Some(key), options, Vendor::Xai)
+            .map(Self)
+            .map_err(XaiConfigError::Transport)
     }
 
     /// Resolve the xAI API key and an optional compatible endpoint.
-    pub fn from_env() -> Result<Self, HttpError> {
-        let key = std::env::var("XAI_API_KEY").ok();
+    pub fn from_env() -> Result<Self, XaiConfigError> {
+        let key = std::env::var(API_KEY).ok();
         let mut options = XaiOptions::default();
         if let Ok(url) = std::env::var("XAI_BASE_URL") {
             options.base_url = url;
         }
         Self::new(key.as_deref(), options)
+    }
+
+    /// Observe vendor rejections, including the final attempt, without changing retry policy.
+    pub fn with_rate_limit_observer(mut self, observer: RateLimitCallback) -> Self {
+        self.0.rate_limit_observer = Some(observer);
+        self
+    }
+}
+
+pub(crate) fn diagnostic<'a>(data: &'a Value, raw: Option<&'a str>) -> Option<Cow<'a, str>> {
+    let error = &data["error"];
+    if let Some(message) = error.as_str().filter(|message| !message.is_empty()) {
+        return Some(
+            match data["code"].as_str().filter(|code| !code.is_empty()) {
+                Some(code) => Cow::Owned(format!("{code}: {message}")),
+                None => Cow::Borrowed(message),
+            },
+        );
+    }
+    error["message"]
+        .as_str()
+        .filter(|text| !text.is_empty())
+        .or(raw)
+        .map(Cow::Borrowed)
+}
+
+pub(crate) fn rejection_message(status: u16, detail: Option<&str>) -> &'static str {
+    match status {
+        429 => RATE_LIMITED,
+        401 => "AI service configuration error.",
+        400 if detail.is_some_and(|text| CONTEXT_ERROR.is_match(text)) => {
+            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
+        }
+        400 if detail.is_some_and(|text| IMAGE_ERROR.is_match(text)) => {
+            "An attached image was rejected by the AI provider (too small or invalid). Remove or replace the attachment and try again."
+        }
+        400 => "AI request was invalid — check the model and request parameters.",
+        503 => OVERLOADED,
+        _ => GENERAL_ERROR,
+    }
+}
+
+pub(crate) fn stream_error_message(error: &Value) -> &'static str {
+    let error = error
+        .get("error")
+        .filter(|payload| payload.is_object())
+        .unwrap_or(error);
+    let code = error
+        .get("code")
+        .filter(|value| !value.is_null())
+        .unwrap_or(&error["type"]);
+    let code = match code {
+        Value::String(code) => Cow::Borrowed(code.as_str()),
+        Value::Number(code) => Cow::Owned(code.to_string()),
+        _ => Cow::Borrowed(""),
+    };
+    let message = error["message"]
+        .as_str()
+        .or_else(|| error.as_str())
+        .unwrap_or_default();
+    let detail = format!("{code} {message}");
+    if STREAM_OVERLOAD.is_match(&detail) {
+        OVERLOADED
+    } else if STREAM_LIMIT.is_match(&detail) {
+        RATE_LIMITED
+    } else {
+        GENERAL_ERROR
     }
 }
 
@@ -90,7 +200,7 @@ mod tests {
         });
         assert_eq!(provider.0.api_for(&chat), Api::Responses);
         let custom = Xai::new(
-            None,
+            Some("rust-custom-xai-fixture"),
             XaiOptions {
                 base_url: "http://127.0.0.1:1".to_owned(),
                 ..XaiOptions::default()
@@ -98,6 +208,12 @@ mod tests {
         )
         .unwrap();
         assert_eq!(custom.0.api_for(&chat), Api::ChatCompletions);
+        for missing in [None, Some("")] {
+            let invalid = Xai::new(missing, XaiOptions::default());
+            assert!(
+                matches!(invalid, Err(XaiConfigError::MissingCredential(error)) if error.to_string().contains(API_KEY))
+            );
+        }
 
         let body = request::body(&mut chat, "rust-xai", 64, Api::Responses, Vendor::Xai);
         assert_eq!(body["user"], "rust-user");

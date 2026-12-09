@@ -10,13 +10,14 @@ mod wire;
 mod xai;
 mod zhipu;
 
-use std::collections::BTreeMap;
 use std::time::Duration;
+use std::{borrow::Cow, collections::BTreeMap};
 
 use http::{HeaderValue, Method, header};
 use molecule_api::ai::{
-    AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitEvent,
-    RateLimitUpstreamError, StreamStallCallback, StreamStallEvent, StreamStallPhase,
+    AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitCallback,
+    RateLimitEvent, RateLimitUpstreamError, StreamStallCallback, StreamStallEvent,
+    StreamStallPhase,
 };
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::trim_coercion_whitespace;
@@ -40,7 +41,7 @@ pub use deepseek::{
 pub use local::{Local, LocalOptions};
 pub use minimax::{MiniMax, MiniMaxOptions};
 pub use moonshot::{Moonshot, MoonshotOptions};
-pub use xai::{Xai, XaiOptions};
+pub use xai::{Xai, XaiConfigError, XaiOptions};
 pub use zhipu::{Zhipu, ZhipuOptions};
 
 const DEFAULT_URL: &str = "https://api.openai.com";
@@ -185,6 +186,7 @@ pub struct OpenAi {
     vendor: Vendor,
     official: bool,
     deepseek: Option<deepseek::Transport>,
+    rate_limit_observer: Option<RateLimitCallback>,
     completions: Option<Completions>,
     supports_server_tools: bool,
     max_retries: u64,
@@ -280,6 +282,7 @@ impl OpenAi {
             vendor,
             official,
             deepseek: None,
+            rate_limit_observer: None,
             completions: None,
             supports_server_tools: true,
             max_retries: MAX_RETRIES,
@@ -428,7 +431,7 @@ impl OpenAi {
                     silence: settings.stream_silence_timeout,
                     observer,
                 });
-                let complete = receive(api, response, &mut state, tx, bounds).await?;
+                let complete = receive(api, self.vendor, response, &mut state, tx, bounds).await?;
                 if complete {
                     return Ok(());
                 }
@@ -436,7 +439,7 @@ impl OpenAi {
             }
             let result = match json::<Value>(response).await {
                 Ok(data) => {
-                    if let Some(error) = provider_error(&data) {
+                    if let Some(error) = provider_error(&data, self.vendor) {
                         return emit(tx, error).await;
                     }
                     state.non_streaming(api, data)
@@ -478,7 +481,8 @@ impl OpenAi {
         let provider_observer = self
             .deepseek
             .as_ref()
-            .and_then(|settings| settings.on_rate_limit.as_ref());
+            .and_then(|settings| settings.on_rate_limit.as_ref())
+            .or(self.rate_limit_observer.as_ref());
         loop {
             let request = if self.deepseek.is_some() {
                 self.http.request_endpoint(Method::POST)
@@ -501,7 +505,7 @@ impl OpenAi {
                 return Ok((response, started));
             }
             let header = response.headers().get(header::RETRY_AFTER);
-            let retry_after = if self.vendor == Vendor::DeepSeek {
+            let retry_after = if matches!(self.vendor, Vendor::DeepSeek | Vendor::Xai) {
                 deepseek::retry_after_seconds(header)
             } else {
                 retry_after_seconds(header)
@@ -522,7 +526,7 @@ impl OpenAi {
             let retry_attempt = if credit_wait { credit_attempt } else { attempt };
             let delay = if will_retry {
                 let requested = retry_after.or_else(|| {
-                    (self.vendor == Vendor::DeepSeek)
+                    matches!(self.vendor, Vendor::DeepSeek | Vendor::Xai)
                         .then(|| (1_u64 << retry_attempt.min(5)).min(30))
                 });
                 retry_delay(requested, retry_attempt)
@@ -541,7 +545,7 @@ impl OpenAi {
                     retry_in_ms: u64::try_from(delay.as_millis())
                         .expect("provider backoff fits in milliseconds"),
                     retry_after_seconds: retry_after,
-                    upstream_error: rate_limit_detail(parsed.as_ref(), &rejected),
+                    upstream_error: rate_limit_detail(parsed.as_ref(), &rejected, self.vendor),
                 };
                 if let Some(observer) = provider_observer {
                     event.report(observer);
@@ -562,10 +566,16 @@ impl OpenAi {
             let raw_text = std::str::from_utf8(&rejected)
                 .ok()
                 .filter(|text| parsed.is_none() && (1..200).contains(&text.encode_utf16().count()));
-            let diagnostic = detail["error"]["message"]
-                .as_str()
-                .filter(|text| !text.is_empty())
-                .or(raw_text);
+            let diagnostic = if self.vendor == Vendor::Xai {
+                xai::diagnostic(detail, raw_text)
+            } else {
+                detail["error"]["message"]
+                    .as_str()
+                    .filter(|text| !text.is_empty())
+                    .or(raw_text)
+                    .map(Cow::Borrowed)
+            };
+            let diagnostic = diagnostic.as_deref();
             if params.on_provider_http_error.is_some() {
                 let excerpt = diagnostic.map_or_else(
                     || format!("HTTP {status}"),
@@ -579,6 +589,11 @@ impl OpenAi {
             if self.vendor == Vendor::DeepSeek {
                 return Err(deepseek::rejection_message(status, diagnostic)
                     .map_or(RequestError::RejectedStatus(status), RequestError::Rejected));
+            }
+            if self.vendor == Vendor::Xai {
+                return Err(RequestError::Rejected(xai::rejection_message(
+                    status, diagnostic,
+                )));
             }
             let message = if status == 404 && self.vendor == Vendor::Local {
                 "Local AI endpoint or model not found. Is the server running and the model pulled?"
@@ -606,6 +621,7 @@ impl AiProvider for OpenAi {
 
 async fn receive(
     api: Api,
+    vendor: Vendor,
     response: Incoming,
     state: &mut wire::State,
     tx: &Sender,
@@ -674,7 +690,7 @@ async fn receive(
                     emit(tx, api_error(message)).await?;
                     return Ok(true);
                 }
-                if let Some(error) = provider_error(&data) {
+                if let Some(error) = provider_error(&data, vendor) {
                     emit(tx, error).await?;
                     return Ok(true);
                 }
@@ -761,12 +777,25 @@ fn quota_exhausted(error: &Value, vendor: Vendor) -> bool {
     )
 }
 
-fn rate_limit_detail(parsed: Option<&Value>, raw: &[u8]) -> Option<RateLimitUpstreamError> {
+fn rate_limit_detail(
+    parsed: Option<&Value>,
+    raw: &[u8],
+    vendor: Vendor,
+) -> Option<RateLimitUpstreamError> {
     let (error_type, message) = if let Some(parsed) = parsed {
         let error = &parsed["error"];
         (
-            error["type"].as_str().or_else(|| error["code"].as_str()),
-            error["message"].as_str(),
+            error["type"]
+                .as_str()
+                .or_else(|| error["code"].as_str())
+                .or_else(|| {
+                    (vendor == Vendor::Xai)
+                        .then(|| parsed["code"].as_str())
+                        .flatten()
+                }),
+            error["message"]
+                .as_str()
+                .or_else(|| (vendor == Vendor::Xai).then(|| error.as_str()).flatten()),
         )
     } else {
         let message = std::str::from_utf8(raw).ok().map(trim_coercion_whitespace);
@@ -817,13 +846,16 @@ fn context_limit(error: &Value) -> bool {
         })
 }
 
-fn provider_error(data: &Value) -> Option<Event> {
+fn provider_error(data: &Value, vendor: Vendor) -> Option<Event> {
     let error = match data["type"].as_str() {
         Some("response.failed") => &data["response"]["error"],
         Some("error") => data,
         _ if !data["error"].is_null() => &data["error"],
         _ => return None,
     };
+    if vendor == Vendor::Xai {
+        return Some(api_error(xai::stream_error_message(error)));
+    }
     let message = match error_code(error) {
         Some("rate_limit_exceeded" | "rate_limit_error" | "too_many_requests") => {
             rejection_message(429, false, error)
