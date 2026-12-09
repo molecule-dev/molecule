@@ -77,6 +77,7 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 	t.Setenv("APP_ORIGIN", origin)
 	t.Setenv("OAUTH_GITHUB_CLIENT_ID", "")
 	t.Setenv("OAUTH_GITHUB_CLIENT_SECRET", "")
+	t.Setenv("OAUTH_GITHUB_EMAILS_URL", "https://example.test/go-deployment-emails")
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.Method + " " + r.URL.Path {
 		case "POST /go-token":

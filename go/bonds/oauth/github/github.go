@@ -20,8 +20,8 @@ const Name = "github"
 type Config struct {
 	ClientID     string
 	ClientSecret string `json:"-"`
-	// Endpoint or client overrides require explicit credentials unless their URLs
-	// match the deployment's configured endpoints.
+	// Endpoints outside the deployment configuration and custom clients require
+	// credentials supplied on this config.
 	AuthorizeURL string            `json:"-"`
 	TokenURL     string            `json:"-"`
 	ProfileURL   string            `json:"-"`
@@ -52,14 +52,17 @@ func New(config Config) (*Provider, error) {
 	}
 	profile.RawPath = strings.TrimRight(profile.EscapedPath(), "/") + "/emails"
 	profile.Path = strings.TrimRight(profile.Path, "/") + "/emails"
-	deploymentEmailMatches := config.EmailURL == "" || config.EmailURL == cmp.Or(deploymentEmails, profile.String())
-	emails := cmp.Or(config.EmailURL, deploymentEmails, profile.String())
+	defaultEmails := profile.String()
+	if profileURL == deploymentProfile {
+		defaultEmails = cmp.Or(deploymentEmails, defaultEmails)
+	}
+	emails := cmp.Or(config.EmailURL, defaultEmails)
 	if !oauthwire.ValidEndpoint(emails) {
 		return nil, errors.New("github OAuth: invalid email endpoint")
 	}
 	id, secret := config.ClientID, config.ClientSecret
 	if config.Client == nil && authorizeURL == deploymentAuthorize && tokenURL == deploymentToken &&
-		profileURL == deploymentProfile && deploymentEmailMatches {
+		profileURL == deploymentProfile && emails == defaultEmails {
 		id = oauthwire.EnvOr(id, clientIDKey, "")
 		secret = oauthwire.EnvOr(secret, clientSecretKey, "")
 	}
