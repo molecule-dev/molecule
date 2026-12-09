@@ -11796,7 +11796,8 @@
       ],
       "implementation": [
         "rust/crates/address/src/routes.rs",
-        "rust/crates/address/src/store.rs"
+        "rust/crates/address/src/store.rs",
+        "rust/crates/address/src/validation.rs"
       ]
     },
     "@molecule/api-resource-ai-conversation": {
@@ -15919,10 +15920,22 @@
           "case": "openweather_normalizes_current_hourly_and_daily_weather_into_metric_units",
           "mode": "contract",
           "path": "rust/crates/weather/tests/openweather_contract.rs"
+        },
+        {
+          "case": "open_meteo_preserves_location_config_and_converts_local_forecast_times",
+          "mode": "stub-server",
+          "path": "rust/crates/weather/tests/open_meteo_contract.rs"
+        },
+        {
+          "case": "open_meteo_live_reports_current_and_forecast_for_public_location",
+          "mode": "vendor-live",
+          "path": "rust/crates/weather/tests/open_meteo_contract.rs",
+          "receipt": "rust/evidence/open-meteo-live.json"
         }
       ],
       "implementation": [
-        "rust/crates/molecule-api/src/weather.rs"
+        "rust/crates/molecule-api/src/weather.rs",
+        "rust/crates/molecule-api/src/weather/client.rs"
       ]
     },
     "@molecule/api-weather-open-meteo": {
@@ -15932,7 +15945,7 @@
       "dependencies": [
         "@molecule/api-weather"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "open_meteo_preserves_location_config_and_converts_local_forecast_times",
