@@ -3,7 +3,11 @@
 use std::fmt;
 
 use http::Method;
-use molecule_api::{analytics::BondFailure, http::HttpError};
+use molecule_api::{
+    analytics::{BondFailure, BondFailures},
+    http::HttpError,
+    secrets::ConfigNotConfigured,
+};
 use molecule_api_http::{body, send};
 use serde::Serialize;
 use serde_json::Value;
@@ -85,6 +89,7 @@ impl std::error::Error for ResendApiError {}
 
 #[derive(Debug)]
 pub enum ResendError {
+    ConfigNotConfigured(ConfigNotConfigured),
     InvalidRequest,
     Transport(HttpError),
     Api(ResendApiError),
@@ -93,6 +98,7 @@ pub enum ResendError {
 impl fmt::Display for ResendError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            Self::ConfigNotConfigured(error) => error.fmt(output),
             Self::InvalidRequest => {
                 output.write_str("Email addresses and subjects must fit on one line")
             }
@@ -104,6 +110,16 @@ impl fmt::Display for ResendError {
 
 impl std::error::Error for ResendError {}
 
+pub(super) fn track_send_failure(failures: &BondFailures) {
+    failures.track(BondFailure {
+        bond: BOND,
+        operation: "send",
+        error_name: "ResendError",
+        message: None,
+        detail: None,
+    });
+}
+
 impl Resend {
     /// Send the native request and return its HTTP status and optional Resend ID.
     pub async fn send(&self, request: &ResendRequest) -> Result<ResendResponse, ResendError> {
@@ -113,13 +129,7 @@ impl Resend {
                     ResendError::Api(error) => {
                         failures.track_http(BOND, "send", "ResendHttp", error.status)
                     }
-                    _ => failures.track(BondFailure {
-                        bond: BOND,
-                        operation: "send",
-                        error_name: "ResendError",
-                        message: None,
-                        detail: None,
-                    }),
+                    _ => track_send_failure(failures),
                 }
             }
         })

@@ -5602,7 +5602,7 @@
         "@molecule/api-emails",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "resend_preserves_address_attachment_and_delivery_contract_without_leaking_errors",

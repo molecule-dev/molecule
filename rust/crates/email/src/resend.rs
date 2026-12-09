@@ -124,26 +124,23 @@ impl Resend {
     ) -> Arc<dyn EmailTransport> {
         registry.get_or_bond(
             EMAILS,
-            Arc::new(ApplicationResend {
-                registry: Arc::downgrade(registry),
-                options,
-                failures: Arc::new(BondFailures::attached(registry)),
-            }),
+            Arc::new(ResendClient::from_registry(registry, options)),
         )
     }
 }
 
-struct ApplicationResend {
+/// Late-bound Resend operations using the current application's credentials and analytics.
+pub struct ResendClient {
     registry: Weak<Registry>,
     options: Option<ResendOptions>,
     failures: Arc<BondFailures>,
 }
 
-impl EmailTransport for ApplicationResend {
+impl EmailTransport for ResendClient {
     fn send_mail(&self, message: Message) -> SendFuture<'_> {
         Box::pin(async move {
             let transport = self
-                .prepare(&message)
+                .prepare(Some(&message.from))
                 .await
                 .inspect_err(|_| track_preparation_failure(&self.failures))?;
             transport.send_mail(message).await
@@ -151,8 +148,29 @@ impl EmailTransport for ApplicationResend {
     }
 }
 
-impl ApplicationResend {
-    async fn prepare(&self, message: &Message) -> Result<Resend, EmailError> {
+impl ResendClient {
+    pub fn from_registry(registry: &Arc<Registry>, options: Option<ResendOptions>) -> Self {
+        Self {
+            registry: Arc::downgrade(registry),
+            options,
+            failures: Arc::new(BondFailures::attached(registry)),
+        }
+    }
+
+    /// Send a wire request with the app's current API key and endpoint.
+    pub async fn send(&self, request: &ResendRequest) -> Result<ResendResponse, ResendError> {
+        let transport = self
+            .prepare(None)
+            .await
+            .map_err(|error| match error {
+                EmailError::ConfigNotConfigured(error) => ResendError::ConfigNotConfigured(error),
+                _ => ResendError::Transport(HttpError::InvalidConfiguration),
+            })
+            .inspect_err(|_| transport::track_send_failure(&self.failures))?;
+        transport.send(request).await
+    }
+
+    async fn prepare(&self, sender: Option<&Address>) -> Result<Resend, EmailError> {
         let registry = self.registry.upgrade().ok_or(EmailError::InvalidConfig)?;
         let key = crate::require_email_key(&registry, API_KEY).await?;
         let mut options = self.options.clone().unwrap_or_else(|| {
@@ -161,7 +179,8 @@ impl ApplicationResend {
                 |config| config.get(BASE_URL),
             ))
         });
-        if message.from.as_str().trim().is_empty() && options.from.is_none() {
+        if sender.is_some_and(|sender| sender.as_str().trim().is_empty()) && options.from.is_none()
+        {
             let configured = secrets::get(&registry, DEFAULT_FROM)
                 .await
                 .map_err(|_| EmailError::InvalidConfig)?;
@@ -212,6 +231,7 @@ impl EmailTransport for Resend {
                 }
             })?;
             let delivery = self.send(&payload).await.map_err(|error| match error {
+                ResendError::ConfigNotConfigured(error) => EmailError::ConfigNotConfigured(error),
                 ResendError::InvalidRequest => EmailError::InvalidMessage,
                 ResendError::Transport(HttpError::InvalidConfiguration) => {
                     EmailError::InvalidConfig

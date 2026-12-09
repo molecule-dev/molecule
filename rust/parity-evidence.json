@@ -4244,7 +4244,7 @@
       "rust/crates/email/src/resend.rs",
       "rust/crates/email/src/resend/transport.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-emails-sendgrid": {
     "checks": [

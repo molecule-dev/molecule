@@ -17,11 +17,12 @@ use axum::{
 use molecule_api::{
     analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User},
     bond::Registry,
+    config::{CONFIG, ConfigProvider, Values},
     email::{Address, Content, EMAILS, EmailError, Message},
     secrets::{self, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider},
 };
 use molecule_api_email::{
-    Resend, ResendError, ResendOptions, ResendRequest, register_resend_definitions,
+    Resend, ResendClient, ResendError, ResendOptions, ResendRequest, register_resend_definitions,
 };
 use serde_json::{Value, json};
 use tokio::{
@@ -48,6 +49,7 @@ async fn reply(
         )
             .into_response(),
         Some("rust-resend-empty") => StatusCode::ACCEPTED.into_response(),
+        Some("rust-resend-gateway") => (StatusCode::BAD_GATEWAY, "rust-private-gateway-body").into_response(),
         Some("rust-resend-redirect") => (
             StatusCode::TEMPORARY_REDIRECT,
             [(header::LOCATION, "/redirection")],
@@ -191,14 +193,11 @@ async fn resend_preserves_address_attachment_and_delivery_contract_without_leaki
 #[tokio::test]
 async fn resend_direct_client_exposes_status_and_code_with_redacted_error_formatting() {
     let (base_url, count, server) = fixture().await;
-    let provider = Resend::new(
-        "rust-resend-fixture",
-        ResendOptions {
-            base_url,
-            ..ResendOptions::default()
-        },
-    )
-    .unwrap();
+    let registry = Arc::new(Registry::default());
+    let settings = Arc::new(RotatingSecrets::default());
+    secrets::set_provider(&registry, settings.clone()).unwrap();
+    registry.bond(CONFIG, settings.clone());
+    let provider = ResendClient::from_registry(&registry, None);
     let mut request = ResendRequest {
         from: "rust-sender@example.test".to_owned(),
         to: vec!["rust-recipient@example.test".to_owned()],
@@ -210,6 +209,14 @@ async fn resend_direct_client_exposes_status_and_code_with_redacted_error_format
         reply_to: None,
         attachments: Vec::new(),
     };
+    let Err(ResendError::ConfigNotConfigured(missing)) = provider.send(&request).await else {
+        panic!("expected the direct client to report a missing key");
+    };
+    assert!(missing.to_string().contains("RESEND_API_KEY"));
+    assert_eq!(count.load(Ordering::Relaxed), 0);
+    settings.set("RESEND_API_KEY", "rust-resend-fixture");
+    settings.set("RESEND_BASE_URL", &base_url);
+
     let Err(ResendError::Api(error)) = provider.send(&request).await else {
         panic!("expected a typed Resend rejection");
     };
@@ -226,13 +233,27 @@ async fn resend_direct_client_exposes_status_and_code_with_redacted_error_format
     assert_eq!(result.status, 202);
     assert!(result.id.is_none());
 
+    request.subject = "rust-resend-gateway".to_owned();
+    let Err(ResendError::Api(error)) = provider.send(&request).await else {
+        panic!("expected a typed non-JSON gateway rejection");
+    };
+    assert_eq!(error.status, 502);
+    assert!(error.body.is_none());
+    assert_eq!(error.to_string(), "Resend API error 502");
+
     request.cc.push("rust-email@example.test\r\n".to_owned());
     assert!(matches!(
         provider.send(&request).await,
         Err(ResendError::InvalidRequest)
     ));
-    assert_eq!(count.load(Ordering::Relaxed), 2);
+    assert_eq!(count.load(Ordering::Relaxed), 3);
+    request.cc.clear();
     server.abort();
+    assert!(server.await.unwrap_err().is_cancelled());
+    assert!(matches!(
+        provider.send(&request).await,
+        Err(ResendError::Transport(_))
+    ));
 }
 
 #[tokio::test]
@@ -278,6 +299,21 @@ impl RotatingSecrets {
             .write()
             .unwrap()
             .insert(key.to_owned(), Some(SecretValue::new(value)));
+    }
+}
+
+impl ConfigProvider for RotatingSecrets {
+    fn get(&self, key: &str) -> Option<SecretValue> {
+        self.0.read().unwrap().get(key).cloned().flatten()
+    }
+
+    fn get_all(&self) -> Values {
+        self.0
+            .read()
+            .unwrap()
+            .iter()
+            .filter_map(|(key, value)| Some((key.clone(), value.clone()?)))
+            .collect()
     }
 }
 
