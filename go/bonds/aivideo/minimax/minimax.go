@@ -49,10 +49,25 @@ const (
 )
 
 type Config struct {
-	APIKey, BaseURL, DefaultModel string
-	PromptExpansionMode           PromptExpansionMode
-	Timeout                       time.Duration
-	Client                        httpclient.Client
+	APIKey              string `json:"-"`
+	BaseURL             string `json:"-"`
+	DefaultModel        string
+	PromptExpansionMode PromptExpansionMode
+	Timeout             time.Duration
+	Client              httpclient.Client `json:"-"`
+}
+
+func (Config) String() string     { return "MiniMax video generation configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the MiniMax API credential and optional deployment settings.
+func SecretDefinitions() []secrets.Definition {
+	required, optional := true, false
+	return []secrets.Definition{
+		{Key: "MINIMAX_API_KEY", Description: "MiniMax API key for video generation.", HelpURL: "https://platform.minimax.io/", Required: &required},
+		{Key: "MINIMAX_BASE_URL", Description: "An explicit compatible MiniMax video endpoint.", Required: &optional, Example: DefaultBaseURL},
+		{Key: "MINIMAX_VIDEO_MODEL", Description: "Default MiniMax video generation model.", Required: &optional, Example: DefaultModel},
+	}
 }
 
 type Provider struct{ config Config }
@@ -119,7 +134,7 @@ type errorBody struct {
 	Message string          `json:"message"`
 }
 
-func safeCode(raw json.RawMessage, fallback string) string {
+func safeCode(raw json.RawMessage, fallback, credential string) string {
 	var value string
 	if len(raw) != 0 && string(raw) != "null" && json.Unmarshal(raw, &value) != nil {
 		value = string(raw)
@@ -127,7 +142,7 @@ func safeCode(raw json.RawMessage, fallback string) string {
 	if value == "" {
 		value = fallback
 	}
-	if !failureCode.MatchString(value) {
+	if !failureCode.MatchString(value) || credential != "" && strings.Contains(value, credential) {
 		return ""
 	}
 	return value
@@ -147,7 +162,7 @@ func call[T any](ctx context.Context, transport vendorwire.Transport, key, path 
 		}
 		var upstream struct{ Error errorBody }
 		_ = json.Unmarshal(response.Body, &upstream)
-		return value, &Failure{Status: response.Status, Code: safeCode(upstream.Error.Code, upstream.Error.Type), Cause: aivideo.ErrUpstream}
+		return value, &Failure{Status: response.Status, Code: safeCode(upstream.Error.Code, upstream.Error.Type, key), Cause: aivideo.ErrUpstream}
 	}
 	if json.Unmarshal(response.Body, &value) != nil {
 		return value, &Failure{Status: http.StatusBadGateway, Cause: aivideo.ErrResponse}
@@ -177,8 +192,8 @@ func (p *Provider) Generate(ctx context.Context, parameters aivideo.GeneratePara
 	if err != nil {
 		return aivideo.Job{}, err
 	}
-	if _, ok := taskPath(response.TaskID); !ok {
-		return aivideo.Job{}, &Failure{Status: http.StatusBadGateway, Code: safeCode(response.BaseResp.StatusCode, ""), Cause: aivideo.ErrResponse}
+	if _, ok := taskPath(response.TaskID); !ok || strings.Contains(response.TaskID, config.APIKey) {
+		return aivideo.Job{}, &Failure{Status: http.StatusBadGateway, Code: safeCode(response.BaseResp.StatusCode, "", config.APIKey), Cause: aivideo.ErrResponse}
 	}
 	return aivideo.Job{ID: response.TaskID, Model: body.Model}, nil
 }
@@ -223,14 +238,18 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (aivideo.JobStatus,
 		return aivideo.JobStatus{}, &Failure{Status: http.StatusBadGateway, Cause: aivideo.ErrResponse}
 	}
 	task := response.Task
-	result := aivideo.JobStatus{ID: id, Model: task.Model, CreatedAt: isoTime(task.CreatedAt)}
+	model := task.Model
+	if strings.Contains(model, config.APIKey) {
+		model = ""
+	}
+	result := aivideo.JobStatus{ID: id, Model: model, CreatedAt: isoTime(task.CreatedAt)}
 	switch task.Status {
 	case "queued":
 		result.Status = aivideo.Pending
 	case "running":
 		result.Status = aivideo.Processing
 	case "succeeded":
-		if !mediaURL(task.Content.URL) {
+		if !mediaURL(task.Content.URL) || strings.Contains(task.Content.URL, config.APIKey) {
 			return aivideo.JobStatus{}, &Failure{Status: http.StatusBadGateway, Cause: aivideo.ErrResponse}
 		}
 		result.Status, result.CompletedAt = aivideo.Completed, isoTime(task.UpdatedAt)
@@ -241,7 +260,7 @@ func (p *Provider) GetStatus(ctx context.Context, id string) (aivideo.JobStatus,
 		if task.Status == "cancelled" {
 			code, message = "cancelled", "The MiniMax video task was cancelled."
 		}
-		result.Error = &aivideo.JobError{Type: safeCode(task.Error.Code, code), Message: message}
+		result.Error = &aivideo.JobError{Type: safeCode(task.Error.Code, code, config.APIKey), Message: message}
 	default:
 		return aivideo.JobStatus{}, &Failure{Status: http.StatusBadGateway, Cause: aivideo.ErrResponse}
 	}

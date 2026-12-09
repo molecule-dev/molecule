@@ -20,6 +20,46 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
+func TestMiniMaxVideoCredentialRedaction(t *testing.T) {
+	const credential = "go-minimax-synthetic-credential"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case submitPath:
+			_, _ = fmt.Fprintf(w, `{"task_id":%q}`, credential)
+		case statusPath + "go-job":
+			_, _ = fmt.Fprintf(w, `{"task":{"id":"go-job","model":%q,"status":"failed","error":{"code":%q,"message":%q}}}`,
+				credential, credential, credential)
+		default:
+			w.WriteHeader(http.StatusUnauthorized)
+			_, _ = fmt.Fprintf(w, `{"error":{"code":%q,"message":%q}}`, credential, credential)
+		}
+	}))
+	t.Cleanup(server.Close)
+	config := Config{APIKey: credential, BaseURL: server.URL}
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(string(encoded), server.URL) ||
+		strings.Contains(fmt.Sprintf("%v %+v %#v", config, config, config), credential) {
+		t.Fatal("formatting the MiniMax configuration exposed its credentials or endpoint")
+	}
+	provider := New(config)
+	if job, err := provider.Generate(t.Context(), aivideo.GenerateParams{Prompt: "go-video"}); !errors.Is(err, aivideo.ErrResponse) || job.ID != "" {
+		t.Fatalf("the provider returned a credential reflected as a task ID: %v", err)
+	}
+	status, err := provider.GetStatus(t.Context(), "go-job")
+	if err != nil || status.Error == nil || status.Error.Type != "" || status.Model != "" || strings.Contains(status.Error.Message, credential) {
+		t.Fatal("failed task metadata exposed a reflected credential")
+	}
+	_, err = provider.GetStatus(t.Context(), "go-refused")
+	var failure *Failure
+	if !errors.As(err, &failure) || failure.Status != http.StatusUnauthorized || failure.Code != "" || strings.Contains(err.Error(), credential) {
+		t.Fatal("rejected task exposed a reflected credential or lost its typed status")
+	}
+	definitions := SecretDefinitions()
+	if len(definitions) != 3 || definitions[0].Key != "MINIMAX_API_KEY" || definitions[0].Required == nil || !*definitions[0].Required {
+		t.Fatal("MiniMax video did not advertise its credential requirement")
+	}
+}
+
 func TestMiniMaxVideoModelAndRequestValidation(t *testing.T) {
 	cfg := Config{DefaultModel: DefaultModel}
 	params := aivideo.GenerateParams{Prompt: "a circle"}
