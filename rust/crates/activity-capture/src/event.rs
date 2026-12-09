@@ -20,6 +20,14 @@ impl Event {
         successful: ActivityStatus,
         result: &Result<T, E>,
     ) {
+        let _ = sink.record(self.into_activity(successful, result)).await;
+    }
+
+    pub(crate) fn into_activity<T: Serialize, E: Display>(
+        self,
+        successful: ActivityStatus,
+        result: &Result<T, E>,
+    ) -> ActivityEvent {
         let (status, outcome) = match result {
             Ok(value) => (successful, serde_json::to_value(value).ok()),
             Err(error) => (
@@ -27,18 +35,16 @@ impl Event {
                 Some(json!({"error": error.to_string()})),
             ),
         };
-        let _ = sink
-            .record(ActivityEvent {
-                id: self.id,
-                category: self.category,
-                status,
-                recipient: Some(self.recipient),
-                summary: self.summary,
-                payload: Some(self.payload),
-                result: outcome,
-                timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
-            })
-            .await;
+        ActivityEvent {
+            id: self.id,
+            category: self.category,
+            status,
+            recipient: Some(self.recipient),
+            summary: self.summary,
+            payload: Some(self.payload),
+            result: outcome,
+            timestamp: Utc::now().to_rfc3339_opts(SecondsFormat::Millis, true),
+        }
     }
 }
 

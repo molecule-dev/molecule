@@ -2,11 +2,13 @@
 
 use std::future::Future;
 use std::pin::Pin;
+use std::sync::Arc;
 
 use serde::{Deserialize, Serialize};
-use serde_json::Value;
+use serde_json::{Map, Value, json};
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, Registry};
+use crate::logger::{Entry, Level, Logger};
 
 /// The optional application activity sink category.
 pub const ACTIVITY: Category<dyn ActivitySink> = Category::new("activity");
@@ -63,4 +65,31 @@ pub type ActivityFuture<'a> =
 /// An application sink for capture providers.
 pub trait ActivitySink: Send + Sync {
     fn record(&self, event: ActivityEvent) -> ActivityFuture<'_>;
+}
+
+pub fn set_sink(registry: &Registry, sink: Arc<dyn ActivitySink>) -> Result<(), AlreadyBonded> {
+    registry.register(ACTIVITY, sink).map(|_| ())
+}
+
+pub fn get_sink(registry: &Registry) -> Option<Arc<dyn ActivitySink>> {
+    registry.get(ACTIVITY)
+}
+
+pub fn has_sink(registry: &Registry) -> bool {
+    registry.is_bonded(ACTIVITY)
+}
+
+/// Forward a record to this application's sink without affecting the operation it describes.
+pub async fn record(registry: &Arc<Registry>, event: ActivityEvent) {
+    let category = event.category;
+    if let Some(sink) = get_sink(registry)
+        && sink.record(event).await.is_err()
+    {
+        let fields = Map::from_iter([("eventType".to_owned(), json!(category))]);
+        registry.logger().emit(Entry {
+            level: Level::Warn,
+            message: "Activity sink failed to record event",
+            fields: &fields,
+        });
+    }
 }

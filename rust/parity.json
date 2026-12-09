@@ -14,6 +14,11 @@
           "case": "capture_preserves_delivery_outcomes_when_the_sink_fails",
           "mode": "contract",
           "path": "rust/crates/email/tests/email_contract.rs"
+        },
+        {
+          "case": "channel_capture_uses_the_current_application_sink_and_survives_its_absence",
+          "mode": "contract",
+          "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
         }
       ],
       "implementation": [
@@ -3439,10 +3444,15 @@
         "@molecule/api-activity",
         "@molecule/api-channel"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "channel_capture_preserves_wire_records_and_real_outcomes_when_the_sink_fails",
+          "mode": "contract",
+          "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
+        },
+        {
+          "case": "channel_capture_uses_the_current_application_sink_and_survives_its_absence",
           "mode": "contract",
           "path": "rust/crates/activity-capture/tests/delivery_contract.rs"
         }

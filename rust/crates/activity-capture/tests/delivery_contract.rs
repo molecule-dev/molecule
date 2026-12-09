@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use http::HeaderMap;
 use molecule_api::activity::{
-    ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink, ActivityStatus, ActivityType,
+    self, ACTIVITY, ActivityEvent, ActivityFuture, ActivitySink, ActivityStatus, ActivityType,
     ActivityUnavailable,
 };
 use molecule_api::bond::{Configure, Registry};
@@ -13,6 +13,7 @@ use molecule_api::channel::{
     Attachment, ChannelClient, ChannelError, ChannelProvider, Content, Features, InboundMessage,
     OutboundMessage, SendResult,
 };
+use molecule_api::logger::{Entry, LOGGER, Level, Logger};
 use molecule_api::webhook::{
     Delivery, DeliveryResult, Page, Registration, RegistrationOptions, WebhookClient,
     WebhookClientError, WebhookError, WebhookProvider,
@@ -232,6 +233,74 @@ async fn channel_capture_preserves_wire_records_and_real_outcomes_when_the_sink_
         entries[2].result.as_ref().unwrap()["error"],
         "channel provider unavailable"
     );
+}
+
+#[tokio::test]
+async fn channel_capture_uses_the_current_application_sink_and_survives_its_absence() {
+    let registry = Arc::new(Registry::default());
+    let warnings = Arc::new(RecordedWarnings::default());
+    registry.bond(LOGGER, warnings.clone());
+    let client = ChannelClient::new(&registry);
+    client
+        .set_provider(Arc::new(ChannelCapture::from_registry(&registry, None)))
+        .unwrap();
+    let channel = client.require_provider().unwrap();
+    let message = OutboundMessage {
+        content: Content::Text {
+            text: "rust-activity".to_owned(),
+        },
+        attachments: Vec::new(),
+        thread_id: None,
+    };
+    let first = Arc::new(BrokenSink::default());
+    let second = Arc::new(BrokenSink::default());
+    assert!(!activity::has_sink(&registry));
+    assert!(activity::get_sink(&registry).is_none());
+    assert!(
+        channel
+            .send("rust-without-sink", &message)
+            .await
+            .unwrap()
+            .message_id
+            .starts_with("captured-")
+    );
+    assert!(warnings.0.lock().unwrap().is_empty());
+    activity::set_sink(&registry, first.clone()).unwrap();
+    assert!(activity::has_sink(&registry));
+    channel.send("rust-first-sink", &message).await.unwrap();
+    activity::set_sink(&registry, second.clone()).unwrap();
+    channel.send("rust-second-sink", &message).await.unwrap();
+    for (sink, recipient) in [(first, "rust-first-sink"), (second, "rust-second-sink")] {
+        let records = sink.0.lock().unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].recipient.as_deref(), Some(recipient));
+        assert!(matches!(records[0].status, ActivityStatus::Captured));
+    }
+    assert_eq!(
+        *warnings.0.lock().unwrap(),
+        [
+            json!({"eventType":"channel"}),
+            json!({"eventType":"channel"})
+        ]
+    );
+    let application = Arc::downgrade(&registry);
+    drop(registry);
+    assert!(application.upgrade().is_none());
+    assert!(channel.send("rust-after-app-exit", &message).await.is_ok());
+}
+
+#[derive(Default)]
+struct RecordedWarnings(Mutex<Vec<Value>>);
+
+impl Logger for RecordedWarnings {
+    fn emit(&self, entry: Entry<'_>) {
+        assert_eq!(entry.level, Level::Warn);
+        assert_eq!(entry.message, "Activity sink failed to record event");
+        self.0
+            .lock()
+            .unwrap()
+            .push(Value::Object(entry.fields.clone()));
+    }
 }
 
 struct Webhook;
