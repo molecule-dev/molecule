@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -154,6 +155,44 @@ func inventoryHTTP(t *testing.T, pool database.Pool) {
 	f.call(403, "DELETE", reservations+legacyID, owner, "")
 	f.call(204, "DELETE", reservations+legacyID, admin, "")
 	requireStock(13, 0)
+
+	t.Run("verified session claims", func(t *testing.T) {
+		const claimStock = api + "/go-claims-stock"
+		f.call(403, "PUT", claimStock, other, `{"type":"set","quantity":12,"isAdmin":true,"roles":["admin"]}`)
+		tokens, err := jwt.GetProvider(f.runtime.Registry())
+		if err != nil {
+			t.Fatal("inventory fixture has no session signer")
+		}
+		session, err := tokens.Verify(other, time.Now())
+		if err != nil {
+			t.Fatal("inventory fixture could not verify the test session")
+		}
+		var scopedAdmin string
+		for _, claim := range []jwt.AuthorizationClaims{
+			{IsAdmin: true}, {Role: "admin"}, {Roles: []string{"go-guest", "admin"}},
+			{Permissions: []string{"admin"}}, {Permissions: []string{inventory.AdminPermission}},
+		} {
+			session.Authorization = &claim
+			scopedAdmin, err = tokens.Sign(session)
+			if err != nil {
+				t.Fatal("inventory fixture could not sign an application claim")
+			}
+			f.call(200, "PUT", claimStock, scopedAdmin, `{"type":"set","quantity":12}`)
+		}
+		session.Authorization = &jwt.AuthorizationClaims{Permissions: []string{"status:manage"}}
+		unrelated, err := tokens.Sign(session)
+		if err != nil {
+			t.Fatal("inventory fixture could not sign an unrelated scope")
+		}
+		f.call(403, "PUT", claimStock, unrelated, `{"type":"set","quantity":13}`)
+		var claimed inventory.Reservation
+		response := f.call(201, "POST", claimStock+"/reserve", owner, `{"orderId":"go-claim-order","quantity":1}`)
+		if json.Unmarshal(response.Body.Bytes(), &claimed) != nil || !isID(claimed.ID) {
+			t.Fatal("could not create an owner-bound reservation for the claim check")
+		}
+		f.call(403, "DELETE", reservations+claimed.ID, unrelated, "")
+		f.call(204, "DELETE", reservations+claimed.ID, scopedAdmin, "")
+	})
 
 	t.Run("concurrent settlement", func(t *testing.T) {
 		svc := inventory.New(store, access, nil)

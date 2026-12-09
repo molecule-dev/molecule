@@ -70,7 +70,7 @@ func decodeStockAdjustment(raw []byte) (inventory.Adjustment, error) {
 
 func (h handlers) inventoryAdmin(next inventoryEditor) http.HandlerFunc {
 	return h.auth.require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-		editor, err := h.inventory.Editor(r.Context(), viewer.UserID)
+		editor, err := h.inventory.SessionEditor(r.Context(), viewer.Claims)
 		if err != nil {
 			inventoryResponse(w, 403, nil, err, "", "")
 			return
@@ -133,12 +133,12 @@ func (h handlers) reserveStock(w http.ResponseWriter, r *http.Request, viewer id
 }
 
 func (h handlers) releaseStock(w http.ResponseWriter, r *http.Request, viewer identity) {
-	err := h.inventory.Resolve(r.Context(), viewer.UserID, chi.URLParam(r, "reservationId"), false)
+	err := h.inventory.ResolveSession(r.Context(), viewer.Claims, chi.URLParam(r, "reservationId"), false)
 	inventoryResponse(w, 204, nil, err, "releaseFailed", "Failed to release reservation")
 }
 
 func (h handlers) confirmStock(w http.ResponseWriter, r *http.Request, viewer identity) {
-	err := h.inventory.Resolve(r.Context(), viewer.UserID, chi.URLParam(r, "reservationId"), true)
+	err := h.inventory.ResolveSession(r.Context(), viewer.Claims, chi.URLParam(r, "reservationId"), true)
 	inventoryResponse(w, 204, nil, err, "confirmFailed", "Failed to confirm reservation")
 }
 

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -17,6 +18,12 @@ const stockTable = "inventory_stock"
 const reservationTable = "inventory_reservations"
 const movementTable = "inventory_movements"
 const maxStock = 2147483647
+
+const (
+	PermissionAction   = "manage"
+	PermissionResource = "inventory"
+	AdminPermission    = PermissionResource + ":" + PermissionAction
+)
 
 var (
 	ErrForbidden          = errors.New("inventory: administrator permission required")
@@ -117,10 +124,20 @@ func New(store database.TransactionalDataStore, access permissions.Provider, clo
 type Editor struct{ service *Service }
 
 func (s *Service) Editor(ctx context.Context, actor string) (*Editor, error) {
-	if !permissions.UserAllowed(ctx, s.access, actor, "manage", "inventory") {
+	return s.SessionEditor(ctx, jwt.Claims{UserID: actor})
+}
+
+// SessionEditor checks verified application claims and the configured permissions bond.
+func (s *Service) SessionEditor(ctx context.Context, session jwt.Claims) (*Editor, error) {
+	if !s.isAdmin(ctx, session) {
 		return nil, ErrForbidden
 	}
 	return &Editor{service: s}, nil
+}
+
+func (s *Service) isAdmin(ctx context.Context, session jwt.Claims) bool {
+	return session.UserID != "" && (session.Authorization.AllowsAdministration(AdminPermission) ||
+		permissions.UserAllowed(ctx, s.access, session.UserID, PermissionAction, PermissionResource))
 }
 
 func (s *Service) Stock(ctx context.Context, product string, variant *string) (Stock, error) {
@@ -319,13 +336,19 @@ func (s *Service) Reserve(ctx context.Context, actor, product string, variant *s
 }
 
 func (s *Service) Resolve(ctx context.Context, actor, id string, confirm bool) error {
+	return s.ResolveSession(ctx, jwt.Claims{UserID: actor}, id, confirm)
+}
+
+// ResolveSession releases or confirms a reservation using a verified owner or administrator session.
+func (s *Service) ResolveSession(ctx context.Context, session jwt.Claims, id string, confirm bool) error {
+	actor := session.UserID
 	if actor == "" {
 		return ErrForbidden
 	}
 	if !uuid.Valid(id) {
 		return ErrReservationMissing
 	}
-	isEditor := permissions.UserAllowed(ctx, s.access, actor, "manage", "inventory")
+	isEditor := s.isAdmin(ctx, session)
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		row, err := tx.FindByID(ctx, reservationTable, id)
 		if err != nil {
