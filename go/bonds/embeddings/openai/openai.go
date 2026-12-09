@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"os"
 	"slices"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
@@ -15,11 +16,14 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/embeddingwire"
 )
 
+const defaultBaseURL = "https://api.openai.com"
+
 // Config sets authentication, batching, and outbound transport.
 type Config struct {
-	APIKey, BaseURL, DefaultModel string
-	Dimensions, BatchSize         int
-	Client                        httpclient.Client
+	APIKey                string `json:"-"`
+	BaseURL, DefaultModel string
+	Dimensions, BatchSize int
+	Client                httpclient.Client `json:"-"`
 }
 
 type Provider struct{ config Config }
@@ -28,14 +32,12 @@ var _ embeddings.Provider = (*Provider)(nil)
 
 // New resolves OpenAI defaults and validates the endpoint before sending requests.
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("OPENAI_API_KEY")
+	configured := normalizeBaseURL(os.Getenv("OPENAI_BASE_URL"))
+	if config.BaseURL == "" {
+		config.BaseURL = configured
 	}
 	if config.BaseURL == "" {
-		config.BaseURL = os.Getenv("OPENAI_BASE_URL")
-	}
-	if config.BaseURL == "" {
-		config.BaseURL = "https://api.openai.com"
+		config.BaseURL = defaultBaseURL
 	}
 	if config.DefaultModel == "" {
 		config.DefaultModel = "text-embedding-3-small"
@@ -46,13 +48,17 @@ func New(config Config) (*Provider, error) {
 	if config.BatchSize < 1 || config.BatchSize > 2048 || config.Dimensions < 0 {
 		return nil, errors.New("openai embeddings: invalid dimensions or batch size")
 	}
-	base, err := embeddingwire.BaseURL(config.BaseURL)
+	base, err := embeddingwire.BaseURL(normalizeBaseURL(config.BaseURL))
 	if err != nil {
 		return nil, err
 	}
 	config.BaseURL = base
+	if config.APIKey == "" && (base == defaultBaseURL || base == configured) {
+		config.APIKey = os.Getenv(apiKeyName)
+	}
 	if config.Client == nil {
-		config.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: 45 * time.Second, MaxResponseBytes: 128 << 20})
+		config.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: 45 * time.Second,
+			MaxResponseBytes: 128 << 20, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}
@@ -60,7 +66,26 @@ func New(config Config) (*Provider, error) {
 	return &Provider{config: config}, nil
 }
 
+func normalizeBaseURL(raw string) string {
+	return strings.TrimSuffix(strings.TrimRight(raw, "/"), "/v1")
+}
+
+func (Config) String() string        { return "OpenAI embeddings configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "OpenAI embeddings provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func (*Provider) Name() string { return "openai" }
+
+// EmbedQuery returns the vector for one text using the configured model.
+func (p *Provider) EmbedQuery(ctx context.Context, text string) ([]float64, error) {
+	return embeddings.EmbedQuery(ctx, p, text, embeddings.Options{})
+}
+
+// EmbedDocuments returns one vector per document in input order.
+func (p *Provider) EmbedDocuments(ctx context.Context, texts []string) ([][]float64, error) {
+	return embeddings.EmbedDocuments(ctx, p, texts, embeddings.Options{})
+}
 
 type request struct {
 	Input      []string `json:"input"`
@@ -94,7 +119,7 @@ func (p *Provider) Embed(ctx context.Context, inputs []string, options embedding
 		return result, ctx.Err()
 	}
 	if p.config.APIKey == "" {
-		return embeddings.Result{}, errors.New("openai embeddings: OPENAI_API_KEY is required")
+		return embeddings.Result{}, missingKey()
 	}
 	dimensions := options.Dimensions
 	if dimensions == 0 {
