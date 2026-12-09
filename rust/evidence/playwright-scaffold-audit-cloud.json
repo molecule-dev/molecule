@@ -1,0 +1,49 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "result": "passed",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, and Meilisearch",
+  "runtimeCommit": "ac7f795182d889b9c9f25454d89b66d732e0e351",
+  "cliCommit": "4e9ab31a1a6fb555a4458b11bdd799fad9d67e90",
+  "verifiedAt": "2026-12-09T06:49:34Z",
+  "isolationPrefix": "rust-",
+  "cloudReportSha256": "ed7d5a41c22b02153fdf7cde8fe7793eb8106d84a59fb462a9589cb004ef115d",
+  "scope": {
+    "runner": "Independent Cloud verifier running the generated React application’s own Playwright suite.",
+    "databaseAudit": "All four standalone and React configurations started with the database audit bond enabled after repeated injection, including across the database swap. The fresh standalone PostgreSQL fixture queried audit_log during its migration and restart checks.",
+    "browser": "Both live Chromium journeys checked signup, reload with a persisted session, profile and password updates, sign-out and sign-in, invalid credentials, Redis comments, and WebSocket presence through the Vite proxy."
+  }
+}
