@@ -3,14 +3,17 @@ use std::{
     time::Duration,
 };
 
-use base64::{Engine, engine::general_purpose::STANDARD};
+use base64::{
+    Engine,
+    engine::general_purpose::{STANDARD, STANDARD_NO_PAD},
+};
 use http::{Method, header};
 use molecule_api::{
     bond::Registry,
     config::CONFIG,
     email::{
-        Address, Attachment, EMAILS, EmailError, EmailTransport, Message, Recipients, SendFuture,
-        SendResult,
+        Address, Attachment, Content, EMAILS, EmailError, EmailTransport, Message, Recipients,
+        SendFuture, SendResult,
     },
     http::HttpError,
     secrets::{self, ConfigNotConfigured, Definition, Definitions, SecretValue},
@@ -19,8 +22,6 @@ use molecule_api_http::{ServiceClient, ai_transport::secure_endpoint, json as re
 use serde::Serialize;
 use serde_json::Value;
 use url::Url;
-
-use crate::smtp::attachment_bytes;
 
 const API_KEY: &str = "RESEND_API_KEY";
 const DEFAULT_FROM: &str = "RESEND_FROM";
@@ -292,11 +293,49 @@ fn formatted_list(recipients: Option<&Recipients>) -> Result<Vec<String>, EmailE
 }
 
 fn wire_attachment(attachment: Attachment) -> Result<WireAttachment, EmailError> {
+    let bytes = match attachment.content {
+        Content::Bytes(bytes) => bytes,
+        Content::Text(text) => match attachment
+            .encoding
+            .as_deref()
+            .map(str::to_ascii_lowercase)
+            .as_deref()
+        {
+            Some("base64" | "base64url") => {
+                let encoded: Vec<_> = text
+                    .bytes()
+                    .take_while(|&byte| byte != b'=')
+                    .filter(|byte| !byte.is_ascii_whitespace())
+                    .map(|byte| match byte {
+                        b'-' => b'+',
+                        b'_' => b'/',
+                        _ => byte,
+                    })
+                    .collect();
+                STANDARD_NO_PAD
+                    .decode(encoded)
+                    .map_err(|_| EmailError::InvalidMessage)?
+            }
+            Some("hex") => text
+                .as_bytes()
+                .chunks_exact(2)
+                .map_while(|pair| {
+                    let high = char::from(pair[0]).to_digit(16)?;
+                    let low = char::from(pair[1]).to_digit(16)?;
+                    Some((high * 16 + low) as u8)
+                })
+                .collect(),
+            Some("ascii" | "latin1" | "binary") => {
+                text.encode_utf16().map(|unit| unit as u8).collect()
+            }
+            Some("utf16le" | "utf-16le" | "ucs2" | "ucs-2") => {
+                text.encode_utf16().flat_map(u16::to_le_bytes).collect()
+            }
+            _ => text.into_bytes(),
+        },
+    };
     Ok(WireAttachment {
-        content: STANDARD.encode(attachment_bytes(
-            attachment.content,
-            attachment.encoding.as_deref(),
-        )?),
+        content: STANDARD.encode(bytes),
         filename: attachment.filename,
         content_type: attachment.content_type,
         content_id: attachment.cid,

@@ -13,7 +13,7 @@ use axum::{
 };
 use molecule_api::{
     bond::Registry,
-    email::{Address, EMAILS, EmailError, Message},
+    email::{Address, Content, EMAILS, EmailError, Message},
     secrets::{self, Definitions, SecretError, SecretValue, SecretValues, SecretsProvider},
 };
 use molecule_api_email::{Resend, ResendOptions, register_resend_definitions};
@@ -57,10 +57,16 @@ async fn reply(
             assert_eq!(body["reply_to"], "Rust replies <rust-reply@example.test>");
             assert_eq!(body["html"], "<p>Rust body</p>");
             assert!(body.get("text").is_none());
+            let attachment = match body["subject"].as_str() {
+                Some("rust-resend-latin1") => "cvpzdA==",
+                Some("rust-resend-utf16") => "cgB1AHMAdAA=",
+                Some("rust-resend-base64url") => "//79",
+                _ => "cnVzdA==",
+            };
             assert_eq!(
                 body["attachments"],
                 json!([{
-                    "content":"cnVzdA==","filename":"rust.pdf",
+                    "content":attachment,"filename":"rust.pdf",
                     "content_type":"application/pdf","content_id":"rust-inline",
                 }])
             );
@@ -126,6 +132,18 @@ async fn resend_preserves_address_attachment_and_delivery_contract_without_leaki
     assert!(sent.rejected.is_empty());
     assert_eq!(sent.message_id.as_deref(), Some("rust-resend-id"));
     assert_eq!(sent.response.as_deref(), Some("200"));
+    for (subject, encoding, content) in [
+        ("rust-resend-fallback", "unknown", "rust"),
+        ("rust-resend-hex", "HEX", "72757374zz"),
+        ("rust-resend-base64url", "base64url", "__79"),
+        ("rust-resend-latin1", "latin1", "rúst"),
+        ("rust-resend-utf16", "utf-16le", "rust"),
+    ] {
+        let mut mail = message(subject);
+        mail.attachments[0].encoding = Some(encoding.to_owned());
+        mail.attachments[0].content = Content::Text(content.to_owned());
+        provider.send_mail(mail).await.unwrap();
+    }
     let since = provider
         .send_mail(message("rust-resend-empty"))
         .await
@@ -152,7 +170,7 @@ async fn resend_preserves_address_attachment_and_delivery_contract_without_leaki
         provider.send_mail(invalid).await,
         Err(EmailError::InvalidMessage)
     ));
-    assert_eq!(count.load(Ordering::Relaxed), 4);
+    assert_eq!(count.load(Ordering::Relaxed), 9);
     server.abort();
 }
 
