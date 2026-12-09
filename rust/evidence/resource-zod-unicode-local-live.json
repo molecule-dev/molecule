@@ -1,0 +1,96 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "99e546775764d9b1f237b904eecc503b79f9a7ad",
+  "sourceTree": "0aac720acdc3bae642ea02b8fbe779e0385f434a",
+  "verifiedAt": "2026-12-09T02:17:29Z",
+  "environment": "molecule local Docker Compose",
+  "isolationPrefix": "rust-",
+  "scope": "Seven live database resource suites checked the Unicode character-count behavior of the TypeScript Zod 4.6.7 schemas. Both native drivers accepted supplementary characters at the schema limits. Reaction also verified the exact status and error envelopes for missing fields, nulls, arrays, numbers, empty strings, and excess length.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "path": "rust/crates/address/tests/address_contract.rs",
+          "case": "sqlite_address_routes_and_owner_isolation",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "case": "sqlite_event_catalog_and_atomic_availability",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "sqlite_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "case": "sqlite_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "case": "sqlite_meetings_scope_records_and_action_items",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/reaction/tests/reaction_contract.rs",
+          "case": "sqlite_reaction_policy_counts_and_owner_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/address/tests/address_contract.rs",
+          "case": "postgres_address_routes_and_owner_isolation",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/event-type/tests/event_type_contract.rs",
+          "case": "postgres_event_catalog_and_atomic_availability",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+          "case": "postgres_flag_resource_owner_rules_and_wire_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/medication/tests/medication_contract.rs",
+          "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/meeting/tests/meeting_contract.rs",
+          "case": "postgres_meetings_scope_records_and_action_items",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/reaction/tests/reaction_contract.rs",
+          "case": "postgres_reaction_policy_counts_and_owner_contract",
+          "result": "passed"
+        },
+        {
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 14,
+    "failed": 0,
+    "ignored": 0
+  }
+}
