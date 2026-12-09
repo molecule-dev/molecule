@@ -110,6 +110,7 @@ func TestNotificationWebhookSecretBootstrapAndRedirectScope(t *testing.T) {
 }
 
 func TestSlackNotificationProtocol(t *testing.T) {
+	t.Setenv("NOTIFICATIONS_SLACK_WEBHOOK_URL", "")
 	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var payload struct{ Text string }
 		if r.Method != "POST" || r.URL.Path != "/go-slack/" || json.NewDecoder(r.Body).Decode(&payload) != nil ||
@@ -129,6 +130,46 @@ func TestSlackNotificationProtocol(t *testing.T) {
 	unset, err := slack.New(slack.Config{})
 	if err != nil || unset.Send(t.Context(), notifications.Notification{}).Success {
 		t.Fatal("an unconfigured Slack observer claimed success")
+	}
+}
+
+func TestSlackNotificationConfigurationAndRedirectScope(t *testing.T) {
+	const hookToken = "go-synthetic-webhook-credential"
+	var escaped atomic.Int64
+	stub := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/go-slack/" + hookToken:
+			http.Redirect(w, r, "/go-sibling", http.StatusTemporaryRedirect)
+		case "/go-sibling":
+			escaped.Add(1)
+		case "/go-explicit":
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			t.Error("unexpected Slack webhook path")
+		}
+	}))
+	t.Cleanup(stub.Close)
+	definitions := slack.SecretDefinitions()
+	if len(definitions) != 1 || definitions[0].Key != "NOTIFICATIONS_SLACK_WEBHOOK_URL" || definitions[0].Required == nil || !*definitions[0].Required {
+		t.Fatal("Slack webhook binding is missing from the secret metadata")
+	}
+	t.Setenv("NOTIFICATIONS_SLACK_WEBHOOK_URL", stub.URL+"/go-slack/"+hookToken)
+	provider, err := slack.New(slack.Config{})
+	if err != nil {
+		t.Fatal("Slack could not initialize with its configured environment binding")
+	}
+	event := notifications.Notification{Subject: "go-redirect-fixture", Body: "go-body"}
+	if result := provider.Send(t.Context(), event); result.Success || result.Error != "Slack returned HTTP 307" || escaped.Load() != 0 {
+		t.Fatal("Slack notification was redirected to a sibling endpoint or lost the upstream status")
+	}
+	configuration := slack.Config{WebhookURL: stub.URL + "/go-explicit?secret=" + hookToken}
+	provider, err = slack.New(configuration)
+	if err != nil || !provider.Send(t.Context(), event).Success {
+		t.Fatal("Slack explicit configuration did not take precedence over the environment")
+	}
+	encoded, err := json.Marshal(configuration)
+	if err != nil || strings.Contains(string(encoded), hookToken) || strings.Contains(fmt.Sprintf("%#v %#v", configuration, provider), hookToken) {
+		t.Fatal("Slack webhook credentials were exposed through formatting or JSON")
 	}
 }
 

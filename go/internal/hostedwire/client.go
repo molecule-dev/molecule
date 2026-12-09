@@ -10,9 +10,34 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 )
 
 const DefaultServicesURL = "https://api.molecule.dev/api/v1/services"
+const projectKeyName = "MOLECULE_API_KEY"
+
+// ProjectSecretDefinitions describes the shared key for hosted capabilities.
+func ProjectSecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{{Key: projectKeyName, Required: &required,
+		Description: "molecule.dev project API key — Create one for your project with `mlcl apikey create --project <id> --name <name>` (keys start with mk_).",
+		HelpURL:     "https://www.molecule.dev", Example: "mk_..."}}
+}
+
+// ProjectKey uses ambient credentials only for the configured hosted service.
+func ProjectKey(explicit, endpoint string) string {
+	if explicit != "" {
+		return explicit
+	}
+	configured := strings.TrimRight(os.Getenv("MOLECULE_SERVICES_URL"), "/")
+	if configured == "" {
+		configured = DefaultServicesURL
+	}
+	if endpoint == configured {
+		return os.Getenv(projectKeyName)
+	}
+	return ""
+}
 
 type Config struct {
 	APIKey      string `json:"-"`
@@ -55,9 +80,7 @@ func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
 		return Client{}, err
 	}
 	cfg.ServicesURL = base
-	if cfg.APIKey == "" && (base == DefaultServicesURL || base == configured) {
-		cfg.APIKey = os.Getenv("MOLECULE_API_KEY")
-	}
+	cfg.APIKey = ProjectKey(cfg.APIKey, base)
 	if cfg.Timeout == 0 {
 		cfg.Timeout = time.Minute
 	}
@@ -72,6 +95,9 @@ func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
 	}
 	return Client{config: cfg}, nil
 }
+
+// HasProjectKey reports whether the client can authenticate to its configured service.
+func (c Client) HasProjectKey() bool { return c.config.APIKey != "" }
 
 func Post[T any](ctx context.Context, client Client, path string, input any) (T, error) {
 	var zero T

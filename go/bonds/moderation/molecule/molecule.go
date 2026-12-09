@@ -15,6 +15,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/moderation"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 )
 
@@ -23,11 +24,10 @@ const (
 	MaxImageBytes = 4 << 20
 )
 
-type Config struct {
-	APIKey, ServicesURL string
-	Timeout             time.Duration
-	Client              httpclient.Client
-}
+type Config = hostedwire.Config
+
+// SecretDefinitions describes the hosted moderation project key.
+func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretDefinitions() }
 
 type Classifier struct{ config Config }
 
@@ -49,9 +49,6 @@ func (e *ServiceError) Error() string {
 func (e *ServiceError) Unwrap() error { return e.Cause }
 
 func New(cfg Config) (*Classifier, error) {
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("MOLECULE_API_KEY")
-	}
 	if cfg.ServicesURL == "" {
 		cfg.ServicesURL = os.Getenv("MOLECULE_SERVICES_URL")
 	}
@@ -69,8 +66,9 @@ func New(cfg Config) (*Classifier, error) {
 		return nil, err
 	}
 	cfg.ServicesURL = base
+	cfg.APIKey = hostedwire.ProjectKey(cfg.APIKey, base)
 	if cfg.Client == nil {
-		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: cfg.Timeout, MaxResponseBytes: 2 << 20})
+		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: cfg.Timeout, MaxResponseBytes: 2 << 20, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}

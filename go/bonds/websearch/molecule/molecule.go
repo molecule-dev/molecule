@@ -16,21 +16,21 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/websearch"
+	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 )
 
 const (
-	DefaultServicesURL = "https://api.molecule.dev/api/v1/services"
+	DefaultServicesURL = hostedwire.DefaultServicesURL
 	MaxQueryCharacters = 400
 	MaxResultCount     = 20
 )
 
-type Config struct {
-	APIKey      string
-	ServicesURL string
-	Timeout     time.Duration
-	Client      httpclient.Client
-}
+type Config = hostedwire.Config
+
+// SecretDefinitions describes the hosted web search project key.
+func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretDefinitions() }
 
 type Provider struct {
 	key, endpoint string
@@ -76,9 +76,6 @@ func trustedHTTP(host string) bool {
 }
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("MOLECULE_API_KEY")
-	}
 	if config.ServicesURL == "" {
 		config.ServicesURL = os.Getenv("MOLECULE_SERVICES_URL")
 		if config.ServicesURL == "" {
@@ -105,7 +102,7 @@ func New(config Config) (*Provider, error) {
 			return nil, err
 		}
 	}
-	return &Provider{key: config.APIKey, endpoint: base + "/web-search/search", timeout: config.Timeout, client: config.Client}, nil
+	return &Provider{key: hostedwire.ProjectKey(config.APIKey, base), endpoint: base + "/web-search/search", timeout: config.Timeout, client: config.Client}, nil
 }
 
 func (*Provider) Name() string       { return "molecule" }

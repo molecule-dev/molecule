@@ -5,27 +5,24 @@ import (
 	"context"
 	"encoding/json"
 	"net/http"
-	"os"
 	"strings"
 	"sync/atomic"
 	"time"
 
-	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
 	"github.com/molecule-dev/molecule/go/internal/translatewire"
 )
 
-type Config struct {
-	APIKey, ServicesURL string
-	Timeout             time.Duration
-	Client              httpclient.Client
-}
+type Config = hostedwire.Config
+
+// SecretDefinitions describes the hosted translation project key.
+func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretDefinitions() }
 
 type Provider struct {
-	client     hostedwire.Client
-	missingKey bool
-	usage      atomic.Int64
+	client hostedwire.Client
+	usage  atomic.Int64
 }
 
 type ServiceError = hostedwire.ServiceError
@@ -33,17 +30,14 @@ type ServiceError = hostedwire.ServiceError
 var _ translation.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
-	if config.APIKey == "" {
-		config.APIKey = os.Getenv("MOLECULE_API_KEY")
-	}
 	if config.Timeout == 0 {
 		config.Timeout = 2 * time.Minute
 	}
-	client, err := hostedwire.NewClient(hostedwire.Config(config), 2<<20)
+	client, err := hostedwire.NewClient(config, 2<<20)
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{client: client, missingKey: config.APIKey == ""}, nil
+	return &Provider{client: client}, nil
 }
 
 func (*Provider) Name() string { return "molecule" }
@@ -67,7 +61,7 @@ func (p *Provider) Translate(ctx context.Context, request translation.Request) (
 	if err := ctx.Err(); err != nil {
 		return translation.Result{}, err
 	}
-	if p.missingKey {
+	if !p.client.HasProjectKey() {
 		return translation.Result{}, &ServiceError{Status: http.StatusUnauthorized, Key: "aiTranslationMolecule.error.missingKey"}
 	}
 	if strings.TrimSpace(request.TargetLang) == "" || len(request.Texts) > 512 || len(request.Protect) > 256 {
