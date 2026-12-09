@@ -7166,9 +7166,9 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         }
       ],
       "implementation": [
@@ -7791,9 +7791,9 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         }
       ],
       "implementation": [
@@ -8004,6 +8004,12 @@
           "path": "go/bonds/deploytarget/s3/deploy_test.go",
           "case": "TestMinIODeployTargetLive",
           "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestMinIODeployTargetLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -8076,6 +8082,12 @@
           "path": "go/bonds/deploytarget/s3/deploy_test.go",
           "case": "TestMinIODeployTargetLive",
           "receipt": "go/evidence/local-live-minio-9aa053ef03.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/deploytarget/s3/deploy_test.go",
+          "case": "TestMinIODeployTargetLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -13394,15 +13406,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         }
       ],
       "implementation": [
@@ -16620,6 +16632,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/push-capture"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/capture/capture_test.go",
+          "case": "TestCaptureConfiguredVAPIDPublicKeyLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -16673,6 +16691,18 @@
           "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
           "case": "TestConfiguredVAPIDKeysSignLocalPush",
           "receipt": "go/evidence/local-live-push-core-6d0c4477b4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/capture/capture_test.go",
+          "case": "TestCaptureConfiguredVAPIDPublicKeyLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestConfiguredVAPIDKeysSignLocalPush",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -16755,6 +16785,12 @@
           "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
           "case": "TestConfiguredVAPIDKeysSignLocalPush",
           "receipt": "go/evidence/local-live-web-push-1805487cfe.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pushnotifications/webpush/webpush_test.go",
+          "case": "TestConfiguredVAPIDKeysSignLocalPush",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -16843,6 +16879,12 @@
           "path": "go/bonds/queue/sqs/sqs_test.go",
           "case": "TestSQSLive",
           "receipt": "go/evidence/vendor-live-sqs-9aa053ef03.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSLive",
+          "receipt": "go/evidence/vendor-live-sqs-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -17065,6 +17107,12 @@
           "path": "go/bonds/queue/sqs/sqs_test.go",
           "case": "TestSQSLive",
           "receipt": "go/evidence/vendor-live-sqs-3e5a668dc7.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/queue/sqs/sqs_test.go",
+          "case": "TestSQSLive",
+          "receipt": "go/evidence/vendor-live-sqs-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -18009,15 +18057,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         }
       ],
       "implementation": [
@@ -20297,6 +20345,36 @@
           "mode": "contract",
           "path": "go/resources/invoice/request_test.go",
           "case": "TestPublishedInvoiceValidationWire"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoices_test.go",
+          "case": "TestPostgreSQLInvoiceHTTP",
+          "receipt": "go/evidence/local-live-invoice-http-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoice_typescript_test.go",
+          "case": "TestPublishedInvoiceWritersSharePostgreSQLLocks",
+          "receipt": "go/evidence/local-live-invoice-http-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoices_test.go",
+          "case": "TestSQLiteInvoiceHTTP",
+          "receipt": "go/evidence/local-live-invoice-http-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/resources/invoice/money_test.go",
+          "case": "TestPublishedInvoiceDecimalTotals",
+          "receipt": "go/evidence/local-live-invoice-http-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/resources/invoice/request_test.go",
+          "case": "TestPublishedInvoiceValidationWire",
+          "receipt": "go/evidence/local-live-invoice-http-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -22858,15 +22936,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/21ce4f3a442bd5e16f557271ce7f700be0636baa/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-21ce4f3a44.json"
+          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
         }
       ],
       "implementation": [
@@ -23380,6 +23458,18 @@
           "mode": "contract",
           "path": "go/core/search/pagination_test.go",
           "case": "TestQueryPaginationKeepsAnExplicitCountOnlyRequest"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestMeilisearchLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestTypesenseLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -23496,6 +23586,12 @@
           "mode": "stub-server",
           "path": "go/bonds/search/meilisearch/meili_test.go",
           "case": "TestSuggestionsPreserveResponseOrderAndOptionalFieldSelection"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestMeilisearchLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
@@ -23755,6 +23851,12 @@
           "path": "go/bonds/search/conformance/search_test.go",
           "case": "TestTypesenseLive/large-page-and-safe-highlights",
           "receipt": "go/evidence/local-live-typesense-typescript-739a2a2650.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestTypesenseLive",
+          "receipt": "go/evidence/local-live-go-saved-bindings-recovered-f2f460fbd4.json"
         }
       ],
       "implementation": [
