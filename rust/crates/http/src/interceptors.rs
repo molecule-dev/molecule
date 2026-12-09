@@ -19,6 +19,11 @@ type RequestBody = Request<Vec<u8>>;
 type ResponseBody = Response<Vec<u8>>;
 type Hook<T, U> = Arc<dyn Fn(T) -> BoxFuture<'static, U> + Send + Sync>;
 
+enum ResponseMode {
+    Successful,
+    AllStatuses,
+}
+
 pub struct Config {
     pub base_url: Option<String>,
     pub headers: HeaderMap,
@@ -129,6 +134,7 @@ impl Intercepted {
         &self,
         mut request: RequestBody,
         timeout: Option<Duration>,
+        response_mode: ResponseMode,
     ) -> Result<ResponseBody> {
         let endpoint = self.resolve(request.uri())?;
         *request.uri_mut() = endpoint
@@ -146,13 +152,14 @@ impl Intercepted {
         for hook in self.requests.snapshot() {
             request = hook(request).await?;
         }
-        self.finish(request, timeout).await
+        self.finish(request, timeout, response_mode).await
     }
 
     async fn finish(
         &self,
         mut request: RequestBody,
         timeout: Option<Duration>,
+        response_mode: ResponseMode,
     ) -> Result<ResponseBody> {
         let endpoint = self.resolve(request.uri())?;
         if request
@@ -180,11 +187,30 @@ impl Intercepted {
         if deadline.is_zero() {
             return Err(HttpError::InvalidRequest);
         }
-        let mut response = self.transport.request(request, Some(deadline)).await?;
+        let mut response = match response_mode {
+            ResponseMode::Successful => self.transport.request(request, Some(deadline)).await?,
+            ResponseMode::AllStatuses => {
+                let response = self
+                    .transport
+                    .request_with_status(request, Some(deadline))
+                    .await?;
+                if !response.status().is_success() {
+                    return Ok(response);
+                }
+                response
+            }
+        };
         for hook in self.responses.snapshot() {
             response = hook(response).await?;
         }
         Ok(response)
+    }
+
+    async fn map_error(&self, mut error: HttpError) -> HttpError {
+        for hook in self.errors.snapshot() {
+            error = hook(error).await;
+        }
+        error
     }
 }
 
@@ -195,14 +221,29 @@ impl HttpClient for Intercepted {
         request: RequestBody,
         timeout: Option<Duration>,
     ) -> Result<ResponseBody> {
-        match self.send(request, timeout).await {
+        match self.send(request, timeout, ResponseMode::Successful).await {
             Ok(response) => Ok(response),
-            Err(mut error) => {
-                for hook in self.errors.snapshot() {
-                    error = hook(error).await;
+            Err(error) => Err(self.map_error(error).await),
+        }
+    }
+
+    async fn request_with_status(
+        &self,
+        request: RequestBody,
+        timeout: Option<Duration>,
+    ) -> Result<ResponseBody> {
+        match self.send(request, timeout, ResponseMode::AllStatuses).await {
+            Ok(response) if response.status().is_success() => Ok(response),
+            Ok(response) => {
+                let rejected = HttpError::Rejected(response.status().as_u16());
+                let error = self.map_error(rejected).await;
+                if error == rejected {
+                    Ok(response)
+                } else {
+                    Err(error)
                 }
-                Err(error)
             }
+            Err(error) => Err(self.map_error(error).await),
         }
     }
 }

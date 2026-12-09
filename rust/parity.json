@@ -6732,6 +6732,11 @@
           "case": "application_redirects_preserve_methods_and_do_not_forward_credentials_across_origins",
           "mode": "contract",
           "path": "rust/crates/http/tests/http_contract.rs"
+        },
+        {
+          "case": "application_http_preserves_intercepted_rejection_body_until_a_hook_remaps_it",
+          "mode": "contract",
+          "path": "rust/crates/http/tests/interceptors_contract.rs"
         }
       ],
       "implementation": [
@@ -6756,6 +6761,11 @@
         {
           "case": "intercepted_http_isolates_origins_and_classifies_timeouts_and_refusals",
           "mode": "stub-server",
+          "path": "rust/crates/http/tests/interceptors_contract.rs"
+        },
+        {
+          "case": "application_http_preserves_intercepted_rejection_body_until_a_hook_remaps_it",
+          "mode": "contract",
           "path": "rust/crates/http/tests/interceptors_contract.rs"
         }
       ],

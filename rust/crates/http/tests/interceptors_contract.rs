@@ -13,7 +13,11 @@ use axum::{
     routing::{get, post},
 };
 use http::{HeaderMap, HeaderValue, Request as Outbound, StatusCode};
-use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::{
+    bond::Registry,
+    http::{HttpClient, HttpError, RequestError, RequestOptions, response_json},
+};
+use molecule_api_http::application_client;
 use molecule_api_http::interceptors::{Config, Intercepted};
 
 #[tokio::test]
@@ -143,6 +147,54 @@ async fn intercepted_http_isolates_origins_and_classifies_timeouts_and_refusals(
         HttpError::InvalidRequest
     );
     assert_eq!(unrelated_calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn application_http_preserves_intercepted_rejection_body_until_a_hook_remaps_it() {
+    let origin = service(Router::new().route(
+        "/rust-refused",
+        get(|| async {
+            (
+                StatusCode::UNPROCESSABLE_ENTITY,
+                [("x-rust-error", "rust-fixture")],
+                axum::Json(serde_json::json!({"error":"rust-detail"})),
+            )
+        }),
+    ))
+    .await;
+    let registry = Registry::default();
+    let client = application_client(&registry).unwrap();
+    let intercepted = Arc::new(Intercepted::new(Config::default()).unwrap());
+    client.set_client(intercepted.clone()).unwrap();
+    let url = format!("{origin}/rust-refused");
+    let response_calls = Arc::new(AtomicUsize::new(0));
+    intercepted.add_response({
+        let response_calls = response_calls.clone();
+        move |response| {
+            response_calls.fetch_add(1, Ordering::SeqCst);
+            async move { Ok(response) }
+        }
+    });
+    let rejected = client
+        .get(&url, RequestOptions::default())
+        .await
+        .unwrap_err();
+    let response = rejected.response().unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(response.headers()["x-rust-error"], "rust-fixture");
+    assert_eq!(
+        response_json::<serde_json::Value>(response).unwrap()["error"],
+        "rust-detail"
+    );
+    assert_eq!(response_calls.load(Ordering::SeqCst), 0);
+    intercepted.add_error(|error| async move {
+        assert_eq!(error, HttpError::Rejected(422));
+        HttpError::InvalidRequest
+    });
+    assert!(matches!(
+        client.get(&url, RequestOptions::default()).await,
+        Err(RequestError::Transport(HttpError::InvalidRequest))
+    ));
 }
 
 async fn echo(request: Request) -> (StatusCode, Bytes) {
