@@ -221,6 +221,34 @@ async fn address_contract(database: Arc<dyn Database>) {
         data["error"],
         "kind: Invalid option: expected one of \"shipping\"|\"billing\""
     );
+    let (status, data) = call(
+        &app,
+        "PATCH",
+        &first_path,
+        Some(&token),
+        json!({"label":"🚀".repeat(101),"countryIso":"🇬🇧🇫🇷"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::BAD_REQUEST);
+    assert_eq!(
+        data["error"],
+        concat!(
+            "label: Too big: expected string to have <=100 characters, ",
+            "countryIso: Too big: expected string to have exactly 2 characters, ",
+            "countryIso: Invalid string: must match pattern /^[A-Za-z]{2}$/"
+        )
+    );
+    let label = "🚀".repeat(100);
+    let (status, data) = call(
+        &app,
+        "PATCH",
+        &first_path,
+        Some(&token),
+        json!({"label":label}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(data["label"], label);
     let (status, _) = call(
         &app,
         "POST",
