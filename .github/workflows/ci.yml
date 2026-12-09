@@ -158,6 +158,11 @@ jobs:
           @molecule/api-password@1.0.5 @molecule/api-locales-user@1.2.2 @molecule/api-config@1.0.4 @molecule/api-jwt@1.1.0
           express@5.3.0 zod@4.6.7 decimal.js@10.6.0 @fly/sprites@0.2.4
       - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
+      - name: Install published OAuth providers for Python protocol parity
+        run: >-
+          npm install --prefix "$RUNNER_TEMP/molecule-social-oauth-test" --package-lock=false --ignore-scripts --no-audit --no-fund
+          @molecule/api-oauth-discord@1.0.0 @molecule/api-oauth-facebook@1.0.0 @molecule/api-oauth-linkedin@1.0.0
+          @molecule/api-bond@1.0.5 @molecule/api-http@1.0.6 @molecule/api-oauth@1.1.2 @molecule/api-secrets@1.0.2
       - run: npm install --prefix "$RUNNER_TEMP/molecule-native-tools-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-code-sandbox-flyio@1.5.6 @molecule/api-code-sandbox@1.10.0 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-ai-tools@2.2.4 @molecule/api-ai@1.6.3
       - run: npm install --prefix "$RUNNER_TEMP/molecule-database-test" --package-lock=false --no-audit --no-fund @duckdb/node-api@2.0.0-r.1 mysql2@3.24.6 pg@8.23.1 better-sqlite3@13.0.3 @molecule/api-analytics@1.1.2 @molecule/api-uptime@1.1.0
       - run: npm install --prefix "$RUNNER_TEMP/molecule-vector-test" --package-lock=false --ignore-scripts --no-audit --no-fund chromadb@3.5.0 pg@8.23.1 pgvector@0.3.0 @pinecone-database/pinecone@8.1.0
@@ -339,6 +344,7 @@ jobs:
           MOLECULE_TEST_PGVECTOR_URL: postgresql://postgres@127.0.0.1:${{ job.services.pgvector.ports[5432] }}/molecule_parity
           MOLECULE_TEST_POSTGRESQL_URL: postgresql://postgres@127.0.0.1:${{ job.services.postgres.ports[5432] }}/molecule_parity
           MOLECULE_TEST_RABBITMQ_URL: amqp://127.0.0.1:${{ job.services.rabbitmq.ports[5672] }}
+          MOLECULE_TEST_SOCIAL_OAUTH_JS_DIR: ${{ runner.temp }}/molecule-social-oauth-test
           MOLECULE_TEST_REDIS_URL: redis://127.0.0.1:${{ job.services.redis.ports[6379] }}/0
           MOLECULE_TEST_SQS_ENDPOINT: http://127.0.0.1:${{ job.services.sqs.ports[9324] }}
           MOLECULE_TEST_SOCKETIO_JS_PATH: ${{ runner.temp }}/molecule-python-test/node_modules/socket.io-client/build/esm-debug/index.js
