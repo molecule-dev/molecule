@@ -28,14 +28,21 @@ const maxMessageBytes = 40 << 20
 var regionPattern = regexp.MustCompile(`^[a-z0-9]+(?:-[a-z0-9]+)+$`)
 
 type Config struct {
-	Region, Endpoint string
-	Credentials      aws.CredentialsProvider
+	Region      string
+	Endpoint    string                  `json:"-"`
+	Credentials aws.CredentialsProvider `json:"-"`
 }
+
+func (Config) String() string     { return "Amazon SES configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	client *sesv2.Client
 	region string
 }
+
+func (*Provider) String() string     { return "Amazon SES provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 var _ emails.Transport = (*Provider)(nil)
 
@@ -50,8 +57,12 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 	if !regionPattern.MatchString(config.Region) {
 		return nil, errors.New("ses: invalid region")
 	}
+	deployment := strings.TrimRight(os.Getenv("AWS_SES_ENDPOINT"), "/")
+	config.Endpoint = strings.TrimRight(config.Endpoint, "/")
 	if config.Endpoint == "" {
-		config.Endpoint = os.Getenv("AWS_SES_ENDPOINT")
+		config.Endpoint = deployment
+	} else if config.Endpoint != deployment && config.Credentials == nil {
+		return nil, errors.New("ses: an explicit endpoint requires scoped credentials")
 	}
 	if config.Endpoint != "" {
 		if _, err := vendorwire.New(config.Endpoint, 0, nil); err != nil {

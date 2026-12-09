@@ -19,11 +19,15 @@ import (
 )
 
 type Config struct {
-	APIKey, BaseURL string
-	Sandbox         bool
-	Timeout         time.Duration
-	HTTP            httpclient.Client
+	APIKey  string `json:"-"`
+	BaseURL string
+	Sandbox bool
+	Timeout time.Duration
+	HTTP    httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "SendGrid email configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	wire    vendorwire.Transport
@@ -34,20 +38,16 @@ type Provider struct {
 var _ emails.Transport = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("SENDGRID_API_KEY")
+	deployment := os.Getenv("SENDGRID_BASE_URL")
+	if deployment == "" {
+		deployment = "https://api.sendgrid.com"
 	}
+	cfg.BaseURL, cfg.APIKey = emailwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "SENDGRID_API_KEY", cfg.HTTP != nil)
 	if cfg.APIKey == "" {
 		return nil, secrets.New(nil).NotConfigured("SENDGRID_API_KEY", "email sending")
 	}
 	if !emailwire.OneLine(cfg.APIKey) {
 		return nil, errors.New("sendgrid: invalid provider configuration")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("SENDGRID_BASE_URL")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.sendgrid.com"
 	}
 	if cfg.HTTP == nil {
 		var err error

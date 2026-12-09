@@ -31,11 +31,15 @@ import (
 var domainPattern = regexp.MustCompile(`^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?$`)
 
 type Config struct {
-	APIKey, Domain, BaseURL string
-	Sandbox                 bool
-	Timeout                 time.Duration
-	HTTP                    httpclient.Client
+	APIKey          string `json:"-"`
+	Domain, BaseURL string
+	Sandbox         bool
+	Timeout         time.Duration
+	HTTP            httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "Mailgun email configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	wire    vendorwire.Transport
@@ -47,9 +51,13 @@ type Provider struct {
 var _ emails.Transport = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	if cfg.APIKey == "" {
-		cfg.APIKey = os.Getenv("MAILGUN_API_KEY")
+	deployment := os.Getenv("MAILGUN_API_HOST")
+	if deployment == "" {
+		deployment = "https://api.mailgun.net"
+	} else if !strings.Contains(deployment, "://") {
+		deployment = "https://" + deployment
 	}
+	cfg.BaseURL, cfg.APIKey = emailwire.ScopedAPIKey(cfg.BaseURL, deployment, cfg.APIKey, "MAILGUN_API_KEY", cfg.HTTP != nil)
 	if cfg.APIKey == "" {
 		return nil, secrets.New(nil).NotConfigured("MAILGUN_API_KEY", "email sending")
 	}
@@ -61,15 +69,6 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if !domainPattern.MatchString(cfg.Domain) || strings.Contains(cfg.Domain, "..") || !emailwire.OneLine(cfg.APIKey) {
 		return nil, errors.New("mailgun: invalid provider configuration")
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = os.Getenv("MAILGUN_API_HOST")
-		if cfg.BaseURL != "" && !strings.Contains(cfg.BaseURL, "://") {
-			cfg.BaseURL = "https://" + cfg.BaseURL
-		}
-	}
-	if cfg.BaseURL == "" {
-		cfg.BaseURL = "https://api.mailgun.net"
 	}
 	if cfg.HTTP == nil {
 		var err error

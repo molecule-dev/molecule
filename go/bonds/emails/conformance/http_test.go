@@ -2,6 +2,7 @@ package conformance_test
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -9,10 +10,12 @@ import (
 	"os"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/bonds/emails/mailgun"
 	"github.com/molecule-dev/molecule/go/bonds/emails/sendgrid"
+	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/emails"
 )
 
@@ -24,6 +27,69 @@ func exampleMessage() emails.Message {
 		Subject: "go-email-verification", Text: "go-text", HTML: "<p>go-html</p>",
 		Headers:     map[string]string{"In-Reply-To": "<go-thread@example.com>"},
 		Attachments: []emails.Attachment{{Filename: "go-attachment.txt", ContentID: "go-inline", Content: []byte("go-data"), MIMEType: "text/plain"}},
+	}
+}
+
+func TestEmailVendorCredentialsStayScoped(t *testing.T) {
+	const key = "go-private-vendor-fixture"
+	var requests atomic.Int32
+	configured := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		requests.Add(1)
+		switch r.URL.Path {
+		case "/v4/domains/go-mail.example.com":
+			name, credential, ok := r.BasicAuth()
+			if !ok || name != "api" || credential != key {
+				t.Error("Mailgun did not use its configured deployment credential")
+			}
+		case "/v3/scopes":
+			if r.Header.Get("Authorization") != "Bearer "+key {
+				t.Error("SendGrid did not use its configured deployment credential")
+			}
+		default:
+			t.Error("the fixture received an unexpected route")
+		}
+		w.WriteHeader(http.StatusOK)
+	}))
+	defer configured.Close()
+	t.Setenv("MAILGUN_API_HOST", configured.URL)
+	t.Setenv("MAILGUN_API_KEY", key)
+	t.Setenv("MAILGUN_DOMAIN", "go-mail.example.com")
+	t.Setenv("SENDGRID_BASE_URL", configured.URL)
+	t.Setenv("SENDGRID_API_KEY", key)
+	mail, err := mailgun.New(mailgun.Config{BaseURL: configured.URL + "/"})
+	if err != nil || mail.Probe(t.Context()) != nil {
+		t.Fatal("Mailgun rejected the configured first-party endpoint")
+	}
+	grid, err := sendgrid.New(sendgrid.Config{BaseURL: configured.URL + "/"})
+	if err != nil || grid.Probe(t.Context()) != nil {
+		t.Fatal("SendGrid rejected the configured first-party endpoint")
+	}
+	client, err := nethttp.New(nethttp.Config{BaseURL: configured.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, endpoint := range []string{"https://example.invalid", configured.URL + "/go-other-scope"} {
+		if _, err := mailgun.New(mailgun.Config{BaseURL: endpoint}); err == nil || !strings.Contains(err.Error(), "MAILGUN_API_KEY") {
+			t.Fatal("Mailgun accepted deployment credentials for a caller-supplied endpoint")
+		}
+		if _, err := sendgrid.New(sendgrid.Config{BaseURL: endpoint}); err == nil || !strings.Contains(err.Error(), "SENDGRID_API_KEY") {
+			t.Fatal("SendGrid accepted deployment credentials for a caller-supplied endpoint")
+		}
+	}
+	if _, err := mailgun.New(mailgun.Config{HTTP: client}); err == nil || !strings.Contains(err.Error(), "MAILGUN_API_KEY") {
+		t.Fatal("Mailgun accepted deployment credentials on an injected transport")
+	}
+	if _, err := sendgrid.New(sendgrid.Config{HTTP: client}); err == nil || !strings.Contains(err.Error(), "SENDGRID_API_KEY") {
+		t.Fatal("SendGrid accepted deployment credentials on an injected transport")
+	}
+	if requests.Load() != 2 {
+		t.Fatal("configuration checks contacted an unexpected endpoint")
+	}
+	for _, config := range []any{mailgun.Config{APIKey: key}, sendgrid.Config{APIKey: key}} {
+		serialized, err := json.Marshal(config)
+		if err != nil || strings.Contains(string(serialized), key) || strings.Contains(fmt.Sprintf("%v %#v", config, config), key) {
+			t.Fatal("email diagnostics exposed a configured credential")
+		}
 	}
 }
 

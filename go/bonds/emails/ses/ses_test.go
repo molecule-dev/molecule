@@ -147,6 +147,23 @@ func TestSESRejectsInvalidMessagesAndDoesNotRetryDelivery(t *testing.T) {
 	}
 }
 
+func TestSESRejectsUnscopedEndpointAndRedactsConfiguration(t *testing.T) {
+	t.Setenv("AWS_SES_ENDPOINT", "https://go-configured-ses.example.test")
+	const explicitEndpoint = "https://go-explicit-ses.example.test"
+	if provider, err := Open(t.Context(), Config{Endpoint: explicitEndpoint}); provider != nil || err == nil || !strings.Contains(err.Error(), "scoped credentials") {
+		t.Fatal("an alternate SES endpoint could use the ambient AWS credential chain")
+	}
+	options := Config{Endpoint: explicitEndpoint, Credentials: credentials.NewStaticCredentialsProvider("go-fixture-identity", "go-fixture-secret", "")}
+	provider, err := Open(t.Context(), options)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := json.Marshal(options)
+	if err != nil || strings.Contains(string(encoded), explicitEndpoint) || strings.Contains(fmt.Sprintf("%v %#v %#v", options, options, provider), "go-fixture-secret") {
+		t.Fatal("SES diagnostics exposed an endpoint or credential")
+	}
+}
+
 func liveProvider(t *testing.T) (*Provider, context.Context) {
 	t.Helper()
 	if os.Getenv("MOLECULE_TEST_SES_VENDOR") != "1" {
