@@ -103,12 +103,12 @@
 @molecule/api-resource-grade	GET	/enrollments/:enrollmentId/grade-average
 @molecule/api-resource-grade	GET	/users/:userId/gpa
 @molecule/api-resource-grade	GET	/users/:userId/transcript
+@molecule/api-resource-inventory	GET	/inventory/alerts
 @molecule/api-resource-inventory	GET	/inventory/:productId
 @molecule/api-resource-inventory	PUT	/inventory/:productId
 @molecule/api-resource-inventory	POST	/inventory/:productId/reserve
 @molecule/api-resource-inventory	DELETE	/inventory/reservations/:reservationId
 @molecule/api-resource-inventory	POST	/inventory/reservations/:reservationId/confirm
-@molecule/api-resource-inventory	GET	/inventory/alerts
 @molecule/api-resource-inventory	GET	/inventory/:productId/movements
 @molecule/api-resource-inventory	POST	/inventory/bulk
 @molecule/api-resource-invoice	GET	/invoices
@@ -215,8 +215,8 @@
 @molecule/api-resource-room-type	DELETE	/room-types/:id
 @molecule/api-resource-share	GET	/resource-shares/:resourceType/:resourceId
 @molecule/api-resource-share	GET	/resource-shares/:resourceType/:resourceId/role
-@molecule/api-resource-share	GET	/resource-share-links/:resourceType/:resourceId
 @molecule/api-resource-share	GET	/resource-share-links/resolve/:slug
+@molecule/api-resource-share	GET	/resource-share-links/:resourceType/:resourceId
 @molecule/api-resource-status-page	GET	/status
 @molecule/api-resource-status-page	GET	/status/services
 @molecule/api-resource-status-page	GET	/status/services/:id
