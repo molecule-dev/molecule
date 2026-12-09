@@ -5076,13 +5076,19 @@
         "mode": "vendor-live",
         "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
         "receipt": "rust/evidence/photon-public-address-live.json"
+      },
+      {
+        "case": "photon_live_locates_public_landmark",
+        "mode": "vendor-live",
+        "path": "rust/crates/geolocation-open/tests/open_geolocation_contract.rs",
+        "receipt": "rust/evidence/photon-public-operations-live.json"
       }
     ],
     "implementation": [
       "rust/crates/geolocation-open/src/photon.rs",
       "rust/crates/geolocation-open/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-git-provider": {
     "checks": [
