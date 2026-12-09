@@ -332,11 +332,15 @@ impl State {
         Ok(())
     }
 
+    pub(crate) fn observe_chat_metadata(&mut self, event: &Value) -> Result<(), HttpError> {
+        self.metadata(event, event)
+    }
+
     pub(crate) fn handle(&mut self, api: Api, event: Value) -> Result<Vec<Event>, HttpError> {
         let mut events = Vec::new();
         match api {
             Api::ChatCompletions => {
-                self.metadata(&event, &event)?;
+                self.observe_chat_metadata(&event)?;
                 self.observe_zhipu_search(&event);
                 let reply: ChatReply = parse(event)?;
                 if let Some(usage) = reply.usage {

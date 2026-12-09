@@ -33,7 +33,10 @@ use url::Url;
 use uuid::Uuid;
 
 pub use alibaba::{Alibaba, AlibabaOptions};
-pub use deepseek::{DeepSeek, DeepSeekOptions};
+pub use deepseek::{
+    DeepSeek, DeepSeekConfigError, DeepSeekOptions,
+    register_definitions as register_deepseek_definitions,
+};
 pub use local::{Local, LocalOptions};
 pub use minimax::{MiniMax, MiniMaxOptions};
 pub use moonshot::{Moonshot, MoonshotOptions};
@@ -647,6 +650,18 @@ async fn receive(
                 let Ok(data) = serde_json::from_str::<Value>(&data) else {
                     continue;
                 };
+                if let Some(message) = bounds
+                    .as_ref()
+                    .and_then(|_| deepseek::stream_rejection(&data))
+                {
+                    let message = if state.observe_chat_metadata(&data).is_ok() {
+                        message
+                    } else {
+                        GENERAL_ERROR
+                    };
+                    emit(tx, api_error(message)).await?;
+                    return Ok(true);
+                }
                 if let Some(error) = provider_error(&data) {
                     emit(tx, error).await?;
                     return Ok(true);

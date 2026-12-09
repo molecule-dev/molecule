@@ -1,5 +1,6 @@
 use std::borrow::Cow;
 use std::collections::BTreeMap;
+use std::fmt;
 use std::sync::LazyLock;
 use std::time::Duration;
 
@@ -9,11 +10,19 @@ use molecule_api::ai::{
 };
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::coerce_numeric_text;
-use molecule_api_http::ai_transport::{OVERLOADED, RATE_LIMITED};
+use molecule_api::secrets::{
+    ConfigNotConfigured, Definition, Definitions, SecretValue, environment,
+};
+use molecule_api_http::ai_transport::{GENERAL_ERROR, OVERLOADED, RATE_LIMITED};
 use regex_lite::Regex;
+use serde_json::Value;
 use url::Url;
 
 use crate::{Api, Completions, OpenAi, Options, Vendor};
+
+const API_KEY: &str = "DEEPSEEK_API_KEY";
+const CREDIT_MESSAGE: &str = "AI service is unavailable — provider credit balance too low.";
+const CONTEXT_MESSAGE: &str = "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation.";
 
 static CREDIT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new("(?i)insufficient balance|credit balance|payment required")
@@ -24,21 +33,108 @@ static CONTEXT_ERROR: LazyLock<Regex> = LazyLock::new(|| {
         .expect("static DeepSeek context error matcher")
 });
 
+const STREAM_ERRORS: [(&str, &str); 5] = [
+    (r"(?i)rate.?limit|\b429\b|quota", RATE_LIMITED),
+    (
+        r"(?i)\b401\b|authentication|unauthorized",
+        "AI service authentication/configuration error — the API key was rejected.",
+    ),
+    (
+        r"(?i)context.?length|context.?window|too long|too many tokens|token.?limit",
+        CONTEXT_MESSAGE,
+    ),
+    (
+        r"(?i)insufficient balance|credit balance|payment required|\b402\b",
+        CREDIT_MESSAGE,
+    ),
+    (
+        r"(?i)overload|capacity|\b(?:500|502|503|504|529)\b",
+        OVERLOADED,
+    ),
+];
+
+static STREAM_ERROR_MATCHERS: LazyLock<[(Regex, &str); STREAM_ERRORS.len()]> =
+    LazyLock::new(|| {
+        STREAM_ERRORS.map(|(pattern, message)| {
+            (
+                Regex::new(pattern).expect("static DeepSeek streaming error matcher"),
+                message,
+            )
+        })
+    });
+
+pub(crate) fn stream_rejection(frame: &Value) -> Option<&'static str> {
+    let error = frame["error"].as_object()?;
+    let code = match error.get("code").filter(|value| !value.is_null()) {
+        Some(Value::Number(code)) => Cow::Owned(code.to_string()),
+        Some(value) => Cow::Borrowed(value.as_str().unwrap_or_default()),
+        None => Cow::Borrowed(
+            error
+                .get("type")
+                .and_then(Value::as_str)
+                .unwrap_or_default(),
+        ),
+    };
+    let message = error
+        .get("message")
+        .and_then(Value::as_str)
+        .unwrap_or_default();
+    let detail = format!("{code} {message}");
+    Some(
+        STREAM_ERROR_MATCHERS
+            .iter()
+            .find_map(|(pattern, message)| pattern.is_match(&detail).then_some(*message))
+            .unwrap_or(GENERAL_ERROR),
+    )
+}
+
 pub(crate) fn rejection_message(status: u16, detail: Option<&str>) -> Option<&'static str> {
     Some(match status {
         429 => RATE_LIMITED,
         401 => "AI service configuration error (HTTP 401) — the API key was rejected.",
         _ if status == 402 || detail.is_some_and(|text| CREDIT_ERROR.is_match(text)) => {
-            "AI service is unavailable — provider credit balance too low."
+            CREDIT_MESSAGE
         }
-        400 if detail.is_some_and(|text| CONTEXT_ERROR.is_match(text)) => {
-            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation."
-        }
+        400 if detail.is_some_and(|text| CONTEXT_ERROR.is_match(text)) => CONTEXT_MESSAGE,
         400 => "AI request was invalid — check the model and request parameters.",
         500 | 502 | 503 | 504 | 529 => OVERLOADED,
         _ => return None,
     })
 }
+
+/// Include the credential's public setup information in an app's configuration report.
+pub fn register_definitions(definitions: &Definitions) {
+    let mut key = Definition::required(
+        API_KEY,
+        "DeepSeek API key — Create an API key on the DeepSeek open platform.",
+    );
+    key.help_url = Some("https://platform.deepseek.com/api_keys".to_owned());
+    key.example = Some("sk-...".to_owned());
+    definitions.register(key);
+}
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum DeepSeekConfigError {
+    MissingCredential(ConfigNotConfigured),
+    Transport(HttpError),
+}
+
+impl From<HttpError> for DeepSeekConfigError {
+    fn from(error: HttpError) -> Self {
+        Self::Transport(error)
+    }
+}
+
+impl fmt::Display for DeepSeekConfigError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingCredential(error) => error.fmt(formatter),
+            Self::Transport(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for DeepSeekConfigError {}
 
 /// Input model aliases, HTTPS endpoint, and timeout policy for a DeepSeek provider.
 pub struct DeepSeekOptions {
@@ -88,7 +184,13 @@ pub struct DeepSeek {
 }
 
 impl DeepSeek {
-    pub fn new(key: Option<&str>, options: DeepSeekOptions) -> Result<Self, HttpError> {
+    pub fn new(key: Option<&str>, options: DeepSeekOptions) -> Result<Self, DeepSeekConfigError> {
+        let key = key.filter(|key| !key.is_empty()).ok_or_else(|| {
+            DeepSeekConfigError::MissingCredential(ConfigNotConfigured::new(
+                API_KEY,
+                Some("DeepSeek AI"),
+            ))
+        })?;
         let path = if options.base_url.ends_with('/') && !options.completions_path.starts_with('/')
         {
             Cow::Owned(format!("/{}", options.completions_path))
@@ -97,7 +199,7 @@ impl DeepSeek {
         };
         let completions = Completions::new(&path, options.model_map)?;
         if options.first_token_timeout.is_zero() || options.stream_silence_timeout.is_zero() {
-            return Err(HttpError::InvalidConfiguration);
+            return Err(HttpError::InvalidConfiguration.into());
         }
         let endpoint = format!("{}{}", options.base_url, options.completions_path);
         let native_vision_accounting = Url::parse(&endpoint).is_ok_and(|url| {
@@ -118,7 +220,7 @@ impl DeepSeek {
             api: Some(Api::ChatCompletions),
             native_quota_semantics: Some(false),
         };
-        let mut provider = OpenAi::for_vendor(key, config, Vendor::DeepSeek)?;
+        let mut provider = OpenAi::for_vendor(Some(key), config, Vendor::DeepSeek)?;
         provider.completions = Some(completions);
         provider.deepseek = Some(Transport {
             first_token_timeout: options.first_token_timeout,
@@ -134,8 +236,8 @@ impl DeepSeek {
     }
 
     /// Resolve the configured key, endpoint, completions path, and stream deadlines.
-    pub fn from_env() -> Result<Self, HttpError> {
-        let key = std::env::var("DEEPSEEK_API_KEY").ok();
+    pub fn from_env() -> Result<Self, DeepSeekConfigError> {
+        let key = environment(API_KEY);
         let mut options = DeepSeekOptions::default();
         if let Ok(url) = std::env::var("DEEPSEEK_BASE_URL") {
             options.base_url = url;
@@ -158,7 +260,7 @@ impl DeepSeek {
             "MOL_DEEPSEEK_STREAM_SILENCE_TIMEOUT_MS",
             options.stream_silence_timeout,
         );
-        Self::new(key.as_deref(), options)
+        Self::new(key.as_ref().map(SecretValue::expose), options)
     }
 }
 

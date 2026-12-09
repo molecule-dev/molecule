@@ -14,12 +14,35 @@ use molecule_api::ai::{
     AiProvider, Chat, Content, Event, ImageInputSize, Message, Role, ServerTool,
     StreamStallCallback, StreamStallPhase, Thinking, Tool, ToolChoice, estimate_image_input_tokens,
 };
-use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions};
+use molecule_api::secrets::Definitions;
+use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions, register_deepseek_definitions};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use uuid::Uuid;
+
+#[test]
+fn deepseek_registers_an_actionable_value_free_credential_definition() {
+    let definitions = Definitions::default();
+    register_deepseek_definitions(&definitions);
+    let definition = definitions.get("DEEPSEEK_API_KEY").unwrap();
+    assert!(definition.required);
+    assert_eq!(
+        definition.description,
+        "DeepSeek API key — Create an API key on the DeepSeek open platform."
+    );
+    assert_eq!(
+        definition.help_url.as_deref(),
+        Some("https://platform.deepseek.com/api_keys")
+    );
+    assert_eq!(definition.example.as_deref(), Some("sk-..."));
+    assert!(definition.default.is_none());
+    let error = DeepSeek::new(None, DeepSeekOptions::default())
+        .err()
+        .unwrap();
+    assert!(error.to_string().contains("DEEPSEEK_API_KEY is not set"));
+}
 
 #[test]
 fn deepseek_prices_supported_images_only_on_native_endpoints_after_alias_resolution() {
@@ -90,9 +113,9 @@ struct Fixture {
     attempts: Arc<AtomicUsize>,
 }
 
-fn sse(body: &'static str, stall: bool) -> Response {
-    let first =
-        stream::once(async move { Ok::<_, Infallible>(Bytes::from_static(body.as_bytes())) });
+fn sse(body: impl Into<Bytes>, stall: bool) -> Response {
+    let body = body.into();
+    let first = stream::once(async move { Ok::<_, Infallible>(body) });
     let body = if stall {
         Body::from_stream(first.chain(stream::pending()))
     } else {
@@ -119,6 +142,26 @@ async fn reply(
     );
     let model = body["model"].as_str().unwrap().to_owned();
     fixture.requests.send(body).unwrap();
+    if let Some(kind) = model.strip_prefix("rust-stream-error-") {
+        let error = match kind {
+            "rate" => json!({"type":"rate_limit_error","message":"insufficient balance"}),
+            "auth" => json!({"code":401,"message":"rust private credential details"}),
+            "context" => json!({"message":"context window too long"}),
+            "credit" => json!({"message":"insufficient balance"}),
+            "overload" | "foreign" => json!({"code":502,"message":"rust private outage details"}),
+            _ => json!({"message":"rust private unclassified failure"}),
+        };
+        let mut frame = json!({"error":error});
+        if kind == "foreign" {
+            frame["request_id"] = json!("rust-unrelated-request");
+        }
+        return sse(
+            format!(
+                "data: {{\"choices\":[{{\"delta\":{{\"content\":\"rust initial\"}}}}]}}\n\ndata: {frame}\n\ndata: {{\"choices\":[{{\"delta\":{{\"content\":\"rust discarded\"}},\"finish_reason\":\"stop\"}}]}}\n\ndata: [DONE]\n\n"
+            ),
+            false,
+        );
+    }
     match model.as_str() {
         "rust-provider-wait" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => (
             StatusCode::TOO_MANY_REQUESTS,
@@ -188,6 +231,48 @@ async fn reply(
             false,
         ),
     }
+}
+
+#[tokio::test]
+async fn deepseek_stream_errors_keep_partial_output_and_stop_before_done() {
+    let (url, mut requests, server) = serve().await;
+    let provider = provider(url);
+    let cases = [
+        ("rate", "AI rate limit exceeded. Please try again shortly."),
+        (
+            "auth",
+            "AI service authentication/configuration error — the API key was rejected.",
+        ),
+        (
+            "context",
+            "Conversation too long for the model's context window. Use /compact to free space, or start a new conversation.",
+        ),
+        (
+            "credit",
+            "AI service is unavailable — provider credit balance too low.",
+        ),
+        (
+            "overload",
+            "AI service is temporarily overloaded. Please try again in a moment.",
+        ),
+        ("unknown", "AI service error. Please try again."),
+        ("foreign", "AI service error. Please try again."),
+    ];
+    for (kind, expected) in cases {
+        let model = format!("rust-stream-error-{kind}");
+        let events: Vec<_> = provider.chat(input(&model)).collect().await;
+        assert!(
+            matches!(
+                events.as_slice(),
+                [Ok(Event::Text { content }), Ok(Event::Error { message, error_key: Some(key) })]
+                if content == "rust initial" && message == expected && key == "ai.error.apiError"
+            ),
+            "unexpected events for {kind}"
+        );
+        assert_eq!(requests.try_recv().unwrap()["model"], model);
+        assert!(requests.try_recv().is_err());
+    }
+    server.abort();
 }
 
 #[tokio::test]
