@@ -3739,12 +3739,19 @@
         "mode": "local-live",
         "path": "rust/crates/s3/tests/s3_contract.rs",
         "receipt": "rust/evidence/docker-live.json"
+      },
+      {
+        "case": "s3_configured_loopback_uses_deployment_credentials",
+        "mode": "credential-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/minio-deployment-progress-configured-live.json"
       }
     ],
     "implementation": [
-      "rust/crates/molecule-api/src/deploy_target.rs"
+      "rust/crates/molecule-api/src/deploy_target.rs",
+      "rust/crates/molecule-api/src/deploy_target/progress.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-deploy-target-s3": {
     "checks": [
@@ -3759,6 +3766,12 @@
         "mode": "credential-live",
         "path": "rust/crates/s3/tests/s3_contract.rs",
         "receipt": "rust/evidence/minio-deployment-configured-credentials-live.json"
+      },
+      {
+        "case": "s3_configured_loopback_uses_deployment_credentials",
+        "mode": "credential-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/minio-deployment-progress-configured-live.json"
       }
     ],
     "implementation": [
