@@ -6,6 +6,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"net/http"
 	"net/url"
 	"os"
 	"strconv"
@@ -27,6 +29,52 @@ func signedForm(p *Provider, fields url.Values, date time.Time, token string) {
 	fields.Set("timestamp", stamp)
 	fields.Set("token", token)
 	fields.Set("signature", hex.EncodeToString(mac.Sum(nil)))
+}
+
+func TestMailgunDedicatedSigningKeyAndJSONForm(t *testing.T) {
+	t.Setenv("MAILGUN_API_KEY", "go-legacy-fixture")
+	t.Setenv("MAILGUN_WEBHOOK_SIGNING_KEY", "go-dedicated-fixture")
+	now := time.Date(2026, 12, 7, 12, 0, 0, 0, time.UTC)
+	config := Config{}
+	provider := New(config)
+	provider.now = func() time.Time { return now }
+	fields := url.Values{
+		"Message-Id": {"<go-json-message@example.invalid>"}, "from": {"go-sender@example.invalid"},
+		"To": {"go-inbox@example.invalid"}, "subject": {"go-json-fixture"}, "body-plain": {"go-body"},
+	}
+	signedForm(provider, fields, now, "go-json-token")
+	values := make(map[string]any, len(fields))
+	for name := range fields {
+		values[name] = fields.Get(name)
+	}
+	values["timestamp"] = now.Unix()
+	raw, err := json.Marshal(values)
+	if err != nil {
+		t.Fatal(err)
+	}
+	headers := http.Header{"Content-Type": {"application/json; charset=utf-8"}}
+	if ok, err := provider.VerifySignature(t.Context(), headers, raw); err != nil || !ok {
+		t.Fatal("the dedicated Mailgun key did not verify the encoded JSON form")
+	}
+	parsed, err := provider.ParseWebhookPayload(t.Context(), headers, raw)
+	if err != nil || parsed.ID != "go-json-message@example.invalid" || parsed.Subject != "go-json-fixture" ||
+		parsed.TextBody == nil || *parsed.TextBody != "go-body" || !parsed.ReceivedAt.Equal(now) {
+		t.Fatal("a decoded JSON form did not preserve the inbound message")
+	}
+	legacy := New(Config{SigningKey: "go-legacy-fixture"})
+	legacy.now = func() time.Time { return now }
+	if ok, err := legacy.VerifySignature(t.Context(), headers, raw); err != nil || ok {
+		t.Fatal("a legacy sending credential was accepted for the dedicated signing key")
+	}
+	config.SigningKey = "go-dedicated-fixture"
+	encoded, err := json.Marshal(config)
+	if err != nil || strings.Contains(string(encoded), config.SigningKey) ||
+		strings.Contains(fmt.Sprintf("%v %#v %v %#v", config, config, provider, provider), config.SigningKey) {
+		t.Fatal("inbound diagnostics exposed the signing key")
+	}
+	if definitions := SecretDefinitions(); len(definitions) != 2 || definitions[0].Key != "MAILGUN_WEBHOOK_SIGNING_KEY" {
+		t.Fatal("the dedicated webhook credential is absent from discovery")
+	}
 }
 
 func TestMailgunReceiveAndThreadedReply(t *testing.T) {
@@ -115,6 +163,7 @@ func TestMailgunSignatureTimeBoundAndConfiguration(t *testing.T) {
 		})
 	}
 	t.Setenv("MAILGUN_API_KEY", "")
+	t.Setenv("MAILGUN_WEBHOOK_SIGNING_KEY", "")
 	other := New(Config{})
 	var configError *secrets.ConfigError
 	if valid, err := other.VerifySignature(t.Context(), nil, []byte("not%valid")); valid || !errors.As(err, &configError) {

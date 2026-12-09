@@ -7,6 +7,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"mime"
 	"net/http"
 	"net/url"
 	"os"
@@ -22,9 +23,20 @@ import (
 )
 
 type Config struct {
-	SigningKey   string
+	SigningKey   string `json:"-"`
 	ReplayWindow time.Duration
-	Outbound     emails.Transport
+	Outbound     emails.Transport `json:"-"`
+}
+
+func (Config) String() string     { return "Mailgun inbound email configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the signing key and optional replay window.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{
+		{Key: "MAILGUN_WEBHOOK_SIGNING_KEY", Description: "Dedicated HTTP webhook signing key from Mailgun API security", Required: new(false), HelpURL: "https://app.mailgun.com/settings/api_security"},
+		{Key: "MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS", Description: "Maximum age in seconds for signed inbound requests", Required: new(false), Example: "300"},
+	}
 }
 
 type Provider struct {
@@ -39,7 +51,10 @@ var _ emailsinbound.ReplyProvider = (*Provider)(nil)
 
 func New(config Config) *Provider {
 	if config.SigningKey == "" {
-		config.SigningKey = os.Getenv("MAILGUN_API_KEY")
+		config.SigningKey = os.Getenv("MAILGUN_WEBHOOK_SIGNING_KEY")
+		if config.SigningKey == "" {
+			config.SigningKey = os.Getenv("MAILGUN_API_KEY")
+		}
 	}
 	if config.ReplayWindow <= 0 {
 		seconds, err := strconv.ParseUint(os.Getenv("MAILGUN_INBOUND_REPLAY_WINDOW_SECONDS"), 10, 32)
@@ -54,14 +69,14 @@ func New(config Config) *Provider {
 func (*Provider) String() string     { return "Mailgun inbound email provider" }
 func (p *Provider) GoString() string { return p.String() }
 
-func (p *Provider) VerifySignature(ctx context.Context, _ http.Header, body []byte) (bool, error) {
+func (p *Provider) VerifySignature(ctx context.Context, headers http.Header, body []byte) (bool, error) {
 	if p.key == "" {
-		return false, secrets.New(nil).NotConfigured("MAILGUN_API_KEY", "inbound email")
+		return false, secrets.New(nil).NotConfigured("MAILGUN_WEBHOOK_SIGNING_KEY", "inbound email")
 	}
 	if err := ctx.Err(); err != nil {
 		return false, err
 	}
-	fields, err := form(body)
+	fields, err := form(headers, body)
 	if err != nil {
 		return false, nil
 	}
@@ -84,21 +99,21 @@ func (p *Provider) VerifySignature(ctx context.Context, _ http.Header, body []by
 	return hmac.Equal(digest, mac.Sum(nil)), nil
 }
 
-func (p *Provider) ParseWebhookPayload(ctx context.Context, _ http.Header, body []byte) (emailsinbound.Message, error) {
+func (p *Provider) ParseWebhookPayload(ctx context.Context, headers http.Header, body []byte) (emailsinbound.Message, error) {
 	if err := ctx.Err(); err != nil {
 		return emailsinbound.Message{}, err
 	}
-	fields, err := form(body)
+	fields, err := form(headers, body)
 	if err != nil {
 		return emailsinbound.Message{}, err
 	}
-	headers := messageHeaders(fields.Get("message-headers"))
+	receivedHeaders := messageHeaders(fields.Get("message-headers"))
 	messageID := inboundmail.MessageID(first(fields, "Message-Id", "message-id"))
 	from, subject := first(fields, "From", "from", "sender"), first(fields, "Subject", "subject")
 	id := messageID
 	if id == "" {
 		var date string
-		if values := headers["date"]; len(values) > 0 {
+		if values := receivedHeaders["date"]; len(values) > 0 {
 			date = values[0]
 		}
 		stable := sha256.Sum256([]byte(from + "\x00" + date + "\x00" + subject))
@@ -109,7 +124,7 @@ func (p *Provider) ParseWebhookPayload(ctx context.Context, _ http.Header, body 
 		receivedAt = p.now().UTC()
 	}
 	message := emailsinbound.Message{ID: id, From: from, To: mailboxList(first(fields, "To", "to", "recipient")),
-		CC: mailboxList(first(fields, "Cc", "cc")), Subject: subject, MessageID: messageID, ReceivedAt: receivedAt, Headers: headers,
+		CC: mailboxList(first(fields, "Cc", "cc")), Subject: subject, MessageID: messageID, ReceivedAt: receivedAt, Headers: receivedHeaders,
 		InReplyTo:  inboundmail.MessageID(first(fields, "In-Reply-To", "in-reply-to")),
 		References: inboundmail.References(first(fields, "References", "references")), Attachments: attachments(fields)}
 	if fields.Has("body-plain") {
@@ -129,9 +144,29 @@ func (p *Provider) ReplyTo(ctx context.Context, message emailsinbound.Message, r
 	return inboundmail.DispatchReply(ctx, p.outbound, message, reply)
 }
 
-func form(body []byte) (url.Values, error) {
+func form(headers http.Header, body []byte) (url.Values, error) {
 	if len(body) > inboundmail.MaxRequestBytes {
 		return nil, emailsinbound.ErrPayload
+	}
+	if mediaType, _, _ := mime.ParseMediaType(headers.Get("Content-Type")); mediaType == "application/json" {
+		var entries map[string]json.RawMessage
+		if json.Unmarshal(body, &entries) != nil || entries == nil {
+			return nil, emailsinbound.ErrPayload
+		}
+		fields := make(url.Values, len(entries))
+		for key, raw := range entries {
+			if string(raw) == "null" {
+				continue
+			}
+			value := string(raw)
+			if raw[0] == '"' {
+				if json.Unmarshal(raw, &value) != nil {
+					return nil, emailsinbound.ErrPayload
+				}
+			}
+			fields.Set(key, value)
+		}
+		return fields, nil
 	}
 	fields, err := url.ParseQuery(string(body))
 	if err != nil {
