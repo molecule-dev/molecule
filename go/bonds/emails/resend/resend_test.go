@@ -11,9 +11,12 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
 
 func TestResendWireContractAndLateEnvironment(t *testing.T) {
@@ -183,5 +186,81 @@ func TestResendRawSendAndUntypedSuccess(t *testing.T) {
 	cancel()
 	if _, err := provider.Send(canceled, input); !errors.Is(err, context.Canceled) || requests.Load() != 1 {
 		t.Fatal("a canceled raw send produced a second delivery")
+	}
+}
+
+type analyticsRecorder struct {
+	events chan analytics.Event
+}
+
+func (r analyticsRecorder) Track(_ context.Context, event analytics.Event) error {
+	r.events <- event
+	return nil
+}
+
+func (analyticsRecorder) Identify(context.Context, analytics.User) error { return nil }
+func (analyticsRecorder) Page(context.Context, analytics.PageView) error { return nil }
+
+func TestResendFailureTelemetryAndCredentialRedaction(t *testing.T) {
+	var requests atomic.Int32
+	const key = "go_fixture_resend_credential"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		switch requests.Add(1) {
+		case 1:
+			w.WriteHeader(http.StatusBadGateway)
+			_, _ = w.Write([]byte("Go private gateway diagnostic"))
+		case 2:
+			w.WriteHeader(http.StatusForbidden)
+			_ = json.NewEncoder(w).Encode(map[string]string{"name": key})
+		default:
+			w.WriteHeader(http.StatusAccepted)
+			_ = json.NewEncoder(w).Encode(map[string]string{"id": key})
+		}
+	}))
+	defer server.Close()
+	registry := new(bond.Registry)
+	recorder := analyticsRecorder{events: make(chan analytics.Event, 4)}
+	if err := analytics.SetProvider(registry, recorder); err != nil {
+		t.Fatal(err)
+	}
+	assertEvent := func(operation, classification string) {
+		t.Helper()
+		select {
+		case event := <-recorder.events:
+			if event.Name != "bond.failure" || len(event.Properties) != 3 || event.Properties["bond"] != "emails-resend" ||
+				event.Properties["operation"] != operation || event.Properties["errorName"] != classification {
+				t.Fatal("failure telemetry omitted its class or included message data")
+			}
+		case <-time.After(2 * time.Second):
+			t.Fatal("Resend failed to report its failure")
+		}
+	}
+	t.Setenv(KeyName, "")
+	missing, err := New(Config{Registry: registry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	message := emails.Message{From: mail.Address{Address: "go-sender@example.invalid"}, To: []mail.Address{{Address: "go-to@example.invalid"}}, Text: "Go message"}
+	if _, err := missing.SendMail(t.Context(), message); err == nil || requests.Load() != 0 {
+		t.Fatal("an unconfigured transport attempted a delivery")
+	}
+	assertEvent("prepare", "EmailConfigurationOrMessageError")
+	provider, err := New(Config{APIKey: key, BaseURL: server.URL, Registry: registry})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var failed *APIError
+	if _, err := provider.SendMail(t.Context(), message); !errors.As(err, &failed) || failed.Status != http.StatusBadGateway || failed.Code != "" ||
+		strings.Contains(err.Error(), "diagnostic") {
+		t.Fatal("gateway error lost its HTTP classification or exposed the response")
+	}
+	assertEvent("send", "ResendHttp502")
+	input := Request{From: "go-sender@example.invalid", To: []string{"go-to@example.invalid"}, Text: "Go message"}
+	if _, err := provider.Send(t.Context(), input); !errors.As(err, &failed) || failed.Status != http.StatusForbidden || failed.Code != "" || strings.Contains(err.Error(), key) {
+		t.Fatal("an upstream error code exposed the configured credential")
+	}
+	assertEvent("send", "ResendHttp403")
+	if result, err := provider.Send(t.Context(), input); err != nil || result.Status != http.StatusAccepted || result.ID != "" || requests.Load() != 3 {
+		t.Fatal("a successful reply exposed the credential or lost its acceptance status")
 	}
 }

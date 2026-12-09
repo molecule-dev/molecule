@@ -19,11 +19,12 @@ const (
 	maxFailureTextUnits = 500
 )
 
-// BondFailure reports a failed vendor operation. Message and Detail are optional
-// caller-supplied descriptions that must contain only public diagnostic text.
+// BondFailure reports a failed vendor operation. ErrorName, Message and Detail
+// are optional and must contain only public diagnostic text.
 type BondFailure struct {
 	Bond, Operation string
 	Cause           error
+	ErrorName       string // Stable classification. Defaults to the type of Cause.
 	Message, Detail string
 }
 
@@ -54,7 +55,11 @@ func TrackBondFailure(ctx context.Context, registry *bond.Registry, failure Bond
 			}
 		}
 	}
-	class := failureClass{failure.Bond, failure.Operation, failureType(failure.Cause)}
+	errorName := boundedFailureText(failure.ErrorName)
+	if errorName == "" {
+		errorName = failureType(failure.Cause)
+	}
+	class := failureClass{failure.Bond, failure.Operation, errorName}
 	select {
 	case state.slots <- struct{}{}:
 	default:

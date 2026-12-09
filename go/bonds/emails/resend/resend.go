@@ -15,9 +15,11 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
+	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/emails"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/emailwire"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
@@ -30,11 +32,12 @@ const (
 )
 
 type Config struct {
-	APIKey  string `json:"-"`
-	BaseURL string
-	From    string
-	HTTP    httpclient.Client `json:"-"`
-	Timeout time.Duration
+	APIKey   string `json:"-"`
+	BaseURL  string
+	From     string
+	HTTP     httpclient.Client `json:"-"`
+	Timeout  time.Duration
+	Registry *bond.Registry `json:"-"`
 }
 
 func (Config) String() string     { return "Resend email configuration" }
@@ -178,22 +181,38 @@ func (p *Provider) configuration() (string, string, error) {
 func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails.Result, error) {
 	base, key, err := p.configuration()
 	if err != nil {
+		p.reportPreparationFailure(ctx)
 		return emails.Result{}, err
 	}
+	input, err := p.prepareMail(message)
+	if err != nil {
+		p.reportPreparationFailure(ctx)
+		return emails.Result{}, err
+	}
+	response, err := p.send(ctx, input, base, key)
+	if err != nil {
+		p.reportSendFailure(ctx, err)
+		return emails.Result{}, err
+	}
+	return emails.Result{Accepted: emailwire.Recipients(message.To), Rejected: []string{},
+		MessageID: response.ID, Response: strconv.Itoa(response.Status)}, nil
+}
+
+func (p *Provider) prepareMail(message emails.Message) (Request, error) {
 	if strings.TrimSpace(message.From.Address) == "" {
 		sender := strings.TrimSpace(configured(p.config.From, SenderName, ""))
 		if sender == "" {
-			return emails.Result{}, p.secrets.NotConfigured(SenderName, "email sending")
+			return Request{}, p.secrets.NotConfigured(SenderName, "email sending")
 		}
 		parsed, err := mail.ParseAddress(sender)
 		if err != nil || !emailwire.OneLine(sender) {
-			return emails.Result{}, errors.New("resend: invalid configured sender")
+			return Request{}, errors.New("resend: invalid configured sender")
 		}
 		message.From = *parsed
 	}
 	cleanNames(&message)
 	if err := emailwire.Validate(message); err != nil {
-		return emails.Result{}, err
+		return Request{}, err
 	}
 	input := Request{From: address(message.From), To: addresses(message.To), CC: addresses(message.CC), BCC: addresses(message.BCC),
 		Subject: message.Subject, Text: message.Text, HTML: message.HTML}
@@ -209,16 +228,16 @@ func (p *Provider) SendMail(ctx context.Context, message emails.Message) (emails
 			Content: content, Filename: attachment.Filename, ContentType: attachment.MIMEType, ContentID: attachment.ContentID,
 		})
 	}
-	response, err := p.send(ctx, input, base, key)
-	if err != nil {
-		return emails.Result{}, err
-	}
-	return emails.Result{Accepted: emailwire.Recipients(message.To), Rejected: []string{},
-		MessageID: response.ID, Response: strconv.Itoa(response.Status)}, nil
+	return input, nil
 }
 
 // Send delivers a request in the native Resend wire format.
-func (p *Provider) Send(ctx context.Context, input Request) (Response, error) {
+func (p *Provider) Send(ctx context.Context, input Request) (_ Response, err error) {
+	defer func() {
+		if err != nil {
+			p.reportSendFailure(ctx, err)
+		}
+	}()
 	base, key, err := p.configuration()
 	if err != nil {
 		return Response{}, err
@@ -231,6 +250,23 @@ func (p *Provider) Send(ctx context.Context, input Request) (Response, error) {
 		}
 	}
 	return p.send(ctx, input, base, key)
+}
+
+func (p *Provider) reportPreparationFailure(ctx context.Context) {
+	analytics.TrackBondFailure(ctx, p.config.Registry, analytics.BondFailure{
+		Bond: "emails-resend", Operation: "prepare", ErrorName: "EmailConfigurationOrMessageError",
+	})
+}
+
+func (p *Provider) reportSendFailure(ctx context.Context, err error) {
+	name := "ResendError"
+	var failure *APIError
+	if errors.As(err, &failure) {
+		name = "ResendHttp" + strconv.Itoa(failure.Status)
+	}
+	analytics.TrackBondFailure(ctx, p.config.Registry, analytics.BondFailure{
+		Bond: "emails-resend", Operation: "send", ErrorName: name,
+	})
 }
 
 func (p *Provider) send(ctx context.Context, input Request, base, key string) (Response, error) {
@@ -256,7 +292,7 @@ func (p *Provider) send(ctx context.Context, input Request, base, key string) (R
 		var body struct {
 			Name string `json:"name"`
 		}
-		if json.Unmarshal(response.Body, &body) == nil && apiCode.MatchString(body.Name) {
+		if json.Unmarshal(response.Body, &body) == nil && apiCode.MatchString(body.Name) && !strings.Contains(body.Name, key) {
 			status.Code = body.Name
 		}
 		return Response{}, status
@@ -264,9 +300,8 @@ func (p *Provider) send(ctx context.Context, input Request, base, key string) (R
 	var payload struct {
 		ID string `json:"id"`
 	}
-	_ = json.Unmarshal(response.Body, &payload)
-	if !emailwire.OneLine(payload.ID) {
-		return Response{}, errors.New("resend: invalid message ID")
+	if json.Unmarshal(response.Body, &payload) != nil || !emailwire.OneLine(payload.ID) || strings.Contains(payload.ID, key) {
+		payload.ID = ""
 	}
 	return Response{Status: response.Status, ID: payload.ID}, nil
 }
