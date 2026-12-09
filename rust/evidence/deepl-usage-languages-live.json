@@ -29,5 +29,14 @@
     "passed": 1,
     "failed": 0,
     "ignored": 0
+  },
+  "recheck": {
+    "runtimeCommit": "60c4625b4f9630b6bc946b42e2b636142d6911ea",
+    "sourceTree": "f198ccad3a412ea90021002a7d210786fab6fa23",
+    "environment": "molecule",
+    "verifiedAt": "2026-12-09T04:35:42Z",
+    "credentialNameCount": 1,
+    "result": "passed",
+    "relatedQuotaRefusal": "rust/evidence/deepl-translation-configured-quota-refusal.json"
   }
 }
