@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "0e690935676a4719fd8865c26336425662ddd068",
+  "sourceTree": "5486261aaeec4c082533bbc16a322058531179e4",
+  "verifiedAt": "2026-12-09T10:24:38Z",
+  "environment": "molecule saved Cloud with isolated Docker Meilisearch and Typesense",
+  "isolationPrefix": "rust-",
+  "scope": "Both services passed index creation and reuse, document storage, query, and cleanup. Meilisearch verified Unicode filter fields and escaped literal markup while preserving actual highlights. Typesense verified duplicate collection creation and storage and reads of a document that omitted an optional text field.",
+  "services": {
+    "Meilisearch": {
+      "cases": [
+        {
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "case": "meilisearch_live_search_contract",
+          "result": "passed"
+        }
+      ]
+    },
+    "Typesense": {
+      "cases": [
+        {
+          "path": "rust/crates/search/tests/search_contract.rs",
+          "case": "typesense_live_search_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

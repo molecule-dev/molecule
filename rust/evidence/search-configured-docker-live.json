@@ -53,6 +53,7 @@
   },
   "localRechecks": [
     "rust/evidence/meilisearch-application-options-local.json",
-    "rust/evidence/typesense-application-failover-local.json"
+    "rust/evidence/typesense-application-failover-local.json",
+    "rust/evidence/search-upstream-contracts-local.json"
   ]
 }
