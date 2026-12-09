@@ -29,7 +29,10 @@ type Config struct {
 	Limit       dumptool.Limit
 }
 
-type Provider struct{ config Config }
+type Provider struct {
+	config     Config
+	projectDir string
+}
 
 var _ projectarchive.ExternalStateProvider = (*Provider)(nil)
 
@@ -49,7 +52,15 @@ func New(config Config) (*Provider, error) {
 	if config.Wrangler == "" {
 		config.Wrangler = "wrangler"
 	}
-	return &Provider{config}, nil
+	var projectDir string
+	if config.Local {
+		if config.ConfigFile != "" {
+			projectDir = filepath.Dir(config.ConfigFile)
+		} else if projectDir, err = os.Getwd(); err != nil {
+			return nil, projectarchive.ErrInput
+		}
+	}
+	return &Provider{config: config, projectDir: projectDir}, nil
 }
 
 func (*Provider) Kind() string { return Kind }
@@ -79,6 +90,9 @@ func (p *Provider) invocation(action, name, directory, option, path string) dump
 	args := []string{"d1", action, name}
 	if p.config.Local {
 		args = append(args, "--local")
+		// Wrangler locates its local database store relative to its project.
+		// Archive output and extracted files may reside in separate directories.
+		directory = p.projectDir
 	} else {
 		args = append(args, "--remote")
 	}
@@ -90,14 +104,16 @@ func (p *Provider) invocation(action, name, directory, option, path string) dump
 	}
 	args = append(args, option, path)
 	environment := []string{"CI=1", "WRANGLER_SEND_METRICS=false"}
-	credentials := []struct{ key, value string }{{"CLOUDFLARE_ACCOUNT_ID", p.config.AccountID}, {"CLOUDFLARE_API_TOKEN", p.config.APIToken}}
-	for _, credential := range credentials {
-		value := credential.value
-		if value == "" {
-			value = os.Getenv(credential.key)
-		}
-		if !p.config.Local && value != "" {
-			environment = append(environment, credential.key+"="+value)
+	if !p.config.Local {
+		credentials := []struct{ key, value string }{{"CLOUDFLARE_ACCOUNT_ID", p.config.AccountID}, {"CLOUDFLARE_API_TOKEN", p.config.APIToken}}
+		for _, credential := range credentials {
+			value := credential.value
+			if value == "" {
+				value = os.Getenv(credential.key)
+			}
+			if value != "" {
+				environment = append(environment, credential.key+"="+value)
+			}
 		}
 	}
 	return dumptool.Invocation{Program: p.config.Wrangler, Args: args, Directory: directory, Environment: environment}

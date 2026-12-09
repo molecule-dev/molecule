@@ -1,7 +1,9 @@
 package d1
 
 import (
+	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"path/filepath"
@@ -82,5 +84,84 @@ func TestD1SnapshotWranglerContract(t *testing.T) {
 	configured = nil
 	if _, err := provider.Capture(ctx, input); !errors.Is(err, projectarchive.ErrInput) {
 		t.Fatal("D1 inferred an empty project from an absent declaration")
+	}
+}
+
+func TestD1LocalSnapshotRestoresThroughWrangler(t *testing.T) {
+	wrangler := os.Getenv("MOLECULE_TEST_ARCHIVE_D1_WRANGLER")
+	if wrangler == "" {
+		t.Skip("requires the pinned Wrangler CLI")
+	}
+	const name = "go-d1-archive"
+	const config = `name = "go-d1-archive-fixture"
+compatibility_date = "2025-09-01"
+
+[[d1_databases]]
+binding = "GO_DB"
+database_name = "go-d1-archive"
+database_id = "00000000-0000-4000-8000-000000000001"
+`
+	providerAt := func(directory string) (*Provider, string) {
+		t.Helper()
+		path := filepath.Join(directory, "wrangler.toml")
+		if err := os.WriteFile(path, []byte(config), 0600); err != nil {
+			t.Fatal(err)
+		}
+		provider, err := New(Config{Wrangler: wrangler, ConfigFile: path, Local: true,
+			AccountID: "go-unused-account", APIToken: "go-unused-token",
+			DatabaseNames: func(_ context.Context, project string) ([]string, error) {
+				if project != "go-d1-archive-project" {
+					return nil, errors.New("unrecognized fixture project")
+				}
+				return []string{name}, nil
+			},
+			Run: func(ctx context.Context, invocation dumptool.Invocation) error {
+				if invocation.Directory != directory || !slices.Contains(invocation.Args, "--local") ||
+					!slices.Equal(invocation.Environment, []string{"CI=1", "WRANGLER_SEND_METRICS=false"}) {
+					t.Error("Wrangler was given an unrelated working directory or credential")
+					return dumptool.ErrDriver
+				}
+				return dumptool.Run(ctx, invocation)
+			},
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		return provider, path
+	}
+	runSQL := func(configFile, sql string) []byte {
+		t.Helper()
+		var output bytes.Buffer
+		command := dumptool.Invocation{Program: wrangler, Directory: filepath.Dir(configFile),
+			Args:        []string{"d1", "execute", name, "--local", "--config", configFile, "--command", sql, "--json"},
+			Environment: []string{"CI=1", "WRANGLER_SEND_METRICS=false"}, Stdout: &output}
+		if err := dumptool.Run(t.Context(), command); err != nil {
+			t.Fatal("fixture SQL failed in the isolated local D1 store")
+		}
+		return output.Bytes()
+	}
+	source, sourceConfig := providerAt(t.TempDir())
+	runSQL(sourceConfig, "CREATE TABLE rows (value TEXT NOT NULL); INSERT INTO rows VALUES ('go-d1-live-row'); CREATE VIEW visible_rows AS SELECT value FROM rows;")
+	target, targetConfig := providerAt(t.TempDir())
+	snapshot, err := source.Capture(t.Context(), projectarchive.ExternalCaptureInput{ProjectID: "go-d1-archive-project", WorkDir: t.TempDir()})
+	if err != nil || len(snapshot.Records) != 1 || len(snapshot.Parts) != 1 || !bytes.Contains(snapshot.Parts[0].Content, []byte("visible_rows")) {
+		t.Fatalf("Wrangler did not capture the table and view: %v", err)
+	}
+	dump := filepath.Join(t.TempDir(), "go-d1-restore.sql")
+	if err := os.WriteFile(dump, snapshot.Parts[0].Content, 0600); err != nil {
+		t.Fatal(err)
+	}
+	err = target.Restore(t.Context(), projectarchive.ExternalRestoreInput{ProjectID: "go-d1-archive-project", Records: snapshot.Records,
+		PartPath: func(string) (string, error) { return dump, nil }})
+	if err != nil {
+		t.Fatalf("Wrangler did not restore the archive into a separate D1 store: %v", err)
+	}
+	var answer []struct {
+		Success bool
+		Results []struct{ Value string }
+	}
+	if err := json.Unmarshal(runSQL(targetConfig, "SELECT value FROM visible_rows"), &answer); err != nil || len(answer) != 1 ||
+		!answer[0].Success || len(answer[0].Results) != 1 || answer[0].Results[0].Value != "go-d1-live-row" {
+		t.Fatal("the restored D1 view did not return the committed row")
 	}
 }
