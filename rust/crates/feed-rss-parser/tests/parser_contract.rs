@@ -139,8 +139,30 @@ fn format_detection_and_parser_errors_are_typed() {
         detect_feed_format("42", Some("application/feed+json")),
         Some(FeedFormat::JsonFeed)
     );
-    assert!(parse_feed("", ParseOptions::default()).is_err());
-    assert!(parse_feed("unstructured content", ParseOptions::default()).is_err());
+    assert_eq!(
+        detect_feed_format("\u{feff}<rss>", None),
+        Some(FeedFormat::Rss)
+    );
+    assert_eq!(
+        detect_feed_format(&format!("{}<rss>", "📰".repeat(1022)), None),
+        Some(FeedFormat::Rss)
+    );
+    assert_eq!(
+        detect_feed_format(&format!("{}<rss>", "📰".repeat(1023)), None),
+        None
+    );
+    assert_eq!(
+        parse_feed("\u{feff}", ParseOptions::default())
+            .unwrap_err()
+            .to_string(),
+        "Feed body is empty"
+    );
+    assert_eq!(
+        parse_feed("unstructured content", ParseOptions::default())
+            .unwrap_err()
+            .to_string(),
+        "Unable to detect feed format — pass options.format to override"
+    );
     assert_eq!(
         parse_feed("<rss><channel></rss>", ParseOptions::default())
             .expect_err("malformed XML")
@@ -155,6 +177,8 @@ fn format_detection_and_parser_errors_are_typed() {
     );
     assert_eq!(parse_itunes_duration(Some("02:17")), Some(137.0));
     assert_eq!(parse_itunes_duration(Some("367")), Some(367.0));
+    assert_eq!(parse_itunes_duration(Some("1:")), Some(60.0));
+    assert_eq!(parse_itunes_duration(Some("01:0x10: ")), Some(4560.0));
     assert!(parse_itunes_duration(Some("3:bad")).is_none());
     assert_eq!(
         sanitize_html(Some("Plain text")).as_deref(),

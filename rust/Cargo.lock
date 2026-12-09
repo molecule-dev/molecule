@@ -5611,6 +5611,7 @@ name = "molecule-api-feed-rss-parser"
 version = "0.1.0"
 dependencies = [
  "ammonia",
+ "molecule-api",
  "molecule-api-feed-rss",
  "regex-lite",
  "roxmltree",

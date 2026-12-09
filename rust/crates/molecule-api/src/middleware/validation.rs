@@ -451,18 +451,24 @@ pub fn coerce_number(mut value: &Value) -> f64 {
     match value {
         Value::Null => 0.0,
         Value::Number(raw) => raw.as_f64().unwrap_or(f64::NAN),
-        Value::String(raw) => number_from_string(raw),
+        Value::String(raw) => coerce_numeric_text(raw),
         _ => f64::NAN,
     }
 }
 
-fn number_from_string(raw: &str) -> f64 {
-    let raw = raw.trim_matches(|ch| {
+/// Trim the whitespace that JavaScript string coercion recognizes.
+pub fn trim_coercion_whitespace(raw: &str) -> &str {
+    raw.trim_matches(|ch| {
         matches!(ch,
             '\u{0009}'..='\u{000d}' | ' ' | '\u{00a0}' | '\u{1680}' | '\u{2000}'..='\u{200a}'
             | '\u{2028}' | '\u{2029}' | '\u{202f}' | '\u{205f}' | '\u{3000}' | '\u{feff}'
         )
-    });
+    })
+}
+
+/// Parse a string with JavaScript's `Number` conversion rules.
+pub fn coerce_numeric_text(raw: &str) -> f64 {
+    let raw = trim_coercion_whitespace(raw);
     let radix = match raw.as_bytes() {
         [b'0', b'x' | b'X', ..] => Some(16),
         [b'0', b'o' | b'O', ..] => Some(8),

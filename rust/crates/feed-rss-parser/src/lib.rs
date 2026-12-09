@@ -5,6 +5,7 @@ mod xml;
 
 use std::{fmt, sync::LazyLock};
 
+use molecule_api::middleware::validation::{coerce_numeric_text, trim_coercion_whitespace};
 use regex_lite::Regex;
 use serde::{Deserialize, Serialize};
 use sha1::{Digest, Sha1};
@@ -143,16 +144,20 @@ impl fmt::Display for ParseError {
 impl std::error::Error for ParseError {}
 
 pub fn detect_feed_format(body: &str, content_type: Option<&str>) -> Option<FeedFormat> {
-    let body = body.trim_start();
+    let body = trim_coercion_whitespace(body);
     if content_type.is_some_and(|kind| kind.to_ascii_lowercase().contains("json"))
         || body.starts_with(['{', '['])
     {
         return Some(FeedFormat::JsonFeed);
     }
+    let mut code_units = 0;
     let last = body
         .char_indices()
-        .nth(2048)
-        .map_or(body.len(), |(index, _)| index);
+        .find_map(|(index, character)| {
+            code_units += character.len_utf16();
+            (code_units > 2048).then_some(index)
+        })
+        .unwrap_or(body.len());
     let sample = &body[..last];
     if RSS_ROOT.is_match(sample) {
         Some(FeedFormat::Rss)
@@ -166,7 +171,7 @@ pub fn detect_feed_format(body: &str, content_type: Option<&str>) -> Option<Feed
 }
 
 pub fn parse_feed(body: &str, options: ParseOptions<'_>) -> Result<ParsedFeed, ParseError> {
-    if body.trim().is_empty() {
+    if trim_coercion_whitespace(body).is_empty() {
         return Err(ParseError::new("Feed body is empty", None));
     }
     if body.len() > MAX_BYTES {
@@ -178,7 +183,12 @@ pub fn parse_feed(body: &str, options: ParseOptions<'_>) -> Result<ParsedFeed, P
     let format = options
         .format
         .or_else(|| detect_feed_format(body, options.content_type))
-        .ok_or_else(|| ParseError::new("Unable to detect feed format", None))?;
+        .ok_or_else(|| {
+            ParseError::new(
+                "Unable to detect feed format — pass options.format to override",
+                None,
+            )
+        })?;
     if format == FeedFormat::JsonFeed {
         json_feed::parse(body, options.sanitize_html)
     } else {
@@ -195,7 +205,7 @@ pub fn synthesize_item_id(title: &str, published_at: Option<&str>) -> String {
 }
 
 pub fn parse_itunes_duration(value: Option<&str>) -> Option<f64> {
-    let value = value?.trim();
+    let value = trim_coercion_whitespace(value?);
     if value.is_empty() {
         return None;
     }
@@ -205,12 +215,7 @@ pub fn parse_itunes_duration(value: Option<&str>) -> Option<f64> {
             .ok()
             .filter(|result| result.is_finite());
     }
-    let parts: Vec<_> = value
-        .split(':')
-        .map(str::trim)
-        .map(|number| number.parse::<f64>())
-        .collect::<Result<_, _>>()
-        .ok()?;
+    let parts: Vec<_> = value.split(':').map(coerce_numeric_text).collect();
     let seconds = match parts.as_slice() {
         [minutes, seconds] => minutes * 60.0 + seconds,
         [hours, minutes, seconds] => hours * 3600.0 + minutes * 60.0 + seconds,
