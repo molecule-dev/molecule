@@ -73,6 +73,35 @@ func TestHandlebarsScopedOptionsAndReusableCompilation(t *testing.T) {
 	}
 }
 
+func TestHandlebarsDynamicPartialSelection(t *testing.T) {
+	provider, err := handlebars.New(handlebars.Config{Partials: map[string]string{
+		"go-heading": "<strong>{{title}}</strong>", "go-note": "{{title}}",
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const source = `{{> (lookup . "selected")}}`
+	compiled, err := provider.Compile(t.Context(), source)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data := map[string]any{"selected": "go-heading", "title": "<go>"}
+	if value, err := provider.RenderCompiled(t.Context(), compiled, data); err != nil || value != "<strong>&lt;go&gt;</strong>" {
+		t.Fatalf("dynamic partial did not render the selected escaped template: %q, %v", value, err)
+	}
+	data["selected"] = "go-unknown"
+	if _, err := provider.RenderCompiled(t.Context(), compiled, data); !errors.Is(err, handlebars.ErrRender) {
+		t.Fatal("a dynamic partial outside the registered set did not fail safely")
+	}
+	if err := provider.RegisterPartial("go-recursive", source); err != nil {
+		t.Fatal(err)
+	}
+	data["selected"] = "go-recursive"
+	if _, err := provider.RenderCompiled(t.Context(), compiled, data); !errors.Is(err, handlebars.ErrTemplate) {
+		t.Fatal("dynamic partial selection allowed a recursive dependency")
+	}
+}
+
 func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	directory := os.Getenv("MOLECULE_TEST_TEMPLATING_NODE_DIR")
 	if directory == "" {
@@ -82,9 +111,9 @@ func TestHandlebarsNodeCompatibilityLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("Node.js is required for Handlebars interoperability")
 	}
-	source := `{{#if enabled}}{{> header}}:{{#each items}} {{@index}}={{this}}{{/each}}{{else}}off{{/if}}`
-	partials := map[string]string{"header": "<h1>{{upper label}}</h1>"}
-	data := map[string]any{"enabled": true, "items": []string{"<go>", "ready"}, "label": "fixture"}
+	source := `{{#if enabled}}{{> header}}{{> (lookup . "selected")}}:{{#each items}} {{@index}}={{this}}{{/each}}{{else}}off{{/if}}`
+	partials := map[string]string{"header": "<h1>{{upper label}}</h1>", "go-extra": "<i>{{label}}</i>"}
+	data := map[string]any{"enabled": true, "items": []string{"<go>", "ready"}, "label": "fixture", "selected": "go-extra"}
 	provider, err := handlebars.New(handlebars.Config{Partials: partials, Helpers: map[string]templating.Helper{"upper": func(args ...any) string {
 		return strings.ToUpper(args[0].(string))
 	}}})

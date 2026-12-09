@@ -8,6 +8,7 @@ import (
 	"errors"
 	"maps"
 	"regexp"
+	"slices"
 	"strings"
 	"sync"
 
@@ -33,6 +34,7 @@ type Provider struct {
 type template struct {
 	value   *raymond.Template
 	imports []string
+	dynamic bool
 }
 
 type partial struct {
@@ -227,7 +229,8 @@ func parse(source string, escape bool) (*template, error) {
 	}
 	var imports []string
 	var unescaped []int
-	if !describe(program, &imports, &unescaped, 0) {
+	var dynamic bool
+	if !describe(program, &imports, &unescaped, &dynamic, 0) {
 		return nil, ErrTemplate
 	}
 	if !escape && len(unescaped) > 0 {
@@ -252,10 +255,10 @@ func parse(source string, escape bool) (*template, error) {
 	if err != nil {
 		return nil, ErrTemplate
 	}
-	return &template{value: parsed, imports: imports}, nil
+	return &template{value: parsed, imports: imports, dynamic: dynamic}, nil
 }
 
-func describe(program *ast.Program, imports *[]string, unescaped *[]int, depth int) bool {
+func describe(program *ast.Program, imports *[]string, unescaped *[]int, dynamic *bool, depth int) bool {
 	if program == nil {
 		return true
 	}
@@ -265,13 +268,17 @@ func describe(program *ast.Program, imports *[]string, unescaped *[]int, depth i
 	for _, raw := range program.Body {
 		switch node := raw.(type) {
 		case *ast.PartialStatement:
+			if _, ok := node.Name.(*ast.SubExpression); ok {
+				*dynamic = true
+				continue
+			}
 			name, ok := ast.HelperNameStr(node.Name)
 			if !ok || !namePattern.MatchString(name) {
 				return false
 			}
 			*imports = append(*imports, name)
 		case *ast.BlockStatement:
-			if !describe(node.Program, imports, unescaped, depth+1) || !describe(node.Inverse, imports, unescaped, depth+1) {
+			if !describe(node.Program, imports, unescaped, dynamic, depth+1) || !describe(node.Inverse, imports, unescaped, dynamic, depth+1) {
 				return false
 			}
 		case *ast.MustacheStatement:
@@ -290,7 +297,16 @@ func usedPartials(root *template, available map[string]*template) (map[string]*t
 		if depth > 32 {
 			return ErrTemplate
 		}
-		for _, name := range root.imports {
+		names := root.imports
+		if root.dynamic {
+			// A render-time selector may choose any of this render's registered
+			// partials. Check every possible dependency before evaluating it.
+			if len(available) > 256 {
+				return ErrTemplate
+			}
+			names = slices.Concat(names, slices.Sorted(maps.Keys(available)))
+		}
+		for _, name := range names {
 			if value, exists := used[name]; exists {
 				if value == nil {
 					return ErrTemplate

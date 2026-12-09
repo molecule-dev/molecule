@@ -24,6 +24,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"uploads-encrypted", "bonds/uploads/encrypted"},
 		{"uploads-mirror", "bonds/uploads/mirror"},
+		{"templating-handlebars", "bonds/templating/handlebars"},
+		{"templating-mjml", "bonds/templating/mjml"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
 		{"resource", "infrastructure/resource"},
@@ -186,6 +188,9 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 					// The resource framework and its HTTP middleware initialize before these resources.
 					guarded = guarded || strings.Contains(string(output), "molecule resource is server-only") ||
 						strings.Contains(string(output), "molecule http-middleware is server-only")
+				}
+				if name == "templating-mjml" {
+					guarded = guarded || strings.Contains(string(output), "molecule templating-handlebars is server-only")
 				}
 				if name == "fx-rates-ecb" || name == "fx-rates-openexchange" {
 					// The in-process cache initializes before the rate provider.
