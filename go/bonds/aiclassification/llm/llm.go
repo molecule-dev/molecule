@@ -3,10 +3,8 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"math"
 	"sort"
-	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -14,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aiclassification"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type Config struct {
@@ -51,12 +50,12 @@ func (p *Provider) Classify(ctx context.Context, input aiclassification.Input) (
 	if input.MultiLabel {
 		mode = "Multiple labels may apply; score each label independently."
 	}
-	instructions := []string{"You are a strict text classifier.", "Score only the supplied candidate labels and never invent a label.", mode}
+	instructions := []string{"You are a strict text classifier.", "Classify the text against ONLY the provided candidate labels — never invent new labels.", mode}
 	if input.Instructions != "" {
 		instructions = append(instructions, "Additional guidance: "+input.Instructions)
 	}
-	instructions = append(instructions, `Respond with only a JSON object {"scores":{"<label>":<number between 0 and 1>}} and include all candidate labels.`)
-	labels, err := json.Marshal(input.Labels)
+	instructions = append(instructions, `Respond with ONLY a JSON object of the form {"scores": {"<label>": <number between 0 and 1>, ...}} that includes EVERY candidate label. No preamble, no explanation, no code fences.`)
+	labels, err := aicompose.JavaScriptJSON(input.Labels)
 	if err != nil {
 		return aiclassification.Result{}, aiclassification.ErrInput
 	}
@@ -86,7 +85,7 @@ func score(raw any) float64 {
 	case float64:
 		value = raw
 	case string:
-		value, _ = strconv.ParseFloat(strings.TrimSpace(raw), 64)
+		value = validation.QueryNumber(raw)
 	case bool:
 		if raw {
 			value = 1

@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aisummary"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 type Config struct {
@@ -166,10 +167,14 @@ var (
 	emphasis     = regexp.MustCompile(`(^|[\s(])[*_]([^*_\s][^*_]*?)[*_]([\s).,;:!?]|$)`)
 )
 
-func CountWords(value string) int { return len(strings.Fields(value)) }
+func summaryWords(value string) []string {
+	return strings.FieldsFunc(value, validation.JavaScriptWhitespace)
+}
+
+func CountWords(value string) int { return len(summaryWords(value)) }
 
 func CleanSummary(raw string) string {
-	value := strings.Join(strings.Fields(thinking.ReplaceAllString(raw, "")), " ")
+	value := strings.Join(summaryWords(thinking.ReplaceAllString(raw, "")), " ")
 	value = label.ReplaceAllString(value, "")
 	value = strings.Trim(value, "*_\"“”'‘’")
 	value = markdownLink.ReplaceAllString(value, "$1")
@@ -178,7 +183,7 @@ func CleanSummary(raw string) string {
 	for next := emphasis.ReplaceAllString(value, "$1$2$3"); next != value; next = emphasis.ReplaceAllString(value, "$1$2$3") {
 		value = next
 	}
-	return strings.TrimSpace(strings.ReplaceAll(value, "`", ""))
+	return strings.TrimFunc(strings.ReplaceAll(value, "`", ""), validation.JavaScriptWhitespace)
 }
 
 const trailing = `"')]}”’`
@@ -192,7 +197,7 @@ func FirstSentences(value string, count int) string {
 	if count <= 0 {
 		return ""
 	}
-	words := strings.Fields(value)
+	words := summaryWords(value)
 	end := 0
 	for i, word := range words {
 		if !completeSentence(word) {
@@ -216,7 +221,7 @@ func FirstSentences(value string, count int) string {
 var functionWords = strings.Fields("a an the and or but nor of to in on at by for with from into onto as than that which who whose whom is are was were be been its their his her our your my each every this these those so if then")
 
 func MeetsCap(value string, maxWords int) bool {
-	words := strings.Fields(value)
+	words := summaryWords(value)
 	if len(words) == 0 || maxWords > 0 && len(words) > maxWords || !completeSentence(value) {
 		return false
 	}

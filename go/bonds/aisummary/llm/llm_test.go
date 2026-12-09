@@ -106,6 +106,23 @@ func TestSummaryCachePersistsOnlyUsableResults(t *testing.T) {
 	}
 }
 
+func TestSummaryKeyMatchesTypeScriptUnicode(t *testing.T) {
+	for _, test := range []struct {
+		text, focus, expected string
+	}{
+		{"\ufeffGo\u2007 example\u0085token\u2029", "native\u2028focus", "13793c3c39c9241b3fa81021f9e99fd3b254f5a1bd22077e2923ca4829fea286"},
+		{"Go example\u0085token", `native\u2028focus`, "7e6c778866d3042f8b5bd4821e2a71d296fb80524bc9d40b18f968edf55148a5"},
+		{"Go example token", "native\u2028focus", "db330f5ae5f5fd714ea8b387f89d1c02502ee741ee269fdd7da3960b86b7d1e5"},
+	} {
+		if key := SummaryKey(aisummary.Input{Text: test.text, Focus: test.focus}); key != test.expected {
+			t.Fatalf("summary key %s did not match the TypeScript reference %s", key, test.expected)
+		}
+	}
+	if CountWords("\ufeffGo\u2007example\u0085token") != 2 || CleanSummary("\ufeffSummary: Go\u2007 works.\u2029") != "Go works." {
+		t.Fatal("summary whitespace did not follow JavaScript normalization")
+	}
+}
+
 func TestOpenAISummarizationLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_AI_COMPOSITION") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
 		t.Skip("requires an opted-in OpenAI chat credential")

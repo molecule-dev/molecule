@@ -1,7 +1,6 @@
 package llm
 
 import (
-	"bytes"
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
@@ -15,6 +14,7 @@ import (
 	"sync"
 
 	"github.com/molecule-dev/molecule/go/core/aisummary"
+	"github.com/molecule-dev/molecule/go/internal/aicompose"
 )
 
 const cacheLimit = 16 << 20
@@ -41,12 +41,9 @@ type cacheFile struct {
 }
 
 func SummaryKey(input aisummary.Input) string {
-	var basis bytes.Buffer
-	encoder := json.NewEncoder(&basis)
-	encoder.SetEscapeHTML(false)
-	_ = encoder.Encode([]any{strings.Join(strings.Fields(input.Text), " "), nonzero(input.MaxWords), nonzero(input.Sentences),
+	keyBytes, _ := aicompose.JavaScriptJSON([]any{strings.Join(summaryWords(input.Text), " "), nonzero(input.MaxWords), nonzero(input.Sentences),
 		nonzero(input.MaxLength), nonempty(string(input.Format)), nonempty(input.Focus), nonempty(input.Model)})
-	digest := sha256.Sum256(bytes.TrimSuffix(basis.Bytes(), []byte{'\n'}))
+	digest := sha256.Sum256(keyBytes)
 	return hex.EncodeToString(digest[:])
 }
 

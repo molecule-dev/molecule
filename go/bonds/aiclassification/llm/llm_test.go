@@ -63,6 +63,21 @@ func TestLLMClassificationRestrictsAndRanksLabels(t *testing.T) {
 	}
 }
 
+func TestLLMClassificationKeepsJavaScriptScoreAndPromptSemantics(t *testing.T) {
+	const label = "go-<first>\u2028section"
+	chat := &fixture{raw: `{"scores":{"go-<first>\u2028section":"\ufeff0x1","go-second":0.5}}`}
+	result, err := New(Config{Chat: chat}).Classify(t.Context(), aiclassification.Input{
+		Text: "go sample", Labels: []string{"go-second", label},
+	})
+	if err != nil || result.Top != label || result.Labels[0].Score != 1 {
+		t.Fatalf("classification did not match JavaScript number coercion: %+v %v", result, err)
+	}
+	if !strings.Contains(*chat.call.Messages[0].Text, "No preamble, no explanation, no code fences.") ||
+		*chat.call.Messages[1].Text != "Candidate labels: [\"go-second\",\""+label+"\"]\n\nText to classify:\ngo sample" {
+		t.Fatal("classification changed the TypeScript model prompt")
+	}
+}
+
 func TestOpenAIClassificationLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_AI_COMPOSITION") != "1" || os.Getenv("OPENAI_API_KEY") == "" {
 		t.Skip("requires an opted-in OpenAI chat credential")
