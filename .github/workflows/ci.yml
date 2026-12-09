@@ -857,6 +857,23 @@ jobs:
           npm install --prefix "$MOLECULE_TEST_PARACRINE_NODE_DIR" --ignore-scripts --no-audit \
             --no-fund --save-exact @molecule/api-paracrine-file@1.3.3 @molecule/api-paracrine@1.1.0
           printf 'MOLECULE_TEST_PARACRINE_NODE_DIR=%s\n' "$MOLECULE_TEST_PARACRINE_NODE_DIR" >> "$GITHUB_ENV"
+      - name: Install pinned SQLite archive interoperability fixtures
+        run: |
+          fixture="$RUNNER_TEMP/go-sqlite-archive"
+          mkdir -p "$fixture"
+          curl --fail --silent --show-error --location --retry 4 --retry-all-errors --max-time 60 \
+            --output "$fixture/sqlite.zip" https://sqlite.org/2025/sqlite-tools-linux-x64-3500400.zip
+          printf '%s  %s\n' 2c61fe3f6bfcf4ab0cad6c4edf1fa1cae93bbb816b744bef52a4bdde5bf7bf38 \
+            "$fixture/sqlite.zip" | sha256sum --check --status
+          unzip -q "$fixture/sqlite.zip" sqlite3 -d "$fixture"
+          chmod +x "$fixture/sqlite3"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-project-archive-external-state-sqlite@1.0.4
+          entry="$fixture/node_modules/@molecule/api-project-archive-external-state-sqlite/dist/index.js"
+          test -x "$fixture/sqlite3"
+          test -f "$entry"
+          printf 'MOLECULE_TEST_SQLITE_ARCHIVE_BIN=%s\nMOLECULE_TEST_SQLITE_ARCHIVE_TS_ENTRY=%s\n' \
+            "$fixture/sqlite3" "$entry" >> "$GITHUB_ENV"
       - name: Install pinned PGlite engine and socket
         run: |
           MOLECULE_TEST_PGLITE_NODE_DIR="$RUNNER_TEMP/go-pglite"
