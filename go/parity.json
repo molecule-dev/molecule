@@ -4325,6 +4325,18 @@
           "mode": "contract",
           "path": "go/core/cache/cache_test.go",
           "case": "TestCacheAccessorsAndOptionalNativeLoader"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRemoteCacheLifecycleLive/redis",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRemoteCacheLifecycleLive/memcached",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -4392,6 +4404,12 @@
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestRemoteCacheLifecycleLive/memcached",
           "receipt": "go/evidence/local-live-memcached-layout-b9b5fc1592.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRemoteCacheLifecycleLive/memcached",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -4504,6 +4522,12 @@
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestRemoteCacheLifecycleLive/redis",
           "receipt": "go/evidence/local-live-redis-layout-f31239b9b1.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/conformance/conformance_test.go",
+          "case": "TestRemoteCacheLifecycleLive/redis",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -17257,6 +17281,18 @@
           "path": "go/app/event_types_test.go",
           "case": "TestSQLiteEventTypeHTTP",
           "receipt": "go/evidence/local-live-eventtype-slots-07bd310c80.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/event_types_test.go",
+          "case": "TestSQLiteEventTypeHTTP",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/event_types_test.go",
+          "case": "TestPostgreSQLEventTypeHTTP",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -17265,7 +17301,8 @@
         "go/resources/eventtype/rules.go",
         "go/resources/eventtype/validation.go",
         "go/resources/eventtype/browser_js.go",
-        "go/app/event_types.go"
+        "go/app/event_types.go",
+        "go/app/resource_validation.go"
       ]
     },
     "@molecule/api-resource-feature-flag": {
@@ -17566,6 +17603,11 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-inventory"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/inventory/rows_test.go",
+          "case": "TestInventoryStoredRowsToPublicContract"
         }
       ],
       "implementation": [
@@ -17705,6 +17747,18 @@
           "path": "go/app/journal_test.go",
           "case": "TestPostgreSQLJournalHTTP",
           "receipt": "go/evidence/local-live-readings-journal-c0c68f4154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestSQLiteJournalHTTP",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/journal_test.go",
+          "case": "TestPostgreSQLJournalHTTP",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -17714,7 +17768,8 @@
         "go/resources/journal/export.go",
         "go/app/journal.go",
         "go/resources/journal/request.go",
-        "go/resources/journal/browser_js.go"
+        "go/resources/journal/browser_js.go",
+        "go/app/resource_validation.go"
       ]
     },
     "@molecule/api-resource-medication": {
@@ -18239,6 +18294,23 @@
           "path": "go/app/readings_test.go",
           "case": "TestPostgreSQLReadingsHTTP",
           "receipt": "go/evidence/local-live-readings-journal-c0c68f4154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/readings_test.go",
+          "case": "TestSQLiteReadingsHTTP",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/readings_test.go",
+          "case": "TestPostgreSQLReadingsHTTP",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-readings"
         }
       ],
       "implementation": [
@@ -18248,7 +18320,9 @@
         "go/core/database/database.go",
         "go/bonds/database/postgresql/postgresql.go",
         "go/bonds/database/sqlite/sqlite.go",
-        "go/resources/readings/request.go"
+        "go/resources/readings/request.go",
+        "go/resources/readings/browser_js.go",
+        "go/app/resource_validation.go"
       ]
     },
     "@molecule/api-resource-review": {
@@ -20051,6 +20125,12 @@
           "mode": "stub-server",
           "path": "go/bonds/search/meilisearch/meili_test.go",
           "case": "TestTaskWaitUsesCallerContext"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestMeilisearchLive/caller-task-budget",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -20168,6 +20248,18 @@
           "mode": "stub-server",
           "path": "go/bonds/search/typesense/typesense_test.go",
           "case": "TestTypesenseAttemptTimeout"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestTypesenseLive/cluster-failover",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/search/conformance/search_test.go",
+          "case": "TestTypesenseLive/nested",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
         }
       ],
       "implementation": [
@@ -20973,6 +21065,17 @@
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestLiveDockerComposeConfig",
           "receipt": "go/evidence/local-live-staging-compose-4d5e037fe8.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/offline_embeddings_test.go",
+          "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+          "receipt": "go/evidence/local-live-search-readings-offline-stage-b7e961ba46.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/staging/dockercompose/offline_embeddings_test.go",
+          "case": "TestOfflineEmbeddingsStagingContract"
         }
       ],
       "implementation": [
@@ -20980,7 +21083,8 @@
         "go/staging/dockercompose/driver.go",
         "go/staging/dockercompose/lifecycle.go",
         "go/staging/dockercompose/inspect.go",
-        "go/staging/dockercompose/browser_js.go"
+        "go/staging/dockercompose/browser_js.go",
+        "go/staging/dockercompose/offline_embeddings.go"
       ]
     },
     "@molecule/api-staging-state": {
