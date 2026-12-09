@@ -4364,7 +4364,7 @@
     ]
   },
   "@molecule/api-resource-share": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/shares.py",
       "python/src/molecule_api/resources/route_rate_limit.py",
@@ -4376,6 +4376,11 @@
       {
         "path": "python/tests/test_shares.py",
         "case": "atomic grants, combined user/team/public roles, parent-scoped ACL and link administration, expiration and idempotent revocation, and throttled token resolution on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_shares.py",
+        "case": "original TypeScript service and mounted Express routes compared with FastAPI behavior on live SQLite and PostgreSQL, including concurrent grants and revocations, private ACL listings, public link route precedence, no-store responses, and rate limits",
         "mode": "local-live"
       }
     ]

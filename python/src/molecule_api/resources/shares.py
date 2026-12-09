@@ -407,7 +407,7 @@ class ShareRoutes:
     ) -> Response:
         session = await self.sessions.authenticate(request)
         await self._authorize(session.user_id, resourceType, resourceId)
-        return _no_store(await self.shares.list_links(resourceType, resourceId))
+        return _no_store({"data": await self.shares.list_links(resourceType, resourceId)})
 
     async def resolve(self, slug: str, request: Request) -> Response:
         headers = await resource_rate_limit(

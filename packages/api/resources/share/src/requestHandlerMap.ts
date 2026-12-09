@@ -4,12 +4,22 @@
  * @module
  */
 
-import { authenticateResourceRoute, rateLimitResourceRoute } from '@molecule/api-resource'
+import {
+  authenticateResourceRoute,
+  type MoleculeRequestHandler,
+  rateLimitResourceRoute,
+} from '@molecule/api-resource'
 
 import { list } from './handlers/list.js'
 import { listLinks } from './handlers/listLinks.js'
 import { read } from './handlers/read.js'
 import { resolveLink } from './handlers/resolveLink.js'
+
+const limitResolution = rateLimitResourceRoute('share:resolve-link')
+const rateLimitResolveLink: MoleculeRequestHandler = (req, res, next) => {
+  res.setHeader('Cache-Control', 'no-store')
+  return limitResolution(req, res, next)
+}
 
 /**
  * Handler map for the auto-mountable resource-share routes (see `routes.ts`).
@@ -29,5 +39,5 @@ export const requestHandlerMap = {
   listLinks,
   resolveLink,
   authenticate: authenticateResourceRoute,
-  rateLimitResolveLink: rateLimitResourceRoute('share:resolve-link'),
+  rateLimitResolveLink,
 } as const
