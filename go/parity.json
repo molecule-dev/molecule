@@ -5484,6 +5484,29 @@
           "path": "go/bonds/codesandbox/docker/volumes_test.go",
           "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
           "receipt": "go/evidence/local-live-docker-hibernation-9899741e33.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestLiveDockerSandbox",
+          "receipt": "go/evidence/local-live-sandbox-inspection-95d2d27281.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestLiveDockerPreviewDescriptor",
+          "receipt": "go/evidence/local-live-sandbox-inspection-95d2d27281.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BIsolatedSandboxLive",
+          "receipt": "go/evidence/vendor-live-sandbox-inspection-95d2d27281.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/core/codesandbox/hosting_test.go",
+          "case": "TestQueryMatchesOnlyRequestedSandboxMetadata"
         }
       ],
       "implementation": [
@@ -5545,6 +5568,23 @@
           "path": "go/bonds/codesandbox/docker/volumes_test.go",
           "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
           "receipt": "go/evidence/local-live-docker-hibernation-9899741e33.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestLiveDockerSandbox",
+          "receipt": "go/evidence/local-live-sandbox-inspection-95d2d27281.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestLiveDockerPreviewDescriptor",
+          "receipt": "go/evidence/local-live-sandbox-inspection-95d2d27281.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/codesandbox/docker/docker_test.go",
+          "case": "TestDescriptorReportsObservedSandboxState"
         }
       ],
       "implementation": [
@@ -5584,6 +5624,12 @@
           "path": "go/bonds/codesandbox/e2b/live_test.go",
           "case": "TestE2BIsolatedSandboxLive",
           "receipt": "go/evidence/vendor-live-sandbox-and-ses-ff7060417f.json"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/codesandbox/e2b/live_test.go",
+          "case": "TestE2BIsolatedSandboxLive",
+          "receipt": "go/evidence/vendor-live-sandbox-inspection-95d2d27281.json"
         }
       ],
       "implementation": [
@@ -5613,6 +5659,11 @@
           "mode": "contract",
           "path": "go/bonds/codesandbox/flyio/flyio_test.go",
           "case": "TestFlyAppIdentityAndLocalConfiguration"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/codesandbox/flyio/flyio_test.go",
+          "case": "TestMachineStartHistoryUsesItsEarliestRecordedStart"
         }
       ],
       "implementation": [
