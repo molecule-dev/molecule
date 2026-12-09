@@ -7,10 +7,12 @@ from fastapi import FastAPI
 
 from molecule_api.activity import Activity, ActivityAware
 from molecule_api.activity_capture import ActivityCapture
+from molecule_api.agent_run import SandboxAwareAgentRuntime
 from molecule_api.bond import BondRegistry
 from molecule_api.bonds.credentials import BcryptPassword, JwtSessionTokens
 from molecule_api.bonds.hono_cookies import HonoCookieParser, create_hono_cookie_parser
 from molecule_api.cache import CacheAware, CacheProvider
+from molecule_api.code_sandbox import CodeSandbox
 from molecule_api.cookie_parser import CookieParser, CookieParsers, create_cookie_parser
 from molecule_api.cors import Cors, CorsFactoryProvider, create_cors, parse_origins
 from molecule_api.cors import from_environment as cors_from_environment
@@ -84,11 +86,14 @@ def from_environment(
                 provider.set_default_cache(cache)
     activity = Activity(registry)
     logs = Logs(registry)
+    sandboxes = CodeSandbox(registry)
     for provider in instances:
         if isinstance(provider, ActivityAware):
             provider.set_default_activity(activity)
         if isinstance(provider, LoggerAware):
             provider.set_default_logger(logs)
+        if isinstance(provider, SandboxAwareAgentRuntime):
+            provider.set_default_sandbox_provider(sandboxes.require_provider)
     if set(selected) & SESSION_RESOURCES and not registry.is_bonded("jwt"):
         registry.bond("jwt", session_tokens_from_environment())
     if USER in selected and not registry.is_bonded("password"):

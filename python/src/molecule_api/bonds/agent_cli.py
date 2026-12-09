@@ -4,6 +4,7 @@ import asyncio
 import json
 import logging
 import math
+import os
 import re
 import shlex
 import time
@@ -22,7 +23,7 @@ from molecule_api.agent_run import (
     AgentRunUsage,
 )
 from molecule_api.bonds.pi_events import summarize_pi_events
-from molecule_api.code_sandbox import Sandbox
+from molecule_api.code_sandbox import Sandbox, SandboxProvider
 
 _REPO_PATH = re.compile(r"/[A-Za-z0-9_.-]+(?:/[A-Za-z0-9_.-]+)+")
 _SELECTOR = re.compile(r"[A-Za-z0-9][A-Za-z0-9_.:/-]{0,199}")
@@ -50,6 +51,9 @@ class AgentCliRequest:
     env: Mapping[str, str] = field(repr=False)
     api_host: str
     timeout_ms: float
+    allowed_hosts: tuple[str, ...] = ()
+    git_token: str = field(default="", repr=False)
+    task_timeout_ms: float = 0
 
 
 @dataclass(frozen=True)
@@ -266,14 +270,22 @@ class _AgentCli:
         self,
         *,
         executor: AgentCliExecutor | None = None,
-        authorized_repos: tuple[str, ...] = (),
+        authorized_repos: Sequence[str] | None = None,
         timeout_ms: float = 600_000,
         default_model: str = _CLAUDE,
         cli_package: str | None = None,
         setup_slack_ms: float = 0,
     ) -> None:
         self._executor = executor
-        self._repos = frozenset(authorized_repos)
+        self._repos = frozenset(
+            authorized_repos
+            if authorized_repos is not None
+            else (
+                address.strip()
+                for address in os.getenv("MOLECULE_AGENT_REPOSITORIES", "").split(",")
+                if address.strip()
+            )
+        )
         self._timeout_ms = timeout_ms
         self._default_model = default_model
         if cli_package is not None:
@@ -287,6 +299,18 @@ class _AgentCli:
                 "The agent workspace setup budget must be nonnegative and finite"
             )
         self._setup_slack_ms = setup_slack_ms
+
+    def set_default_sandbox_provider(
+        self, get_provider: Callable[[], SandboxProvider]
+    ) -> None:
+        if self._executor is None:
+            from molecule_api.bonds.agent_sandbox_workspace import (
+                ManagedSandboxAgentExecutor,
+            )
+
+            self._executor = ManagedSandboxAgentExecutor(get_provider)
+            if self._setup_slack_ms == 0:
+                self._setup_slack_ms = 240_000
 
     def _command(
         self, model: str, environment: Mapping[str, str]
@@ -340,6 +364,9 @@ class _AgentCli:
             env=env,
             api_host=api_host,
             timeout_ms=timeout + self._setup_slack_ms,
+            allowed_hosts=tuple(spec.get("allowedHosts", ())),
+            git_token=options["env"].get("GITHUB_TOKEN", ""),
+            task_timeout_ms=timeout,
         )
         runner = asyncio.create_task(self._executor.execute(launch))
         cancel = asyncio.create_task(signal.wait()) if signal is not None else None

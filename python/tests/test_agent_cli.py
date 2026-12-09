@@ -2,6 +2,7 @@
 
 import asyncio
 import json
+import shlex
 from contextlib import asynccontextmanager
 from pathlib import Path, PurePosixPath
 from uuid import uuid4
@@ -21,6 +22,8 @@ from molecule_api.bonds.agent_cli import (
     resolve_pi_model,
 )
 from molecule_api.bonds.pi_events import split_jsonl_records, summarize_pi_events
+from molecule_api.bonds.sqlite import SQLitePool
+from molecule_api.project import from_environment
 
 REPO = "https://example.test/molecule/fixture.git"
 PI_FIXTURES = (
@@ -142,6 +145,137 @@ async def test_claude_custom_https_auth_is_routed_to_the_authorized_workspace():
         await runtime.run(
             spec, {"env": {**env, "ANTHROPIC_BASE_URL": "http://models.example.test"}}
         )
+
+
+@pytest.mark.parametrize("runtime_type", [ClaudeCodeRuntime, PiRuntime])
+async def test_managed_agent_provider_from_scaffold_checks_egress_and_retires(
+    runtime_type, monkeypatch
+):
+    repository = "https://github.com/example-team/owned-fixture"
+    monkeypatch.setenv("MOLECULE_AGENT_REPOSITORIES", repository)
+    model_credential = uuid4().hex
+    repository_credential = "ghp_" + uuid4().hex
+    chronology = []
+    files = {}
+    mark_open = False
+    pi = runtime_type is PiRuntime
+
+    class Workspace:
+        id = "isolated-fixture"
+
+        async def apply_network(self, hosts):
+            assert "api.anthropic.com" in hosts and "example.com" not in hosts
+            chronology.append("policy")
+
+        async def exec(self, command, options):
+            assert (
+                model_credential not in command and repository_credential not in command
+            )
+            argv = shlex.split(command)
+            chronology.append(argv[0])
+            stdout = ""
+            if argv[0] == "curl":
+                assert not files and "env" not in options
+                denied = argv[-1] == "https://example.com/"
+                return {
+                    "stdout": "",
+                    "stderr": "",
+                    "exitCode": 7 if denied and not mark_open else 0,
+                }
+            if argv[0] == "git" and argv[1] == "clone":
+                assert repository in argv
+                git = options["env"]
+                assert repository_credential in files[git["GIT_ASKPASS"]]
+                assert repository_credential not in git.values()
+            if argv[0] == "npm":
+                version = (
+                    "@earendil-works/pi-coding-agent@1.0.0"
+                    if pi
+                    else "@anthropic-ai/claude-code@2.1.289"
+                )
+                assert argv[-1] == version and ("--ignore-scripts" in argv) is pi
+            if argv[0].endswith(("/pi", "/claude")):
+                env = options["env"]
+                assert (
+                    env["ANTHROPIC_API_KEY"] == model_credential
+                    and "GITHUB_TOKEN" not in env
+                )
+                assert files[argv[-1]] == "Clarify the fixture documentation"
+                assert not any(name.endswith("/git-askpass") for name in files)
+                stdout = (
+                    (PI_FIXTURES / "success-synthetic.jsonl").read_text()
+                    if pi
+                    else json.dumps(
+                        {"is_error": False, "result": "Updated the fixture"}
+                    )
+                )
+            if command == "git add -A && git diff --cached":
+                stdout = PATCH
+            return {"stdout": stdout, "stderr": "", "exitCode": 0}
+
+        async def write_file(self, path, content):
+            chronology.append("file")
+            files[path] = content
+
+        async def delete_file(self, path):
+            chronology.append("remove-helper")
+            del files[path]
+
+    class Provider:
+        async def create(self, _):
+            pytest.fail("Agent runs should prefer sandbox kill deadlines")
+
+        async def create_ephemeral(self, config, timeout):
+            assert config["env"] == {} and timeout > 0
+            chronology.append("create")
+            return Workspace()
+
+        async def get(self, _):
+            return None
+
+        async def list(self, _):
+            return []
+
+        async def destroy(self, sandbox_id):
+            assert sandbox_id == "isolated-fixture"
+            chronology.append("destroy")
+            files.clear()
+
+    app = from_environment(
+        SQLitePool(":memory:"),
+        (),
+        providers={"code-sandbox": Provider(), "agent-runtime": runtime_type()},
+    )
+    binding = AgentRun(app.state.bonds)
+    args = {
+        "repoUrl": repository,
+        "baseBranch": "topic/review",
+        "instructions": "Clarify the fixture documentation",
+    }
+    environment = {
+        "ANTHROPIC_API_KEY": model_credential,
+        "GITHUB_TOKEN": repository_credential,
+    }
+    result = await binding.run(args, {"env": environment})
+    assert result["exitStatus"] == "completed" and result["patch"] == PATCH
+    assert result["sandboxId"] == "isolated-fixture"
+    assert (
+        chronology[:3] == ["create", "policy", "curl"] and chronology[-1] == "destroy"
+    )
+    assert (
+        not files
+        and model_credential not in repr(result)
+        and repository_credential not in repr(result)
+    )
+    chronology.clear()
+    mark_open = True
+    refused = await binding.run(args, {"env": environment})
+    assert refused["exitStatus"] == "failed"
+    assert (
+        chronology[-1] == "destroy"
+        and "file" not in chronology
+        and "git" not in chronology
+    )
 
 
 @pytest.mark.parametrize(

@@ -421,3 +421,23 @@ def test_legacy_ecmascript_contains_host_and_time():
         "typeof process === 'undefined' && typeof fetch === 'undefined'", {}
     )
     assert not unsafe_evaluate_condition("(() => { while (true) {} })()", {})
+
+
+async def test_legacy_condition_host_boundary_against_original(run_original_provider):
+    cases = [
+        "Math.max(3, 5) === 5",
+        "typeof process === 'object'",
+        "typeof fetch === 'function'",
+    ]
+    original = await run_original_provider(
+        "ai/workflow-engine",
+        "console.log(JSON.stringify(data.map(expression => provider.unsafeEvaluateCondition(expression, {}))));",
+        cases,
+        entry="safe-evaluator",
+    )
+    assert original == [True, True, True]
+    assert [unsafe_evaluate_condition(expression, {}) for expression in cases] == [
+        True,
+        False,
+        False,
+    ]

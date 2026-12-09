@@ -125,6 +125,10 @@ async def test_native_e2b_sdk_create_and_delete_wire(control_plane):
         {"denyOut": list(NON_PUBLIC_IPV4_CIDRS)},
     )
     assert calls[3][:3] == ("DELETE", "/sandboxes/fixture-sandbox", True)
+    ephemeral = await adapter.create_ephemeral({"projectId": "fixture-run"}, 12_500)
+    assert calls[4][3]["timeout"] == 13
+    assert not calls[4][3].get("autoPause", False)
+    await adapter.destroy(ephemeral.id)
 
 
 async def test_e2b_files_commands_hibernation_and_passive_listing():

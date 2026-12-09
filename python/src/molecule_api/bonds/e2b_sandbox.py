@@ -596,8 +596,18 @@ class E2BSandboxProvider:
     async def create(self, config: SandboxConfig) -> E2BSandbox:
         return await self._create(config)
 
+    async def create_ephemeral(
+        self, config: SandboxConfig, timeout_ms: float
+    ) -> E2BSandbox:
+        """Create a throwaway sandbox with a hard cleanup deadline."""
+        return await self._create(config, ephemeral_timeout=_duration(timeout_ms))
+
     async def _create(
-        self, config: SandboxConfig, *, probe: bool = False
+        self,
+        config: SandboxConfig,
+        *,
+        probe: bool = False,
+        ephemeral_timeout: int | None = None,
     ) -> E2BSandbox:
         sdk, credentials = self._sdk()
         template = (
@@ -608,12 +618,13 @@ class E2BSandboxProvider:
         )
         options: dict[str, Any] = {
             **credentials,
-            "timeout": min(self.timeout, 90) if probe else self.timeout,
+            "timeout": ephemeral_timeout
+            or (min(self.timeout, 90) if probe else self.timeout),
             "envs": dict(config.get("env", {})),
             "metadata": {"projectId": config["projectId"], **config.get("labels", {})},
             "lifecycle": {
                 "on_timeout": {"action": "kill"}
-                if probe
+                if probe or ephemeral_timeout is not None
                 else {"action": "pause", "mode": "full"},
                 "auto_resume": False,
             },

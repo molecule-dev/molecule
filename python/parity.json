@@ -127,16 +127,18 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_agent_cli.py",
-          "case": "Pinned Claude Code launch in an application-owned sandbox, separate input and credentials, HTTPS gateway authorization, restricted editing tools, JSON usage, redacted logs, and patch handling.",
+          "case": "The generated application binds the pinned Claude Code runtime to an isolated sandbox. Contract fixtures cover authorized repositories, pre-credential egress observation, repository-only Git authentication, pinned installation, separate stdin and credentials, HTTPS gateway authorization, restricted editing tools, JSON usage and redacted artifacts, cancellation, cleanup, and refusal before credential delivery.",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/bonds/agent_cli.py"
+        "python/src/molecule_api/bonds/agent_cli.py",
+        "python/src/molecule_api/bonds/agent_sandbox_workspace.py",
+        "python/src/molecule_api/project.py"
       ]
     },
     "@molecule/api-agent-runtime-pi": {
@@ -148,17 +150,19 @@
         "@molecule/api-ai-tools",
         "@molecule/api-code-sandbox"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_agent_cli.py",
-          "case": "Original Pi event parser, model catalog, and provider mapping match the Python results. The pinned CLI protocol covers authorized provider overrides, tool selection, JSONL framing, cache metering, 401 and wrong-model classification, credential redaction, timeout, and cancellation cleanup.",
+          "case": "Original Pi event parser, model catalog, and provider mapping match Python. The generated application runs the pinned CLI through its isolated sandbox bond. Fixtures cover egress observation before credentials, repository-only Git authentication, lifecycle and provenance, provider overrides, tool selection, JSONL framing, cache metering, 401 and wrong-model classification, credential redaction, timeout, and cancellation cleanup.",
           "mode": "contract"
         }
       ],
       "implementation": [
         "python/src/molecule_api/bonds/agent_cli.py",
-        "python/src/molecule_api/bonds/pi_events.py"
+        "python/src/molecule_api/bonds/pi_events.py",
+        "python/src/molecule_api/bonds/agent_sandbox_workspace.py",
+        "python/src/molecule_api/project.py"
       ]
     },
     "@molecule/api-agent-transcript": {
@@ -2214,8 +2218,13 @@
         },
         {
           "path": "python/tests/test_workflow_engine.py",
-          "case": "Original and Python workflows return the same complete execution traces, contexts, loopback HTTP requests, and AI prompts. Opt-in ECMAScript expressions preserve ordinary context writes, and the custom evaluator takes precedence. Python evaluates expressions in a bounded guest runtime with access to ECMAScript built-ins and the workflow context.",
+          "case": "Original and Python workflows return the same complete execution traces, contexts, loopback HTTP requests, and AI prompts. Opt-in ECMAScript expressions preserve ordinary context writes, and the custom evaluator takes precedence.",
           "mode": "stub-server"
+        },
+        {
+          "path": "python/tests/test_workflow_engine.py",
+          "case": "Python gives opted-in conditions ECMAScript built-ins and the workflow context under an execution deadline. The TypeScript legacy option also exposes its API process and host networking.",
+          "mode": "contract"
         }
       ],
       "implementation": [

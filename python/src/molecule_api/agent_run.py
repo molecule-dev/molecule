@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 from typing import Literal, NotRequired, Protocol, TypedDict, runtime_checkable
 
 from molecule_api.bond import BondRegistry
+from molecule_api.code_sandbox import SandboxProvider
 
 BOND_TYPE = "agent-runtime"
 
@@ -52,6 +53,13 @@ class AgentRuntimeProvider(Protocol):
     async def run(
         self, spec: AgentRunSpec, options: AgentRunOptions
     ) -> AgentRunArtifact: ...
+
+
+@runtime_checkable
+class SandboxAwareAgentRuntime(Protocol):
+    def set_default_sandbox_provider(
+        self, get_provider: Callable[[], SandboxProvider]
+    ) -> None: ...
 
 
 class AgentRun:
