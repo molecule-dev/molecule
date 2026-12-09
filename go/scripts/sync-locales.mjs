@@ -62,10 +62,14 @@ const resourceDirectories = (await readdir(resources, { withFileTypes: true }))
   .sort()
 const assignments = {}
 for (const directory of resourceDirectories) {
-  const manifest = JSON.parse(await readFile(new URL(`${directory}/package.json`, resources), 'utf8'))
+  const manifest = JSON.parse(
+    await readFile(new URL(`${directory}/package.json`, resources), 'utf8'),
+  )
   const packages = new Set(
     ['dependencies', 'peerDependencies', 'optionalDependencies'].flatMap((field) =>
-      Object.keys(manifest[field] ?? {}).filter((name) => name.startsWith('@molecule/api-locales-')),
+      Object.keys(manifest[field] ?? {}).filter((name) =>
+        name.startsWith('@molecule/api-locales-'),
+      ),
     ),
   )
   const names = [...packages].map((name) => {
