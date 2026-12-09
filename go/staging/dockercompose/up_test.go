@@ -91,6 +91,13 @@ func main() {
 	if err != nil || !health.Healthy || health.API == nil || health.API.Status != "healthy" {
 		t.Fatalf("Compose did not report a healthy API: %+v, %v", health, err)
 	}
+	dbName := databaseName(env.Slug)
+	database, err := driver.command(ctx, project, env.Slug, 20*time.Second, nil,
+		"exec", "-T", "db", "psql", "--no-psqlrc", "--tuples-only", "--no-align",
+		"--username", "go_stage", "--dbname", dbName, "--command", "SELECT current_database()")
+	if err != nil || strings.TrimSpace(string(database)) != dbName {
+		t.Fatal("staging PostgreSQL did not serve its isolated database")
+	}
 	type routeCheck struct{ url, marker string }
 	routes := []routeCheck{{urls.API + "/api/go-staging", "go-staging-api"}}
 	if frontend {
