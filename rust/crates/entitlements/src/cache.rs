@@ -9,8 +9,10 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use hashlink::LinkedHashMap;
 use molecule_api::{
+    bond::{AlreadyBonded, Registry},
     data_store::{DataStore, Identifier},
     database::{Cell, Database, DatabaseError, ErrorKind, Parameter},
+    entitlements::{PLAN_CACHE_INVALIDATOR, PlanCacheInvalidator},
 };
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -149,6 +151,12 @@ impl PlanCache {
         }
     }
 
+    pub fn register_invalidator(self: &Arc<Self>, bonds: &Registry) -> Result<(), AlreadyBonded> {
+        bonds
+            .register(PLAN_CACHE_INVALIDATOR, self.clone())
+            .map(|_| ())
+    }
+
     pub fn configure(&self, options: CacheOptions) {
         let mut state = self.state();
         state.options = options;
@@ -249,6 +257,12 @@ impl PlanCache {
         self.state
             .lock()
             .expect("cache lock is not held while calling application code")
+    }
+}
+
+impl PlanCacheInvalidator for PlanCache {
+    fn invalidate(&self, user_id: &str) {
+        PlanCache::invalidate(self, user_id);
     }
 }
 

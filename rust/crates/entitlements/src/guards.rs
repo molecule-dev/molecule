@@ -9,7 +9,7 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use molecule_api::{
-    bond::Registry,
+    bond::{AlreadyBonded, Registry},
     database::DatabaseError,
     entitlements::{Limit, LimitErrorPayload, Tier, Tiers},
     i18n::{Interpolation, TranslateOptions, Values, translate},
@@ -26,6 +26,20 @@ pub struct Access<L> {
 }
 
 impl<L> Access<L> {
+    /// Wire entitlement gates and billing updates to the same application cache.
+    pub fn new(
+        tiers: Arc<Tiers<L>>,
+        cache: Arc<PlanCache>,
+        bonds: Arc<Registry>,
+    ) -> Result<Self, AlreadyBonded> {
+        cache.register_invalidator(&bonds)?;
+        Ok(Self {
+            tiers,
+            cache,
+            bonds,
+        })
+    }
+
     pub async fn effective_tier(&self, user: Option<&str>) -> Result<&Tier<L>, CacheError> {
         let Some(user) = user else {
             return Ok(self.tiers.default_tier());

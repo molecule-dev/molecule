@@ -11,6 +11,7 @@ use molecule_api::payments::{
     PAYMENTS, PLANS, PaymentError, PaymentProvider, Plan, VerificationFlow, VerifiedSubscription,
 };
 use molecule_api_auth::{Auth, AuthConfig};
+use molecule_api_entitlements::{CacheOptions, DatabasePlanReader, PlanCache};
 use molecule_api_payment_resource::{PaymentRecords, Plans, verification_router};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -340,6 +341,12 @@ async fn verification_contract(database: Arc<dyn Database>) {
     }]);
     let records = Arc::new(PaymentRecords::open(database.clone()).await.unwrap());
     let bonds = Arc::new(Registry::default());
+    let reader = Arc::new(DatabasePlanReader::new(database.clone()));
+    let cache = Arc::new(PlanCache::new(reader.clone(), CacheOptions::default()));
+    let other_app_cache = Arc::new(PlanCache::new(reader, CacheOptions::default()));
+    let other_bonds = Registry::default();
+    other_app_cache.register_invalidator(&other_bonds).unwrap();
+    cache.register_invalidator(&bonds).unwrap();
     let provider = Arc::new(Payments::default());
     bonds.bond(PLANS, Arc::new(plans));
     bonds.bond_named(
@@ -354,6 +361,11 @@ async fn verification_contract(database: Arc<dyn Database>) {
     );
     let (owner, owner_token) = account(&app).await;
     let (other, other_token) = account(&app).await;
+    let owner_id = owner.to_string();
+    let other_id = other.to_string();
+    assert_eq!(cache.get_key(&owner_id).await.unwrap(), None);
+    assert_eq!(cache.get_key(&other_id).await.unwrap(), None);
+    assert_eq!(other_app_cache.get_key(&owner_id).await.unwrap(), None);
     let transaction = format!("rust-pay-{}", Uuid::new_v4());
     let owner_url = format!("/users/{owner}/verify-payment/rust-verified");
     let other_url = format!("/users/{other}/verify-payment/rust-verified");
@@ -415,6 +427,7 @@ async fn verification_contract(database: Arc<dyn Database>) {
         .0,
         StatusCode::NOT_FOUND
     );
+    assert_eq!(cache.len(), 2);
     let (status, body) = request(
         &app,
         "POST",
@@ -428,6 +441,12 @@ async fn verification_contract(database: Arc<dyn Database>) {
     assert_eq!(body["props"]["planExpiresAt"], "2099-01-01T00:00:00.000Z");
     assert_eq!(body["props"]["planAutoRenews"], true);
     assert!(body["props"]["updatedAt"].is_string());
+    assert_eq!(cache.len(), 1);
+    assert_eq!(
+        cache.get_key(&owner_id).await.unwrap().as_deref(),
+        Some("rust-premium")
+    );
+    assert_eq!(other_app_cache.get_key(&owner_id).await.unwrap(), None);
     assert_eq!(
         records
             .find_by_transaction("rust-verified", &transaction)
@@ -445,6 +464,8 @@ async fn verification_contract(database: Arc<dyn Database>) {
     .await;
     assert_eq!(status, StatusCode::FORBIDDEN);
     assert_eq!(error["errorKey"], "user.payment.transactionAlreadyClaimed");
+    assert_eq!(cache.len(), 2);
+    assert_eq!(cache.get_key(&other_id).await.unwrap(), None);
     assert_eq!(
         request(
             &app,

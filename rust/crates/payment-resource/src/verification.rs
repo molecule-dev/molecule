@@ -10,6 +10,7 @@ use chrono::{DateTime, SecondsFormat, Utc};
 use molecule_api::bond::Registry;
 use molecule_api::data_store::{Comparison, DataStore, Filter, Identifier};
 use molecule_api::database::Parameter;
+use molecule_api::entitlements::invalidate_cached_plan;
 use molecule_api::payments::{
     PAYMENTS, PLANS, PaymentError, VerificationFlow, VerifiedSubscription,
 };
@@ -250,6 +251,7 @@ async fn verify(
         return Err(unable_to_update());
     }
     transaction.commit().await.map_err(|_| unable_to_update())?;
+    invalidate_cached_plan(&state.bonds, &id);
     Ok(Json(json!({"props": props})))
 }
 

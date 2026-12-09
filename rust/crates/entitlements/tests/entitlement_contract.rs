@@ -216,11 +216,7 @@ async fn tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade
     let tiers = provider::<Limit>(&bonds).unwrap();
     let reader = Arc::new(ControlledReader::new(StoredPlan::default(), false));
     let cache = Arc::new(PlanCache::new(reader.clone(), CacheOptions::default()));
-    let access = Arc::new(Access {
-        tiers,
-        cache: cache.clone(),
-        bonds,
-    });
+    let access = Arc::new(Access::new(tiers, cache.clone(), bonds).unwrap());
     assert_eq!(access.effective_tier(None).await.unwrap().category, "free");
     let resource = Router::new().route(
         "/rust-metered",

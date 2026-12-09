@@ -6519,6 +6519,7 @@ dependencies = [
  "indexmap",
  "molecule-api",
  "molecule-api-auth",
+ "molecule-api-entitlements",
  "molecule-api-sqlx",
  "serde",
  "serde_json",

@@ -7,6 +7,20 @@ use serde::{Deserialize, Serialize};
 
 use crate::bond::{Category, MissingBond, Registry};
 
+pub const PLAN_CACHE_INVALIDATOR: Category<dyn PlanCacheInvalidator> =
+    Category::new("entitlements-plan-cache");
+
+/// A plan cache can opt into eviction after a committed billing change.
+pub trait PlanCacheInvalidator: Send + Sync {
+    fn invalidate(&self, user_id: &str);
+}
+
+pub fn invalidate_cached_plan(bonds: &Registry, user_id: &str) {
+    if let Some(cache) = bonds.get(PLAN_CACHE_INVALIDATOR) {
+        cache.invalidate(user_id);
+    }
+}
+
 #[derive(Clone, Debug, PartialEq, Eq, Deserialize, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Tier<L> {
