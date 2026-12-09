@@ -3750,8 +3750,9 @@
       },
       {
         "case": "s3_configured_loopback_uses_deployment_credentials",
-        "mode": "local-live",
-        "path": "rust/crates/s3/tests/s3_contract.rs"
+        "mode": "credential-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs",
+        "receipt": "rust/evidence/minio-deployment-configured-credentials-live.json"
       }
     ],
     "implementation": [
