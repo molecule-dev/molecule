@@ -185,8 +185,8 @@ func (p *Provider) aggregateSQL(q reporting.AggregateQuery) (data, count stateme
 	if err != nil {
 		return data, count, err
 	}
-	if q.Limit != nil && *q.Limit < 0 {
-		return data, count, errors.New("reporting: limit must be nonnegative")
+	if q.Limit != nil && (*q.Limit < 0 || *q.Limit > reportRowCeiling) {
+		return data, count, errors.New("reporting: limit must be between 0 and 100000")
 	}
 	data.sql = "SELECT " + strings.Join(columns, ", ") + " FROM " + table
 	where, err := data.filters(q.Filters, nil)
@@ -229,7 +229,7 @@ func (p *Provider) aggregateSQL(q reporting.AggregateQuery) (data, count stateme
 	}
 	limit := p.maxRows
 	if q.Limit != nil {
-		limit = min(*q.Limit, limit)
+		limit = *q.Limit
 	}
 	data.sql += " LIMIT " + data.bind(limit)
 	return data, count, nil
@@ -271,6 +271,6 @@ func (p *Provider) timeSeriesSQL(q reporting.TimeSeriesQuery) (statement, error)
 	}
 	predicates = append(predicates, "("+bucket+") IS NOT NULL")
 	result.sql = fmt.Sprintf("SELECT %s FROM %s WHERE %s GROUP BY 1 ORDER BY 1 LIMIT %s",
-		strings.Join(columns, ", "), table, strings.Join(predicates, " AND "), result.bind(p.maxRows+1))
+		strings.Join(columns, ", "), table, strings.Join(predicates, " AND "), result.bind(reportRowCeiling+1))
 	return result, nil
 }

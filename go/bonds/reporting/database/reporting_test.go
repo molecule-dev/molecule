@@ -79,6 +79,9 @@ func verifyReporting(t *testing.T, pool database.Pool) {
 	if err != nil || all.Total != 5 || len(all.Rows) != 1 || fmt.Sprint(all.Rows[0]["__count"]) != "5" {
 		t.Fatalf("ungrouped totals or default count alias changed: %+v %v", all, err)
 	}
+	if _, pg := pool.(*postgresql.Pool); pg && all.Rows[0]["__count"] != "5" {
+		t.Fatal("PostgreSQL bigint measure must use the same JSON string as node-postgres")
+	}
 	q.Limit = nil
 	data, err := reporting.Export(ctx, registry, &q, reporting.CSV)
 	if err != nil || string(data) != "region,net,variety\ngo-south,18,2\n'=go-north,5,1" {
@@ -109,6 +112,68 @@ func verifyReporting(t *testing.T, pool database.Pool) {
 		t.Fatal("report read a table outside its configured sources")
 	}
 	verifySchedules(t, registry, provider, config, q)
+	verifySharedScheduleDefaults(t, config)
+	verifyQueryLimits(t, config, q, start, end)
+}
+
+func verifySharedScheduleDefaults(t *testing.T, config Config) {
+	t.Helper()
+	ctx := t.Context()
+	config.TablePrefix = "go_shared_report_"
+	provider, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.ListSchedules(ctx); err != nil {
+		t.Fatal(err)
+	}
+	// The TypeScript provider relies on the database default for created_at.
+	_, err = config.Pool.Exec(ctx, `INSERT INTO "go_shared_report_schedules"
+		("id", "name", "query", "format", "schedule", "recipients") VALUES ($1, $2, $3, $4, $5, $6)`,
+		"go-other-runtime", "Other runtime", `{"table":"go_sales","measures":[{"field":"*","function":"count"}]}`,
+		"json", "* * * * *", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	list, err := provider.ListSchedules(ctx)
+	if err != nil || len(list) != 1 || list[0].ID != "go-other-runtime" || list[0].CreatedAt == nil ||
+		list[0].LastRunAt != nil || list[0].Recipients == nil || len(list[0].Recipients) != 0 {
+		t.Fatalf("schedule written using the shared schema lost its defaults: %+v %v", list, err)
+	}
+	result, err := provider.Export(ctx, list[0].Query, list[0].Format)
+	if err != nil || !strings.Contains(string(result), `"__count":`) {
+		t.Fatal("the other runtime's stored query could not be exported")
+	}
+}
+
+func verifyQueryLimits(t *testing.T, config Config, query reporting.AggregateQuery, start, end time.Time) {
+	t.Helper()
+	config.MaxRows = 1
+	provider, err := New(config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	query.Limit = nil
+	defaultResult, err := provider.Aggregate(t.Context(), query)
+	if err != nil || defaultResult.Total != 2 || len(defaultResult.Rows) != 1 {
+		t.Fatalf("default aggregate limit was ignored: %+v %v", defaultResult, err)
+	}
+	requestedLimit := 2
+	query.Limit = &requestedLimit
+	explicitResult, err := provider.Aggregate(t.Context(), query)
+	if err != nil || explicitResult.Total != 2 || len(explicitResult.Rows) != 2 {
+		t.Fatalf("explicit aggregate limit did not override the default: %+v %v", explicitResult, err)
+	}
+	requestedLimit = reportRowCeiling + 1
+	if _, err := provider.Aggregate(t.Context(), query); err == nil {
+		t.Fatal("aggregate accepted a limit beyond the safety ceiling")
+	}
+	seriesQuery := reporting.TimeSeriesQuery{Table: "go_sales", DateField: "sold_at", Interval: reporting.Week,
+		StartDate: &start, EndDate: &end, Measures: []reporting.Measure{{Field: "amount", Function: reporting.Average}}}
+	series, err := provider.TimeSeries(t.Context(), seriesQuery)
+	if err != nil || len(series.Points) != 2 {
+		t.Fatalf("aggregate default unexpectedly constrained the time series: %+v %v", series, err)
+	}
 }
 
 func verifySchedules(t *testing.T, registry *bond.Registry, active *Provider, config Config, query reporting.AggregateQuery) {

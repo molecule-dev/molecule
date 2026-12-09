@@ -78,7 +78,8 @@ func (p *Provider) ensureSchedules(ctx context.Context) error {
 	_, err = tx.Exec(ctx, `CREATE TABLE IF NOT EXISTS `+p.schedules+` (
 		id TEXT PRIMARY KEY, name TEXT NOT NULL, query JSONB NOT NULL,
 		format TEXT NOT NULL, schedule TEXT NOT NULL, recipients JSONB,
-		created_at TIMESTAMPTZ, last_run_at TIMESTAMPTZ, lease_until TIMESTAMPTZ, lease_token TEXT
+		created_at TIMESTAMPTZ DEFAULT CURRENT_TIMESTAMP, last_run_at TIMESTAMPTZ,
+		lease_until TIMESTAMPTZ, lease_token TEXT
 	)`)
 	if err != nil {
 		return err

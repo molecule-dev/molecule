@@ -12,12 +12,15 @@ import (
 	"sync"
 	"time"
 
+	"github.com/jackc/pgx/v5/pgtype"
+
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/reporting"
 	"github.com/molecule-dev/molecule/go/internal/sheetfmt"
 )
 
 const dateLayout = "2006-01-02T15:04:05.000Z"
+const reportRowCeiling = 100_000
 
 type Config struct {
 	Pool database.Pool
@@ -25,7 +28,9 @@ type Config struct {
 	// authorized views when callers can supply filters or dimensions.
 	AllowedTables []string
 	TablePrefix   string
-	MaxRows       int
+	// MaxRows is the default aggregate limit when the query supplies no limit.
+	// Aggregate queries and time series also have a hard 100,000-row ceiling.
+	MaxRows int
 }
 
 type Provider struct {
@@ -53,7 +58,7 @@ func New(config Config) (*Provider, error) {
 	if p.maxRows == 0 {
 		p.maxRows = 10_000
 	}
-	if p.maxRows < 0 || p.maxRows > 100_000 {
+	if p.maxRows < 0 || p.maxRows > reportRowCeiling {
 		return nil, errors.New("reporting: row limit must be between 1 and 100000")
 	}
 	if config.TablePrefix == "" {
@@ -114,14 +119,20 @@ func (p *Provider) records(ctx context.Context, query statement) ([]database.Rec
 	for _, values := range rows.Values {
 		record := make(database.Record, len(columns))
 		for i, column := range columns {
-			if valuer, ok := values[i].(driver.Valuer); ok {
+			value := values[i]
+			if integer, ok := value.(int64); ok && rows.Fields[i].DataTypeID == pgtype.Int8OID {
+				// Match node-postgres and preserve precision in JavaScript consumers.
+				record[column] = strconv.FormatInt(integer, 10)
+				continue
+			}
+			if valuer, ok := value.(driver.Valuer); ok {
 				record[column], err = valuer.Value()
 				if err != nil {
 					return nil, nil, err
 				}
 				continue
 			}
-			record[column] = values[i]
+			record[column] = value
 		}
 		records = append(records, record)
 	}
@@ -142,8 +153,8 @@ func (p *Provider) timeSeries(ctx context.Context, query reporting.TimeSeriesQue
 	if err != nil {
 		return reporting.TimeSeriesResult{}, nil, err
 	}
-	if len(rows) > p.maxRows {
-		return reporting.TimeSeriesResult{}, nil, errors.New("reporting: time series exceeds the configured row limit")
+	if len(rows) > reportRowCeiling {
+		return reporting.TimeSeriesResult{}, nil, errors.New("reporting: time series exceeds the 100000-row limit")
 	}
 	points := make([]reporting.TimeSeriesPoint, 0, len(rows))
 	for _, row := range rows {
