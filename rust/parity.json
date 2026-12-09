@@ -1787,17 +1787,37 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "rag_chunks_respect_overlap_paragraphs_and_unicode_boundaries",
           "mode": "contract",
-          "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs",
+          "receipt": "rust/evidence/rag-qa-typescript-contract.json"
         },
         {
           "case": "rag_qa_indexes_document_chunks_retrieves_ranking_and_declines_after_delete",
           "mode": "contract",
-          "path": "rust/crates/ai-rag/tests/rag_contract.rs"
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs",
+          "receipt": "rust/evidence/rag-qa-typescript-contract.json"
+        },
+        {
+          "case": "rag_qa_preserves_filtered_source_json_prompt_slots_and_text_after_in_band_errors",
+          "mode": "contract",
+          "path": "rust/crates/ai-rag/tests/rag_contract.rs",
+          "receipt": "rust/evidence/rag-qa-typescript-contract.json"
+        },
+        {
+          "case": "rag_qa_live_openai_embeddings_chat_and_pgvector",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-rag/tests/qa_live.rs",
+          "receipt": "rust/evidence/rag-qa-openai-live.json"
+        },
+        {
+          "case": "rag_qa_live_openai_embeddings_chat_and_pgvector",
+          "mode": "local-live",
+          "path": "rust/crates/ai-rag/tests/qa_live.rs",
+          "receipt": "rust/evidence/rag-qa-pgvector-docker-live.json"
         }
       ],
       "implementation": [
