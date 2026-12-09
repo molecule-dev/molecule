@@ -1,17 +1,17 @@
 package app
 
 import (
-	"bytes"
 	"encoding/json"
 	"errors"
-	"fmt"
+	"math"
 	"net/http"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	requestvalidation "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/invoice"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var invoiceSchema = []string{
@@ -50,11 +50,27 @@ func (h handlers) mountInvoices(r chi.Router) {
 
 func (h handlers) listInvoices(w http.ResponseWriter, r *http.Request, viewer identity) {
 	params := r.URL.Query()
-	page, _ := decimalPrefix(params.Get("page"))
-	limit, _ := decimalPrefix(params.Get("limit"))
-	query := invoice.Query{ClientID: params.Get("client_id"), Status: invoice.Status(params.Get("status")), Page: page, Limit: limit}
+	query := invoice.Query{
+		ClientID: invoiceQueryValue(params["client_id"]), Status: invoice.Status(invoiceQueryValue(params["status"])),
+		Page: invoicePage(params["page"]), Limit: invoicePage(params["limit"]),
+	}
 	value, err := h.invoices.List(r.Context(), viewer.UserID, query)
 	invoiceResponse(w, 200, value, err)
+}
+
+func invoiceQueryValue(values []string) string {
+	if len(values) != 1 {
+		return ""
+	}
+	return values[0]
+}
+
+func invoicePage(values []string) int64 {
+	number := validation.QueryNumber(invoiceQueryValue(values))
+	if number == 0 || math.IsNaN(number) || math.IsInf(number, 0) {
+		return 0
+	}
+	return int64(min(float64(math.MaxInt32), max(1, math.Trunc(number))))
 }
 
 func (h handlers) readInvoice(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -63,8 +79,8 @@ func (h handlers) readInvoice(w http.ResponseWriter, r *http.Request, viewer ide
 }
 
 func (h handlers) createInvoice(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input invoice.CreateInput
-	if !parseInvoice(w, r, &input, "client_id", "items", "due_date", "notes", "tax_rate", "currency") {
+	input, ok := parseInvoice(w, r, invoice.DecodeCreate)
+	if !ok {
 		return
 	}
 	value, err := h.invoices.Create(r.Context(), viewer.UserID, input)
@@ -72,8 +88,8 @@ func (h handlers) createInvoice(w http.ResponseWriter, r *http.Request, viewer i
 }
 
 func (h handlers) updateInvoice(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input invoice.UpdateInput
-	if !parseInvoice(w, r, &input, "items", "due_date", "notes", "tax_rate", "currency", "status") {
+	input, ok := parseInvoice(w, r, invoice.DecodeUpdate)
+	if !ok {
 		return
 	}
 	value, err := h.invoices.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
@@ -86,54 +102,26 @@ func (h handlers) deleteInvoice(w http.ResponseWriter, r *http.Request, viewer i
 }
 
 func (h handlers) recordInvoicePayment(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Amount float64 `json:"amount"`
-	}
-	if !parseInvoice(w, r, &input, "amount") {
+	amount, ok := parseInvoice(w, r, invoice.DecodePayment)
+	if !ok {
 		return
 	}
-	value, err := h.invoices.RecordPayment(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input.Amount)
+	value, err := h.invoices.RecordPayment(r.Context(), viewer.UserID, chi.URLParam(r, "id"), amount)
 	invoiceResponse(w, 200, value, err)
 }
 
-func parseInvoice(w http.ResponseWriter, r *http.Request, target any, nonNull ...string) bool {
-	var fields map[string]json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &fields) {
-		return false
+func parseInvoice[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		var empty T
+		return empty, false
 	}
-	for _, name := range nonNull {
-		if bytes.Equal(bytes.TrimSpace(fields[name]), []byte("null")) {
-			invoiceResponse(w, 0, nil, &invoice.InvalidInput{Field: name, Code: "invalid_type", Message: "Unexpected null value"})
-			return false
-		}
+	input, issues := decode(raw)
+	if len(issues) != 0 {
+		requestvalidation.WriteFailure(w, requestvalidation.Options{}, issues)
+		return input, false
 	}
-	if raw := fields["items"]; raw != nil {
-		var items []map[string]json.RawMessage
-		if err := json.Unmarshal(raw, &items); err != nil {
-			invoiceResponse(w, 0, nil, &invoice.InvalidInput{Field: "items", Code: "invalid_type", Message: "Expected an array of line items"})
-			return false
-		}
-		for index, item := range items {
-			for _, field := range []string{"description", "quantity", "unit_price"} {
-				raw := item[field]
-				if raw == nil || bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-					invoiceResponse(w, 0, nil, &invoice.InvalidInput{Field: fmt.Sprintf("items.%d.%s", index, field), Code: "invalid_type", Message: "Required field"})
-					return false
-				}
-			}
-		}
-	}
-	raw, _ := json.Marshal(fields)
-	if err := json.Unmarshal(raw, target); err != nil {
-		var field *json.UnmarshalTypeError
-		name := ""
-		if errors.As(err, &field) {
-			name = strings.TrimPrefix(field.Field, ".")
-		}
-		invoiceResponse(w, 0, nil, &invoice.InvalidInput{Field: name, Code: "invalid_type", Message: "Invalid input"})
-		return false
-	}
-	return true
+	return input, true
 }
 
 func invoiceResponse(w http.ResponseWriter, status int, value any, err error) {

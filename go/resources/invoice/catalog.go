@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -194,7 +194,7 @@ func (s *Service) Create(ctx context.Context, userID string, input CreateInput) 
 	if !uuid.Valid(userID) {
 		return Invoice{}, ErrNotFound
 	}
-	if input.ClientID == "" || len(utf16.Encode([]rune(input.ClientID))) > 255 || strings.ContainsRune(input.ClientID, 0) {
+	if input.ClientID == "" || utf8.RuneCountInString(input.ClientID) > 255 || strings.ContainsRune(input.ClientID, 0) {
 		return Invoice{}, &InvalidInput{"client_id", "invalid_format", "Expected a nonempty client identifier"}
 	}
 	if len(input.Items) == 0 {

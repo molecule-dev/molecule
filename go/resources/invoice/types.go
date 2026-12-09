@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 )
 
 const Category = "resource.invoice"
@@ -125,7 +125,7 @@ func validateOptions(notes, currency *string) error {
 		return &InvalidInput{"notes", "invalid_format", "Notes include an invalid character"}
 	}
 	if currency != nil {
-		length := len(utf16.Encode([]rune(*currency)))
+		length := utf8.RuneCountInString(*currency)
 		if length < 3 || length > 8 || strings.ContainsRune(*currency, 0) {
 			return &InvalidInput{"currency", "invalid_format", "Expected a currency from 3 to 8 characters"}
 		}
