@@ -25,7 +25,9 @@ func TestAppleApplicationCredentialsLive(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize the Apple credential probe transport")
 	}
-	provider, err := New(Config{AuthorizeURL: issuer + "/auth/authorize", TokenURL: issuer + "/auth/token", JWKSURL: issuer + "/auth/keys", HTTP: client})
+	provider, err := New(Config{ClientID: os.Getenv(clientIDKey), ClientSecret: os.Getenv("OAUTH_APPLE_CLIENT_SECRET"),
+		TeamID: os.Getenv(teamIDKey), KeyID: os.Getenv(signingIDKey), PrivateKey: os.Getenv(privateKeyName),
+		AuthorizeURL: issuer + "/auth/authorize", TokenURL: issuer + "/auth/token", JWKSURL: issuer + "/auth/keys", HTTP: client})
 	if err != nil {
 		t.Fatal("could not configure Apple OAuth")
 	}

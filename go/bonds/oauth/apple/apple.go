@@ -2,6 +2,7 @@
 package apple
 
 import (
+	"cmp"
 	"context"
 	"crypto/ecdsa"
 	"encoding/json"
@@ -49,11 +50,23 @@ type Provider struct {
 var _ oauth.Provider = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	cfg.ClientID = oauthwire.EnvOr(cfg.ClientID, clientIDKey, "")
-	cfg.ClientSecret = oauthwire.EnvOr(cfg.ClientSecret, "OAUTH_APPLE_CLIENT_SECRET", "")
-	cfg.AuthorizeURL = oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_APPLE_AUTHORIZE_URL", issuer+"/auth/authorize")
-	cfg.TokenURL = oauthwire.EnvOr(cfg.TokenURL, "OAUTH_APPLE_TOKEN_URL", issuer+"/auth/token")
-	cfg.JWKSURL = oauthwire.EnvOr(cfg.JWKSURL, "OAUTH_APPLE_JWKS_URL", issuer+"/auth/keys")
+	authorizeURL := oauthwire.EnvOr("", "OAUTH_APPLE_AUTHORIZE_URL", issuer+"/auth/authorize")
+	tokenURL := oauthwire.EnvOr("", "OAUTH_APPLE_TOKEN_URL", issuer+"/auth/token")
+	jwksURL := oauthwire.EnvOr("", "OAUTH_APPLE_JWKS_URL", issuer+"/auth/keys")
+	cfg.AuthorizeURL = cmp.Or(cfg.AuthorizeURL, authorizeURL)
+	cfg.TokenURL = cmp.Or(cfg.TokenURL, tokenURL)
+	cfg.JWKSURL = cmp.Or(cfg.JWKSURL, jwksURL)
+	configuredID := oauthwire.EnvOr("", clientIDKey, "")
+	if cfg.HTTP == nil && cfg.AuthorizeURL == authorizeURL && cfg.TokenURL == tokenURL && cfg.JWKSURL == jwksURL &&
+		(cfg.ClientID == "" || cfg.ClientID == configuredID) {
+		cfg.ClientID = cmp.Or(cfg.ClientID, configuredID)
+		if cfg.TeamID == "" && cfg.KeyID == "" && cfg.PrivateKey == "" {
+			cfg.ClientSecret = oauthwire.EnvOr(cfg.ClientSecret, "OAUTH_APPLE_CLIENT_SECRET", "")
+		}
+		cfg.TeamID = oauthwire.EnvOr(cfg.TeamID, teamIDKey, "")
+		cfg.KeyID = oauthwire.EnvOr(cfg.KeyID, signingIDKey, "")
+		cfg.PrivateKey = oauthwire.EnvOr(cfg.PrivateKey, privateKeyName, "")
+	}
 	if cfg.ClientID == "" {
 		return nil, oauthwire.NotConfigured(clientIDKey, "Sign in with Apple", SecretDefinitions())
 	}
@@ -62,9 +75,6 @@ func New(cfg Config) (*Provider, error) {
 	}
 	var private *ecdsa.PrivateKey
 	if cfg.ClientSecret == "" {
-		cfg.TeamID = oauthwire.EnvOr(cfg.TeamID, teamIDKey, "")
-		cfg.KeyID = oauthwire.EnvOr(cfg.KeyID, signingIDKey, "")
-		cfg.PrivateKey = oauthwire.EnvOr(cfg.PrivateKey, privateKeyName, "")
 		for _, required := range []struct{ key, value string }{
 			{teamIDKey, cfg.TeamID}, {signingIDKey, cfg.KeyID}, {privateKeyName, cfg.PrivateKey},
 		} {
@@ -72,9 +82,9 @@ func New(cfg Config) (*Provider, error) {
 				return nil, oauthwire.NotConfigured(required.key, "Sign in with Apple", SecretDefinitions())
 			}
 		}
-		key, err := jwt.ParseECPrivateKeyFromPEM([]byte(strings.ReplaceAll(cfg.PrivateKey, `\n`, "\n")))
-		if err != nil || key == nil || key.Curve.Params().BitSize != 256 {
-			return nil, oauthwire.ErrConfiguration
+		key, err := parseClientKey(cfg.PrivateKey)
+		if err != nil {
+			return nil, err
 		}
 		private = key
 	}
@@ -123,54 +133,18 @@ func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 }
 
 func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
-	if exchange.RedirectURI == "" {
-		exchange.RedirectURI = p.redirectURI
-	}
-	if exchange.Code == "" || len(exchange.Code) > 4096 || !oauthwire.ValidEndpoint(exchange.RedirectURI) {
-		return oauth.User{}, oauth.ErrRejected
-	}
-	secret, err := p.secret()
+	tokens, err := p.ExchangeCode(ctx, exchange.Code, exchange.RedirectURI)
 	if err != nil {
 		return oauth.User{}, err
 	}
-	values := url.Values{"client_id": {p.clientID}, "client_secret": {secret}, "grant_type": {"authorization_code"},
-		"code": {exchange.Code}, "redirect_uri": {exchange.RedirectURI}}
-	response, err := p.http.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: p.tokenURL, Body: values.Encode(),
-		Header: http.Header{"Accept": {"application/json"}, "Content-Type": {"application/x-www-form-urlencoded"}}})
-	if ctx.Err() != nil {
-		return oauth.User{}, ctx.Err()
-	}
-	var result struct {
-		IDToken string `json:"id_token"`
-		Error   string `json:"error"`
-	}
-	if json.Unmarshal(response.Body, &result) != nil {
-		return oauth.User{}, oauthwire.ErrUpstream
-	}
-	if response.Status == 400 && result.Error == "invalid_grant" {
-		return oauth.User{}, oauth.ErrRejected
-	}
-	if err != nil || response.Status < 200 || response.Status >= 300 || result.Error != "" {
-		return oauth.User{}, oauthwire.ErrUpstream
-	}
-	return p.identity(ctx, result.IDToken)
+	return p.identity(ctx, tokens.IDToken)
 }
 
 func (p *Provider) secret() (string, error) {
 	if p.clientSecret != "" {
 		return p.clientSecret, nil
 	}
-	now := p.clock()
-	token := jwt.NewWithClaims(jwt.SigningMethodES256, jwt.MapClaims{
-		"iss": p.teamID, "sub": p.clientID, "aud": issuer,
-		"iat": now.Unix(), "exp": now.Add(5 * time.Minute).Unix(),
-	})
-	token.Header["kid"] = p.keyID
-	encoded, err := token.SignedString(p.private)
-	if err != nil {
-		return "", oauthwire.ErrConfiguration
-	}
-	return encoded, nil
+	return signClientSecret(p.private, p.teamID, p.clientID, p.keyID, p.clock(), DefaultClientSecretLifetime)
 }
 
 func (p *Provider) identity(ctx context.Context, raw string) (oauth.User, error) {

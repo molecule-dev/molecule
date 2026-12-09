@@ -60,8 +60,7 @@ func TestAppleIdentityProtocol(t *testing.T) {
 			_ = json.NewEncoder(w).Encode(map[string]any{"keys": []map[string]string{{"kty": "RSA", "alg": "RS256", "use": "sig", "kid": kid,
 				"n": base64.RawURLEncoding.EncodeToString(key.N.Bytes()), "e": base64.RawURLEncoding.EncodeToString(big.NewInt(int64(key.E)).Bytes())}}})
 		case "POST /auth/token":
-			if r.ParseForm() != nil || r.Form.Get("client_id") != "go-service-id" || r.Form.Get("redirect_uri") != "https://go.invalid/go-form-callback" ||
-				r.Form.Get("grant_type") != "authorization_code" || r.Form.Has("code_verifier") {
+			if r.ParseForm() != nil || r.Form.Get("client_id") != "go-service-id" || r.Form.Has("code_verifier") {
 				t.Error("Apple token exchange changed its required form fields")
 			}
 			secret, err := jwt.Parse(r.Form.Get("client_secret"), func(token *jwt.Token) (any, error) {
@@ -74,9 +73,31 @@ func TestAppleIdentityProtocol(t *testing.T) {
 			if err != nil || !secret.Valid || secret.Claims.(jwt.MapClaims)["aud"] != "https://appleid.apple.com" {
 				t.Error("client secret did not carry the correct signature, audience, and app identity")
 			}
+			if r.Form.Get("grant_type") == "refresh_token" {
+				if r.Form.Has("code") || r.Form.Has("redirect_uri") {
+					t.Error("Apple refresh carried unrelated code-exchange fields")
+				}
+				switch r.Form.Get("refresh_token") {
+				case "go-refresh":
+					_, _ = w.Write([]byte(`{"access_token":"go-private-refreshed-access","expires_in":3600,"token_type":"Bearer"}`))
+				case "go-empty-access":
+					_, _ = w.Write([]byte(`{"token_type":"Bearer"}`))
+				default:
+					w.WriteHeader(400)
+					_, _ = w.Write([]byte(`{"error":"invalid_grant","error_description":"go-grant-description"}`))
+				}
+				return
+			}
+			if r.Form.Get("redirect_uri") != redirect || r.Form.Get("grant_type") != "authorization_code" || r.Form.Has("refresh_token") {
+				t.Error("Apple token exchange changed its required form fields")
+			}
 			if r.Form.Get("code") == "go-bad-grant" {
 				w.WriteHeader(400)
 				_, _ = w.Write([]byte(`{"error":"invalid_grant"}`))
+				return
+			}
+			if r.Form.Get("code") == "go-missing-identity" {
+				_, _ = w.Write([]byte(`{"access_token":"go-private-access-token"}`))
 				return
 			}
 			now := clock()
@@ -97,7 +118,8 @@ func TestAppleIdentityProtocol(t *testing.T) {
 			if err != nil {
 				t.Error("could not sign fixture identity")
 			}
-			_ = json.NewEncoder(w).Encode(map[string]string{"id_token": value, "access_token": "go-private-access-token"})
+			_ = json.NewEncoder(w).Encode(map[string]any{"id_token": value, "access_token": "go-private-access-token",
+				"refresh_token": "go-private-refresh-token", "expires_in": 3600, "token_type": "Bearer"})
 		default:
 			t.Error("unexpected Apple fixture endpoint")
 			w.WriteHeader(404)
@@ -151,5 +173,77 @@ func TestAppleIdentityProtocol(t *testing.T) {
 	}
 	if _, err := verify("go-bad-grant"); !errors.Is(err, oauth.ErrRejected) {
 		t.Fatal("Apple invalid grant was not mapped to stable rejection")
+	}
+	issued, err := p.ExchangeCode(t.Context(), "go-good", "")
+	if err != nil || issued.AccessToken != "go-private-access-token" || issued.IDToken == "" || issued.RefreshToken != "go-private-refresh-token" || issued.ExpiresIn != 3600 || issued.TokenType != "Bearer" {
+		t.Fatal("Apple code exchange did not expose the issued token response")
+	}
+	if _, err := p.ExchangeCode(t.Context(), "go-missing-identity", ""); err == nil {
+		t.Fatal("Apple code exchange accepted a response without an identity token")
+	}
+	refreshed, err := p.RefreshAccessToken(t.Context(), "go-refresh")
+	if err != nil || refreshed.AccessToken != "go-private-refreshed-access" || refreshed.IDToken != "" || refreshed.RefreshToken != "" || refreshed.ExpiresIn != 3600 {
+		t.Fatal("Apple refresh incorrectly required an identity token or discarded the access token")
+	}
+	if _, err := p.RefreshAccessToken(t.Context(), "go-empty-access"); err == nil {
+		t.Fatal("Apple refresh accepted a response without an access token")
+	}
+	if _, err := p.RefreshAccessToken(t.Context(), "go-bad-refresh"); !errors.Is(err, oauth.ErrRejected) || strings.Contains(err.Error(), "go-grant-description") {
+		t.Fatal("Apple refresh did not sanitize and type the vendor rejection")
+	}
+	raw, err := json.Marshal(issued)
+	if err != nil || strings.Contains(string(raw), "go-private") || strings.Contains(fmt.Sprintf("%+v %#v", issued, issued), "go-private") || strings.Contains(string(raw), issued.IDToken) {
+		t.Fatal("Apple tokens were exposed by JSON encoding or formatting")
+	}
+}
+
+func TestAppleClientSecretLifetimeAndCredentialScope(t *testing.T) {
+	const privateMarker = "go-synthetic-private-material"
+	t.Setenv("OAUTH_APPLE_CLIENT_ID", "go-deployed-client")
+	t.Setenv("OAUTH_APPLE_CLIENT_SECRET", "go-synthetic-ambient-secret")
+	for _, key := range []string{"OAUTH_APPLE_AUTHORIZE_URL", "OAUTH_APPLE_TOKEN_URL", "OAUTH_APPLE_JWKS_URL", "OAUTH_APPLE_TEAM_ID", "OAUTH_APPLE_KEY_ID", "OAUTH_APPLE_PRIVATE_KEY"} {
+		t.Setenv(key, "")
+	}
+	if p, err := apple.New(apple.Config{}); err != nil || p == nil {
+		t.Fatal("Apple defaults did not accept the configured deployment credential")
+	}
+	if p, err := apple.New(apple.Config{TokenURL: "https://example.invalid/auth/token"}); err == nil || p != nil {
+		t.Fatal("Apple ambient credentials were available on an explicit external override")
+	}
+	if p, err := apple.New(apple.Config{ClientID: "go-another-client"}); err == nil || p != nil {
+		t.Fatal("Apple ambient credentials were available to a different client identity")
+	}
+	if _, err := apple.CreateClientSecret("go-team", "go-client", "go-key", privateMarker, 0); err == nil || strings.Contains(err.Error(), privateMarker) {
+		t.Fatal("Apple emitted an unsanitized key parsing error")
+	}
+	key, err := ecdsa.GenerateKey(elliptic.P256(), rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	encoded, err := x509.MarshalPKCS8PrivateKey(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	private := strings.ReplaceAll(string(pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: encoded})), "\n", `\n`)
+	for _, lifetime := range []time.Duration{0, 123 * time.Second, apple.MaxClientSecretLifetime} {
+		secret, err := apple.CreateClientSecret("go-team", "go-client", "go-key", private, lifetime)
+		if err != nil {
+			t.Fatal(err)
+		}
+		claims := &jwt.RegisteredClaims{}
+		parsed, err := jwt.ParseWithClaims(secret, claims, func(*jwt.Token) (any, error) { return &key.PublicKey, nil }, jwt.WithValidMethods([]string{"ES256"}))
+		if err != nil || !parsed.Valid || claims.IssuedAt == nil || claims.ExpiresAt == nil {
+			t.Fatal("Apple client credential did not carry valid timing claims")
+		}
+		if lifetime == 0 {
+			lifetime = apple.DefaultClientSecretLifetime
+		}
+		if claims.ExpiresAt.Sub(claims.IssuedAt.Time) != lifetime || claims.Subject != "go-client" || claims.Issuer != "go-team" || parsed.Header["kid"] != "go-key" ||
+			len(claims.Audience) != 1 || claims.Audience[0] != "https://appleid.apple.com" {
+			t.Fatal("Apple client credential changed its claims or lifetime")
+		}
+	}
+	if _, err := apple.CreateClientSecret("go-team", "go-client", "go-key", private, apple.MaxClientSecretLifetime+time.Second); err == nil {
+		t.Fatal("Apple client secret accepted a validity above the vendor maximum")
 	}
 }
