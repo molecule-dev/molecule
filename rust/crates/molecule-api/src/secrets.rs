@@ -463,9 +463,8 @@ pub async fn config_report(
     for definition in selected {
         // A report can fall back to environment metadata even when the provider is offline.
         let value = match get(registry, &definition.key).await {
-            Ok(value) => value
-                .filter(|value| !value.expose().is_empty())
-                .or_else(|| environment(&definition.key)),
+            Ok(Some(value)) => Some(value),
+            Ok(None) => environment(&definition.key),
             Err(error) => {
                 let kind = match error {
                     SecretError::Http(_) => "provider_http_failure",

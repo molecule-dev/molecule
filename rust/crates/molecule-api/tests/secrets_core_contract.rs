@@ -282,7 +282,7 @@ async fn service_provisioners_are_application_scoped_and_find_declared_secret_ow
 }
 
 #[tokio::test]
-async fn configuration_report_falls_back_when_the_bond_returns_an_empty_value() {
+async fn explicitly_empty_provider_values_mask_inherited_environment_in_reports() {
     let registry = Registry::default();
     set_provider(&registry, Arc::new(FixtureProvider::default())).unwrap();
     let catalog = Definitions::default();
@@ -297,13 +297,23 @@ async fn configuration_report_falls_back_when_the_bond_returns_an_empty_value() 
     let key = "PATH";
     assert!(std::env::var_os(key).is_some_and(|path| !path.is_empty()));
     catalog.register(Definition::required(key, "Shell path metadata"));
-    let report = config_report(&registry, &catalog, Some(&[key.to_owned()])).await;
-    assert!(report.ok);
-    assert_eq!(report.entries[0].status, ConfigStatus::Set);
+    let keys = [key.to_owned()];
+    let report = config_report(&registry, &catalog, Some(&keys)).await;
+    assert!(!report.ok);
+    assert_eq!(report.entries[0].status, ConfigStatus::Missing);
+    assert_eq!(report.missing_required.len(), 1);
     assert_eq!(
         serde_json::to_value(&report.entries[0]).unwrap(),
-        json!({"key":key,"required":true,"status":"set","description":"Shell path metadata"})
+        json!({"key":key,"required":true,"status":"missing","description":"Shell path metadata"})
     );
+
+    let mut definition = Definition::required(key, "Shell path metadata");
+    definition.default = Some(SecretValue::new("rust-fallback-fixture"));
+    catalog.register(definition);
+    let report = config_report(&registry, &catalog, Some(&keys)).await;
+    assert!(report.ok);
+    assert_eq!(report.entries[0].status, ConfigStatus::Default);
+    assert!(report.missing_required.is_empty());
 }
 
 #[tokio::test]
