@@ -37,6 +37,35 @@ var inventorySchema = []string{
 
 type inventoryEditor func(http.ResponseWriter, *http.Request, *inventory.Editor)
 
+type stockQuantity int64
+
+func (quantity *stockQuantity) UnmarshalJSON(data []byte) error {
+	const maxExact = 1<<53 - 1
+	var value float64
+	if err := json.Unmarshal(data, &value); err != nil || math.Abs(value) > maxExact || value != math.Trunc(value) {
+		return errors.New("inventory quantity must be a whole number")
+	}
+	*quantity = stockQuantity(value)
+	return nil
+}
+
+func decodeStockAdjustment(raw []byte) (inventory.Adjustment, error) {
+	var input struct {
+		ProductID string         `json:"productId"`
+		VariantID *string        `json:"variantId"`
+		Quantity  *stockQuantity `json:"quantity"`
+		Type      string         `json:"type"`
+		Reason    *string        `json:"reason"`
+	}
+	err := json.Unmarshal(raw, &input)
+	result := inventory.Adjustment{ProductID: input.ProductID, VariantID: input.VariantID, Type: input.Type, Reason: input.Reason}
+	if err == nil && input.Quantity != nil {
+		quantity := int64(*input.Quantity)
+		result.Quantity = &quantity
+	}
+	return result, err
+}
+
 func (h handlers) inventoryAdmin(next inventoryEditor) http.HandlerFunc {
 	return h.auth.require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
 		editor, err := h.inventory.Editor(r.Context(), viewer.UserID)
@@ -69,8 +98,8 @@ func (h handlers) updateStock(w http.ResponseWriter, r *http.Request, editor *in
 	if !httpmiddleware.ParseJSON(r, w, &raw) {
 		return
 	}
-	var input inventory.Adjustment
-	if err := json.Unmarshal(raw, &input); err != nil {
+	input, err := decodeStockAdjustment(raw)
+	if err != nil {
 		inventoryResponse(w, 400, nil, inventory.ErrAdjustment, "", "")
 		return
 	}
@@ -85,8 +114,8 @@ func (h handlers) reserveStock(w http.ResponseWriter, r *http.Request, viewer id
 		return
 	}
 	var input struct {
-		OrderID  string `json:"orderId"`
-		Quantity int64  `json:"quantity"`
+		OrderID  string        `json:"orderId"`
+		Quantity stockQuantity `json:"quantity"`
 	}
 	if err := json.Unmarshal(raw, &input); err != nil {
 		var field *json.UnmarshalTypeError
@@ -97,7 +126,7 @@ func (h handlers) reserveStock(w http.ResponseWriter, r *http.Request, viewer id
 		}
 		return
 	}
-	result, err := h.inventory.Reserve(r.Context(), viewer.UserID, chi.URLParam(r, "productId"), inventoryVariant(r), input.OrderID, input.Quantity)
+	result, err := h.inventory.Reserve(r.Context(), viewer.UserID, chi.URLParam(r, "productId"), inventoryVariant(r), input.OrderID, int64(input.Quantity))
 	inventoryResponse(w, 201, result, err, "reserveFailed", "Failed to reserve stock")
 }
 
@@ -150,10 +179,7 @@ func (h handlers) bulkStockUpdate(w http.ResponseWriter, r *http.Request, editor
 	}
 	adjustments := make([]inventory.Adjustment, 0, len(raw))
 	for _, record := range raw {
-		var input inventory.Adjustment
-		if err := json.Unmarshal(record, &input); err != nil {
-			input.Quantity = nil
-		}
+		input, _ := decodeStockAdjustment(record)
 		adjustments = append(adjustments, input)
 	}
 	httpmiddleware.WriteJSON(w, 200, editor.Bulk(r.Context(), adjustments))

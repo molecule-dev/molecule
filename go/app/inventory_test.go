@@ -85,7 +85,7 @@ func inventoryHTTP(t *testing.T, pool database.Pool) {
 	assertKey(f.call(403, "PUT", base, owner, `{"type":"set","quantity":12}`).Body.String(), "inventory.error.forbidden")
 	f.call(403, "POST", api+"/bulk", other, `{"adjustments":[]}`)
 	f.call(400, "PUT", base, admin, `{"type":"set","quantity":2.5}`)
-	f.call(200, "PUT", base, admin, `{"type":"set","quantity":12,"variantId":"","reason":"go-stocktake"}`)
+	f.call(200, "PUT", base, admin, `{"type":"set","quantity":12.0,"variantId":"","reason":"go-stocktake"}`)
 	f.call(200, "PUT", base, admin, `{"type":"add","quantity":3,"variantId":"go-large"}`)
 	requireStock(12, 0)
 	if item := read(base+"?variantId=go-large", owner); item.VariantID == nil || *item.VariantID != "go-large" || item.Total != 3 || !item.IsLowStock {
@@ -97,9 +97,10 @@ func inventoryHTTP(t *testing.T, pool database.Pool) {
 
 	f.call(400, "POST", base+"/reserve", owner, `{"quantity":1}`)
 	f.call(400, "POST", base+"/reserve", owner, `{"orderId":"go-order","quantity":0}`)
+	assertKey(f.call(400, "POST", base+"/reserve", owner, `{"orderId":"go-order","quantity":1.5}`).Body.String(), "inventory.error.invalidQuantity")
 	assertKey(f.call(409, "POST", base+"/reserve", owner, `{"orderId":"go-order","quantity":13}`).Body.String(), "inventory.error.insufficientAvailable")
 	var reservation inventory.Reservation
-	body := fmt.Sprintf(`{"orderId":"go-order","quantity":4,"userId":%q}`, otherID)
+	body := fmt.Sprintf(`{"orderId":"go-order","quantity":4e0,"userId":%q}`, otherID)
 	if err := json.Unmarshal(f.call(201, "POST", base+"/reserve", owner, body).Body.Bytes(), &reservation); err != nil ||
 		!isID(reservation.ID) || reservation.UserID == nil || *reservation.UserID != ownerID || reservation.CreatedAt == "" {
 		t.Fatal("reserve did not bind the recorded owner to the authenticated session")
@@ -114,7 +115,7 @@ func inventoryHTTP(t *testing.T, pool database.Pool) {
 	requireStock(8, 0)
 
 	var bulk inventory.BulkResult
-	body = `{"adjustments":[{"productId":"go-coffee","type":"add","quantity":5},{"productId":"go-coffee","type":"remove","quantity":14},{"type":"set","quantity":1}]}`
+	body = `{"adjustments":[{"productId":"go-coffee","type":"add","quantity":5e0},{"productId":"go-coffee","type":"remove","quantity":14},{"type":"set","quantity":1}]}`
 	if err := json.Unmarshal(f.call(200, "POST", api+"/bulk", admin, body).Body.Bytes(), &bulk); err != nil ||
 		bulk.Total != 3 || bulk.Succeeded != 1 || bulk.Failed != 2 || len(bulk.Results) != 3 ||
 		bulk.Results[1].Error != "Would drop below reserved quantity" || bulk.Results[2].ProductID != "unknown" {
