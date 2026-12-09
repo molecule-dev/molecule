@@ -760,6 +760,11 @@
           "case": "classifier_resolves_chat_lazily_and_normalizes_only_requested_labels",
           "mode": "contract",
           "path": "rust/crates/ai-text/tests/text_contract.rs"
+        },
+        {
+          "case": "classifier_uses_javascript_numeric_coercion_and_preserves_tie_order",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/text_contract.rs"
         }
       ],
       "implementation": [

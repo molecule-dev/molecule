@@ -7,6 +7,7 @@ use async_trait::async_trait;
 use molecule_api::{
     ai::{Chat, Role, Usage},
     bond::{Category, Registry},
+    middleware::validation::coerce_number,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -107,7 +108,10 @@ impl Classifier for Llm {
         if input.labels.is_empty() {
             return Err(TextError::MissingLabels);
         }
-        let provider = chat_provider(&self.registry, input.provider.as_deref())?;
+        let provider = chat_provider(
+            &self.registry,
+            input.provider.as_deref().filter(|name| !name.is_empty()),
+        )?;
         let instructions = match input.multi_label {
             true => "Multiple labels may apply; score each label independently.",
             false => {
@@ -188,11 +192,7 @@ fn normalize(
 }
 
 fn score_value(value: &Value) -> f64 {
-    let number = match value {
-        Value::Bool(true) => 1.0,
-        Value::String(value) => value.trim().parse().unwrap_or_default(),
-        any => any.as_f64().unwrap_or_default(),
-    };
+    let number = coerce_number(value);
     if number.is_finite() {
         number.clamp(0.0, 1.0) + 0.0
     } else {

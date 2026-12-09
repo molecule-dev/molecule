@@ -10,12 +10,13 @@ use molecule_api::{
 };
 use molecule_api_ai_text::{
     TextError,
-    classification::{self, ClassifyInput},
+    classification::{self, Classifier, ClassifyInput},
     summarization::{
         self, CachedSummary, ChatSource, LlmConfig, SummarizeInput, Summarizer, SummaryCache,
         SummaryFormat,
     },
 };
+use serde_json::json;
 use uuid::Uuid;
 
 #[tokio::test]
@@ -118,6 +119,55 @@ async fn classifier_resolves_chat_lazily_and_normalizes_only_requested_labels() 
     assert!(
         matches!(&calls[0].messages[0].content, Content::Text(text) if text.contains("Text to classify:\nA rust fixture"))
     );
+}
+
+#[tokio::test]
+async fn classifier_uses_javascript_numeric_coercion_and_preserves_tie_order() {
+    let registry = Arc::new(Registry::default());
+    let output = json!({"scores":{
+        "rust-bool":true,"rust-hex":"0x1","rust-array":["0.625"],
+        "rust-nested":[["0.2"]],"rust-empty":[],"rust-negative":"-0",
+        "rust-space":"\u{85}0.5","rust-missing":"Infinity"
+    }});
+    registry.bond(
+        AI,
+        Arc::new(FakeChat::new([vec![text(&output.to_string())]])),
+    );
+    let labels = [
+        "rust-hex",
+        "rust-bool",
+        "rust-array",
+        "rust-nested",
+        "rust-empty",
+        "rust-negative",
+        "rust-space",
+        "rust-missing",
+    ];
+    let result = classification::Llm::new(&registry)
+        .classify(ClassifyInput {
+            text: "rust-classification-fixture".to_owned(),
+            labels: labels.map(str::to_owned).to_vec(),
+            provider: Some(String::new()),
+            ..ClassifyInput::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(result.top, "rust-hex");
+    assert_eq!(
+        result
+            .labels
+            .iter()
+            .map(|item| item.label.as_str())
+            .collect::<Vec<_>>(),
+        labels
+    );
+    let scores = result
+        .labels
+        .iter()
+        .map(|item| item.score)
+        .collect::<Vec<_>>();
+    assert_eq!(scores, [1.0, 1.0, 0.625, 0.2, 0.0, 0.0, 0.0, 0.0]);
+    assert!(!scores[5].is_sign_negative());
 }
 
 #[tokio::test]
