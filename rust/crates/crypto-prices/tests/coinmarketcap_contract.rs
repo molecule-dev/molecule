@@ -52,7 +52,7 @@ async fn reply(
         {
             (
                 StatusCode::TOO_MANY_REQUESTS,
-                [(header::RETRY_AFTER, "9")],
+                [(header::RETRY_AFTER, "9.9")],
                 "rust-cmc-fixture",
             )
                 .into_response()

@@ -5,7 +5,10 @@ mod coinmarketcap;
 
 use chrono::{DateTime, Utc};
 use http::{HeaderValue, Method, StatusCode, header};
-use molecule_api::crypto_prices::PriceError;
+use molecule_api::{
+    crypto_prices::PriceError,
+    middleware::validation::{coerce_numeric_text, trim_coercion_whitespace},
+};
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde::de::DeserializeOwned;
 
@@ -17,14 +20,13 @@ async fn get<T: DeserializeOwned>(
     path: &[&str],
     query: &[(&str, String)],
 ) -> Result<T, PriceError> {
-    get_with_policy(client, path, query, f64::ceil, None).await
+    get_with_user_agent(client, path, query, None).await
 }
 
-async fn get_with_policy<T: DeserializeOwned>(
+async fn get_with_user_agent<T: DeserializeOwned>(
     client: &ServiceClient,
     path: &[&str],
     query: &[(&str, String)],
-    round: fn(f64) -> f64,
     user_agent: Option<&'static str>,
 ) -> Result<T, PriceError> {
     let request = client
@@ -39,16 +41,20 @@ async fn get_with_policy<T: DeserializeOwned>(
     let response = send(request).await?;
     if response.status() == StatusCode::TOO_MANY_REQUESTS {
         return Err(PriceError::RateLimited {
-            retry_after_seconds: retry_after(response.headers().get(header::RETRY_AFTER), round),
+            retry_after_seconds: retry_after(response.headers().get(header::RETRY_AFTER)),
         });
     }
     Ok(json(accepted(response)?).await?)
 }
 
-fn retry_after(value: Option<&HeaderValue>, round: fn(f64) -> f64) -> Option<u64> {
-    let value = value?.to_str().ok()?.trim();
-    if let Ok(seconds) = value.parse::<f64>() {
-        return (seconds.is_finite() && seconds >= 0.0).then(|| round(seconds) as u64);
+fn retry_after(value: Option<&HeaderValue>) -> Option<u64> {
+    let value = trim_coercion_whitespace(value?.to_str().ok()?);
+    if value.is_empty() {
+        return None;
+    }
+    let seconds = coerce_numeric_text(value);
+    if seconds.is_finite() && seconds >= 0.0 {
+        return Some(seconds.floor() as u64);
     }
     let end = DateTime::parse_from_rfc2822(value)
         .ok()?

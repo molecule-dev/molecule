@@ -80,14 +80,7 @@ impl CoinGecko {
         path: &[&str],
         query: &[(&str, String)],
     ) -> Result<T, PriceError> {
-        crate::get_with_policy(
-            &self.0,
-            path,
-            query,
-            f64::floor,
-            Some("molecule.dev/crypto-prices"),
-        )
-        .await
+        crate::get_with_user_agent(&self.0, path, query, Some("molecule.dev/crypto-prices")).await
     }
 }
 

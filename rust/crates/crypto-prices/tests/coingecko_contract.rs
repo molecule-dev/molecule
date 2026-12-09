@@ -50,6 +50,14 @@ async fn reply(
             "rust-ignored",
         )
             .into_response(),
+        ("/api/v3/simple/price", Some("rust-rate-hex")) => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "0xA")],
+        )
+            .into_response(),
+        ("/api/v3/simple/price", Some("rust-rate-empty")) => {
+            (StatusCode::TOO_MANY_REQUESTS, [(header::RETRY_AFTER, "")]).into_response()
+        }
         ("/api/v3/simple/price", Some("rust-denied")) => {
             (StatusCode::UNAUTHORIZED, "rust-ignored").into_response()
         }
@@ -201,6 +209,14 @@ async fn coingecko_maps_all_operations_and_separates_pro_and_public_authenticati
             retry_after_seconds: Some(9)
         })
     );
+    for (id, seconds) in [("rust-rate-hex", Some(10)), ("rust-rate-empty", None)] {
+        assert_eq!(
+            public.price(id, None).await,
+            Err(PriceError::RateLimited {
+                retry_after_seconds: seconds,
+            })
+        );
+    }
     assert!(matches!(
         public.price("rust-denied", None).await,
         Err(PriceError::Http(HttpError::Rejected(401)))
@@ -249,4 +265,38 @@ async fn coingecko_live_reads_public_bitcoin_price() {
     assert_eq!(quote.vs_currency, "usd");
     assert!(quote.price.is_finite() && quote.price > 0.0);
     assert!(quote.as_of.timestamp() > 0);
+}
+
+#[tokio::test]
+#[ignore = "reads public CoinGecko listings, market history, and market statistics"]
+async fn coingecko_live_reads_public_bitcoin_market_data() {
+    let registry = Registry::default();
+    registry.bond(
+        CRYPTO_PRICES,
+        Arc::new(CoinGecko::from_environment().unwrap()),
+    );
+    let provider = registry.require(CRYPTO_PRICES).unwrap();
+    let listings = provider
+        .list_coins(&ListCoins {
+            limit: Some(2),
+            ..ListCoins::default()
+        })
+        .await
+        .unwrap();
+    assert!(
+        listings
+            .iter()
+            .any(|coin| coin.id == "bitcoin" && coin.price > 0.0)
+    );
+    let history = provider.historical("bitcoin", 2, None).await.unwrap();
+    assert!(!history.is_empty());
+    assert!(
+        history
+            .iter()
+            .all(|point| point.price > 0.0 && point.ts.timestamp() > 0)
+    );
+    let stats = provider.market_stats("bitcoin", None).await.unwrap();
+    assert_eq!(stats.id, "bitcoin");
+    assert_eq!(stats.vs_currency, "usd");
+    assert!(stats.price > 0.0 && stats.market_cap.is_some_and(|cap| cap > 0.0));
 }
