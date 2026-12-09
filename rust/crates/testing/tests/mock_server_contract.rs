@@ -1,5 +1,7 @@
 use std::{
+    env, fs,
     net::{Ipv4Addr, SocketAddr},
+    path::PathBuf,
     time::{Duration, Instant},
 };
 
@@ -8,6 +10,17 @@ use molecule_api_testing::mock_server::{
     Config, FixtureSet, MockServer, ResponseState, Routes, Scenario,
 };
 use serde_json::{Value, json};
+use uuid::Uuid;
+
+struct FixtureDirectory(PathBuf);
+
+impl Drop for FixtureDirectory {
+    fn drop(&mut self) {
+        if let Err(error) = fs::remove_dir_all(&self.0) {
+            eprintln!("Could not remove the isolated mock fixture directory: {error}");
+        }
+    }
+}
 
 fn fixtures() -> FixtureSet {
     serde_json::from_value(json!({
@@ -41,6 +54,143 @@ fn fixtures() -> FixtureSet {
         ]
     }))
     .unwrap()
+}
+
+#[tokio::test]
+async fn mock_fixture_directories_serve_crud_reports_and_cart_and_reload_edits() {
+    let path = env::temp_dir().join(format!("rust-mock-{}", Uuid::new_v4()));
+    fs::create_dir(&path).unwrap();
+    let directory = FixtureDirectory(path);
+    assert!(
+        FixtureSet::from_directory(&directory.0, None)
+            .unwrap()
+            .is_none()
+    );
+    for (filename, contents) in [
+        (
+            "accounts.json",
+            r#"[{"id":"rust-account","name":"Original"}]"#,
+        ),
+        ("profile.json", r#"{"id":"rust-profile"}"#),
+        (
+            "admin.json",
+            r#"{"dashboard":{"balance":9},"users":[{"id":"rust-admin"}]}"#,
+        ),
+        (
+            "reports.json",
+            r#"{"/balance":{"value":7},"rows":[{"id":"rust-row"}]}"#,
+        ),
+        (
+            "storefront.json",
+            r#"{"categories":[{"id":"rust-category"}]}"#,
+        ),
+        (
+            "cart.json",
+            r#"[{"quantity":2,"product":{"price":125}},{"product":{"price":50}}]"#,
+        ),
+        ("ignored.txt", "invalid JSON"),
+    ] {
+        fs::write(directory.0.join(filename), contents).unwrap();
+    }
+    let fixture = FixtureSet::from_directory(&directory.0, Some("rust-fixtures"))
+        .unwrap()
+        .unwrap();
+    assert_eq!(fixture.app_type, "rust-fixtures");
+    let endpoints = fixture
+        .endpoints
+        .iter()
+        .cloned()
+        .collect::<std::collections::BTreeMap<_, _>>();
+    assert_eq!(
+        endpoints["GET /api/profile"].success_response,
+        json!([{"id":"rust-profile"}])
+    );
+    assert_eq!(
+        endpoints["GET /api/admin/dashboard"].success_response,
+        json!({"balance":9})
+    );
+    assert_eq!(endpoints["GET /api/reports/rows"].empty_response, json!([]));
+    assert_eq!(
+        endpoints["GET /api/reports/balance"].empty_response,
+        json!({})
+    );
+    assert_eq!(
+        endpoints["GET /api/storefront/categories"].success_response,
+        json!([{"id":"rust-category"}])
+    );
+    assert_eq!(
+        endpoints["POST /api/cart/promo"].error_response,
+        json!({"error":"Invalid promo code"})
+    );
+
+    let server = MockServer::start(
+        Config {
+            address: SocketAddr::from((Ipv4Addr::LOCALHOST, 0)),
+            ..Config::default()
+        },
+        fixture,
+    )
+    .await
+    .unwrap();
+    let origin = format!("http://{}", server.address());
+    let client = reqwest::Client::builder()
+        .no_proxy()
+        .timeout(Duration::from_secs(5))
+        .build()
+        .unwrap();
+    let cart: Value = client
+        .get(format!("{origin}/api/cart"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(cart["items"].as_array().unwrap().len(), 2);
+    assert_eq!(cart["subtotal"].as_f64(), Some(300.0));
+    assert_eq!(cart["shipping"], 500);
+    assert_eq!(cart["tax"].as_f64(), Some(24.0));
+    assert_eq!(cart["total"].as_f64(), Some(824.0));
+    let account: Value = client
+        .patch(format!("{origin}/api/accounts/rust-account"))
+        .send()
+        .await
+        .unwrap()
+        .error_for_status()
+        .unwrap()
+        .json()
+        .await
+        .unwrap();
+    assert_eq!(account, json!({"id":"rust-account", "name":"Original"}));
+    let admin = client
+        .delete(format!("{origin}/api/admin/users/rust-admin"))
+        .send()
+        .await
+        .unwrap();
+    assert_eq!(admin.status(), StatusCode::NO_CONTENT);
+    server.close().await.unwrap();
+
+    fs::write(
+        directory.0.join("accounts.json"),
+        r#"[{"id":"rust-account","name":"Updated"}]"#,
+    )
+    .unwrap();
+    let reloaded = FixtureSet::from_directory(&directory.0, None)
+        .unwrap()
+        .unwrap();
+    assert!(reloaded.app_type.starts_with("rust-mock-"));
+    let routes = Routes::new(reloaded.endpoints).unwrap();
+    let (_, updated) = routes
+        .find("GET", "/api/accounts/rust-account")
+        .unwrap()
+        .serve(ResponseState::default());
+    assert_eq!(updated["name"], "Updated");
+    fs::write(directory.0.join("broken.json"), "{]").unwrap();
+    let malformed = FixtureSet::from_directory(&directory.0, None).unwrap_err();
+    assert_eq!(malformed.kind(), std::io::ErrorKind::InvalidData);
+    assert!(malformed.to_string().contains("broken.json"));
 }
 
 #[test]

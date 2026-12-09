@@ -1,5 +1,6 @@
 //! A loopback fixture server with per-request and persistent response controls.
 
+mod directory;
 mod fixtures;
 
 use std::{

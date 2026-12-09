@@ -7517,6 +7517,7 @@ dependencies = [
  "axum",
  "chrono",
  "getrandom 0.4.4",
+ "indexmap",
  "molecule-api",
  "molecule-api-cache",
  "molecule-api-queue",
