@@ -1,5 +1,6 @@
 use std::{
     fs, io,
+    process::Command,
     sync::{Arc, Mutex},
 };
 
@@ -9,11 +10,103 @@ use molecule_api::{
     logger::{Entry, LOGGER, Level, Log, Logger},
 };
 use molecule_api_logger_providers::{
-    ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Stream,
+    Console, ConsoleActivity, Destination, Format, InvalidLoggerName, Loglevel, Options, Stream,
     StructuredLogger, Transport, loglevel_number,
 };
 use serde_json::{Map, Value, json};
 use uuid::Uuid;
+
+#[test]
+fn console_forwards_every_enabled_level_with_structured_fields_and_trace_stack() {
+    let registry = Arc::new(Registry::default());
+    let captured = Arc::new(Capture::default());
+    registry.bond(LOGGER, Arc::new(Console::new(captured.clone())));
+    let log = Log::new(registry, Level::Trace);
+    let fields = object(json!({"details": {"records": 3, "path": "rust-fixture"}}));
+    let levels = [
+        (Level::Trace, "trace"),
+        (Level::Debug, "debug"),
+        (Level::Info, "info"),
+        (Level::Warn, "warn"),
+        (Level::Error, "error"),
+    ];
+    for (level, message) in levels {
+        log.emit(Entry {
+            level,
+            message,
+            fields: &fields,
+        });
+    }
+    log.set_level(Level::Warn);
+    log.emit(Entry {
+        level: Level::Info,
+        message: "below core threshold",
+        fields: &fields,
+    });
+    let records = captured.records.lock().unwrap();
+    assert_eq!(records.len(), levels.len());
+    for ((destination, json), (level, message)) in records.iter().zip(levels) {
+        assert_eq!(*destination, level);
+        let record: Value = serde_json::from_str(json).unwrap();
+        assert_eq!(record["level"], message);
+        assert_eq!(record["message"], message);
+        assert_eq!(record["fields"], json!(fields));
+        if level == Level::Trace {
+            assert!(
+                record["stack"]
+                    .as_str()
+                    .is_some_and(|stack| !stack.is_empty())
+            );
+        } else {
+            assert!(record.get("stack").is_none());
+        }
+    }
+}
+
+#[test]
+fn console_terminal_routes_trace_and_warnings_to_stderr() {
+    const CHILD: &str = "MOLECULE_RUST_CONSOLE_CONTRACT_CHILD";
+    const LEVELS: [(Level, &str); 5] = [
+        (Level::Trace, "rust-trace"),
+        (Level::Debug, "rust-debug"),
+        (Level::Info, "rust-info"),
+        (Level::Warn, "rust-warn"),
+        (Level::Error, "rust-error"),
+    ];
+    if std::env::var_os(CHILD).is_some() {
+        let console = Console::default();
+        for (level, message) in LEVELS {
+            console.emit(Entry {
+                level,
+                message,
+                fields: &Map::new(),
+            });
+        }
+        return;
+    }
+    let child = Command::new(std::env::current_exe().unwrap())
+        .args([
+            "--exact",
+            "console_terminal_routes_trace_and_warnings_to_stderr",
+            "--nocapture",
+        ])
+        .env(CHILD, "1")
+        .output()
+        .unwrap();
+    assert!(child.status.success());
+    let messages = |stream: &[u8]| {
+        String::from_utf8_lossy(stream)
+            .lines()
+            .filter_map(|line| serde_json::from_str::<Value>(line).ok())
+            .map(|record| record["message"].as_str().unwrap().to_owned())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(messages(&child.stdout), ["rust-debug", "rust-info"]);
+    assert_eq!(
+        messages(&child.stderr),
+        ["rust-trace", "rust-warn", "rust-error"]
+    );
+}
 
 #[test]
 fn console_and_loglevel_follow_the_core_threshold_and_keep_structured_fields() {

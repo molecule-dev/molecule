@@ -6755,7 +6755,17 @@
   "@molecule/api-logger-console": {
     "checks": [
       {
+        "case": "console_forwards_every_enabled_level_with_structured_fields_and_trace_stack",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      },
+      {
         "case": "console_stream_writes_complete_private_file_records",
+        "mode": "contract",
+        "path": "rust/crates/logger-providers/tests/logger_contract.rs"
+      },
+      {
+        "case": "console_terminal_routes_trace_and_warnings_to_stderr",
         "mode": "contract",
         "path": "rust/crates/logger-providers/tests/logger_contract.rs"
       }
@@ -6763,7 +6773,7 @@
     "implementation": [
       "rust/crates/logger-providers/src/lib.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-logger-loglevel": {
     "checks": [

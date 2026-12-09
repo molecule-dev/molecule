@@ -3,6 +3,7 @@
 mod activity;
 
 use std::{
+    backtrace::Backtrace,
     collections::HashMap,
     fs::{File, OpenOptions},
     io::{self, Write},
@@ -32,6 +33,52 @@ impl Destination for Terminal {
             writeln!(io::stderr().lock(), "{record}")
         } else {
             writeln!(io::stdout().lock(), "{record}")
+        }
+    }
+}
+
+/// Console logging with core-level filtering and a backtrace for trace records.
+pub struct Console {
+    destination: Arc<dyn Destination>,
+}
+
+impl Console {
+    pub fn new(destination: Arc<dyn Destination>) -> Self {
+        Self { destination }
+    }
+}
+
+impl Default for Console {
+    fn default() -> Self {
+        Self::new(Arc::new(ConsoleTerminal))
+    }
+}
+
+impl Logger for Console {
+    fn emit(&self, entry: Entry<'_>) {
+        if entry.level == Level::Silent {
+            return;
+        }
+        let mut fields = entry.fields.clone();
+        redact_fields(&mut fields);
+        let mut record = json!({"level": entry.level, "message": entry.message, "fields": fields});
+        if entry.level == Level::Trace {
+            record["stack"] = Value::String(Backtrace::force_capture().to_string());
+        }
+        let _ = self
+            .destination
+            .write_line(entry.level, &record.to_string());
+    }
+}
+
+struct ConsoleTerminal;
+
+impl Destination for ConsoleTerminal {
+    fn write_line(&self, level: Level, record: &str) -> io::Result<()> {
+        if level == Level::Trace {
+            writeln!(io::stderr().lock(), "{record}")
+        } else {
+            Terminal.write_line(level, record)
         }
     }
 }
