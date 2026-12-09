@@ -85,7 +85,11 @@ func TestMoleculeModerationFailureStatusAndRetryHint(t *testing.T) {
 		case "go-rate-limit":
 			w.Header().Set("Retry-After", "2.5")
 			w.WriteHeader(http.StatusTooManyRequests)
-			_, _ = fmt.Fprintf(w, `{"errorKey":"broker.error.rateLimited","message":%q}`, key)
+			_, _ = fmt.Fprintf(w, `{"code":"broker.error.rateLimited","message":%q}`, key)
+		case "go-paused":
+			w.Header().Set("Retry-After", "Sat, 01 Jan 2000 00:00:00 GMT")
+			w.WriteHeader(http.StatusServiceUnavailable)
+			_, _ = fmt.Fprint(w, `{"errorKey":"broker.error.goFixtureDetail","code":"broker.error.rateLimited"}`)
 		case "go-shape":
 			_, _ = fmt.Fprint(w, `{"flagged":false,"categories":"go-invalid-shape"}`)
 		case "go-array":
@@ -104,6 +108,19 @@ func TestMoleculeModerationFailureStatusAndRetryHint(t *testing.T) {
 		serviceErr.Status != 429 || serviceErr.ErrorKey != "broker.error.rateLimited" || serviceErr.RetryAfter == nil ||
 		*serviceErr.RetryAfter != 3*time.Second || strings.Contains(err.Error(), key) {
 		t.Fatal("a hosted refusal lost its classification, safe retry hint, or secret redaction")
+	}
+	if _, err := client.Check(t.Context(), "go-paused", moderation.Options{}); !errors.As(err, &serviceErr) || serviceErr.Status != 503 ||
+		serviceErr.ErrorKey != "" || serviceErr.RetryAfter == nil || *serviceErr.RetryAfter != 0 {
+		t.Fatal("an unrecognized provider error escaped the allowlist or a past retry date was misclassified")
+	}
+	t.Setenv("MOLECULE_API_KEY", "")
+	inactive, err := New(Config{ServicesURL: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := inactive.Check(t.Context(), "go-unconfigured", moderation.Options{}); !errors.As(err, &serviceErr) ||
+		!errors.Is(err, moderation.ErrMissingKey) || serviceErr.Status != 401 || serviceErr.ErrorKey != "hostedServices.error.tokenInvalid" {
+		t.Fatal("a missing project binding lost its stable configuration error")
 	}
 	for _, input := range []struct{ content, key string }{
 		{"go-shape", "hostedServices.error.invalidResponse"},

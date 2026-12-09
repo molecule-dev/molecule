@@ -132,7 +132,7 @@ func (p *Classifier) request(ctx context.Context, operation string, input payloa
 		return moderation.Result{}, &ServiceError{Status: http.StatusBadGateway, Cause: moderation.ErrUpstream}
 	}
 	if response.Status < 200 || response.Status >= 300 {
-		return moderation.Result{}, &ServiceError{Status: response.Status, ErrorKey: hostedwire.ErrorKey(response.Body),
+		return moderation.Result{}, &ServiceError{Status: response.Status, ErrorKey: moderationErrorKey(response.Body),
 			RetryAfter: vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now()), Cause: moderation.ErrUpstream}
 	}
 	body := bytes.TrimSpace(response.Body)
@@ -154,6 +154,31 @@ func (p *Classifier) request(ctx context.Context, operation string, input payloa
 		}
 	}
 	return moderation.Result{Flagged: *wire.Flagged, Categories: wire.Categories, Reasoning: wire.Reasoning}, nil
+}
+
+func moderationErrorKey(body []byte) string {
+	var response struct {
+		ErrorKey *string `json:"errorKey"`
+		Code     *string `json:"code"`
+	}
+	if json.Unmarshal(body, &response) != nil {
+		return ""
+	}
+	key := response.ErrorKey
+	if key == nil {
+		key = response.Code
+	}
+	if key == nil {
+		return ""
+	}
+	switch *key {
+	case "hostedServices.error.invalidInput", "hostedServices.error.inputTooLarge", "hostedServices.error.tokenInvalid",
+		"hostedServices.error.invalidResponse", "broker.error.budgetExceeded", "broker.error.rateLimited", "broker.error.disabled",
+		"broker.error.scopeInsufficient":
+		return *key
+	default:
+		return ""
+	}
 }
 
 func tooLarge() error {
