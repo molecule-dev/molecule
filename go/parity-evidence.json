@@ -13671,6 +13671,18 @@
         "path": "go/app/firmware_test.go",
         "case": "TestPostgreSQLFirmwareHTTP",
         "receipt": "go/evidence/local-live-firmware-server-tls-32d8635ba6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestSQLiteFirmwareHTTP",
+        "receipt": "go/evidence/local-live-firmware-boundaries-46eb64ec4b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestPostgreSQLFirmwareHTTP",
+        "receipt": "go/evidence/local-live-firmware-boundaries-46eb64ec4b.json"
       }
     ]
   },
@@ -19124,6 +19136,12 @@
         "mode": "contract",
         "path": "go/testing/mockserver/discovery_test.go",
         "case": "TestMockFixturePaginationRequiresAKnownCollection"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/discovery_test.go",
+        "case": "TestWorkspaceFixtureDefaultsAndInitialStatesLive",
+        "receipt": "go/evidence/local-live-mock-boundaries-4b549d6578.json"
       }
     ]
   },

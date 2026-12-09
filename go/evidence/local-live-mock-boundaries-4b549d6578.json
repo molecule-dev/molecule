@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "4b549d65785b2a46f615a48046ec35d28a2b1a3d",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/testing/mockserver/discovery_test.go",
+      "case": "TestWorkspaceFixtureDefaultsAndInitialStatesLive",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "89d7838aee751e04232058103d69845d33edb6e1a81e8043e71f9223073fcec7"
+}
