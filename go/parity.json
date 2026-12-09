@@ -5478,6 +5478,12 @@
           "mode": "stub-server",
           "path": "go/bonds/codesandbox/docker/docker_test.go",
           "case": "TestEngineLifecycleContract"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-hibernation-9899741e33.json"
         }
       ],
       "implementation": [
@@ -5533,6 +5539,12 @@
           "mode": "contract",
           "path": "go/bonds/codesandbox/docker/capacity_linux_test.go",
           "case": "TestDockerCapacityDistinguishesUnknownAndZero"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/codesandbox/docker/volumes_test.go",
+          "case": "TestLiveDockerVolumes/HibernatePersistentWorkspace",
+          "receipt": "go/evidence/local-live-docker-hibernation-9899741e33.json"
         }
       ],
       "implementation": [
