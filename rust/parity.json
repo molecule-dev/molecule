@@ -5295,7 +5295,7 @@
       "dependencies": [
         "@molecule/api-drug-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "rxnorm_normalizes_catalog_records_and_degrades_retired_interactions",
@@ -5313,6 +5313,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
           "receipt": "rust/evidence/rxnorm-nullable-catalog-live.json"
+        },
+        {
+          "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+          "mode": "vendor-live",
+          "path": "rust/crates/drug-rxnorm/tests/rxnorm_contract.rs",
+          "receipt": "rust/evidence/rxnorm-catalog-contract-recheck-live.json"
         }
       ],
       "implementation": [

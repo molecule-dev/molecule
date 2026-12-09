@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "case": "rxnorm_live_reads_a_public_catalog_and_reports_retired_interactions",
+  "result": "passed",
+  "runtimeCommit": "6b45558b281bda6a0a89f5811c16e4481930862e",
+  "environment": "molecule",
+  "credentialsRequired": 0,
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  },
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "-p",
+    "molecule-api-drug-database-rxnorm",
+    "--test",
+    "rxnorm_contract",
+    "--",
+    "--include-ignored",
+    "--test-threads=1"
+  ],
+  "coverage": "The registered Rust provider passed public NIH catalog search, product properties and related records, and NDC lookup. The retired interactions service exercised the documented empty-report fallback. The parallel loopback contract covered interaction report normalization and ECMAScript whitespace.",
+  "sourceTree": "6b3f3b53601b6f31b44ed60f48cc7787b752581f",
+  "verifiedAt": "2026-12-09T09:07:35Z"
+}
