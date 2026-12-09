@@ -197,9 +197,9 @@
     "checks": [{"path": "python/tests/test_github_actions.py", "case": "Current and published TypeScript workflow presets and byte-matched YAML, nested and typed literals, long build matrices, punctuation inside compact lists, and shared environment-variable arguments for staging", "mode": "contract"}]
   },
   "@molecule/api-mock-server": {
-    "status": "partial",
-    "implementation": ["python/src/molecule_api/mock_server.py", "python/src/molecule_api/mock_server_cli.py"],
-    "checks": [{"path": "python/tests/test_mock_server.py", "case": "loopback HTTP fixture server, route precedence, custom status, request and persistent state overrides, CRUD fixtures, reports, cart, CORS, fixture input errors, and CLI workspace discovery with an ephemeral port and graceful shutdown", "mode": "local-live"}]
+    "status": "verified",
+    "implementation": ["python/src/molecule_api/mock_server.py", "python/src/molecule_api/mock_server_cli.py", "python/src/molecule_api/mock_server_generation.py", "python/src/molecule_api/mock_server_samples.py", "python/src/molecule_api/mock_server_scanner.py"],
+    "checks": [{"path": "python/tests/test_mock_server.py", "case": "Original Express and Python loopback servers agree on serialized fixtures, all request state sources, route precedence, custom statuses, CORS, unmatched requests, handler discovery, paginated lists and synthesized objects. Deterministic sampling and Zod inputs match the original generators, and the unchanged browser fixture transport consumes Python's output through demo login, logout and an in-memory CRUD cycle.", "mode": "local-live"}]
   },
   "@molecule/api-reporting": {
     "status": "verified",

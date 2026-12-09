@@ -56,6 +56,7 @@ def _parser() -> argparse.ArgumentParser:
     )
     parser.add_argument("--app", "-a", help="Name of an mlcl workspace app template")
     parser.add_argument("--fixtures-path", "--fixtures", type=Path)
+    parser.add_argument("--handlers-path", type=Path)
     parser.add_argument("--port", "-p", type=_port, default=4000)
     parser.add_argument("--host", type=_host, default="127.0.0.1")
     parser.add_argument("--state", "-s", type=_state, default="success")
@@ -72,6 +73,7 @@ async def _serve(args: argparse.Namespace) -> None:
         server = await create_mock_server(
             args.app or "custom",
             fixtures_path=args.fixtures_path,
+            handlers_path=args.handlers_path,
             host=args.host,
             port=args.port,
             default_state=args.state,

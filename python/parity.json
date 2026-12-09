@@ -7306,17 +7306,20 @@
       "source": "packages/api/testing/mock-server",
       "version": "1.2.2",
       "dependencies": [],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_mock_server.py",
-          "case": "loopback HTTP fixture server, route precedence, custom status, request and persistent state overrides, CRUD fixtures, reports, cart, CORS, fixture input errors, and CLI workspace discovery with an ephemeral port and graceful shutdown",
+          "case": "Original Express and Python loopback servers agree on serialized fixtures, all request state sources, route precedence, custom statuses, CORS, unmatched requests, handler discovery, paginated lists and synthesized objects. Deterministic sampling and Zod inputs match the original generators, and the unchanged browser fixture transport consumes Python's output through demo login, logout and an in-memory CRUD cycle.",
           "mode": "local-live"
         }
       ],
       "implementation": [
         "python/src/molecule_api/mock_server.py",
-        "python/src/molecule_api/mock_server_cli.py"
+        "python/src/molecule_api/mock_server_cli.py",
+        "python/src/molecule_api/mock_server_generation.py",
+        "python/src/molecule_api/mock_server_samples.py",
+        "python/src/molecule_api/mock_server_scanner.py"
       ]
     },
     "@molecule/api-model-hosting": {
