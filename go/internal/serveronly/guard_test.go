@@ -17,6 +17,7 @@ func TestBrowserImportGuard(t *testing.T) {
 	if err != nil {
 		t.Skip("Node is required to run the JavaScript WebAssembly fixture")
 	}
+	const secretsBonds = "bonds/secrets/"
 	for _, module := range []struct{ name, path string }{
 		{"ai", "core/ai"}, {"payments", "core/payments"},
 		{"payments-stripe", "bonds/payments/stripe"},
@@ -60,8 +61,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},
 		{"instance-leadership-postgresql", "bonds/instanceleadership/postgresql"},
-		{"secrets-doppler", "bonds/secrets/doppler"},
-		{"secrets-molecule", "bonds/secrets/molecule"},
+		{"secrets-doppler", secretsBonds + "doppler"},
+		{"secrets-molecule", secretsBonds + "molecule"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
 		{"ai-image-generation-vllm-omni", "bonds/aiimage/vllmomni"},
 		{"ai-video-generation-kandinsky", "bonds/aivideo/kandinsky"},
