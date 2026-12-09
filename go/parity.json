@@ -19626,6 +19626,18 @@
           "path": "go/resources/firmware/request_test.go",
           "case": "TestPublishedFirmwareValidationWire",
           "receipt": "go/evidence/local-live-published-firmware-wire-b8bd57a5ca.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestSQLiteFirmwareHTTP",
+          "receipt": "go/evidence/local-live-firmware-retry-76f4a38c1f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestPostgreSQLFirmwareHTTP",
+          "receipt": "go/evidence/local-live-firmware-retry-76f4a38c1f.json"
         }
       ],
       "implementation": [
