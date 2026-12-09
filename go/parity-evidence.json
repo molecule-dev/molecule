@@ -1190,7 +1190,8 @@
   "@molecule/api-ai-image-generation": {
     "status": "verified",
     "implementation": [
-      "go/core/aiimage/image.go"
+      "go/core/aiimage/image.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -1219,6 +1220,11 @@
         "path": "go/bonds/aiimage/openai/openai_test.go",
         "case": "TestOpenAIImagesLive",
         "receipt": "go/evidence/vendor-live-openai-image-077a90257f.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/ai_bonds_test.go",
+        "case": "TestAppHostedTextAndImageBonds"
       }
     ]
   },
@@ -1248,7 +1254,8 @@
       "go/bonds/aiimage/molecule/molecule.go",
       "go/bonds/aiimage/molecule/browser_js.go",
       "go/internal/hostedwire/client.go",
-      "go/internal/hostedwire/hostedwire.go"
+      "go/internal/hostedwire/hostedwire.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -1270,6 +1277,11 @@
         "mode": "stub-server",
         "path": "go/bonds/aiimage/molecule/molecule_test.go",
         "case": "TestHostedImageTransportAndOptionalOperations"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/ai_bonds_test.go",
+        "case": "TestAppHostedTextAndImageBonds"
       }
     ]
   },
@@ -1839,13 +1851,24 @@
   "@molecule/api-ai-summarization": {
     "status": "verified",
     "implementation": [
-      "go/core/aisummary/summary.go"
+      "go/core/aisummary/summary.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/aisummary/llm/llm_test.go",
         "case": "TestSummariesKeepCompleteSentencesAndRetry"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/ai_bonds_test.go",
+        "case": "TestAppHostedTextAndImageBonds"
+      },
+      {
+        "mode": "contract",
+        "path": "go/core/aisummary/summary_test.go",
+        "case": "TestSummarizationProviderRegistry"
       }
     ]
   },
@@ -1904,7 +1927,8 @@
       "go/bonds/aisummary/molecule/molecule.go",
       "go/bonds/aisummary/molecule/browser_js.go",
       "go/internal/hostedwire/client.go",
-      "go/internal/hostedwire/hostedwire.go"
+      "go/internal/hostedwire/hostedwire.go",
+      "go/app/app.go"
     ],
     "checks": [
       {
@@ -1926,6 +1950,11 @@
         "mode": "stub-server",
         "path": "go/bonds/aisummary/molecule/molecule_test.go",
         "case": "TestHostedSummaryResponseAndRetryContract"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/app/ai_bonds_test.go",
+        "case": "TestAppHostedTextAndImageBonds"
       }
     ]
   },
