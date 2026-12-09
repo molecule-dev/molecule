@@ -5,12 +5,12 @@ use std::panic::{AssertUnwindSafe, resume_unwind};
 use aws_sdk_s3::Client;
 use aws_sdk_s3::config::Credentials;
 use bytes::Bytes;
-use futures_util::FutureExt;
+use futures_util::{FutureExt, StreamExt};
 use molecule_api::deploy_target::{
     DeployContext, DeployError, DeployTarget, File, Id, Manifest, Origin, Phase, Progress, Request,
     Routing, SitePath, UnmatchedPaths,
 };
-use molecule_api::uploads::{Upload, UploadError, UploadProvider};
+use molecule_api::uploads::{SendUploadOptions, Upload, UploadError, UploadProvider, send_upload};
 use molecule_api_s3::{Connection, StaticSite, Uploads};
 use tokio::io::AsyncReadExt;
 use tokio_util::sync::CancellationToken;
@@ -161,6 +161,30 @@ async fn minio_live_upload_contract() {
     let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
     let mut bytes = Vec::new();
     stream.read_to_end(&mut bytes).await.unwrap();
+    assert_eq!(bytes, contents);
+    let stream = store.get_file(&saved.id).await.unwrap().unwrap();
+    let response = send_upload(
+        stream,
+        SendUploadOptions {
+            filename: Some(&saved.filename),
+            inline: true,
+            mime_type: Some(&saved.mimetype),
+            size: Some(saved.size),
+        },
+    );
+    assert_eq!(response.headers()["content-type"], "text/plain");
+    assert_eq!(response.headers()["x-content-type-options"], "nosniff");
+    assert!(
+        response.headers()["content-disposition"]
+            .to_str()
+            .unwrap()
+            .starts_with("inline;")
+    );
+    let mut stream = response.into_body().into_data_stream();
+    let mut bytes = Vec::new();
+    while let Some(chunk) = stream.next().await {
+        bytes.extend_from_slice(&chunk.unwrap());
+    }
     assert_eq!(bytes, contents);
     assert!(store.get_file("../rust-fixture").await.unwrap().is_none());
     store.delete_file(&saved.id).await.unwrap();
