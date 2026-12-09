@@ -5525,6 +5525,11 @@
         "case": "configured_rsa_keys_sign_and_restore_native_postgres_sessions",
         "mode": "local-live",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "configured_rsa_restores_mounted_keys_and_rejects_incomplete_configuration",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs"
       }
     ],
     "implementation": [
@@ -5564,6 +5569,11 @@
       },
       {
         "case": "rsa_pair_persists_restricted_pem_and_loads_escaped_configuration",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs"
+      },
+      {
+        "case": "configured_rsa_restores_mounted_keys_and_rejects_incomplete_configuration",
         "mode": "contract",
         "path": "rust/crates/jwt/tests/jwt_contract.rs"
       }
