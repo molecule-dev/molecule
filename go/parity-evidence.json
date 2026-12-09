@@ -10671,7 +10671,7 @@
     ]
   },
   "@molecule/api-permissions-custom": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/permissions/custom/custom.go",
       "go/bonds/permissions/custom/browser_js.go"
@@ -10696,6 +10696,16 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/permissions-custom"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/custom/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptPermissionDecisions"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/permissions/conformance/permissions_test.go",
+        "case": "TestPermissionEnginesRejectUnsafeGrants"
       }
     ]
   },
