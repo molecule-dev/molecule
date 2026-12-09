@@ -5046,7 +5046,8 @@
     "implementation": [
       "go/bonds/emailsinbound/ses/sns.go",
       "go/bonds/emailsinbound/ses/parse.go",
-      "go/internal/inboundmail/inbound.go"
+      "go/internal/inboundmail/inbound.go",
+      "go/bonds/emailsinbound/ses/browser_js.go"
     ],
     "checks": [
       {
@@ -5058,6 +5059,16 @@
         "mode": "contract",
         "path": "go/bonds/emailsinbound/ses/ses_test.go",
         "case": "TestSESParsesMIMEHeadersOnlyAndSubscriptions"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/emailsinbound/ses/ses_test.go",
+        "case": "TestSESExplicitOriginDoesNotInheritBroaderPins"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-inbound-ses"
       }
     ]
   },
