@@ -90,6 +90,22 @@ func TestStagingComposePortablePortAndLogHelpers(t *testing.T) {
 	}
 }
 
+func TestStagingComposeRejectsIncompleteFrontend(t *testing.T) {
+	project := prepareProject(t, true)
+	if err := os.Remove(filepath.Join(project, "package-lock.json")); err != nil {
+		t.Fatal(err)
+	}
+	driver := New(func(context.Context, string, []string, map[string]string) ([]byte, error) {
+		t.Error("incomplete frontend reached Docker")
+		return nil, nil
+	}, nil)
+	environment := staging.Environment{Slug: "go-incomplete-frontend", Branch: "go-incomplete-frontend"}
+	_, err := driver.Up(t.Context(), environment, staging.Config{ProjectPath: project})
+	if err == nil || !strings.Contains(err.Error(), "package-lock.json") {
+		t.Fatal("staging did not report the missing frontend lockfile")
+	}
+}
+
 func TestStagingComposeLifecycleContract(t *testing.T) {
 	project := prepareProject(t, true)
 	var calls [][]string

@@ -909,7 +909,12 @@ jobs:
         env:
           MOLECULE_TEST_STAGING_DOCKER: '1'
           MOLECULE_TEST_STAGING_UP: '1'
-        run: go test -race -count=1 -v -run '^TestLive(DockerCompose(UpAndDown|APIOnlyUpAndDown|Config)|APIDeploymentArtifact)$' ./staging/dockercompose
+          MOLECULE_TEST_STAGE_NGINX: '1'
+        run: |
+          docker pull nginx@sha256:a8b39bd9cf0f83869a2162827a0caf6137ddf759d50a171451b335cecc87d236
+          go test -race -count=1 -v \
+            -run '^TestLive(DockerCompose(UpAndDown|APIOnlyUpAndDown|Config|OfflineEmbeddingsConfig)|APIDeploymentArtifact|StagingFrontendRoutingAndCache)$' \
+            ./staging/dockercompose
       - name: Wait for vector, search and mail fixtures
         run: |
           for health in \

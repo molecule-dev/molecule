@@ -24,13 +24,17 @@ func projectLayout(root *os.Root) (Layout, error) {
 		info, err := root.Stat(name)
 		return err == nil && info.Mode().IsRegular()
 	}
-	if present("api/go.mod") && present("api/go.sum") {
-		return Layout{APIContext: "api", Frontend: present("app/package.json") && present("package-lock.json")}, nil
+	if present("api/go.mod") {
+		frontend := present("app/package.json")
+		if frontend && (!present("package.json") || !present("package-lock.json")) {
+			return Layout{}, errors.New("staging compose: the frontend requires a workspace package.json and package-lock.json")
+		}
+		return Layout{APIContext: "api", Frontend: frontend}, nil
 	}
-	if present("go.mod") && present("go.sum") {
+	if present("go.mod") {
 		return Layout{APIContext: "."}, nil
 	}
-	return Layout{}, errors.New("staging compose: the Go API requires go.mod and go.sum")
+	return Layout{}, errors.New("staging compose: the Go API requires go.mod")
 }
 
 func writeArtifact(root *os.Root, name string, bytes []byte) error {

@@ -28,6 +28,12 @@ func liveComposeLifecycle(t *testing.T, frontend bool) {
 		t.Skip("requires an opted-in Docker build and the staging images")
 	}
 	project := prepareProject(t, frontend)
+	if !frontend {
+		// A standalone module using only the standard library has no go.sum.
+		if err := os.Remove(filepath.Join(project, "go.sum")); err != nil {
+			t.Fatal(err)
+		}
+	}
 	for name, contents := range map[string]string{
 		"api/go.mod":        "module example.test/go-staging\n\ngo 1.26.0\n",
 		"package.json":      `{"name":"go-staging","version":"1.0.0","private":true,"workspaces":["app"]}`,
