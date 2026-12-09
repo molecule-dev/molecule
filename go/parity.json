@@ -15433,6 +15433,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/pdf-puppeteer"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+          "case": "TestChromiumPopplerPDFLive",
+          "receipt": "go/evidence/local-live-chromium-page-limits-07fb786439.json"
         }
       ],
       "implementation": [
@@ -22291,6 +22297,18 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/screenshots-puppeteer"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+          "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+          "receipt": "go/evidence/local-live-chromium-page-limits-07fb786439.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+          "case": "TestChromiumLiveScreenshotFullPageLimits",
+          "receipt": "go/evidence/local-live-chromium-page-limits-07fb786439.json"
         }
       ],
       "implementation": [
