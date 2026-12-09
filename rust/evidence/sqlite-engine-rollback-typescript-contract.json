@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+  "sourceTree": "09127f9cf89ff6b97c0e5bfe5029269aa40ffa0a",
+  "cases": [
+    "sqlite_engine_rollback_invalidates_every_open_scope",
+    "sqlite_bindings_pragmas_returning_and_rollback",
+    "sqlite_ends_raw_transactions_before_reusing_a_released_connection"
+  ],
+  "reference": {
+    "npm": "@molecule/api-database-sqlite@1.5.0",
+    "gitBlob": "361ddacaa718752308ab4baf0f9e840caa0c6a35",
+    "transport": "Published better-sqlite3 package on a private in-memory database"
+  },
+  "scope": "The published pool and Rust preserved numbered bindings and RETURNING results. Both rejected subsequent writes and commit after a constraint rolled back the engine transaction, and a new pool operation saw only the previously committed row. Rust also exercised nested lease invalidation, abandoned savepoint cleanup, dedicated connection reset, pool lifecycle, migrations, store behavior, and declared capabilities.",
+  "tests": {
+    "passed": 17,
+    "failed": 0,
+    "ignored": 0
+  }
+}

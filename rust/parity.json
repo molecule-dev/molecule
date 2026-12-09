@@ -4959,7 +4959,7 @@
           "case": "postgres_bindings_metadata_errors_and_rollback",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs",
-          "receipt": "rust/evidence/docker-live.json"
+          "receipt": "rust/evidence/postgres-empty-metadata-docker-live.json"
         },
         {
           "case": "Axum and Vite browser journey on PostgreSQL persists account updates and sessions",
@@ -5266,8 +5266,14 @@
         "@molecule/api-database",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "sqlite_engine_rollback_invalidates_every_open_scope",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs",
+          "receipt": "rust/evidence/sqlite-engine-rollback-typescript-contract.json"
+        },
         {
           "case": "sqlite_ends_raw_transactions_before_reusing_a_released_connection",
           "mode": "contract",
@@ -5521,7 +5527,8 @@
         "rust/crates/sqlx/src/sqlite.rs",
         "rust/crates/sqlx/src/migrations.rs",
         "rust/crates/sqlx/src/migrations/sqlite.rs",
-        "rust/crates/sqlx/src/migrations/sqlite/ownership.rs"
+        "rust/crates/sqlx/src/migrations/sqlite/ownership.rs",
+        "rust/crates/sqlx/src/sqlite/transaction.rs"
       ]
     },
     "@molecule/api-deploy-rollout": {
@@ -14362,7 +14369,8 @@
         {
           "case": "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
           "mode": "contract",
-          "path": "rust/crates/inventory/tests/inventory_contract.rs"
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "receipt": "rust/evidence/inventory-published-typescript-contract.json"
         },
         {
           "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
@@ -14399,12 +14407,14 @@
         {
           "case": "invoice_totals_match_typescript_currency_rounding_and_fractional_quantity",
           "mode": "contract",
-          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "receipt": "rust/evidence/invoice-published-typescript-contract.json"
         },
         {
           "case": "sqlite_invoices_scope_records_and_accumulate_payments_without_lost_updates",
           "mode": "contract",
-          "path": "rust/crates/invoice/tests/invoice_contract.rs"
+          "path": "rust/crates/invoice/tests/invoice_contract.rs",
+          "receipt": "rust/evidence/invoice-published-typescript-contract.json"
         },
         {
           "case": "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates",

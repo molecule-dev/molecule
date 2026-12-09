@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "8c23f9feb044b17dcdc1839108af1cc2720bb933",
+  "sourceTree": "09127f9cf89ff6b97c0e5bfe5029269aa40ffa0a",
+  "cases": [
+    "invoice_totals_match_typescript_currency_rounding_and_fractional_quantity",
+    "sqlite_invoices_scope_records_and_accumulate_payments_without_lost_updates",
+    "postgres_invoices_scope_records_and_accumulate_payments_without_lost_updates"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-invoice@1.1.1",
+    "path": "packages/api/resources/invoice/src/mount.ts",
+    "gitBlob": "59a5dd7959db13da3323ced77da00afcd3db7b44",
+    "transport": "Published Express package with the PostgreSQL bond on loopback"
+  },
+  "scope": "The published Express package in a UTC process and Rust on SQLite and PostgreSQL passed all six routes, owner scope, concurrent invoice numbering, fractional items and tax, durable partial and full payments, and deletion. The published response shifts a PostgreSQL DATE by one day in a Europe/Tallinn process. Rust keeps the stored calendar date. Every PostgreSQL test used an isolated rust-prefixed database.",
+  "referenceDifferences": [
+    {
+      "input": "Invoice due_date 2026-12-20T07:30:00+02:00",
+      "referenceProcessTimeZone": "Europe/Tallinn",
+      "typescriptDueDate": "2026-12-19",
+      "rustDueDate": "2026-12-20"
+    }
+  ],
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
