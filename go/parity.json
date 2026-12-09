@@ -15175,6 +15175,12 @@
           "path": "go/bonds/pdf/puppeteer/pdf_test.go",
           "case": "TestChromiumPopplerPDFLive",
           "receipt": "go/evidence/local-live-chromium-pdf-8563b3e060.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/pdf/puppeteer/pdf_test.go",
+          "case": "TestChromiumPopplerPDFLive",
+          "receipt": "go/evidence/local-live-chromium-providers-b0bf8c0a8f.json"
         }
       ],
       "implementation": [
@@ -21955,6 +21961,12 @@
           "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
           "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
           "receipt": "go/evidence/local-live-native-chromium-929b300073.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/screenshots/puppeteer/puppeteer_test.go",
+          "case": "TestChromiumLiveScreenshotPNGJPEGEgress",
+          "receipt": "go/evidence/local-live-chromium-providers-b0bf8c0a8f.json"
         }
       ],
       "implementation": [
