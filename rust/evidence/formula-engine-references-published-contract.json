@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "a2b1f3a34659e5cc081087e4805a7984c51f87bb",
+  "sourceTree": "2cdb21aa0371559eb17194ab955bc69c75a1bb04",
+  "cases": [
+    "formula_reference_helpers_preserve_range_order_duplicates_and_dependency_cycles",
+    "formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies"
+  ],
+  "reference": {
+    "npm": "@molecule/api-formula-engine@1.0.4"
+  },
+  "scope": "The published engine and Rust matched A1 column conversion, absolute and zero-padded references, range normalization and traversal, ordered reference collection with duplicates, selection and cycle results in dependency ordering, exact stored formula text, recomputation after clearing a cycle, and embedded references outside the sheet grid reading as empty. Native arithmetic evaluation retains bounded ranges and formula size.",
+  "tests": {
+    "passed": 7,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -5517,6 +5517,18 @@
         "case": "formula_matches_rounding_and_calendar_boundaries",
         "mode": "contract",
         "path": "rust/crates/formula-engine/tests/formula_contract.rs"
+      },
+      {
+        "case": "formula_reference_helpers_preserve_range_order_duplicates_and_dependency_cycles",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+        "receipt": "rust/evidence/formula-engine-references-published-contract.json"
+      },
+      {
+        "case": "formula_sheet_recomputes_transitive_values_and_clears_cyclic_dependencies",
+        "mode": "contract",
+        "path": "rust/crates/formula-engine/tests/formula_contract.rs",
+        "receipt": "rust/evidence/formula-engine-references-published-contract.json"
       }
     ],
     "implementation": [
