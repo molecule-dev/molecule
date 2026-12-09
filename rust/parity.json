@@ -16467,10 +16467,21 @@
         "@molecule/api-bond",
         "@molecule/api-i18n"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_workflow_contract",
+          "mode": "contract",
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
+        },
+        {
+          "case": "postgres_workflow_contract",
+          "mode": "local-live",
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs",
+          "receipt": "rust/evidence/workflow-postgresql-hosted-live.json"
+        },
+        {
+          "case": "workflow_configuration_preserves_provider_specific_options",
           "mode": "contract",
           "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
         }
@@ -16503,7 +16514,8 @@
         {
           "case": "postgres_workflow_contract",
           "mode": "local-live",
-          "path": "rust/crates/workflow-database/tests/workflow_contract.rs"
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs",
+          "receipt": "rust/evidence/workflow-postgresql-hosted-live.json"
         }
       ],
       "implementation": [

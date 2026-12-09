@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "isolationPrefix": "rust-",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "path": "rust/crates/workflow-database/tests/workflow_contract.rs",
+          "case": "postgres_workflow_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "result": "passed",
+  "runtimeCommit": "e2bdd47ac39e0bd9dea85fba2310fdd484220571",
+  "sourceTree": "6a3164a71149f009a81a26c01de5d8dca963f5bc",
+  "environment": "molecule local Docker Compose",
+  "verifiedAt": "2026-12-09T01:47:18Z",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "scope": "Application workflow facade and database provider through a real PostgreSQL instance, including guarded transitions, chronological history, rollback and conflict handling under concurrent attempts. Scoped records are removed after the test."
+}
