@@ -154,14 +154,23 @@ func (s *session) Close(ctx context.Context) error {
 	if s.conn == nil {
 		return nil
 	}
-	conn := s.conn
+	conn, locked := s.conn, s.locked
 	s.conn, s.locked = nil, false
 	ctx, cancel := context.WithTimeout(ctx, s.timeout)
 	defer cancel()
-	if err := conn.Close(ctx); err != nil {
-		return errors.New("leadership PostgreSQL: failed to close dedicated connection")
+	var unlockErr error
+	if locked && !conn.IsClosed() {
+		// A socket close can return before PostgreSQL has torn down the session.
+		// Release the advisory lock explicitly so a waiting peer can acquire it.
+		var unlocked bool
+		if err := conn.QueryRow(ctx, "SELECT pg_advisory_unlock($1)", s.lockID).Scan(&unlocked); err != nil || !unlocked {
+			unlockErr = errors.New("leadership PostgreSQL: could not confirm advisory lock release")
+		}
 	}
-	return nil
+	if err := conn.Close(ctx); err != nil {
+		return errors.Join(unlockErr, errors.New("leadership PostgreSQL: failed to close dedicated connection"))
+	}
+	return unlockErr
 }
 
 var _ instanceleadership.Session = (*session)(nil)
