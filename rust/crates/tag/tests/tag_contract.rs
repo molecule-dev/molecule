@@ -155,6 +155,29 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, fixture: &str) 
     assert!(record["description"].is_null());
     assert_eq!(record["color"], "#123abc");
     assert_eq!(record["slug"], base);
+    let (status, record) = call(
+        &admin_app,
+        "PATCH",
+        &tag_path,
+        Some(&admin_token),
+        json!({"name": "  "}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(record["name"], "  ");
+    assert_eq!(record["slug"], base);
+    let (status, invalid) = call(
+        &admin_app,
+        "PATCH",
+        &tag_path,
+        Some(&admin_token),
+        json!({"name": null}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+    assert_eq!(invalid["errorKey"], "tag.error.updateFailed");
+    let (_, persisted) = call(&app, "GET", &tag_path, None, Value::Null).await;
+    assert_eq!(persisted["name"], "  ");
 
     let resource = Uuid::new_v4();
     let association = format!("/rust-projects/{resource}/tags");

@@ -79,13 +79,13 @@ impl TagStore {
     pub(crate) async fn update(
         &self,
         id: Uuid,
-        name: Option<&str>,
+        name: Option<Option<&str>>,
         color: Option<Option<&str>>,
         description: Option<Option<&str>>,
     ) -> Result<Option<Record>, DatabaseError> {
         let mut values = vec![(identifier("updatedAt"), Parameter::Timestamp(Utc::now()))];
         if let Some(value) = name {
-            values.push((identifier("name"), Parameter::Text(value)));
+            values.push((identifier("name"), text(value)));
         }
         if let Some(value) = color {
             values.push((identifier("color"), text(value)));

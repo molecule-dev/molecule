@@ -213,12 +213,7 @@ async fn update(
     JsonBody { value: body, .. }: JsonBody<Value>,
 ) -> Result<Json<Record>, Error> {
     let id = app.id(&id)?;
-    let name = optional_text(&app, &body, "name", 100)?.flatten();
-    if name.is_some_and(|name| name.trim().is_empty())
-        || body.get("name").is_some_and(Value::is_null)
-    {
-        return Err(app.invalid_name());
-    }
+    let name = optional_text(&app, &body, "name", 100)?;
     let color = optional_text(&app, &body, "color", 7)?;
     let description = optional_text(&app, &body, "description", usize::MAX)?;
     let tag = app
