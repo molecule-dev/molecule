@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "8eb4737ec1989675736c524cc6464c8d708716f2",
+  "mode": "vendor-live",
+  "exitCode": 0,
+  "recordedAt": "2026-12-09T12:40:07Z",
+  "checks": [
+    {
+      "path": "go/bonds/sms/twilio/twilio_test.go",
+      "case": "TestTwilioSMSCredentialsLive",
+      "status": "passed"
+    }
+  ],
+  "probe": "Authenticated read-only Twilio account metadata GET",
+  "testLogSHA256": "f7965938d2e436f14badebb701494f5a41b70eed8f9b873fe5f0e0ced76148bd"
+}

@@ -9540,6 +9540,30 @@
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/ocr-tesseract"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractLive",
+        "receipt": "go/evidence/local-live-tesseract-raster-4eabf264ba.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractRasterFormatsLive/bmp",
+        "receipt": "go/evidence/local-live-tesseract-raster-4eabf264ba.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractRasterFormatsLive/tiff",
+        "receipt": "go/evidence/local-live-tesseract-raster-4eabf264ba.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractRasterFormatsLive/webp",
+        "receipt": "go/evidence/local-live-tesseract-raster-4eabf264ba.json"
       }
     ]
   },
@@ -15778,7 +15802,8 @@
   "@molecule/api-sms-twilio": {
     "status": "partial",
     "implementation": [
-      "go/bonds/sms/twilio/twilio.go"
+      "go/bonds/sms/twilio/twilio.go",
+      "go/bonds/sms/twilio/browser_js.go"
     ],
     "checks": [
       {
@@ -15791,6 +15816,22 @@
         "path": "go/bonds/sms/twilio/twilio_test.go",
         "case": "TestTwilioSMSCredentialsLive",
         "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioScopesCredentialsAndBlocksRedirects"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/sms-twilio"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/sms/twilio/twilio_test.go",
+        "case": "TestTwilioSMSCredentialsLive",
+        "receipt": "go/evidence/vendor-live-twilio-readonly-8eb4737ec1.json"
       }
     ]
   },
