@@ -553,7 +553,7 @@ jobs:
           cargo +stable test -p molecule-api-sqlx --locked --test store_contract postgres -- --ignored
           cargo +stable test -p molecule-api-feature-flags-database --locked --test feature_flag_contract postgres -- --ignored
           cargo +stable test -p molecule-api-vector --locked --test pgvector_contract -- --ignored
-          cargo +stable test -p molecule-api-search --locked --test database_search_contract postgres_search_contract -- --ignored --exact
+          cargo +stable test -p molecule-api-search --locked --test database_search_contract postgres -- --ignored
           cargo +stable test -p molecule-api-import-export-csv --locked --test import_export_contract postgres_import_export_and_limits -- --ignored --exact
           DATABASE_URL="$MOLECULE_TEST_POSTGRESQL_URL" cargo +stable test -p molecule-api-instance-leadership-postgresql --locked --test leadership_contract -- --ignored
           cargo +stable test -p molecule-api-scheduler-postgresql --locked --test postgres_contract -- --ignored

@@ -2,10 +2,10 @@ use std::sync::Arc;
 
 use molecule_api::{
     bond::{Configure, Registry},
-    database::Database,
+    database::{Cell, DATABASE, Database},
     search::{
         Document, FilterValue, IndexDocument, IndexSchema, SearchClient, SearchClientError,
-        SearchProvider, SearchQuery, SuggestOptions,
+        SearchError, SearchProvider, SearchQuery, SuggestOptions,
     },
 };
 use molecule_api_search::database::{DatabaseSearch, PostgresSearchOptions};
@@ -37,7 +37,15 @@ async fn postgres_search_contract() {
             .await
             .unwrap(),
     );
-    let provider = DatabaseSearch::postgres(database, PostgresSearchOptions::default()).unwrap();
+    let registry = Registry::default();
+    assert!(matches!(
+        DatabaseSearch::postgres_from_registry(&registry, PostgresSearchOptions::default()),
+        Err(SearchError::InvalidConfiguration)
+    ));
+    registry.register(DATABASE, database).unwrap();
+    let provider =
+        DatabaseSearch::postgres_from_registry(&registry, PostgresSearchOptions::default())
+            .unwrap();
     let nonce = Uuid::new_v4().simple().to_string();
     let index = format!("rust-search-{}", &nonce[..16]);
     let outcome = {
@@ -46,6 +54,77 @@ async fn postgres_search_contract() {
         tokio::spawn(async move { contract(Arc::new(provider), &index).await }).await
     };
     provider.delete_index(&index).await.unwrap();
+    outcome.unwrap();
+}
+
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_POSTGRESQL_URL pointing to a rust-prefixed database"]
+async fn postgres_preserves_legacy_metadata_and_optional_text_index() {
+    let address = std::env::var("MOLECULE_TEST_POSTGRESQL_URL")
+        .expect("configure the isolated search database");
+    assert!(
+        address
+            .rsplit_once('/')
+            .is_some_and(|(_, name)| name.starts_with("rust-"))
+    );
+    let database: Arc<dyn Database> = Arc::new(
+        Postgres::open(&address, FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let nonce = Uuid::new_v4().simple().to_string();
+    let prefix = format!("rust_{}_", &nonce[..12]);
+    let table = format!("{prefix}catalogue");
+    let meta = format!("{prefix}schema_meta");
+    let index = "catalogue";
+    let provider = DatabaseSearch::postgres(
+        database.clone(),
+        PostgresSearchOptions {
+            table_prefix: prefix,
+            gin_index: false,
+            ..PostgresSearchOptions::default()
+        },
+    )
+    .unwrap();
+    let outcome = {
+        let database = database.clone();
+        let provider = provider.clone();
+        let table = table.clone();
+        let meta = meta.clone();
+        tokio::spawn(async move {
+            for statement in [
+                format!("CREATE TABLE {table} (id TEXT PRIMARY KEY, document JSONB NOT NULL, search_vector TSVECTOR)"),
+                format!("CREATE TABLE {meta} (table_name TEXT PRIMARY KEY, fields JSONB NOT NULL)"),
+                format!(r#"INSERT INTO {meta} VALUES ('{table}', '{{"price":"number"}}')"#),
+                format!(r#"INSERT INTO {table} VALUES ('rust-ten', '{{"price":10}}', NULL), ('rust-two', '{{"price":2}}', NULL)"#),
+            ] {
+                database.query(&statement, &[]).await.unwrap();
+            }
+
+            provider.create_index(index, Some(&IndexSchema::default())).await.unwrap();
+            let result = database.query(
+                &format!("SELECT count(*)::bigint AS total FROM pg_indexes WHERE schemaname = current_schema() AND tablename = '{table}' AND indexdef LIKE '%USING gin%'"),
+                &[],
+            ).await.unwrap();
+            assert_eq!(result.rows[0].get("total"), Some(&Cell::Integer(1)));
+            let query = serde_json::from_value(json!({"text":"", "sort":[{"field":"price", "direction":"asc"}]})).unwrap();
+            let result = provider.search(index, &query).await.unwrap();
+            assert_eq!(result.hits.iter().map(|hit| hit.id.as_str()).collect::<Vec<_>>(), ["rust-two", "rust-ten"]);
+
+            provider.index(index, "rust-two", &object(json!({"price":2,"title":"Rust turnip"}))).await.unwrap();
+            let query = serde_json::from_value(json!({"text":"turnip", "highlight":true})).unwrap();
+            let result = provider.search(index, &query).await.unwrap();
+            assert_eq!(result.hits[0].highlights["_content"], ["Rust <em>turnip</em>"]);
+            provider.delete_index(index).await.unwrap();
+            let remaining = database.query(&format!("SELECT count(*)::bigint AS total FROM {meta}"), &[]).await.unwrap();
+            assert_eq!(remaining.rows[0].get("total"), Some(&Cell::Integer(0)));
+        }).await
+    };
+    provider.delete_index(index).await.unwrap();
+    database
+        .query(&format!("DROP TABLE IF EXISTS {meta}"), &[])
+        .await
+        .unwrap();
     outcome.unwrap();
 }
 

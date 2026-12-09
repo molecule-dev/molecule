@@ -10,8 +10,10 @@ use std::{
 
 use async_trait::async_trait;
 use molecule_api::{
+    bond::Registry,
     database::{
-        Cell, Database, DatabaseError, ErrorKind, Parameter, Row, Transaction, with_transaction,
+        Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, Row, Transaction,
+        with_transaction,
     },
     search::{
         BulkIndexResult, Document, FieldType, IndexDocument, IndexSchema, SearchError,
@@ -50,6 +52,17 @@ pub struct DatabaseSearch {
 }
 
 impl DatabaseSearch {
+    /// Use the database bonded to this application for PostgreSQL full-text search.
+    pub fn postgres_from_registry(
+        registry: &Registry,
+        options: PostgresSearchOptions,
+    ) -> Result<Self, SearchError> {
+        let database = registry
+            .require(DATABASE)
+            .map_err(|_| SearchError::InvalidConfiguration)?;
+        Self::postgres(database, options)
+    }
+
     pub fn sqlite(database: Arc<dyn Database>) -> Self {
         Self {
             database,
@@ -168,9 +181,6 @@ impl DatabaseSearch {
             format!(
                 "CREATE INDEX IF NOT EXISTS \"idx_{docs}_doc\" ON \"{docs}\" USING GIN(document)"
             ),
-            format!(
-                "CREATE TABLE IF NOT EXISTS \"{meta}\" (table_name TEXT PRIMARY KEY, fields JSONB NOT NULL)"
-            ),
         ] {
             transaction.query(&statement, &[]).await?;
         }
@@ -178,6 +188,12 @@ impl DatabaseSearch {
             transaction.query(&format!("CREATE INDEX IF NOT EXISTS \"idx_{docs}_fts\" ON \"{docs}\" USING GIN(search_vector)"),&[]).await?;
         }
         if let Some(schema) = schema {
+            transaction
+                .query(
+                    &format!("CREATE TABLE IF NOT EXISTS \"{meta}\" (table_name TEXT PRIMARY KEY, fields JSONB NOT NULL)"),
+                    &[],
+                )
+                .await?;
             transaction.query(
                 &format!("INSERT INTO \"{meta}\" (table_name,fields) VALUES ($1,$2) ON CONFLICT (table_name) DO UPDATE SET fields=excluded.fields"),
                 &[Parameter::Text(&docs),Parameter::Json(&schema)],
@@ -242,6 +258,7 @@ impl SearchProvider for DatabaseSearch {
             }
             Backend::Postgres(options) => {
                 let schema = schema
+                    .filter(|schema| !schema.fields.is_empty())
                     .map(|schema| serde_json::to_value(&schema.fields))
                     .transpose()
                     .map_err(|_| SearchError::InvalidInput)?;
@@ -266,7 +283,7 @@ impl SearchProvider for DatabaseSearch {
                     let exists = transaction
                         .query(
                             "SELECT to_regclass($1)::text AS relation",
-                            &[Parameter::Text(&meta)],
+                            &[Parameter::Text(&format!("\"{meta}\""))],
                         )
                         .await?;
                     if exists

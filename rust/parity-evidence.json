@@ -11498,6 +11498,11 @@
         "case": "postgres_search_contract",
         "mode": "local-live",
         "path": "rust/crates/search/tests/database_search_contract.rs"
+      },
+      {
+        "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+        "mode": "local-live",
+        "path": "rust/crates/search/tests/database_search_contract.rs"
       }
     ],
     "implementation": [
