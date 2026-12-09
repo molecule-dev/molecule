@@ -6080,6 +6080,11 @@
         "case": "public_resolver_and_literal_policy_deny_nonpublic_addresses",
         "mode": "contract",
         "path": "rust/crates/http/src/outbound.rs"
+      },
+      {
+        "case": "preview_decodes_utf8_bom_and_the_partial_character_at_the_byte_limit",
+        "mode": "contract",
+        "path": "rust/crates/page-metadata/tests/link_preview_contract.rs"
       }
     ],
     "implementation": [

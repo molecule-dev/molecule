@@ -202,8 +202,9 @@ impl Transport {
             ));
         }
         let bytes = Self::read(response, &current, deadline, self.options.max_body_bytes).await?;
+        let text = bytes.strip_prefix(b"\xef\xbb\xbf").unwrap_or(&bytes);
         Ok(Fetched {
-            body: String::from_utf8_lossy(&bytes).into_owned(),
+            body: String::from_utf8_lossy(text).into_owned(),
             final_url: current,
         })
     }

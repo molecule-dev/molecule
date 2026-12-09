@@ -109,6 +109,26 @@ async fn preview_follows_a_checked_redirect_caps_bodies_and_caches_successes() {
 }
 
 #[tokio::test]
+async fn preview_decodes_utf8_bom_and_the_partial_character_at_the_byte_limit() {
+    let service = Receiver::open().await;
+    let fetch = |max_body_bytes| {
+        LinkPreviews::new(PreviewOptions {
+            fetch: FetchOptions {
+                network: NetworkPolicy::LoopbackOnly(service.address),
+                max_body_bytes,
+                ..FetchOptions::default()
+            },
+            ..PreviewOptions::default()
+        })
+        .unwrap()
+    };
+    let uri = service.uri("/utf8");
+    assert_eq!(fetch(32).fetch_html(&uri).await.unwrap().body, "A📖Z");
+    assert_eq!(fetch(7).fetch_html(&uri).await.unwrap().body, "A\u{fffd}");
+    assert_eq!(fetch(3).fetch_html(&uri).await.unwrap().body, "");
+}
+
+#[tokio::test]
 async fn preview_enforces_network_content_redirect_and_timeout_errors() {
     let service = Receiver::open().await;
     let public = LinkPreviews::new(PreviewOptions::default()).unwrap();
@@ -206,6 +226,7 @@ impl Receiver {
             )
             .route("/pages/final", get(final_page))
             .route("/large", get(large_page))
+            .route("/utf8", get(|| async { Html("\u{feff}A📖Z") }))
             .route(
                 "/foreign",
                 get(|| async { Redirect::temporary("https://example.test") }),
@@ -247,10 +268,8 @@ impl Drop for Receiver {
 
 async fn final_page(State(hits): State<Arc<AtomicUsize>>, headers: HeaderMap) -> Response {
     if headers[header::USER_AGENT] != DEFAULT_USER_AGENT
-        || !headers[header::ACCEPT]
-            .to_str()
-            .unwrap()
-            .contains("text/html")
+        || headers[header::ACCEPT] != "text/html,application/xhtml+xml;q=0.9,*/*;q=0.1"
+        || headers[header::ACCEPT_LANGUAGE] != "en;q=0.9, *;q=0.5"
     {
         return StatusCode::BAD_REQUEST.into_response();
     }
