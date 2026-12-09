@@ -5,10 +5,12 @@ import (
 	"context"
 	"errors"
 	"net"
+	"net/http"
 	"net/url"
 	"os"
 	"strings"
 	"sync/atomic"
+	"time"
 
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awsconfig "github.com/aws/aws-sdk-go-v2/config"
@@ -16,22 +18,39 @@ import (
 	"github.com/aws/aws-sdk-go-v2/service/translate/types"
 	"github.com/aws/smithy-go"
 
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/internal/translatewire"
 )
 
 // Config sets the AWS region, endpoint, or an explicit credential provider.
 type Config struct {
-	Region, Endpoint string
-	Credentials      aws.CredentialsProvider
+	Region      string
+	Endpoint    string                  `json:"-"`
+	Credentials aws.CredentialsProvider `json:"-"`
 }
+
+func (Config) String() string     { return "Amazon Translate configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	client *translate.Client
 	sent   atomic.Int64
 }
 
+func (*Provider) String() string     { return "Amazon Translate provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 var _ translation.Provider = (*Provider)(nil)
+
+// SecretDefinitions describes shared AWS credentials and the Translate region.
+func SecretDefinitions() []secrets.Definition {
+	return []secrets.Definition{
+		{Key: "AWS_ACCESS_KEY_ID", Description: "AWS access key for the configured translation deployment", HelpURL: "https://console.aws.amazon.com/iam/"},
+		{Key: "AWS_SECRET_ACCESS_KEY", Description: "Secret for the AWS access key", HelpURL: "https://console.aws.amazon.com/iam/"},
+		{Key: "AWS_TRANSLATE_REGION", Description: "AWS region for Translate and Comprehend language detection", Required: new(false), Example: "us-east-1", Default: new("us-east-1")},
+	}
+}
 
 // Open resolves the region and prepares the AWS client.
 func Open(ctx context.Context, config Config) (*Provider, error) {
@@ -44,13 +63,17 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 	if config.Region == "" {
 		config.Region = "us-east-1"
 	}
+	deploymentEndpoint := os.Getenv("AWS_TRANSLATE_ENDPOINT")
 	if config.Endpoint == "" {
-		config.Endpoint = os.Getenv("AWS_TRANSLATE_ENDPOINT")
+		config.Endpoint = deploymentEndpoint
+	} else if config.Endpoint != deploymentEndpoint && config.Credentials == nil {
+		return nil, errors.New("amazon translation: an explicit endpoint requires scoped credentials")
 	}
 	if config.Endpoint != "" && !secureEndpoint(config.Endpoint) {
 		return nil, errors.New("amazon translation: invalid HTTPS endpoint")
 	}
-	options := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(config.Region)}
+	clientHTTP := &http.Client{Timeout: 30 * time.Second, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	options := []func(*awsconfig.LoadOptions) error{awsconfig.WithRegion(config.Region), awsconfig.WithHTTPClient(clientHTTP)}
 	if config.Credentials != nil {
 		options = append(options, awsconfig.WithCredentialsProvider(config.Credentials))
 	}

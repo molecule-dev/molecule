@@ -1,11 +1,14 @@
 package amazon_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/aws/aws-sdk-go-v2/credentials"
@@ -94,5 +97,43 @@ func TestAmazonTranslationLive(t *testing.T) {
 	})
 	if err != nil || len(result.Translations) != 1 || !strings.Contains(result.Translations[0].Text, "go-fixture") {
 		t.Fatalf("live AWS Translate failed its protected-text contract: %v", err)
+	}
+}
+
+func TestAmazonTranslateCredentialScopeAndRedirects(t *testing.T) {
+	t.Setenv("AWS_TRANSLATE_ENDPOINT", "")
+	var received, redirected atomic.Int32
+	sink := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Add(1)
+		w.WriteHeader(http.StatusBadRequest)
+	}))
+	defer sink.Close()
+	source := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		received.Add(1)
+		if r.Header.Get("X-Amz-Security-Token") != "go-fixture-session" {
+			t.Error("the scoped fixture did not receive its explicit signing credential")
+		}
+		http.Redirect(w, r, sink.URL+"/go-redirect-target", http.StatusTemporaryRedirect)
+	}))
+	defer source.Close()
+	if provider, err := amazon.Open(t.Context(), amazon.Config{Endpoint: source.URL}); provider != nil || err == nil || received.Load() != 0 {
+		t.Fatal("an explicit override accepted ambient AWS credentials")
+	}
+	config := amazon.Config{Endpoint: source.URL, Credentials: credentials.NewStaticCredentialsProvider("go-fixture-access", "go-fixture-secret", "go-fixture-session")}
+	provider, err := amazon.Open(t.Context(), config)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Translate(t.Context(), translation.Request{Texts: []string{"Go fixture"}, SourceLang: "en", TargetLang: "de"}); err == nil || received.Load() == 0 || redirected.Load() != 0 {
+		t.Fatal("a signed AWS request followed a redirect or silently accepted one")
+	}
+	config.Endpoint = "https://go-user:go-fixture-url-password@example.invalid"
+	encoded, err := json.Marshal(config)
+	diagnostic := string(encoded) + fmt.Sprintf("%+v %#v %+v", config, config, provider)
+	if err != nil || strings.Contains(diagnostic, "go-fixture-secret") || strings.Contains(diagnostic, "go-fixture-session") || strings.Contains(diagnostic, "go-fixture-url-password") {
+		t.Fatal("the translation configuration or provider exposed a credential")
+	}
+	if definitions := amazon.SecretDefinitions(); len(definitions) != 3 || definitions[2].Default == nil || *definitions[2].Default != "us-east-1" {
+		t.Fatal("the translation provider lost its secret definitions or documented region default")
 	}
 }
