@@ -40,13 +40,20 @@ pub struct Hit {
 pub struct WebSearchError {
     pub kind: HttpError,
     pub error_key: Option<String>,
+    /// The HTTP response status, or zero when the request did not reach a response.
+    pub status: u16,
 }
 
 impl From<HttpError> for WebSearchError {
     fn from(kind: HttpError) -> Self {
+        let status = match kind {
+            HttpError::Rejected(status) => status,
+            _ => 0,
+        };
         Self {
             kind,
             error_key: None,
+            status,
         }
     }
 }

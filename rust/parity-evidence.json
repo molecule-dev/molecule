@@ -12982,6 +12982,11 @@
   "@molecule/api-web-search-brave": {
     "checks": [
       {
+        "case": "brave_detailed_failures_preserve_status_without_vendor_response_text",
+        "mode": "stub-server",
+        "path": "rust/crates/web-search/tests/web_search_contract.rs"
+      },
+      {
         "case": "brave_preserves_query_localization_result_order_and_redacts_refusals",
         "mode": "stub-server",
         "path": "rust/crates/web-search/tests/web_search_contract.rs"
@@ -12996,7 +13001,7 @@
     "implementation": [
       "rust/crates/web-search/src/brave.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-web-search-molecule": {
     "checks": [

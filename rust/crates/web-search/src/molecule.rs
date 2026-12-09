@@ -82,6 +82,7 @@ fn rejected(status: u16, error_key: &'static str) -> WebSearchError {
     WebSearchError {
         kind: HttpError::Rejected(status),
         error_key: Some(error_key.to_owned()),
+        status,
     }
 }
 
@@ -123,8 +124,12 @@ impl WebSearchProvider for Molecule {
             return Err(WebSearchError {
                 kind: HttpError::Rejected(status.as_u16()),
                 error_key,
+                status: status.as_u16(),
             });
         }
-        Ok(json(response).await?)
+        json(response).await.map_err(|kind| WebSearchError {
+            status: status.as_u16(),
+            ..kind.into()
+        })
     }
 }

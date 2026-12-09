@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
+use std::time::Duration;
 
 use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, StatusCode, header};
@@ -8,8 +9,11 @@ use axum::routing::{get, post};
 use axum::{Json, Router};
 use molecule_api::bond::Registry;
 use molecule_api::http::HttpError;
+use molecule_api::secrets::Definitions;
 use molecule_api::web_search::{Options, WEB_SEARCH, WebSearchProvider};
-use molecule_api_web_search::{Brave, BraveConfig, Molecule, MoleculeConfig};
+use molecule_api_web_search::{
+    Brave, BraveConfig, Molecule, MoleculeConfig, register_brave_definitions,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -34,6 +38,11 @@ async fn brave(
     let reply = match query.get("q").map(String::as_str) {
         Some("rust-refused") => (StatusCode::TOO_MANY_REQUESTS,"rust-synthetic-credential must stay out of errors").into_response(),
         Some("rust-empty") => Json(json!({})).into_response(),
+        Some("rust-unreadable") => (StatusCode::OK, "rust fixture response with no JSON").into_response(),
+        Some("rust-delayed") => {
+            tokio::time::sleep(Duration::from_millis(200)).await;
+            Json(json!({})).into_response()
+        }
         _ => Json(json!({"query":{"original":"rust search"},"web":{"results":[
             {"title":"Rust language","url":"https://www.rust-lang.org/","description":"A systems programming language"},
             {"title":"Rust Book","url":"https://doc.rust-lang.org/book/","description":""}
@@ -93,7 +102,11 @@ async fn brave_preserves_query_localization_result_order_and_redacts_refusals() 
     let registry = Registry::default();
     assert!(registry.get(WEB_SEARCH).is_none());
     registry.bond(WEB_SEARCH, Arc::new(provider));
-    let provider = registry.require(WEB_SEARCH).unwrap();
+    let provider = Brave::application_provider(&registry).unwrap();
+    assert!(Arc::ptr_eq(
+        &provider,
+        &registry.require(WEB_SEARCH).unwrap()
+    ));
     assert_eq!(provider.name(), "brave");
     let result = provider
         .search(
@@ -138,10 +151,10 @@ async fn brave_preserves_query_localization_result_order_and_redacts_refusals() 
         .search("rust-refused", &Options::default())
         .await
         .unwrap_err();
-    assert_eq!(err.kind, HttpError::Rejected(429));
+    assert_eq!((err.kind, err.status), (HttpError::Rejected(429), 429));
     assert!(!format!("{err:?}").contains("rust-synthetic-credential"));
     observed.try_recv().unwrap();
-    for query in [" \t".to_owned(), "🚀".repeat(201)] {
+    for query in [" \t".to_owned(), "\u{feff}".to_owned(), "🚀".repeat(201)] {
         assert_eq!(
             provider
                 .search(&query, &Options::default())
@@ -152,6 +165,94 @@ async fn brave_preserves_query_localization_result_order_and_redacts_refusals() 
         );
     }
     assert!(observed.try_recv().is_err());
+    task.abort();
+}
+
+#[tokio::test]
+async fn brave_detailed_failures_preserve_status_without_vendor_response_text() {
+    let definitions = Definitions::default();
+    register_brave_definitions(&definitions);
+    let api_key = definitions.get("BRAVE_SEARCH_API_KEY").unwrap();
+    assert!(api_key.required && api_key.default.is_none());
+    let registry = Registry::default();
+    let default = Brave::application_provider(&registry).unwrap();
+    assert!(Arc::ptr_eq(
+        &default,
+        &Brave::application_provider(&registry).unwrap()
+    ));
+
+    let (base, mut observed, task) = listener().await;
+    let config = || BraveConfig {
+        base_url: base.clone(),
+        defaults: Options {
+            count: Some(9),
+            country: Some("us".to_owned()),
+            search_lang: Some("en".to_owned()),
+        },
+        ..BraveConfig::default()
+    };
+    let missing = Brave::new(None, config()).unwrap();
+    let error = missing
+        .search("rust-key-check", &Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (error.kind, error.status),
+        (HttpError::InvalidConfiguration, 0)
+    );
+    assert!(observed.try_recv().is_err());
+
+    let provider = Brave::new(Some("rust-brave-fixture"), config()).unwrap();
+    let unreadable = provider
+        .search("rust-unreadable", &Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (unreadable.kind, unreadable.status),
+        (HttpError::InvalidResponse, 200)
+    );
+    assert!(!unreadable.to_string().contains("rust fixture response"));
+    observed.try_recv().unwrap();
+    let refusal = provider
+        .search("rust-refused", &Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!(
+        (refusal.kind, refusal.status),
+        (HttpError::Rejected(429), 429)
+    );
+    assert!(!format!("{refusal:?}").contains("rust-synthetic-credential"));
+    observed.try_recv().unwrap();
+    provider
+        .search(
+            "rust-empty",
+            &Options {
+                count: Some(0),
+                country: Some(String::new()),
+                search_lang: Some(String::new()),
+            },
+        )
+        .await
+        .unwrap();
+    let Call::Brave(_, query) = observed.try_recv().unwrap() else {
+        panic!("expected a Brave request");
+    };
+    assert_eq!(query["count"], "1");
+    assert!(!query.contains_key("country") && !query.contains_key("search_lang"));
+
+    let limited = Brave::new(
+        Some("rust-brave-fixture"),
+        BraveConfig {
+            timeout: Duration::from_millis(30),
+            ..config()
+        },
+    )
+    .unwrap();
+    let expired = limited
+        .search("rust-delayed", &Options::default())
+        .await
+        .unwrap_err();
+    assert_eq!((expired.kind, expired.status), (HttpError::TimedOut, 0));
     task.abort();
 }
 
