@@ -5607,27 +5607,32 @@
         {
           "case": "resend_preserves_address_attachment_and_delivery_contract_without_leaking_errors",
           "mode": "stub-server",
-          "path": "rust/crates/email/tests/resend_contract.rs"
+          "path": "rust/crates/email/tests/resend_contract.rs",
+          "receipt": "rust/evidence/resend-http-contract.json"
         },
         {
           "case": "resend_fails_closed_without_credentials_sender_or_secure_endpoint",
           "mode": "contract",
-          "path": "rust/crates/email/tests/resend_contract.rs"
+          "path": "rust/crates/email/tests/resend_contract.rs",
+          "receipt": "rust/evidence/resend-http-contract.json"
         },
         {
           "case": "resend_resolves_scoped_rotations_and_its_optional_sender_at_send_time",
           "mode": "stub-server",
-          "path": "rust/crates/email/tests/resend_contract.rs"
+          "path": "rust/crates/email/tests/resend_contract.rs",
+          "receipt": "rust/evidence/resend-http-contract.json"
         },
         {
           "case": "resend_direct_client_exposes_status_and_code_with_redacted_error_formatting",
           "mode": "stub-server",
-          "path": "rust/crates/email/tests/resend_contract.rs"
+          "path": "rust/crates/email/tests/resend_contract.rs",
+          "receipt": "rust/evidence/resend-http-contract.json"
         },
         {
           "case": "resend_reports_scoped_throttled_failure_classes_without_provider_content",
           "mode": "stub-server",
-          "path": "rust/crates/email/tests/resend_contract.rs"
+          "path": "rust/crates/email/tests/resend_contract.rs",
+          "receipt": "rust/evidence/resend-http-contract.json"
         }
       ],
       "implementation": [

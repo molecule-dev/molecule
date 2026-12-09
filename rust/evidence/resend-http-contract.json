@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "702609df7164ed05f5e9289b6861fd6fb2d33370",
+  "sourceTree": "12ac847b2ff7a83eb44b68f72925e8386ca149a9",
+  "verifiedAt": "2026-12-09T07:40:46Z",
+  "environment": "molecule Cloud with a native Axum loopback server",
+  "isolationPrefix": "rust-",
+  "vendorCredentialNamesPresent": 0,
+  "scope": "The HTTP fixture verified the Resend request shape, attachment encodings, sender fallback, late credentials and endpoint settings, and an empty successful response. It also checked typed JSON and non-JSON rejections, transport failure, disabled redirects, and throttled analytics that exclude message and provider content. Only loopback HTTP requests were made.",
+  "cases": [
+    "resend_preserves_address_attachment_and_delivery_contract_without_leaking_errors",
+    "resend_fails_closed_without_credentials_sender_or_secure_endpoint",
+    "resend_resolves_scoped_rotations_and_its_optional_sender_at_send_time",
+    "resend_direct_client_exposes_status_and_code_with_redacted_error_formatting",
+    "resend_reports_scoped_throttled_failure_classes_without_provider_content"
+  ],
+  "tests": {
+    "passed": 5,
+    "failed": 0,
+    "ignored": 0
+  }
+}

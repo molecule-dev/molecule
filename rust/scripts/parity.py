@@ -105,6 +105,8 @@ def validate_evidence(name: str, port: dict) -> None:
             validate_credential_receipt(name, check)
         if check["mode"] == "local-live" and "receipt" in check:
             validate_service_receipt(name, check)
+        if check["mode"] == "stub-server" and "receipt" in check:
+            validate_stub_receipt(name, check)
 
 
 def evidence_path(name: str, relative: str) -> Path:
@@ -265,6 +267,28 @@ def validate_local_recheck(name: str, relative: str) -> None:
         if source.suffix != ".rs" or case.get("result") != "passed":
             raise ValueError(f"Invalid local service case for {name}")
         validate_rust_test(name, source, case["case"])
+
+
+def validate_stub_receipt(name: str, check: dict) -> None:
+    """Tie a loopback run to its Rust case and require passing results for each listed test."""
+    path = evidence_path(name, check["receipt"])
+    receipt = load_json(path)
+    cases = receipt.get("cases", [])
+    if (
+        not path.is_relative_to(RUST / "evidence")
+        or receipt.get("schemaVersion") != 1
+        or receipt.get("mode") != "stub-server"
+        or receipt.get("result") != "passed"
+        or not re.fullmatch(r"[a-f0-9]{40}", receipt.get("runtimeCommit", ""))
+        or not re.fullmatch(r"[a-f0-9]{40}", receipt.get("sourceTree", ""))
+        or check["case"] not in cases
+        or len(set(cases)) != len(cases)
+        or receipt.get("tests") != {"passed": len(cases), "failed": 0, "ignored": 0}
+    ):
+        raise ValueError(f"Invalid loopback contract receipt for {name}")
+    source = evidence_path(name, check["path"])
+    for case in cases:
+        validate_rust_test(name, source, case)
 
 
 def scorecard(packages: dict) -> str:

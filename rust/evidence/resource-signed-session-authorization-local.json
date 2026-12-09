@@ -1,0 +1,76 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "a97c5902efe8bcad12416a2efff6084a8b788f87",
+  "sourceTree": "af78bb491d1ef6b25af964b35bc4bbf8def2a97d",
+  "verifiedAt": "2026-12-09T07:45:51Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Authenticated HTTP cases on both databases exercised signed roomType and grade permissions, an admin role for product, a strict boolean admin claim for inventory, and the existing status permission. The tests refused an unrelated room-type permission on product and a non-boolean admin claim on inventory. Existing trusted application claims remained scoped to the authenticated user.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_grades_scope_records_and_preserve_academic_wire_shapes",
+          "path": "rust/crates/grade/tests/grade_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_inventory_keeps_reservations_and_stock_ledger_consistent",
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "sqlite_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_grades_scope_records_and_preserve_academic_wire_shapes",
+          "path": "rust/crates/grade/tests/grade_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_inventory_keeps_reservations_and_stock_ledger_consistent",
+          "path": "rust/crates/inventory/tests/inventory_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_products_support_catalog_variants_and_atomic_soft_delete",
+          "path": "rust/crates/product/tests/product_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_room_type_catalog_enforces_admin_inventory_and_public_listing",
+          "path": "rust/crates/room-type/tests/room_type_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_status_page_roles_snapshots_incidents_and_cascading_delete",
+          "path": "rust/crates/status-page/tests/status_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 10,
+    "failed": 0,
+    "ignored": 0
+  }
+}
