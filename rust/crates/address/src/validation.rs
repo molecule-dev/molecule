@@ -1,7 +1,7 @@
 use molecule_api::middleware::validation::{Schema, SerdeSchema, ValidationIssue};
 use serde_json::{Map, Value};
 
-use crate::store::Patch;
+use crate::store::{DefaultAddressKind, Patch};
 
 type Validated<T> = Result<T, Vec<ValidationIssue>>;
 
@@ -92,17 +92,11 @@ fn country_issues(value: &str, length: usize, issues: &mut Vec<ValidationIssue>)
     }
 }
 
-pub(super) fn default_address(input: Value) -> Validated<Patch> {
+pub(super) fn default_address(input: Value) -> Validated<DefaultAddressKind> {
     let object = object(&input)?;
     match object.get("kind").and_then(Value::as_str) {
-        Some("shipping") => Ok(Patch {
-            is_default_shipping: Some(true),
-            ..Patch::default()
-        }),
-        Some("billing") => Ok(Patch {
-            is_default_billing: Some(true),
-            ..Patch::default()
-        }),
+        Some("shipping") => Ok(DefaultAddressKind::Shipping),
+        Some("billing") => Ok(DefaultAddressKind::Billing),
         _ => Err(vec![ValidationIssue::new(
             "kind",
             "Invalid option: expected one of \"shipping\"|\"billing\"",

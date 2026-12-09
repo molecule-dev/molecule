@@ -12,7 +12,10 @@ use molecule_api_auth::{Auth, AuthenticationError};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
-use crate::{store::Store, validation};
+use crate::{
+    store::{Address, DefaultAddressKind, Store},
+    validation,
+};
 
 struct StateData {
     auth: Auth,
@@ -36,6 +39,30 @@ impl Addresses {
             .route("/addresses/{id}", get(read).patch(update).delete(remove))
             .route("/addresses/{id}/default", post(set_default))
             .with_state(self.0.clone())
+    }
+
+    /// Count addresses owned by the authenticated user.
+    pub async fn count_addresses(&self, user: Uuid) -> Result<u64, DatabaseError> {
+        self.0.store.count(user).await
+    }
+
+    /// Read the authenticated user's selected address for checkout or billing.
+    pub async fn get_default_address(
+        &self,
+        user: Uuid,
+        kind: DefaultAddressKind,
+    ) -> Result<Option<Address>, DatabaseError> {
+        self.0.store.get_default(user, kind).await
+    }
+
+    /// Set the selected address for this user. Returns false for an unknown or foreign address.
+    pub async fn set_default_address(
+        &self,
+        user: Uuid,
+        id: Uuid,
+        kind: DefaultAddressKind,
+    ) -> Result<bool, DatabaseError> {
+        self.0.store.set_default(user, id, kind).await
     }
 }
 
@@ -174,19 +201,17 @@ async fn set_default(
     value: Result<JsonBody<Value>, BodyRejection>,
 ) -> ResultResponse {
     let user = owner(&state, &headers, &Method::POST).await?;
-    let patch = validation::default_address(body(value)?).map_err(issues)?;
+    let kind = validation::default_address(body(value)?).map_err(issues)?;
     let id = Uuid::parse_str(&id).map_err(|_| missing())?;
-    state
-        .store
-        .update(user, id, patch)
-        .await
-        .map_err(|_| {
-            server_error(
-                "address.error.setDefaultFailed",
-                "Failed to set default address",
-            )
-        })?
-        .ok_or_else(missing)?;
+    let updated = state.store.set_default(user, id, kind).await.map_err(|_| {
+        server_error(
+            "address.error.setDefaultFailed",
+            "Failed to set default address",
+        )
+    })?;
+    if !updated {
+        return Err(missing());
+    }
     Ok(StatusCode::NO_CONTENT.into_response())
 }
 

@@ -4,7 +4,7 @@ use axum::Router;
 use axum::body::{Body, to_bytes};
 use axum::http::{Request, StatusCode, header};
 use molecule_api::database::{Database, Parameter};
-use molecule_api_address::Addresses;
+use molecule_api_address::{Addresses, DefaultAddressKind};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -135,6 +135,31 @@ async fn address_contract(database: Arc<dyn Database>) {
     let (status, second) = call(&app, "POST", "/addresses", Some(&token), body).await;
     assert_eq!(status, StatusCode::CREATED);
     let second_path = format!("/addresses/{}", second["id"].as_str().unwrap());
+    assert_eq!(address.count_addresses(user).await.unwrap(), 2);
+    assert_eq!(address.count_addresses(stranger).await.unwrap(), 0);
+    let shipping = address
+        .get_default_address(user, DefaultAddressKind::Shipping)
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(shipping.id, second["id"].as_str().unwrap());
+    assert!(
+        address
+            .get_default_address(user, DefaultAddressKind::Billing)
+            .await
+            .unwrap()
+            .is_none()
+    );
+    assert!(
+        !address
+            .set_default_address(
+                stranger,
+                Uuid::parse_str(&shipping.id).unwrap(),
+                DefaultAddressKind::Billing,
+            )
+            .await
+            .unwrap()
+    );
     let (status, list) = call(&app, "GET", "/addresses", Some(&token), Value::Null).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(list["data"][0]["id"], second["id"]);
@@ -192,6 +217,17 @@ async fn address_contract(database: Arc<dyn Database>) {
     assert_eq!(updated["countryIso"], "GB");
     assert_eq!(updated["isDefaultShipping"], true);
     assert_eq!(updated["isDefaultBilling"], true);
+    assert_eq!(updated["updatedAt"], first["updatedAt"]);
+    let (status, unchanged) = call(
+        &app,
+        "PATCH",
+        &first_path,
+        Some(&token),
+        json!({"userId":stranger}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(updated, unchanged);
     let (status, _) = call(
         &app,
         "DELETE",
@@ -201,10 +237,20 @@ async fn address_contract(database: Arc<dyn Database>) {
     )
     .await;
     assert_eq!(status, StatusCode::NOT_FOUND);
-    for path in [first_path, second_path] {
-        let (status, _) = call(&app, "DELETE", &path, Some(&token), Value::Null).await;
-        assert_eq!(status, StatusCode::NO_CONTENT);
+    let (status, _) = call(&app, "DELETE", &first_path, Some(&token), Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
+    assert_eq!(address.count_addresses(user).await.unwrap(), 1);
+    for kind in [DefaultAddressKind::Shipping, DefaultAddressKind::Billing] {
+        assert!(
+            address
+                .get_default_address(user, kind)
+                .await
+                .unwrap()
+                .is_none()
+        );
     }
+    let (status, _) = call(&app, "DELETE", &second_path, Some(&token), Value::Null).await;
+    assert_eq!(status, StatusCode::NO_CONTENT);
     let (_, list) = call(&app, "GET", "/addresses", Some(&token), Value::Null).await;
     assert_eq!(list["data"], json!([]));
     for id in [user, stranger] {

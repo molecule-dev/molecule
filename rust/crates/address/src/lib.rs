@@ -5,3 +5,4 @@ mod store;
 mod validation;
 
 pub use routes::Addresses;
+pub use store::{Address, DefaultAddressKind};

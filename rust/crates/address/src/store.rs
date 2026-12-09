@@ -63,24 +63,41 @@ where
     Ok(Some(T::deserialize(deserializer)?))
 }
 
+/// A saved shipping or billing address.
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
-pub(crate) struct Address {
-    id: String,
-    user_id: String,
-    label: Option<String>,
-    recipient_name: String,
-    line1: String,
-    line2: Option<String>,
-    city: String,
-    region: Option<String>,
-    postal_code: String,
-    country_iso: String,
-    phone: Option<String>,
-    is_default_shipping: bool,
-    is_default_billing: bool,
-    created_at: String,
-    updated_at: String,
+pub struct Address {
+    pub id: String,
+    pub user_id: String,
+    pub label: Option<String>,
+    pub recipient_name: String,
+    pub line1: String,
+    pub line2: Option<String>,
+    pub city: String,
+    pub region: Option<String>,
+    pub postal_code: String,
+    pub country_iso: String,
+    pub phone: Option<String>,
+    pub is_default_shipping: bool,
+    pub is_default_billing: bool,
+    pub created_at: String,
+    pub updated_at: String,
+}
+
+#[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "lowercase")]
+pub enum DefaultAddressKind {
+    Shipping,
+    Billing,
+}
+
+impl DefaultAddressKind {
+    fn flag(self) -> &'static str {
+        match self {
+            Self::Shipping => "isDefaultShipping",
+            Self::Billing => "isDefaultBilling",
+        }
+    }
 }
 
 pub(crate) struct Store {
@@ -133,6 +150,42 @@ impl Store {
         records.into_iter().map(Address::try_from).collect()
     }
 
+    pub(crate) async fn count(&self, user: Uuid) -> Result<u64, DatabaseError> {
+        DataStore::new(self.database.clone())
+            .count(&self.table, &[owner(user)])
+            .await
+    }
+
+    pub(crate) async fn get_default(
+        &self,
+        user: Uuid,
+        kind: DefaultAddressKind,
+    ) -> Result<Option<Address>, DatabaseError> {
+        let filter = Filter {
+            column: name(kind.flag()),
+            comparison: Comparison::Equal(Parameter::Boolean(true)),
+        };
+        DataStore::new(self.database.clone())
+            .find_one(&self.table, &[owner(user), filter])
+            .await?
+            .map(Address::try_from)
+            .transpose()
+    }
+
+    pub(crate) async fn set_default(
+        &self,
+        user: Uuid,
+        id: Uuid,
+        kind: DefaultAddressKind,
+    ) -> Result<bool, DatabaseError> {
+        let patch = Patch {
+            is_default_shipping: (kind == DefaultAddressKind::Shipping).then_some(true),
+            is_default_billing: (kind == DefaultAddressKind::Billing).then_some(true),
+            ..Patch::default()
+        };
+        Ok(self.update(user, id, patch).await?.is_some())
+    }
+
     pub(crate) async fn read(
         &self,
         user: Uuid,
@@ -151,6 +204,10 @@ impl Store {
         id: Uuid,
         patch: Patch,
     ) -> Result<Option<Address>, DatabaseError> {
+        let fields = patch.fields();
+        if fields.is_empty() {
+            return self.read(user, id).await;
+        }
         let mut transaction = self.database.begin().await?;
         let store = DataStore::in_transaction(transaction.as_mut());
         let filters = owned(user, id);
@@ -159,8 +216,6 @@ impl Store {
             return Ok(None);
         }
         self.clear_defaults(&store, user, Some(id), &patch).await?;
-        let mut fields = patch.fields();
-        fields.push((name("updatedAt"), Parameter::Timestamp(Utc::now())));
         let record = store
             .update_where(&self.table, &filters, &fields)
             .await?
@@ -191,13 +246,14 @@ impl Store {
         keep: Option<Uuid>,
         patch: &Patch,
     ) -> Result<(), DatabaseError> {
-        for (requested, column) in [
-            (patch.is_default_shipping, "isDefaultShipping"),
-            (patch.is_default_billing, "isDefaultBilling"),
+        for (requested, kind) in [
+            (patch.is_default_shipping, DefaultAddressKind::Shipping),
+            (patch.is_default_billing, DefaultAddressKind::Billing),
         ] {
             if requested != Some(true) {
                 continue;
             }
+            let column = kind.flag();
             let mut filters = vec![
                 owner(user),
                 Filter {
