@@ -18,6 +18,7 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/resources/firmware"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteFirmwareHTTP(t *testing.T) {
@@ -110,6 +111,17 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 	f.call(200, "GET", root+"?page=0b1&limit=%EF%BB%BF0x1", owner, "")
 	f.call(400, "POST", root, owner, `{"version":"go-test","device_type":"go-test","file_size":"-1"}`)
 	f.call(400, "POST", root, owner, `{"version":"go-test","device_type":"go-test","file_size":"0x1_00"}`)
+	var rejection struct {
+		Error  string             `json:"error"`
+		Errors []validation.Issue `json:"errors"`
+	}
+	invalid := f.call(400, "POST", root, owner, `{"version":"","device_type":null,"file_size":true,"download_url":"go-relative"}`)
+	if json.Unmarshal(invalid.Body.Bytes(), &rejection) != nil || rejection.Error != "Validation failed" ||
+		len(rejection.Errors) != 3 || rejection.Errors[0].Field != "version" || rejection.Errors[0].Code != "too_small" ||
+		rejection.Errors[1].Field != "device_type" || rejection.Errors[1].Code != "invalid_type" ||
+		rejection.Errors[2].Field != "download_url" || rejection.Errors[2].Code != "invalid_format" {
+		t.Fatal("firmware validation did not keep the shape or order of the published diagnostics")
+	}
 	var version firmware.Version
 	result := f.call(201, "POST", root, owner, `{"owner_id":"`+otherID+`","version":"go-v2","device_type":"go-probe",`+
 		`"download_url":"https://example.test/go-probe.bin","file_size":"\ufeff0x100","checksum":"go-synthetic-checksum","status":"published"}`)
@@ -126,6 +138,10 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 	if json.Unmarshal(f.call(200, "PUT", uppercaseVersionPath, owner, `{"release_notes":"Go release notes","file_size":256,"version":"go-forged"}`).Body.Bytes(), &version) != nil ||
 		version.Version != "go-v2" || version.ReleaseNotes != "Go release notes" {
 		t.Fatal("version patch changed immutable identity or discarded release notes")
+	}
+	f.call(200, "PUT", versionPath, owner, `{"file_size":null}`)
+	if json.Unmarshal(f.call(200, "GET", versionPath, owner, "").Body.Bytes(), &version) != nil || version.FileSize != 0 {
+		t.Fatal("an explicit null firmware extent was not coerced and persisted as zero")
 	}
 	explicit := `{"firmware_id":"` + strings.ToUpper(version.ID) + `","device_ids":["` + strings.ToUpper(aID) + `","` + aID + `","` + cID +
 		`"],"fleet_id":"` + strings.ToUpper(fleet) + `","strategy":"canary"}`

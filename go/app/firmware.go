@@ -10,6 +10,7 @@ import (
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/firmware"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
@@ -55,12 +56,12 @@ func (h handlers) mountFirmware(r chi.Router) {
 		})
 	}
 	r.Get("/firmware", require(h.listFirmware))
-	r.Post("/firmware", require(h.createFirmware))
+	r.Post("/firmware", validatedResourceBody(require, firmware.DecodeCreate, h.createFirmware))
 	r.Get("/firmware/{id}", require(h.readFirmware))
-	r.Put("/firmware/{id}", require(h.updateFirmware))
+	r.Put("/firmware/{id}", validatedResourceBody(require, firmware.DecodeUpdate, h.updateFirmware))
 	r.Post("/firmware/{id}/publish", require(h.publishFirmware))
 	r.Get("/firmware/rollouts/list", require(h.listFirmwareRollouts))
-	r.Post("/firmware/rollouts", require(h.createFirmwareRollout))
+	r.Post("/firmware/rollouts", validatedResourceBody(require, firmware.DecodeRollout, h.createFirmwareRollout))
 	reportStatus := h.limiter.wrap("firmware:device-status", 60, h.updateFirmwareTask)
 	r.Post("/firmware/rollouts/{rolloutId}/devices/{deviceId}/status", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
@@ -106,20 +107,12 @@ func (h handlers) readFirmware(w http.ResponseWriter, r *http.Request, viewer id
 	firmwareResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) createFirmware(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input firmware.CreateVersion
-	if !parseFirmware(w, r, &input) {
-		return
-	}
+func (h handlers) createFirmware(w http.ResponseWriter, r *http.Request, viewer identity, input firmware.CreateVersion) {
 	result, err := h.firmware.CreateVersion(r.Context(), viewer.UserID, input)
 	firmwareResponse(w, http.StatusCreated, result, err)
 }
 
-func (h handlers) updateFirmware(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input firmware.UpdateVersion
-	if !parseFirmware(w, r, &input) {
-		return
-	}
+func (h handlers) updateFirmware(w http.ResponseWriter, r *http.Request, viewer identity, input firmware.UpdateVersion) {
 	result, err := h.firmware.UpdateVersion(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	firmwareResponse(w, http.StatusOK, result, err)
 }
@@ -139,11 +132,7 @@ func (h handlers) listFirmwareRollouts(w http.ResponseWriter, r *http.Request, v
 	firmwareResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) createFirmwareRollout(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input firmware.CreateRollout
-	if !parseFirmware(w, r, &input) {
-		return
-	}
+func (h handlers) createFirmwareRollout(w http.ResponseWriter, r *http.Request, viewer identity, input firmware.CreateRollout) {
 	result, err := h.firmware.CreateRollout(r.Context(), viewer.UserID, input)
 	firmwareResponse(w, http.StatusCreated, result, err)
 }
@@ -158,32 +147,21 @@ func (h handlers) updateFirmwareTask(w http.ResponseWriter, r *http.Request) {
 		firmwareError(w, http.StatusUnauthorized, "devices.invalidToken", "Invalid device token.")
 		return
 	}
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return
+	}
+	input, issues := firmware.DecodeStatus(raw)
+	if len(issues) != 0 {
+		validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, issues)
+		return
+	}
 	if chi.URLParam(r, "deviceId") != device.DeviceID {
 		firmwareError(w, http.StatusForbidden, "devices.tokenMismatch", "Token does not match device.")
 		return
 	}
-	var input firmware.StatusInput
-	if !parseFirmware(w, r, &input) {
-		return
-	}
 	err = h.firmware.RecordStatus(r.Context(), device, chi.URLParam(r, "rolloutId"), input)
 	firmwareResponse(w, http.StatusOK, object{"ok": true}, err)
-}
-
-func parseFirmware(w http.ResponseWriter, r *http.Request, input any) bool {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
-	}
-	if err := json.Unmarshal(raw, input); err != nil {
-		var field *json.UnmarshalTypeError
-		if errors.As(err, &field) {
-			err = &firmware.FieldError{Field: field.Field}
-		}
-		firmwareResponse(w, 0, nil, err)
-		return false
-	}
-	return true
 }
 
 func firmwareError(w http.ResponseWriter, status int, key, fallback string) {
