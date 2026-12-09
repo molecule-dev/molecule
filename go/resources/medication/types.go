@@ -3,9 +3,10 @@ package medication
 
 import (
 	"errors"
+	"slices"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 )
@@ -93,21 +94,17 @@ type Adherence struct {
 	Rate  float64 `json:"rate"`
 }
 
-func validFrequency(f Frequency) bool {
-	switch f {
-	case Once, Daily, TwiceDaily, ThreeTimesDaily, FourTimesDaily, AsNeeded, Weekly, Custom:
-		return true
-	default:
-		return false
-	}
-}
+var medicationFrequencies = []string{string(Once), string(Daily), string(TwiceDaily), string(ThreeTimesDaily),
+	string(FourTimesDaily), string(AsNeeded), string(Weekly), string(Custom)}
 
-func validStatus(s Status) bool {
-	return s == Taken || s == Skipped || s == Late || s == Missed
-}
+var logStatuses = []string{string(Taken), string(Skipped), string(Late), string(Missed)}
+
+func validFrequency(f Frequency) bool { return slices.Contains(medicationFrequencies, string(f)) }
+
+func validStatus(s Status) bool { return slices.Contains(logStatuses, string(s)) }
 
 func validText(value string, limit int) bool {
-	return len(utf16.Encode([]rune(value))) <= limit && !strings.ContainsRune(value, 0)
+	return utf8.RuneCountInString(value) <= limit && !strings.ContainsRune(value, 0)
 }
 
 func timestamp(value, field string) (time.Time, error) {

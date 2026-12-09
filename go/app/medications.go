@@ -1,13 +1,17 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	requestvalidation "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/medication"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var medicationSchema = []string{
@@ -53,8 +57,8 @@ func (h handlers) listMedications(w http.ResponseWriter, r *http.Request, viewer
 }
 
 func (h handlers) createMedication(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input medication.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	input, ok := parseMedicationSchedule(w, r, true)
+	if !ok {
 		return
 	}
 	result, err := h.medications.Create(r.Context(), viewer.UserID, input)
@@ -67,12 +71,25 @@ func (h handlers) readMedication(w http.ResponseWriter, r *http.Request, viewer 
 }
 
 func (h handlers) updateMedication(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input medication.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	input, ok := parseMedicationSchedule(w, r, false)
+	if !ok {
 		return
 	}
 	result, err := h.medications.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	medicationResponse(w, http.StatusOK, result, err)
+}
+
+func parseMedicationSchedule(w http.ResponseWriter, r *http.Request, create bool) (medication.Input, bool) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return medication.Input{}, false
+	}
+	input, issues := medication.DecodeSchedule(raw, create)
+	if len(issues) != 0 {
+		requestvalidation.WriteFailure(w, requestvalidation.Options{}, issues)
+		return medication.Input{}, false
+	}
+	return input, true
 }
 
 func (h handlers) deleteMedication(w http.ResponseWriter, r *http.Request, viewer identity) {
@@ -83,13 +100,25 @@ func (h handlers) deleteMedication(w http.ResponseWriter, r *http.Request, viewe
 func (h handlers) medicationLogs(w http.ResponseWriter, r *http.Request, viewer identity) {
 	params := r.URL.Query()
 	result, err := h.medications.Logs(r.Context(), viewer.UserID, chi.URLParam(r, "id"),
-		medication.Window{From: params.Get("from"), To: params.Get("to")})
+		medication.Window{From: medicationLogBound(params, "from"), To: medicationLogBound(params, "to")})
 	medicationResponse(w, http.StatusOK, result, err)
 }
 
+func medicationLogBound(params url.Values, key string) string {
+	if values := params[key]; len(values) == 1 {
+		return values[0]
+	}
+	return ""
+}
+
 func (h handlers) createMedicationLog(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input medication.LogInput
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return
+	}
+	input, issues := medication.DecodeLog(raw)
+	if len(issues) != 0 {
+		requestvalidation.WriteFailure(w, requestvalidation.Options{}, issues)
 		return
 	}
 	result, err := h.medications.Log(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
@@ -114,8 +143,7 @@ func medicationResponse(w http.ResponseWriter, status int, value any, err error)
 	case errors.Is(err, medication.ErrNotFound):
 		httpmiddleware.WriteJSON(w, http.StatusNotFound, object{"error": httpmiddleware.ErrorMessage(w, "medication.notFound", "Medication not found")})
 	case errors.As(err, &invalid):
-		httpmiddleware.WriteJSON(w, http.StatusBadRequest, object{"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"),
-			"errors": []object{{"field": invalid.Field, "message": "Invalid input", "code": "custom"}}})
+		requestvalidation.WriteFailure(w, requestvalidation.Options{}, []validation.Issue{{Field: invalid.Field, Message: "Invalid input", Code: "custom"}})
 	default:
 		httpmiddleware.WriteError(w, http.StatusInternalServerError, "server.error.internal", "Internal server error.")
 	}

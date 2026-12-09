@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -13,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/medication"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteMedicationHTTP(t *testing.T) {
@@ -39,15 +41,33 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 	foreign, foreignID := f.signup("go-medication-foreign")
 	f.call(401, "GET", root, "", "")
 	f.call(401, "GET", root+"/adherence", "", "")
+	failure := func(method, path, payload string, want ...validation.Issue) {
+		t.Helper()
+		var result struct {
+			Errors []validation.Issue `json:"errors"`
+		}
+		body := f.call(400, method, path, owner, payload).Body.Bytes()
+		if json.Unmarshal(body, &result) != nil || !slices.Equal(result.Errors, want) {
+			t.Fatalf("structured medication validation differed: %s", body)
+		}
+	}
+	failure("POST", root, `[]`, validation.Issue{Code: "invalid_type", Message: "Invalid input: expected object, received array"})
+	failure("POST", root, `{"unit":5,"times_of_day":[false,"go-invalid","07:30"],"NAME":"go-ignore","dosage":""}`,
+		validation.Issue{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
+		validation.Issue{Field: "dosage", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		validation.Issue{Field: "unit", Code: "invalid_type", Message: "Invalid input: expected string, received number"},
+		validation.Issue{Field: "times_of_day.0", Code: "invalid_type", Message: "Invalid input: expected string, received boolean"},
+		validation.Issue{Field: "times_of_day.1", Code: "invalid_format", Message: `Invalid string: must match pattern /^\d{2}:\d{2}$/`})
 	f.call(400, "POST", root, owner, `{"name":"go-invalid"}`)
 	f.call(400, "POST", root, owner, `{"name":"go-invalid","dosage":"go-synthetic","times_of_day":["99:99"]}`)
 	f.call(400, "POST", root, owner, `{"name":"go-invalid","dosage":"go-synthetic","start_date":"2026-12-30","end_date":"2026-12-29"}`)
 	var first medication.Medication
+	glyphs := strings.Repeat("🐱", 128)
 	response := f.call(201, "POST", root, owner, `{"owner_id":"`+foreignID+`","name":"Go logged item","dosage":"go-synthetic",`+
-		`"is_active":false,"generic_name":"go-generic","start_date":"2026-12-05","times_of_day":["09:00","17:30"],"notes":"Go private schedule"}`)
+		`"is_active":false,"generic_name":"`+glyphs+`","start_date":"2026-12-05","times_of_day":["09:00","17:30"],"notes":"Go private schedule"}`)
 	if json.Unmarshal(response.Body.Bytes(), &first) != nil || !isID(first.ID) || first.OwnerID != ownerID || first.StartDate == nil ||
 		*first.StartDate != "2026-12-05" || !first.IsActive || first.Frequency != medication.Daily || len(first.TimesOfDay) != 2 ||
-		first.Notes == nil || first.GenericName == nil || first.CreatedAt == "" {
+		first.Notes == nil || first.GenericName == nil || *first.GenericName != glyphs || first.CreatedAt == "" {
 		t.Fatal("schedule did not retain private scope, canonical date, defaults and local clock times")
 	}
 	var other medication.Medication
@@ -56,6 +76,14 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 	}
 	ownPath := root + "/" + first.ID
 	otherPath := root + "/" + other.ID
+	failure("PUT", ownPath, `{"is_active":null,"name":null,"dosage":null,"notes":null}`,
+		validation.Issue{Field: "name", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		validation.Issue{Field: "dosage", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		validation.Issue{Field: "is_active", Code: "invalid_type", Message: "Invalid input: expected boolean, received null"})
+	failure("POST", ownPath+"/logs", `{"notes":{},"status":null,"taken_at":null}`,
+		validation.Issue{Field: "taken_at", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		validation.Issue{Field: "status", Code: "invalid_value", Message: `Invalid option: expected one of "taken"|"skipped"|"late"|"missed"`},
+		validation.Issue{Field: "notes", Code: "invalid_type", Message: "Invalid input: expected string, received object"})
 	f.call(404, "GET", ownPath, foreign, "")
 	f.call(404, "PUT", ownPath, foreign, `{"is_active":false}`)
 	f.call(404, "DELETE", ownPath, foreign, "")
@@ -101,6 +129,9 @@ func medicationHTTP(t *testing.T, pool database.Pool) {
 	if json.Unmarshal(f.call(200, "GET", ownPath+"/logs?"+query.Encode(), owner, "").Body.Bytes(), &logs) != nil || len(logs) != 2 ||
 		logs[0].Status != medication.Late || logs[1].ID != entry.ID {
 		t.Fatal("dose log filter lost inclusive endpoints, order, or owner scope")
+	}
+	if json.Unmarshal(f.call(200, "GET", ownPath+"/logs?from=go-ignore&from=go-ignore", owner, "").Body.Bytes(), &logs) != nil || len(logs) != 4 {
+		t.Fatal("repeated log dates were treated as single-value filters")
 	}
 	var stats medication.Adherence
 	if json.Unmarshal(f.call(200, "GET", root+"/adherence?"+query.Encode(), owner, "").Body.Bytes(), &stats) != nil ||
