@@ -3,7 +3,6 @@ package llm
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"regexp"
@@ -103,9 +102,9 @@ func (p *Provider) translate(ctx context.Context, model ai.Provider, request tra
 	size := 0
 	for i, item := range jobs {
 		input[i] = item.text.Wire
-		size += len(item.text.Wire)
+		size += int(translatewire.UTF16Units(item.text.Wire))
 	}
-	body, err := json.Marshal(struct {
+	body, err := aicompose.JavaScriptJSON(struct {
 		Strings []string `json:"strings"`
 	}{input})
 	if err != nil {
@@ -153,14 +152,18 @@ func (p *Provider) translate(ctx context.Context, model ai.Provider, request tra
 }
 
 func (p *Provider) prompt(request translation.Request) string {
-	from := "the detected source language"
+	from := "the source language (detect it)"
 	if request.SourceLang != "" {
 		from = translatewire.LanguageName(request.SourceLang)
 	}
-	prompt := fmt.Sprintf("Translate short software UI strings from %s into %s (%s).", from, translatewire.LanguageName(request.TargetLang), request.TargetLang) + `
-The input is a JSON object {"strings": [...]}. Reply with one JSON object {"translations": [...]} containing one string per input, in order.
-Copy every placeholder such as ⟦0⟧ exactly once in its input's translation. You may move it to fit the target grammar. Never add placeholders.
-Preserve leading and trailing spaces, literal escape sequences such as \n, product names, filenames and URLs. Return already-translated strings and symbols unchanged.`
+	prompt := fmt.Sprintf("You are a professional software localizer. Translate every string from %s into %s (language code %q).", from, translatewire.LanguageName(request.TargetLang), request.TargetLang) + `
+The input is a JSON object {"strings": [...]}. Answer with ONLY a JSON object {"translations": [...]} holding exactly one translation per input string, in the same order — no commentary, no code fences.
+Rules:
+- Tokens like ⟦0⟧ are placeholders for values filled in later. Copy each one exactly, once. You may move a token to where the grammar of the target language needs it. Never translate, renumber, drop or add a token.
+- Keep literal escape sequences such as \n exactly as written, and keep any leading or trailing spaces.
+- These are short user-interface texts: buttons, labels, messages. Use the wording a native app in that language would use, and match the tone and length of the source.
+- Keep product names, brand names, code, file names and URLs unchanged.
+- If a string is already in the target language, or cannot be translated (a number, a symbol), return it unchanged.`
 	if request.Context != "" {
 		prompt += "\nContext about these strings: " + request.Context
 	}

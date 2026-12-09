@@ -21,12 +21,14 @@ type fixtureChat struct {
 	t     *testing.T
 	calls []int
 	fail  bool
+	last  ai.Chat
 }
 
 func (*fixtureChat) Name() string { return "fixture" }
 
 func (f *fixtureChat) Chat(_ context.Context, request ai.Chat, emit ai.Emit) error {
 	f.t.Helper()
+	f.last = request
 	if !request.NonStreaming || len(request.Messages) != 2 || request.Messages[0].Role != ai.System || request.Messages[1].Role != ai.User ||
 		!strings.Contains(*request.Messages[0].Text, "Estonian") || strings.Contains(*request.Messages[1].Text, "go-private-name") {
 		f.t.Error("translation model received an unexpected prompt or a protected value")
@@ -56,6 +58,25 @@ func (f *fixtureChat) Chat(_ context.Context, request ai.Chat, emit ai.Emit) err
 		return err
 	}
 	return emit(ai.Event{Type: "done"})
+}
+
+func TestModelTranslationUsesTypeScriptPromptAndTokenBudget(t *testing.T) {
+	chat := &fixtureChat{t: t}
+	provider, err := llm.New(llm.Config{AI: chat, Instructions: "go standing guidance"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	text := strings.Repeat("é", 300) + " <go-ui>\u2028"
+	result, err := provider.Translate(t.Context(), translation.Request{TargetLang: "et", Texts: []string{text}, Context: "go context"})
+	if err != nil || len(result.Translations) != 1 || result.Translations[0].Text != "go-et-"+text {
+		t.Fatalf("translation did not preserve the model's structured text: %v", err)
+	}
+	prompt := *chat.last.Messages[0].Text
+	if !strings.HasPrefix(prompt, `You are a professional software localizer. Translate every string from the source language (detect it) into Estonian (language code "et").`) ||
+		!strings.HasSuffix(prompt, "Context about these strings: go context\ngo standing guidance") ||
+		*chat.last.Messages[1].Text != `{"strings":["`+text+`"]}` || chat.last.MaxTokens != int(translatewire.UTF16Units(text))*4 {
+		t.Fatal("translation did not preserve the TypeScript prompt, JSON or token budget")
+	}
 }
 
 func TestModelTranslationRetriesAndProtectsLiterals(t *testing.T) {
