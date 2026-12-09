@@ -60,15 +60,7 @@ func Middleware(provider Provider, options MiddlewareOptions) (func(http.Handler
 				httpmiddleware.WriteError(w, http.StatusServiceUnavailable, "rateLimit.error.unavailable", "Rate limiter is temporarily unavailable.")
 				return
 			}
-			w.Header().Set("RateLimit-Limit", strconv.FormatInt(decision.Total, 10))
-			w.Header().Set("RateLimit-Remaining", strconv.FormatInt(decision.Remaining, 10))
-			reset := decision.ResetAt.Unix()
-			if decision.ResetAt.Nanosecond() != 0 {
-				reset++
-			}
-			w.Header().Set("RateLimit-Reset", strconv.FormatInt(reset, 10))
-			if !decision.Allowed {
-				w.Header().Set("Retry-After", strconv.FormatInt(max(1, decision.RetryAfter), 10))
+			if !SetHeaders(w.Header(), decision) {
 				httpmiddleware.WriteJSON(w, http.StatusTooManyRequests, map[string]string{
 					"error": httpmiddleware.ErrorMessage(w, "rateLimit.error.tooManyRequests", "Too many requests. Please try again later."),
 				})
@@ -90,6 +82,21 @@ func Middleware(provider Provider, options MiddlewareOptions) (func(http.Handler
 			}
 		})
 	}, nil
+}
+
+// SetHeaders writes the standard rate-limit headers and returns the admission decision.
+func SetHeaders(headers http.Header, decision Result) bool {
+	headers.Set("RateLimit-Limit", strconv.FormatInt(decision.Total, 10))
+	headers.Set("RateLimit-Remaining", strconv.FormatInt(decision.Remaining, 10))
+	reset := decision.ResetAt.Unix()
+	if decision.ResetAt.Nanosecond() != 0 {
+		reset++
+	}
+	headers.Set("RateLimit-Reset", strconv.FormatInt(reset, 10))
+	if !decision.Allowed {
+		headers.Set("Retry-After", strconv.FormatInt(max(1, decision.RetryAfter), 10))
+	}
+	return decision.Allowed
 }
 
 // Peer uses the direct peer by default. A deployment that authenticates a
