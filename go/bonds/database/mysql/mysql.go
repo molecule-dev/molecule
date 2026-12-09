@@ -11,6 +11,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"reflect"
 	"strconv"
 	"strings"
 	"sync"
@@ -258,7 +259,35 @@ func (e executor) statement(ctx context.Context, sqlText string, args []any) (st
 			}
 		}
 	}
-	return statement, bound, nil
+	values, err := mysqlParameterValues(bound)
+	return statement, values, err
+}
+
+func mysqlParameterValues(values []any) ([]any, error) {
+	for i, value := range values {
+		if driver.IsValue(value) {
+			continue
+		}
+		if _, ok := value.(driver.Valuer); ok {
+			continue
+		}
+		base := reflect.ValueOf(value)
+		for base.Kind() == reflect.Pointer && !base.IsNil() {
+			base = base.Elem()
+		}
+		if base.Type() == reflect.TypeFor[time.Time]() || base.Kind() == reflect.Slice && base.Type().Elem().Kind() == reflect.Uint8 {
+			continue
+		}
+		switch base.Kind() {
+		case reflect.Array, reflect.Map, reflect.Slice, reflect.Struct:
+			encoded, err := json.Marshal(value)
+			if err != nil {
+				return nil, ErrBind
+			}
+			values[i] = string(encoded)
+		}
+	}
+	return values, nil
 }
 
 func (e executor) Exec(ctx context.Context, sqlText string, args ...any) (_ int64, err error) {
@@ -291,7 +320,7 @@ func (e executor) Query(ctx context.Context, sqlText string, args ...any) (out d
 	}
 	out.Fields = make([]database.Field, len(columns))
 	for i, column := range columns {
-		out.Fields[i].Name = column.Name()
+		out.Fields[i] = database.Field{Name: column.Name(), DataTypeID: mysqlTypeID(column.DatabaseTypeName())}
 	}
 	out.Values = make([][]any, 0)
 	for rows.Next() {
@@ -317,6 +346,55 @@ func (e executor) Query(ctx context.Context, sqlText string, args ...any) (out d
 		out.Values = append(out.Values, row)
 	}
 	return out, normalize(rows.Err())
+}
+
+// The Go driver reports a textual type name. Leave the ID unset when that
+// name is shared by more than one MySQL wire type.
+func mysqlTypeID(name string) uint32 {
+	switch strings.TrimPrefix(name, "UNSIGNED ") {
+	case "TINYINT":
+		return 1
+	case "SMALLINT":
+		return 2
+	case "INT":
+		return 3
+	case "FLOAT":
+		return 4
+	case "DOUBLE":
+		return 5
+	case "NULL":
+		return 6
+	case "TIMESTAMP":
+		return 7
+	case "BIGINT":
+		return 8
+	case "MEDIUMINT":
+		return 9
+	case "TIME":
+		return 11
+	case "DATETIME":
+		return 12
+	case "YEAR":
+		return 13
+	case "BIT":
+		return 16
+	case "JSON":
+		return 245
+	case "TINYTEXT", "TINYBLOB":
+		return 249
+	case "MEDIUMTEXT", "MEDIUMBLOB":
+		return 250
+	case "LONGTEXT", "LONGBLOB":
+		return 251
+	case "TEXT", "BLOB":
+		return 252
+	case "CHAR", "BINARY":
+		return 254
+	case "GEOMETRY":
+		return 255
+	default:
+		return 0
+	}
 }
 
 type connection struct {

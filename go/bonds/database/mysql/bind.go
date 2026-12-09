@@ -42,7 +42,7 @@ func bind(query, mode string, server int, args []any) (string, []any, string, er
 	if b.questions != len(args) {
 		return "", nil, "", ErrBind
 	}
-	return sql.String(), args, executable.String(), nil
+	return sql.String(), b.bound, executable.String(), nil
 }
 
 func (b *binder) scan(output, executable *strings.Builder, text string) error {
@@ -106,10 +106,35 @@ func (b *binder) scan(output, executable *strings.Builder, text string) error {
 			output.WriteByte('?')
 			executable.WriteByte('?')
 			i = end
-		default:
-			if text[i] == '?' {
-				b.questions++
+		case text[i] == '?':
+			if b.questions >= len(b.args) {
+				return ErrBind
 			}
+			value := b.args[b.questions]
+			b.questions++
+			if i+1 < len(text) && text[i+1] == '?' {
+				identifier, ok := value.(string)
+				if !ok || identifier == "" || strings.ContainsAny(identifier, "\x00\r\n") {
+					return ErrBind
+				}
+				for index, part := range strings.Split(identifier, ".") {
+					if part == "" {
+						return ErrBind
+					}
+					if index > 0 {
+						output.WriteByte('.')
+					}
+					output.WriteString("`" + strings.ReplaceAll(part, "`", "``") + "`")
+				}
+				executable.WriteByte(' ')
+				i += 2
+				continue
+			}
+			b.bound = append(b.bound, value)
+			output.WriteByte('?')
+			executable.WriteByte('?')
+			i++
+		default:
 			output.WriteByte(text[i])
 			executable.WriteByte(text[i])
 			i++

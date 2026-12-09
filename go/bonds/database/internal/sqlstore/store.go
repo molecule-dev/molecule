@@ -247,7 +247,7 @@ func (s *Store) FindOne(ctx context.Context, table string, where []database.Cond
 
 // FindMany reads projected records with optional filtering and pagination.
 func (s *Store) FindMany(ctx context.Context, table string, options database.FindOptions) ([]database.Record, error) {
-	table, err := s.tableIdentifier(table)
+	quotedTable, err := s.tableIdentifier(table)
 	if err != nil {
 		return nil, err
 	}
@@ -278,7 +278,7 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	if err != nil {
 		return nil, err
 	}
-	order, err := s.sortOrder(table, options.Order)
+	order, err := s.sortOrder(quotedTable, options.Order)
 	if err != nil {
 		return nil, err
 	}
@@ -289,7 +289,7 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 		limit := mysqlMaxResults
 		options.Limit = &limit
 	}
-	sql := "SELECT " + selectList + " FROM " + table + where + order
+	sql := "SELECT " + selectList + " FROM " + quotedTable + where + order
 	if options.Limit != nil {
 		sql += " LIMIT " + stmt.bind(*options.Limit)
 	} else if options.Offset > 0 {
@@ -298,9 +298,13 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	if options.Offset > 0 {
 		sql += " OFFSET " + stmt.bind(options.Offset)
 	}
-	rows, err := transaction.Executor(ctx, s.db).Query(ctx, sql, stmt.args...)
+	executor := transaction.Executor(ctx, s.db)
+	rows, err := executor.Query(ctx, sql, stmt.args...)
 	if err != nil {
 		return nil, err
+	}
+	if s.mysql {
+		return mysqlReadRecords(ctx, executor, table, rows)
 	}
 	return records(rows), nil
 }

@@ -28,7 +28,7 @@ type mysqlColumn struct {
 }
 
 func mysqlColumns(ctx context.Context, executor database.Executor, table string) (map[string]mysqlColumn, error) {
-	result, err := executor.Query(ctx, `SELECT COLUMN_NAME AS name, DATA_TYPE AS kind, EXTRA AS extra
+	result, err := executor.Query(ctx, `SELECT COLUMN_NAME AS name, DATA_TYPE AS kind, COLUMN_TYPE AS declaration, EXTRA AS extra
 		FROM information_schema.columns WHERE table_schema = DATABASE() AND table_name = $1`, table)
 	if err != nil {
 		return nil, err
@@ -37,13 +37,48 @@ func mysqlColumns(ctx context.Context, executor database.Executor, table string)
 	for _, row := range records(result) {
 		name, nameOK := row["name"].(string)
 		kind, kindOK := row["kind"].(string)
+		declaration, declarationOK := row["declaration"].(string)
 		extra, extraOK := row["extra"].(string)
-		if !nameOK || !kindOK || !extraOK {
+		if !nameOK || !kindOK || !declarationOK || !extraOK {
 			return nil, errors.New("mysql data store: invalid column metadata")
+		}
+		if kind == "tinyint" && strings.HasPrefix(declaration, "tinyint(1)") {
+			kind = "boolean"
 		}
 		columns[name] = mysqlColumn{kind: kind, extra: extra}
 	}
 	return columns, nil
+}
+
+func mysqlReadRecords(ctx context.Context, executor database.Executor, table string, rows database.Rows) ([]database.Record, error) {
+	const mysqlTinyTypeID = 1
+	var tinyFields []int
+	for index, field := range rows.Fields {
+		if field.DataTypeID == mysqlTinyTypeID {
+			tinyFields = append(tinyFields, index)
+		}
+	}
+	if len(rows.Values) == 0 || len(tinyFields) == 0 {
+		return records(rows), nil
+	}
+	columns, err := mysqlColumns(ctx, executor, table)
+	if err != nil {
+		return nil, err
+	}
+	for _, index := range tinyFields {
+		if columns[rows.Fields[index].Name].kind != "boolean" {
+			continue
+		}
+		for _, row := range rows.Values {
+			switch value := row[index].(type) {
+			case int64:
+				row[index] = value != 0
+			case uint64:
+				row[index] = value != 0
+			}
+		}
+	}
+	return records(rows), nil
 }
 
 func mysqlCoerce(ctx context.Context, executor database.Executor, table string, data database.Record) (database.Record, error) {

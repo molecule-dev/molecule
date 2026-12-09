@@ -117,3 +117,48 @@ func TestMySQLDataStoreLive(t *testing.T) {
 		t.Fatalf("retain the rolled-back row: %T, %v", err, value)
 	}
 }
+
+func TestMySQLLiveTypedWireAndIdentifiers(t *testing.T) {
+	ctx, pool := openLiveTestDatabase(t, nil)
+	const table = "go-wire-fixture"
+	if _, err := pool.Exec(ctx, "CREATE TABLE ?? (id BIGINT PRIMARY KEY, enabled BOOLEAN, ordinal TINYINT, payload JSON)", table); err != nil {
+		t.Fatal("could not create a table through a bound identifier")
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO ?? VALUES (?, ?, ?, ?)", table, 1, true, 1,
+		map[string]any{"go-values": []int{1, 2}}); err != nil {
+		t.Fatal("prepared statement did not accept typed JSON and boolean values")
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO ?? VALUES ($1, 0, 0, NULL)", table, 2); !errors.Is(err, ErrBind) {
+		t.Fatal("mixed placeholder styles were accepted")
+	}
+	if _, err := pool.Exec(ctx, "INSERT INTO ?? VALUES (?, NULL, ?, ?)", table, 2, 0, []string{"go-array"}); err != nil {
+		t.Fatal("could not bind a JSON array with a nullable boolean")
+	}
+	rows, err := pool.Query(ctx, "SELECT id, enabled, ordinal, payload FROM ?? WHERE id = ?", table, 1)
+	if err != nil || len(rows.Values) != 1 || len(rows.Fields) != 4 || rows.Fields[0].DataTypeID != 8 ||
+		rows.Fields[1].DataTypeID != 1 || rows.Fields[2].DataTypeID != 1 || rows.Fields[3].DataTypeID != 245 {
+		t.Fatal("the pool did not preserve MySQL field types")
+	}
+	store := pool.DataStore()
+	first, err := store.FindByID(ctx, table, 1)
+	if err != nil || first["enabled"] != true || first["ordinal"] != int64(1) {
+		t.Fatal("the store confused a boolean with an ordinary tiny integer")
+	}
+	second, err := store.FindByID(ctx, table, 2)
+	if err != nil || second["enabled"] != nil || second["ordinal"] != int64(0) {
+		t.Fatal("the store changed a nullable boolean or ordinary integer")
+	}
+	updated, err := store.UpdateByID(ctx, table, 1, database.Record{"enabled": false})
+	if err != nil || updated.Affected != 1 || updated.Data["enabled"] != false {
+		t.Fatal("the store did not normalize the updated boolean")
+	}
+	projection, err := store.FindOne(ctx, table, []database.Condition{{Field: "id", Operator: database.Equal, Value: 1}})
+	if err != nil || projection["enabled"] != false || projection["ordinal"] != int64(1) {
+		t.Fatal("individual store reads did not preserve the normalized type")
+	}
+	text, err := store.FindMany(ctx, table, database.FindOptions{Select: []string{"enabled"}, AsText: []string{"enabled"},
+		Where: []database.Condition{{Field: "id", Operator: database.Equal, Value: 1}}})
+	if err != nil || len(text) != 1 || text[0]["enabled"] != "0" {
+		t.Fatal("an explicit text projection was converted back to boolean")
+	}
+}
