@@ -43,13 +43,19 @@ func Vectors(vectors [][]float64, count, dimensions int) error {
 
 // Post retries only documented HTTP statuses and respects request cancellation.
 func Post[T any](ctx context.Context, client httpclient.Client, request httpclient.Request, retryable ...int) (T, error) {
+	value, _, err := PostResponse[T](ctx, client, request, retryable...)
+	return value, err
+}
+
+// PostResponse also returns the final response for provider-specific error classification.
+func PostResponse[T any](ctx context.Context, client httpclient.Client, request httpclient.Request, retryable ...int) (T, httpclient.Response, error) {
 	for attempt := 0; ; attempt++ {
 		value, response, err := httpclient.JSON[T](ctx, client, request)
 		if err == nil && (response.Status < 200 || response.Status >= 300) {
 			err = &httpclient.Error{Code: "UPSTREAM_STATUS", Status: response.Status}
 		}
 		if err == nil || attempt == 3 || !slices.Contains(retryable, response.Status) {
-			return value, err
+			return value, response, err
 		}
 		delay := time.Second << attempt
 		if raw := response.Header.Get("Retry-After"); raw != "" {
@@ -63,7 +69,7 @@ func Post[T any](ctx context.Context, client httpclient.Client, request httpclie
 		case <-ctx.Done():
 			timer.Stop()
 			var zero T
-			return zero, ctx.Err()
+			return zero, httpclient.Response{}, ctx.Err()
 		}
 	}
 }

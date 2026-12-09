@@ -64,6 +64,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"ocr-tesseract", "bonds/ocr/tesseract"},
 		{"content-moderation-openai", "bonds/moderation/openai"},
 		{"ai-embeddings-openai", "bonds/embeddings/openai"},
+		{"ai-embeddings-gemini", "bonds/embeddings/gemini"},
 		{"web-search-brave", "bonds/websearch/brave"},
 		{"geolocation-mapbox", "bonds/geolocation/mapbox"},
 		{"geolocation-google", "bonds/geolocation/google"},

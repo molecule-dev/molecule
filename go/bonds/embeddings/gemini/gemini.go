@@ -19,13 +19,19 @@ import (
 	"github.com/molecule-dev/molecule/go/internal/embeddingwire"
 )
 
+const (
+	DefaultBaseURL = "https://generativelanguage.googleapis.com/v1beta"
+	DefaultModel   = "gemini-embedding-2"
+)
+
 // Config sets authentication, model, input defaults, and outbound transport.
 type Config struct {
-	APIKey, BaseURL, DefaultModel string
-	Dimensions, BatchSize         int
-	DefaultTask                   embeddings.Task
-	DisablePrefixes               bool
-	Client                        httpclient.Client
+	APIKey                string `json:"-"`
+	BaseURL, DefaultModel string
+	Dimensions, BatchSize int
+	DefaultTask           embeddings.Task
+	DisablePrefixes       bool
+	Client                httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -40,12 +46,11 @@ func New(config Config) (*Provider, error) {
 	if config.BaseURL == "" {
 		config.BaseURL = os.Getenv("GOOGLE_AI_BASE_URL")
 	}
-	custom := config.BaseURL != ""
-	if !custom {
-		config.BaseURL = "https://generativelanguage.googleapis.com/v1beta"
+	if config.BaseURL == "" {
+		config.BaseURL = DefaultBaseURL
 	}
 	if config.DefaultModel == "" {
-		config.DefaultModel = "gemini-embedding-2"
+		config.DefaultModel = DefaultModel
 	}
 	if config.BatchSize == 0 {
 		config.BatchSize = 100
@@ -61,16 +66,35 @@ func New(config Config) (*Provider, error) {
 		return nil, err
 	}
 	config.BaseURL = base
+	address, _ := url.Parse(base)
+	official := address.Scheme == "https" && strings.EqualFold(strings.TrimSuffix(address.Hostname(), "."), "generativelanguage.googleapis.com") &&
+		(address.Port() == "" || address.Port() == "443")
 	if config.Client == nil {
-		config.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: 45 * time.Second, MaxResponseBytes: 16 << 20})
+		config.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: 45 * time.Second,
+			MaxResponseBytes: 16 << 20, RejectRedirects: true})
 		if err != nil {
 			return nil, err
 		}
 	}
-	return &Provider{config: config, custom: custom}, nil
+	return &Provider{config: config, custom: !official}, nil
 }
 
+func (Config) String() string        { return "Gemini embeddings configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Gemini embeddings provider" }
+func (p *Provider) GoString() string { return p.String() }
+
 func (*Provider) Name() string { return "gemini" }
+
+// EmbedQuery embeds one query using the configured search task.
+func (p *Provider) EmbedQuery(ctx context.Context, text string) ([]float64, error) {
+	return embeddings.EmbedQuery(ctx, p, text, embeddings.Options{})
+}
+
+// EmbedDocuments embeds each document in input order.
+func (p *Provider) EmbedDocuments(ctx context.Context, texts []string) ([][]float64, error) {
+	return embeddings.EmbedDocuments(ctx, p, texts, embeddings.Options{})
+}
 
 func (*Provider) Modalities() []embeddings.Modality {
 	return []embeddings.Modality{embeddings.Text, embeddings.Image, embeddings.Audio, embeddings.Video}
@@ -222,12 +246,12 @@ func (p *Provider) embed(ctx context.Context, inputs []content, options embeddin
 	}
 	key := p.config.APIKey
 	if key == "" && !p.custom {
-		key = os.Getenv("GOOGLE_AI_API_KEY")
+		key = os.Getenv(apiKeyName)
 		if key == "" {
 			key = os.Getenv("GEMINI_API_KEY")
 		}
 		if key == "" {
-			return embeddings.Result{}, errors.New("gemini embeddings: GOOGLE_AI_API_KEY is required")
+			return embeddings.Result{}, missingKey()
 		}
 	}
 	header := make(http.Header)
@@ -240,21 +264,21 @@ func (p *Provider) embed(ctx context.Context, inputs []content, options embeddin
 	requests := make([]json.RawMessage, 0, p.config.BatchSize)
 	batchBytes := 0
 	flush := func() error {
-		data, err := embeddingwire.Post[response](ctx, p.config.Client, httpclient.Request{
+		data, reply, err := embeddingwire.PostResponse[response](ctx, p.config.Client, httpclient.Request{
 			Method: http.MethodPost, URL: p.config.BaseURL + "/" + modelPath + ":batchEmbedContents", Header: header,
 			Body: struct {
 				Requests []json.RawMessage `json:"requests"`
 			}{requests},
 		}, 429, 500, 503)
 		if err != nil {
-			return err
+			return vendorError(reply, err)
 		}
 		vectors := make([][]float64, 0, len(data.Embeddings))
 		for _, embedding := range data.Embeddings {
 			vectors = append(vectors, embedding.Values)
 		}
 		if err := embeddingwire.Vectors(vectors, len(requests), dimensions); err != nil {
-			return err
+			return vendorError(reply, err)
 		}
 		dimensions = len(vectors[0])
 		result.Vectors = append(result.Vectors, vectors...)
