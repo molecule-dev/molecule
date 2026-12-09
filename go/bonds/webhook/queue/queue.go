@@ -25,6 +25,7 @@ type Config struct {
 type job struct {
 	id, registrationID, event, key string
 	payload                        []byte
+	queuedAt                       time.Time
 }
 
 type Provider struct {
@@ -111,6 +112,9 @@ func (p *Provider) GetDeliveryLog(ctx context.Context, id string, page webhook.P
 }
 
 func (p *Provider) Dispatch(ctx context.Context, event string, payload any) ([]webhook.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return nil, err
+	}
 	raw, err := p.state.Body(event, payload)
 	if err != nil {
 		return nil, err
@@ -125,6 +129,9 @@ func (p *Provider) Dispatch(ctx context.Context, event string, payload any) ([]w
 }
 
 func (p *Provider) Retry(ctx context.Context, id string) (webhook.Result, error) {
+	if err := ctx.Err(); err != nil {
+		return webhook.Result{}, err
+	}
 	original, err := p.state.Original(id)
 	if err != nil {
 		return webhook.Result{}, err
@@ -150,6 +157,7 @@ func (p *Provider) enqueue(ctx context.Context, jobs []job) ([]webhook.Result, e
 	}
 	results := make([]webhook.Result, 0, len(jobs))
 	for _, job := range jobs {
+		job.queuedAt = time.Now().UTC()
 		p.jobs <- job
 		results = append(results, webhook.Result{WebhookID: job.registrationID, DeliveryID: job.id, Status: http.StatusAccepted, Success: true})
 	}
@@ -164,6 +172,7 @@ func (p *Provider) deliver(job job) {
 		current = p.state.Post(p.life, job.registrationID, job.id, job.event, job.key, job.payload)
 		delay += min(delay, p.maxDelay-delay)
 	}
+	current.CreatedAt = job.queuedAt
 	p.state.Record(current)
 }
 

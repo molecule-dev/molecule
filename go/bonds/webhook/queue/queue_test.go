@@ -1,9 +1,12 @@
 package queue
 
 import (
+	"bytes"
 	"context"
 	"errors"
+	"io"
 	"net/http"
+	"net/http/httptest"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -126,6 +129,102 @@ func TestWebhookQueueCapacityAndShutdown(t *testing.T) {
 	}
 	if _, err := p.Dispatch(ctx, "go-capacity", nil); !errors.Is(err, webhook.ErrClosed) {
 		t.Fatal("closed queue accepted new jobs")
+	}
+}
+
+func TestWebhookQueueLiveDeliveryHistory(t *testing.T) {
+	firstReceived, releaseFirst := make(chan struct{}), make(chan struct{})
+	keyByBody := make(chan string, 2)
+	const signing = "go-queued-live-signing-fixture"
+	receiver := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		raw, err := io.ReadAll(io.LimitReader(r.Body, 1024))
+		if err != nil || r.Method != http.MethodPost || r.URL.Path != "/go-queue-live" ||
+			r.Header.Get("X-Webhook-Event") != "go-queue-live" || r.Header.Get("X-Go-Record") != "go-queue-live-record" ||
+			!webhook.Verify(raw, []byte(signing), r.Header.Get("X-Go-Queue-Signature")) {
+			t.Error("local receiver did not get the scoped signed delivery")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		keyByBody <- r.Header.Get("X-Webhook-Delivery-Id")
+		switch string(raw) {
+		case `{"id":"go-first"}`:
+			close(firstReceived)
+			select {
+			case <-releaseFirst:
+			case <-r.Context().Done():
+				return
+			}
+		case `{"id":"go-second"}`:
+		default:
+			t.Error("local receiver did not get the immutable enqueue payload")
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer receiver.Close()
+	sender := senderFunc(func(ctx context.Context, address string, header http.Header, raw []byte) (int, error) {
+		req, err := http.NewRequestWithContext(ctx, http.MethodPost, address, bytes.NewReader(raw))
+		if err != nil {
+			return 0, err
+		}
+		req.Header = header
+		response, err := receiver.Client().Do(req)
+		if err != nil {
+			return 0, err
+		}
+		defer response.Body.Close()
+		return response.StatusCode, nil
+	})
+	zero := 0
+	provider, err := newProvider(Config{Concurrency: 2, MaxRetries: &zero, SignatureHeader: "X-Go-Queue-Signature"}, sender)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	defer provider.Shutdown(ctx)
+	reg, err := provider.Register(ctx, receiver.URL+"/go-queue-live", []string{"go-queue-live"}, webhook.Options{
+		Secret: signing, Headers: http.Header{"X-Go-Record": {"go-queue-live-record"}},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	registered, err := provider.List(ctx)
+	if err != nil || len(registered) != 1 || registered[0].ID != reg.ID || !registered[0].Active {
+		t.Fatal("queue did not list its live registration")
+	}
+	payload := map[string]string{"id": "go-first"}
+	first, err := provider.Dispatch(ctx, "go-queue-live", payload)
+	if err != nil || len(first) != 1 || first[0].Status != 202 || first[0].DurationMS != 0 {
+		t.Fatal("first accepted job did not have a queue receipt")
+	}
+	payload["id"] = "go-second"
+	select {
+	case <-firstReceived:
+	case <-ctx.Done():
+		t.Fatal("first queued job did not reach the live receiver")
+	}
+	second, err := provider.Dispatch(ctx, "go-queue-live", payload)
+	if err != nil || len(second) != 1 || second[0].Status != 202 || second[0].DeliveryID == first[0].DeliveryID {
+		t.Fatal("second accepted job did not have an independent receipt")
+	}
+	secondTerminal := waitDelivery(t, provider, ctx, reg.ID, second[0].DeliveryID)
+	close(releaseFirst)
+	firstTerminal := waitDelivery(t, provider, ctx, reg.ID, first[0].DeliveryID)
+	if !firstTerminal.Success || !secondTerminal.Success || firstTerminal.Status != 204 || secondTerminal.Status != 204 ||
+		!firstTerminal.CreatedAt.Before(secondTerminal.CreatedAt) || <-keyByBody != first[0].DeliveryID || <-keyByBody != second[0].DeliveryID {
+		t.Fatal("live delivery receipts did not match the enqueue order and actual 204 replies")
+	}
+	for offset, want := range []string{second[0].DeliveryID, first[0].DeliveryID} {
+		page, err := provider.GetDeliveryLog(ctx, reg.ID, webhook.Page{Offset: offset, Limit: 1})
+		if err != nil || len(page) != 1 || page[0].ID != want {
+			t.Fatal("out-of-order completion changed the dated delivery history or pagination")
+		}
+	}
+	if err := provider.Unregister(ctx, reg.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := provider.Retry(ctx, first[0].DeliveryID); !errors.Is(err, webhook.ErrRegistrationNotFound) {
+		t.Fatal("a removed registration could still enqueue a retry")
 	}
 }
 

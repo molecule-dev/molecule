@@ -208,7 +208,17 @@ func (s *State) Record(attempt Attempt) {
 	if existing := s.deliveries[attempt.ID]; existing != nil {
 		s.log.Remove(existing)
 	}
-	s.deliveries[attempt.ID] = s.log.PushFront(attempt)
+	// Concurrent requests may finish in a different order than they started.
+	// History and eviction follow creation time regardless of finish order.
+	position := s.log.Front()
+	for position != nil && !attempt.CreatedAt.After(position.Value.(Attempt).CreatedAt) {
+		position = position.Next()
+	}
+	if position == nil {
+		s.deliveries[attempt.ID] = s.log.PushBack(attempt)
+	} else {
+		s.deliveries[attempt.ID] = s.log.InsertBefore(attempt, position)
+	}
 	if s.log.Len() > s.config.MaxLog {
 		delete(s.deliveries, s.log.Remove(s.log.Back()).(Attempt).ID)
 	}

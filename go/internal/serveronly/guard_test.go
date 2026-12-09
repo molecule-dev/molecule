@@ -36,6 +36,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"sms-capture", "bonds/sms/capture"}, {"push-capture", "bonds/pushnotifications/capture"},
 		{"channel-capture", "bonds/channel/capture"}, {"webhook-capture", "bonds/webhook/capture"},
 		{"webhook-http", "bonds/webhook/http"},
+		{"webhook-queue", "bonds/webhook/queue"},
 		{"logger-console", "bonds/logger/console"},
 		{"logger-axiom", "bonds/logger/axiom"},
 		{"logger-pino", "bonds/logger/pino"},
