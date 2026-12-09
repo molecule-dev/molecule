@@ -178,6 +178,9 @@ func checkRemoteDatabase(t *testing.T, input Connection, policy Options, schema,
 	if err != nil || updated.RowCount != 1 {
 		t.Fatalf("a parameterized write failed: %v", err)
 	}
+	if input.Type == PostgreSQL || input.Type == SQLite {
+		checkReturningWrites(t, db, input.Type)
+	}
 	if err := db.Disconnect(); err != nil {
 		t.Fatalf("disconnect failed: %v", err)
 	}
@@ -194,7 +197,11 @@ func checkRemoteDatabase(t *testing.T, input Connection, policy Options, schema,
 	}
 	t.Cleanup(func() { reader.Disconnect() })
 	result, err := reader.RunQuery(t.Context(), "SELECT id, flag FROM child_rows ORDER BY id", nil, QueryOptions{MaxRows: 1})
-	if err != nil || len(result.Columns) != 2 || len(result.Rows) != 1 || !result.Truncated || result.Rows[0]["flag"] != fixture {
+	wantCount := int64(1)
+	if input.Type == PostgreSQL {
+		wantCount = 2
+	}
+	if err != nil || len(result.Columns) != 2 || len(result.Rows) != 1 || !result.Truncated || result.RowCount != wantCount || result.Rows[0]["flag"] != fixture {
 		t.Fatalf("row cap or persisted data was incorrect: %v", err)
 	}
 	if _, err := reader.DescribeTable(t.Context(), schema, "child_rows"); err != nil {
@@ -210,5 +217,31 @@ func checkRemoteDatabase(t *testing.T, input Connection, policy Options, schema,
 	}
 	if _, err := reader.RunQuery(t.Context(), "SELECT id FROM child_rows", nil, QueryOptions{}); err != nil {
 		t.Fatalf("reader could not recover after a canceled query: %v", err)
+	}
+}
+
+func checkReturningWrites(t *testing.T, db DB, engine Engine) {
+	t.Helper()
+	ctx := t.Context()
+	if _, err := db.RunQuery(ctx, `CREATE TABLE go_returned_rows (id INTEGER PRIMARY KEY, changes INTEGER NOT NULL DEFAULT 0)`, nil, QueryOptions{}); err != nil {
+		t.Fatal("could not create the row-producing write fixture")
+	}
+	wantCount := int64(1)
+	if engine == PostgreSQL {
+		wantCount = 2
+	}
+	inserted, err := db.RunQuery(ctx, `INSERT INTO go_returned_rows (id) VALUES (3), (4) RETURNING id`, nil, QueryOptions{MaxRows: 1})
+	if err != nil || inserted.RowCount != wantCount || len(inserted.Columns) != 1 || inserted.Columns[0].Name != "id" ||
+		len(inserted.Rows) != 1 || !inserted.Truncated {
+		t.Fatalf("RETURNING lost its column, row, truncation, or affected count: %v", err)
+	}
+	updated, err := db.RunQuery(ctx, `WITH adjustment(value) AS (SELECT 1)
+		UPDATE go_returned_rows SET changes = changes + (SELECT value FROM adjustment)`, nil, QueryOptions{})
+	if err != nil || updated.RowCount != 2 || len(updated.Rows) != 0 || len(updated.Columns) != 0 {
+		t.Fatalf("CTE write did not return the mutation receipt: %v", err)
+	}
+	result, err := db.RunQuery(ctx, `SELECT SUM(changes) AS total FROM go_returned_rows`, nil, QueryOptions{})
+	if err != nil || len(result.Rows) != 1 || result.Rows[0]["total"] != int64(2) {
+		t.Fatalf("a statement was lost or executed more than once: %v", err)
 	}
 }

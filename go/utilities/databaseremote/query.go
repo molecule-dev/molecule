@@ -10,7 +10,9 @@ import (
 
 	native "github.com/go-sql-driver/mysql"
 	"github.com/jackc/pgx/v5/pgconn"
+	"github.com/jackc/pgx/v5/stdlib"
 	"github.com/ncruces/go-sqlite3"
+	sqlite "github.com/ncruces/go-sqlite3/driver"
 )
 
 func (db *handle) RunQuery(ctx context.Context, query string, params []any, options QueryOptions) (QueryResult, error) {
@@ -51,6 +53,17 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 		}
 		defer tx.Rollback()
 		runner = tx
+	} else if !db.readonly && (db.engine == PostgreSQL || db.engine == SQLite) && (!reads || verb == "WITH") {
+		conn, err := db.pool.Conn(ctx)
+		if err != nil {
+			return QueryResult{}, db.queryError(ctx, err)
+		}
+		defer conn.Close()
+		reads, err = statementHasColumns(ctx, conn, query)
+		if err != nil {
+			return QueryResult{}, db.queryError(ctx, err)
+		}
+		runner = conn
 	}
 	stmt, err := runner.PrepareContext(ctx, query)
 	if err != nil {
@@ -59,7 +72,7 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 	defer stmt.Close()
 	result := QueryResult{Columns: []QueryColumn{}, Rows: []map[string]any{}}
 	if reads {
-		err = readRows(ctx, stmt, params, options.MaxRows, &result)
+		err = readRows(ctx, stmt, params, options.MaxRows, db.engine == PostgreSQL, &result)
 	} else {
 		var affected sql.Result
 		affected, err = stmt.ExecContext(ctx, params...)
@@ -74,7 +87,37 @@ func (db *handle) RunQuery(ctx context.Context, query string, params []any, opti
 	return result, nil
 }
 
-func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, result *QueryResult) error {
+// Detect row-producing writes from the database's statement metadata before execution.
+// The connection stays pinned between preparation and execution, including for temporary tables.
+func statementHasColumns(ctx context.Context, conn *sql.Conn, query string) (bool, error) {
+	var columns int
+	err := conn.Raw(func(driver any) error {
+		switch native := driver.(type) {
+		case *stdlib.Conn:
+			statement, err := native.Conn().Prepare(ctx, "", query)
+			if err != nil {
+				return err
+			}
+			columns = len(statement.Fields)
+			return nil
+		case sqlite.Conn:
+			prepared, err := native.PrepareContext(ctx, query)
+			if err != nil {
+				return err
+			}
+			if statement, ok := prepared.(interface{ ColumnCount() int }); ok {
+				columns = statement.ColumnCount()
+				return prepared.Close()
+			}
+			return errors.Join(errors.New("remote database: missing SQLite statement metadata"), prepared.Close())
+		default:
+			return errors.New("remote database: missing statement metadata")
+		}
+	})
+	return columns != 0, err
+}
+
+func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, countAll bool, result *QueryResult) error {
 	rows, err := stmt.QueryContext(ctx, params...)
 	if err != nil {
 		return err
@@ -89,10 +132,12 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, result
 		result.Columns = append(result.Columns, QueryColumn{column.Name(), column.DatabaseTypeName()})
 		destinations[i] = &values[i]
 	}
+	var total int64
 	for rows.Next() {
+		total++
 		if len(result.Rows) == max {
 			result.Truncated = true
-			break
+			continue
 		}
 		if err := rows.Scan(destinations...); err != nil {
 			return err
@@ -112,6 +157,9 @@ func readRows(ctx context.Context, stmt *sql.Stmt, params []any, max int, result
 		result.Rows = append(result.Rows, row)
 	}
 	result.RowCount = int64(len(result.Rows))
+	if countAll {
+		result.RowCount = total
+	}
 	return rows.Err()
 }
 
