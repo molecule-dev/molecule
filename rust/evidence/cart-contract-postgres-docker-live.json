@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6601417ef4a76ea21bc4036134d1ae1e25f6c956",
+  "sourceTree": "15aaab185c207e255771a221ba09d12339c27b6e",
+  "mode": "local-live",
+  "environment": "molecule saved Cloud with live SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Both native database contracts exercised owner-scoped cart changes, concurrent quantity merging, totals, rate-limited coupon application, and database cleanup. The published TypeScript cart separately passed through all eight handlers against Docker PostgreSQL.",
+  "services": {
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_cart_contract",
+          "path": "rust/crates/cart/tests/cart_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_cart_contract",
+          "path": "rust/crates/cart/tests/cart_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,35 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "6601417ef4a76ea21bc4036134d1ae1e25f6c956",
+  "sourceTree": "15aaab185c207e255771a221ba09d12339c27b6e",
+  "mode": "contract",
+  "scope": "The unchanged published TypeScript package and the Rust resource matched the eight cart handlers with isolated PostgreSQL. The checks cover empty cart summary without creating a row, cart and variant ownership, simultaneous item merges, half-up price precision, validation and status codes, authorized item removal, server-side coupon lookup and clamping, and clearing items and coupons. The separate Rust SQLite run exercised the same contract.",
+  "references": [
+    {
+      "npm": "@molecule/api-resource-cart@1.0.7",
+      "path": "packages/api/resources/cart/src/requestHandlerMap.ts",
+      "gitBlob": "608e062589a6f8dda284c524de656f662b2e1e7a"
+    },
+    {
+      "npm": "@molecule/api-resource-cart@1.0.7",
+      "path": "packages/api/resources/cart/src/routes.ts",
+      "gitBlob": "5260997a2c9aaf48eb96563242015766fd3bf5d8"
+    },
+    {
+      "npm": "@molecule/api-resource-cart@1.0.7",
+      "path": "packages/api/resources/cart/src/utilities.ts",
+      "gitBlob": "f26d2c5f1eb5d078d474d590d1707be26fade656"
+    }
+  ],
+  "cases": [
+    "postgres_cart_contract",
+    "sqlite_cart_contract",
+    "decimal_cart_rounds_half_up_and_clamps_legacy_discounts"
+  ],
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -10689,12 +10689,14 @@
       {
         "case": "sqlite_cart_contract",
         "mode": "contract",
-        "path": "rust/crates/cart/tests/cart_contract.rs"
+        "path": "rust/crates/cart/tests/cart_contract.rs",
+        "receipt": "rust/evidence/cart-published-typescript-contract.json"
       },
       {
         "case": "postgres_cart_contract",
         "mode": "local-live",
-        "path": "rust/crates/cart/tests/cart_contract.rs"
+        "path": "rust/crates/cart/tests/cart_contract.rs",
+        "receipt": "rust/evidence/cart-contract-postgres-docker-live.json"
       },
       {
         "case": "Published-client preflight verifies isolated carts, decimal totals, merged quantities and clearing on both scaffold shapes and databases",
@@ -10707,7 +10709,20 @@
       {
         "case": "decimal_cart_rounds_half_up_and_clamps_legacy_discounts",
         "mode": "contract",
-        "path": "rust/crates/cart/tests/cart_contract.rs"
+        "path": "rust/crates/cart/tests/cart_contract.rs",
+        "receipt": "rust/evidence/cart-published-typescript-contract.json"
+      },
+      {
+        "case": "postgres_cart_contract",
+        "mode": "contract",
+        "path": "rust/crates/cart/tests/cart_contract.rs",
+        "receipt": "rust/evidence/cart-published-typescript-contract.json"
+      },
+      {
+        "case": "sqlite_cart_contract",
+        "mode": "local-live",
+        "path": "rust/crates/cart/tests/cart_contract.rs",
+        "receipt": "rust/evidence/cart-contract-postgres-docker-live.json"
       }
     ],
     "implementation": [
@@ -10716,7 +10731,7 @@
       "rust/crates/cart/src/store.rs",
       "rust/crates/cart/src/routes.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-resource-comment": {
     "checks": [
