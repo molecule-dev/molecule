@@ -9,6 +9,7 @@ license.workspace = true
 async-trait.workspace = true
 base64.workspace = true
 http.workspace = true
+molecule-api = { path = "../molecule-api", version = "=0.1.0" }
 percent-encoding.workspace = true
 png = "=0.18.1"
 qrcodegen = "=1.8.0"

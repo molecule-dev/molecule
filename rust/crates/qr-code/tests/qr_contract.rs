@@ -165,8 +165,8 @@ async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds
             &[
                 ("format", "svg"),
                 ("format", "png"),
-                ("size", "72"),
-                ("margin", "0"),
+                ("size", "0x48"),
+                ("margin", "  "),
                 ("errorCorrection", "H"),
                 ("fgColor", "navy"),
             ],
@@ -198,6 +198,18 @@ async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds
         "text/plain; charset=utf-8"
     );
     assert!(data_url.body().starts_with(b"data:image/svg+xml;base64,"));
+    let scientific_size = handler
+        .handle(
+            Some("rust-test"),
+            &[("format", "svg"), ("size", "7.2e1"), ("margin", "0e0")],
+        )
+        .await;
+    assert_eq!(scientific_size.status(), StatusCode::OK);
+    assert!(
+        std::str::from_utf8(scientific_size.body())
+            .unwrap()
+            .contains("width=\"72\"")
+    );
     let forged = handler
         .handle(Some("rust-denied"), &[("format", "svg")])
         .await;
@@ -210,7 +222,10 @@ async fn qr_handler_validates_route_values_and_keeps_response_formats_and_bounds
         [("format", "gif")],
         [("size", "1025")],
         [("size", "0")],
+        [("size", "Infinity")],
+        [("size", "0.5")],
         [("margin", "-1")],
+        [("margin", "NaN")],
         [("errorCorrection", "X")],
     ] {
         assert_eq!(

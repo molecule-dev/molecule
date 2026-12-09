@@ -2,6 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use http::{HeaderValue, Response, StatusCode, header};
+use molecule_api::middleware::validation::coerce_numeric_text;
 use percent_encoding::percent_decode_str;
 use serde_json::json;
 
@@ -93,17 +94,13 @@ impl Handler {
                 ));
             }
         };
-        let size = match first("size") {
-            None => self.0.default_size,
-            Some(size) => size
-                .trim()
-                .parse::<u32>()
-                .ok()
-                .filter(|size| *size > 0)
-                .ok_or_else(|| "size must be a positive number".to_owned())?,
-        };
+        let size =
+            first("size").map_or_else(|| f64::from(self.0.default_size), coerce_numeric_text);
+        if !size.is_finite() || size <= 0.0 || size.fract() != 0.0 {
+            return Err("size must be a positive number".to_owned());
+        }
         let maximum = self.0.max_size.min(super::MAX_IMAGE_SIDE);
-        if size > maximum {
+        if size > f64::from(maximum) {
             return Err(format!("size must be ≤ {maximum}"));
         }
         let correction = match first("errorCorrection") {
@@ -113,18 +110,19 @@ impl Handler {
             Some("H") => Correction::High,
             _ => return Err("errorCorrection must be one of: L, M, Q, H".to_owned()),
         };
-        let margin = match first("margin") {
-            None => 2,
-            Some(margin) => margin
-                .trim()
-                .parse::<u32>()
-                .map_err(|_| "margin must be a non-negative number".to_owned())?,
-        };
+        let margin = first("margin").map_or(2.0, coerce_numeric_text);
+        if !margin.is_finite()
+            || margin < 0.0
+            || margin > f64::from(u32::MAX)
+            || margin.fract() != 0.0
+        {
+            return Err("margin must be a non-negative number".to_owned());
+        }
         Ok(Options {
             format,
-            size,
+            size: size as u32,
             correction,
-            margin,
+            margin: margin as u32,
             foreground: first("fgColor").unwrap_or("#000"),
             background: first("bgColor").unwrap_or("#fff"),
         })

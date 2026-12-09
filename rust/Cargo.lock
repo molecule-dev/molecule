@@ -6894,6 +6894,7 @@ dependencies = [
  "base64 0.22.1",
  "http",
  "image",
+ "molecule-api",
  "percent-encoding",
  "png",
  "qrcodegen",
