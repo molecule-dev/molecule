@@ -13,6 +13,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/oauth/gitlab"
 	"github.com/molecule-dev/molecule/go/core/oauth"
 	"github.com/molecule-dev/molecule/go/core/secrets"
+	"github.com/molecule-dev/molecule/go/internal/uuid"
 )
 
 func TestGitLabSelfHostedRedirectAndProfileTrust(t *testing.T) {
@@ -82,5 +83,43 @@ func TestGitLabSelfHostedRedirectAndProfileTrust(t *testing.T) {
 	encoded, err := json.Marshal(cfg)
 	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, provider), credential) {
 		t.Fatal("GitLab configuration exposed its credential")
+	}
+}
+
+func TestGitLabAmbientCredentialsStayWithConfiguredEndpoints(t *testing.T) {
+	var redirected atomic.Bool
+	other := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirected.Store(true)
+		w.WriteHeader(http.StatusTeapot)
+	}))
+	t.Cleanup(other.Close)
+	const home = "https://gitlab.example.test"
+	const clientID = "go-configured-gitlab"
+	t.Setenv("OAUTH_GITLAB_AUTHORIZE_URL", home+"/oauth/authorize")
+	t.Setenv("OAUTH_GITLAB_TOKEN_URL", home+"/oauth/token")
+	t.Setenv("OAUTH_GITLAB_USER_URL", home+"/api/v4/user")
+	t.Setenv("OAUTH_GITLAB_CLIENT_ID", clientID)
+	t.Setenv("OAUTH_GITLAB_CLIENT_SECRET", uuid.New())
+	t.Setenv("APP_ORIGIN", "https://app.example.test")
+	provider, err := gitlab.New(gitlab.Config{})
+	if err != nil {
+		t.Fatal("could not load the configured GitLab instance")
+	}
+	url, err := provider.Authorize(oauth.Authorization{State: "go-state", Challenge: "go-challenge"})
+	if err != nil || url.Host != "gitlab.example.test" || url.Query().Get("client_id") != clientID {
+		t.Fatal("configured GitLab instance lost its scoped environment bindings")
+	}
+	for _, overrides := range []gitlab.Config{
+		{AuthorizeURL: other.URL}, {TokenURL: other.URL}, {ProfileURL: other.URL},
+	} {
+		provider, err := gitlab.New(overrides)
+		if err != nil {
+			t.Fatal("could not initialize unbound GitLab adapter")
+		}
+		var setup *secrets.ConfigError
+		_, err = provider.Verify(t.Context(), oauth.Exchange{Code: "go-code", Verifier: "go-verifier"})
+		if !errors.As(err, &setup) || redirected.Load() {
+			t.Fatal("a GitLab endpoint override received ambient credentials")
+		}
 	}
 }

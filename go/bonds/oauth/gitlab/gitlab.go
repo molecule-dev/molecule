@@ -2,6 +2,7 @@
 package gitlab
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"net/url"
@@ -16,8 +17,9 @@ import (
 const Name = "gitlab"
 
 type Config struct {
-	ClientID                           string
-	ClientSecret                       string `json:"-"`
+	ClientID     string
+	ClientSecret string `json:"-"`
+	// A different endpoint or custom client requires explicit application credentials.
 	AuthorizeURL, TokenURL, ProfileURL string
 	RedirectURI                        string
 	Client                             httpclient.Client `json:"-"`
@@ -31,22 +33,28 @@ type Provider struct {
 var _ oauth.Provider = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	id := oauthwire.EnvOr(cfg.ClientID, clientIDKey, "")
-	secret := oauthwire.EnvOr(cfg.ClientSecret, clientSecretKey, "")
-	missing := ""
-	if id == "" {
-		missing = clientIDKey
-	} else if secret == "" {
-		missing = clientSecretKey
-	}
-	wire, err := oauthwire.New(oauthwire.Config{
-		ClientID: id, ClientSecret: secret,
-		AuthorizeURL:       oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_GITLAB_AUTHORIZE_URL", "https://gitlab.com/oauth/authorize"),
-		TokenURL:           oauthwire.EnvOr(cfg.TokenURL, "OAUTH_GITLAB_TOKEN_URL", "https://gitlab.com/oauth/token"),
-		ProfileURL:         oauthwire.EnvOr(cfg.ProfileURL, "OAUTH_GITLAB_USER_URL", "https://gitlab.com/api/v4/user"),
+	authorizeURL := oauthwire.EnvOr("", "OAUTH_GITLAB_AUTHORIZE_URL", "https://gitlab.com/oauth/authorize")
+	tokenURL := oauthwire.EnvOr("", "OAUTH_GITLAB_TOKEN_URL", "https://gitlab.com/oauth/token")
+	profileURL := oauthwire.EnvOr("", "OAUTH_GITLAB_USER_URL", "https://gitlab.com/api/v4/user")
+	wireConfig := oauthwire.Config{
+		ClientID: cfg.ClientID, ClientSecret: cfg.ClientSecret,
+		AuthorizeURL:       cmp.Or(cfg.AuthorizeURL, authorizeURL),
+		TokenURL:           cmp.Or(cfg.TokenURL, tokenURL),
+		ProfileURL:         cmp.Or(cfg.ProfileURL, profileURL),
 		DefaultRedirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""),
 		Scopes:             "read_user", Client: cfg.Client,
-	})
+	}
+	if cfg.Client == nil && wireConfig.AuthorizeURL == authorizeURL && wireConfig.TokenURL == tokenURL && wireConfig.ProfileURL == profileURL {
+		wireConfig.ClientID = oauthwire.EnvOr(cfg.ClientID, clientIDKey, "")
+		wireConfig.ClientSecret = oauthwire.EnvOr(cfg.ClientSecret, clientSecretKey, "")
+	}
+	missing := ""
+	if wireConfig.ClientID == "" {
+		missing = clientIDKey
+	} else if wireConfig.ClientSecret == "" {
+		missing = clientSecretKey
+	}
+	wire, err := oauthwire.New(wireConfig)
 	if err != nil {
 		return nil, err
 	}
