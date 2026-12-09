@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "e328a958413c24be53b1260ac3deae516486389d",
+  "sourceTree": "d90adab18b40051c0e503c72a0f44cf87cdf46f4",
+  "verifiedAt": "2026-12-09T06:14:50Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "PostgreSQL search resolved its database from the application registry. An existing catalogue index retained legacy numeric sort metadata when reopened with an empty schema. The optional full-text GIN index remained disabled. Writing a document updated search content and highlights, and deleting the index removed only its schema metadata.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_search_contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        },
+        {
+          "case": "postgres_preserves_legacy_metadata_and_optional_text_index",
+          "path": "rust/crates/search/tests/database_search_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 3,
+    "failed": 0,
+    "ignored": 0
+  }
+}
