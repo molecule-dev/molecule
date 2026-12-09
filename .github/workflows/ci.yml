@@ -920,6 +920,20 @@ jobs:
             curl --fail --silent --show-error --output /dev/null \
               --connect-timeout 2 --max-time 5 --retry 10 --retry-connrefused --retry-delay 1 "$health"
           done
+      - name: Verify native screenshots and PDFs with Chromium and Poppler
+        run: |
+          fixture="$RUNNER_TEMP/go-chromium"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.64.1
+          PLAYWRIGHT_BROWSERS_PATH="$fixture/browsers" "$fixture/node_modules/.bin/playwright" install chromium --only-shell
+          if ! command -v pdftoppm >/dev/null || ! command -v pdftotext >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+          chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
+          test -x "$chromium"
+          MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
+            go test -race -count=1 -v -run '^TestChromium(LiveScreenshotPNGJPEGEgress|PopplerPDFLive)$' \
+              ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
