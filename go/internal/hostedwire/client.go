@@ -110,9 +110,9 @@ func Post[T any](ctx context.Context, client Client, path string, input any) (T,
 	return post[T](ctx, client, path, input, ErrorKey)
 }
 
-// PostWithKnownErrors applies the hosted service's fixed public error keys.
-func PostWithKnownErrors[T any](ctx context.Context, client Client, path string, input any) (T, error) {
-	return post[T](ctx, client, path, input, knownErrorKey)
+// PostWithKnownErrors applies the service's public error keys, or the common set when no keys are supplied.
+func PostWithKnownErrors[T any](ctx context.Context, client Client, path string, input any, serviceKeys ...string) (T, error) {
+	return post[T](ctx, client, path, input, func(body []byte) string { return knownErrorKey(body, serviceKeys) })
 }
 
 func post[T any](ctx context.Context, client Client, path string, input any, errorKey func([]byte) string) (T, error) {
