@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "stub-server",
+  "result": "passed",
+  "runtimeCommit": "71b5830ddecbd46370a48b539a28effe4a0cc05f",
+  "sourceTree": "e1f25fb3244b8705e6b2c4c397cc9011dd3f4c68",
+  "verifiedAt": "2026-12-09T12:30:21Z",
+  "environment": "molecule saved Cloud with a scoped loopback HTTP server",
+  "isolationPrefix": "rust-",
+  "configuredVendorCredentialPairs": 0,
+  "scope": "Discord, Facebook, and LinkedIn were registered as independent OAuth bonds. The loopback HTTP fixtures verified each authorization scope, PKCE policy, confidential token form, bearer profile request, profile fallbacks, email trust, and the distinction between rejected grants and configuration faults. The original TypeScript provider sources passed matching loopback authorization, form, profile, and grant checks.",
+  "cases": [
+    "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules"
+  ],
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

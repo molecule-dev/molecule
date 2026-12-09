@@ -7760,6 +7760,30 @@
     ],
     "status": "partial"
   },
+  "@molecule/api-oauth-discord": {
+    "checks": [
+      {
+        "case": "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+      }
+    ],
+    "implementation": ["rust/crates/oauth-external/src/lib.rs"],
+    "status": "partial"
+  },
+  "@molecule/api-oauth-facebook": {
+    "checks": [
+      {
+        "case": "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+      }
+    ],
+    "implementation": ["rust/crates/oauth-external/src/lib.rs"],
+    "status": "partial"
+  },
   "@molecule/api-oauth-github": {
     "checks": [
       {
@@ -7849,6 +7873,18 @@
     "implementation": [
       "rust/crates/oauth-external/src/lib.rs"
     ],
+    "status": "partial"
+  },
+  "@molecule/api-oauth-linkedin": {
+    "checks": [
+      {
+        "case": "social_oauth_bonds_use_provider_specific_forms_and_verified_profile_rules",
+        "mode": "stub-server",
+        "path": "rust/crates/oauth-external/tests/oauth_contract.rs",
+        "receipt": "rust/evidence/social-oauth-loopback-contract.json"
+      }
+    ],
+    "implementation": ["rust/crates/oauth-external/src/lib.rs"],
     "status": "partial"
   },
   "@molecule/api-oauth-microsoft": {
