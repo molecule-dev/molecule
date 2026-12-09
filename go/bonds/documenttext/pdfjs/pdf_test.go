@@ -97,6 +97,29 @@ func TestNativePDFDecryptsSyntheticDocument(t *testing.T) {
 	}
 }
 
+func TestPDFMetadataEncodings(t *testing.T) {
+	for raw, expected := range map[string]string{
+		"Go \x8dPDF\x8e \xa0":          "Go “PDF” €",
+		"\xfe\xff\x00\x47\x00\x6f":     "Go",
+		"\xff\xfe\x47\x00\x6f\x00":     "Go",
+		"\xef\xbb\xbfGo “PDF”":         "Go “PDF”",
+		"\xfe\xff\x00\x47\x00\x6f\x01": "Go",
+	} {
+		if decoded := decodeMetadataString(raw); decoded != expected {
+			t.Error("PDF metadata character encoding was not preserved")
+		}
+	}
+	plain := "Go metadata"
+	padded := plain + strings.Repeat("\x05", 5)
+	if result := unpadMetadataString(padded); result != plain {
+		t.Fatal("AESV2 metadata lost the original text during unpadding")
+	}
+	malformed := padded[:len(padded)-2] + "\x06\x05"
+	if result := unpadMetadataString(malformed); result != malformed {
+		t.Fatal("metadata without a valid padding suffix was shortened")
+	}
+}
+
 func TestNativePDFCancellationAndLimits(t *testing.T) {
 	if MaxPages != 500 || MaxTextChars != 500_000 || MaxPasswordChars != 256 {
 		t.Fatal("PDF provider limits differ from the published service limits")

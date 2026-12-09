@@ -4,8 +4,12 @@ package pdfjs
 import (
 	"bytes"
 	"context"
+	"crypto/aes"
+	"encoding/binary"
 	"errors"
 	"strings"
+	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/ledongthuc/pdf"
 	"github.com/molecule-dev/molecule/go/core/documenttext"
@@ -141,8 +145,15 @@ func metadata(reader *pdf.Reader) (value *documenttext.Info) {
 		_ = recover()
 	}()
 	dict := reader.Trailer().Key("Info")
+	encrypted := reader.Trailer().Key("Encrypt")
+	stringFilter := encrypted.Key("StrF").Name()
+	aesStrings := encrypted.Key("CF").Key(stringFilter).Key("CFM").Name() == "AESV2"
 	field := func(name string) string {
-		text, _ := documenttext.Prefix(strings.TrimFunc(dict.Key(name).Text(), validation.JavaScriptWhitespace), 2000)
+		raw := dict.Key(name).RawString()
+		if aesStrings {
+			raw = unpadMetadataString(raw)
+		}
+		text, _ := documenttext.Prefix(strings.TrimFunc(decodeMetadataString(raw), validation.JavaScriptWhitespace), 2000)
 		return text
 	}
 	info := documenttext.Info{Title: field("Title"), Author: field("Author"), Subject: field("Subject"),
@@ -151,4 +162,60 @@ func metadata(reader *pdf.Reader) (value *documenttext.Info) {
 		return nil
 	}
 	return &info
+}
+
+// The native parser leaves CBC padding on AESV2 strings.
+func unpadMetadataString(raw string) string {
+	if len(raw) == 0 || len(raw)%aes.BlockSize != 0 {
+		return raw
+	}
+	padding := int(raw[len(raw)-1])
+	if padding < 1 || padding > aes.BlockSize {
+		return raw
+	}
+	end := len(raw) - padding
+	for index := end; index < len(raw); index++ {
+		if raw[index] != byte(padding) {
+			return raw
+		}
+	}
+	return raw[:end]
+}
+
+func decodeMetadataString(raw string) string {
+	if body, found := strings.CutPrefix(raw, "\xef\xbb\xbf"); found && utf8.ValidString(body) {
+		return body
+	}
+	var byteOrder binary.ByteOrder
+	switch {
+	case strings.HasPrefix(raw, "\xfe\xff"):
+		byteOrder = binary.BigEndian
+	case strings.HasPrefix(raw, "\xff\xfe"):
+		byteOrder = binary.LittleEndian
+	}
+	if byteOrder != nil {
+		units := make([]uint16, (len(raw)-2)/2)
+		for index := range units {
+			units[index] = byteOrder.Uint16([]byte(raw[2+2*index : 4+2*index]))
+		}
+		return string(utf16.Decode(units))
+	}
+	// PDFDocEncoding assigns these characters differently from ISO-8859-1.
+	accents := []rune("˘ˇˆ˙˝˛˚˜")
+	symbols := []rune("•†‡…—–ƒ⁄‹›−‰„“”‘’‚™ﬁﬂŁŒŠŸŽıłœšž")
+	var text strings.Builder
+	for index := 0; index < len(raw); index++ {
+		value := raw[index]
+		switch {
+		case value >= 0x18 && value <= 0x1f:
+			text.WriteRune(accents[value-0x18])
+		case value >= 0x80 && value <= 0x9e:
+			text.WriteRune(symbols[value-0x80])
+		case value == 0xa0:
+			text.WriteRune('€')
+		default:
+			text.WriteRune(rune(value))
+		}
+	}
+	return text.String()
 }
