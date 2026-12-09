@@ -1,5 +1,11 @@
 # @molecule/api-paracrine-file
 
+## 1.3.4
+
+### Patch Changes
+
+- Retry transient SQLite lock-upgrade conflicts during initial WAL mode activation so concurrent processes can open a fresh store cleanly.
+
 ## 1.3.3
 
 ### Patch Changes
