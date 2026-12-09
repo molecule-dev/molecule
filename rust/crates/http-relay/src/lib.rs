@@ -13,7 +13,8 @@ use molecule_api::{
     secrets::SecretValue,
 };
 use molecule_api_http::{
-    ServiceClient, ai_transport::secure_endpoint, body, outbound::is_private_host, send,
+    ServiceClient, ai_transport::secure_endpoint, body, outbound::is_private_host,
+    retain_cross_origin_redirect_headers, send,
 };
 use serde::Serialize;
 use url::{Origin, Url};
@@ -133,8 +134,7 @@ impl Relay {
                 .join(location.to_str().map_err(|_| HttpError::InvalidResponse)?)
                 .map_err(|_| HttpError::InvalidResponse)?;
             if next.origin() != url.origin() {
-                parts.headers.remove(header::AUTHORIZATION);
-                parts.headers.remove(header::COOKIE);
+                retain_cross_origin_redirect_headers(&mut parts.headers);
             }
             if matches!(answer.status().as_u16(), 301..=303) && parts.method != Method::HEAD {
                 parts.method = Method::GET;

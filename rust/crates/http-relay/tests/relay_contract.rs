@@ -111,6 +111,8 @@ async fn relay_translates_the_wire_protocol_and_drops_credentials_across_configu
     let initial = Request::post("https://rust-upstream.example.test/start")
         .header("authorization", "fixture-user-bound")
         .header("cookie", "rust-session=fixture")
+        .header("x-api-key", "rust-provider-fixture")
+        .header("accept", "application/octet-stream")
         .header("connection", "x-local-only")
         .header("x-local-only", "unforwarded")
         .header("content-type", "application/octet-stream")
@@ -135,10 +137,13 @@ async fn relay_translates_the_wire_protocol_and_drops_credentials_across_configu
         "fixture-user-bound"
     );
     assert!(requests[0]["headers"].get("x-local-only").is_none());
+    assert!(requests[0]["headers"].get("x-api-key").is_some());
     assert_eq!(requests[1]["method"], "GET");
     assert!(requests[1].get("bodyBase64").is_none());
     assert!(requests[1]["headers"].get("authorization").is_none());
     assert!(requests[1]["headers"].get("cookie").is_none());
+    assert!(requests[1]["headers"].get("x-api-key").is_none());
+    assert_eq!(requests[1]["headers"]["accept"], "application/octet-stream");
     assert!(requests[1]["headers"].get("content-type").is_none());
     task.abort();
 }

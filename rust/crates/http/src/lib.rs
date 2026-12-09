@@ -118,22 +118,27 @@ impl Fetch {
                 }
             }
             if destination.origin() != url.origin() {
-                headers.retain(|name, value| {
-                    !value.is_sensitive()
-                        && matches!(
-                            *name,
-                            header::ACCEPT
-                                | header::ACCEPT_LANGUAGE
-                                | header::CONTENT_TYPE
-                                | header::CONTENT_ENCODING
-                                | header::CONTENT_LANGUAGE
-                        )
-                });
+                retain_cross_origin_redirect_headers(&mut headers);
             }
             url = destination;
         }
         Err(HttpError::Unavailable)
     }
+}
+
+/// Retain only known representation headers when a redirect changes the request origin.
+pub fn retain_cross_origin_redirect_headers(headers: &mut HeaderMap) {
+    headers.retain(|name, value| {
+        !value.is_sensitive()
+            && matches!(
+                *name,
+                header::ACCEPT
+                    | header::ACCEPT_LANGUAGE
+                    | header::CONTENT_TYPE
+                    | header::CONTENT_ENCODING
+                    | header::CONTENT_LANGUAGE
+            )
+    });
 }
 
 fn redirects_on(status: StatusCode) -> bool {
