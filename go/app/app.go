@@ -23,7 +23,9 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/twofactor/totp"
 	"github.com/molecule-dev/molecule/go/core/ai"
 	"github.com/molecule-dev/molecule/go/core/aidecisions"
+	"github.com/molecule-dev/molecule/go/core/aiimage"
 	"github.com/molecule-dev/molecule/go/core/aispeech"
+	"github.com/molecule-dev/molecule/go/core/aisummary"
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/analytics"
 	"github.com/molecule-dev/molecule/go/core/channel"
@@ -216,6 +218,9 @@ type Config struct {
 	VectorStore            vectorstore.Provider
 	Speech                 aispeech.Provider
 	Video                  aivideo.Provider
+	// AIImageGeneration and AISummarization supply optional providers to application code.
+	AIImageGeneration aiimage.Provider
+	AISummarization   aisummary.Provider
 	// ConversationModels lists models that authenticated callers may request by name.
 	ConversationModels []string
 	FeatureFlags       featureflags.Provider
@@ -482,6 +487,7 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 	}{
 		{ai.Category, cfg.ChatProvider}, {aidecisions.Category, cfg.Decisions}, {embeddings.Category, cfg.Embeddings},
 		{translation.Category, cfg.Translation}, {vectorstore.Category, cfg.VectorStore}, {aivideo.Category, cfg.Video},
+		{aiimage.Category, cfg.AIImageGeneration}, {aisummary.Category, cfg.AISummarization},
 		{codesandbox.Category, cfg.CodeSandbox},
 	} {
 		if entry.provider != nil {

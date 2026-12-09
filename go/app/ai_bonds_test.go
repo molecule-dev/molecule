@@ -11,20 +11,100 @@ import (
 	"testing"
 
 	"github.com/molecule-dev/molecule/go/bonds/aidecisions/laya"
+	hostedimage "github.com/molecule-dev/molecule/go/bonds/aiimage/molecule"
 	openaispeech "github.com/molecule-dev/molecule/go/bonds/aispeech/openai"
+	hostedsummary "github.com/molecule-dev/molecule/go/bonds/aisummary/molecule"
 	"github.com/molecule-dev/molecule/go/bonds/aivideo/minimax"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/embeddings/openai"
 	"github.com/molecule-dev/molecule/go/bonds/translation/google"
 	"github.com/molecule-dev/molecule/go/bonds/vectorstore/memory"
 	"github.com/molecule-dev/molecule/go/core/aidecisions"
+	"github.com/molecule-dev/molecule/go/core/aiimage"
 	"github.com/molecule-dev/molecule/go/core/aispeech"
+	"github.com/molecule-dev/molecule/go/core/aisummary"
 	"github.com/molecule-dev/molecule/go/core/aivideo"
 	"github.com/molecule-dev/molecule/go/core/embeddings"
 	"github.com/molecule-dev/molecule/go/core/translation"
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
+
+func TestAppHostedTextAndImageBonds(t *testing.T) {
+	ctx := t.Context()
+	t.Setenv("MOLECULE_API_KEY", "go-ambient-fixture-key")
+	pool, err := sqlite.Open(ctx, filepath.Join(t.TempDir(), "go-hosted-bonds.sqlite"))
+	if err != nil {
+		t.Fatal("could not initialize the application database")
+	}
+	t.Cleanup(func() { _ = pool.Close() })
+	const key = "go-hosted-app-fixture"
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var input map[string]any
+		if r.Header.Get("Authorization") != "Bearer "+key || r.Method != http.MethodPost || json.NewDecoder(r.Body).Decode(&input) != nil {
+			t.Error("hosted app bond used an unexpected endpoint, key, or request body")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		switch r.URL.Path {
+		case "/go-services/summarization/summarize":
+			if input["text"] != "go-summary-fixture" {
+				t.Error("application did not use its configured typed summarizer")
+			}
+			_, _ = io.WriteString(w, `{"summary":"go-summary","withinCap":true}`)
+		case "/go-services/image-generation/generate":
+			if input["prompt"] != "go-image-fixture" {
+				t.Error("application did not use its configured typed image generator")
+			}
+			_, _ = io.WriteString(w, `{"model":"gpt-image-1-mini","images":[{"base64":"aGVsbG8=","url":"https://example.invalid/go-opaque"}]}`)
+		default:
+			t.Error("hosted app configuration called an unregistered loopback operation")
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(server.Close)
+	base := Config{Database: pool, JWTSecret: strings.Repeat("a", 40), Resources: []Resource{}}
+	plain, err := New(ctx, base)
+	if err != nil || aisummary.HasProvider(plain.Registry()) || aiimage.HasProvider(plain.Registry()) {
+		t.Fatal("the application installed an ambient hosted provider")
+	}
+	base.RequiredSingletons = []string{aisummary.Category, aiimage.Category}
+	var missing *bond.UnsatisfiedRequirements
+	if noRuntime, err := New(ctx, base); noRuntime != nil || !errors.As(err, &missing) || len(missing.Missing) != 2 {
+		t.Fatal("application startup did not report both unconfigured hosted bonds")
+	}
+	base.AISummarization, err = hostedsummary.New(hostedsummary.Config{APIKey: key, ServicesURL: server.URL + "/go-services"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	base.AIImageGeneration, err = hostedimage.New(hostedimage.Config{APIKey: key, ServicesURL: server.URL + "/go-services"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	active, err := New(ctx, base)
+	if err != nil {
+		t.Fatal(err)
+	}
+	textProvider, err := aisummary.RequireProvider(active.Registry())
+	if err != nil || textProvider != base.AISummarization {
+		t.Fatal("the application registry did not retain its typed summarizer")
+	}
+	imageProvider, err := aiimage.RequireProvider(active.Registry())
+	if err != nil || imageProvider != base.AIImageGeneration {
+		t.Fatal("the application registry did not retain its typed image generator")
+	}
+	text, err := textProvider.Summarize(ctx, aisummary.Input{Text: "go-summary-fixture"})
+	if err != nil || text.Summary != "go-summary" || text.WithinCap == nil || !*text.WithinCap {
+		t.Fatal("the scoped summarizer did not return its typed text and metadata")
+	}
+	image, err := imageProvider.Generate(ctx, aiimage.Generate{Prompt: "go-image-fixture"})
+	if err != nil || len(image.Images) != 1 || image.Images[0].Base64 != "aGVsbG8=" || image.Images[0].URL != "" {
+		t.Fatal("the scoped image generator did not return its portable image")
+	}
+	if aisummary.HasProvider(plain.Registry()) || aiimage.HasProvider(plain.Registry()) {
+		t.Fatal("the hosted providers crossed application registry boundaries")
+	}
+}
 
 func TestAppAIProviderBonds(t *testing.T) {
 	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-ai-bonds.sqlite"))
