@@ -3510,6 +3510,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/channels/tests/slack_contract.rs",
           "receipt": "rust/evidence/slack-auth-live.json"
+        },
+        {
+          "case": "slack_configured_signing_key_verifies_one_synthetic_webhook",
+          "mode": "credential-live",
+          "path": "rust/crates/channels/tests/slack_contract.rs",
+          "receipt": "rust/evidence/slack-webhook-configured-signature-live.json"
         }
       ],
       "implementation": [
