@@ -181,6 +181,63 @@ async fn meilisearch_live_search_contract() {
 #[tokio::test]
 #[ignore = "requires the isolated TYPESENSE_URL and TYPESENSE_API_KEY"]
 async fn typesense_live_search_contract() {
-    let provider = Typesense::from_environment().unwrap();
-    search_contract(&provider).await;
+    let registry = molecule_api::bond::Registry::default();
+    let provider = Typesense::application_provider(&registry, Default::default())
+        .await
+        .unwrap();
+    search_contract(provider.as_ref()).await;
+
+    let name = format!("rust-{}", Uuid::new_v4().simple());
+    provider
+        .create_index(
+            &name,
+            Some(&IndexSchema {
+                fields: BTreeMap::from([
+                    ("title".into(), FieldType::Text),
+                    ("rank".into(), FieldType::Number),
+                ]),
+                ..IndexSchema::default()
+            }),
+        )
+        .await
+        .unwrap();
+    let results = provider
+        .bulk_index(
+            &name,
+            &[
+                IndexDocument {
+                    id: "rust-good-row".into(),
+                    document: Document::from_iter([
+                        ("title".into(), json!("Rust item")),
+                        ("rank".into(), json!(2)),
+                    ]),
+                },
+                IndexDocument {
+                    id: "rust-bad-row".into(),
+                    document: Document::from_iter([
+                        ("title".into(), json!("Rust bad")),
+                        ("rank".into(), json!("rust-not-a-number")),
+                    ]),
+                },
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!((results.indexed, results.failed), (1, 1));
+    assert!(results.errors.contains_key("rust-bad-row"));
+    assert!(
+        provider
+            .get_document(&name, "rust-good-row")
+            .await
+            .unwrap()
+            .is_some()
+    );
+    assert!(
+        provider
+            .get_document(&name, "rust-bad-row")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    provider.delete_index(&name).await.unwrap();
 }

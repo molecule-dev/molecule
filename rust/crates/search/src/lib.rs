@@ -14,7 +14,7 @@ mod typesense;
 
 pub use elasticsearch::{Elasticsearch, ElasticsearchAuth, ElasticsearchOptions};
 pub use meilisearch::{Meilisearch, MeilisearchOptions, register_meilisearch_definitions};
-pub use typesense::Typesense;
+pub use typesense::{Typesense, TypesenseOptions, register_typesense_definitions};
 
 type Result<T> = std::result::Result<T, SearchError>;
 

@@ -15015,6 +15015,11 @@
           "mode": "local-live",
           "path": "rust/crates/search/tests/search_contract.rs",
           "receipt": "rust/evidence/search-configured-docker-live.json"
+        },
+        {
+          "case": "typesense_fails_over_for_reads_and_upserts_with_scoped_credentials",
+          "mode": "stub-server",
+          "path": "rust/crates/search/tests/typesense_contract.rs"
         }
       ],
       "implementation": [
@@ -15140,7 +15145,7 @@
         "@molecule/api-search",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "typesense_live_search_contract",
