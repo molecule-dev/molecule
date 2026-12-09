@@ -9167,6 +9167,48 @@
       }
     ]
   },
+  "@molecule/api-oauth-discord": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/discord/discord.go",
+      "go/bonds/oauth/discord/browser_js.go",
+      "go/internal/oauthwire/application.go",
+      "go/internal/oauthwire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/social_test.go",
+        "case": "TestDiscordFacebookAndLinkedInOAuth/discord"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/oauth-discord"
+      }
+    ]
+  },
+  "@molecule/api-oauth-facebook": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/facebook/facebook.go",
+      "go/bonds/oauth/facebook/browser_js.go",
+      "go/internal/oauthwire/application.go",
+      "go/internal/oauthwire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/social_test.go",
+        "case": "TestDiscordFacebookAndLinkedInOAuth/facebook"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/oauth-facebook"
+      }
+    ]
+  },
   "@molecule/api-oauth-github": {
     "status": "partial",
     "implementation": [
@@ -9249,6 +9291,27 @@
         "path": "go/bonds/calendar/conformance/calendar_test.go",
         "case": "TestCalendarClientCredentialsLive/google",
         "receipt": "go/evidence/vendor-live-calendar-2093c50f52.json"
+      }
+    ]
+  },
+  "@molecule/api-oauth-linkedin": {
+    "status": "partial",
+    "implementation": [
+      "go/bonds/oauth/linkedin/linkedin.go",
+      "go/bonds/oauth/linkedin/browser_js.go",
+      "go/internal/oauthwire/application.go",
+      "go/internal/oauthwire/wire.go"
+    ],
+    "checks": [
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/oauth/conformance/social_test.go",
+        "case": "TestDiscordFacebookAndLinkedInOAuth/linkedin"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/oauth-linkedin"
       }
     ]
   },
@@ -12542,7 +12605,8 @@
       "go/resources/firmware/versions.go",
       "go/resources/firmware/rollouts.go",
       "go/resources/firmware/inventory.go",
-      "go/app/firmware.go"
+      "go/app/firmware.go",
+      "go/resources/firmware/browser_js.go"
     ],
     "checks": [
       {
@@ -12571,6 +12635,23 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-firmware"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestSQLiteFirmwareHTTP",
+        "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/firmware_test.go",
+        "case": "TestPostgreSQLFirmwareHTTP",
+        "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-firmware"
       }
     ]
   },
@@ -13133,6 +13214,18 @@
         "path": "go/app/direct_messages_realtime_test.go",
         "case": "TestDirectMessagesRealtimeDelivery/postgresql",
         "receipt": "go/evidence/local-live-message-delivery-workflow-template-search-4cb20e66e9.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/sqlite",
+        "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/direct_messages_realtime_test.go",
+        "case": "TestDirectMessagesRealtimeDelivery/postgresql",
+        "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
       }
     ]
   },
@@ -13945,6 +14038,18 @@
         "path": "go/app/templates_test.go",
         "case": "TestPostgreSQLTemplateHTTP",
         "receipt": "go/evidence/local-live-template-validation-3f8167982b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/templates_test.go",
+        "case": "TestSQLiteTemplateHTTP",
+        "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/templates_test.go",
+        "case": "TestPostgreSQLTemplateHTTP",
+        "receipt": "go/evidence/local-live-app-sessions-template-firmware-5f315990b8.json"
       }
     ]
   },
@@ -17575,7 +17680,7 @@
     ]
   },
   "@molecule/api-emails-resend": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/emails/resend/resend.go",
       "go/bonds/emails/resend/browser_js.go",
@@ -17601,6 +17706,16 @@
         "mode": "stub-server",
         "path": "go/bonds/emails/resend/resend_test.go",
         "case": "TestResendScopesCredentialsToTheConfiguredEndpoint"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/resend/resend_test.go",
+        "case": "TestResendRawSendAndUntypedSuccess"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emails/resend/resend_test.go",
+        "case": "TestResendFailureTelemetryAndCredentialRedaction"
       }
     ]
   },
