@@ -170,3 +170,77 @@ func TestPGVectorTypeScriptFilterSemanticsLive(t *testing.T) {
 		})
 	}
 }
+
+func TestClampTopK(t *testing.T) {
+	for input, want := range map[int]int{-1: 10, 0: 10, 1: 1, 5000: 5000, 10000: 10000, 10001: 10000} {
+		if got := ClampTopK(input); got != want {
+			t.Errorf("ClampTopK(%d) = %d, want %d", input, got, want)
+		}
+	}
+}
+
+func TestPGVectorFactoryAndRecoveryLive(t *testing.T) {
+	ctx := t.Context()
+	address := dbtest.PostgreSQLURL(t)
+	t.Setenv("DATABASE_URL", address)
+	connection, err := pgx.Connect(ctx, address)
+	if err != nil {
+		t.Fatal("could not connect to the isolated vector catalog")
+	}
+	defer connection.Close(ctx)
+	if _, err := connection.Exec(ctx, `CREATE SCHEMA "go_custom_vectors"`); err != nil {
+		t.Fatal(err)
+	}
+	prefix := "go_" + strings.Repeat("p", 32) + "_"
+	store, err := Open(ctx, Config{Schema: "go_custom_vectors", Prefix: prefix, DefaultMetric: vectorstore.Euclidean, MaxConns: 1, TypeScriptLayout: true})
+	if err != nil {
+		t.Fatal("could not open the custom vector catalog from DATABASE_URL")
+	}
+	defer store.Close()
+	if store.Name() != "pgvector" || store.pool.Config().MaxConns != 1 {
+		t.Fatal("factory ignored the provider name or pool limit")
+	}
+	if names, err := store.Collections(ctx); err != nil || names == nil || len(names) != 0 {
+		t.Fatal("an empty custom catalog did not return an empty collection list")
+	}
+	for _, name := range []string{"go-second", "go-first"} {
+		if err := store.Create(ctx, vectorstore.Collection{Name: name, Dimension: 2}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if names, err := store.Collections(ctx); err != nil || !slices.Equal(names, []string{"go-first", "go-second"}) {
+		t.Fatal("the custom catalog did not return deterministic ordering")
+	}
+	const first = "go-first"
+	records := make([]vectorstore.Record, 11)
+	for i := range records {
+		records[i] = vectorstore.Record{ID: fmt.Sprintf("go-record-%02d", i), Embedding: []float64{2 + float64(i), 0}}
+	}
+	if err := store.Upsert(ctx, first, records); err != nil {
+		t.Fatal(err)
+	}
+	query := vectorstore.Query{Collection: first, Embedding: []float64{1, 0}}
+	if got, err := store.Query(ctx, query); err != nil || len(got) != 10 || got[0].Score != .5 || got[0].Record.Content != nil || got[0].Record.Metadata != nil {
+		t.Fatalf("default query limit, score, or unset fields changed: %v", err)
+	}
+	if rows, err := store.Fetch(ctx, first, nil); err != nil || rows == nil || len(rows) != 0 {
+		t.Fatal("fetching no IDs did not return an empty result")
+	}
+	if err := store.Delete(ctx, first, nil); err != nil {
+		t.Fatal(err)
+	}
+	orphaned := pgx.Identifier{"go_custom_vectors", prefix + "go_second"}.Sanitize()
+	if _, err := connection.Exec(ctx, "DROP TABLE "+orphaned); err != nil {
+		t.Fatal(err)
+	}
+	if err := store.DeleteCollection(ctx, "go-second"); err != nil {
+		t.Fatal("deleting a collection did not recover a registry with a missing table")
+	}
+	if names, err := store.Collections(ctx); err != nil || !slices.Equal(names, []string{first}) {
+		t.Fatal("recovering a lost table did not remove its orphaned catalog entry")
+	}
+	store.Close()
+	if _, err = store.Collections(ctx); err == nil {
+		t.Fatal("closed provider still allowed a database operation")
+	}
+}

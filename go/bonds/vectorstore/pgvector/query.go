@@ -32,7 +32,7 @@ func (p *Provider) Query(ctx context.Context, query vectorstore.Query) ([]vector
 		}
 		operator, _ := operators(collection.Metric)
 		distance := "embedding " + operator + " $1::text::vector"
-		args := []any{embedding, vectorstoreutil.QueryLimit(query.TopK)}
+		args := []any{embedding, ClampTopK(query.TopK)}
 		var conditions string
 		if p.typeScriptLayout {
 			conditions, args = typeScriptPredicates(args, filters)
@@ -63,6 +63,9 @@ func (p *Provider) Query(ctx context.Context, query vectorstore.Query) ([]vector
 	})
 	return results, err
 }
+
+// ClampTopK bounds the number of records requested from PostgreSQL.
+func ClampTopK(topK int) int { return vectorstoreutil.QueryLimit(topK) }
 
 var comparisons = map[string]string{"gt": ">", "gte": ">=", "lt": "<", "lte": "<="}
 

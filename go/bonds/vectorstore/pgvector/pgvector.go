@@ -80,7 +80,12 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 			config.Prefix = typeScriptPrefix
 		}
 	}
-	if len(config.Schema) > 63 || len(config.Prefix) > 28 || strings.ContainsRune(config.Schema+config.Prefix, 0) {
+	typeScriptLayout := config.TypeScriptLayout || config.Prefix == typeScriptPrefix
+	maxPrefix := 63 - len("v_") - 32
+	if typeScriptLayout {
+		maxPrefix = 63 - len("collections")
+	}
+	if len(config.Schema) > 63 || len(config.Prefix) > maxPrefix || strings.ContainsRune(config.Schema+config.Prefix, 0) {
 		return nil, errors.New("pgvector: invalid schema or namespace prefix")
 	}
 	metric, err := vectorstoreutil.ResolveMetric(config.DefaultMetric)
@@ -100,7 +105,7 @@ func Open(ctx context.Context, config Config) (*Provider, error) {
 		return nil, errors.New("pgvector: could not initialize PostgreSQL pool")
 	}
 	return &Provider{pool: pool, schema: config.Schema, prefix: config.Prefix, defaultMetric: metric,
-		discoverLayout: discoverLayout, typeScriptLayout: config.TypeScriptLayout || config.Prefix == typeScriptPrefix}, nil
+		discoverLayout: discoverLayout, typeScriptLayout: typeScriptLayout}, nil
 }
 
 func (*Provider) Name() string { return "pgvector" }
@@ -274,7 +279,7 @@ func (p *Provider) DeleteCollection(ctx context.Context, name string) error {
 		if existing.Name == "" {
 			return nil
 		}
-		if _, err := tx.Exec(ctx, "DROP TABLE "+p.table(name)); err != nil {
+		if _, err := tx.Exec(ctx, "DROP TABLE IF EXISTS "+p.table(name)); err != nil {
 			return err
 		}
 		_, err := tx.Exec(ctx, "DELETE FROM "+p.scope()+" WHERE name = $1", name)
