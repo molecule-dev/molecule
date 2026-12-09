@@ -13531,7 +13531,7 @@
         "@molecule/api-bond",
         "@molecule/api-process-lifecycle"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -13547,13 +13547,13 @@
           "mode": "local-live",
           "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
           "case": "TestProcessLifecycleHTTPDrainLive",
-          "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
+          "receipt": "go/evidence/local-live-lifecycle-4d1b98d10a.json"
         },
         {
           "mode": "local-live",
           "path": "go/bonds/processlifecycle/nethttp/lifecycle_test.go",
           "case": "TestProcessLifecycleSignalLive",
-          "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
+          "receipt": "go/evidence/local-live-lifecycle-4d1b98d10a.json"
         },
         {
           "mode": "contract",
@@ -13564,7 +13564,7 @@
           "mode": "local-live",
           "path": "go/bonds/processlifecycle/nethttp/http_internal_test.go",
           "case": "TestLifecycleSecondSignalInterruptsLiveDrain",
-          "receipt": "go/evidence/local-live-lifecycle-shutdown-6a49540382.json"
+          "receipt": "go/evidence/local-live-lifecycle-4d1b98d10a.json"
         },
         {
           "mode": "contract",
