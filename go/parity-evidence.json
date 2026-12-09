@@ -2311,6 +2311,7 @@
     "status": "partial",
     "implementation": [
       "go/bonds/analytics/mixpanel/mixpanel.go",
+      "go/bonds/analytics/mixpanel/sdk.go",
       "go/bonds/analytics/mixpanel/browser_js.go"
     ],
     "checks": [
@@ -2342,6 +2343,11 @@
         "case": "TestMixpanelScopedCredentialsAndProfileActions"
       },
       {
+        "mode": "stub-server",
+        "path": "go/bonds/analytics/mixpanel/sdk_test.go",
+        "case": "TestMixpanelSDKClient"
+      },
+      {
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/analytics-mixpanel"
@@ -2351,6 +2357,12 @@
         "path": "go/bonds/analytics/conformance/analytics_test.go",
         "case": "TestAnalyticsVendorsLive/mixpanel",
         "receipt": "go/evidence/vendor-live-mixpanel-8a9acfb604.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/analytics/conformance/analytics_test.go",
+        "case": "TestAnalyticsVendorsLive/mixpanel",
+        "receipt": "go/evidence/vendor-live-mixpanel-a3e691422f.json"
       }
     ]
   },
@@ -5865,6 +5877,11 @@
         "mode": "stub-server",
         "path": "go/bonds/geolocation/conformance/geolocation_test.go",
         "case": "TestGoogleWire"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/geolocation/conformance/geolocation_test.go",
+        "case": "TestGoogleCredentialScopeAndRedirects"
       }
     ]
   },
@@ -9797,9 +9814,10 @@
     ]
   },
   "@molecule/api-queue-sqs": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/queue/sqs/sqs.go",
+      "go/bonds/queue/sqs/subscription.go",
       "go/bonds/queue/sqs/secrets.go",
       "go/bonds/queue/sqs/browser_js.go"
     ],
@@ -9821,6 +9839,16 @@
         "case": "TestSQSExplicitAutoCreationAndAccountScope"
       },
       {
+        "mode": "stub-server",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSFIFODeduplicationDefaults"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSSubscriptionPreservesFailedLease"
+      },
+      {
         "mode": "contract",
         "path": "go/internal/serveronly/guard_test.go",
         "case": "TestBrowserImportGuard/queue-sqs"
@@ -9836,6 +9864,12 @@
         "path": "go/bonds/queue/sqs/sqs_test.go",
         "case": "TestSQSLive",
         "receipt": "go/evidence/vendor-live-sqs-9aa053ef03.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/queue/sqs/sqs_test.go",
+        "case": "TestSQSLive",
+        "receipt": "go/evidence/vendor-live-sqs-3e5a668dc7.json"
       }
     ]
   },
@@ -10758,6 +10792,7 @@
       "go/infrastructure/resource/errors.go",
       "go/infrastructure/resource/handler.go",
       "go/infrastructure/resource/query.go",
+      "go/infrastructure/resource/ratelimit.go",
       "go/infrastructure/resource/route.go",
       "go/infrastructure/resource/schema.go",
       "go/infrastructure/resource/browser_js.go"
@@ -10788,6 +10823,11 @@
         "mode": "contract",
         "path": "go/infrastructure/resource/handler_test.go",
         "case": "TestStructuredResourceRouteHelpers"
+      },
+      {
+        "mode": "contract",
+        "path": "go/infrastructure/resource/ratelimit_test.go",
+        "case": "TestStructuredResourceRateLimit"
       },
       {
         "mode": "contract",
@@ -11324,6 +11364,18 @@
         "path": "go/app/comments_test.go",
         "case": "TestPostgreSQLCommentsHTTP",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comments_test.go",
+        "case": "TestPostgreSQLCommentsHTTP",
+        "receipt": "go/evidence/local-live-comments-uploads-02a145e518.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/comments_test.go",
+        "case": "TestSQLiteCommentsHTTP",
+        "receipt": "go/evidence/local-live-comments-uploads-02a145e518.json"
       },
       {
         "mode": "contract",
@@ -16839,13 +16891,25 @@
   "@molecule/api-uploads-encrypted": {
     "status": "partial",
     "implementation": [
-      "go/bonds/uploads/encrypted/encrypted.go"
+      "go/bonds/uploads/encrypted/encrypted.go",
+      "go/bonds/uploads/encrypted/browser_js.go"
     ],
     "checks": [
       {
         "mode": "contract",
         "path": "go/bonds/uploads/encrypted/encrypted_test.go",
         "case": "TestEncryptedUploadPreservesContextsAndRejectsTampering"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/uploads-encrypted"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/encrypted/encrypted_test.go",
+        "case": "TestEncryptedMinIOLive",
+        "receipt": "go/evidence/local-live-comments-uploads-02a145e518.json"
       },
       {
         "mode": "local-live",
@@ -16889,7 +16953,8 @@
     "status": "partial",
     "implementation": [
       "go/bonds/uploads/mirror/id.go",
-      "go/bonds/uploads/mirror/provider.go"
+      "go/bonds/uploads/mirror/provider.go",
+      "go/bonds/uploads/mirror/browser_js.go"
     ],
     "checks": [
       {
@@ -16901,6 +16966,22 @@
         "mode": "contract",
         "path": "go/bonds/uploads/mirror/mirror_test.go",
         "case": "TestMirrorOptionalAndLegacyIDs"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorAbortsEachScopedCopy"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/uploads-mirror"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/uploads/mirror/mirror_test.go",
+        "case": "TestMirrorMinIOAndFilesystemLive",
+        "receipt": "go/evidence/local-live-comments-uploads-02a145e518.json"
       },
       {
         "mode": "local-live",
