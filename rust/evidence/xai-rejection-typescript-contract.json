@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3dc3cdaccaab027c3f797b9599d95e9f863d17da",
+  "sourceTree": "8c75397078bc869dfd21b742b251834330a6b57a",
+  "cases": [
+    "xai_retries_rate_limits_and_classifies_both_vendor_rejection_shapes"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-xai@1.1.0",
+    "gitBlob": "c3f0354636845716e97ce3c3327c1af4bf9e4c4d"
+  },
+  "scope": "The published package and Rust reject missing and explicitly empty keys, retry a 429 three times, emit an observer record for all four attempts, preserve both vendor error envelopes for authorized observers, and classify image, context, stream-overload, and generic failures. Rust observer payloads require explicit access and are absent from serialized telemetry.",
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

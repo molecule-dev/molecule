@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "3dc3cdaccaab027c3f797b9599d95e9f863d17da",
+  "sourceTree": "8c75397078bc869dfd21b742b251834330a6b57a",
+  "cases": [
+    "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
+    "postgres_tasks_scope_ordering_filters_completion_and_reorder"
+  ],
+  "reference": {
+    "npm": "@molecule/api-resource-task@1.1.0",
+    "path": "packages/api/resources/task/src/mount.ts",
+    "gitBlob": "38639fbc07bb97eb23642bc5afbafd8dee7f1d31",
+    "serviceGitBlob": "bb0e27843b947e5a812486e95251bec5bf57ede5",
+    "transport": "Published Express package and PostgreSQL bond on loopback"
+  },
+  "scope": "The published Express package on PostgreSQL and Axum on SQLite and PostgreSQL agreed on all six routes, owner authorization, lists with filters and pagination, Unicode and structured validation, fractional positions, date-only persistence, completion and reopening, scoped reorder, deletion, and the root-task service query. PostgreSQL ran in isolated rust-prefixed databases.",
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}

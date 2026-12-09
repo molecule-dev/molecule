@@ -2837,6 +2837,12 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "xai_retries_rate_limits_and_classifies_both_vendor_rejection_shapes",
+          "mode": "contract",
+          "path": "rust/crates/ai-openai/tests/xai_contract.rs",
+          "receipt": "rust/evidence/xai-rejection-typescript-contract.json"
+        },
+        {
           "case": "xai_uses_native_responses_for_server_tools_and_reports_search_usage",
           "mode": "contract",
           "path": "rust/crates/ai-openai/src/xai.rs"
@@ -2864,6 +2870,18 @@
           "run": "https://github.com/molecule-dev/mlcl/actions/runs/47828422386/job/146660657187",
           "runtimeCommit": "5a165fe03760104a75fb761bceb2e30635a87fdb",
           "url": "https://github.com/molecule-dev/mlcl/blob/4ceaba3fdac73c6dcbd3e105edaa02a9080d3279/scripts/verify-rust-backend.mjs"
+        },
+        {
+          "case": "xai_live_chat_reports_text_and_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-openai/tests/xai_contract.rs",
+          "receipt": "rust/evidence/xai-chat-live-rejection-recheck.json"
+        },
+        {
+          "case": "xai_live_responses_reports_web_search_usage",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-openai/tests/xai_contract.rs",
+          "receipt": "rust/evidence/xai-responses-live-rejection-recheck.json"
         }
       ],
       "implementation": [
@@ -14933,12 +14951,13 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_reaction_policy_counts_and_owner_contract",
           "mode": "contract",
-          "path": "rust/crates/reaction/tests/reaction_contract.rs"
+          "path": "rust/crates/reaction/tests/reaction_contract.rs",
+          "receipt": "rust/evidence/reaction-published-typescript-contract.json"
         },
         {
           "case": "postgres_reaction_policy_counts_and_owner_contract",
@@ -15249,7 +15268,7 @@
         "@molecule/api-middleware-validation",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
@@ -15260,7 +15279,8 @@
         {
           "case": "sqlite_tasks_scope_ordering_filters_completion_and_reorder",
           "mode": "contract",
-          "path": "rust/crates/task/tests/task_contract.rs"
+          "path": "rust/crates/task/tests/task_contract.rs",
+          "receipt": "rust/evidence/task-published-typescript-contract.json"
         },
         {
           "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
@@ -16363,6 +16383,12 @@
           "case": "replacing_secrets_provider_updates_only_its_scoped_child_startup",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs"
+        },
+        {
+          "case": "explicitly_empty_provider_values_mask_inherited_environment_in_reports",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/secrets_core_contract.rs",
+          "receipt": "rust/evidence/secrets-startup-typescript-contract.json"
         }
       ],
       "implementation": [

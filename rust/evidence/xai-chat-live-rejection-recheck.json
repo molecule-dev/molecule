@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "case": "xai_live_chat_reports_text_and_usage",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "3dc3cdaccaab027c3f797b9599d95e9f863d17da",
+  "sourceTree": "8c75397078bc869dfd21b742b251834330a6b57a",
+  "runDate": "2026-12-09",
+  "environment": "molecule saved Cloud with configured xAI credential",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-openai",
+    "--test",
+    "xai_contract",
+    "--",
+    "--ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "endpoint": "Chat Completions",
+    "requests": 1,
+    "model": "grok-4.3",
+    "outputTokenLimit": 64,
+    "requestIdPrefix": "rust-",
+    "publicFixture": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
