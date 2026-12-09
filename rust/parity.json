@@ -5807,6 +5807,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "cache_reconfiguration_preserves_live_entries_and_updates_only_selected_options",
+          "mode": "contract",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs"
+        },
+        {
           "case": "cache_does_not_publish_a_plan_loaded_before_invalidation",
           "mode": "contract",
           "path": "rust/crates/entitlements/tests/entitlement_contract.rs"

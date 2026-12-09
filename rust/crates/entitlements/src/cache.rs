@@ -6,7 +6,7 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
+use chrono::{DateTime, NaiveDate, Utc};
 use hashlink::LinkedHashMap;
 use molecule_api::{
     bond::{AlreadyBonded, Registry},
@@ -60,11 +60,7 @@ impl PlanReader for DatabasePlanReader {
         };
         let expires_at = match row.remove("planExpiresAt") {
             None | Some(Cell::Null) => None,
-            Some(Cell::Text(raw)) => Some(
-                DateTime::parse_from_rfc3339(&raw)
-                    .map_err(|_| decode_error())?
-                    .with_timezone(&Utc),
-            ),
+            Some(Cell::Text(raw)) => Some(parse_plan_expiry(&raw).ok_or_else(decode_error)?),
             _ => return Err(decode_error()),
         };
         Ok(Some(StoredPlan {
@@ -79,6 +75,18 @@ fn decode_error() -> DatabaseError {
     DatabaseError::new(ErrorKind::Decode, None, None)
 }
 
+fn parse_plan_expiry(raw: &str) -> Option<DateTime<Utc>> {
+    DateTime::parse_from_rfc3339(raw)
+        .ok()
+        .map(|date| date.with_timezone(&Utc))
+        .or_else(|| {
+            NaiveDate::parse_from_str(raw, "%Y-%m-%d")
+                .ok()?
+                .and_hms_opt(0, 0, 0)
+                .map(|date| date.and_utc())
+        })
+}
+
 pub type PlanResolver =
     Arc<dyn Fn(Option<&str>, Option<DateTime<Utc>>, &str) -> Option<String> + Send + Sync>;
 
@@ -87,6 +95,23 @@ pub struct CacheOptions {
     pub ttl: Duration,
     pub max_entries: NonZeroUsize,
     pub resolver: Option<PlanResolver>,
+}
+
+/// Adjust selected options without dropping currently cached plan states.
+#[derive(Clone, Default)]
+pub struct CacheUpdate {
+    pub ttl: Option<Duration>,
+    pub max_entries: Option<NonZeroUsize>,
+    pub resolver: ResolverUpdate,
+}
+
+/// Leave the app resolver in place, reset to the default, or install a new resolver.
+#[derive(Clone, Default)]
+pub enum ResolverUpdate {
+    #[default]
+    Keep,
+    Clear,
+    Set(PlanResolver),
 }
 
 impl Default for CacheOptions {
@@ -160,6 +185,33 @@ impl PlanCache {
     pub fn configure(&self, options: CacheOptions) {
         let mut state = self.state();
         state.options = options;
+        state.epoch = state.epoch.wrapping_add(1);
+    }
+
+    pub fn reconfigure(&self, update: CacheUpdate) {
+        let CacheUpdate {
+            ttl,
+            max_entries,
+            resolver,
+        } = update;
+        if matches!(
+            (ttl, max_entries, &resolver),
+            (None, None, ResolverUpdate::Keep)
+        ) {
+            return;
+        }
+        let mut state = self.state();
+        if let Some(ttl) = ttl {
+            state.options.ttl = ttl;
+        }
+        if let Some(max_entries) = max_entries {
+            state.options.max_entries = max_entries;
+        }
+        match resolver {
+            ResolverUpdate::Keep => {}
+            ResolverUpdate::Clear => state.options.resolver = None,
+            ResolverUpdate::Set(resolver) => state.options.resolver = Some(resolver),
+        }
         state.epoch = state.epoch.wrapping_add(1);
     }
 

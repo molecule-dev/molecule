@@ -4,6 +4,7 @@ use std::{
         Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
+    time::Duration,
 };
 
 use async_trait::async_trait;
@@ -24,8 +25,8 @@ use molecule_api::{
 };
 use molecule_api_auth::{Auth, AuthConfig, ResourceUser};
 use molecule_api_entitlements::{
-    Access, CacheOptions, DatabasePlanReader, Gate, LimitErrorOptions, LimitRule, PlanCache,
-    PlanReader, StoredPlan, Usage, build_limit_error,
+    Access, CacheOptions, CacheUpdate, DatabasePlanReader, Gate, LimitErrorOptions, LimitRule,
+    PlanCache, PlanReader, ResolverUpdate, StoredPlan, Usage, build_limit_error,
 };
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -167,6 +168,58 @@ async fn cache_enforces_capacity_and_preserves_stored_expiry_and_anonymous() {
     );
     cache.clear();
     assert!(cache.is_empty());
+}
+
+#[tokio::test]
+async fn cache_reconfiguration_preserves_live_entries_and_updates_only_selected_options() {
+    let reader = Arc::new(ControlledReader::new(
+        StoredPlan {
+            key: Some("pro".to_owned()),
+            ..StoredPlan::default()
+        },
+        false,
+    ));
+    let cache = PlanCache::new(reader.clone(), CacheOptions::default());
+    cache.reconfigure(CacheUpdate {
+        resolver: ResolverUpdate::Set(Arc::new(|_, _, _| Some("rust-granted".to_owned()))),
+        ..CacheUpdate::default()
+    });
+    assert_eq!(
+        cache.get_key("rust-warm").await.unwrap().as_deref(),
+        Some("rust-granted")
+    );
+    cache.reconfigure(CacheUpdate {
+        ttl: Some(Duration::ZERO),
+        ..CacheUpdate::default()
+    });
+    for _ in 0..2 {
+        assert_eq!(
+            cache.get_key("rust-miss").await.unwrap().as_deref(),
+            Some("rust-granted")
+        );
+    }
+    assert_eq!(reader.calls.load(Ordering::Relaxed), 3);
+    assert_eq!(cache.len(), 1);
+
+    cache.reconfigure(CacheUpdate {
+        ttl: Some(Duration::from_secs(60)),
+        max_entries: Some(NonZeroUsize::MIN),
+        resolver: ResolverUpdate::Clear,
+    });
+    assert_eq!(
+        cache.get_key("rust-warm").await.unwrap().as_deref(),
+        Some("rust-granted")
+    );
+    assert_eq!(
+        cache.get_key("rust-miss").await.unwrap().as_deref(),
+        Some("pro")
+    );
+    assert_eq!(cache.len(), 1);
+    assert_eq!(
+        cache.get_key("rust-warm").await.unwrap().as_deref(),
+        Some("pro")
+    );
+    assert_eq!(reader.calls.load(Ordering::Relaxed), 5);
 }
 
 struct Counter;
@@ -416,6 +469,22 @@ async fn database_contract(database: Arc<dyn Database>) {
     let lapsed = cache.get_state(id).await.unwrap();
     assert_eq!(lapsed.key, None);
     assert!(lapsed.expires_at.is_some_and(|expiry| expiry < Utc::now()));
+    let calendar_day = (Utc::now() + TimeDelta::days(2)).date_naive();
+    let date_only = calendar_day.to_string();
+    database
+        .query(
+            "UPDATE users SET \"planExpiresAt\"=$1 WHERE id=$2",
+            &[Parameter::Text(&date_only), Parameter::Text(id)],
+        )
+        .await
+        .unwrap();
+    cache.invalidate(id);
+    let renewed = cache.get_state(id).await.unwrap();
+    assert_eq!(renewed.key.as_deref(), Some("pro"));
+    assert_eq!(
+        renewed.expires_at,
+        calendar_day.and_hms_opt(0, 0, 0).map(|date| date.and_utc())
+    );
     database
         .query("DELETE FROM users WHERE id=$1", &[Parameter::Text(id)])
         .await

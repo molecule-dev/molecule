@@ -4,7 +4,7 @@ mod cache;
 mod guards;
 
 pub use cache::{
-    CacheError, CacheOptions, DatabasePlanReader, PlanCache, PlanReader, PlanResolver, PlanState,
-    StoredPlan,
+    CacheError, CacheOptions, CacheUpdate, DatabasePlanReader, PlanCache, PlanReader, PlanResolver,
+    PlanState, ResolverUpdate, StoredPlan,
 };
 pub use guards::{Access, Gate, LimitErrorOptions, LimitRule, Usage, build_limit_error};
