@@ -891,6 +891,15 @@ jobs:
           test -f "$pglite_archive"
           printf 'MOLECULE_TEST_PGLITE_NODE_DIR=%s\nMOLECULE_TEST_PGLITE_ARCHIVE_TS_ENTRY=%s\n' \
             "$MOLECULE_TEST_PGLITE_NODE_DIR" "$pglite_archive" >> "$GITHUB_ENV"
+      - name: Install published DuckDB archive reference
+        run: |
+          fixture="$RUNNER_TEMP/go-duckdb-archive"
+          mkdir -p "$fixture"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-project-archive-external-state-duckdb@1.1.0
+          entry="$fixture/node_modules/@molecule/api-project-archive-external-state-duckdb/dist/index.js"
+          test -f "$entry"
+          printf 'MOLECULE_TEST_DUCKDB_ARCHIVE_TS_ENTRY=%s\n' "$entry" >> "$GITHUB_ENV"
       - name: Install pinned BullMQ cron runtime
         run: |
           MOLECULE_TEST_BULLMQ_NODE_DIR="$RUNNER_TEMP/go-bullmq"

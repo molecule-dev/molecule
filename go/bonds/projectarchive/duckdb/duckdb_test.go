@@ -2,14 +2,15 @@ package duckdb
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
-	"os/exec"
 	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
 
+	native "github.com/molecule-dev/molecule/go/bonds/database/duckdb"
 	"github.com/molecule-dev/molecule/go/bonds/projectarchive/dumptool"
 	"github.com/molecule-dev/molecule/go/core/projectarchive"
 )
@@ -60,42 +61,103 @@ func TestDuckDBRejectsMissingOrUnattachedFiles(t *testing.T) {
 	}
 }
 
-const seedDuckDB = `
-import duckdb, os, sys
-connection=duckdb.connect(sys.argv[1])
-connection.execute("CREATE TABLE note (message VARCHAR)")
-connection.execute("INSERT INTO note VALUES ('go-before')")
-connection.execute("CHECKPOINT")
-connection.execute("UPDATE note SET message='go-in-wal'")
-os._exit(0)
+const publishedDuckDBArchive = `
+import { readFile, writeFile } from 'node:fs/promises'
+import { pathToFileURL } from 'node:url'
+
+const [mode, source, workspace, index, entry] = process.argv.slice(1)
+const { createDuckdbExternalStateProvider } = await import(pathToFileURL(entry))
+const projectId = 'go-duckdb-reference'
+const provider = createDuckdbExternalStateProvider({ databasePaths: async () => [source] })
+if (mode === 'restore') {
+  const files = JSON.parse(await readFile(index, 'utf8'))
+  const records = files.map(({ record }) => record)
+  await provider.restore({ projectId, records, partPath: (name) => {
+    const match = files.find(({ record }) => record.part === name)
+    if (!match) throw new Error('Unexpected DuckDB archive part')
+    return match.file
+  } })
+} else if (mode === 'capture') {
+  const { records, parts } = await provider.capture({ projectId, workDir: workspace })
+  if (parts.length !== 2 || records.length !== 2) throw new Error('DuckDB WAL is missing')
+  const files = []
+  for (const [i, record] of records.entries()) {
+    if (parts[i].path !== record.part || !parts[i].content.length) throw new Error('Invalid DuckDB part')
+    const file = workspace + '/go-published-part-' + i
+    await writeFile(file, parts[i].content, { mode: 0o600 })
+    files.push({ record, file })
+  }
+  await writeFile(index, JSON.stringify(files), { mode: 0o600 })
+} else {
+  throw new Error('Unexpected DuckDB fixture mode')
+}
 `
 
-const readDuckDB = `
-import duckdb, sys
-connection=duckdb.connect(sys.argv[1])
-print(connection.execute("SELECT message FROM note").fetchone()[0])
-connection.close()
-`
+func TestDuckDBSnapshotFixtureProcess(t *testing.T) {
+	target := os.Getenv("MOLECULE_TEST_DUCKDB_WAL_FIXTURE")
+	if target == "" {
+		return
+	}
+	if filepath.Base(target) != "go-live.duckdb" || !filepath.IsAbs(target) {
+		t.Fatal("the WAL fixture requires its isolated test path")
+	}
+	db, err := native.Open(t.Context(), target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, piece := range []string{
+		"CREATE TABLE note (message VARCHAR)",
+		"INSERT INTO note VALUES ('go-before')",
+		"CHECKPOINT",
+		"UPDATE note SET message='go-in-wal'",
+	} {
+		if _, err := db.Exec(t.Context(), piece); err != nil {
+			t.Fatal("could not create the DuckDB WAL fixture")
+		}
+	}
+	// Closing the database checkpoints the WAL. Exit this dedicated child
+	// after the committed update so the next connection must replay it.
+	os.Exit(0)
+}
 
 func TestDuckDBWalReplayLive(t *testing.T) {
-	fixture := os.Getenv("MOLECULE_TEST_DUCKDB_PYTHON_DIR")
-	if fixture == "" {
-		t.Skip("set MOLECULE_TEST_DUCKDB_PYTHON_DIR to the pinned DuckDB test installation")
-	}
 	ctx := t.Context()
+	probe, err := native.Open(ctx, ":memory:")
+	if errors.Is(err, native.ErrUnavailable) {
+		t.Skip("this platform has no native DuckDB driver")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := probe.Close(); err != nil {
+		t.Fatal(err)
+	}
+	binary, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
 	directory := t.TempDir()
 	target := filepath.Join(directory, "go-live.duckdb")
-	run := func(source string) string {
+	seed := func(t *testing.T) {
 		t.Helper()
-		command := exec.CommandContext(ctx, "python3", "-c", source, target)
-		command.Env = []string{"PATH=" + os.Getenv("PATH"), "PYTHONPATH=" + fixture, "PYTHONDONTWRITEBYTECODE=1"}
-		out, err := command.Output()
-		if err != nil {
-			t.Fatalf("local DuckDB fixture failed: %v", err)
+		command := dumptool.Invocation{Program: binary, Directory: directory, Args: []string{"-test.run=^TestDuckDBSnapshotFixtureProcess$"},
+			Environment: []string{"MOLECULE_TEST_DUCKDB_WAL_FIXTURE=" + target}}
+		if err := dumptool.Run(t.Context(), command); err != nil {
+			t.Fatalf("the native DuckDB fixture could not seed a committed WAL: %v", err)
 		}
-		return strings.TrimSpace(string(out))
 	}
-	run(seedDuckDB)
+	verifyRow := func(t *testing.T) {
+		t.Helper()
+		db, err := native.Open(t.Context(), target)
+		if err != nil {
+			t.Fatal(err)
+		}
+		result, queryErr := db.Query(t.Context(), "SELECT message FROM note")
+		if err := db.Close(); err != nil || queryErr != nil || len(result.Values) != 1 || result.Values[0][0] != "go-in-wal" {
+			t.Fatal("the restored DuckDB did not replay its committed WAL")
+		}
+	}
+	seed(t)
 	p, err := New(Config{DatabasePaths: func(context.Context, string) ([]string, error) { return []string{target}, nil }})
 	if err != nil {
 		t.Fatal(err)
@@ -121,10 +183,64 @@ func TestDuckDBWalReplayLive(t *testing.T) {
 	if err := p.Restore(ctx, input); err != nil {
 		t.Fatal(err)
 	}
-	if value := run(readDuckDB); value != "go-in-wal" {
-		t.Fatal("the restored DuckDB did not replay its committed WAL")
-	}
+	verifyRow(t)
 	if err := p.Restore(ctx, input); !errors.Is(err, projectarchive.ErrInput) {
 		t.Fatal("existing DuckDB was overwritten")
 	}
+	t.Run("PublishedTypeScriptRoundTrip", func(t *testing.T) {
+		entry := os.Getenv("MOLECULE_TEST_DUCKDB_ARCHIVE_TS_ENTRY")
+		if entry == "" {
+			t.Skip("requires the pinned published DuckDB archive bond")
+		}
+		type part struct {
+			Record projectarchive.ExternalRecord `json:"record"`
+			File   string                        `json:"file"`
+		}
+		var files []part
+		for _, record := range snapshot.Records {
+			files = append(files, part{record, extracted[record.Part]})
+		}
+		index := filepath.Join(scratch, "go-duckdb-archive-index.json")
+		encoded, err := json.Marshal(files)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(index, encoded, 0600); err != nil {
+			t.Fatal(err)
+		}
+		ref := func(mode string) {
+			t.Helper()
+			command := dumptool.Invocation{Program: "node", Directory: scratch,
+				Args: []string{"--input-type=module", "-e", publishedDuckDBArchive, mode, target, scratch, index, entry}}
+			if err := dumptool.Run(t.Context(), command); err != nil {
+				t.Fatalf("published TypeScript DuckDB %s failed: %v", mode, err)
+			}
+		}
+		if err := os.Rename(target, target+"-native-restore"); err != nil {
+			t.Fatal(err)
+		}
+		ref("restore")
+		verifyRow(t)
+		if err := os.Rename(target, target+"-published-restore"); err != nil {
+			t.Fatal(err)
+		}
+		seed(t)
+		ref("capture")
+		encoded, err = os.ReadFile(index)
+		if err != nil || json.Unmarshal(encoded, &files) != nil || len(files) != 2 {
+			t.Fatal("published DuckDB capture did not include the database and WAL")
+		}
+		input.Records = nil
+		for _, file := range files {
+			input.Records = append(input.Records, file.Record)
+			extracted[file.Record.Part] = file.File
+			if err := os.Rename(file.Record.ID, file.File+".original"); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if err := p.Restore(t.Context(), input); err != nil {
+			t.Fatalf("native restore of published TypeScript DuckDB failed: %v", err)
+		}
+		verifyRow(t)
+	})
 }
