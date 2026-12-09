@@ -2,7 +2,7 @@ use std::{fmt::Write, sync::Arc};
 
 use futures_util::StreamExt;
 use molecule_api::{
-    ai::{AI, AiProvider, Chat, ChatError, Content, Event, Message, Role, Usage},
+    ai::{self, AiProvider, Chat, ChatError, Content, Event, Message, Role, Usage},
     bond::Registry,
     rag::Error,
 };
@@ -13,17 +13,7 @@ pub(crate) fn provider(
     registry: &Registry,
     name: Option<&str>,
 ) -> Result<Arc<dyn AiProvider>, Error> {
-    if let Some(name) = name.filter(|name| !name.is_empty()) {
-        return registry.get_named(AI, name).ok_or(Error::MissingChat);
-    }
-    registry
-        .get(AI)
-        .or_else(|| {
-            let mut named = registry.named_in_order(AI).into_iter();
-            let (_, only) = named.next()?;
-            named.next().is_none().then_some(only)
-        })
-        .ok_or(Error::MissingChat)
+    ai::provider(registry, name.filter(|name| !name.is_empty())).ok_or(Error::MissingChat)
 }
 
 pub(crate) fn numbered_context<'a>(texts: impl Iterator<Item = &'a str>) -> Result<String, Error> {
@@ -48,9 +38,15 @@ pub(crate) fn user(text: String) -> Message {
     }
 }
 
+pub(crate) enum InBandErrors {
+    Ignore,
+    Fail,
+}
+
 pub(crate) async fn complete(
     provider: &dyn AiProvider,
     chat: Chat,
+    in_band_errors: InBandErrors,
 ) -> Result<(String, Option<Usage>), Error> {
     let cancellation = chat.cancellation.clone();
     if cancellation.is_cancelled() {
@@ -79,7 +75,10 @@ pub(crate) async fn complete(
                 usage = Some(counts)
             }
             Err(ChatError::Cancelled) => return Err(Error::Cancelled),
-            Err(_) | Ok(Event::Error { .. }) => return Err(Error::GenerationFailed),
+            Ok(Event::Error { .. }) if matches!(in_band_errors, InBandErrors::Fail) => {
+                return Err(Error::GenerationFailed);
+            }
+            Err(_) => return Err(Error::GenerationFailed),
             Ok(_) => {}
         }
     }

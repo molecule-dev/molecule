@@ -17,6 +17,7 @@ use crate::{TOP_K, generation};
 const MAX_DOCUMENT_BYTES: usize = 4 * 1024 * 1024;
 const MAX_CHUNK_BYTES: usize = 8 * 1024 * 1024;
 const MAX_CHUNKS: usize = 10_000;
+const MAX_PROMPT_BYTES: usize = 1024 * 1024;
 const DEFAULT_PROMPT: &str = "You are a helpful assistant answering questions using ONLY the provided context.\n\nIf the answer is not in the context, say \"I don't know based on the provided sources.\"\n\nCite source excerpts by their [number] in the answer when relevant.\n\nContext:\n{{CONTEXT}}\n\nQuestion: {{QUESTION}}\n\nAnswer:";
 
 #[derive(Clone, Copy)]
@@ -66,7 +67,9 @@ pub fn chunk_text(text: &str, options: ChunkOptions) -> Result<Vec<String>, Erro
             .max(start + 1);
         let end_byte = boundaries[end].0;
         if end_byte < text.len() {
-            let window = &text[start_byte..end_byte];
+            // A delimiter can begin at the closing position of the UTF-16 window.
+            let lookahead = boundaries[(end + 2).min(boundaries.len() - 1)].0;
+            let window = &text[start_byte..lookahead];
             let paragraph = options
                 .prefer_paragraphs
                 .then(|| window.rfind("\n\n"))
@@ -75,8 +78,10 @@ pub fn chunk_text(text: &str, options: ChunkOptions) -> Result<Vec<String>, Erro
                 .into_iter()
                 .filter_map(|punctuation| window.rfind(punctuation))
                 .max();
-            let past_half =
-                |boundary: &usize| window[..*boundary].encode_utf16().count() > limit / 2;
+            let past_half = |boundary: &usize| {
+                *boundary <= end_byte - start_byte
+                    && window[..*boundary].encode_utf16().count() > limit / 2
+            };
             let candidate = paragraph
                 .filter(past_half)
                 .or_else(|| sentence.filter(past_half).map(|point| point + 1));
@@ -84,7 +89,9 @@ pub fn chunk_text(text: &str, options: ChunkOptions) -> Result<Vec<String>, Erro
                 end = boundaries.partition_point(|(byte, _)| *byte < start_byte + boundary);
             }
         }
-        let piece = text[start_byte..boundaries[end].0].trim();
+        let piece = text[start_byte..boundaries[end].0].trim_matches(|character: char| {
+            character == '\u{feff}' || (character.is_whitespace() && character != '\u{85}')
+        });
         bytes += piece.len();
         if bytes > MAX_CHUNK_BYTES {
             return Err(Error::SizeLimit);
@@ -244,6 +251,39 @@ pub struct GroundedAnswer {
     pub context_tokens: Option<usize>,
 }
 
+fn replace_prompt_slot(template: &str, slot: &str, mut value: &str) -> Result<String, Error> {
+    if template.len() > MAX_PROMPT_BYTES {
+        return Err(Error::SizeLimit);
+    }
+    let Some((before, after)) = template.split_once(slot) else {
+        return Ok(template.to_owned());
+    };
+    let mut prompt = String::new();
+    let mut append = |text: &str| {
+        if prompt.len().saturating_add(text.len()) > MAX_PROMPT_BYTES {
+            return Err(Error::SizeLimit);
+        }
+        prompt.push_str(text);
+        Ok(())
+    };
+    append(before)?;
+    while let Some((literal, escaped)) = value.split_once('$') {
+        append(literal)?;
+        let (expansion, remaining) = match escaped.as_bytes().first() {
+            Some(b'$') => ("$", &escaped[1..]),
+            Some(b'&') => (slot, &escaped[1..]),
+            Some(b'\x60') => (before, &escaped[1..]),
+            Some(b'\'') => (after, &escaped[1..]),
+            _ => ("$", escaped),
+        };
+        append(expansion)?;
+        value = remaining;
+    }
+    append(value)?;
+    append(after)?;
+    Ok(prompt)
+}
+
 pub async fn answer_question(registry: &Registry, input: Ask) -> Result<GroundedAnswer, Error> {
     let question = input.retrieval.query.clone();
     let sources = retrieve(registry, input.retrieval).await?;
@@ -255,12 +295,9 @@ pub async fn answer_question(registry: &Registry, input: Ask) -> Result<Grounded
         });
     }
     let context = generation::numbered_context(sources.iter().map(|source| source.text.as_str()))?;
-    let prompt = input
-        .prompt_template
-        .as_deref()
-        .unwrap_or(DEFAULT_PROMPT)
-        .replacen("{{CONTEXT}}", &context, 1)
-        .replacen("{{QUESTION}}", &question, 1);
+    let template = input.prompt_template.as_deref().unwrap_or(DEFAULT_PROMPT);
+    let prompt = replace_prompt_slot(template, "{{CONTEXT}}", &context)?;
+    let prompt = replace_prompt_slot(&prompt, "{{QUESTION}}", &question)?;
     let chat = generation::provider(registry, None)?;
     let (answer, _) = generation::complete(
         chat.as_ref(),
@@ -270,6 +307,7 @@ pub async fn answer_question(registry: &Registry, input: Ask) -> Result<Grounded
             model: input.model,
             ..Chat::default()
         },
+        generation::InBandErrors::Ignore,
     )
     .await?;
     let context_tokens = Some((context.encode_utf16().count() + 2) / 4);

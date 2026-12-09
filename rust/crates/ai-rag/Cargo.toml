@@ -15,8 +15,12 @@ serde_json.workspace = true
 tokio.workspace = true
 
 [dev-dependencies]
+molecule-api-ai-openai = { path = "../ai-openai", version = "=0.1.0" }
+molecule-api-embeddings = { path = "../embeddings", version = "=0.1.0" }
+molecule-api-sqlx = { path = "../sqlx", version = "=0.1.0" }
 molecule-api-vector = { path = "../vector", version = "=0.1.0" }
 tokio-util.workspace = true
+url.workspace = true
 
 [lints]
 workspace = true

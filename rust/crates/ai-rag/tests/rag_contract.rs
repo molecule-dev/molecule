@@ -6,7 +6,7 @@ use std::{
 use async_trait::async_trait;
 use futures_util::stream;
 use molecule_api::{
-    ai::{AI, AiProvider, Chat, ChatStream, Content, Event, Usage},
+    ai::{AI, AiClient, AiProvider, Chat, ChatStream, Content, Event, Usage},
     bond::Registry,
     embeddings::{Batch, EMBEDDINGS, Embedder, Options},
     http::HttpError,
@@ -170,6 +170,14 @@ fn rag_chunks_respect_overlap_paragraphs_and_unicode_boundaries() {
         qa::chunk_text("1234567\n\nabcdefghijk", options).unwrap()[0],
         "1234567"
     );
+    assert_eq!(
+        qa::chunk_text("1234567890. abcdefghi", options).unwrap()[0],
+        "1234567890."
+    );
+    assert_eq!(
+        qa::chunk_text("\u{feff}alpha\u{85} beta gamma", options).unwrap()[0],
+        "alpha\u{85} be"
+    );
     assert_eq!(qa::chunk_text("", options).unwrap(), [""]);
     assert_eq!(
         qa::chunk_text(
@@ -272,6 +280,88 @@ async fn rag_qa_indexes_document_chunks_retrieves_ranking_and_declines_after_del
     assert_eq!(chat.0.lock().unwrap().len(), 1);
 }
 
+#[tokio::test]
+async fn rag_qa_preserves_filtered_source_json_prompt_slots_and_text_after_in_band_errors() {
+    let (registry, _) = fixture();
+    registry.clear(AI);
+    let ai = AiClient::new(&registry);
+    let chat = Arc::new(TestChat(Mutex::default(), true));
+    ai.set_named_provider("rust-model", chat.clone()).unwrap();
+
+    let collection = "rust-qa-template";
+    registry
+        .require(VECTOR_STORE)
+        .unwrap()
+        .create_collection(&Collection {
+            name: collection.into(),
+            dimension: NonZeroUsize::new(2).unwrap(),
+            metric: None,
+        })
+        .await
+        .unwrap();
+    for (id, text, scope) in [
+        ("rust-hit", "alpha 🦀 $Z", "rust-visible"),
+        ("rust-hidden", "alpha decoy", "rust-hidden"),
+    ] {
+        qa::index_document(
+            &registry,
+            IndexDocument {
+                collection: collection.into(),
+                document_id: id.into(),
+                text: text.into(),
+                metadata: Map::from_iter([("scope".into(), scope.into())]),
+                chunking: ChunkOptions::default(),
+            },
+        )
+        .await
+        .unwrap();
+    }
+    let ask = || Ask {
+        model: Some("rust-selected-model".into()),
+        temperature: Some(0.0),
+        prompt_template: Some("CTX={{CONTEXT}}\nQ={{QUESTION}}\nEXTRA={{QUESTION}}".into()),
+        retrieval: Retrieve {
+            collection: collection.into(),
+            query: "alpha $$ $& $1".into(),
+            filter: vec![Filter {
+                field: "scope".into(),
+                condition: Condition::Eq(Scalar::Text("rust-visible".into())),
+            }],
+            ..Retrieve::default()
+        },
+    };
+    let answer = qa::answer_question(&registry, ask()).await.unwrap();
+    assert_eq!(
+        serde_json::to_value(answer).unwrap(),
+        json!({
+            "answer":"The lamp is blue [1].",
+            "sources":[{"id":"rust-hit::0","text":"alpha 🦀 $Z","score":1.0,
+                        "metadata":{"scope":"rust-visible","document_id":"rust-hit","chunk_index":0}}],
+            "contextTokens":4
+        })
+    );
+    {
+        let requests = chat.0.lock().unwrap();
+        let request = &requests[0];
+        assert_eq!(request.model.as_deref(), Some("rust-selected-model"));
+        assert_eq!(request.temperature, Some(0.0));
+        let Content::Text(prompt) = &request.messages[0].content else {
+            panic!("expected grounded user message");
+        };
+        assert_eq!(
+            prompt,
+            "CTX=[1] alpha 🦀 $Z\nQ=alpha $ {{QUESTION}} $1\nEXTRA={{QUESTION}}"
+        );
+    }
+    ai.set_named_provider("rust-second", Arc::new(TestChat::default()))
+        .unwrap();
+    assert_eq!(
+        qa::answer_question(&registry, ask()).await.unwrap_err(),
+        Error::MissingChat
+    );
+    assert_eq!(chat.0.lock().unwrap().len(), 1);
+}
+
 fn fixture() -> (Arc<Registry>, Arc<TestChat>) {
     let registry = Arc::new(Registry::default());
     let chat = Arc::new(TestChat::default());
@@ -317,7 +407,7 @@ impl Embedder for TestEmbeddings {
 }
 
 #[derive(Default)]
-struct TestChat(Mutex<Vec<Chat>>);
+struct TestChat(Mutex<Vec<Chat>>, bool);
 
 impl AiProvider for TestChat {
     fn name(&self) -> &str {
@@ -326,7 +416,7 @@ impl AiProvider for TestChat {
 
     fn chat(&self, params: Chat) -> ChatStream<'_> {
         self.0.lock().unwrap().push(params);
-        Box::pin(stream::iter([
+        let mut events = vec![
             Ok(Event::Text {
                 content: "The lamp is ".into(),
             }),
@@ -346,6 +436,16 @@ impl AiProvider for TestChat {
                 },
                 provider: None,
             }),
-        ]))
+        ];
+        if self.1 {
+            events.insert(
+                1,
+                Ok(Event::Error {
+                    message: "rust-provider-in-band".into(),
+                    error_key: None,
+                }),
+            );
+        }
+        Box::pin(stream::iter(events))
     }
 }

@@ -102,6 +102,7 @@ impl RagProvider for Llm {
                 cancellation: input.cancellation,
                 ..Chat::default()
             },
+            generation::InBandErrors::Fail,
         )
         .await?;
         Ok(Answer {

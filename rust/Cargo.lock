@@ -4511,12 +4511,16 @@ dependencies = [
  "async-trait",
  "futures-util",
  "molecule-api",
+ "molecule-api-ai-openai",
+ "molecule-api-embeddings",
+ "molecule-api-sqlx",
  "molecule-api-utilities",
  "molecule-api-vector",
  "serde",
  "serde_json",
  "tokio",
  "tokio-util",
+ "url",
 ]
 
 [[package]]
