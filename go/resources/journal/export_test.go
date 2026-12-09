@@ -50,3 +50,13 @@ func TestJournalFormatExportWithoutStore(t *testing.T) {
 		t.Fatalf("unsupported format returned %v", err)
 	}
 }
+
+func TestJournalBodyUsesJavaScriptWhitespace(t *testing.T) {
+	const body = "\ufeffGo\u2007entry\u0085detail\u2029"
+	if parts := words(body); len(parts) != 2 || parts[1] != "entry\u0085detail" {
+		t.Fatalf("journal body split differently from JavaScript: %q", parts)
+	}
+	if snippet := preview(body); snippet != "Go entry\u0085detail" {
+		t.Fatalf("journal preview normalization changed the entry: %q", snippet)
+	}
+}

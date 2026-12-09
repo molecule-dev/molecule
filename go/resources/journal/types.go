@@ -6,11 +6,11 @@ import (
 	"math"
 	"strings"
 	"time"
-	"unicode"
 	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var (
@@ -141,7 +141,7 @@ func textLength(value string, low, high int) bool {
 }
 
 func words(value string) []string {
-	return strings.FieldsFunc(value, func(r rune) bool { return unicode.IsSpace(r) || r == '\uFEFF' })
+	return strings.FieldsFunc(value, validation.JavaScriptWhitespace)
 }
 
 func preview(value string) string {
