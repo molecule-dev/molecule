@@ -141,6 +141,7 @@
     "rust/evidence/redis-rate-limit-config-local-live.json",
     "rust/evidence/minio-upload-bucket-protection-local-live.json",
     "rust/evidence/minio-multipart-upload-local-live.json",
+    "rust/evidence/minio-upload-part-size-storage-class-local.json",
     "rust/evidence/minio-upload-download-stream-local.json",
     "rust/evidence/redis-cache-expiry-lifecycle-local.json"
   ]

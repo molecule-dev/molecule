@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "e911cc9ed12bc99663eaaa42f27e18ec419283ca",
+  "sourceTree": "d650422c95ef5c09846461f90017bf730f21ce76",
+  "verifiedAt": "2026-12-09T12:11:44Z",
+  "environment": "molecule saved Cloud with isolated Docker MinIO",
+  "isolationPrefix": "rust-",
+  "scope": "MinIO returned the explicitly selected storage class after both single-object and multipart uploads. A six MiB part size produced exactly two parts for a six MiB plus one byte input. The downloaded bytes matched, and a stream one byte over the limit left no incomplete upload. Configuration with a part size below the S3 minimum was rejected.",
+  "services": {
+    "MinIO": {
+      "cases": [
+        {
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "case": "minio_live_upload_contract",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}
