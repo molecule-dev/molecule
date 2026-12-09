@@ -390,6 +390,10 @@ func plan(doc Document, options Options) (Resolution, float64, int, Format, erro
 
 // Render evaluates the timeline under a bounded concurrency budget.
 func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (Result, error) {
+	return r.render(ctx, doc, options, func(int) {})
+}
+
+func (r *Renderer) render(ctx context.Context, doc Document, options Options, progress func(int)) (Result, error) {
 	resolution, fps, frames, format, err := plan(doc, options)
 	if err != nil {
 		return Result{}, err
@@ -433,6 +437,7 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 		}
 		remaining -= len(result.Buffer)
 		images = append(images, result.Buffer)
+		progress(index + 1)
 	}
 	output, err := r.encoder.Encode(ctx, format, images, resolution, fps)
 	if ctx.Err() != nil {

@@ -3555,12 +3555,30 @@
           "path": "go/utilities/animationrenderer/animation_test.go",
           "case": "TestAnimationFFmpegGIFAndMP4Live",
           "receipt": "go/evidence/local-live-animation-ffmpeg-5874b233d3.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/animationrenderer/queue_test.go",
+          "case": "TestRenderQueueCapturesInputAndCancelsWithoutLeakingJobs"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/animationrenderer/queue_test.go",
+          "case": "TestAnimationHTTPScopesJobsAndReturnsPortableSnapshots"
+        },
+        {
+          "mode": "contract",
+          "path": "go/utilities/animationrenderer/queue_test.go",
+          "case": "TestRenderQueueContainsPanicAndKeepsDispatching"
         }
       ],
       "implementation": [
         "go/utilities/animationrenderer/animation.go",
         "go/utilities/animationrenderer/lottie.go",
-        "go/utilities/animationrenderer/ffmpeg.go"
+        "go/utilities/animationrenderer/ffmpeg.go",
+        "go/utilities/animationrenderer/queue.go",
+        "go/utilities/animationrenderer/http.go",
+        "go/utilities/animationrenderer/browser_js.go"
       ]
     },
     "@molecule/api-audio-render": {
