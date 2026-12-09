@@ -992,6 +992,12 @@ jobs:
           printf 'MOLECULE_TEST_MEDICATION_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_INVOICE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_SOCKETIO_APP_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript PDF text reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-pdf-text-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-document-text-pdfjs@1.1.2 @molecule/api-document-text@1.1.0 pdfjs-dist@6.5.438 unpdf@2.2.2
+          printf 'MOLECULE_TEST_PDF_TEXT_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
