@@ -16636,6 +16636,11 @@
           "case": "smtp_preserves_numeric_refusals_without_exposing_reply_text",
           "mode": "stub-server",
           "path": "rust/crates/email/tests/email_contract.rs"
+        },
+        {
+          "case": "smtp_successful_reply_redacts_raw_and_encoded_credentials",
+          "mode": "contract",
+          "path": "rust/crates/email/src/smtp.rs"
         }
       ],
       "implementation": [
