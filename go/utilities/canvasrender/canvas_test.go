@@ -3,12 +3,17 @@ package canvasrender
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"encoding/xml"
 	"errors"
 	"image"
 	"image/color"
 	"image/png"
+	"net/http/httptest"
 	"os"
+	"os/exec"
+	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -16,6 +21,105 @@ import (
 	chromepdf "github.com/molecule-dev/molecule/go/bonds/pdf/puppeteer"
 	chromeshot "github.com/molecule-dev/molecule/go/bonds/screenshots/puppeteer"
 )
+
+type canvasHTTPCase struct{ Body, Message string }
+
+func TestCanvasHTTPContract(t *testing.T) {
+	renderer := New(Config{})
+	if _, err := renderer.Handler(HandlerOptions{Filename: "go-report\r\nBad: value"}); err == nil {
+		t.Fatal("unsafe filename was accepted at construction")
+	}
+	const body = `{"document":{"width":22,"height":14,"layers":[{"kind":"group","x":1,"children":[{"kind":"rect","x":2,"y":3,"width":7,"height":4,"fill":"red"}]}]},"options":{"format":"svg"}}`
+	var validationCalls int
+	handler, err := renderer.Handler(HandlerOptions{Filename: "go-report", Validate: func(_ context.Context, doc Document, opts Options) error {
+		validationCalls++
+		if doc.Width != 22 || opts.Format != SVG {
+			return errors.New("unsupported document")
+		}
+		return nil
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	cases := []canvasHTTPCase{
+		{`[]`, "Request body must be a JSON object"},
+		{`{"doc":[]}`, "Request body must contain `doc` (the canvas document)"},
+		{`{"doc":{"width":22,"height":14,"layers":null}}`, "doc.layers must be an array"},
+		{`{"doc":{"width":"22","height":14,"layers":[]}}`, "doc.width and doc.height must be numbers"},
+		{strings.Replace(body, `"svg"`, `"jpg"`, 1), "options.format must be one of: png, svg, pdf"},
+		{strings.Replace(body, `"height":14`, `"height":14,"background":null`, 1), "doc dimensions and background must be valid"},
+		{strings.Replace(body, `"width":7`, `"width":null`, 1), "doc.layers contains a malformed layer"},
+		{strings.Replace(body, `"format":"svg"`, `"format":"svg","dpi":null`, 1), "options.width, options.height and options.dpi must be numbers"},
+		{strings.Replace(body, `"width":22`, `"width":21`, 1), "unsupported document"},
+	}
+	for _, test := range cases {
+		response := httptest.NewRecorder()
+		handler.ServeHTTP(response, httptest.NewRequest("POST", "/canvas/render", strings.NewReader(test.Body)))
+		var decoded map[string]string
+		if response.Code != 400 || json.Unmarshal(response.Body.Bytes(), &decoded) != nil || decoded["error"] != test.Message {
+			t.Fatalf("canvas request did not return its expected diagnostic %q", test.Message)
+		}
+	}
+	response := httptest.NewRecorder()
+	handler.ServeHTTP(response, httptest.NewRequest("POST", "/canvas/render", strings.NewReader(body)))
+	if response.Code != 200 || validationCalls != 2 || response.Header().Get("Content-Type") != "image/svg+xml" ||
+		response.Header().Get("Content-Disposition") != `attachment; filename="go-report.svg"` ||
+		response.Header().Get("Content-Length") != strconv.Itoa(response.Body.Len()) ||
+		!strings.Contains(response.Body.String(), `viewBox="0 0 22 14"`) || !strings.Contains(response.Body.String(), `transform="translate(2,3)"`) {
+		t.Fatal("canvas route lost its binary response headers, document dimensions or validation")
+	}
+	t.Run("published_handler", func(t *testing.T) {
+		reference := os.Getenv("MOLECULE_TEST_CANVAS_NODE_DIR")
+		if reference == "" {
+			t.Skip("requires the pinned TypeScript canvas package")
+		}
+		if !filepath.IsAbs(reference) {
+			t.Fatal("use an absolute path for the pinned canvas package")
+		}
+		input, err := json.Marshal(append(cases, canvasHTTPCase{Body: body}))
+		if err != nil {
+			t.Fatal(err)
+		}
+		const program = `
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {pathToFileURL} from 'node:url';
+const entry = join(process.argv[1],'node_modules','@molecule','api-canvas-render','dist','index.js');
+const {createCanvasRenderHandler} = await import(pathToFileURL(entry));
+const handler = createCanvasRenderHandler({filename:'go-report',validate(doc,options){
+  if (doc.width!==22 || options.format!=='svg') throw new Error('unsupported document');
+}});
+for (const {Body,Message} of JSON.parse(readFileSync(0,'utf8'))) {
+  const headers = new Map();
+  let status, json, buffer;
+  await handler({body:JSON.parse(Body)},{
+    setHeader(name,value){headers.set(name.toLowerCase(),value)},
+    setStatus(value){status=value},sendJson(value){json=value},sendBuffer(value){buffer=value},
+  });
+  if (Message) {
+    assert.equal(status,400);
+    assert.deepEqual(json,{error:Message});
+  } else {
+    assert.equal(status,200);
+    assert.equal(headers.get('content-type'),'image/svg+xml');
+    assert.equal(headers.get('content-disposition'),'attachment; filename="go-report.svg"');
+    assert.equal(headers.get('content-length'),String(buffer.length));
+    assert.match(buffer.toString(),/viewBox="0 0 22 14"/);
+    assert.match(buffer.toString(),/transform="translate\(2,3\)"/);
+  }
+}
+`
+		ctx, cancel := context.WithTimeout(t.Context(), 15*time.Second)
+		defer cancel()
+		command := exec.CommandContext(ctx, "node", "--input-type=module", "--eval", program, reference)
+		command.Env = []string{"PATH=" + os.Getenv("PATH")}
+		command.Stdin = bytes.NewReader(input)
+		if err := command.Run(); err != nil {
+			t.Fatal("the pinned TypeScript canvas handler disagreed with the HTTP fixtures")
+		}
+	})
+}
 
 func TestCanvasSVGShapesAndScopedImageResolution(t *testing.T) {
 	ctx := t.Context()
@@ -94,9 +198,21 @@ func TestCanvasChromiumPNGAndPDFLive(t *testing.T) {
 	if err != nil || output.Bounds().Dx() != 160 || output.Bounds().Dy() != 128 {
 		t.Fatal("the rasterized canvas did not use the requested DPI and dimensions")
 	}
-	r, g, b, _ := output.At(12, 12).RGBA()
+	r, g, b, _ := output.At(20, 20).RGBA()
 	if r < 0xc000 || g > 0x4000 || b > 0x4000 {
 		t.Fatal("the rectangle was missing from the rasterized canvas")
+	}
+	bitmap, err = app.Render(ctx, doc, Options{Format: PNG, Width: 160, Height: 64})
+	if err != nil {
+		t.Fatal("Chromium did not render the stretched canvas")
+	}
+	output, err = png.Decode(bytes.NewReader(bitmap.Buffer))
+	if err != nil || output.Bounds().Dx() != 160 || output.Bounds().Dy() != 64 {
+		t.Fatal("stretched canvas did not use the requested dimensions")
+	}
+	r, g, b, _ = output.At(26, 20).RGBA()
+	if r < 0xc000 || g > 0x4000 || b > 0x4000 {
+		t.Fatal("the raster canvas did not stretch independently along each axis")
 	}
 	printed, err := app.Render(ctx, doc, Options{Format: PDF})
 	if err != nil || printed.ContentType != "application/pdf" {

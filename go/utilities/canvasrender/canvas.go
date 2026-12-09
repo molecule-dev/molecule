@@ -126,7 +126,7 @@ func (r *Renderer) Render(ctx context.Context, doc Document, options Options) (R
 	if options.Format != PNG && options.Format != PDF && options.Format != SVG {
 		return Result{}, ErrDocument
 	}
-	contents, err := r.svg(ctx, doc, width, height)
+	contents, err := r.svg(ctx, doc, width, height, options.Format == PNG)
 	if err != nil {
 		return Result{}, err
 	}
@@ -206,12 +206,15 @@ func (buffer *documentBuffer) Write(data []byte) (int, error) {
 	return buffer.Buffer.Write(data)
 }
 
-func (r *Renderer) svg(ctx context.Context, doc Document, width, height float64) ([]byte, error) {
+func (r *Renderer) svg(ctx context.Context, doc Document, width, height float64, stretch bool) ([]byte, error) {
 	var output documentBuffer
 	encoder := xml.NewEncoder(&output)
 	root := xml.StartElement{Name: xml.Name{Local: "svg"}, Attr: []xml.Attr{attribute("xmlns", "http://www.w3.org/2000/svg"),
 		attribute("width", number(width)), attribute("height", number(height)),
 		attribute("viewBox", "0 0 "+number(doc.Width)+" "+number(doc.Height))}}
+	if stretch {
+		root.Attr = append(root.Attr, attribute("preserveAspectRatio", "none"))
+	}
 	if err := encoder.EncodeToken(root); err != nil {
 		return nil, ErrDocument
 	}
@@ -308,13 +311,14 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer,
 		}
 		add("font-family", font)
 		coord("font-size", size)
+		weight := "normal"
 		if layer.FontWeight != nil {
-			weight := fmt.Sprint(layer.FontWeight)
+			weight = fmt.Sprint(layer.FontWeight)
 			if !fontWeight.MatchString(weight) {
 				return ErrDocument
 			}
-			add("font-weight", weight)
 		}
+		add("font-weight", weight)
 		if layer.Italic {
 			add("font-style", "italic")
 		}
@@ -380,10 +384,7 @@ func (r *Renderer) layer(ctx context.Context, encoder *xml.Encoder, layer Layer,
 }
 
 func transforms(layer Layer) ([]xml.Attr, error) {
-	style := Transform{Rotation: layer.Rotation, ScaleX: layer.ScaleX, ScaleY: layer.ScaleY, Opacity: layer.Opacity}
-	if layer.Kind == "group" || layer.Kind == "line" || layer.Kind == "path" {
-		style.X, style.Y = layer.X, layer.Y
-	}
+	style := Transform{X: layer.X, Y: layer.Y, Rotation: layer.Rotation, ScaleX: layer.ScaleX, ScaleY: layer.ScaleY, Opacity: layer.Opacity}
 	if layer.Transform != nil {
 		style = *layer.Transform
 	}
@@ -407,7 +408,7 @@ func transforms(layer Layer) ([]xml.Attr, error) {
 	if !bounded(sx, -1000, 1000) || !bounded(sy, -1000, 1000) {
 		return nil, ErrDocument
 	}
-	if sx != 1 || sy != 1 {
+	if style.ScaleX != nil || style.ScaleY != nil {
 		segments = append(segments, "scale("+number(sx)+","+number(sy)+")")
 	}
 	attrs := []xml.Attr{}
@@ -418,7 +419,9 @@ func transforms(layer Layer) ([]xml.Attr, error) {
 		if !bounded(*style.Opacity, 0, 1) {
 			return nil, ErrDocument
 		}
-		attrs = append(attrs, attribute("opacity", number(*style.Opacity)))
+		if *style.Opacity != 1 {
+			attrs = append(attrs, attribute("opacity", number(*style.Opacity)))
+		}
 	}
 	return attrs, nil
 }

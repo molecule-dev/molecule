@@ -58,6 +58,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"resource-payment-method", "resources/paymentmethod"},
 		{"resource-product", "resources/product"},
 		{"resource-property", "resources/property"},
+		{"canvas-render", "utilities/canvasrender"},
 		{"notifications-slack", "bonds/notifications/slack"},
 		{"ai-image-generation-molecule", "bonds/aiimage/molecule"},
 		{"ai-summarization-molecule", "bonds/aisummary/molecule"},

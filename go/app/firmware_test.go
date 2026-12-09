@@ -26,15 +26,16 @@ func TestSQLiteFirmwareHTTP(t *testing.T) {
 	if err != nil {
 		t.Fatal("could not initialize SQLite firmware fixture")
 	}
-	firmwareHTTP(t, pool)
+	firmwareHTTP(t, pool, "")
 }
 
 func TestPostgreSQLFirmwareHTTP(t *testing.T) {
-	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	dsn := dbtest.PostgreSQLURL(t)
+	pool, err := postgresql.Open(t.Context(), dsn)
 	if err != nil {
 		t.Fatal("could not initialize PostgreSQL firmware fixture")
 	}
-	firmwareHTTP(t, pool)
+	firmwareHTTP(t, pool, dsn)
 }
 
 type fixtureFirmwareInventory struct {
@@ -50,7 +51,7 @@ func (x *fixtureFirmwareInventory) Enqueue(ctx context.Context, tx database.Data
 	return x.SQLInventory.Enqueue(ctx, tx, device, command, now)
 }
 
-func firmwareHTTP(t *testing.T, pool database.Pool) {
+func firmwareHTTP(t *testing.T, pool database.Pool, dsn string) {
 	const root = "/api/firmware"
 	ctx := t.Context()
 	for _, statement := range []string{
@@ -69,7 +70,10 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 	inventory := &fixtureFirmwareInventory{failDevice: max(aID, bID)}
 	fixtureTokens := make(map[string]firmware.DeviceIdentity)
 	var broadcasts atomic.Int32
+	var seconds atomic.Int64
+	start := time.Now()
 	f := newResourceFixture(t, Config{Database: pool, Resources: []Resource{ResourceUser, ResourceFirmware}, FirmwareInventory: inventory,
+		Clock: func() time.Time { return start.Add(time.Duration(seconds.Add(1)) * time.Second) },
 		FirmwareDeviceAuth: func(r *http.Request) (firmware.DeviceIdentity, error) {
 			device, ok := fixtureTokens[r.Header.Get("Authorization")]
 			if !ok {
@@ -149,7 +153,7 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 		`"],"fleet_id":"` + strings.ToUpper(fleet) + `","strategy":"canary"}`
 	f.call(400, "POST", root+"/rollouts", owner, explicit)
 	if json.Unmarshal(f.call(200, "POST", versionPath+"/publish", owner, "").Body.Bytes(), &version) != nil ||
-		version.Status != firmware.Published || version.ReleasedAt == nil {
+		version.Status != firmware.Published || version.ReleasedAt == nil || *version.ReleasedAt != version.UpdatedAt {
 		t.Fatal("publishing did not persist release state and date")
 	}
 	f.call(404, "POST", root+"/rollouts", other, explicit)
@@ -260,4 +264,24 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("could not reassign the device for the stale-token fixture")
 	}
 	checkReport(404, bID, "go-device-b", `{"status":"failed"}`)
+	if dsn != "" {
+		t.Run("published_interoperability", func(t *testing.T) {
+			f.t = t
+			ready := publishedFirmwareState(t, dsn, ownerID, version.ID, aID, bID)
+			listing := root + "/rollouts/list?firmware_id=" + ready.FirmwareID
+			if json.Unmarshal(f.call(200, "GET", listing, owner, "").Body.Bytes(), &listed) != nil ||
+				len(listed) != 1 || listed[0].ID != ready.RolloutID || listed[0].TargetCount != 1 || listed[0].CompletedCount != 0 {
+				t.Fatal("Go did not recognize the rollout recorded by the published firmware service")
+			}
+			f.call(200, "POST", root+"/rollouts/"+ready.RolloutID+"/devices/"+aID+"/status", "go-device-a", `{"status":"completed"}`)
+			if json.Unmarshal(f.call(200, "GET", listing, owner, "").Body.Bytes(), &listed) != nil || len(listed) != 1 ||
+				listed[0].Status != firmware.RolloutCompleted || listed[0].CompletedCount != 1 || listed[0].ProgressPercent != 100 {
+				t.Fatal("Go did not complete the published firmware rollout")
+			}
+			delivered, err := pool.Query(t.Context(), `SELECT "firmware_version" FROM "iot_devices" WHERE "id" = $1`, aID)
+			if err != nil || len(delivered.Values) != 1 || delivered.Values[0][0] != "go-reference-next" {
+				t.Fatal("the cross-runtime delivery did not install the published release")
+			}
+		})
+	}
 }

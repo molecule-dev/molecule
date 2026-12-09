@@ -190,14 +190,14 @@ func (s *Service) UpdateVersion(ctx context.Context, owner, id string, input Upd
 		}
 		values["status"] = *input.Status
 	}
-	return s.updateVersion(ctx, owner, id, values)
+	return s.updateVersion(ctx, owner, id, values, false)
 }
 
 func (s *Service) PublishVersion(ctx context.Context, owner, id string) (Version, error) {
-	return s.updateVersion(ctx, owner, id, database.Record{"status": Published, "released_at": s.clock().UTC()})
+	return s.updateVersion(ctx, owner, id, database.Record{"status": Published}, true)
 }
 
-func (s *Service) updateVersion(ctx context.Context, owner, id string, values database.Record) (Version, error) {
+func (s *Service) updateVersion(ctx context.Context, owner, id string, values database.Record, publish bool) (Version, error) {
 	if !validOwned(owner, id) {
 		return Version{}, ErrNotFound
 	}
@@ -211,7 +211,11 @@ func (s *Service) updateVersion(ctx context.Context, owner, id string, values da
 		if mutation.Affected == 0 {
 			return ErrNotFound
 		}
-		values["updated_at"] = s.clock().UTC()
+		now := s.clock().UTC()
+		values["updated_at"] = now
+		if publish {
+			values["released_at"] = now
+		}
 		row, err := tx.UpdateByID(ctx, versions, id, values)
 		if err == nil {
 			result = versionFromRow(row.Data)

@@ -758,7 +758,7 @@ jobs:
           node go/scripts/sync-resource-routes.mjs --check
 
   go-contract:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     services:
       postgres:
         image: pgvector/pgvector:pg16
@@ -964,6 +964,8 @@ jobs:
         run: |
           fixture="$RUNNER_TEMP/go-chromium"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact playwright@1.64.1
+          npm install --prefix "$fixture/canvas" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
+            @molecule/api-canvas-render@1.0.6
           PLAYWRIGHT_BROWSERS_PATH="$fixture/browsers" "$fixture/node_modules/.bin/playwright" install chromium --only-shell
           if ! command -v pdftoppm >/dev/null || ! command -v pdftotext >/dev/null; then
             sudo apt-get update
@@ -972,8 +974,10 @@ jobs:
           chromium=$(find "$fixture/browsers" -type f -name chrome-headless-shell -print -quit)
           test -x "$chromium"
           MOLECULE_TEST_CHROMIUM_EXECUTABLE="$chromium" MOLECULE_TEST_CHROMIUM_NO_SANDBOX=1 \
-            go test -race -count=1 -v -run '^TestChromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive)$' \
-              ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer
+            MOLECULE_TEST_CANVAS_NODE_DIR="$fixture/canvas" \
+            go test -race -count=1 -v \
+              -run '^Test(Chromium(LiveScreenshot(PNGJPEGEgress|FullPageLimits)|PopplerPDFLive)|Canvas(ChromiumPNGAndPDFLive|HTTPContract))$' \
+              ./bonds/screenshots/puppeteer ./bonds/pdf/puppeteer ./utilities/canvasrender
       - name: Prepare the TypeScript fixture client
         run: |
           fixture="$RUNNER_TEMP/go-typescript-fixture-fetch"
@@ -1037,7 +1041,8 @@ jobs:
         run: |
           fixture="$RUNNER_TEMP/go-typescript-firmware-reference"
           npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --omit=optional --save-exact \
-            @molecule/api-resource-firmware@1.1.1 zod@4.6.7 express@5.3.0
+            @molecule/api-resource-firmware@1.1.1 @molecule/api-database@1.4.0 \
+            @molecule/api-database-postgresql@1.4.5 zod@4.6.7 express@5.3.0
           printf 'MOLECULE_TEST_FIRMWARE_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Install the pinned TypeScript workspace reference
         run: |
