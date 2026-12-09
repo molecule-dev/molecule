@@ -28,6 +28,10 @@ type Config struct {
 	ProfileURL, Scopes     string
 	DefaultRedirectURI     string
 	TokenBasicAuth         bool
+	WithoutPKCE            bool
+	ImplicitGrantType      bool
+	RejectGrant            func(status int, body []byte) bool
+	Timeout                time.Duration
 	Client                 httpclient.Client
 }
 
@@ -41,7 +45,11 @@ func New(config Config) (Client, error) {
 		}
 	}
 	if config.Client == nil {
-		client, err := nethttp.New(nethttp.Config{Timeout: 10 * time.Second, MaxResponseBytes: 512 << 10, RejectRedirects: true})
+		timeout := config.Timeout
+		if timeout == 0 {
+			timeout = 10 * time.Second
+		}
+		client, err := nethttp.New(nethttp.Config{Timeout: timeout, MaxResponseBytes: 512 << 10, RejectRedirects: true})
 		if err != nil {
 			return Client{}, err
 		}
@@ -71,7 +79,8 @@ func ValidEndpoint(raw string) bool {
 }
 
 func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
-	if c.config.ClientID == "" || c.config.ClientSecret == "" || strings.TrimSpace(params.State) == "" || strings.TrimSpace(params.Challenge) == "" {
+	if c.config.ClientID == "" || c.config.ClientSecret == "" || strings.TrimSpace(params.State) == "" ||
+		!c.config.WithoutPKCE && strings.TrimSpace(params.Challenge) == "" {
 		return nil, ErrConfiguration
 	}
 	if params.RedirectURI != "" && !ValidEndpoint(params.RedirectURI) {
@@ -86,8 +95,13 @@ func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
 	query.Set("response_type", "code")
 	query.Set("scope", c.config.Scopes)
 	query.Set("state", params.State)
-	query.Set("code_challenge", params.Challenge)
-	query.Set("code_challenge_method", "S256")
+	if c.config.WithoutPKCE {
+		query.Del("code_challenge")
+		query.Del("code_challenge_method")
+	} else {
+		query.Set("code_challenge", params.Challenge)
+		query.Set("code_challenge_method", "S256")
+	}
 	if params.RedirectURI != "" {
 		query.Set("redirect_uri", params.RedirectURI)
 	}
@@ -102,12 +116,18 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 	if exchange.RedirectURI == "" {
 		exchange.RedirectURI = c.config.DefaultRedirectURI
 	}
-	if exchange.Code == "" || exchange.Verifier == "" || len(exchange.Code) > 4096 || len(exchange.Verifier) > 128 ||
+	if exchange.Code == "" || len(exchange.Code) > 4096 ||
+		!c.config.WithoutPKCE && (exchange.Verifier == "" || len(exchange.Verifier) > 128) ||
 		exchange.RedirectURI != "" && !ValidEndpoint(exchange.RedirectURI) {
 		return "", oauth.ErrRejected
 	}
-	body := url.Values{"client_id": {c.config.ClientID}, "client_secret": {c.config.ClientSecret}, "grant_type": {"authorization_code"},
-		"code": {exchange.Code}, "code_verifier": {exchange.Verifier}}
+	body := url.Values{"client_id": {c.config.ClientID}, "client_secret": {c.config.ClientSecret}, "code": {exchange.Code}}
+	if !c.config.ImplicitGrantType {
+		body.Set("grant_type", "authorization_code")
+	}
+	if !c.config.WithoutPKCE {
+		body.Set("code_verifier", exchange.Verifier)
+	}
 	if exchange.RedirectURI != "" {
 		body.Set("redirect_uri", exchange.RedirectURI)
 	}
@@ -118,21 +138,29 @@ func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (strin
 		header.Set("Authorization", "Basic "+credentials)
 	}
 	type tokenBody struct {
-		AccessToken string `json:"access_token"`
-		Error       string `json:"error"`
+		AccessToken string          `json:"access_token"`
+		Error       json.RawMessage `json:"error"`
 	}
 	response, err := c.config.Client.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: c.config.TokenURL, Header: header, Body: body.Encode()})
 	if ctx.Err() != nil {
 		return "", ctx.Err()
 	}
+	if c.config.RejectGrant != nil && c.config.RejectGrant(response.Status, response.Body) {
+		return "", oauth.ErrRejected
+	}
 	var data tokenBody
 	if json.Unmarshal(response.Body, &data) != nil {
 		return "", ErrUpstream
 	}
-	if (response.Status == 200 || response.Status == 400) && (data.Error == "invalid_grant" || data.Error == "bad_verification_code") {
+	var errorCode string
+	if len(data.Error) > 0 && json.Unmarshal(data.Error, &errorCode) != nil {
+		return "", ErrUpstream
+	}
+	if c.config.RejectGrant == nil && (response.Status == 200 || response.Status == 400) &&
+		(errorCode == "invalid_grant" || errorCode == "bad_verification_code") {
 		return "", oauth.ErrRejected
 	}
-	if err != nil || response.Status < 200 || response.Status >= 300 || data.Error != "" {
+	if err != nil || response.Status < 200 || response.Status >= 300 || errorCode != "" {
 		return "", ErrUpstream
 	}
 	if data.AccessToken == "" {
