@@ -4743,6 +4743,23 @@
           "path": "go/bonds/cache/conformance/conformance_test.go",
           "case": "TestMemcachedLive",
           "receipt": "go/evidence/local-live-memcached-ketama-fa49ce6732.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedBatchReadsOneGeneration"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedSharedLayoutLive",
+          "receipt": "go/evidence/local-live-memcached-batch-677e463432.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedMultipleServersLive",
+          "receipt": "go/evidence/local-live-memcached-batch-677e463432.json"
         }
       ],
       "implementation": [
@@ -18657,13 +18674,19 @@
           "path": "go/app/comments_test.go",
           "case": "TestPostgreSQLCommentsHTTP",
           "receipt": "go/evidence/local-live-comment-numbers-9cd29ab58b.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/resource-comment"
         }
       ],
       "implementation": [
         "go/resources/comment/types.go",
         "go/resources/comment/comment.go",
         "go/resources/comment/numbers.go",
-        "go/app/comments.go"
+        "go/app/comments.go",
+        "go/resources/comment/browser_js.go"
       ]
     },
     "@molecule/api-resource-course": {

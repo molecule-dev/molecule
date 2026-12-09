@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "677e463432e2080e579e8a7696a45fc9d30364d0",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T17:02:46Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/cache/memcached/typescript_test.go",
+      "case": "TestTypeScriptMemcachedSharedLayoutLive",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/cache/memcached/typescript_test.go",
+      "case": "TestTypeScriptMemcachedMultipleServersLive",
+      "status": "passed"
+    }
+  ],
+  "memcachedInstances": 2,
+  "goTestJSONSHA256": "08d7e5bca191c5c0f47c8a1380594bdd69d8762098f4344035df45f769b4ee45",
+  "browserImportGuardJSONSHA256": "39302a50a188885a6b626ad77c93a03cad835005126d5d5e4e6cc62006b639e6"
+}
