@@ -13,7 +13,6 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
-	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/invoice"
