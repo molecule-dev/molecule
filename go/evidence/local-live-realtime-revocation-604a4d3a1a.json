@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "604a4d3a1a289cd79ad607d82d04629089d0d4b5",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T02:38:47Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/utilities/realtimerooms/rooms_test.go",
+      "case": "TestRealtimeRoomsLiveSQLite",
+      "status": "passed"
+    },
+    {
+      "path": "go/utilities/realtimerooms/rooms_test.go",
+      "case": "TestRealtimeRoomsLivePostgreSQL",
+      "status": "passed"
+    }
+  ]
+}

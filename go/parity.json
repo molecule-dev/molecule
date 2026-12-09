@@ -15022,7 +15022,7 @@
         "@molecule/api-database",
         "@molecule/api-realtime"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -15062,13 +15062,13 @@
           "mode": "local-live",
           "path": "go/utilities/realtimerooms/rooms_test.go",
           "case": "TestRealtimeRoomsLivePostgreSQL",
-          "receipt": "go/evidence/local-live-realtime-room-errors-ffe975e6d9.json"
+          "receipt": "go/evidence/local-live-realtime-revocation-604a4d3a1a.json"
         },
         {
           "mode": "local-live",
           "path": "go/utilities/realtimerooms/rooms_test.go",
           "case": "TestRealtimeRoomsLiveSQLite",
-          "receipt": "go/evidence/local-live-realtime-room-errors-ffe975e6d9.json"
+          "receipt": "go/evidence/local-live-realtime-revocation-604a4d3a1a.json"
         }
       ],
       "implementation": [
