@@ -7855,6 +7855,11 @@
         "mode": "contract",
         "path": "go/locales/catalog_test.go",
         "case": "TestEmbeddedLocaleCatalog/property"
+      },
+      {
+        "mode": "contract",
+        "path": "go/locales/catalog_test.go",
+        "case": "TestResourceCatalogSelectionFollowsPublishedMetadata"
       }
     ]
   },
@@ -14430,7 +14435,8 @@
       "go/resources/property/catalog.go",
       "go/resources/property/input.go",
       "go/resources/property/children.go",
-      "go/app/properties.go"
+      "go/app/properties.go",
+      "go/resources/property/browser_js.go"
     ],
     "checks": [
       {
@@ -14459,6 +14465,11 @@
         "mode": "contract",
         "path": "go/app/resource_routes_test.go",
         "case": "TestTypeScriptResourceRoutesAreMounted/@molecule/api-resource-property"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/resource-property"
       }
     ]
   },
@@ -19708,10 +19719,11 @@
     ]
   },
   "@molecule/api-search-postgres": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/search/postgres/provider.go",
-      "go/bonds/search/postgres/query.go"
+      "go/bonds/search/postgres/query.go",
+      "go/bonds/search/postgres/browser_js.go"
     ],
     "checks": [
       {
@@ -19731,6 +19743,23 @@
         "path": "go/bonds/search/postgres/postgres_test.go",
         "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
         "receipt": "go/evidence/local-live-search-sqlite-archive-524b9b052f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/postgres/postgres_test.go",
+        "case": "TestPostgreSQLRankedSearchAndLegacyIndex",
+        "receipt": "go/evidence/local-live-postgres-search-8398ce96b3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/search/postgres/published_typescript_test.go",
+        "case": "TestPublishedTypeScriptPostgreSQLSearchBidirectionalLive",
+        "receipt": "go/evidence/local-live-postgres-search-8398ce96b3.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/search-postgres"
       }
     ]
   },
