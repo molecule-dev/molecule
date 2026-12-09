@@ -34,6 +34,48 @@ if (action === 'capture') {
 }
 `
 
+func TestSQLiteArchivePreflightsAllDeclaredFiles(t *testing.T) {
+	ctx := t.Context()
+	work := t.TempDir()
+	first := filepath.Join(work, "go-first.sqlite")
+	missing := filepath.Join(work, "go-missing.sqlite")
+	if err := os.WriteFile(first, nil, 0600); err != nil {
+		t.Fatal(err)
+	}
+	var paths []string
+	var calls int
+	provider, err := sqlite.New(sqlite.Config{
+		DatabasePaths: func(context.Context, string) ([]string, error) { return paths, nil },
+		Run:           func(context.Context, dumptool.Invocation) error { calls++; return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	input := projectarchive.ExternalCaptureInput{ProjectID: "go-archive", WorkDir: work}
+	if _, err := provider.Capture(ctx, input); !errors.Is(err, projectarchive.ErrInput) || calls != 0 {
+		t.Fatal("an unanswered resolver was treated as an empty project")
+	}
+	paths = []string{}
+	if empty, err := provider.Capture(ctx, input); err != nil || empty.Parts == nil || empty.Records == nil ||
+		len(empty.Parts) != 0 || len(empty.Records) != 0 || calls != 0 {
+		t.Fatal("an explicitly empty project did not yield an empty archive")
+	}
+	paths = []string{first, missing}
+	if _, err := provider.Capture(ctx, input); !errors.Is(err, dumptool.ErrData) || calls != 0 {
+		t.Fatal("one absent configured database was discovered after starting a dump")
+	}
+	for _, record := range []projectarchive.ExternalRecord{
+		{Kind: "sqlite", ID: filepath.Join(work, "go-undeclared.sqlite"), Part: "go-alien.sql"},
+		{Kind: "sqlite", ID: missing, Part: "go-wrong-member.sql"},
+	} {
+		err := provider.Restore(ctx, projectarchive.ExternalRestoreInput{ProjectID: "go-archive",
+			Records: []projectarchive.ExternalRecord{record}, PartPath: func(string) (string, error) { return "", nil }})
+		if !errors.Is(err, projectarchive.ErrInput) || calls != 0 {
+			t.Fatal("a mismatched SQLite archive record reached the restore tool")
+		}
+	}
+}
+
 func TestSQLiteTypeScriptArchiveInteroperabilityLive(t *testing.T) {
 	source, tool := os.Getenv("MOLECULE_TEST_SQLITE_ARCHIVE_TS_ENTRY"), os.Getenv("MOLECULE_TEST_SQLITE_ARCHIVE_BIN")
 	if source == "" || tool == "" {
