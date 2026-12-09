@@ -187,10 +187,16 @@ async def test_live_docker_sandbox_exec_files_preview_and_cleanup():
         cgroups = info.get("CgroupDriver") != "none"
         limits = {"cpu": 0.5, "memoryMB": 128, "pidsLimit": 128}
         if cgroups and all(
-            info.get(key)
+            info.get(key) is not False
             for key in ("CPUCfsQuota", "MemoryLimit", "SwapLimit", "PidsLimit")
         ):
             await sandbox.set_resources(limits)
+            updated = await provider.engine.json(
+                "GET", f"/containers/{sandbox.id}/json", "verify the applied limits"
+            )
+            assert updated["HostConfig"]["NanoCpus"] == 500_000_000
+            assert updated["HostConfig"]["Memory"] == 128 * 1024 * 1024
+            assert updated["HostConfig"]["PidsLimit"] == 128
         else:
             with pytest.raises(ValueError, match="cannot enforce"):
                 await sandbox.set_resources(limits)
