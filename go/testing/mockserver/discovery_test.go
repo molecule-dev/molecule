@@ -1,0 +1,82 @@
+package mockserver
+
+import (
+	"io"
+	"net/http"
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/go-chi/chi/v5"
+)
+
+func TestFixtureDiscoveryFromLiveMountedRoutes(t *testing.T) {
+	directory := t.TempDir()
+	if err := os.WriteFile(filepath.Join(directory, "go-posts.json"), []byte(`[{"id":"go-first","name":"Go directory fixture"}]`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	applicationHandler := func(http.ResponseWriter, *http.Request) {
+		t.Error("the mock server invoked a registered application handler")
+	}
+	router := chi.NewRouter()
+	router.Route("/api", func(api chi.Router) {
+		api.Get("/go-posts", applicationHandler)
+		api.Get("/go-posts/{slug}", applicationHandler)
+		api.Get("/go-posts/{slug}/go-comments", applicationHandler)
+		api.Get("/go-projects", applicationHandler)
+		api.Get("/reports/go-summary", applicationHandler)
+		api.Post("/go-discovery", applicationHandler)
+		api.Delete("/go-discovery/{id}", applicationHandler)
+		api.Head("/go-unused", applicationHandler)
+	})
+	server, err := Start(t.Context(), Config{FixturesPath: directory, Router: router})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer server.Close(t.Context())
+	client := &http.Client{Timeout: 3 * time.Second}
+	for _, expectation := range []struct {
+		method, path, body string
+		status             int
+		missing            bool
+	}{
+		{"GET", "/go-posts/go-first", `{"id":"go-first","name":"Go directory fixture"}`, 200, false},
+		{"GET", "/go-posts/go-first/go-comments", `{}`, 200, false},
+		{"GET", "/go-projects", `[]`, 200, false},
+		{"GET", "/reports/go-summary", `{}`, 200, false},
+		{"POST", "/go-discovery", `{}`, 201, false},
+		{"DELETE", "/go-discovery/go-item", "", 204, false},
+		{"GET", "/go-missing", `[]`, 200, true},
+	} {
+		request, err := http.NewRequestWithContext(t.Context(), expectation.method, server.URL+"/api"+expectation.path, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		response, err := client.Do(request)
+		if err != nil {
+			t.Fatal(err)
+		}
+		body, err := io.ReadAll(response.Body)
+		response.Body.Close()
+		if err != nil || response.StatusCode != expectation.status || string(body) != expectation.body ||
+			(response.Header.Get("X-Mock-Unmatched") == "true") != expectation.missing {
+			t.Fatalf("unexpected discovered mock response for %s %s: %d %s", request.Method, expectation.path, response.StatusCode, body)
+		}
+	}
+	raw, err := server.SerializeFixtures()
+	if err != nil || !strings.Contains(string(raw), `"GET /api/go-posts/:slug/go-comments"`) ||
+		strings.Contains(string(raw), `"GET /api/go-posts/:slug"`) || strings.Contains(string(raw), "go-unused") {
+		t.Fatal("the browser fixture snapshot did not preserve the combined route set")
+	}
+}
+
+func TestFixtureDiscoveryRejectsUnrepresentablePaths(t *testing.T) {
+	router := chi.NewRouter()
+	router.Get("/api/go-resource/{id:[0-9]+}", func(http.ResponseWriter, *http.Request) {})
+	values, err := BuildFixtureSet(Config{Router: router})
+	if err == nil || values != nil || !strings.Contains(err.Error(), "unsupported constrained parameters") {
+		t.Fatal("discovery silently broadened a constrained route")
+	}
+}

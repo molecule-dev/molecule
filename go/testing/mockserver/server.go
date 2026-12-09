@@ -13,6 +13,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
@@ -37,9 +38,11 @@ type Config struct {
 	AppType      string
 	Fixtures     []Fixture
 	FixturesPath string
-	Default      State
-	Host         string
-	Port         int
+	// Router optionally contributes the routes registered on an API router.
+	Router  chi.Routes
+	Default State
+	Host    string
+	Port    int
 }
 
 type Server struct {
@@ -73,17 +76,14 @@ func normalized(state State) (State, error) {
 }
 
 func New(config Config) (*Server, error) {
-	if config.Fixtures == nil && config.FixturesPath != "" {
-		loaded, err := LoadFixtures(config.FixturesPath)
-		if err != nil {
-			return nil, err
-		}
-		config.Fixtures = loaded
-		if config.AppType == "" {
-			config.AppType = filepath.Base(config.FixturesPath)
-		}
+	values, err := BuildFixtureSet(config)
+	if err != nil {
+		return nil, err
 	}
-	routes, err := fixtures(config.Fixtures)
+	if config.AppType == "" && config.Fixtures == nil && config.FixturesPath != "" {
+		config.AppType = filepath.Base(config.FixturesPath)
+	}
+	routes, err := fixtures(values)
 	if err != nil {
 		return nil, err
 	}

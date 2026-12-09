@@ -35,6 +35,15 @@ func apiPath(path string) string {
 
 func keyFor(method, path string) string { return strings.ToUpper(method) + " " + apiPath(path) }
 
+func fixtureMethod(method string) bool {
+	switch method {
+	case "GET", "POST", "PUT", "PATCH", "DELETE":
+		return true
+	default:
+		return false
+	}
+}
+
 func compilePath(path string) (*regexp.Regexp, int, error) {
 	if !strings.HasPrefix(path, "/") || strings.ContainsAny(path, "\r\n?#\x00") {
 		return nil, 0, errors.New("mock server: fixture paths must be absolute paths without query strings")
@@ -80,9 +89,7 @@ func fixtures(values []Fixture) ([]route, error) {
 	keys := make(map[string]bool, len(values))
 	for registration, item := range values {
 		method := strings.ToUpper(item.Method)
-		switch method {
-		case "GET", "POST", "PUT", "PATCH", "DELETE":
-		default:
+		if !fixtureMethod(method) {
 			return nil, errors.New("mock server: unsupported fixture method")
 		}
 		pattern, count, err := compilePath(item.Path)
