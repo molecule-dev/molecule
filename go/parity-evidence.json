@@ -8404,7 +8404,8 @@
   "@molecule/api-ocr-tesseract": {
     "status": "partial",
     "implementation": [
-      "go/bonds/ocr/tesseract/tesseract.go"
+      "go/bonds/ocr/tesseract/tesseract.go",
+      "go/bonds/ocr/tesseract/browser_js.go"
     ],
     "checks": [
       {
@@ -8417,6 +8418,34 @@
         "path": "go/bonds/ocr/tesseract/tesseract_test.go",
         "case": "TestNativeTesseractLive",
         "receipt": "go/evidence/local-live-ocr-58cf7bf2d2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractLive",
+        "receipt": "go/evidence/local-live-tesseract-rasters-5e57be6cb3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractRasterFormatsLive/bmp",
+        "receipt": "go/evidence/local-live-tesseract-rasters-5e57be6cb3.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestNativeTesseractRasterFormatsLive/webp",
+        "receipt": "go/evidence/local-live-tesseract-rasters-5e57be6cb3.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/ocr/tesseract/tesseract_test.go",
+        "case": "TestTesseractDisposeCancelsAndRestartsRecognition"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ocr-tesseract"
       }
     ]
   },
