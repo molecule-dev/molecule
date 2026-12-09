@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "result": "passed",
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, and Meilisearch",
+  "runtimeCommit": "b1e43fb8aacd05bcde1a04be4dcf70040ed18897",
+  "cliCommit": "26b5f130ce94db91b40c0b5639f0fa4b3971eb50",
+  "verifiedAt": "2026-12-09T05:06:19Z",
+  "isolationPrefix": "rust-",
+  "cloudReportSha256": "ed7d5a41c22b02153fdf7cde8fe7793eb8106d84a59fb462a9589cb004ef115d",
+  "scope": {
+    "runner": "Independent Cloud verifier running the generated React application’s own Playwright suite.",
+    "scaffolds": "Standalone and React with SQLite and PostgreSQL, including absent database provisioning, injection, swap, and mlcl check.",
+    "sqliteSession": "HS256 with 900-second session and cookie expiry.",
+    "postgresqlSession": "RS384 with 1200-second session and cookie expiry. The standalone API loads escaped inline keys. React loads a mounted fixture key.",
+    "clientAndBrowserAssertions": "The verifier checked the JWT algorithm and lifetime on login and refresh through the unchanged client and verified PostgreSQL signatures with the fixture public key. Chromium verified the response cookie expiry and restored the authenticated session after a hard reload.",
+    "realtime": "Chromium opened two WebSocket connections through the Vite /api proxy using the injected Axum WebSocket bond, joined the same isolated fixture room and found both connections in presence."
+  }
+}
