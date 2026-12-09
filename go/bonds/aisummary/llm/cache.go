@@ -14,7 +14,7 @@ import (
 	"sync"
 
 	"github.com/molecule-dev/molecule/go/core/aisummary"
-	"github.com/molecule-dev/molecule/go/internal/aicompose"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 const cacheLimit = 16 << 20
@@ -41,7 +41,7 @@ type cacheFile struct {
 }
 
 func SummaryKey(input aisummary.Input) string {
-	keyBytes, _ := aicompose.JavaScriptJSON([]any{strings.Join(summaryWords(input.Text), " "), nonzero(input.MaxWords), nonzero(input.Sentences),
+	keyBytes, _ := wiretext.JavaScriptJSON([]any{strings.Join(summaryWords(input.Text), " "), nonzero(input.MaxWords), nonzero(input.Sentences),
 		nonzero(input.MaxLength), nonempty(string(input.Format)), nonempty(input.Focus), nonempty(input.Model)})
 	digest := sha256.Sum256(keyBytes)
 	return hex.EncodeToString(digest[:])

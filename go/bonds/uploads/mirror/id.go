@@ -1,13 +1,14 @@
 package mirror
 
 import (
-	"bytes"
 	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"regexp"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 const IDPrefix = "mir1."
@@ -47,13 +48,11 @@ func EncodeID(copies []Copy) (string, error) {
 	for i, copy := range copies {
 		entries[i] = [2]string{copy.Target, copy.ID}
 	}
-	var output bytes.Buffer
-	encoder := json.NewEncoder(&output)
-	encoder.SetEscapeHTML(false)
-	if err := encoder.Encode(entries); err != nil {
+	encoded, err := wiretext.JavaScriptJSON(entries)
+	if err != nil {
 		return "", ErrInvalidID
 	}
-	return IDPrefix + base64.RawURLEncoding.EncodeToString(bytes.TrimSuffix(output.Bytes(), []byte{'\n'})), nil
+	return IDPrefix + base64.RawURLEncoding.EncodeToString(encoded), nil
 }
 
 func ParseID(id string) ([]Copy, bool) {

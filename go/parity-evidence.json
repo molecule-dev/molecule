@@ -581,7 +581,7 @@
     "implementation": [
       "go/bonds/aiclassification/llm/llm.go",
       "go/internal/aicompose/chat.go",
-      "go/internal/aicompose/json.go"
+      "go/internal/wiretext/json.go"
     ],
     "checks": [
       {
@@ -1243,11 +1243,12 @@
     ]
   },
   "@molecule/api-ai-image-generation-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/aiimage/molecule/molecule.go",
       "go/bonds/aiimage/molecule/browser_js.go",
-      "go/internal/hostedwire/client.go"
+      "go/internal/hostedwire/client.go",
+      "go/internal/hostedwire/hostedwire.go"
     ],
     "checks": [
       {
@@ -1264,6 +1265,11 @@
         "mode": "stub-server",
         "path": "go/internal/hostedwire/client_test.go",
         "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/image"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/aiimage/molecule/molecule_test.go",
+        "case": "TestHostedImageTransportAndOptionalOperations"
       }
     ]
   },
@@ -1849,7 +1855,7 @@
       "go/bonds/aisummary/llm/llm.go",
       "go/bonds/aisummary/llm/cache.go",
       "go/internal/aicompose/chat.go",
-      "go/internal/aicompose/json.go"
+      "go/internal/wiretext/json.go"
     ],
     "checks": [
       {
@@ -19986,7 +19992,7 @@
       "go/bonds/translation/llm/llm.go",
       "go/internal/translatewire/languages.go",
       "go/internal/translatewire/text.go",
-      "go/internal/aicompose/json.go"
+      "go/internal/wiretext/json.go"
     ],
     "checks": [
       {

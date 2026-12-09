@@ -12,6 +12,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/aiclassification"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
@@ -55,7 +56,7 @@ func (p *Provider) Classify(ctx context.Context, input aiclassification.Input) (
 		instructions = append(instructions, "Additional guidance: "+input.Instructions)
 	}
 	instructions = append(instructions, `Respond with ONLY a JSON object of the form {"scores": {"<label>": <number between 0 and 1>, ...}} that includes EVERY candidate label. No preamble, no explanation, no code fences.`)
-	labels, err := aicompose.JavaScriptJSON(input.Labels)
+	labels, err := wiretext.JavaScriptJSON(input.Labels)
 	if err != nil {
 		return aiclassification.Result{}, aiclassification.ErrInput
 	}

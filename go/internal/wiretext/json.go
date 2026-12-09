@@ -1,4 +1,4 @@
-package aicompose
+package wiretext
 
 import (
 	"bytes"

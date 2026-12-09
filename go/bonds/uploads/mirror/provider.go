@@ -137,6 +137,15 @@ type writeResult struct {
 	err  error
 }
 
+func uploadCopy(ctx context.Context, provider uploads.Provider, input uploads.Input) (file uploads.File, err error) {
+	defer func() {
+		if recover() != nil {
+			err = errors.New("uploads mirror: target upload failed")
+		}
+	}()
+	return provider.Upload(ctx, input)
+}
+
 func (p *Provider) Upload(ctx context.Context, input uploads.Input) (uploads.File, error) {
 	if err := ctx.Err(); err != nil {
 		return uploads.File{}, errors.Join(uploads.ErrAborted, err)
@@ -159,7 +168,7 @@ func (p *Provider) Upload(ctx context.Context, input uploads.Input) (uploads.Fil
 		writes.Go(func() {
 			input := input
 			input.Body = io.NewSectionReader(source, 0, size)
-			file, err := target.Storage.Upload(ctxWrite, input)
+			file, err := uploadCopy(ctxWrite, target.Storage, input)
 			if err == nil && (!file.Uploaded || !validID(file.ID)) {
 				err = ErrNotCommitted
 			}

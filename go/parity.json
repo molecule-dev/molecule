@@ -944,7 +944,7 @@
       "implementation": [
         "go/bonds/aiclassification/llm/llm.go",
         "go/internal/aicompose/chat.go",
-        "go/internal/aicompose/json.go"
+        "go/internal/wiretext/json.go"
       ]
     },
     "@molecule/api-ai-decisions": {
@@ -1800,7 +1800,7 @@
         "@molecule/api-ai-image-generation",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -1816,12 +1816,18 @@
           "mode": "stub-server",
           "path": "go/internal/hostedwire/client_test.go",
           "case": "TestHostedProvidersKeepProjectCredentialsAtTheirConfiguredEndpoint/image"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/aiimage/molecule/molecule_test.go",
+          "case": "TestHostedImageTransportAndOptionalOperations"
         }
       ],
       "implementation": [
         "go/bonds/aiimage/molecule/molecule.go",
         "go/bonds/aiimage/molecule/browser_js.go",
-        "go/internal/hostedwire/client.go"
+        "go/internal/hostedwire/client.go",
+        "go/internal/hostedwire/hostedwire.go"
       ]
     },
     "@molecule/api-ai-image-generation-openai": {
@@ -2733,7 +2739,7 @@
         "go/bonds/aisummary/llm/llm.go",
         "go/bonds/aisummary/llm/cache.go",
         "go/internal/aicompose/chat.go",
-        "go/internal/aicompose/json.go"
+        "go/internal/wiretext/json.go"
       ]
     },
     "@molecule/api-ai-summarization-molecule": {
@@ -3090,7 +3096,7 @@
         "go/bonds/translation/llm/llm.go",
         "go/internal/translatewire/languages.go",
         "go/internal/translatewire/text.go",
-        "go/internal/aicompose/json.go"
+        "go/internal/wiretext/json.go"
       ]
     },
     "@molecule/api-ai-translation-madlad": {

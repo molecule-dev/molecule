@@ -13,6 +13,7 @@ import (
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 	"github.com/molecule-dev/molecule/go/internal/aicompose"
 	"github.com/molecule-dev/molecule/go/internal/translatewire"
+	"github.com/molecule-dev/molecule/go/internal/wiretext"
 )
 
 type Config struct {
@@ -104,7 +105,7 @@ func (p *Provider) translate(ctx context.Context, model ai.Provider, request tra
 		input[i] = item.text.Wire
 		size += int(translatewire.UTF16Units(item.text.Wire))
 	}
-	body, err := aicompose.JavaScriptJSON(struct {
+	body, err := wiretext.JavaScriptJSON(struct {
 		Strings []string `json:"strings"`
 	}{input})
 	if err != nil {

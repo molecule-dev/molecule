@@ -189,6 +189,59 @@ func TestMirrorOptionalAndLegacyIDs(t *testing.T) {
 	}
 }
 
+func TestMirrorEncodesJavaScriptUnicodeIdentifiers(t *testing.T) {
+	copies := []mirror.Copy{{Target: "go-a", ID: "go-<>&\u2028\u2029\\u2028-😀"}}
+	jsonWire := "[[\"go-a\",\"go-<>&\u2028\u2029\\\\u2028-😀\"]]"
+	want := "mir1." + base64.RawURLEncoding.EncodeToString([]byte(jsonWire))
+	encoded, err := mirror.EncodeID(copies)
+	decoded, ok := mirror.ParseID(want)
+	if err != nil || encoded != want || !ok || len(decoded) != 1 || decoded[0] != copies[0] {
+		t.Fatal("mirror ID did not round-trip the same Unicode and escaped backslash bytes as TypeScript")
+	}
+}
+
+func TestMirrorTargetPanicKeepsRequiredRollbackAndOptionalIsolation(t *testing.T) {
+	for _, scope := range []struct {
+		name     string
+		optional bool
+	}{{"required", false}, {"optional", true}} {
+		t.Run(scope.name, func(t *testing.T) {
+			store, directory := localStorage(t)
+			committed := make(chan struct{})
+			primary := overrideUpload{Provider: store, write: func(ctx context.Context, in uploads.Input) (uploads.File, error) {
+				file, err := store.Upload(ctx, in)
+				close(committed)
+				return file, err
+			}}
+			failed := overrideUpload{Provider: store, write: func(context.Context, uploads.Input) (uploads.File, error) {
+				<-committed
+				panic("go-private-target-diagnostic")
+			}}
+			var observed []mirror.Failure
+			provider, err := mirror.New(mirror.Config{Targets: []mirror.Target{{Name: "go-owned", Storage: primary},
+				{Name: "go-failure", Storage: failed, Optional: scope.optional}}, TempDir: t.TempDir(),
+				OnTargetFailure: func(failure mirror.Failure) { observed = append(observed, failure) }})
+			if err != nil {
+				t.Fatal(err)
+			}
+			file, err := provider.Upload(t.Context(), uploads.Input{Body: strings.NewReader("go-upload"), Filename: "go-fixture.txt", MIMEType: "text/plain"})
+			entries, readErr := os.ReadDir(directory)
+			if readErr != nil || len(observed) != 1 || observed[0].Operation != "upload" || observed[0].Target != "go-failure" ||
+				strings.Contains(observed[0].Error(), "go-private-target-diagnostic") {
+				t.Fatal("the target failure lost its safe operation and scope")
+			}
+			if scope.optional {
+				copies, ok := mirror.ParseID(file.ID)
+				if err != nil || len(entries) != 1 || !ok || len(copies) != 1 || copies[0].Target != "go-owned" {
+					t.Fatal("a panicking optional target changed the successful mirror copy")
+				}
+			} else if err == nil || file.ID != "" || len(entries) != 0 || strings.Contains(err.Error(), "go-private-target-diagnostic") {
+				t.Fatal("a panicking required target did not roll back the known successful copy")
+			}
+		})
+	}
+}
+
 func TestMirrorMinIOAndFilesystemLive(t *testing.T) {
 	local, _ := localStorage(t)
 	remote := uploadtest.OpenMinIO(t, "mirror", 131072)
