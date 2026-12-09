@@ -7,14 +7,16 @@ use molecule_api::{
         AuditEntry, AuditError, AuditProvider, AuditQuery, AuditRecord, ExportFormat,
         PaginatedResult,
     },
+    bond::Registry,
     data_store::{Comparison, DataStore, Filter, Identifier, Order, Page},
-    database::{Cell, Database, DatabaseError, Parameter, ParameterType, Row},
+    database::{Cell, DATABASE, Database, DatabaseError, Parameter, ParameterType, Row},
 };
 use uuid::Uuid;
 
 use crate::{Pagination, export, filtered, make_record};
 
 const SCHEMA: &str = include_str!("../schema/audit_log.sql");
+const DEFAULT_TABLE: &str = "audit_log";
 
 pub struct DatabaseAudit {
     database: Arc<dyn Database>,
@@ -22,6 +24,14 @@ pub struct DatabaseAudit {
 }
 
 impl DatabaseAudit {
+    /// Resolve the application's database and select an existing audit table.
+    pub fn from_registry(registry: &Registry, table: Option<&str>) -> Result<Self, AuditError> {
+        let database = registry
+            .require(DATABASE)
+            .map_err(|_| AuditError::Unavailable)?;
+        Self::with_table(database, table.unwrap_or(DEFAULT_TABLE))
+    }
+
     /// Install the standard schema on the application's bonded database.
     pub async fn open(database: Arc<dyn Database>) -> Result<Self, AuditError> {
         let mut transaction = database.begin().await.map_err(unavailable)?;
@@ -36,7 +46,7 @@ impl DatabaseAudit {
                 .map_err(unavailable)?;
         }
         transaction.commit().await.map_err(unavailable)?;
-        Self::with_table(database, "audit_log")
+        Self::with_table(database, DEFAULT_TABLE)
     }
 
     /// Use an existing application-managed table with the standard columns.

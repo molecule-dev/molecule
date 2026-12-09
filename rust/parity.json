@@ -2819,7 +2819,7 @@
         "@molecule/api-audit",
         "@molecule/api-database"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "sqlite_audit_bond_persists_and_filters_legacy_record_shape",

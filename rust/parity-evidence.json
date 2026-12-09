@@ -2069,7 +2069,7 @@
       "rust/crates/audit/src/database.rs",
       "rust/crates/audit/schema/audit_log.sql"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-audit-file": {
     "checks": [

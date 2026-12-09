@@ -8,7 +8,8 @@ use std::{
 use molecule_api::{
     audit::{AUDIT, AuditEntry, AuditError, AuditProvider, AuditQuery, AuditRecord, ExportFormat},
     bond::Registry,
-    database::{Database, Parameter},
+    data_store::Identifier,
+    database::{DATABASE, Database, Parameter},
 };
 use molecule_api_audit_providers::{DatabaseAudit, FileAudit, FileOptions};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -60,10 +61,49 @@ async fn postgres_audit_bond_persists_and_filters_legacy_record_shape() {
 async fn exercise_database(database: Arc<dyn Database>, resource: &str) {
     let registry = Registry::default();
     assert!(registry.require(AUDIT).is_err());
-    let audit = DatabaseAudit::open(database).await.unwrap();
+    assert!(matches!(
+        DatabaseAudit::from_registry(&registry, None),
+        Err(AuditError::Unavailable)
+    ));
+    let _schema = DatabaseAudit::open(database.clone()).await.unwrap();
+    registry.bond(DATABASE, database.clone());
+    let audit = DatabaseAudit::from_registry(&registry, None).unwrap();
     registry.bond(AUDIT, Arc::new(audit));
     let audit = registry.require(AUDIT).unwrap();
     verify_query_and_export(&*audit, resource).await;
+
+    let table_name = format!("rust-audit-{}", Uuid::new_v4().simple());
+    let table = Identifier::new(&table_name).unwrap();
+    database
+        .query(
+            &format!("CREATE TABLE {table} AS SELECT * FROM audit_log WHERE 1 = 0"),
+            &[],
+        )
+        .await
+        .unwrap();
+    let custom = DatabaseAudit::from_registry(&registry, Some(&table_name)).unwrap();
+    let resource = resource.to_owned();
+    let result = tokio::spawn({
+        let resource = resource.clone();
+        async move { verify_query_and_export(&custom, &resource).await }
+    })
+    .await;
+    database
+        .query(&format!("DROP TABLE {table}"), &[])
+        .await
+        .unwrap();
+    result.unwrap();
+    assert_eq!(
+        audit
+            .query(AuditQuery {
+                resource: Some(resource),
+                ..AuditQuery::default()
+            })
+            .await
+            .unwrap()
+            .total,
+        2
+    );
 }
 
 async fn verify_query_and_export(audit: &dyn AuditProvider, resource: &str) {
@@ -107,6 +147,30 @@ async fn verify_query_and_export(audit: &dyn AuditProvider, resource: &str) {
         .unwrap();
     assert_eq!(empty_page.total, 2);
     assert!(empty_page.data.is_empty());
+    let all = audit
+        .export(
+            AuditQuery {
+                resource: Some(resource.to_owned()),
+                page: NonZeroU32::new(3),
+                per_page: Some(NonZeroU32::MIN),
+                ..AuditQuery::default()
+            },
+            ExportFormat::Json,
+        )
+        .await
+        .unwrap();
+    let all: Vec<AuditRecord> = serde_json::from_slice(&all).unwrap();
+    assert_eq!(all.len(), 2);
+    let defaults = audit
+        .query(AuditQuery {
+            resource: Some(resource.to_owned()),
+            ..AuditQuery::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(defaults.page.get(), 1);
+    assert_eq!(defaults.per_page.get(), 20);
+    assert_eq!(defaults.data, all);
 
     let mut query = AuditQuery {
         actor: Some(first.actor.clone()),
