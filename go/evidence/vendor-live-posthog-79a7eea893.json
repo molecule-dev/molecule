@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "79a7eea89350e9fe14f657f3cdf926bf83610283",
+  "mode": "vendor-live",
+  "checks": [
+    {
+      "path": "go/bonds/analytics/conformance/analytics_test.go",
+      "case": "TestAnalyticsVendorsLive/posthog",
+      "status": "passed"
+    }
+  ]
+}
