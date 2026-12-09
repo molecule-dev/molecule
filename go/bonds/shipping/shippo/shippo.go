@@ -35,11 +35,15 @@ var (
 )
 
 type Config struct {
-	APIKey, BaseURL  string
+	APIKey           string `json:"-"`
+	BaseURL          string `json:"-"`
 	AllowLabelWrites bool
 	Timeout          time.Duration
-	HTTP             httpclient.Client
+	HTTP             httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "Shippo shipping configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	wire        vendorwire.Transport

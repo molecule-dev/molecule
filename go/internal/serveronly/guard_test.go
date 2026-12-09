@@ -86,6 +86,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"sms-capture", "bonds/sms/capture"}, {"push-capture", "bonds/pushnotifications/capture"},
 		{"sms-vonage", "bonds/sms/vonage"},
 		{"sms-twilio", "bonds/sms/twilio"},
+		{"shipping-shippo", "bonds/shipping/shippo"},
+		{"shipping-easypost", "bonds/shipping/easypost"},
 		{"push-notifications-web-push", "bonds/pushnotifications/webpush"},
 		{"push-notifications-molecule", "bonds/pushnotifications/molecule"},
 		{"channel-capture", "bonds/channel/capture"}, {"webhook-capture", "bonds/webhook/capture"},

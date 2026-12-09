@@ -3,6 +3,7 @@ package shippo_test
 import (
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -11,10 +12,22 @@ import (
 	"sync/atomic"
 	"testing"
 
+	"github.com/molecule-dev/molecule/go/bonds/shipping/easypost"
 	"github.com/molecule-dev/molecule/go/bonds/shipping/shippo"
 	"github.com/molecule-dev/molecule/go/core/shipping"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
 )
+
+func TestShippingConfigurationsRedactCredentials(t *testing.T) {
+	const key = "go-private-shipping-config-fixture"
+	const endpoint = "https://go.invalid/api?credential=" + key
+	for _, config := range []any{shippo.Config{APIKey: key, BaseURL: endpoint}, easypost.Config{APIKey: key, BaseURL: endpoint}} {
+		encoded, err := json.Marshal(config)
+		if err != nil || strings.Contains(string(encoded), key) || strings.Contains(fmt.Sprintf("%v %+v %#v", config, config, config), key) {
+			t.Errorf("shipping configuration %T exposed credential-shaped fields", config)
+		}
+	}
+}
 
 func TestShippoProtocol(t *testing.T) {
 	const shipment = `{"object_id":"go-shipment","rates":[{"object_id":"go-rate","provider":"USPS","amount":"8.40","currency":"USD","estimated_days":2,"servicelevel":{"name":"Priority","token":"go-priority"}}]}`

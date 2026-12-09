@@ -39,12 +39,15 @@ var (
 )
 
 type Config struct {
-	APIKey           string
-	BaseURL          string
+	APIKey           string `json:"-"`
+	BaseURL          string `json:"-"`
 	AllowLabelWrites bool
 	Timeout          time.Duration
-	HTTP             httpclient.Client
+	HTTP             httpclient.Client `json:"-"`
 }
+
+func (Config) String() string     { return "EasyPost shipping configuration" }
+func (c Config) GoString() string { return c.String() }
 
 type Provider struct {
 	config  Config
