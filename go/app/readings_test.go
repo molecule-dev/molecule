@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"net/url"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,6 +13,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/readings"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteReadingsHTTP(t *testing.T) {
@@ -40,18 +42,21 @@ func readingsHTTP(t *testing.T, pool database.Pool) {
 	if response := f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value"}`); !strings.Contains(response.Body.String(), `"field":"value"`) {
 		t.Fatal("missing reading value did not identify its validation field")
 	}
-	invalid := f.call(400, "POST", root, owner, `{"sensor_id":"","metric":null,"value":"5","unit":{},"recorded_at":25,"metadata":null}`).Body.String()
-	for _, issue := range []string{
-		`{"field":"sensor_id","message":"Too small: expected string to have >=1 characters","code":"too_small"}`,
-		`{"field":"metric","message":"Invalid input: expected string, received null","code":"invalid_type"}`,
-		`{"field":"value","message":"Invalid input: expected number, received string","code":"invalid_type"}`,
-		`{"field":"unit","message":"Invalid input: expected string, received object","code":"invalid_type"}`,
-		`{"field":"recorded_at","message":"Invalid input: expected string, received number","code":"invalid_type"}`,
-		`{"field":"metadata","message":"Invalid input: expected record, received null","code":"invalid_type"}`,
-	} {
-		if !strings.Contains(invalid, issue) {
-			t.Fatalf("wire validation omitted an issue: %s", issue)
-		}
+	invalid := f.call(400, "POST", root, owner, `{"sensor_id":"","metric":null,"value":"5","unit":{},"recorded_at":25,"metadata":null}`).Body.Bytes()
+	var failure struct {
+		Error  string             `json:"error"`
+		Issues []validation.Issue `json:"errors"`
+	}
+	expectedIssues := []validation.Issue{
+		{Field: "sensor_id", Message: "Too small: expected string to have >=1 characters", Code: "too_small"},
+		{Field: "metric", Message: "Invalid input: expected string, received null", Code: "invalid_type"},
+		{Field: "value", Message: "Invalid input: expected number, received string", Code: "invalid_type"},
+		{Field: "unit", Message: "Invalid input: expected string, received object", Code: "invalid_type"},
+		{Field: "recorded_at", Message: "Invalid input: expected string, received number", Code: "invalid_type"},
+		{Field: "metadata", Message: "Invalid input: expected record, received null", Code: "invalid_type"},
+	}
+	if json.Unmarshal(invalid, &failure) != nil || failure.Error != "Validation failed" || !slices.Equal(failure.Issues, expectedIssues) {
+		t.Fatalf("wire validation changed its errors: %s", invalid)
 	}
 	f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value","value":3.1,"recorded_at":"go-invalid"}`)
 	f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value","value":3.1,"metadata":null}`)
