@@ -11340,7 +11340,7 @@
     ]
   },
   "@molecule/api-project-archive-external-state-pglite": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/projectarchive/pglite/pglite.go",
       "go/bonds/projectarchive/pglite/node.go",
@@ -11357,6 +11357,12 @@
         "path": "go/bonds/projectarchive/pglite/pglite_test.go",
         "case": "TestLivePGliteArchiveRestoresRowsAndSequence",
         "receipt": "go/evidence/local-live-pglite-archive-4f207975a6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+        "case": "TestLivePGliteArchiveRestoresRowsAndSequence/PublishedTypeScriptRoundTrip",
+        "receipt": "go/evidence/local-live-pglite-archive-b4b21327a6.json"
       }
     ]
   },
@@ -21631,17 +21637,38 @@
     ]
   },
   "@molecule/api-ai-translation-madlad": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/translation/madlad/madlad.go",
       "go/bonds/translation/madlad/protect.go",
-      "go/internal/translatewire/split.go"
+      "go/internal/translatewire/split.go",
+      "go/bonds/translation/madlad/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/translation/madlad/madlad_test.go",
         "case": "TestMADLADSidecarProtocolAndFallback"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/translation/madlad/madlad_test.go",
+        "case": "TestMADLADLanguageAndPlaceholderUtilities"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/madlad/madlad_test.go",
+        "case": "TestMADLADLanguageLookupSurvivesCallerCancellation"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/translation/madlad/madlad_test.go",
+        "case": "TestMADLADScopesCredentialsAndPreservesFailureStatus"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-translation-madlad"
       }
     ]
   },

@@ -3299,18 +3299,39 @@
       "dependencies": [
         "@molecule/api-ai-translation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
           "path": "go/bonds/translation/madlad/madlad_test.go",
           "case": "TestMADLADSidecarProtocolAndFallback"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/translation/madlad/madlad_test.go",
+          "case": "TestMADLADLanguageAndPlaceholderUtilities"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/madlad/madlad_test.go",
+          "case": "TestMADLADLanguageLookupSurvivesCallerCancellation"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/translation/madlad/madlad_test.go",
+          "case": "TestMADLADScopesCredentialsAndPreservesFailureStatus"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/ai-translation-madlad"
         }
       ],
       "implementation": [
         "go/bonds/translation/madlad/madlad.go",
         "go/bonds/translation/madlad/protect.go",
-        "go/internal/translatewire/split.go"
+        "go/internal/translatewire/split.go",
+        "go/bonds/translation/madlad/browser_js.go"
       ]
     },
     "@molecule/api-ai-translation-molecule": {
@@ -16357,7 +16378,7 @@
         "@molecule/api-database-pglite",
         "@molecule/api-project-archive"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -16369,6 +16390,12 @@
           "path": "go/bonds/projectarchive/pglite/pglite_test.go",
           "case": "TestLivePGliteArchiveRestoresRowsAndSequence",
           "receipt": "go/evidence/local-live-pglite-archive-4f207975a6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/projectarchive/pglite/pglite_test.go",
+          "case": "TestLivePGliteArchiveRestoresRowsAndSequence/PublishedTypeScriptRoundTrip",
+          "receipt": "go/evidence/local-live-pglite-archive-b4b21327a6.json"
         }
       ],
       "implementation": [
