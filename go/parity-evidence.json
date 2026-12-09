@@ -2900,6 +2900,12 @@
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCredentialsLive/discord",
         "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/discord",
+        "receipt": "go/evidence/vendor-live-channels-auth-6d8ac3cee8.json"
       }
     ]
   },
@@ -2938,6 +2944,12 @@
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCredentialsLive/slack",
         "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/slack",
+        "receipt": "go/evidence/vendor-live-channels-auth-6d8ac3cee8.json"
       }
     ]
   },
@@ -2963,6 +2975,12 @@
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestChannelCredentialsLive/telegram",
         "receipt": "go/evidence/vendor-live-channel-397ea86684.json"
+      },
+      {
+        "mode": "vendor-live",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestChannelCredentialsLive/telegram",
+        "receipt": "go/evidence/vendor-live-channels-auth-6d8ac3cee8.json"
       }
     ]
   },
@@ -10692,27 +10710,28 @@
     ]
   },
   "@molecule/api-resource-course": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/resources/course/types.go",
       "go/resources/course/course.go",
       "go/resources/course/contents.go",
       "go/resources/course/enrollments.go",
       "go/resources/course/schema.go",
-      "go/app/app.go"
+      "go/app/app.go",
+      "go/resources/course/browser_js.go"
     ],
     "checks": [
       {
         "mode": "local-live",
         "path": "go/app/courses_test.go",
         "case": "TestSQLiteCourseService",
-        "receipt": "go/evidence/local-live-courses-c942526dfe.json"
+        "receipt": "go/evidence/local-live-courses-6d8ac3cee8.json"
       },
       {
         "mode": "local-live",
         "path": "go/app/courses_test.go",
         "case": "TestPostgreSQLCourseService",
-        "receipt": "go/evidence/local-live-courses-c942526dfe.json"
+        "receipt": "go/evidence/local-live-courses-6d8ac3cee8.json"
       }
     ]
   },
