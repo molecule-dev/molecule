@@ -769,6 +769,10 @@ func TestAnalyticsVendorsLive(t *testing.T) {
 		if err := provider.Track(ctx, event); err != nil {
 			t.Fatal(err)
 		}
+		if err := provider.Page(ctx, analytics.PageView{AnonymousID: event.AnonymousID, Name: "go-contract-page",
+			Path: "/go-analytics-contract", Properties: analytics.Properties{"fixture": "go-backend-contract", "$process_person_profile": false}}); err != nil {
+			t.Fatal(err)
+		}
 	})
 	t.Run("axiom", func(t *testing.T) {
 		token, dataset := os.Getenv("AXIOM_TOKEN"), os.Getenv("AXIOM_DATASET")

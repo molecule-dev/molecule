@@ -48,6 +48,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"content-moderation-openai", "bonds/moderation/openai"},
 		{"web-search-brave", "bonds/websearch/brave"},
 		{"geolocation-mapbox", "bonds/geolocation/mapbox"},
+		{"analytics-mixpanel", "bonds/analytics/mixpanel"},
 		{"ai-image-generation-pipeline", "ai/imagepipeline"},
 		{"ai-image-generation-vllm-omni", "bonds/aiimage/vllmomni"},
 		{"ai-video-generation-kandinsky", "bonds/aivideo/kandinsky"},
