@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "eb2c36ca55b9a2bd22c18a0991e47b2d766988c1",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T00:16:52Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
+      "case": "TestWebCryptoJWTNodeInterop",
+      "status": "passed"
+    }
+  ]
+}

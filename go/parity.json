@@ -9082,7 +9082,7 @@
       "dependencies": [
         "@molecule/api-jwt"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -9094,6 +9094,12 @@
           "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
           "case": "TestWebCryptoJWTNodeInterop",
           "receipt": "go/evidence/local-live-web-crypto-837a34a8fb.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/jwt/webcrypto/webcrypto_test.go",
+          "case": "TestWebCryptoJWTNodeInterop",
+          "receipt": "go/evidence/local-live-webcrypto-jwt-eb2c36ca55.json"
         }
       ],
       "implementation": [
