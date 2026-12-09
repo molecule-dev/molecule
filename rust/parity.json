@@ -4366,6 +4366,11 @@
           "case": "postgres_migrations_report_all_failed_files_and_keep_independent_work",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/migration_contract.rs"
+        },
+        {
+          "case": "postgres_rejects_commit_after_an_aborted_transaction",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
         }
       ],
       "implementation": [
@@ -4802,6 +4807,11 @@
         },
         {
           "case": "postgres_applies_session_timeouts_to_every_configured_pool_connection",
+          "mode": "local-live",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
+        {
+          "case": "postgres_rejects_commit_after_an_aborted_transaction",
           "mode": "local-live",
           "path": "rust/crates/sqlx/tests/database_contract.rs"
         }

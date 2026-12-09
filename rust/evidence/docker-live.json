@@ -146,6 +146,7 @@
     "rust/evidence/session-renewal-after-revocation-local.json",
     "rust/evidence/minio-upload-download-stream-local.json",
     "rust/evidence/redis-cache-expiry-lifecycle-local.json",
-    "rust/evidence/postgres-session-timeouts-local-live.json"
+    "rust/evidence/postgres-session-timeouts-local-live.json",
+    "rust/evidence/postgres-aborted-commit-local-live.json"
   ]
 }
