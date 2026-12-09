@@ -172,28 +172,39 @@ impl Default for Definitions {
         let registry = Self(RwLock::new(IndexMap::new()));
         registry.register(Definition::required(
             "JWT_PRIVATE_KEY",
-            "RSA private key (PEM) for signing JWTs.",
+            "RSA private key (PEM) for signing JWTs. Generate with: openssl genpkey -algorithm RSA -out private.pem -pkeyopt rsa_keygen_bits:2048",
         ));
         registry.register(Definition::required(
             "JWT_PUBLIC_KEY",
-            "RSA public key (PEM) for verifying JWTs.",
+            "RSA public key (PEM) for verifying JWTs. Derive from the private key with: openssl rsa -pubout -in private.pem -out public.pem",
         ));
-        for (key, description, value) in [
-            ("NODE_ENV", "Node.js environment", "development"),
-            ("PORT", "Server port", "3000"),
+        for (key, description, value, example) in [
+            (
+                "NODE_ENV",
+                "Node.js environment",
+                "development",
+                "production",
+            ),
+            ("PORT", "Server port", "3000", "3000"),
         ] {
             let mut definition = Definition::required(key, description);
             definition.default = Some(SecretValue::new(value));
+            definition.example = Some(example.to_owned());
             registry.register(definition);
         }
-        for (key, description) in [
-            ("APP_URL", "Public URL of the application"),
-            ("APP_ORIGIN", "Application origin URL"),
-            ("SITE_ORIGIN", "Marketing site origin URL"),
-            ("APP_URL_SCHEME", "Custom URL scheme for mobile apps"),
+        for (key, description, example) in [
+            (
+                "APP_URL",
+                "Public URL of the application",
+                Some("https://myapp.com"),
+            ),
+            ("APP_ORIGIN", "Application origin URL", None),
+            ("SITE_ORIGIN", "Marketing site origin URL", None),
+            ("APP_URL_SCHEME", "Custom URL scheme for mobile apps", None),
         ] {
             let mut definition = Definition::required(key, description);
             definition.required = false;
+            definition.example = example.map(str::to_owned);
             registry.register(definition);
         }
         registry
@@ -452,7 +463,9 @@ pub async fn config_report(
     for definition in selected {
         // A report can fall back to environment metadata even when the provider is offline.
         let value = match get(registry, &definition.key).await {
-            Ok(value) => value.or_else(|| environment(&definition.key)),
+            Ok(value) => value
+                .filter(|value| !value.expose().is_empty())
+                .or_else(|| environment(&definition.key)),
             Err(error) => {
                 let kind = match error {
                     SecretError::Http(_) => "provider_http_failure",

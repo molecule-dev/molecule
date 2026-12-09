@@ -44,6 +44,7 @@ impl SecretsProvider for FixtureProvider {
                 "RUST_UNREQUESTED_SECRET".to_owned(),
                 Some(SecretValue::new("rust-other-synthetic-fixture")),
             ),
+            ("PATH".to_owned(), Some(SecretValue::new(""))),
         ]))
     }
 
@@ -278,6 +279,31 @@ async fn service_provisioners_are_application_scoped_and_find_declared_secret_ow
         .await
         .unwrap();
     assert!(result.secrets.is_empty());
+}
+
+#[tokio::test]
+async fn configuration_report_falls_back_when_the_bond_returns_an_empty_value() {
+    let registry = Registry::default();
+    set_provider(&registry, Arc::new(FixtureProvider::default())).unwrap();
+    let catalog = Definitions::default();
+    assert_eq!(
+        catalog.get("NODE_ENV").unwrap().example.as_deref(),
+        Some("production")
+    );
+    let origin = catalog.get("APP_URL").unwrap();
+    assert!(!origin.required);
+    assert_eq!(origin.example.as_deref(), Some("https://myapp.com"));
+
+    let key = "PATH";
+    assert!(std::env::var_os(key).is_some_and(|path| !path.is_empty()));
+    catalog.register(Definition::required(key, "Shell path metadata"));
+    let report = config_report(&registry, &catalog, Some(&[key.to_owned()])).await;
+    assert!(report.ok);
+    assert_eq!(report.entries[0].status, ConfigStatus::Set);
+    assert_eq!(
+        serde_json::to_value(&report.entries[0]).unwrap(),
+        json!({"key":key,"required":true,"status":"set","description":"Shell path metadata"})
+    );
 }
 
 #[tokio::test]
