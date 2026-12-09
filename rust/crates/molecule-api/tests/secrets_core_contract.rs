@@ -11,8 +11,8 @@ use molecule_api::{
     secrets::{
         ConfigStatus, Definition, Definitions, ProvisionOptions, Provisioned, Provisioners,
         SecretError, SecretValue, SecretValues, SecretsProvider, ServiceHealth, ServiceProvisioner,
-        config_report, has_provider, is_configured, log_config_report, provider, replace_provider,
-        resolve_all, resolve_all_to_command, set_provider, sync_to_command,
+        config_report, get_many, has_provider, is_configured, log_config_report, provider,
+        replace_provider, resolve_all, resolve_all_to_command, set_provider, sync_to_command,
     },
 };
 use serde_json::{Map, Value, json};
@@ -112,6 +112,15 @@ async fn secrets_resolve_declared_and_explicit_keys_without_forwarding_unrequest
             .is_empty()
     );
     assert_eq!(fixture.requests.lock().unwrap().len(), 2);
+    let batch = get_many(&registry, &keys).await.unwrap();
+    assert_eq!(
+        batch.keys().map(String::as_str).collect::<Vec<_>>(),
+        ["RUST_DECLARED_SECRET", "RUST_MISSING_SECRET"]
+    );
+    assert!(batch["RUST_DECLARED_SECRET"].is_some());
+    assert!(batch["RUST_MISSING_SECRET"].is_none());
+    assert!(get_many(&registry, &[]).await.unwrap().is_empty());
+    assert_eq!(fixture.requests.lock().unwrap().len(), 3);
     assert!(
         is_configured(
             &registry,

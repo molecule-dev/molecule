@@ -315,8 +315,18 @@ pub async fn get(registry: &Registry, key: &str) -> Result<Option<SecretValue>, 
 }
 
 pub async fn get_many(registry: &Registry, keys: &[String]) -> Result<SecretValues, SecretError> {
+    if keys.is_empty() {
+        return Ok(SecretValues::new());
+    }
     if let Some(provider) = provider(registry) {
-        return provider.get_many(keys).await;
+        let mut values = provider.get_many(keys).await?;
+        let mut scoped = SecretValues::new();
+        for key in keys {
+            scoped
+                .entry(key.clone())
+                .or_insert_with(|| values.remove(key).flatten());
+        }
+        return Ok(scoped);
     }
     Ok(environment_values(keys))
 }
@@ -371,17 +381,7 @@ pub async fn resolve_all(
     keys: Option<&[String]>,
 ) -> Result<SecretValues, SecretError> {
     let selected = startup_keys(definitions, keys);
-    if selected.is_empty() {
-        return Ok(BTreeMap::new());
-    }
-    let mut values = get_many(registry, &selected).await?;
-    let mut resolved = BTreeMap::new();
-    for key in selected.iter() {
-        resolved
-            .entry(key.clone())
-            .or_insert_with(|| values.remove(key).flatten());
-    }
-    Ok(resolved)
+    get_many(registry, &selected).await
 }
 
 fn startup_keys<'a>(definitions: &Definitions, keys: Option<&'a [String]>) -> Cow<'a, [String]> {
