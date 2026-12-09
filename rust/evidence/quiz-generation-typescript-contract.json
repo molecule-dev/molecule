@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "contract",
+  "result": "passed",
+  "runtimeCommit": "4a8d69ec5d726099dcf2a438373b7fdbd3be57c1",
+  "sourceTree": "8a3749636041c487aa117b001e0ab022b8f52510",
+  "cases": [
+    "quiz_uses_the_typescript_answer_key_and_preserves_text_after_in_band_events",
+    "quiz_supports_all_question_types_and_grades_an_empty_quiz_as_zero"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-quiz-generation@1.0.5",
+    "path": "packages/api/ai/quiz-generation/src/index.ts",
+    "gitBlob": "d4a3e4adf2dd098904412cbb0b9d0f9f6bfae8b6"
+  },
+  "scope": "The unchanged TypeScript package matched the Rust generation and grading fixtures. The checks cover all four question types, model and difficulty selection, grading answer-key ordering, text after in-band events, partial credit, malformed output, missing provider handling, and empty grading.",
+  "typescriptFixtureCases": 2
+}
