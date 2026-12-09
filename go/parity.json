@@ -23819,6 +23819,30 @@
           "mode": "contract",
           "path": "go/staging/dockercompose/driver_test.go",
           "case": "TestStagingComposeRejectsIncompleteFrontend"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/deployment_test.go",
+          "case": "TestLiveAPIDeploymentArtifact",
+          "receipt": "go/evidence/local-live-staging-official-804580d154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/up_test.go",
+          "case": "TestLiveDockerComposeAPIOnlyUpAndDown",
+          "receipt": "go/evidence/local-live-staging-official-804580d154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/up_test.go",
+          "case": "TestLiveDockerComposeUpAndDown",
+          "receipt": "go/evidence/local-live-staging-official-804580d154.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-official-804580d154.json"
         }
       ],
       "implementation": [
