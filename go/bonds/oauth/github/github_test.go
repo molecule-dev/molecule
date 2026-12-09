@@ -38,6 +38,9 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 				w.WriteHeader(http.StatusUnauthorized)
 			}
 		case "GET /go-user/emails":
+			if r.URL.Query().Get("view") != "go-private" {
+				t.Error("GitHub email path construction lost its query parameter")
+			}
 			if r.Header.Get("Authorization") == "Bearer go-legacy" {
 				w.WriteHeader(http.StatusForbidden)
 				return
@@ -49,7 +52,7 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	cfg := github.Config{AuthorizeURL: srv.URL + "/go-authorize", TokenURL: srv.URL + "/go-token", ProfileURL: srv.URL + "/go-user"}
+	cfg := github.Config{AuthorizeURL: srv.URL + "/go-authorize", TokenURL: srv.URL + "/go-token", ProfileURL: srv.URL + "/go-user?view=go-private"}
 	unauthorized, err := github.New(cfg)
 	if err != nil {
 		t.Fatal("could not configure the GitHub fixture")

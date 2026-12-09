@@ -34,7 +34,13 @@ var _ oauth.Provider = (*Provider)(nil)
 
 func New(config Config) (*Provider, error) {
 	profileURL := oauthwire.EnvOr(config.ProfileURL, "OAUTH_GITHUB_USER_URL", "https://api.github.com/user")
-	emails := oauthwire.EnvOr(config.EmailURL, "OAUTH_GITHUB_EMAILS_URL", strings.TrimRight(profileURL, "/")+"/emails")
+	profile, err := url.Parse(profileURL)
+	if err != nil {
+		return nil, errors.New("github OAuth: invalid profile endpoint")
+	}
+	profile.RawPath = strings.TrimRight(profile.EscapedPath(), "/") + "/emails"
+	profile.Path = strings.TrimRight(profile.Path, "/") + "/emails"
+	emails := oauthwire.EnvOr(config.EmailURL, "OAUTH_GITHUB_EMAILS_URL", profile.String())
 	if !oauthwire.ValidEndpoint(emails) {
 		return nil, errors.New("github OAuth: invalid email endpoint")
 	}
