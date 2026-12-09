@@ -12945,13 +12945,19 @@
           "runtimeCommit": "7ba41e7bf51f537fdd84c21749335dafc796cf21",
           "url": "https://github.com/molecule-dev/mlcl/blob/d4eb462fb4a2998a35ac0b70f9f85ee2261156f1/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-all-resources-scaffold-live.json"
+        },
+        {
+          "case": "mysql_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation",
+          "mode": "local-live",
+          "path": "rust/crates/device-auth-token/tests/device_token_contract.rs"
         }
       ],
       "implementation": [
         "rust/crates/device-auth-token/src/lib.rs",
         "rust/crates/device-auth-token/src/utilities.rs",
         "rust/crates/device-auth-token/schema/postgresql.sql",
-        "rust/crates/device-auth-token/schema/sqlite.sql"
+        "rust/crates/device-auth-token/schema/sqlite.sql",
+        "rust/crates/device-auth-token/schema/mysql.sql"
       ]
     },
     "@molecule/api-resource-event-type": {

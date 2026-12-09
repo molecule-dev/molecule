@@ -4,8 +4,11 @@ use std::{error::Error, fmt, sync::Arc};
 
 use chrono::{DateTime, NaiveDateTime, Utc};
 use molecule_api::{
+    bond::{MissingBond, Registry},
     data_store::{Comparison, DataStore, Filter, Identifier, Order},
-    database::{Cell, Database, DatabaseError, Parameter, ParameterType, Row},
+    database::{
+        Cell, DATABASE, Database, DatabaseError, Parameter, ParameterType, Row, SqlDialect,
+    },
 };
 use serde::Serialize;
 use serde_json::Value;
@@ -22,11 +25,13 @@ const EMPTY_HASH: &str = "000000000000000000000000000000000000000000000000000000
 pub enum Dialect {
     Sqlite,
     Postgres,
+    Mysql,
 }
 
 #[derive(Debug)]
 pub enum TokenError {
     Database(DatabaseError),
+    MissingDatabase(MissingBond),
     Missing,
     AlreadyRevoked,
     RandomUnavailable,
@@ -38,6 +43,7 @@ impl fmt::Display for TokenError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.write_str(match self {
             Self::Database(_) => "device token storage failed",
+            Self::MissingDatabase(_) => "device token storage requires a bonded database",
             Self::Missing => "device auth token not found",
             Self::AlreadyRevoked => "device auth token has already been revoked",
             Self::RandomUnavailable => "secure randomness is unavailable",
@@ -51,6 +57,7 @@ impl Error for TokenError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
             Self::Database(error) => Some(error),
+            Self::MissingDatabase(error) => Some(error),
             _ => None,
         }
     }
@@ -118,10 +125,24 @@ pub struct DeviceTokens {
 }
 
 impl DeviceTokens {
+    /// Open token storage using the database and dialect selected by this application.
+    pub async fn from_registry(bonds: &Registry) -> Result<Self, TokenError> {
+        let database = bonds
+            .require(DATABASE)
+            .map_err(TokenError::MissingDatabase)?;
+        let dialect = match database.sql_dialect() {
+            SqlDialect::Sqlite => Dialect::Sqlite,
+            SqlDialect::Postgres => Dialect::Postgres,
+            SqlDialect::Mysql => Dialect::Mysql,
+        };
+        Self::open(database, dialect).await
+    }
+
     pub async fn open(database: Arc<dyn Database>, dialect: Dialect) -> Result<Self, TokenError> {
         let schema = match dialect {
             Dialect::Sqlite => include_str!("../schema/sqlite.sql"),
             Dialect::Postgres => include_str!("../schema/postgresql.sql"),
+            Dialect::Mysql => include_str!("../schema/mysql.sql"),
         };
         let mut migration = database.begin().await?;
         for statement in schema

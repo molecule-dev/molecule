@@ -1,8 +1,13 @@
 use std::sync::Arc;
 
 use chrono::{Duration, Utc};
-use molecule_api::database::{Cell, Database, Parameter};
+use molecule_api::{
+    bond::Registry,
+    database::{Cell, DATABASE, Database, Parameter},
+};
 use molecule_api_device_auth_token::{DeviceTokens, Dialect, IssueToken, TokenError};
+#[cfg(feature = "mysql")]
+use molecule_api_sqlx::Mysql;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use uuid::Uuid;
 
@@ -54,7 +59,7 @@ async fn sqlite_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_r
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
         .await
         .unwrap();
-    verify_lifecycle(Arc::new(database), Dialect::Sqlite, Uuid::new_v4()).await;
+    verify_lifecycle(Arc::new(database), Uuid::new_v4()).await;
 }
 
 #[tokio::test]
@@ -70,12 +75,31 @@ async fn postgres_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic
     let database = Postgres::open(&endpoint, FailureReporter::default())
         .await
         .expect("open the token test database");
-    let database: Arc<dyn Database> = Arc::new(database);
+    verify_live_lifecycle(Arc::new(database)).await;
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
+#[ignore = "requires MOLECULE_TEST_MYSQL_URL pointing to a rust-prefixed test database"]
+async fn mysql_device_tokens_cover_hash_only_issuance_expiry_usage_and_atomic_rotation() {
+    let endpoint =
+        std::env::var("MOLECULE_TEST_MYSQL_URL").expect("configure the MySQL token database");
+    assert!(
+        endpoint
+            .rsplit_once('/')
+            .is_some_and(|(_, db)| db.starts_with("rust-"))
+    );
+    let database = Mysql::open(&endpoint, FailureReporter::default())
+        .await
+        .expect("open the MySQL token database");
+    verify_live_lifecycle(Arc::new(database)).await;
+}
+
+async fn verify_live_lifecycle(database: Arc<dyn Database>) {
     let device = Uuid::new_v4();
     let result = {
         let database = Arc::clone(&database);
-        tokio::spawn(async move { verify_lifecycle(database, Dialect::Postgres, device).await })
-            .await
+        tokio::spawn(async move { verify_lifecycle(database, device).await }).await
     };
     database
         .query(
@@ -119,10 +143,14 @@ async fn sqlite_token_rotation_rolls_back_when_the_new_insert_fails() {
     assert_eq!(service.list(device).await.unwrap().len(), 1);
 }
 
-async fn verify_lifecycle(database: Arc<dyn Database>, dialect: Dialect, device: Uuid) {
-    let service = DeviceTokens::open(Arc::clone(&database), dialect)
-        .await
-        .unwrap();
+async fn verify_lifecycle(database: Arc<dyn Database>, device: Uuid) {
+    let registry = Registry::default();
+    assert!(matches!(
+        DeviceTokens::from_registry(&registry).await,
+        Err(TokenError::MissingDatabase(_))
+    ));
+    registry.register(DATABASE, database.clone()).unwrap();
+    let service = DeviceTokens::from_registry(&registry).await.unwrap();
     let expiration = Utc::now() + Duration::hours(2);
     let mut input = IssueToken::new(device);
     input.scopes = vec![
@@ -164,10 +192,14 @@ async fn verify_lifecycle(database: Arc<dyn Database>, dialect: Dialect, device:
         )
         .await
         .unwrap();
-    let Some(Cell::Text(digest)) = stored.rows[0].get("hashed_token") else {
-        panic!("stored device token hash was missing");
+    let digest = match stored.rows[0].get("hashed_token") {
+        Some(Cell::Text(digest)) => digest.as_str(),
+        Some(Cell::Bytes(digest)) => {
+            std::str::from_utf8(digest).expect("the hash is stored as hexadecimal text")
+        }
+        _ => panic!("stored device token hash was missing"),
     };
-    assert!(digest != &plaintext);
+    assert!(digest != plaintext);
     assert_eq!(digest.len(), 64);
     assert!(digest.bytes().all(|value| value.is_ascii_hexdigit()));
     assert!(
