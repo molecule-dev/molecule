@@ -312,6 +312,36 @@ pub struct ProviderHttpRejection {
 
 pub type ProviderHttpErrorCallback = Observer<ProviderHttpRejection>;
 
+#[derive(Clone, Copy, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum StreamStallPhase {
+    BeforeContent,
+    AfterContent,
+}
+
+/// Diagnostics for one stream that reached its first-content or silence deadline.
+#[derive(Clone, Debug, Eq, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct StreamStallEvent {
+    pub provider: String,
+    pub model: String,
+    pub phase: StreamStallPhase,
+    pub stall_ms: u64,
+    pub attempt: u8,
+    pub will_retry: bool,
+    pub streamed_chars: usize,
+    pub keep_alives: usize,
+}
+
+pub type StreamStallCallback = Observer<StreamStallEvent>;
+
+impl StreamStallEvent {
+    /// Notify the provider observer without interrupting the chat on observer failure.
+    pub fn report(&self, callback: &StreamStallCallback) {
+        notify(Some(callback), self);
+    }
+}
+
 /// Parameters of a single provider chat call.
 #[derive(Clone)]
 pub struct Chat {

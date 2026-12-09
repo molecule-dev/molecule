@@ -16,6 +16,7 @@ use std::time::Duration;
 use http::{HeaderValue, Method, header};
 use molecule_api::ai::{
     AiProvider, Chat, ChatError, ChatStream, Event, ProviderHttpRejection, RateLimitEvent,
+    StreamStallCallback, StreamStallEvent, StreamStallPhase,
 };
 use molecule_api::http::HttpError;
 use molecule_api::secrets::SecretValue;
@@ -47,9 +48,43 @@ enum RequestError {
     FirstTokenStall,
 }
 
-struct StreamBounds {
+struct StreamBounds<'a> {
+    started: Instant,
     first_token_deadline: Instant,
     silence: Duration,
+    observer: StallObserver<'a>,
+}
+
+#[derive(Clone, Copy)]
+struct StallObserver<'a> {
+    callback: Option<&'a StreamStallCallback>,
+    provider: &'a str,
+    model: &'a str,
+    attempt: u8,
+}
+
+impl StallObserver<'_> {
+    fn report(
+        self,
+        phase: StreamStallPhase,
+        elapsed: Duration,
+        streamed_chars: usize,
+        keep_alives: usize,
+    ) {
+        if let Some(callback) = self.callback {
+            StreamStallEvent {
+                provider: self.provider.to_owned(),
+                model: self.model.to_owned(),
+                phase,
+                stall_ms: elapsed.as_millis().try_into().unwrap_or(u64::MAX),
+                attempt: self.attempt + 1,
+                will_retry: phase == StreamStallPhase::BeforeContent && self.attempt == 0,
+                streamed_chars,
+                keep_alives,
+            }
+            .report(callback);
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -324,14 +359,28 @@ impl OpenAi {
             .filter(|_| params.stream)
             .map(|settings| settings.first_token_timeout);
         for attempt in 0..=u8::from(first.is_some()) {
+            let observer = StallObserver {
+                callback: transport.and_then(|settings| settings.on_stream_stall.as_ref()),
+                provider: self.name(),
+                model: remote_model,
+                attempt,
+            };
             let (response, started) = match self
                 .post(&path, &body, &request_header, first, &params, remote_model)
                 .await
             {
                 Ok(response) => response,
                 Err(RequestError::Rejected(message)) => return emit(tx, api_error(message)).await,
-                Err(RequestError::FirstTokenStall) if attempt == 0 => continue,
                 Err(RequestError::FirstTokenStall) => {
+                    observer.report(
+                        StreamStallPhase::BeforeContent,
+                        first.unwrap_or_default(),
+                        0,
+                        0,
+                    );
+                    if attempt == 0 {
+                        continue;
+                    }
                     return emit(tx, api_error(INCOMPLETE_RESPONSE)).await;
                 }
             };
@@ -356,8 +405,10 @@ impl OpenAi {
             );
             if params.stream {
                 let bounds = transport.map(|settings| StreamBounds {
+                    started,
                     first_token_deadline: started + settings.first_token_timeout,
                     silence: settings.stream_silence_timeout,
+                    observer,
                 });
                 let complete = receive(api, response, &mut state, tx, bounds).await?;
                 if complete {
@@ -495,22 +546,39 @@ async fn receive(
     response: Incoming,
     state: &mut wire::State,
     tx: &Sender,
-    bounds: Option<StreamBounds>,
+    bounds: Option<StreamBounds<'_>>,
 ) -> Result<bool, ChatError> {
     let mut reader = Reader::new(response);
     let mut content_started = false;
+    let mut streamed_chars = 0_usize;
+    let mut keep_alives = 0_usize;
     loop {
         let reply = match &bounds {
             Some(bounds) => {
+                let waiting_since = Instant::now();
                 let deadline = if content_started {
-                    Instant::now() + bounds.silence
+                    waiting_since + bounds.silence
                 } else {
                     bounds.first_token_deadline
                 };
                 match tokio::time::timeout_at(deadline, reader.next()).await {
                     Ok(reply) => reply,
-                    Err(_) if !content_started => return Ok(false),
                     Err(_) => {
+                        if !content_started {
+                            bounds.observer.report(
+                                StreamStallPhase::BeforeContent,
+                                bounds.started.elapsed(),
+                                streamed_chars,
+                                keep_alives,
+                            );
+                            return Ok(false);
+                        }
+                        bounds.observer.report(
+                            StreamStallPhase::AfterContent,
+                            waiting_since.elapsed(),
+                            streamed_chars,
+                            keep_alives,
+                        );
                         emit(tx, api_error(INCOMPLETE_RESPONSE)).await?;
                         return Ok(true);
                     }
@@ -519,7 +587,10 @@ async fn receive(
             None => reader.next().await,
         };
         match reply {
-            Ok(Some(Frame::KeepAlive)) => emit(tx, Event::KeepAlive).await?,
+            Ok(Some(Frame::KeepAlive)) => {
+                keep_alives = keep_alives.saturating_add(1);
+                emit(tx, Event::KeepAlive).await?;
+            }
             Ok(Some(Frame::Data { data, .. })) if data.trim() == "[DONE]" => {
                 state.finish_marker(api);
                 break;
@@ -534,7 +605,7 @@ async fn receive(
                 }
                 match state.handle(api, data) {
                     Ok(events) => {
-                        content_started |= events.iter().any(|event| {
+                        let content = events.iter().any(|event| {
                             matches!(
                                 event,
                                 Event::Text { .. }
@@ -543,6 +614,20 @@ async fn receive(
                                     | Event::ToolUse { .. }
                             )
                         });
+                        content_started |= content;
+                        if bounds
+                            .as_ref()
+                            .is_some_and(|bounds| bounds.observer.callback.is_some())
+                        {
+                            keep_alives = keep_alives.saturating_add(usize::from(!content));
+                            for event in &events {
+                                if let Event::Text { content } | Event::Thinking { content } = event
+                                {
+                                    streamed_chars = streamed_chars
+                                        .saturating_add(content.encode_utf16().count());
+                                }
+                            }
+                        }
                         let failed = events
                             .iter()
                             .any(|event| matches!(event, Event::Error { .. }));

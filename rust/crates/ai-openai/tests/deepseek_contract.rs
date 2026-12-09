@@ -11,8 +11,8 @@ use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
 use futures_util::{StreamExt, stream};
 use molecule_api::ai::{
-    AiProvider, Chat, Content, Event, ImageInputSize, Message, RateLimitEvent, Role, Thinking,
-    Tool, ToolChoice, estimate_image_input_tokens,
+    AiProvider, Chat, Content, Event, ImageInputSize, Message, RateLimitEvent, Role,
+    StreamStallCallback, StreamStallPhase, Thinking, Tool, ToolChoice, estimate_image_input_tokens,
 };
 use molecule_api_ai_openai::{DeepSeek, DeepSeekOptions};
 use serde_json::{Value, json};
@@ -134,6 +134,10 @@ async fn reply(
         "rust-timeout" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => {
             sse(": prefill keepalive\n\n", true)
         }
+        "rust-slow-headers" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => {
+            tokio::time::sleep(Duration::from_secs(2)).await;
+            sse("data: [DONE]\n\n", false)
+        }
         "rust-after-content" => sse(
             "data: {\"choices\":[{\"delta\":{\"content\":\"rust initial\"}}]}\n\n",
             true,
@@ -254,6 +258,13 @@ async fn serve() -> (String, mpsc::UnboundedReceiver<Value>, JoinHandle<()>) {
 }
 
 fn provider(base_url: String) -> DeepSeek {
+    provider_with_observer(base_url, None)
+}
+
+fn provider_with_observer(
+    base_url: String,
+    on_stream_stall: Option<StreamStallCallback>,
+) -> DeepSeek {
     DeepSeek::new(
         Some("rust-deepseek-fixture"),
         DeepSeekOptions {
@@ -262,6 +273,7 @@ fn provider(base_url: String) -> DeepSeek {
             model_map: BTreeMap::from([("rust-canonical".to_owned(), "rust-upstream".to_owned())]),
             first_token_timeout: Duration::from_millis(200),
             stream_silence_timeout: Duration::from_millis(200),
+            on_stream_stall,
             timeout: Duration::from_secs(8),
             ..DeepSeekOptions::default()
         },
@@ -329,7 +341,13 @@ async fn deepseek_wire_preserves_model_alias_reasoning_history_and_native_usage(
 #[tokio::test]
 async fn deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outputs() {
     let (url, mut observed, server) = serve().await;
-    let provider = provider(url);
+    let (emit_stall, mut stalls) = mpsc::unbounded_channel();
+    let provider = provider_with_observer(
+        url,
+        Some(Arc::new(move |event| {
+            emit_stall.send(event.clone()).unwrap()
+        })),
+    );
     let events = provider
         .chat(input("rust-timeout"))
         .map(|event| event.unwrap())
@@ -338,6 +356,15 @@ async fn deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outpu
     assert_eq!(observed.try_recv().unwrap()["model"], "rust-timeout");
     assert_eq!(observed.try_recv().unwrap()["model"], "rust-timeout");
     assert!(matches!(events.last(), Some(Event::Done { .. })));
+    let before = stalls.try_recv().unwrap();
+    assert_eq!(before.provider, "deepseek");
+    assert_eq!(before.model, "rust-timeout");
+    assert_eq!(before.phase, StreamStallPhase::BeforeContent);
+    assert_eq!(before.attempt, 1);
+    assert!(before.will_retry);
+    assert!(before.stall_ms >= 200);
+    assert_eq!(before.streamed_chars, 0);
+    assert!(before.keep_alives >= 1);
 
     for model in ["rust-after-content", "rust-length", "rust-invalid-tool"] {
         let events = provider
@@ -356,6 +383,14 @@ async fn deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outpu
                 .any(|event| matches!(event, Event::ToolUse { .. } | Event::Done { .. }))
         );
     }
+    let after = stalls.try_recv().unwrap();
+    assert_eq!(after.model, "rust-after-content");
+    assert_eq!(after.phase, StreamStallPhase::AfterContent);
+    assert_eq!(after.attempt, 1);
+    assert!(!after.will_retry);
+    assert!(after.stall_ms >= 200);
+    assert_eq!(after.streamed_chars, 12);
+    assert!(stalls.try_recv().is_err());
     let nonstream = Chat {
         stream: false,
         ..input("rust-nonstream-length")
@@ -368,6 +403,34 @@ async fn deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outpu
     assert!(
         matches!(events.as_slice(), [Event::Error { message, .. }] if message.contains("output token limit"))
     );
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_reports_preheader_stalls_with_no_observed_content() {
+    let (url, mut requests, server) = serve().await;
+    let (emit_stall, mut stalls) = mpsc::unbounded_channel();
+    let provider = provider_with_observer(
+        url,
+        Some(Arc::new(move |event| {
+            emit_stall.send(event.clone()).unwrap()
+        })),
+    );
+    let events: Vec<_> = provider.chat(input("rust-slow-headers")).collect().await;
+    assert!(
+        events
+            .iter()
+            .any(|event| matches!(event, Ok(Event::Done { .. })))
+    );
+    assert_eq!(requests.try_recv().unwrap()["model"], "rust-slow-headers");
+    assert_eq!(requests.try_recv().unwrap()["model"], "rust-slow-headers");
+    assert!(requests.try_recv().is_err());
+    let wait = stalls.try_recv().unwrap();
+    assert_eq!(wait.phase, StreamStallPhase::BeforeContent);
+    assert_eq!((wait.attempt, wait.stall_ms), (1, 200));
+    assert!(wait.will_retry);
+    assert_eq!((wait.streamed_chars, wait.keep_alives), (0, 0));
+    assert!(stalls.try_recv().is_err());
     server.abort();
 }
 
