@@ -1,5 +1,6 @@
 use std::collections::BTreeMap;
-use std::sync::atomic::{AtomicUsize, Ordering};
+use std::io::Cursor;
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -11,13 +12,16 @@ use axum::routing::post;
 use axum::{Extension, Json, Router};
 use futures_util::StreamExt;
 use molecule_api::bond::Registry;
+use molecule_api::logger::{Entry, LOGGER, Level, Logger};
 use molecule_api::middleware::body::BodyParser;
 use molecule_api::middleware::upload::{
     AxumUploadParser, ParsedUploads, UPLOAD_PARSER_FACTORY, UploadFields, UploadOptions,
     accepts_type, create_upload_parser, format_byte_limit,
 };
 use molecule_api::uploads::{
-    FileStream, UPLOADS, Upload, UploadError, UploadProvider, UploadedFile,
+    FileStream, ReceiveUploadsError, SendUploadOptions, UPLOADS, Upload, UploadError,
+    UploadProvider, UploadedFile, get_provider, has_provider, receive_uploads, send_upload,
+    set_provider,
 };
 use serde_json::{Value, json};
 use tokio::io::AsyncReadExt;
@@ -33,6 +37,7 @@ struct Storage {
     calls: AtomicUsize,
     files: Mutex<BTreeMap<String, Vec<u8>>>,
     deletions: Mutex<Vec<String>>,
+    fail_next_delete: AtomicBool,
     started: Notify,
     cancelled: Notify,
 }
@@ -66,18 +71,35 @@ impl UploadProvider for Storage {
         })
     }
 
-    async fn get_file(&self, _id: &str) -> Result<Option<FileStream>, UploadError> {
-        Ok(None)
+    async fn get_file(&self, id: &str) -> Result<Option<FileStream>, UploadError> {
+        Ok(self
+            .files
+            .lock()
+            .unwrap()
+            .get(id)
+            .map(|bytes| Box::pin(Cursor::new(bytes.clone())) as FileStream))
     }
 
     async fn delete_file(&self, id: &str) -> Result<(), UploadError> {
         self.deletions.lock().unwrap().push(id.to_owned());
+        if self.fail_next_delete.swap(false, Ordering::SeqCst) {
+            return Err(UploadError::Unavailable);
+        }
         self.files.lock().unwrap().remove(id);
         Ok(())
     }
 
     async fn ping(&self) -> Result<(), UploadError> {
         Ok(())
+    }
+}
+
+#[derive(Default)]
+struct RecordedLevels(Mutex<Vec<Level>>);
+
+impl Logger for RecordedLevels {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0.lock().unwrap().push(entry.level);
     }
 }
 
@@ -203,6 +225,157 @@ async fn multipart_route_resolves_named_storage_and_tracks_the_selected_field() 
     assert_eq!(response.status(), StatusCode::CREATED);
     assert_eq!(selected.files.lock().unwrap()["rust-file-0"], b"hello");
     assert_eq!(default.calls.load(Ordering::SeqCst), 0);
+}
+
+#[tokio::test]
+async fn upload_routes_validate_active_types_and_refuse_before_storage_by_default() {
+    let registry = Arc::new(Registry::default());
+    let storage = Arc::new(Storage::default());
+    let logger = Arc::new(RecordedLevels::default());
+    assert!(!has_provider(&registry));
+    assert!(get_provider(&registry).is_err());
+    assert!(matches!(
+        receive_uploads(&registry, UploadOptions::new("photo")),
+        Err(ReceiveUploadsError::MissingParser(_))
+    ));
+    set_provider(&registry, storage.clone()).unwrap();
+    assert!(has_provider(&registry));
+    registry.bond(UPLOAD_PARSER_FACTORY, Arc::new(AxumUploadParser));
+    registry.bond(LOGGER, logger.clone());
+    let explicit = UploadOptions {
+        types: vec!["text/html".to_owned()],
+        ..UploadOptions::new("photo")
+    };
+    assert!(matches!(
+        receive_uploads(&registry, explicit.clone()),
+        Err(ReceiveUploadsError::ActiveTypeListed(media_type)) if media_type == "text/html"
+    ));
+    let denied = receive_uploads(&registry, UploadOptions::new("photo")).unwrap();
+    let allowed = receive_uploads(
+        &registry,
+        UploadOptions {
+            allow_active_types: true,
+            ..explicit
+        },
+    )
+    .unwrap();
+    let app = denied
+        .mount(Router::new().route("/file", post(|| async { StatusCode::CREATED })))
+        .merge(allowed.mount(Router::new().route(
+            "/archive",
+            post(
+                |Extension(files): Extension<ParsedUploads>,
+                 Extension(registry): Extension<Arc<Registry>>| async move {
+                    let file = files.files().into_iter().next().unwrap();
+                    let content = get_provider(&registry)
+                        .unwrap()
+                        .get_file(&file.id)
+                        .await
+                        .unwrap()
+                        .unwrap();
+                    send_upload(
+                        content,
+                        SendUploadOptions {
+                            filename: Some(&file.filename),
+                            mime_type: Some(&file.mimetype),
+                            inline: true,
+                            size: Some(file.size),
+                        },
+                    )
+                },
+            ),
+        )))
+        .layer(Extension(registry));
+    for _ in 0..2 {
+        let response = app
+            .clone()
+            .oneshot(request(
+                "/file",
+                &[file_part(
+                    "photo",
+                    "rust-doc.html",
+                    "text/html; charset=utf-8",
+                    "rust document",
+                )],
+            ))
+            .await
+            .unwrap();
+        assert_eq!(
+            read(response).await,
+            (
+                StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                json!({"error":"Files of type text/html cannot be uploaded.","errorKey":"uploads.error.fileTypeBlocked"})
+            )
+        );
+    }
+    assert_eq!(storage.calls.load(Ordering::SeqCst), 0);
+    assert_eq!(*logger.0.lock().unwrap(), [Level::Warn, Level::Debug]);
+    let response = app
+        .oneshot(request(
+            "/archive",
+            &[file_part(
+                "photo",
+                "rust-doc.html",
+                "text/html",
+                "rust document",
+            )],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(
+        response.headers()[header::CONTENT_TYPE],
+        "application/octet-stream"
+    );
+    assert!(
+        response.headers()[header::CONTENT_DISPOSITION]
+            .to_str()
+            .unwrap()
+            .starts_with("attachment;")
+    );
+    assert_eq!(
+        to_bytes(response.into_body(), 4096).await.unwrap(),
+        "rust document"
+    );
+    assert_eq!(storage.calls.load(Ordering::SeqCst), 1);
+}
+
+#[tokio::test]
+async fn explicit_upload_discard_forgets_successes_and_retries_failed_deletions() {
+    let store = Arc::new(Storage::default());
+    store.fail_next_delete.store(true, Ordering::SeqCst);
+    let app = mounted(
+        Router::new().route(
+            "/file",
+            post(|Extension(files): Extension<ParsedUploads>| async move {
+                assert_eq!(files.files().len(), 1);
+                files.discard().await;
+                assert_eq!(files.files().len(), 1);
+                files.discard().await;
+                assert!(files.files_for("photo").is_empty());
+                StatusCode::UNPROCESSABLE_ENTITY
+            }),
+        ),
+        store.clone(),
+        UploadOptions::new("photo"),
+    );
+    let response = app
+        .oneshot(request(
+            "/file",
+            &[file_part(
+                "photo",
+                "rust-abandoned.txt",
+                "text/plain",
+                "rust document",
+            )],
+        ))
+        .await
+        .unwrap();
+    assert_eq!(response.status(), StatusCode::UNPROCESSABLE_ENTITY);
+    assert_eq!(
+        *store.deletions.lock().unwrap(),
+        ["rust-file-0", "rust-file-0"]
+    );
+    assert!(store.files.lock().unwrap().is_empty());
 }
 
 #[tokio::test]

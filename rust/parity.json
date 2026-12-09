@@ -15994,6 +15994,16 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "upload_routes_validate_active_types_and_refuse_before_storage_by_default",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
+          "case": "explicit_upload_discard_forgets_successes_and_retries_failed_deletions",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/upload_contract.rs"
+        },
+        {
           "case": "upload_downloads_use_the_safe_disposition_and_stream_the_original_bytes",
           "mode": "contract",
           "path": "rust/crates/molecule-api/tests/upload_download_contract.rs"

@@ -14,13 +14,14 @@ use axum::{Json, Router};
 use futures_util::{StreamExt, stream};
 use multer::{Constraints, Field, Multipart, SizeLimit};
 use serde_json::{Map, json};
+use tokio::sync::Mutex as AsyncMutex;
 use tokio_util::io::StreamReader;
 use tokio_util::sync::CancellationToken;
 
 use crate::bond::{Category, MissingBond, Registry};
 use crate::i18n::{Interpolation, TranslateOptions, Values, translate};
 use crate::logger::{Entry, LOGGER, Level};
-use crate::uploads::{UPLOADS, Upload, UploadError, UploadProvider, UploadedFile};
+use crate::uploads::{UPLOADS, Upload, UploadError, UploadProvider, UploadedFile, is_active_type};
 
 pub const DEFAULT_MAX_FILE_BYTES: u64 = 10 * 1024 * 1024;
 pub const DEFAULT_MAX_FIELDS: usize = 20;
@@ -94,9 +95,13 @@ impl ParsedUploads {
 
     /// Transfer cleanup ownership after the handler has removed or adopted a file.
     pub fn forget(&self, id: &str) -> Option<UploadedFile> {
-        let mut files = lock(&self.0.files);
-        let index = files.iter().position(|file| file.id == id)?;
-        Some(files.remove(index))
+        self.0.take_file(id).map(|(_, file)| file)
+    }
+
+    /// Remove files owned by a handler that reports failure in a successful HTTP response.
+    /// Failed deletions remain listed so the handler or response cleanup can retry them.
+    pub async fn discard(&self) {
+        discard_batch(&self.0).await;
     }
 }
 
@@ -119,6 +124,7 @@ impl UploadParserFactory for AxumUploadParser {
         UploadParser {
             options: Arc::new(options),
             storage: None,
+            warned_active_type: Arc::new(AtomicBool::new(false)),
         }
     }
 }
@@ -129,6 +135,7 @@ type StorageResolver = dyn Fn(&Registry) -> Option<Arc<dyn UploadProvider>> + Se
 pub struct UploadParser {
     options: Arc<UploadOptions>,
     storage: Option<Arc<StorageResolver>>,
+    warned_active_type: Arc<AtomicBool>,
 }
 
 impl UploadParser {
@@ -150,29 +157,49 @@ impl UploadParser {
 struct UploadBatch {
     field: String,
     files: Mutex<Vec<UploadedFile>>,
+    cleanup: AsyncMutex<()>,
     cancel: CancellationToken,
     registry: Arc<Registry>,
     storage: Arc<dyn UploadProvider>,
 }
 
 impl UploadBatch {
-    async fn delete(&self, id: &str) {
-        if self.storage.delete_file(id).await.is_err() {
-            if let Some(logger) = self.registry.get(LOGGER) {
-                logger.emit(Entry {
-                    level: Level::Warn,
-                    message: "Upload storage cleanup failed",
-                    fields: &Map::new(),
-                });
-            }
+    fn take_file(&self, id: &str) -> Option<(usize, UploadedFile)> {
+        let mut files = lock(&self.files);
+        let index = files.iter().position(|file| file.id == id)?;
+        Some((index, files.remove(index)))
+    }
+
+    async fn delete(&self, id: &str) -> bool {
+        if self.storage.delete_file(id).await.is_ok() {
+            return true;
         }
+        if let Some(logger) = self.registry.get(LOGGER) {
+            logger.emit(Entry {
+                level: Level::Warn,
+                message: "Upload storage cleanup failed",
+                fields: &Map::new(),
+            });
+        }
+        false
     }
 
     async fn discard_now(&self) {
         self.cancel.cancel();
-        let files = std::mem::take(&mut *lock(&self.files));
-        for file in files {
-            self.delete(&file.id).await;
+        let _cleanup = self.cleanup.lock().await;
+        let ids: Vec<_> = lock(&self.files)
+            .iter()
+            .map(|file| file.id.clone())
+            .collect();
+        for id in ids {
+            let Some((index, file)) = self.take_file(&id) else {
+                continue;
+            };
+            if !self.delete(&id).await {
+                let mut files = lock(&self.files);
+                let index = index.min(files.len());
+                files.insert(index, file);
+            }
         }
     }
 }
@@ -308,6 +335,7 @@ fn translated_answer(
 enum ReceiptError {
     General(Failure),
     UnexpectedFile(String),
+    ActiveType(String),
 }
 
 impl From<Failure> for ReceiptError {
@@ -317,7 +345,7 @@ impl From<Failure> for ReceiptError {
 }
 
 impl ReceiptError {
-    fn answer(self, registry: &Registry, options: &UploadOptions) -> Response {
+    fn answer(self, registry: &Registry, options: &UploadOptions, warned: &AtomicBool) -> Response {
         match self {
             Self::General(failure) => failure.answer(registry, options),
             Self::UnexpectedFile(field) => translated_answer(
@@ -336,6 +364,30 @@ impl ReceiptError {
                     ),
                 ]),
             ),
+            Self::ActiveType(media_type) => {
+                if let Some(logger) = registry.get(LOGGER) {
+                    let (level, message) = if warned.swap(true, Ordering::Relaxed) {
+                        (Level::Debug, "Upload refused another active media type")
+                    } else {
+                        (
+                            Level::Warn,
+                            "Upload refused an active media type. Enable allow_active_types only on routes that serve files with send_upload.",
+                        )
+                    };
+                    logger.emit(Entry {
+                        level,
+                        message,
+                        fields: &Map::new(),
+                    });
+                }
+                translated_answer(
+                    registry,
+                    StatusCode::UNSUPPORTED_MEDIA_TYPE,
+                    "uploads.error.fileTypeBlocked",
+                    &format!("Files of type {media_type} cannot be uploaded."),
+                    &Values::from([("type".to_owned(), Interpolation::Text(media_type.clone()))]),
+                )
+            }
         }
     }
 }
@@ -371,7 +423,11 @@ pub fn accepts_type(types: &[String], declared: &str) -> bool {
 }
 
 async fn handle_uploads(
-    State(UploadParser { options, storage }): State<UploadParser>,
+    State(UploadParser {
+        options,
+        storage,
+        warned_active_type,
+    }): State<UploadParser>,
     request: Request,
     next: Next,
 ) -> Response {
@@ -403,6 +459,7 @@ async fn handle_uploads(
     let batch = Arc::new(UploadBatch {
         field: options.field.clone(),
         files: Mutex::default(),
+        cleanup: AsyncMutex::default(),
         cancel: CancellationToken::new(),
         registry,
         storage,
@@ -416,7 +473,7 @@ async fn handle_uploads(
         Err(error) => {
             discard_batch(&batch).await;
             receiving.0 = None;
-            return error.answer(&batch.registry, &options);
+            return error.answer(&batch.registry, &options, &warned_active_type);
         }
     };
     receiving.0 = None;
@@ -456,6 +513,9 @@ async fn receive(
             let mime = mime.unwrap_or_else(|| "text/plain".to_owned());
             if !accepts_type(&options.types, &mime) {
                 return Err(Failure::InvalidType.into());
+            }
+            if !options.allow_active_types && is_active_type(&mime) {
+                return Err(ReceiptError::ActiveType(mime));
             }
             store_file(part, name, mime, options, Arc::clone(batch)).await?;
             file_count += 1;
