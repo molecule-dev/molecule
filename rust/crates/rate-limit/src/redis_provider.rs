@@ -19,7 +19,7 @@ const CONSUME: &str = r#"
     local now = ARGV[2]
     local max = tonumber(ARGV[3])
     local cost = tonumber(ARGV[4])
-    redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', cutoff)
+    redis.call('ZREMRANGEBYSCORE', KEYS[1], 0, cutoff)
     local count = redis.call('ZCARD', KEYS[1])
     if cost > max - count then return {0, count} end
     for i = 1, cost do
@@ -102,6 +102,19 @@ impl Redis {
         });
     }
 
+    async fn count_in_window(&self, key: &str, cutoff: i64) -> redis::RedisResult<u32> {
+        let (_, count): (u64, u64) = redis::pipe()
+            .cmd("ZREMRANGEBYSCORE")
+            .arg(key)
+            .arg(0)
+            .arg(cutoff)
+            .cmd("ZCARD")
+            .arg(key)
+            .query_async(&mut self.connection.clone())
+            .await?;
+        Ok(u32::try_from(count).unwrap_or(u32::MAX))
+    }
+
     fn failure(
         &self,
         operation: &'static str,
@@ -130,18 +143,19 @@ impl Limiter for Redis {
         let (key, limit) = self.snapshot(key, Override::default())?;
         let now = Utc::now();
         let cutoff = now.timestamp_millis() - i64::from(limit.window_ms.get());
-        let result: redis::RedisResult<u64> = redis::cmd("ZCOUNT")
-            .arg(key)
-            .arg(format!("({cutoff}"))
-            .arg("+inf")
-            .query_async(&mut self.connection.clone())
-            .await;
-        Ok(match result {
-            Ok(count) => {
-                let count = u32::try_from(count).unwrap_or(u32::MAX);
-                decision(count, count < limit.max, now, end(now, limit), limit)
-            }
+        Ok(match self.count_in_window(&key, cutoff).await {
+            Ok(count) => decision(count, count < limit.max, now, end(now, limit), limit),
             Err(_) => self.failure("check", 1, now, limit),
+        })
+    }
+
+    async fn remaining(&self, key: &str) -> Result<u32, RateLimitError> {
+        let (key, limit) = self.snapshot(key, Override::default())?;
+        let now = Utc::now();
+        let cutoff = now.timestamp_millis() - i64::from(limit.window_ms.get());
+        Ok(match self.count_in_window(&key, cutoff).await {
+            Ok(count) => limit.max.saturating_sub(count),
+            Err(_) => self.failure("getRemaining", 1, now, limit).remaining,
         })
     }
 
@@ -195,10 +209,11 @@ impl Limiter for Redis {
             return Ok(());
         }
         let (key, _) = self.snapshot(key, Override::default())?;
-        let result = self
-            .connection
-            .clone()
-            .zremrangebyrank::<_, ()>(key, -(cost as isize), -1)
+        let result = redis::cmd("ZREMRANGEBYRANK")
+            .arg(key)
+            .arg(-i64::from(cost))
+            .arg(-1)
+            .query_async::<()>(&mut self.connection.clone())
             .await;
         if result.is_err() {
             self.report(Level::Warn, "refund");

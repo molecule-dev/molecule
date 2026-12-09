@@ -1,5 +1,5 @@
 use std::num::{NonZeroU32, NonZeroUsize};
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use axum::Router;
@@ -9,6 +9,7 @@ use axum::middleware::from_fn_with_state;
 use axum::routing::get;
 use molecule_api::bond::Registry;
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
+use molecule_api::logger::{Entry, Logger};
 use molecule_api::rate_limit::{
     BondedRateLimiter, Limit, Limiter, Options, Override, RATE_LIMIT, RateLimitAccessError,
     RateLimitError, Throttle, throttle,
@@ -41,6 +42,18 @@ async fn consume(
 }
 
 struct LimiterTranslator;
+
+#[derive(Default)]
+struct LogRecords(Mutex<Vec<Value>>);
+
+impl Logger for LogRecords {
+    fn emit(&self, entry: Entry<'_>) {
+        self.0
+            .lock()
+            .unwrap()
+            .push(serde_json::to_value(entry).unwrap());
+    }
+}
 
 impl Translator for LimiterTranslator {
     fn translate(&self, key: &str, _: Option<&Values>, options: TranslateOptions<'_>) -> String {
@@ -254,15 +267,18 @@ async fn redis_live_sliding_window_is_atomic_and_honors_failure_policy() {
     let url = std::env::var("REDIS_URL").expect("set the local Redis URL");
     let prefix = format!("rust-rate-limit-{}:", Uuid::new_v4());
     let options = limits(60_000, 7);
+    let logs = Arc::new(LogRecords::default());
     let first = Arc::new(
         Redis::open(&url, &prefix, FailMode::Closed, options.clone())
             .await
-            .unwrap(),
+            .unwrap()
+            .with_logger(logs.clone()),
     );
     let second = Arc::new(
         Redis::open(&url, &prefix, FailMode::Open, options.clone())
             .await
-            .unwrap(),
+            .unwrap()
+            .with_logger(logs.clone()),
     );
     let mut tasks = tokio::task::JoinSet::new();
     for index in 0..40 {
@@ -284,6 +300,9 @@ async fn redis_live_sliding_window_is_atomic_and_honors_failure_policy() {
     assert_eq!(first.remaining("rust-atomic").await.unwrap(), 3);
     assert!(!consume(second.as_ref(), "rust-atomic", 4).await.allowed);
     assert!(consume(second.as_ref(), "rust-atomic", 3).await.allowed);
+    first.refund("rust-atomic", u32::MAX).await.unwrap();
+    assert_eq!(second.remaining("rust-atomic").await.unwrap(), 7);
+    assert!(consume(second.as_ref(), "rust-atomic", 1).await.allowed);
     first.reset("rust-atomic").await.unwrap();
     assert_eq!(second.remaining("rust-atomic").await.unwrap(), 7);
 
@@ -309,13 +328,43 @@ async fn redis_live_sliding_window_is_atomic_and_honors_failure_policy() {
     let key = format!("{prefix}{}", options.key("rust-wrong-type"));
     let client = redis::Client::open(url.as_str()).unwrap();
     let mut connection = client.get_multiplexed_async_connection().await.unwrap();
+    let stale_key = format!("{prefix}{}", options.key("rust-prune"));
+    for check in [true, false] {
+        connection
+            .zadd::<_, _, _, ()>(&stale_key, "rust-expired-member", 1)
+            .await
+            .unwrap();
+        connection.expire::<_, ()>(&stale_key, 60).await.unwrap();
+        assert_eq!(connection.zcard::<_, u32>(&stale_key).await.unwrap(), 1);
+        let remaining = if check {
+            first.check("rust-prune").await.unwrap().remaining
+        } else {
+            second.remaining("rust-prune").await.unwrap()
+        };
+        assert_eq!(remaining, 7);
+        assert_eq!(connection.zcard::<_, u32>(&stale_key).await.unwrap(), 0);
+    }
     connection
         .set_ex::<_, _, ()>(&key, "rust-intentional-wrong-type", 60)
         .await
         .unwrap();
     assert!(!consume(first.as_ref(), "rust-wrong-type", 1).await.allowed);
     assert!(consume(second.as_ref(), "rust-wrong-type", 1).await.allowed);
+    assert!(!first.check("rust-wrong-type").await.unwrap().allowed);
     assert_eq!(first.remaining("rust-wrong-type").await.unwrap(), 0);
     assert_eq!(second.remaining("rust-wrong-type").await.unwrap(), 7);
+    first.refund("rust-wrong-type", u32::MAX).await.unwrap();
     first.reset("rust-wrong-type").await.unwrap();
+    let expected = [
+        ("error", "consume", "closed"),
+        ("error", "consume", "open"),
+        ("error", "check", "closed"),
+        ("error", "getRemaining", "closed"),
+        ("error", "getRemaining", "open"),
+        ("warn", "refund", "closed"),
+    ]
+    .map(|(level, operation, policy)| {
+        json!({"level":level,"message":"Redis rate limiter operation failed","fields":{"operation":operation,"fail_mode":policy}})
+    });
+    assert_eq!(logs.0.lock().unwrap().as_slice(), &expected);
 }
