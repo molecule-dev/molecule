@@ -1,6 +1,8 @@
 use std::{
     collections::BTreeMap,
+    io,
     net::{IpAddr, SocketAddr},
+    sync::Arc,
     time::{Duration, Instant},
 };
 
@@ -45,8 +47,15 @@ impl Default for FetchOptions {
 pub struct FetchUptime {
     user_agent: HeaderValue,
     trusted_sockets: Vec<SocketAddr>,
+    resolver: Option<Arc<dyn ResolveHost>>,
     #[cfg(test)]
     test_root: Option<reqwest::Certificate>,
+}
+
+/// Application-specific DNS lookup. The probe independently checks each returned address.
+#[async_trait]
+pub trait ResolveHost: Send + Sync {
+    async fn resolve(&self, hostname: &str) -> io::Result<Vec<IpAddr>>;
 }
 
 impl FetchUptime {
@@ -56,9 +65,15 @@ impl FetchUptime {
         Ok(Self {
             user_agent,
             trusted_sockets: options.trusted_sockets,
+            resolver: None,
             #[cfg(test)]
             test_root: None,
         })
+    }
+
+    pub fn with_resolver(mut self, resolver: Arc<dyn ResolveHost>) -> Self {
+        self.resolver = Some(resolver);
+        self
     }
 
     async fn dial(&self, target: &Url) -> std::result::Result<Client, &'static str> {
@@ -70,10 +85,19 @@ impl FetchUptime {
         let addresses = match host {
             Host::Ipv4(ip) => vec![SocketAddr::new(IpAddr::V4(ip), port)],
             Host::Ipv6(ip) => vec![SocketAddr::new(IpAddr::V6(ip), port)],
-            Host::Domain(name) => tokio::net::lookup_host((name, port))
-                .await
-                .map_err(|_| "Target does not resolve to a public address — refused.")?
-                .collect::<Vec<_>>(),
+            Host::Domain(name) => {
+                let resolved = match &self.resolver {
+                    Some(resolver) => resolver.resolve(name).await.map(|ips| {
+                        ips.into_iter()
+                            .map(|address| SocketAddr::new(address, port))
+                            .collect()
+                    }),
+                    None => tokio::net::lookup_host((name, port))
+                        .await
+                        .map(Iterator::collect),
+                };
+                resolved.map_err(|_| "Target does not resolve to a public address — refused.")?
+            }
         };
         if addresses.is_empty()
             || addresses.iter().any(|address| {

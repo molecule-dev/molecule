@@ -1,7 +1,9 @@
 use std::{
     convert::Infallible,
+    io,
+    net::IpAddr,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicUsize, Ordering},
     },
     time::Duration,
@@ -10,7 +12,7 @@ use std::{
 use axum::{
     Json, Router,
     body::{Body, Bytes},
-    http::{StatusCode, header},
+    http::{HeaderMap, StatusCode, header},
     response::{IntoResponse, Redirect},
     routing::{get, post},
 };
@@ -25,7 +27,7 @@ use molecule_api::{
 };
 use molecule_api_uptime_providers::{
     AlertPush, FetchOptions, FetchUptime, HostedOptions, MoleculeUptime, MonitorInput,
-    PushSubscription,
+    PushSubscription, ResolveHost,
 };
 use serde_json::{Value, json};
 use tokio::{net::TcpListener, task::JoinHandle};
@@ -180,6 +182,88 @@ fn uptime_validates_spec_and_reports_expected_observations() {
     }
     assert!(is_public_address("93.184.215.14".parse().unwrap()));
     assert!(is_public_address("2606:4700:4700::1111".parse().unwrap()));
+}
+
+#[tokio::test]
+async fn fetch_uptime_uses_scoped_dns_without_trusting_unapproved_answers() {
+    #[derive(Default)]
+    struct Resolver(Mutex<Vec<String>>);
+
+    #[async_trait::async_trait]
+    impl ResolveHost for Resolver {
+        async fn resolve(&self, hostname: &str) -> io::Result<Vec<IpAddr>> {
+            self.0.lock().unwrap().push(hostname.to_owned());
+            match hostname {
+                "rust-probe.example.invalid" => Ok(vec!["127.0.0.1".parse().unwrap()]),
+                "rust-refused.example.invalid" => Ok(vec![
+                    "127.0.0.1".parse().unwrap(),
+                    "127.0.0.2".parse().unwrap(),
+                ]),
+                _ => Err(io::Error::new(
+                    io::ErrorKind::NotFound,
+                    "missing fixture host",
+                )),
+            }
+        }
+    }
+
+    let listener = Listener::start(Router::new().route(
+        "/rust-resolver",
+        get(|headers: HeaderMap| async move { headers[header::HOST].to_str().unwrap().to_owned() }),
+    ))
+    .await;
+    let resolver = Arc::new(Resolver::default());
+    let endpoint =
+        |hostname: &str| format!("http://{hostname}:{}/rust-resolver", listener.socket.port());
+    let monitor = FetchUptime::new(FetchOptions::default())
+        .unwrap()
+        .with_resolver(resolver.clone());
+    let unapproved = monitor
+        .probe(&spec(endpoint("rust-probe.example.invalid")))
+        .await
+        .unwrap();
+    assert_eq!(unapproved.status, Status::Down);
+    assert_eq!(unapproved.http_status, None);
+
+    let scoped = FetchUptime::new(FetchOptions {
+        trusted_sockets: vec![listener.socket],
+        ..FetchOptions::default()
+    })
+    .unwrap()
+    .with_resolver(resolver.clone());
+    let allowed = scoped
+        .probe(&ProbeSpec {
+            expect_text: Some(format!(
+                "rust-probe.example.invalid:{}",
+                listener.socket.port()
+            )),
+            ..spec(endpoint("rust-probe.example.invalid"))
+        })
+        .await
+        .unwrap();
+    assert_eq!(allowed.status, Status::Operational);
+    assert_eq!(allowed.expect_text_matched, Some(true));
+    for host in [
+        "rust-refused.example.invalid",
+        "rust-missing.example.invalid",
+    ] {
+        let result = scoped.probe(&spec(endpoint(host))).await.unwrap();
+        assert_eq!(result.status, Status::Down);
+        assert!(result.http_status.is_none());
+        assert_eq!(
+            result.message.as_deref(),
+            Some("Target does not resolve to a public address — refused.")
+        );
+    }
+    assert_eq!(
+        &*resolver.0.lock().unwrap(),
+        &[
+            "rust-probe.example.invalid",
+            "rust-probe.example.invalid",
+            "rust-refused.example.invalid",
+            "rust-missing.example.invalid"
+        ]
+    );
 }
 
 #[tokio::test]
