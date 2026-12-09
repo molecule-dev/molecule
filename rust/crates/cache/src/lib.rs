@@ -8,7 +8,7 @@ pub use memory::Memory;
 
 mod redis;
 
-pub use redis::Redis;
+pub use redis::{Redis, RedisOptions};
 
 fn namespace(prefix: &str) -> Result<String, molecule_api::cache::CacheError> {
     if !(1..=64).contains(&prefix.len())

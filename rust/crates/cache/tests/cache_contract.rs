@@ -1,4 +1,4 @@
-use std::num::NonZeroUsize;
+use std::num::{NonZeroU16, NonZeroUsize};
 use std::sync::{
     Arc,
     atomic::{AtomicUsize, Ordering},
@@ -10,8 +10,9 @@ use molecule_api::{
     cache::{
         BoundCache, CACHE, Cache, CacheError, CacheFuture, CacheLoader, Options, get_or_set, read,
     },
+    secrets::SecretValue,
 };
-use molecule_api_cache::{Memcached, Memory, Redis};
+use molecule_api_cache::{Memcached, Memory, Redis, RedisOptions};
 use serde_json::{Value, json};
 use uuid::Uuid;
 
@@ -277,6 +278,53 @@ async fn redis_live_contract() {
     let url = std::env::var("REDIS_URL").expect("set the isolated Redis URL");
     let prefix = format!("rust-{}", Uuid::new_v4());
     let cache = Redis::open(&url, &prefix).await.unwrap();
+    let ambient = RedisOptions::default().raw_client().unwrap();
+    let connection_info = ambient.get_connection_info();
+    let redis::ConnectionAddr::Tcp(host, port) = connection_info.addr() else {
+        panic!("the isolated Redis fixture uses TCP");
+    };
+    let options = RedisOptions {
+        host: Some(host.clone()),
+        port: NonZeroU16::new(*port),
+        password: Some(SecretValue::new("")),
+        database: Some(u32::try_from(connection_info.redis_settings().db()).unwrap()),
+        command_timeout: Some(Duration::from_secs(1)),
+        connection_retries: Some(1),
+        ..RedisOptions::default()
+    };
+    let other_database = RedisOptions {
+        database: Some(options.database.unwrap() + 1),
+        ..options.clone()
+    };
+    let resolved_client = other_database.raw_client().unwrap();
+    assert_eq!(
+        resolved_client.get_connection_info().redis_settings().db(),
+        connection_info.redis_settings().db() + 1
+    );
+    let mut raw = ambient.get_multiplexed_async_connection().await.unwrap();
+    let legacy = "rust-legacy-plain";
+    let legacy_key = format!("{prefix}:cache:data:{legacy}");
+    redis::cmd("SET")
+        .arg(&legacy_key)
+        .arg("rust-legacy-string-written-outside-the-provider")
+        .arg("EX")
+        .arg(60)
+        .query_async::<()>(&mut raw)
+        .await
+        .unwrap();
+    let lazy = Redis::lazy(options, &prefix).unwrap();
+    assert!(lazy.has(legacy).await.unwrap());
+    let value = json!("rust-legacy-string-written-outside-the-provider");
+    assert_eq!(lazy.get(legacy).await.unwrap(), Some(value.clone()));
+    assert_eq!(
+        lazy.get_many(&[legacy.to_owned(), "rust-absent".to_owned()])
+            .await
+            .unwrap()[legacy],
+        value
+    );
+    assert!(lazy.delete(legacy).await.unwrap());
+    assert!(!lazy.has(legacy).await.unwrap());
+    lazy.close().await.unwrap();
     let sibling = Redis::open(&url, &format!("{prefix}-parallel"))
         .await
         .unwrap();

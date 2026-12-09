@@ -1,9 +1,13 @@
+mod settings;
+
+pub use settings::RedisOptions;
+
 use std::collections::BTreeMap;
 use std::sync::Mutex;
-use std::time::Duration;
 
 use molecule_api::cache::{Cache, CacheError, CacheFuture, Options};
-use redis::aio::{ConnectionManager, ConnectionManagerConfig};
+use molecule_api::secrets::SecretValue;
+use redis::aio::ConnectionManager;
 use redis::{AsyncCommands, Script};
 use serde_json::Value;
 
@@ -26,14 +30,36 @@ pub struct Redis {
 
 impl Redis {
     pub async fn open(url: &str, prefix: &str) -> Result<Self, CacheError> {
+        Self::connect(
+            RedisOptions {
+                url: Some(SecretValue::new(url)),
+                ..RedisOptions::default()
+            },
+            prefix,
+        )
+        .await
+    }
+
+    /// Open and verify a connection using explicit settings before environment defaults.
+    pub async fn connect(options: RedisOptions, prefix: &str) -> Result<Self, CacheError> {
         let namespace = namespace(prefix)?;
-        let client = redis::Client::open(url).map_err(|_| CacheError::Unavailable)?;
-        let config = ConnectionManagerConfig::new()
-            .set_connection_timeout(Some(Duration::from_secs(3)))
-            .set_response_timeout(Some(Duration::from_secs(2)));
-        let connection = ConnectionManager::new_with_config(client, config)
-            .await
-            .map_err(|_| CacheError::Unavailable)?;
+        let connection =
+            ConnectionManager::new_with_config(options.raw_client()?, options.manager())
+                .await
+                .map_err(|_| CacheError::Unavailable)?;
+        Ok(Self {
+            connection: Mutex::new(Some(connection)),
+            namespace,
+        })
+    }
+
+    /// Create a cache whose connection is opened by its first operation.
+    pub fn lazy(options: RedisOptions, prefix: &str) -> Result<Self, CacheError> {
+        let namespace = namespace(prefix)?;
+        tokio::runtime::Handle::try_current().map_err(|_| CacheError::Unavailable)?;
+        let connection =
+            ConnectionManager::new_lazy_with_config(options.raw_client()?, options.manager())
+                .map_err(|_| CacheError::Unavailable)?;
         Ok(Self {
             connection: Mutex::new(Some(connection)),
             namespace,
@@ -68,7 +94,16 @@ impl Cache for Redis {
                 return Ok(None);
             };
             let value: Option<Vec<u8>> = connection.get(self.data(key)).await.unwrap_or_default();
-            Ok(value.and_then(|value| serde_json::from_slice(&value).ok()))
+            Ok(value.map(|value| decode(&value)))
+        })
+    }
+
+    fn has<'a>(&'a self, key: &'a str) -> CacheFuture<'a, bool> {
+        Box::pin(async move {
+            let Ok(mut connection) = self.connection() else {
+                return Ok(false);
+            };
+            Ok(connection.exists(self.data(key)).await.unwrap_or(false))
         })
     }
 
@@ -85,9 +120,7 @@ impl Cache for Redis {
             Ok(keys
                 .iter()
                 .zip(values)
-                .filter_map(|(key, value)| {
-                    Some((key.clone(), serde_json::from_slice(&value?).ok()?))
-                })
+                .filter_map(|(key, value)| Some((key.clone(), decode(&value?))))
                 .collect())
         })
     }
@@ -231,4 +264,9 @@ impl Cache for Redis {
             Ok(())
         })
     }
+}
+
+fn decode(value: &[u8]) -> Value {
+    serde_json::from_slice(value)
+        .unwrap_or_else(|_| String::from_utf8_lossy(value).into_owned().into())
 }
