@@ -12,5 +12,13 @@
     "operation": "Read-only request for public weather through the Rust OpenWeather One Call 3.0 provider.",
     "outcome": "The endpoint rejected the configured credential before an observation or forecast was returned.",
     "relatedPassingCase": "openweather_live_current_v25_accepts_configured_key"
+  },
+  "recheck": {
+    "runtimeCommit": "86422df6301f2348eeb0b5b3cb66bfa76635a335",
+    "sourceTree": "043c5f070c44b24d970aa06c265fd94737d7b503",
+    "verifiedAt": "2026-12-09T04:13:07Z",
+    "credentialNameCount": 1,
+    "httpStatus": 401,
+    "result": "refused"
   }
 }

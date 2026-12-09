@@ -16495,6 +16495,12 @@
           "mode": "vendor-live",
           "path": "rust/crates/weather/tests/openweather_contract.rs",
           "receipt": "rust/evidence/openweather-current-v25-live.json"
+        },
+        {
+          "case": "openweather_live_current_v25_accepts_configured_key",
+          "mode": "vendor-live",
+          "path": "rust/crates/weather/tests/openweather_contract.rs",
+          "receipt": "rust/evidence/openweather-current-v25-sparse-recheck-live.json"
         }
       ],
       "implementation": [

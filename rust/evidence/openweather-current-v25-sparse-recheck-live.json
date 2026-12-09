@@ -1,0 +1,34 @@
+{
+  "schemaVersion": 1,
+  "case": "openweather_live_current_v25_accepts_configured_key",
+  "mode": "vendor-live",
+  "result": "passed",
+  "verifiedAt": "2026-12-09T04:13:07Z",
+  "runtimeCommit": "86422df6301f2348eeb0b5b3cb66bfa76635a335",
+  "sourceTree": "043c5f070c44b24d970aa06c265fd94737d7b503",
+  "environment": "molecule",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-weather",
+    "--test",
+    "openweather_contract",
+    "openweather_live_current_v25_accepts_configured_key",
+    "--",
+    "--include-ignored"
+  ],
+  "scope": {
+    "operation": "Authenticated read-only metric current observation from the OpenWeather v2.5 public weather endpoint.",
+    "contractScope": "Synthetic sparse daily and hourly response handling passed separately through a loopback One Call fixture."
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  },
+  "credentialNameCount": 1
+}
