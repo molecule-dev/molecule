@@ -8,5 +8,7 @@ export const uz: ResourceTranslations = {
   'resource.error.unableToDelete': "{{name}} o'chirib bo'lmadi.",
   'resource.error.notFound': 'Topilmadi.',
   'resource.error.badRequest': "Noto'g'ri so'rov.",
+  'resource.error.invalidPageParent': 'Vikining yuqori darajadagi sahifasi yaroqsiz',
+  'resource.error.pageSlugConflict': 'Bir sahifa bu URL identifikatoridan allaqachon foydalanmoqda',
   'resource.error.unauthorized': 'Ruxsat berilmagan.',
 }

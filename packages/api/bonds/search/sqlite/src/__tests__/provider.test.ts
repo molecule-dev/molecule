@@ -62,7 +62,7 @@ describe('failure telemetry', () => {
         { id: 'a', document: {} },
         { id: 'b', document: {} },
       ]),
-    ).toEqual({ indexed: 1, failed: 1, errors: { a: 'constraint error' } })
+    ).toEqual({ indexed: 1, failed: 1, errors: { a: 'SQLite rejected the document.' } })
     expect(trackBondFailure).toHaveBeenCalledExactlyOnceWith({
       bond: 'search-sqlite',
       operation: 'bulkIndex',

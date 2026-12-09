@@ -1,0 +1,40 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "0ba787d8f9a64eb1d0638fa2a910fe10f9e7991b",
+  "suite": "python/tests",
+  "tests": {
+    "passed": 1229,
+    "skipped": 62,
+    "failed": 0
+  },
+  "services": [
+    "sqlite",
+    "postgresql",
+    "pgvector",
+    "redis",
+    "memcached",
+    "meilisearch",
+    "typesense",
+    "elasticsearch",
+    "chroma",
+    "rabbitmq",
+    "sqs-emulator",
+    "docker",
+    "garage-s3",
+    "mysql",
+    "pglite",
+    "wrangler-d1"
+  ],
+  "firstRun": {
+    "passed": 1228,
+    "skipped": 62,
+    "interrupted": 1
+  },
+  "replay": {
+    "reason": "The running disposable MySQL provisioning fixture was moved during disk recovery. A clean, authenticated loopback fixture passed the interrupted test on the same backend revision.",
+    "passed": [
+      "tests.test_database_mysql.test_live_mysql_migration_can_provision_an_empty_database"
+    ]
+  }
+}

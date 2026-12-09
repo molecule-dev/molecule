@@ -2,7 +2,8 @@
  * Puppeteer PDF provider for molecule.dev.
  *
  * High-fidelity HTML-to-PDF rendering powered by headless Chrome via Puppeteer,
- * with PDF manipulation (merge, watermark, metadata) via pdf-lib.
+ * with PDF manipulation (merge, watermark, metadata) via pdf-lib and selected
+ * page rasterization via PDF.js.
  *
  * @example
  * ```typescript

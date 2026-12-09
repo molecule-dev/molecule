@@ -369,7 +369,10 @@ describe('@molecule/api-resource-message service', () => {
       expect(result).toEqual([{ id: 'm2' }, { id: 'm1' }])
       expect(mockFindMany).toHaveBeenCalledWith('messages', {
         where: [{ field: 'threadId', operator: '=', value: 't1' }],
-        orderBy: [{ field: 'createdAt', direction: 'desc' }],
+        orderBy: [
+          { field: 'createdAt', direction: 'desc' },
+          { field: 'id', direction: 'desc' },
+        ],
         limit: 50,
       })
     })

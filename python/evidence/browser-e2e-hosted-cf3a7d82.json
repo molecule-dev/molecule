@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "mode": "browser-e2e",
+  "backendRevision": "9d7c40b232d20ff59a3caf33dcddef86744c5e47",
+  "cliRevision": "a2b1e72274747030e32557b576ac39fa8600b87e",
+  "checks": [
+    "signup",
+    "database-backed-session-reload",
+    "profile-update",
+    "signout",
+    "private-route-redirect",
+    "invalid-login",
+    "valid-login",
+    "mlcl-check",
+    "database-swap"
+  ],
+  "runs": [
+    {
+      "database": "sqlite",
+      "services": [],
+      "chromium": "156.0.8078.4",
+      "pageErrors": 0,
+      "api5xx": 0,
+      "scaffoldPlaywrightPassed": 2
+    },
+    {
+      "database": "postgresql",
+      "services": [
+        "redis",
+        "meilisearch",
+        "chroma",
+        "rabbitmq"
+      ],
+      "chromium": "156.0.8078.4",
+      "pageErrors": 0,
+      "api5xx": 0,
+      "scaffoldPlaywrightPassed": 2
+    },
+    {
+      "database": "postgresql",
+      "services": [
+        "redis",
+        "meilisearch",
+        "chroma",
+        "sqs-emulator"
+      ],
+      "chromium": "156.0.8078.4",
+      "pageErrors": 0,
+      "api5xx": 0,
+      "scaffoldPlaywrightPassed": 2
+    }
+  ],
+  "githubActions": {
+    "runId": 48076220868,
+    "jobId": 147511872377,
+    "artifactId": 16176955717,
+    "sha256": "955f7c49919dc83f6a465cbf5a93d02cd7ba8b077399fbf4cee05a821ca340d8"
+  }
+}

@@ -212,7 +212,7 @@ describe('@molecule/api-channel-telegram', () => {
       const p = createProvider({ botToken: SAMPLE_TOKEN })
 
       await expect(p.sendMessage('bogus', { kind: 'text', text: 'x' })).rejects.toThrow(
-        /Bad Request: chat not found/,
+        /returned HTTP 400/,
       )
 
       try {
@@ -223,7 +223,7 @@ describe('@molecule/api-channel-telegram', () => {
     })
 
     it('throws on network error without leaking the bot token', async () => {
-      mockFetch.mockRejectedValue(new Error('ENOTFOUND api.telegram.org'))
+      mockFetch.mockRejectedValue(new Error(`ENOTFOUND /bot${SAMPLE_TOKEN}/sendMessage`))
       const p = createProvider({ botToken: SAMPLE_TOKEN })
 
       try {
@@ -231,8 +231,8 @@ describe('@molecule/api-channel-telegram', () => {
         throw new Error('expected sendMessage to throw')
       } catch (error) {
         const msg = (error as Error).message
-        expect(msg).toMatch(/ENOTFOUND/)
-        expect(msg).toContain('<redacted>')
+        expect(msg).toMatch(/channel request failed \(Error\)/)
+        expect(msg).not.toContain('ENOTFOUND')
         expect(msg).not.toContain(SAMPLE_TOKEN)
       }
     })

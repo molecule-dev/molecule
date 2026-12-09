@@ -29,6 +29,8 @@ import forge from 'node-forge'
 import type { ApplePassAssets, ApplePassCertificates, ApplePassData } from './types.js'
 import { buildZipBuffer, type ZipFileEntry } from './zip.js'
 
+const RESERVED_FILES = new Set(['pass.json', 'manifest.json', 'signature'])
+
 /**
  * Generate a fully-signed Apple Wallet `.pkpass` archive.
  *
@@ -72,13 +74,22 @@ export async function createApplePass(
 
   const fileEntries: ZipFileEntry[] = [{ name: 'pass.json', data: passJson }]
   for (const [name, data] of Object.entries(assets)) {
+    if (
+      RESERVED_FILES.has(name) ||
+      name.split('/').some((part) => part === '' || part === '.' || part === '..') ||
+      /^[A-Za-z]:/.test(name) ||
+      // eslint-disable-next-line no-control-regex -- ZIP filenames must have no control characters.
+      /[\\\u0000-\u001f\u007f]/.test(name)
+    ) {
+      throw new Error('Invalid Apple Wallet asset filename.')
+    }
     fileEntries.push({
       name,
       data: data instanceof Buffer ? data : Buffer.from(data),
     })
   }
 
-  const manifest: Record<string, string> = {}
+  const manifest: Record<string, string> = Object.create(null)
   for (const entry of fileEntries) {
     manifest[entry.name] = sha1(entry.data)
   }

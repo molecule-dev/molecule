@@ -1,0 +1,23 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "fda3e7d06e40aa751f2f79aa6b61afac98dd37d5",
+  "service": "whistle-cpu",
+  "nativeVersion": "4.3.1",
+  "nativeEngineRevision": "7a7cdaecce37d83bea9060a1b8be81daba02c00c",
+  "wasmRevision": "d6c7d6a2e9655505e0f8e23339356dd1705900eb",
+  "assetSha256": {
+    "weights": "b6e02f048568ac5d01a2042556c658061e699acbc0aa2a1439f52f3d461dffeb",
+    "wasm": "7b73d09c17923bf81d6bdb82e19b3c343b8994f83d512ddec52eec9f6b029802",
+    "glue": "a675c66f506a1b6f922d852c0cc0b82a843ce9d0fab6a80a408106f516df126f",
+    "audio": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e"
+  },
+  "timestampToleranceMs": 80,
+  "test": "python/tests/test_whistle_speech.py::test_live_whistle_native_matches_original_cpu_model",
+  "operations": [
+    "batch-transcription",
+    "word-timestamps",
+    "stream-transcription"
+  ],
+  "result": "passed"
+}

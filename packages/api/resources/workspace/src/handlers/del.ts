@@ -9,6 +9,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { assertMember, deleteWorkspace } from '../service.js'
+import { withWorkspaceWrite } from '../storage.js'
 
 /**
  * Soft-deletes a workspace. Caller must be the owner.
@@ -36,8 +37,10 @@ export async function del(req: MoleculeRequest, res: MoleculeResponse): Promise<
   }
 
   try {
-    await assertMember(id, userId, 'owner')
-    await deleteWorkspace(id)
+    await withWorkspaceWrite(id, async () => {
+      await assertMember(id, userId, 'owner')
+      await deleteWorkspace(id)
+    })
     res.status(204).end()
   } catch (error) {
     const code = (error as { code?: string }).code

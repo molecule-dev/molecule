@@ -118,7 +118,10 @@ describe('@molecule/api-resource-thread service', () => {
       expect(result).toEqual({ data: threads, total: 1, limit: 10, offset: 0 })
       expect(mockFindMany).toHaveBeenCalledWith('threads', {
         where: [{ field: 'creatorId', operator: '=', value: 'user-1' }],
-        orderBy: [{ field: 'updatedAt', direction: 'desc' }],
+        orderBy: [
+          { field: 'updatedAt', direction: 'desc' },
+          { field: 'id', direction: 'asc' },
+        ],
         limit: 10,
         offset: 0,
       })
@@ -275,7 +278,10 @@ describe('@molecule/api-resource-thread service', () => {
       expect(result).toEqual({ data: messages, total: 1, limit: 10, offset: 0 })
       expect(mockFindMany).toHaveBeenCalledWith('thread_messages', {
         where: [{ field: 'threadId', operator: '=', value: 't1' }],
-        orderBy: [{ field: 'createdAt', direction: 'asc' }],
+        orderBy: [
+          { field: 'createdAt', direction: 'asc' },
+          { field: 'id', direction: 'asc' },
+        ],
         limit: 10,
         offset: 0,
       })

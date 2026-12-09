@@ -65,26 +65,18 @@ const isConnectivityError = (error: unknown): boolean =>
   error instanceof esErrors.NoLivingConnectionsError
 
 /**
- * Rewrites a raw `@elastic/elasticsearch` client error into an actionable
- * message when it is a connectivity or auth failure, so it doesn't surface
- * to the caller as a bare `ECONNREFUSED`/`ResponseError` with no indication
- * of what to check. Any other error (a real query/mapping/document error)
- * passes through unchanged — it already carries useful Elasticsearch context.
+ * Gives connection and auth failures actionable messages without retaining
+ * request metadata or third-party response bodies. Query errors pass through.
  *
- * @param error - The error thrown by the `@elastic/elasticsearch` client.
- * @param node - The resolved node URL this provider is configured to use.
- * @returns The original error, or a new `Error` with an actionable message
- *   and the original error attached as `cause`.
+ * @param error - The error thrown by the Elasticsearch client.
+ * @returns The original query error or a safe connection or auth error.
  */
-const mapSearchError = (error: unknown, node: string): unknown => {
+const mapSearchError = (error: unknown): unknown => {
   if (isConnectivityError(error)) {
-    const detail = error instanceof Error ? `${error.name}: ${error.message}` : String(error)
     return new Error(
-      `Cannot reach Elasticsearch at "${node}" (${detail}). This is a connectivity problem, not ` +
-        'a search-query error — check ELASTICSEARCH_URL and that the cluster is running and ' +
-        'reachable, or start a local Elasticsearch/OpenSearch instance. If the cluster requires ' +
-        'auth, also check ELASTICSEARCH_API_KEY or ELASTICSEARCH_USERNAME/ELASTICSEARCH_PASSWORD.',
-      { cause: error },
+      'Cannot reach Elasticsearch. Check ELASTICSEARCH_URL and that the cluster is running and ' +
+        'reachable. If the cluster requires auth, also check ELASTICSEARCH_API_KEY or ' +
+        'ELASTICSEARCH_USERNAME/ELASTICSEARCH_PASSWORD.',
     )
   }
   if (
@@ -94,29 +86,23 @@ const mapSearchError = (error: unknown, node: string): unknown => {
     return new Error(
       `Elasticsearch rejected the request as unauthorized (HTTP ${error.statusCode}). Check ` +
         'ELASTICSEARCH_API_KEY or ELASTICSEARCH_USERNAME/ELASTICSEARCH_PASSWORD.',
-      { cause: error },
     )
   }
   return error
 }
 
 /**
- * Wraps every method of a `SearchProvider` so a thrown error is passed
- * through `mapSearchError()` before reaching the caller — the single place
- * connectivity/auth failures become actionable instead of a raw
- * `ECONNREFUSED` surfacing at whichever call happened to be first.
- *
+ * Wraps a provider method so connection and authentication errors are mapped.
  * @param method - The unwrapped provider method.
- * @param node - The resolved node URL, used to build actionable messages.
  * @returns The method with its errors mapped.
  */
 const wrapConnectivityErrors =
-  <Args extends unknown[], Result>(method: (...args: Args) => Promise<Result>, node: string) =>
+  <Args extends unknown[], Result>(method: (...args: Args) => Promise<Result>) =>
   async (...args: Args): Promise<Result> => {
     try {
       return await method(...args)
     } catch (error) {
-      throw mapSearchError(error, node)
+      throw mapSearchError(error)
     }
   }
 
@@ -150,6 +136,8 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
     auth,
     requestTimeout,
     maxRetries,
+    // These endpoints use stable REST JSON shapes on Elasticsearch 8 and 9.
+    headers: { accept: 'application/json', 'content-type': 'application/json' },
     ...(proxy ? { proxy } : {}),
   })
 
@@ -157,6 +145,7 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
     async createIndex(name: string, schema?: IndexSchema): Promise<void> {
       const indexName = resolveIndex(name, indexPrefix)
 
+      let mappings: { properties: Record<string, MappingProperty> } | undefined
       if (schema) {
         const filterable = new Set(schema.filterableFields ?? [])
         for (const [field, type] of Object.entries(schema.fields)) {
@@ -172,16 +161,21 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
           }
         }
 
-        const properties: Record<string, MappingProperty> = {}
+        const properties: Record<string, MappingProperty> = Object.create(null)
         for (const [field, type] of Object.entries(schema.fields)) {
           properties[field] = FIELD_TYPE_MAP[type] ?? { type: 'text' }
         }
-        await client.indices.create({
-          index: indexName,
-          mappings: { properties },
-        })
-      } else {
-        await client.indices.create({ index: indexName })
+        mappings = { properties }
+      }
+      try {
+        await client.indices.create({ index: indexName, ...(mappings ? { mappings } : {}) })
+      } catch (error) {
+        if (
+          !(error instanceof esErrors.ResponseError) ||
+          error.body?.error?.type !== 'resource_already_exists_exception'
+        ) {
+          throw error
+        }
       }
     },
 
@@ -201,27 +195,26 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
 
     async bulkIndex(indexName: string, documents: IndexDocument[]): Promise<BulkIndexResult> {
       const resolved = resolveIndex(indexName, indexPrefix)
+      if (!documents.length) return { indexed: 0, failed: 0, errors: {} }
       const operations = documents.flatMap((doc) => [
         { index: { _index: resolved, _id: doc.id } },
         doc.document,
       ])
 
-      const response = await client.bulk({
-        operations,
-        refresh: 'wait_for',
-      })
+      const response = await client.bulk(
+        { operations, refresh: 'wait_for' },
+        { headers: { 'content-type': 'application/x-ndjson' } },
+      )
 
-      const errors: Record<string, string> = {}
+      if (response.items.length !== documents.length) {
+        throw new Error('Elasticsearch returned incomplete bulk results.')
+      }
+      const errors: Record<string, string> = Object.create(null)
       let failed = 0
-
-      if (response.errors) {
-        for (const item of response.items) {
-          const op = item.index
-          if (op?.error) {
-            failed++
-            errors[op._id ?? 'unknown'] =
-              typeof op.error === 'string' ? op.error : (op.error.reason ?? 'Unknown error')
-          }
+      for (const [index, item] of response.items.entries()) {
+        if (item.index?.error) {
+          failed++
+          errors[documents[index].id] = 'Elasticsearch rejected the document.'
         }
       }
 
@@ -236,6 +229,9 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
       const resolved = resolveIndex(indexName, indexPrefix)
       const page = query.page ?? 1
       const perPage = query.perPage ?? 20
+      if (!Number.isInteger(page) || !Number.isInteger(perPage) || page < 1 || perPage < 0) {
+        throw new RangeError('Invalid search page or perPage')
+      }
       const from = (page - 1) * perPage
       const startTime = Date.now()
 
@@ -265,6 +261,7 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
         query: { bool: boolQuery },
         from,
         size: perPage,
+        track_total_hits: true,
       }
 
       if (query.sort?.length) {
@@ -279,6 +276,7 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
           fields: { '*': {} },
           pre_tags: ['<em>'],
           post_tags: ['</em>'],
+          encoder: 'html',
         }
       }
 
@@ -304,7 +302,7 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
         ...(hit.highlight ? { highlights: hit.highlight as Record<string, string[]> } : {}),
       }))
 
-      const facets: Record<string, Array<{ value: string; count: number }>> = {}
+      const facets: Record<string, Array<{ value: string; count: number }>> = Object.create(null)
       if (query.facets?.length && response.aggregations) {
         for (const facetName of query.facets) {
           const agg = response.aggregations[facetName] as
@@ -382,14 +380,14 @@ export const createProvider = (options?: ElasticsearchOptions): SearchProvider =
   }
 
   return {
-    createIndex: wrapConnectivityErrors(rawProvider.createIndex, node),
-    deleteIndex: wrapConnectivityErrors(rawProvider.deleteIndex, node),
-    index: wrapConnectivityErrors(rawProvider.index, node),
-    bulkIndex: wrapConnectivityErrors(rawProvider.bulkIndex, node),
-    search: wrapConnectivityErrors(rawProvider.search, node),
-    delete: wrapConnectivityErrors(rawProvider.delete, node),
-    suggest: wrapConnectivityErrors(rawProvider.suggest, node),
-    getDocument: wrapConnectivityErrors(rawProvider.getDocument, node),
+    createIndex: wrapConnectivityErrors(rawProvider.createIndex),
+    deleteIndex: wrapConnectivityErrors(rawProvider.deleteIndex),
+    index: wrapConnectivityErrors(rawProvider.index),
+    bulkIndex: wrapConnectivityErrors(rawProvider.bulkIndex),
+    search: wrapConnectivityErrors(rawProvider.search),
+    delete: wrapConnectivityErrors(rawProvider.delete),
+    suggest: wrapConnectivityErrors(rawProvider.suggest),
+    getDocument: wrapConnectivityErrors(rawProvider.getDocument),
   }
 }
 

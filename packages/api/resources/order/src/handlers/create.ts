@@ -3,6 +3,8 @@ import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { MAX_ORDER_CENTS, orderCents } from '../amounts.js'
+import { withOrderTransaction } from '../persistence.js'
 import type { CreateOrderInput, CreateOrderItemInput, OrderItemRow, OrderRow } from '../types.js'
 import { assembleOrder, computeSubtotal } from '../utilities.js'
 
@@ -28,9 +30,26 @@ interface CatalogVariantRow {
   price?: unknown
 }
 
-/** True for a usable catalog unit price (finite, non-negative). */
-const isUsablePrice = (value: unknown): value is number =>
-  typeof value === 'number' && Number.isFinite(value) && value >= 0
+/** Decode numeric catalog columns on both SQLite and PostgreSQL. */
+const catalogPrice = (value: unknown): number | undefined => {
+  const amount = typeof value === 'string' && /^\d+(?:\.\d+)?$/.test(value) ? Number(value) : value
+  const cents = orderCents(amount)
+  return cents === undefined ? undefined : cents / 100
+}
+
+/** A configured catalog has no purchaseable product at the requested identifier. */
+class UnknownCatalogProduct extends Error {}
+
+/** A standalone order has no catalog table. Other database failures must propagate. */
+const missingCatalogTable = (error: unknown): boolean => {
+  const code = (error as { code?: string } | null)?.code
+  return (
+    code === '42P01' ||
+    code === 'ER_NO_SUCH_TABLE' ||
+    (error instanceof Error &&
+      /no such table|relation "(?:products|product_variants)" does not exist/i.test(error.message))
+  )
+}
 
 /**
  * Re-resolves unit prices SERVER-SIDE from the product catalog.
@@ -41,11 +60,8 @@ const isUsablePrice = (value: unknown): value is number =>
  * from `product_variants`), and the caller computes `subtotal`/`total` from
  * those catalog values.
  *
- * Probe semantics (fail-open to the documented legacy behavior):
- * - `products` table absent or unreadable → returns `null`, and the caller
- *   falls back to body prices. This resource is generic and owns no catalog;
- *   apps without one keep their existing behavior. A transient store error
- *   is logged, never fatal.
+ * When the `products` table is absent, standalone orders retain their body
+ * prices. Other catalog failures prevent an order from being written.
  * - Table present but a referenced product is missing or soft-deleted (or
  *   carries an unusable price) → throws, naming the ids: with a catalog in
  *   place, an order for a product the catalog does not know is invalid, not
@@ -73,13 +89,9 @@ const resolveServerUnitPrices = async (items: CreateOrderItemInput[]): Promise<n
           { field: 'id', operator: '=', value: item.productId },
         ])
       } catch (error) {
-        // No `products` table (or the store is failing) — this app has no
-        // catalog to price against. Fall back to body prices everywhere.
-        logger.warn('Order re-pricer: no readable products catalog, using client prices', {
-          productId: item.productId,
-          error,
-        })
-        return null
+        if (missingCatalogTable(error)) return null
+        if ((error as { code?: string } | null)?.code !== '22P02') throw error
+        fetched = null
       }
       productCache.set(item.productId, fetched)
     }
@@ -93,36 +105,42 @@ const resolveServerUnitPrices = async (items: CreateOrderItemInput[]): Promise<n
 
     let unitPrice: unknown = product.price
     if (item.variantId) {
-      if (!variantCache.has(item.variantId)) {
+      const variantKey = JSON.stringify([item.productId, item.variantId])
+      if (!variantCache.has(variantKey)) {
         let fetchedVariant: CatalogVariantRow | null
         try {
           fetchedVariant = await dbFindOne<CatalogVariantRow>('product_variants', [
             { field: 'id', operator: '=', value: item.variantId },
             { field: 'productId', operator: '=', value: item.productId },
           ])
-        } catch (_error) {
-          // No variants table / variant unreadable — the product base price
-          // still prices the item.
+        } catch (error) {
+          if (
+            !missingCatalogTable(error) &&
+            (error as { code?: string } | null)?.code !== '22P02'
+          ) {
+            throw error
+          }
           fetchedVariant = null
         }
-        variantCache.set(item.variantId, fetchedVariant)
+        variantCache.set(variantKey, fetchedVariant)
       }
-      const variant = variantCache.get(item.variantId) ?? null
+      const variant = variantCache.get(variantKey) ?? null
       if (variant && variant.price !== null && variant.price !== undefined) {
         unitPrice = variant.price
       }
     }
 
-    if (!isUsablePrice(unitPrice)) {
+    const price = catalogPrice(unitPrice)
+    if (price === undefined) {
       missing.push(item.productId)
       resolved.push(undefined)
       continue
     }
-    resolved.push(unitPrice)
+    resolved.push(price)
   }
 
   if (missing.length > 0) {
-    throw new Error(
+    throw new UnknownCatalogProduct(
       `Order references product(s) not available in the catalog: ${[...new Set(missing)].join(', ')}`,
     )
   }
@@ -146,7 +164,7 @@ const resolveServerUnitPrices = async (items: CreateOrderItemInput[]): Promise<n
  * rejected with 400 rather than priced from the body.
  *
  * FALLBACK: this resource is generic and owns no catalog. When the data
- * store has no readable `products` table, the re-pricer steps aside and the
+ * store has no `products` table, the re-pricer steps aside and the
  * body's `price` fields compute the totals — the legacy behavior, and still
  * the trust boundary it always was. In that mode (and for
  * `discount`/`tax`/`shipping` in ALL modes) this handler does NOT establish
@@ -175,7 +193,7 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     return
   }
 
-  const input = req.body as CreateOrderInput
+  const input = (req.body ?? {}) as CreateOrderInput
 
   if (!input.items || !Array.isArray(input.items) || input.items.length === 0) {
     res.status(400).json({
@@ -192,14 +210,13 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     // unit price, or a quantity that is not a positive integer. (This does NOT
     // verify the price is CORRECT — see the trust-boundary note above.)
     if (
+      !item ||
       !item.productId ||
       !item.name ||
-      typeof item.price !== 'number' ||
-      !Number.isFinite(item.price) ||
-      item.price < 0 ||
-      typeof item.quantity !== 'number' ||
+      orderCents(item.price) === undefined ||
       !Number.isInteger(item.quantity) ||
-      item.quantity < 1
+      item.quantity < 1 ||
+      item.quantity > 2 ** 31 - 1
     ) {
       res.status(400).json({
         error: t('order.error.invalidItem', undefined, {
@@ -215,17 +232,10 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
   // Reject negative discount/tax/shipping. A negative value could drive the
   // total below 0 (a credit) — e.g. a negative discount ADDS to the total while
   // a negative tax/shipping SUBTRACTS from it.
-  const discount = input.discount ?? 0
-  const tax = input.tax ?? 0
-  const shipping = input.shipping ?? 0
-  if (
-    !Number.isFinite(discount) ||
-    discount < 0 ||
-    !Number.isFinite(tax) ||
-    tax < 0 ||
-    !Number.isFinite(shipping) ||
-    shipping < 0
-  ) {
+  const discount = orderCents(input.discount ?? 0)
+  const tax = orderCents(input.tax ?? 0)
+  const shipping = orderCents(input.shipping ?? 0)
+  if (discount === undefined || tax === undefined || shipping === undefined) {
     res.status(400).json({
       error: t('order.error.invalidAmounts', undefined, {
         defaultValue: 'discount, tax, and shipping must be non-negative',
@@ -239,12 +249,12 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
     // Server-side re-pricing (see the trust-boundary note above): when a
     // product catalog exists, unit prices come from it and the client's
     // `price` fields are discarded.
-    let pricedItems = input.items
     let serverPrices: number[] | null = null
     try {
       serverPrices = await resolveServerUnitPrices(input.items)
     } catch (error) {
-      logger.warn('Order rejected: catalog product missing', { userId, error })
+      if (!(error instanceof UnknownCatalogProduct)) throw error
+      logger.warn('Order rejected: catalog product missing', { userId })
       res.status(400).json({
         error: t('order.error.unknownProduct', undefined, {
           defaultValue:
@@ -254,55 +264,63 @@ export async function create(req: MoleculeRequest, res: MoleculeResponse): Promi
       })
       return
     }
-    if (serverPrices) {
-      pricedItems = input.items.map((item, index) => ({
-        ...item,
-        price: serverPrices[index]!,
-      }))
-    }
-
+    const pricedItems = input.items.map((item, index) => ({
+      ...item,
+      price: orderCents(serverPrices?.[index] ?? item.price)!,
+    }))
     const subtotal = computeSubtotal(pricedItems)
     const total = subtotal - discount + tax + shipping
-
-    const orderResult = await dbCreate<OrderRow>('orders', {
-      userId,
-      status: 'pending',
-      subtotal,
-      tax,
-      shipping,
-      discount,
-      total,
-      shippingAddress: input.shippingAddress ? JSON.stringify(input.shippingAddress) : null,
-      billingAddress: input.billingAddress ? JSON.stringify(input.billingAddress) : null,
-      paymentId: input.paymentId ?? null,
-      notes: input.notes ?? null,
-    })
-
-    const orderRow = orderResult.data!
-
-    const itemRows: OrderItemRow[] = []
-    // `position` is the array index so `order_items` keeps the submitted line
-    // order — a reader of the table (read/list/cancel/updateStatus, an app's own
-    // query) must not depend on the row order the database happens to return.
-    for (const [position, item] of pricedItems.entries()) {
-      const itemResult = await dbCreate<OrderItemRow>('order_items', {
-        orderId: orderRow.id,
-        productId: item.productId,
-        variantId: item.variantId ?? null,
-        name: item.name,
-        price: item.price,
-        quantity: item.quantity,
-        image: item.image ?? null,
-        position,
+    if (subtotal > MAX_ORDER_CENTS || Math.abs(total) > MAX_ORDER_CENTS) {
+      res.status(400).json({
+        error: 'The order amounts exceed the supported range',
+        errorKey: 'order.error.invalidAmounts',
       })
-      itemRows.push(itemResult.data!)
+      return
     }
 
-    // Record initial order event
-    await dbCreate('order_events', {
-      orderId: orderRow.id,
-      status: 'pending',
-      metadata: null,
+    const [orderRow, itemRows] = await withOrderTransaction(async () => {
+      const orderResult = await dbCreate<OrderRow>('orders', {
+        userId,
+        status: 'pending',
+        subtotal: subtotal / 100,
+        tax: tax / 100,
+        shipping: shipping / 100,
+        discount: discount / 100,
+        total: total / 100,
+        shippingAddress: input.shippingAddress ? JSON.stringify(input.shippingAddress) : null,
+        billingAddress: input.billingAddress ? JSON.stringify(input.billingAddress) : null,
+        paymentId: input.paymentId ?? null,
+        notes: input.notes ?? null,
+      })
+
+      const orderRow = orderResult.data!
+
+      const itemRows: OrderItemRow[] = []
+      // `position` is the array index so `order_items` keeps the submitted line
+      // order — a reader of the table (read/list/cancel/updateStatus, an app's own
+      // query) must not depend on the row order the database happens to return.
+      for (const [position, item] of pricedItems.entries()) {
+        const itemResult = await dbCreate<OrderItemRow>('order_items', {
+          orderId: orderRow.id,
+          productId: item.productId,
+          variantId: item.variantId ?? null,
+          name: item.name,
+          price: item.price / 100,
+          quantity: item.quantity,
+          image: item.image ?? null,
+          position,
+        })
+        itemRows.push(itemResult.data!)
+      }
+
+      // Record initial order event
+      await dbCreate('order_events', {
+        orderId: orderRow.id,
+        status: 'pending',
+        metadata: null,
+        createdAt: orderRow.createdAt,
+      })
+      return [orderRow, itemRows] as const
     })
 
     logger.debug('Order created', { orderId: orderRow.id, userId })

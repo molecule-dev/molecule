@@ -144,7 +144,9 @@ export function createApplePassHandler(
 
     res.setHeader('Content-Type', PKPASS_CONTENT_TYPE)
     res.setHeader('Content-Length', String(buffer.byteLength))
-    res.setHeader('Content-Disposition', `attachment; filename="${fileName(passId)}"`)
+    // eslint-disable-next-line no-control-regex -- The filename is part of an HTTP header.
+    const attachmentName = fileName(passId).replace(/["\\\u0000-\u001f\u007f]/g, '_')
+    res.setHeader('Content-Disposition', `attachment; filename="${attachmentName}"`)
     res.setStatus(200)
     res.sendBuffer(buffer)
   }

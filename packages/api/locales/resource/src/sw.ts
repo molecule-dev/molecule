@@ -8,5 +8,7 @@ export const sw: ResourceTranslations = {
   'resource.error.unableToDelete': 'Haiwezi kufuta {{name}}.',
   'resource.error.notFound': 'Haijapatikana.',
   'resource.error.badRequest': 'Ombi batili.',
+  'resource.error.invalidPageParent': 'Ukurasa mzazi wa wiki si halali',
+  'resource.error.pageSlugConflict': 'Ukurasa mmoja tayari unatumia kitambulisho hiki cha URL',
   'resource.error.unauthorized': 'Haijaidhinishwa.',
 }

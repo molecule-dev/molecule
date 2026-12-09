@@ -115,6 +115,7 @@ describe('Twitter OAuth Provider', () => {
             accept: 'application/json',
             authorization: 'Bearer test-access-token',
           },
+          redirect: 'error',
           timeout: 15000,
         },
       )

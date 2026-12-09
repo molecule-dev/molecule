@@ -26,11 +26,9 @@ export const aiSpeechConfucius4SecretDefinitions: SecretDefinition[] = [
   },
   {
     key: 'CONFUCIUS4_SECRET_KEY',
-    description:
-      'Confucius4-R2T2 secret key — The secret_key the server whitelists (hardcoded to test0102 in ws_server.py; it is not real auth). Defaults to test0102.',
+    description: 'Confucius4-R2T2 secret key — Supply the key configured for your speech server.',
     helpUrl: 'https://github.com/netease-youdao/Confucius4-R2T2',
-    required: false,
-    example: 'test0102',
+    required: true,
   },
   {
     key: 'CONFUCIUS4_SYSTEM_PROMPT',

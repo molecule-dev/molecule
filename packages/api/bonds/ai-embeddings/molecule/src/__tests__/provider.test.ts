@@ -110,13 +110,19 @@ describe('MoleculeEmbeddingsProvider', () => {
     expect((e as Error).message).toContain(hint)
   })
 
-  it('reports a non-JSON error page by status, keeping the parse error as cause', async () => {
-    mockFetch.mockResolvedValueOnce(new Response('<html>bad gateway</html>', { status: 502 }))
+  it('reports a non-JSON error by status and retry hint without including its body', async () => {
+    mockFetch.mockResolvedValueOnce(
+      new Response('<html>bad gateway</html>', { status: 502, headers: { 'retry-after': '2' } }),
+    )
     const e = await createProvider({ apiKey: 'mk_x' })
       .embed({ input: 'x' })
       .catch((error: unknown) => error)
-    expect(e).toMatchObject({ status: 502 })
-    expect((e as Error).cause).toBeInstanceOf(SyntaxError)
+    expect(e).toMatchObject({
+      status: 502,
+      retryAfterSeconds: 2,
+      message: 'The hosted embeddings service returned HTTP 502.',
+    })
+    expect((e as Error).cause).toBeUndefined()
   })
 
   it('returns an empty result for an empty input list without a request', async () => {
@@ -176,22 +182,23 @@ describe('servicesUrl guard', () => {
       'http://172.32.0.1:4000/api/v1/services',
       'http://192.168.example.com/api/v1/services',
       'http://10.0.0.1.nip.io/api/v1/services',
+      'http://127.example.invalid/api/v1/services',
     ]) {
       expect(() => createProvider({ apiKey: 'mk_test', servicesUrl: url })).toThrow(
-        /must use https.*Bearer token/s,
+        /requires HTTPS or a private HTTP endpoint/,
       )
     }
     // An out-of-range octet never even parses as a URL — refused as invalid.
     expect(() =>
       createProvider({ apiKey: 'mk_test', servicesUrl: 'http://10.0.0.300:4000/api/v1/services' }),
-    ).toThrow(/Invalid MOLECULE_SERVICES_URL/)
+    ).toThrow(/MOLECULE_SERVICES_URL must be an absolute HTTPS URL/)
   })
   it('refuses a plain-http base on a public host, naming the misconfiguration', () => {
     expect(() =>
       createProvider({ apiKey: 'mk_x', servicesUrl: 'http://services.example.com/api/v1' }),
-    ).toThrow(/must use https.*Bearer token/s)
+    ).toThrow(/requires HTTPS or a private HTTP endpoint/)
     expect(() =>
       createProvider({ apiKey: 'mk_x', servicesUrl: 'ftp://services.example.com/api/v1' }),
-    ).toThrow(/must use https/)
+    ).toThrow(/requires HTTPS or a private HTTP endpoint/)
   })
 })

@@ -9,6 +9,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { assertMember, listMembers, removeMember, updateMemberRole } from '../service.js'
+import { withWorkspaceWrite } from '../storage.js'
 import { updateMemberRoleSchema } from '../validation.js'
 
 /**
@@ -92,8 +93,10 @@ export async function updateRole(req: MoleculeRequest, res: MoleculeResponse): P
   }
 
   try {
-    const caller = await assertMember(id, callerId, 'admin')
-    const member = await updateMemberRole(id, userId, parsed.data.role, caller.role)
+    const member = await withWorkspaceWrite(id, async () => {
+      const caller = await assertMember(id, callerId, 'admin')
+      return updateMemberRole(id, userId, parsed.data.role, caller.role)
+    })
     res.json(member)
   } catch (error) {
     const code = (error as { code?: string }).code
@@ -157,18 +160,23 @@ export async function remove(req: MoleculeRequest, res: MoleculeResponse): Promi
   }
 
   try {
-    if (callerId !== userId) {
-      await assertMember(id, callerId, 'admin')
-    } else {
-      await assertMember(id, callerId)
-    }
-    await removeMember(id, userId)
+    await withWorkspaceWrite(id, async () => {
+      const caller = await assertMember(id, callerId, callerId === userId ? 'member' : 'admin')
+      await removeMember(id, userId, caller.role)
+    })
     res.status(204).end()
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'workspace.error.notAMember' || code === 'workspace.error.insufficientRole') {
       res.status(403).json({
         error: t(code, undefined, { defaultValue: 'Insufficient role for this workspace' }),
+        errorKey: code,
+      })
+      return
+    }
+    if (code === 'workspace.error.cannotGrantHigherRole') {
+      res.status(403).json({
+        error: t(code, undefined, { defaultValue: 'Cannot assign a role higher than your own' }),
         errorKey: code,
       })
       return

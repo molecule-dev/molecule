@@ -115,10 +115,10 @@ interface ResolvedConfig {
  * Normalizes an API base URL: strips trailing slashes.
  *
  * @param raw - The configured base URL.
- * @returns The base URL without trailing slashes.
+ * @returns The API root without trailing slashes or an optional `/v1` suffix.
  */
 function normalizeBaseUrl(raw: string): string {
-  return raw.trim().replace(/\/+$/, '')
+  return raw.trim().replace(/\/+$/, '').replace(/\/v1$/, '')
 }
 
 /**

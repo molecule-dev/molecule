@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_queue.py::test_original_redis_bond_consumes_and_produces_on_live_broker",
+  "result": "passed",
+  "operations": [
+    "cross-runtime-send-and-receive",
+    "retry",
+    "nack-and-ack",
+    "deduplication",
+    "legacy-payload"
+  ],
+  "service": "redis-bullmq",
+  "serviceVersion": "7.4.12"
+}

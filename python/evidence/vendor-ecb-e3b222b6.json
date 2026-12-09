@@ -1,0 +1,12 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "e3b222b68a39d85712a5475f368adf423d2d1efb",
+  "vendor": "ecb",
+  "test": "python/tests/test_fx_rates.py::test_live_ecb_reference_feed",
+  "result": "passed",
+  "operations": [
+    "daily-eur-reference-rates",
+    "historical-eur-reference-rates"
+  ]
+}

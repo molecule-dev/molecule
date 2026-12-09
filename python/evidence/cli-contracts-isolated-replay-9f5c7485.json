@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "suite": "mlcl-python-contracts-isolated-replay",
+  "backendRevision": "c409a0e9f93f3230bfbb701cc369c07cea8c00e6",
+  "cliRevision": "9f5c748574cf6fd3bb33302fe94eaf9bb1d4c42c",
+  "registryEntries": 524,
+  "exitCode": 0,
+  "result": "passed",
+  "originalAttempt": {
+    "exitCode": 1,
+    "stoppedAt": "project-archives-and-deployment",
+    "runnerError": "ENOSPC"
+  },
+  "checks": [
+    {
+      "phase": "project-archives-and-deployment",
+      "exitCode": 0
+    },
+    {
+      "phase": "model-hosting",
+      "exitCode": 0
+    },
+    {
+      "phase": "resource-infrastructure",
+      "exitCode": 0
+    }
+  ],
+  "verifierSha256": "65f19f687cf2c21791901e7c2686a07145d73e4a3e87638f7fe337993798b0bc"
+}

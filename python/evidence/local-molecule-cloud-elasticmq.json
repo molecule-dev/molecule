@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_queue.py::test_original_sqs_bond_delivers_across_runtimes",
+  "result": "passed",
+  "operations": [
+    "dedicated-queue",
+    "cross-runtime-delivery",
+    "visibility",
+    "fifo",
+    "queue-cleanup"
+  ],
+  "service": "elasticmq",
+  "image": "softwaremill/elasticmq-native@sha256:ed1504d2c43eb5dda2613c5a9c06b4632ea637470f0000fe32493bb271511bb4"
+}

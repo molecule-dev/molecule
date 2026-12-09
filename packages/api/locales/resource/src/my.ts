@@ -8,5 +8,7 @@ export const my: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} ဖျက်ရန် မအောင်မြင်ပါ။',
   'resource.error.notFound': 'ရှာမတွေ့ပါ။',
   'resource.error.badRequest': 'တောင်းဆိုမှု မမှန်ကန်ပါ။',
+  'resource.error.invalidPageParent': 'ဝီကီ၏ မိခင်စာမျက်နှာ မမှန်ကန်ပါ',
+  'resource.error.pageSlugConflict': 'စာမျက်နှာတစ်ခုက ဤ URL သတ်မှတ်ချက်ကို အသုံးပြုနေပြီးဖြစ်သည်',
   'resource.error.unauthorized': 'ခွင့်ပြုချက်မရှိပါ။',
 }

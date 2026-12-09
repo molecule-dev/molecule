@@ -8,5 +8,7 @@ export const lt: ResourceTranslations = {
   'resource.error.unableToDelete': 'Nepavyko ištrinti {{name}}.',
   'resource.error.notFound': 'Nerasta.',
   'resource.error.badRequest': 'Bloga užklausa.',
+  'resource.error.invalidPageParent': 'Netinkamas pagrindinis vikio puslapis',
+  'resource.error.pageSlugConflict': 'Vienas puslapis jau naudoja šį URL identifikatorių',
   'resource.error.unauthorized': 'Neautorizuota.',
 }

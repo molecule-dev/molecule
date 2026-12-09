@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "28fff305650322e0779864127143f91e00c3e2fc",
+  "test": "python/tests/test_database_duckdb.py::test_duckdb_matches_original_queries_and_reopens_same_file",
+  "result": "passed",
+  "service": "duckdb",
+  "serviceVersion": "2.0.0",
+  "operations": [
+    "node-write",
+    "python-reopen-and-write",
+    "node-reopen-and-read",
+    "rollback",
+    "typed-json-and-integer-results"
+  ]
+}

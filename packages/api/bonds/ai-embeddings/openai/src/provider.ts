@@ -39,13 +39,73 @@ interface OpenAIEmbeddingsResponse {
   }
 }
 
-/** Shape of an OpenAI API error response. */
-interface OpenAIErrorResponse {
-  error?: {
-    message?: string
-    type?: string
-    code?: string
+const MAX_RESPONSE_BYTES = 170_000_000
+const RETRY_STATUSES = new Set([429, 503, 529])
+
+/**
+ * Creates a safe diagnostic for a response or transport failure.
+ * @param message - Public error text that excludes vendor data.
+ * @returns The error to report to the caller.
+ */
+function embeddingRequestError(message: string): Error {
+  return new Error(message)
+}
+
+/**
+ * Convert a retry hint to a bounded delay.
+ * @param value - Retry-After as seconds or an HTTP date.
+ * @param attempt - Attempt number, starting at zero.
+ * @returns A delay in milliseconds.
+ */
+function retryDelay(value: string | null, attempt: number): number {
+  if (value?.trim()) {
+    const numeric = Number(value)
+    const seconds = Number.isNaN(numeric)
+      ? Math.max(0, (Date.parse(value) - Date.now()) / 1000)
+      : numeric
+    if (Number.isFinite(seconds) && seconds >= 0) return Math.min(Math.ceil(seconds), 60) * 1000
   }
+  return 1000 * 2 ** attempt
+}
+
+/**
+ * Decode a successful response without exposing malformed vendor data.
+ * @param response - The HTTP response with embeddings.
+ * @returns The JSON response object.
+ */
+async function readPayload(response: Response): Promise<Partial<OpenAIEmbeddingsResponse>> {
+  const reader = response.body?.getReader()
+  if (!reader) throw new Error('Embedding response was not a JSON object.')
+  const decoder = new TextDecoder('utf-8', { fatal: true })
+  const parts: string[] = []
+  let bytes = 0
+  let parsed: unknown
+  try {
+    for (;;) {
+      const chunk = await reader.read()
+      if (chunk.done) break
+      bytes += chunk.value.byteLength
+      if (bytes > MAX_RESPONSE_BYTES) {
+        await reader.cancel().catch((_error) => {
+          // A failed close cannot make an oversized response valid.
+        })
+        throw new RangeError('Vendor JSON response exceeded the size limit.')
+      }
+      parts.push(decoder.decode(chunk.value, { stream: true }))
+    }
+    parts.push(decoder.decode())
+    parsed = JSON.parse(parts.join(''))
+  } catch (error) {
+    if (error instanceof RangeError) throw error
+    // Decode and parser errors can quote private response content.
+    throw embeddingRequestError('Vendor returned invalid JSON.')
+  } finally {
+    reader.releaseLock()
+  }
+  if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    throw new Error('Embedding response was not a JSON object.')
+  }
+  return parsed as Partial<OpenAIEmbeddingsResponse>
 }
 
 /**
@@ -60,6 +120,7 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
   private baseUrl: string
   private maxBatchSize: number
   private defaultDimensions: number | undefined
+  private official: boolean
 
   /**
    * Creates a new OpenAI embeddings provider.
@@ -69,8 +130,28 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
   constructor(config: OpenaiEmbeddingsConfig = {}) {
     this.apiKey = config.apiKey ?? process.env.OPENAI_API_KEY ?? ''
     this.defaultModel = config.defaultModel ?? 'text-embedding-3-small'
-    this.baseUrl = config.baseUrl ?? process.env.OPENAI_BASE_URL ?? 'https://api.openai.com'
+    const base = (
+      config.baseUrl ||
+      process.env.OPENAI_BASE_URL ||
+      'https://api.openai.com'
+    ).replace(/\/+$/u, '')
+    const endpoint = URL.parse(base)
+    if (
+      !endpoint ||
+      !['http:', 'https:'].includes(endpoint.protocol) ||
+      endpoint.username ||
+      endpoint.password ||
+      endpoint.search ||
+      endpoint.hash
+    ) {
+      throw new TypeError('An HTTP(S) base URL without credentials or a query is required')
+    }
+    this.official = endpoint.hostname === 'api.openai.com'
+    this.baseUrl = base.endsWith('/v1') ? base : `${base}/v1`
     this.maxBatchSize = config.maxBatchSize ?? 2048
+    if (!Number.isSafeInteger(this.maxBatchSize) || this.maxBatchSize < 1) {
+      throw new RangeError('OpenAI embedding batch size must be a positive integer')
+    }
     this.defaultDimensions = config.dimensions
   }
 
@@ -91,6 +172,8 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
     if (inputs.length === 0) {
       return { embeddings: [], model, usage: { promptTokens: 0, totalTokens: 0 } }
     }
+    if (!this.apiKey && this.official)
+      throw new Error('Set OPENAI_API_KEY to use OpenAI embeddings.')
 
     // Batch large inputs
     if (inputs.length > this.maxBatchSize) {
@@ -162,7 +245,7 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
    * Makes a single API call to the OpenAI Embeddings endpoint.
    *
    * Implements retry with exponential backoff for rate-limit (429)
-   * and server error (500, 503, 529) responses.
+   * and service-unavailable (503, 529) responses.
    *
    * @param inputs - Array of texts to embed.
    * @param model - Model identifier.
@@ -187,57 +270,75 @@ class OpenaiEmbeddingsProvider implements AIEmbeddingsProvider {
 
     const headers: Record<string, string> = {
       'Content-Type': 'application/json',
-      Authorization: `Bearer ${this.apiKey}`,
     }
+    if (this.apiKey) headers.Authorization = `Bearer ${this.apiKey}`
 
     const MAX_RETRIES = 3
     let response: Response | null = null
 
     for (let attempt = 0; attempt <= MAX_RETRIES; attempt++) {
-      response = await fetch(`${this.baseUrl}/v1/embeddings`, {
-        method: 'POST',
-        headers,
-        body: JSON.stringify(body),
+      try {
+        response = await fetch(`${this.baseUrl}/embeddings`, {
+          method: 'POST',
+          headers,
+          body: JSON.stringify(body),
+          redirect: 'manual',
+          signal: AbortSignal.timeout(60_000),
+        })
+      } catch (_error) {
+        // Fetch failures can expose private endpoints or headers.
+        throw embeddingRequestError('Vendor connection failed.')
+      }
+      if (response.ok) break
+      await response.body?.cancel().catch((_error) => {
+        // The original HTTP classification still applies when closing fails.
       })
-
-      if (response.status === 429 || response.status === 503 || response.status === 529) {
-        if (attempt < MAX_RETRIES) {
-          const retryAfter = response.headers.get('retry-after')
-          const delayMs = retryAfter
-            ? Math.min(parseInt(retryAfter, 10) * 1000, 60_000)
-            : Math.min(1000 * 2 ** attempt, 30_000)
-          await new Promise<void>((resolve) => setTimeout(resolve, delayMs))
-          continue
-        }
+      if (attempt < MAX_RETRIES && RETRY_STATUSES.has(response.status)) {
+        const delay = retryDelay(response.headers.get('retry-after'), attempt)
+        await new Promise<void>((resolve) => setTimeout(resolve, delay))
+        continue
       }
       break
     }
 
     if (!response!.ok) {
-      const errorBody = await response!.text()
-      let detail = `HTTP ${response!.status}`
-      try {
-        const parsed = JSON.parse(errorBody) as OpenAIErrorResponse
-        if (parsed.error?.message) detail = parsed.error.message
-      } catch (_error) {
-        // JSON.parse failed — errorBody is not valid JSON; fall back to raw text detail already set above.
-        if (errorBody.length > 0 && errorBody.length < 200) detail = errorBody
-      }
-
-      throw new Error(`OpenAI Embeddings API error: ${detail}`)
+      const status = response!.status
+      const detail = status === 429 ? 'Vendor rate limit' : 'Vendor request failed'
+      throw Object.assign(new Error(`${detail} (HTTP ${status}).`), { status })
     }
 
-    const data = (await response!.json()) as OpenAIEmbeddingsResponse
-
-    // Sort by index to ensure correct ordering
-    const sorted = data.data.sort((a, b) => a.index - b.index)
+    const data = await readPayload(response!)
+    const embeddings: number[][] = new Array(inputs.length).fill(undefined)
+    if (Array.isArray(data.data)) {
+      for (const row of data.data) {
+        const index = row?.index
+        if (
+          !Number.isInteger(index) ||
+          index < 0 ||
+          index >= inputs.length ||
+          embeddings[index] !== undefined
+        ) {
+          throw new Error('OpenAI returned an invalid embedding index.')
+        }
+        embeddings[index] = row.embedding
+      }
+    }
+    if (
+      embeddings.some(
+        (vector) => !Array.isArray(vector) || !vector.length || !vector.every(Number.isFinite),
+      )
+    ) {
+      throw new Error('Embedding response contained an invalid dense vector.')
+    }
+    const tokenCount = (value: unknown): number =>
+      typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : 0
 
     return {
-      embeddings: sorted.map((item) => item.embedding),
-      model: data.model,
+      embeddings,
+      model: typeof data.model === 'string' ? data.model : model,
       usage: {
-        promptTokens: data.usage.prompt_tokens,
-        totalTokens: data.usage.total_tokens,
+        promptTokens: tokenCount(data.usage?.prompt_tokens),
+        totalTokens: tokenCount(data.usage?.total_tokens),
       },
     }
   }

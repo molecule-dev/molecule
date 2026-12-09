@@ -29,7 +29,7 @@ import type { TypesenseOptions } from './types.js'
 
 /** Map of molecule field types to Typesense field types. */
 const FIELD_TYPE_MAP: Record<string, string> = {
-  text: 'string',
+  text: 'string*',
   keyword: 'string',
   number: 'float',
   boolean: 'bool',
@@ -64,7 +64,13 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
 
   return {
     async createIndex(name: string, schema?: IndexSchema): Promise<void> {
-      const fields: Array<{ name: string; type: string; facet?: boolean; sort?: boolean }> = []
+      const fields: Array<{
+        name: string
+        type: string
+        facet?: boolean
+        sort?: boolean
+        optional?: boolean
+      }> = []
 
       if (schema) {
         for (const [field, type] of Object.entries(schema.fields)) {
@@ -73,17 +79,29 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
             type: FIELD_TYPE_MAP[type] ?? 'string',
             facet: schema.filterableFields?.includes(field) ?? false,
             sort: schema.sortableFields?.includes(field) ?? false,
+            ...(type === 'text' ? { optional: true } : {}),
           })
         }
       } else {
         fields.push({ name: '.*', type: 'auto' })
       }
 
-      await client.collections().create({
-        name,
-        fields: fields as never[],
-        enable_nested_fields: true,
-      })
+      try {
+        await client.collections().create({
+          name,
+          fields: fields as never[],
+          enable_nested_fields: true,
+        })
+      } catch (error) {
+        if (
+          !error ||
+          typeof error !== 'object' ||
+          !('httpStatus' in error) ||
+          error.httpStatus !== 409
+        ) {
+          throw error
+        }
+      }
     },
 
     async deleteIndex(name: string): Promise<void> {
@@ -98,23 +116,23 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
     },
 
     async bulkIndex(indexName: string, documents: IndexDocument[]): Promise<BulkIndexResult> {
+      if (!documents.length) return { indexed: 0, failed: 0, errors: {} }
       const docs = documents.map((d) => ({ id: d.id, ...d.document }))
       const results = await client
         .collections<Record<string, unknown>>(indexName)
         .documents()
-        .import(docs as never[], { action: 'upsert' })
+        .import(docs, { action: 'upsert', throwOnFail: false })
 
+      if (results.length !== documents.length) {
+        throw new Error('Typesense returned an incomplete import response.')
+      }
       const errors: Record<string, string> = {}
       let failed = 0
 
-      for (const result of results as Array<{
-        success: boolean
-        document?: { id?: string }
-        error?: string
-      }>) {
+      for (const [index, result] of results.entries()) {
         if (!result.success) {
           failed++
-          errors[result.document?.id ?? 'unknown'] = result.error ?? 'Unknown error'
+          errors[documents[index].id] = 'Typesense rejected the document.'
         }
       }
 
@@ -128,19 +146,22 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
     async search(indexName: string, query: SearchQuery): Promise<SearchResult> {
       const page = query.page ?? 1
       const perPage = query.perPage ?? 20
+      if (!Number.isInteger(page) || !Number.isInteger(perPage) || page < 1 || perPage < 0) {
+        throw new RangeError('Invalid search page or perPage')
+      }
       const startTime = Date.now()
+      const marker = query.highlight ? crypto.randomUUID().replaceAll('-', '') : undefined
 
       const params: SearchParams<Record<string, unknown>> = {
-        q: query.text,
+        q: query.text.trim() ? query.text : '*',
         query_by: '*',
-        per_page: perPage,
-        page,
       }
 
       if (query.filters) {
-        const filterParts = Object.entries(query.filters).map(
-          ([field, value]) => `${field}:=${formatFilterValue(value)}`,
-        )
+        const filterParts = Object.entries(query.filters).map(([field, value]) => {
+          if (!/^[\p{L}\p{N}_.-]+$/u.test(field)) throw new Error('Invalid Typesense filter field')
+          return `${field}:=${formatFilterValue(value)}`
+        })
         params.filter_by = filterParts.join(' && ')
       }
 
@@ -148,21 +169,39 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
         params.sort_by = query.sort.map((s) => `${s.field}:${s.direction}`).join(',')
       }
 
-      if (query.highlight) {
+      if (marker) {
         params.highlight_full_fields = '*'
+        params.highlight_start_tag = `${marker}[`
+        params.highlight_end_tag = `${marker}]`
       }
 
       if (query.facets?.length) {
         params.facet_by = query.facets.join(',')
       }
 
-      const response = await client
-        .collections<Record<string, unknown>>(indexName)
-        .documents()
-        .search(params)
+      const documents = client.collections<Record<string, unknown>>(indexName).documents()
+      const maximum = 250
+      const offset = (page - 1) * perPage
+      const response = await documents.search(
+        perPage > maximum
+          ? { ...params, offset, limit: maximum }
+          : { ...params, page, per_page: perPage },
+      )
+      const rawHits = [...(response.hits ?? [])]
+      for (
+        let start = maximum;
+        start < perPage && offset + start < response.found && rawHits.length === start;
+        start += maximum
+      ) {
+        const next = await documents.search({
+          ...params,
+          offset: offset + start,
+          limit: Math.min(maximum, perPage - start),
+        })
+        rawHits.push(...(next.hits ?? []))
+      }
       const processingTimeMs = Date.now() - startTime
 
-      const rawHits = response.hits ?? []
       const hits = rawHits.map((hit) => {
         const doc = hit.document ?? {}
         const { id, ...document } = doc
@@ -177,10 +216,19 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
           document,
         }
 
-        if (query.highlight && Array.isArray(hit.highlights)) {
+        if (marker && Array.isArray(hit.highlights)) {
           const highlights: Record<string, string[]> = {}
           for (const h of hit.highlights) {
-            if (typeof h.snippet === 'string') highlights[h.field] = [h.snippet]
+            if (typeof h.snippet === 'string') {
+              highlights[h.field] = [
+                h.snippet
+                  .replaceAll('&', '&amp;')
+                  .replaceAll('<', '&lt;')
+                  .replaceAll('>', '&gt;')
+                  .replaceAll(`${marker}[`, '<em>')
+                  .replaceAll(`${marker}]`, '</em>'),
+              ]
+            }
           }
           if (Object.keys(highlights).length) {
             result.highlights = highlights
@@ -290,7 +338,9 @@ export const createProvider = (options?: TypesenseOptions): SearchProvider => {
  * @returns The value formatted for interpolation into `filter_by`.
  */
 const formatFilterValue = (value: unknown): string => {
-  return typeof value === 'string' ? `\`${value}\`` : String(value)
+  if (typeof value !== 'string') return String(value)
+  if (value.includes('`')) throw new Error('Typesense string filters cannot contain backticks')
+  return `\`${value}\``
 }
 
 /**

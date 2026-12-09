@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "ad06a3161d16a36099dd71c12d7ed39d574be32d",
+  "test": "python/tests/test_docker_compose_staging.py::test_live_docker_compose_lifecycle",
+  "result": "passed",
+  "service": "docker-compose",
+  "composeVersion": "2.40.3",
+  "webFixtureImage": "busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+  "databaseImage": "postgres@sha256:f9cf3e1f0066f0eb0c48707d864f0ac5941e9ff454a072077d97a4d278d07d73",
+  "operations": [
+    "native-config-validation",
+    "start-fixture-web-and-postgresql",
+    "postgresql-query",
+    "published-port-http",
+    "health-and-logs",
+    "list-and-remove"
+  ]
+}

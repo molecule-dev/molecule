@@ -3,12 +3,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SearchProvider } from '@molecule/api-search'
 
 const mockSearch = vi.fn().mockResolvedValue({ hits: [], estimatedTotalHits: 0 })
-const mockAddDocuments = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
-const mockDeleteDocument = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
-const mockGetDocument = vi.fn().mockResolvedValue({})
-const mockUpdateSearchable = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
-const mockUpdateFilterable = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
-const mockUpdateSortable = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
+const mockAddDocuments = vi
+  .fn()
+  .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
+const mockDeleteDocument = vi
+  .fn()
+  .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
+const mockGetDocument = vi.fn().mockResolvedValue({ status: 'succeeded' })
+const mockUpdateSearchable = vi
+  .fn()
+  .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
+const mockUpdateFilterable = vi
+  .fn()
+  .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
+const mockUpdateSortable = vi
+  .fn()
+  .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
 
 const mockIndex = vi.fn().mockReturnValue({
   search: mockSearch,
@@ -23,8 +33,12 @@ const mockIndex = vi.fn().mockReturnValue({
 vi.mock('meilisearch', () => {
   class MockMeilisearch {
     index = mockIndex
-    createIndex = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
-    deleteIndex = vi.fn().mockReturnValue({ waitTask: vi.fn().mockResolvedValue({}) })
+    createIndex = vi
+      .fn()
+      .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
+    deleteIndex = vi
+      .fn()
+      .mockReturnValue({ waitTask: vi.fn().mockResolvedValue({ status: 'succeeded' }) })
   }
   // The real `meilisearch` package exports the client under both casings.
   return { Meilisearch: MockMeilisearch, MeiliSearch: MockMeilisearch }
@@ -86,7 +100,7 @@ describe('meilisearch search provider', () => {
       })
     })
 
-    it('throws a labeled error when the indexing TASK fails (waitTask resolves on failure)', async () => {
+    it('throws a safe error when the indexing TASK fails (waitTask resolves on failure)', async () => {
       // meilisearch-js waitTask() RESOLVES with status 'failed'; it must not be
       // silently reported as success.
       mockAddDocuments.mockReturnValueOnce({
@@ -98,7 +112,7 @@ describe('meilisearch search provider', () => {
       const p = createProvider()
 
       await expect(p.index('products', '1', { name: 'Widget' })).rejects.toThrow(
-        /invalid_document_fields: Bad field/,
+        /did not complete its task/,
       )
     })
 
@@ -136,7 +150,7 @@ describe('meilisearch search provider', () => {
       const result = await p.bulkIndex('products', [{ id: '1', document: { name: 'Widget' } }])
 
       expect(result.failed).toBe(1)
-      expect(result.errors['1']).toBe('Bulk failed')
+      expect(result.errors['1']).toBe('Meilisearch task request failed.')
     })
 
     it('reports failure (not success) when the bulk TASK fails', async () => {
@@ -151,7 +165,7 @@ describe('meilisearch search provider', () => {
 
       expect(result.indexed).toBe(0)
       expect(result.failed).toBe(1)
-      expect(result.errors['1']).toMatch(/index_primary_key_no_candidate: No pk/)
+      expect(result.errors['1']).toBe('Meilisearch did not complete its task.')
     })
   })
 

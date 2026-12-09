@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_database_interop.py::test_configured_mysql_database_interop",
+  "result": "passed",
+  "operations": [
+    "typescript-and-python-shared-migration-ledger",
+    "json-and-boolean-interchange",
+    "typescript-transaction-rollback",
+    "python-signup-201",
+    "python-cookie-restore-200",
+    "typescript-verified-python-token-and-read-auth-rows",
+    "python-verified-typescript-token",
+    "typescript-revocation-rejected-in-python",
+    "python-invalid-login-403",
+    "python-revocation-rejected-in-typescript",
+    "typescript-recorded-new-migration-on-python-created-ledger"
+  ],
+  "service": "mysql-docker",
+  "bindings": [
+    "MYSQL_URL",
+    "MOLECULE_TEST_MYSQL_URL"
+  ],
+  "serviceVersion": "8.4.13",
+  "cleanup": "database-dropped"
+}

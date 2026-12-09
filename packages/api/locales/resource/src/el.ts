@@ -8,5 +8,7 @@ export const el: ResourceTranslations = {
   'resource.error.unableToDelete': 'Αδυναμία διαγραφής {{name}}.',
   'resource.error.notFound': 'Δεν βρέθηκε.',
   'resource.error.badRequest': 'Κακό αίτημα.',
+  'resource.error.invalidPageParent': 'Μη έγκυρη γονική σελίδα του wiki',
+  'resource.error.pageSlugConflict': 'Μια σελίδα χρησιμοποιεί ήδη αυτό το αναγνωριστικό URL',
   'resource.error.unauthorized': 'Μη εξουσιοδοτημένο.',
 }

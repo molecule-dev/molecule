@@ -1,10 +1,9 @@
-import { findMany, findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import type { CartItemRow, CartRow, CartSummary } from '../types.js'
-import { assembleCart } from '../utilities.js'
+import { findCart, readCart, withCartOwner } from '../cart-store.js'
+import type { CartSummary } from '../types.js'
 
 /**
  * Returns a lightweight summary of the user's cart (item count, totals).
@@ -22,20 +21,15 @@ export async function getCartSummary(_req: MoleculeRequest, res: MoleculeRespons
   }
 
   try {
-    const cartRow = await findOne<CartRow>('carts', [
-      { field: 'userId', operator: '=', value: userId },
-    ])
-    if (!cartRow) {
+    const cart = await withCartOwner(userId, async () => {
+      const existing = await findCart(userId)
+      return existing ? readCart(existing) : null
+    })
+    if (!cart) {
       const summary: CartSummary = { itemCount: 0, uniqueItems: 0, subtotal: 0, total: 0 }
       res.json(summary)
       return
     }
-
-    const itemRows = await findMany<CartItemRow>('cart_items', {
-      where: [{ field: 'cartId', operator: '=', value: cartRow.id }],
-    })
-
-    const cart = assembleCart(cartRow, itemRows)
 
     const summary: CartSummary = {
       itemCount: cart.items.reduce((sum, item) => sum + item.quantity, 0),

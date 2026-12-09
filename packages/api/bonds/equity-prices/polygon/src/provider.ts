@@ -302,6 +302,10 @@ const fetchJson = async <T extends { status?: string; error?: string; message?: 
     const response = await fetch(url, {
       signal: controller.signal,
       headers: { Accept: 'application/json' },
+      redirect: 'manual',
+    }).catch((_error) => {
+      // Network errors can expose the credential-bearing request URL.
+      throw new Error('Polygon request failed.', { cause: { code: UPSTREAM_ERROR } })
     })
     if (response.status === 429) {
       const retryAfter = parseRetryAfter(response.headers.get('Retry-After'))
@@ -314,15 +318,19 @@ const fetchJson = async <T extends { status?: string; error?: string; message?: 
       throw new Error('Polygon.io rate limit reached. Try again shortly.', { cause })
     }
     if (!response.ok) {
-      throw new Error(
-        `Polygon.io request to ${sanitizeUrl(url)} failed with status ${String(response.status)}`,
-        { cause: { code: UPSTREAM_ERROR } },
-      )
+      throw new Error(`Polygon.io request failed with status ${String(response.status)}`, {
+        cause: { code: UPSTREAM_ERROR },
+      })
     }
-    const body = (await response.json()) as T
+    const body = (await response.json().catch((_error) => {
+      // The parser can quote private values supplied by the vendor.
+      return null
+    })) as T | null
+    if (!body || typeof body !== 'object' || Array.isArray(body)) {
+      throw new Error('Polygon returned an invalid response.', { cause: { code: UPSTREAM_ERROR } })
+    }
     if (typeof body.status === 'string' && body.status !== 'OK' && body.status !== 'DELAYED') {
-      const detail = body.error ?? body.message ?? body.status
-      throw new Error(`Polygon.io rejected the request: ${detail}`, {
+      throw new Error('Polygon rejected the request.', {
         cause: { code: UPSTREAM_ERROR },
       })
     }
@@ -390,6 +398,11 @@ const mapQuote = (symbol: EquitySymbol, body: PolygonLastTradeResponse): EquityQ
     typeof result.t === 'number' && Number.isFinite(result.t)
       ? new Date(Math.floor(result.t / 1_000_000))
       : new Date()
+  if (!Number.isFinite(ts.getTime())) {
+    throw new Error('Polygon returned an invalid quote timestamp.', {
+      cause: { code: UPSTREAM_ERROR },
+    })
+  }
   return {
     symbol: body.ticker || symbol,
     price: result.p,
@@ -411,23 +424,24 @@ const mapAggregates = (
   results: PolygonAggBar[] | undefined,
   maxBars: number,
 ): EquityHistoricalBar[] => {
-  if (!results || results.length === 0) {
+  if (!Array.isArray(results) || results.length === 0) {
     return []
   }
   const sliced = results.length > maxBars ? results.slice(results.length - maxBars) : results
   const bars: EquityHistoricalBar[] = []
   for (const bar of sliced) {
     if (
-      typeof bar.c !== 'number' ||
+      typeof bar?.c !== 'number' ||
       !Number.isFinite(bar.c) ||
       typeof bar.t !== 'number' ||
       !Number.isFinite(bar.t)
     ) {
       continue
     }
-    bars.push({ ts: new Date(bar.t), close: bar.c })
+    const ts = new Date(bar.t)
+    if (Number.isFinite(ts.getTime())) bars.push({ ts, close: bar.c })
   }
-  return bars
+  return bars.sort((a, b) => a.ts.getTime() - b.ts.getTime())
 }
 
 /**
@@ -438,12 +452,12 @@ const mapAggregates = (
  * @returns Array of symbol matches, possibly empty.
  */
 const mapMatches = (body: PolygonTickersResponse): EquitySymbolMatch[] => {
-  if (!body.results || body.results.length === 0) {
+  if (!Array.isArray(body.results) || body.results.length === 0) {
     return []
   }
   const matches: EquitySymbolMatch[] = []
   for (const row of body.results) {
-    if (!row.ticker || !row.name) {
+    if (!row?.ticker || !row.name) {
       continue
     }
     const match: EquitySymbolMatch = {

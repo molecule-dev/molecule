@@ -69,18 +69,22 @@ describe('api-ocr-molecule', () => {
     [401, 'hostedServices.error.tokenInvalid'],
     [402, 'broker.error.budgetExceeded'],
     [429, 'broker.error.rateLimited'],
-  ])('maps a %i refusal to a MoleculeServiceError with the service errorKey', async (status) => {
-    stubFetch(status, { error: 'refused', errorKey: 'some.key' })
-    const error = await createProvider({ apiKey: 'mk_bad' })
-      .recognize({
-        data: new Uint8Array(PNG_1PX),
-        mimeType: 'image/png',
-      })
-      .catch((e: unknown) => e)
-    expect(error).toBeInstanceOf(MoleculeServiceError)
-    expect((error as MoleculeServiceError).status).toBe(status)
-    expect((error as MoleculeServiceError).errorKey).toBe('some.key')
-  })
+  ])(
+    'maps a %i refusal to a MoleculeServiceError with the service errorKey',
+    async (status, key) => {
+      stubFetch(status, { error: 'private service failure', errorKey: key })
+      const error = await createProvider({ apiKey: 'mk_bad' })
+        .recognize({
+          data: new Uint8Array(PNG_1PX),
+          mimeType: 'image/png',
+        })
+        .catch((e: unknown) => e)
+      expect(error).toBeInstanceOf(MoleculeServiceError)
+      expect((error as MoleculeServiceError).status).toBe(status)
+      expect((error as MoleculeServiceError).errorKey).toBe(key)
+      expect((error as MoleculeServiceError).message).not.toContain('private service failure')
+    },
+  )
 
   it('reports a non-JSON gateway body by status only', async () => {
     stubFetch(502, '<html>Bad Gateway</html>')
@@ -91,7 +95,9 @@ describe('api-ocr-molecule', () => {
       })
       .catch((e: unknown) => e)
     expect(error).toBeInstanceOf(MoleculeServiceError)
-    expect((error as MoleculeServiceError).message).toContain('non-JSON body')
+    expect((error as MoleculeServiceError).message).toBe(
+      'The hosted ocr service returned HTTP 502.',
+    )
   })
 })
 
@@ -127,19 +133,20 @@ describe('servicesUrl guard', () => {
       'http://172.32.0.1:4000/api/v1/services',
       'http://192.168.example.com/api/v1/services',
       'http://10.0.0.1.nip.io/api/v1/services',
+      'http://127.example.invalid/api/v1/services',
     ]) {
       expect(() => createProvider({ apiKey: 'mk_test', servicesUrl: url })).toThrow(
-        /must use https.*Bearer token/s,
+        /requires HTTPS or a private HTTP endpoint/,
       )
     }
     // An out-of-range octet never even parses as a URL — refused as invalid.
     expect(() =>
       createProvider({ apiKey: 'mk_test', servicesUrl: 'http://10.0.0.300:4000/api/v1/services' }),
-    ).toThrow(/Invalid MOLECULE_SERVICES_URL/)
+    ).toThrow(/MOLECULE_SERVICES_URL must be an absolute HTTPS URL/)
   })
   it('refuses a plain-http base on a public host, naming the misconfiguration', () => {
     expect(() =>
       createProvider({ apiKey: 'mk_test', servicesUrl: 'http://services.example.com/api/v1' }),
-    ).toThrow(/must use https.*Bearer token/s)
+    ).toThrow(/requires HTTPS or a private HTTP endpoint/)
   })
 })

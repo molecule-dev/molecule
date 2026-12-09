@@ -52,8 +52,8 @@ const DEFAULT_TOKEN_TTL_SECONDS = 6 * 60 * 60
  * Coerces a LiveKit timestamp (which may be `bigint`, `number`, or
  * `undefined`) into milliseconds suitable for `new Date(ms)`.
  *
- * LiveKit reports unix-seconds (sometimes as `bigint` because the proto
- * field is `int64`). Treats `0` as "unset" since the proto default is 0.
+ * LiveKit egress timestamps use Unix nanoseconds. Also accept Unix seconds
+ * from older adapters. Treats the Protobuf default of 0 as unset.
  *
  * @param value - The raw timestamp value.
  * @returns The timestamp in milliseconds, or `undefined` if unset.
@@ -62,7 +62,7 @@ function toMillis(value: number | bigint | undefined): number | undefined {
   if (value === undefined) return undefined
   const numeric = typeof value === 'bigint' ? Number(value) : value
   if (!Number.isFinite(numeric) || numeric === 0) return undefined
-  return numeric * 1000
+  return Math.abs(numeric) > 1e14 ? numeric / 1e6 : numeric * 1000
 }
 
 /**
@@ -294,7 +294,7 @@ export function createProvider(config: LiveKitVideoRoomsConfig = {}): VideoRooms
     const scrubbed = raw.split(resolvedApiSecret).join('[redacted]')
     const wrapped = new Error(`LiveKit ${operation} failed: ${scrubbed}`)
     if (error instanceof Error && error.stack) {
-      wrapped.stack = error.stack
+      wrapped.stack = error.stack.split(resolvedApiSecret).join('[redacted]')
     }
     return wrapped
   }

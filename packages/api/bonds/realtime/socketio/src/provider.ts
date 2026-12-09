@@ -378,12 +378,11 @@ export function createProvider(config: SocketioRealtimeConfig = {}): RealtimePro
         throw new Error(`Room "${roomId}" does not exist`)
       }
 
-      if (state.options.maxClients && state.room.clients.length >= state.options.maxClients) {
-        throw new Error(`Room "${roomId}" is full (max ${String(state.options.maxClients)})`)
-      }
-
       if (state.room.clients.includes(clientId)) {
         return
+      }
+      if (state.options.maxClients && state.room.clients.length >= state.options.maxClients) {
+        throw new Error(`Room "${roomId}" is full (max ${String(state.options.maxClients)})`)
       }
 
       // Have the Socket.io socket join the native room

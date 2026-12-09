@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "f111df4eb8c40d0fb813937ee2e9b59cd7ee026d",
+  "test": "python/tests/test_database_pglite.py::test_pglite_shares_persistent_tables_and_rollback_with_original_node_pool",
+  "result": "passed",
+  "operations": [
+    "node-insert",
+    "node-rollback",
+    "python-reopen-and-read",
+    "python-insert",
+    "python-savepoint-rollback",
+    "node-reopen-and-read"
+  ],
+  "service": "pglite",
+  "serviceVersion": "0.5.11"
+}

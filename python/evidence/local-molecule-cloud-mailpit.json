@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_smtp.py::test_smtp_mailpit_round_trip",
+  "result": "passed",
+  "operations": [
+    "smtp-greeting",
+    "mime-delivery",
+    "attachment-readback",
+    "message-deletion"
+  ],
+  "service": "mailpit",
+  "image": "axllent/mailpit@sha256:1c0beb8db617aa61841cfcbb166529a6c246f606059038e3b0bf08d609fbfb3d"
+}

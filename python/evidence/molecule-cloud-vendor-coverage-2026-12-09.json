@@ -1,0 +1,1055 @@
+{
+  "schemaVersion": 1,
+  "date": "2026-12-09",
+  "pythonVersion": "3.12.14",
+  "nodeVersion": "24.22.3",
+  "configuredVendorBindingCount": 76,
+  "populatedVendorBindingCount": 76,
+  "registryMatchingPackages": 65,
+  "registryMatchingPackagesWithPassingBondChecks": 38,
+  "bindingNamesOutsideRegistryBondMetadata": [
+    "SQS_QUEUE_URL"
+  ],
+  "sharedQueuePolicy": "SQS tests use only their own disposable codex-test-py-* names. The preconfigured SQS_QUEUE_URL is excluded.",
+  "dependentBondChecks": [
+    {
+      "package": "@molecule/api-ai-translation-llm",
+      "receipt": "vendor-ai-translation-llm-cloud-20261209.json"
+    },
+    {
+      "package": "@molecule/api-project-archive-object-storage",
+      "scope": "Cloud AWS S3 permissions limited completed object tests. Full Python and TypeScript archive interop was verified against Docker MinIO.",
+      "receipt": "local-molecule-cloud-minio-archive.json"
+    }
+  ],
+  "unconfiguredVendorGroups": [
+    "Cloudflare R2, Turnstile, Images, Stream, KV and D1",
+    "Fly Machines and Fly Sprites",
+    "Hosted vector stores",
+    "Upstash",
+    "Dedicated rerank",
+    "External uptime and issue trackers"
+  ],
+  "packages": [
+    {
+      "package": "@molecule/api-ai-alibaba",
+      "bindingNames": [
+        "DASHSCOPE_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-alibaba-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-anthropic",
+      "bindingNames": [
+        "ANTHROPIC_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-anthropic-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-decisions-jev",
+      "bindingNames": [
+        "TYPESAFE_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-deepseek",
+      "bindingNames": [
+        "DEEPSEEK_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-deepseek-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-embeddings-gemini",
+      "bindingNames": [
+        "GOOGLE_AI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-embeddings-gemini-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-embeddings-openai",
+      "bindingNames": [
+        "OPENAI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-embeddings-openai-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-google",
+      "bindingNames": [
+        "GOOGLE_AI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-google-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-image-generation-minimax",
+      "bindingNames": [
+        "MINIMAX_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-image-generation-minimax-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-image-generation-openai",
+      "bindingNames": [
+        "OPENAI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-image-generation-openai-cloud-20261209.json"
+      ],
+      "limit": "The configured image model override succeeded. The default model returned HTTP 400 invalid_value."
+    },
+    {
+      "package": "@molecule/api-ai-minimax",
+      "bindingNames": [
+        "MINIMAX_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-minimax-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-moonshot",
+      "bindingNames": [
+        "MOONSHOT_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-moonshot-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-openai",
+      "bindingNames": [
+        "OPENAI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-openai-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-speech-elevenlabs",
+      "bindingNames": [
+        "ELEVENLABS_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-speech-elevenlabs-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-speech-openai",
+      "bindingNames": [
+        "OPENAI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-speech-openai-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-translation-amazon",
+      "bindingNames": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-aws-translate.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-translation-deepl",
+      "bindingNames": [
+        "DEEPL_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-translation-deepl-cloud-20261209.json"
+      ],
+      "limit": "Languages and usage returned HTTP 200. Translation returned HTTP 456 at the account quota."
+    },
+    {
+      "package": "@molecule/api-ai-translation-google",
+      "bindingNames": [
+        "GOOGLE_TRANSLATE_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-translation-google-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-video-generation-minimax",
+      "bindingNames": [
+        "MINIMAX_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-video-generation-minimax-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-xai",
+      "bindingNames": [
+        "XAI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-xai-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-ai-zhipu",
+      "bindingNames": [
+        "ZHIPU_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-ai-zhipu-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-analytics-axiom",
+      "bindingNames": [
+        "AXIOM_DATASET",
+        "AXIOM_ORG_ID",
+        "AXIOM_TOKEN"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Axiom authenticated dataset lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        },
+        {
+          "operation": "Axiom isolated dataset and both bond ingest paths with cleanup",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            404,
+            403,
+            404,
+            404
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-analytics-mixpanel",
+      "bindingNames": [
+        "MIXPANEL_TOKEN"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-mixpanel-profile.json"
+      ],
+      "limit": "Profile identification and deletion were acknowledged. Event ingestion was not exercised because test events could not be removed.",
+      "observations": [
+        {
+          "operation": "Mixpanel empty ingestion request (no credential or event transmitted)",
+          "scope": "vendor connectivity only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ],
+          "normalizedVendorStatus": 0
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-analytics-posthog",
+      "bindingNames": [
+        "POSTHOG_API_KEY",
+        "POSTHOG_HOST"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "PostHog read-only flags evaluation",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-calendar-google",
+      "bindingNames": [
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "OAUTH_GOOGLE_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Google Calendar refresh request rejects invented user grant",
+          "scope": "negative bond without calendar access",
+          "result": "limited",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-calendar-microsoft",
+      "bindingNames": [
+        "OAUTH_MICROSOFT_CLIENT_ID",
+        "OAUTH_MICROSOFT_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Microsoft Calendar refresh request rejects invented user grant",
+          "scope": "negative bond without calendar access",
+          "result": "limited",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-channel-discord",
+      "bindingNames": [
+        "CHANNEL_DISCORD_BOT_TOKEN",
+        "CHANNEL_DISCORD_PUBLIC_KEY"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Discord authenticated bot identity lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-channel-slack",
+      "bindingNames": [
+        "SLACK_BOT_TOKEN",
+        "SLACK_SIGNING_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Slack authenticated bot identity lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        },
+        {
+          "operation": "Slack configured signing key accepts fresh local signature and rejects changed payload",
+          "scope": "local cryptographic check",
+          "result": "limited",
+          "httpStatuses": []
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-channel-telegram",
+      "bindingNames": [
+        "CHANNEL_TELEGRAM_BOT_TOKEN"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Telegram authenticated bot identity lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-code-sandbox-e2b",
+      "bindingNames": [
+        "E2B_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-content-moderation-openai",
+      "bindingNames": [
+        "OPENAI_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-content-moderation-openai-cloud-20261209.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-crypto-prices-coinmarketcap",
+      "bindingNames": [
+        "COINMARKETCAP_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-emails-inbound-mailgun",
+      "bindingNames": [
+        "MAILGUN_API_KEY",
+        "MAILGUN_DOMAIN"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Mailgun authenticated domain lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-emails-inbound-ses",
+      "bindingNames": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SES_REGION"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "accountLimitReceipt": "vendor-molecule-cloud-account-limits.json",
+      "accountLimitComponents": [
+        "aws-sns-inbound"
+      ]
+    },
+    {
+      "package": "@molecule/api-emails-mailgun",
+      "bindingNames": [
+        "MAILGUN_API_KEY",
+        "MAILGUN_DOMAIN"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Mailgun authenticated domain lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-emails-sendgrid",
+      "bindingNames": [
+        "SENDGRID_API_KEY"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "SendGrid sandbox send validation with delivery disabled",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            401
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-emails-ses",
+      "bindingNames": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY",
+        "AWS_SES_REGION"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "accountLimitReceipt": "vendor-molecule-cloud-account-limits.json",
+      "accountLimitComponents": [
+        "aws-ses"
+      ]
+    },
+    {
+      "package": "@molecule/api-encryption-aes",
+      "bindingNames": [
+        "ENCRYPTION_KEY"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "AES configured key authenticated encryption roundtrip",
+          "scope": "local cryptographic check",
+          "result": "limited",
+          "httpStatuses": []
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-equity-prices-alpha-vantage",
+      "bindingNames": [
+        "ALPHA_VANTAGE_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ],
+      "limit": "Symbol search passed. The quote operation returned a rate-limit response with HTTP 200.",
+      "observations": [
+        {
+          "operation": "Alpha Vantage global equity quote",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            200
+          ],
+          "normalizedError": "RATE_LIMITED"
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-equity-prices-polygon",
+      "bindingNames": [
+        "POLYGON_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ],
+      "limit": "Symbol search passed. Latest trade quotes returned HTTP 403.",
+      "observations": [
+        {
+          "operation": "Polygon equity quote",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            403
+          ],
+          "normalizedError": "UPSTREAM_ERROR"
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-fx-rates-openexchange",
+      "bindingNames": [
+        "OPENEXCHANGE_APP_ID"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-geolocation-google",
+      "bindingNames": [
+        "GOOGLE_MAPS_API_KEY"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Google Maps geocode",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            200
+          ],
+          "normalizedVendorStatus": "REQUEST_DENIED",
+          "normalizedError": "UPSTREAM_ERROR"
+        },
+        {
+          "operation": "Google Places autocomplete",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            200
+          ],
+          "normalizedVendorStatus": "REQUEST_DENIED",
+          "normalizedError": "UPSTREAM_ERROR"
+        },
+        {
+          "operation": "Google Maps timezone lookup",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            200
+          ],
+          "normalizedVendorStatus": "REQUEST_DENIED",
+          "normalizedError": "UPSTREAM_ERROR"
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-geolocation-mapbox",
+      "bindingNames": [
+        "MAPBOX_ACCESS_TOKEN"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-kyc-stripe-identity",
+      "bindingNames": [
+        "STRIPE_IDENTITY_WEBHOOK_SECRET",
+        "STRIPE_SECRET_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-stripe-identity.json"
+      ],
+      "limit": "Test-mode identity lookup was verified. Stripe did not deliver a live webhook during the run."
+    },
+    {
+      "package": "@molecule/api-logger-axiom",
+      "bindingNames": [
+        "AXIOM_DATASET",
+        "AXIOM_ORG_ID",
+        "AXIOM_TOKEN"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Axiom authenticated dataset lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        },
+        {
+          "operation": "Axiom isolated dataset and both bond ingest paths with cleanup",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            404,
+            403,
+            404,
+            404
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-notifications-slack",
+      "bindingNames": [
+        "NOTIFICATIONS_SLACK_WEBHOOK_URL"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Slack incoming webhook rejects empty payload without posting",
+          "scope": "negative vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-oauth-apple",
+      "bindingNames": [
+        "OAUTH_APPLE_CLIENT_ID",
+        "OAUTH_APPLE_KEY_ID",
+        "OAUTH_APPLE_PRIVATE_KEY",
+        "OAUTH_APPLE_TEAM_ID"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "OAuth authorization URL and invalid code handling",
+          "scope": "negative bond",
+          "result": "limited",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-oauth-github",
+      "bindingNames": [
+        "OAUTH_GITHUB_CLIENT_ID",
+        "OAUTH_GITHUB_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "OAuth authorization URL and invalid code handling",
+          "scope": "negative bond",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-oauth-gitlab",
+      "bindingNames": [
+        "OAUTH_GITLAB_CLIENT_ID",
+        "OAUTH_GITLAB_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "OAuth authorization URL and invalid code handling",
+          "scope": "negative bond",
+          "result": "failed",
+          "httpStatuses": [
+            401
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-oauth-google",
+      "bindingNames": [
+        "OAUTH_GOOGLE_CLIENT_ID",
+        "OAUTH_GOOGLE_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "OAuth authorization URL and invalid code handling",
+          "scope": "negative bond",
+          "result": "failed",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-oauth-microsoft",
+      "bindingNames": [
+        "OAUTH_MICROSOFT_CLIENT_ID",
+        "OAUTH_MICROSOFT_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "OAuth authorization URL and invalid code handling",
+          "scope": "negative bond",
+          "result": "limited",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-oauth-twitter",
+      "bindingNames": [
+        "OAUTH_TWITTER_CLIENT_ID",
+        "OAUTH_TWITTER_CLIENT_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "OAuth authorization URL and invalid code handling",
+          "scope": "negative bond",
+          "result": "limited",
+          "httpStatuses": [
+            400
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-ocr-textract",
+      "bindingNames": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_SECRET_ACCESS_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-aws-textract.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-payments-apple",
+      "bindingNames": [
+        "APPLE_SHARED_SECRET"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Apple sandbox malformed receipt rejection",
+          "scope": "negative bond",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ],
+          "normalizedVendorStatus": 21002
+        }
+      ],
+      "accountLimitReceipt": "vendor-molecule-cloud-account-limits.json",
+      "accountLimitComponents": [
+        "apple-iap"
+      ]
+    },
+    {
+      "package": "@molecule/api-payments-google",
+      "bindingNames": [
+        "GOOGLE_API_SERVICE_KEY_OBJECT",
+        "GOOGLE_PLAY_PACKAGE_NAME"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Google Play service-account exchange and invalid-purchase rejection",
+          "scope": "negative bond",
+          "result": "failed",
+          "httpStatuses": [
+            200,
+            401
+          ]
+        }
+      ],
+      "accountLimitReceipt": "vendor-molecule-cloud-account-limits.json",
+      "accountLimitComponents": [
+        "google-play"
+      ]
+    },
+    {
+      "package": "@molecule/api-payments-stripe",
+      "bindingNames": [
+        "STRIPE_SECRET_KEY",
+        "STRIPE_WEBHOOK_SECRET"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-stripe-payment.json"
+      ],
+      "limit": "Test-mode balance, checkout reads and event pagination were verified. No funds moved and Stripe did not deliver a live webhook during the run."
+    },
+    {
+      "package": "@molecule/api-push-notifications-web-push",
+      "bindingNames": [
+        "VAPID_EMAIL",
+        "VAPID_PRIVATE_KEY",
+        "VAPID_PUBLIC_KEY"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "VAPID pair consistency",
+          "scope": "local configuration only",
+          "result": "limited",
+          "httpStatuses": []
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-queue-sqs",
+      "bindingNames": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_REGION",
+        "AWS_SECRET_ACCESS_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-aws-sqs.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-secrets-doppler",
+      "bindingNames": [
+        "DOPPLER_TOKEN"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-shipping-shippo",
+      "bindingNames": [
+        "SHIPPO_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ],
+      "observations": [
+        {
+          "operation": "Shippo read-only account authorization",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-sms-twilio",
+      "bindingNames": [
+        "TWILIO_ACCOUNT_SID",
+        "TWILIO_AUTH_TOKEN",
+        "TWILIO_FROM_NUMBER"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "Twilio authenticated account lookup",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-uploads-s3",
+      "bindingNames": [
+        "AWS_ACCESS_KEY_ID",
+        "AWS_S3_BUCKET",
+        "AWS_SECRET_ACCESS_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-cloud-aws-s3-multipart.json"
+      ],
+      "limit": "Multipart upload and abort were verified. The account denied specific object-version cleanup and completed-object writes were omitted.",
+      "accountLimitReceipt": "vendor-molecule-cloud-account-limits.json",
+      "accountLimitComponents": [
+        "aws-s3"
+      ]
+    },
+    {
+      "package": "@molecule/api-video-rooms-daily-co",
+      "bindingNames": [
+        "DAILY_CO_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-video-rooms-livekit",
+      "bindingNames": [
+        "LIVEKIT_API_KEY",
+        "LIVEKIT_API_SECRET",
+        "LIVEKIT_URL"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    },
+    {
+      "package": "@molecule/api-weather-openweather",
+      "bindingNames": [
+        "OPENWEATHER_API_KEY"
+      ],
+      "status": "limited",
+      "receipts": [],
+      "observations": [
+        {
+          "operation": "One Call 3.0 current observation",
+          "scope": "bond",
+          "result": "failed",
+          "httpStatuses": [
+            401
+          ],
+          "normalizedError": "UPSTREAM_ERROR"
+        },
+        {
+          "operation": "2.5 current observation",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        },
+        {
+          "operation": "2.5 two-entry forecast",
+          "scope": "vendor endpoint only",
+          "result": "limited",
+          "httpStatuses": [
+            200
+          ]
+        }
+      ]
+    },
+    {
+      "package": "@molecule/api-web-search-brave",
+      "bindingNames": [
+        "BRAVE_SEARCH_API_KEY"
+      ],
+      "status": "vendor-live",
+      "receipts": [
+        "vendor-molecule-ancillary.json"
+      ]
+    }
+  ]
+}

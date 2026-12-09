@@ -1,0 +1,13 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "37231c71038ad0b9f82aadb1a046037fc4a4cdc0",
+  "vendor": "open-meteo",
+  "test": "python/tests/test_weather.py::test_open_meteo_live",
+  "result": "passed",
+  "operations": [
+    "current-conditions",
+    "daily-forecast",
+    "hourly-forecast"
+  ]
+}

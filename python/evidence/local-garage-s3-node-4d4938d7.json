@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "4d4938d7e9ebcc98f0ff699cf492c209bcc1604b",
+  "test": "python/tests/test_upload_bonds.py::test_s3_sdk_interoperates_with_original_provider_on_garage",
+  "result": "passed",
+  "service": "Garage S3",
+  "serviceVersion": "2.1.0",
+  "operations": [
+    "signed Node HEAD",
+    "Node reads Python object",
+    "Node multipart upload",
+    "Python HEAD and streamed SHA-256",
+    "delete both isolated objects"
+  ],
+  "nodeSdkVersion": "3.1156.0"
+}

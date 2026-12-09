@@ -18,7 +18,7 @@ export interface Confucius4SpeechConfig {
   wsUrl?: string
   /**
    * The `secret_key` sent in the header message. Defaults to
-   * `CONFUCIUS4_SECRET_KEY`, then `test0102` (the server's hardcoded whitelist).
+   * the deployment's `CONFUCIUS4_SECRET_KEY` environment variable.
    */
   secretKey?: string
   /**

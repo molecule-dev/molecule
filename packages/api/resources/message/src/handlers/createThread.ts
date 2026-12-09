@@ -9,6 +9,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { getOrCreateThread } from '../service.js'
+import { storedId } from '../storage-id.js'
 import { getOrCreateThreadSchema } from '../validation.js'
 
 /**
@@ -35,7 +36,15 @@ export async function createThread(req: MoleculeRequest, res: MoleculeResponse):
     return
   }
 
-  if (parsed.data.participantId === userId) {
+  const participantId = storedId(parsed.data.participantId)
+  if (participantId === null) {
+    res
+      .status(400)
+      .json({ error: 'Participant ID is invalid', errorKey: 'message.error.validationFailed' })
+    return
+  }
+
+  if (participantId === userId) {
     res.status(400).json({
       error: t('message.error.selfThread', undefined, {
         defaultValue: 'Cannot start a thread with yourself',
@@ -46,7 +55,7 @@ export async function createThread(req: MoleculeRequest, res: MoleculeResponse):
   }
 
   try {
-    const thread = await getOrCreateThread(userId, parsed.data.participantId)
+    const thread = await getOrCreateThread(userId, participantId)
     res.status(201).json(thread)
   } catch (error) {
     logger.error('Failed to create message thread', { userId, error })

@@ -71,7 +71,7 @@ describe('capture', () => {
 
     expect(runMock).toHaveBeenCalledTimes(1)
     expect(String(runMock.mock.calls[0]![0])).toMatch(
-      /^EXPORT DATABASE '.+\/motherduck\/app_prod' \(FORMAT PARQUET\)$/,
+      /^EXPORT DATABASE '.+\/motherduck-[^/]+\/0' \(FORMAT PARQUET\)$/,
     )
     expect(capture.parts.map((p) => p.path).sort()).toEqual([
       expect.stringMatching(/app_prod\/load\.sql$/),
@@ -132,7 +132,7 @@ describe('capture', () => {
     })
     const provider = createMotherduckExternalStateProvider({ databases: () => ['app_prod'] })
     await expect(provider.capture({ projectId: 'p1', workDir: tmpdir() })).rejects.toThrow(
-      /does not exist/,
+      /could not export a configured database/,
     )
   })
 })
@@ -142,7 +142,9 @@ describe('restore', () => {
     process.env.MOTHERDUCK_TOKEN = 'tok'
     const extracted = await mkdtemp(join(tmpdir(), 'mol-md-parts-'))
     const partFile = join(extracted, 'schema.sql')
+    const loadFile = join(extracted, 'load.sql')
     await writeFile(partFile, 'CREATE TABLE t (a INT);')
+    await writeFile(loadFile, '')
 
     const provider = createMotherduckExternalStateProvider({ databases: () => ['app_prod'] })
     await provider.restore({
@@ -154,13 +156,19 @@ describe('restore', () => {
           part: 'database/motherduck/app_prod/schema.sql',
           detail: { database: 'app_prod' },
         },
+        {
+          kind: 'motherduck',
+          id: 'app_prod:load.sql',
+          part: 'database/motherduck/app_prod/load.sql',
+          detail: { database: 'app_prod' },
+        },
       ],
-      partPath: (path) => (path.endsWith('schema.sql') ? partFile : join(extracted, 'missing')),
+      partPath: (path) => (path.endsWith('schema.sql') ? partFile : loadFile),
     })
 
     expect(runMock).toHaveBeenCalledTimes(1)
     expect(String(runMock.mock.calls[0]![0])).toMatch(
-      /^CREATE DATABASE IF NOT EXISTS "app_prod"; USE "app_prod"; IMPORT DATABASE '.*motherduck-app_prod-.*'$/,
+      /^CREATE DATABASE IF NOT EXISTS "app_prod"; USE "app_prod"; IMPORT DATABASE '.*motherduck-.*'$/,
     )
     // The imported directory really held the archived bytes.
     expect(seenImportSchema).toHaveBeenCalledWith('CREATE TABLE t (a INT);')

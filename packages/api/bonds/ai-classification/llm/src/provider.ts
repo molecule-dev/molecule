@@ -39,9 +39,8 @@
  *   `instructions` to give the model label definitions or extra guidance.
  * - `result.labels` is restricted to the candidate set, sorted descending by
  *   score; missing labels default to `0` and out-of-range scores are clamped to
- *   `0..1`. Unparseable model output throws (with an output snippet) rather than
- *   returning silent garbage. Fenced ```json``` blocks and surrounding prose are
- *   tolerated.
+ *   `0..1`. Invalid model output fails with a safe diagnostic.
+ *   Fenced ```json``` blocks and surrounding prose are tolerated.
  *
  * @module
  */
@@ -85,7 +84,7 @@ async function complete(
         usage = event.usage
         break
       case 'error':
-        throw new Error(event.message)
+        throw new Error('The AI provider returned an error')
       default:
         break
     }
@@ -149,7 +148,7 @@ function parseScores(raw: string, labels: string[]): LabelScore[] {
     throw new Error(
       t(
         'ai-classification.error.parseFailed',
-        { snippet: raw.slice(0, 200) },
+        { snippet: '[redacted]' },
         {
           defaultValue:
             'AI classification could not parse a JSON scores object from the model output: {{snippet}}',
@@ -163,17 +162,16 @@ function parseScores(raw: string, labels: string[]): LabelScore[] {
   try {
     parsed = JSON.parse(jsonStr)
   } catch (_error) {
-    // The raw SyntaxError is not actionable; fail() re-throws a clearer error
-    // that includes a snippet of the offending model output for debugging.
+    // Model output may contain supplied text. Keep the parser error private.
     return fail()
   }
 
   const scoresObj = (parsed as { scores?: unknown })?.scores
-  if (!scoresObj || typeof scoresObj !== 'object') return fail()
+  if (!scoresObj || typeof scoresObj !== 'object' || Array.isArray(scoresObj)) return fail()
 
   const record = scoresObj as Record<string, unknown>
   const scores: LabelScore[] = labels.map((label) => {
-    const rawScore = record[label]
+    const rawScore = Object.hasOwn(record, label) ? record[label] : undefined
     let score = typeof rawScore === 'number' ? rawScore : Number(rawScore)
     if (!Number.isFinite(score)) score = 0
     score = Math.max(0, Math.min(1, score))

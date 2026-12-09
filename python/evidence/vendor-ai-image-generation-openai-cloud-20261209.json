@@ -1,0 +1,30 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_inline_image_generation",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_inline_image_generation[openai]",
+      "operation": "configured gpt-image-2 generation produced inline PNG",
+      "httpStatuses": [
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-ai-image-generation-openai",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00",
+  "otherObservations": [
+    {
+      "operation": "default model gpt-image-1 was unavailable to this account and was absent from the returned model catalog",
+      "httpStatuses": [
+        200,
+        400
+      ],
+      "result": "account-model-availability",
+      "rejectionParameter": "model"
+    }
+  ]
+}

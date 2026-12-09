@@ -146,6 +146,9 @@ export async function renderPng(doc: CanvasDocument, options: RenderOptions): Pr
 
   const pixelWidth = Math.max(1, Math.round(targetWidth * dpi))
   const pixelHeight = Math.max(1, Math.round(targetHeight * dpi))
+  if (Math.max(pixelWidth, pixelHeight) > 32_768 || pixelWidth * pixelHeight > 64_000_000) {
+    throw new RangeError('Requested PNG dimensions exceed the canvas raster limit')
+  }
 
   const mod = await loadCanvasModule()
   const canvas = mod.createCanvas(pixelWidth, pixelHeight)

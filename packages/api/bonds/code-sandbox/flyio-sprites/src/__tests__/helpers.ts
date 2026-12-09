@@ -12,6 +12,7 @@ import type {
   SpriteLike,
   SpritesClientLike,
 } from '../provider.js'
+import type { ServiceSpec } from '../services.js'
 
 /** Knobs for a fake sprite. */
 export interface FakeSpriteOptions {
@@ -25,7 +26,7 @@ export interface FakeSpriteOptions {
   /** Directory listings served by readdir; missing path throws ENOENT. */
   dirs?: Record<string, SpriteDirentLike[]>
   /** Service definitions returned by getService (by name). */
-  services?: Record<string, { cmd: string; args: string[]; dir?: string }>
+  services?: Record<string, Omit<ServiceSpec, 'name'>>
   /** When set, createService overwrites `services[name]` with the request. */
   applyServiceCreates?: boolean
 }
@@ -49,7 +50,7 @@ export interface FakeSprite extends SpriteLike {
  */
 export function fakeSprite(options: FakeSpriteOptions = {}): FakeSprite {
   const files: Record<string, string | Uint8Array> = { ...(options.files ?? {}) }
-  const services: Record<string, { cmd: string; args: string[]; dir?: string }> = {
+  const services: Record<string, Omit<ServiceSpec, 'name'>> = {
     ...(options.services ?? {}),
   }
   const fake: FakeSprite = {
@@ -106,8 +107,7 @@ export function fakeSprite(options: FakeSpriteOptions = {}): FakeSprite {
     createService: async (name: string, config: unknown) => {
       fake.serviceCreates.push({ name, config })
       if (options.applyServiceCreates !== false) {
-        const c = config as { cmd: string; args: string[]; dir?: string }
-        services[name] = { cmd: c.cmd, args: c.args, dir: c.dir }
+        services[name] = config as Omit<ServiceSpec, 'name'>
       }
       return (async function* () {
         yield { type: 'complete' }

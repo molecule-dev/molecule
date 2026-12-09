@@ -57,8 +57,8 @@ export const getAuthorizeUrl: OAuthAuthorizeUrlBuilder = ({
     return null
   }
   if (typeof state !== 'string' || !state.trim()) throw new Error('OAuth state is required')
-  const url = new URL(process.env.OAUTH_TWITTER_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
-  if (url.protocol !== 'https:' && url.protocol !== 'http:')
+  const url = URL.parse(process.env.OAUTH_TWITTER_AUTHORIZE_URL || DEFAULT_AUTHORIZE_URL)
+  if (!url || !['https:', 'http:'].includes(url.protocol) || url.username || url.password)
     throw new Error('OAuth authorize endpoint requires HTTP or HTTPS')
   url.searchParams.set(`response_type`, `code`)
   url.searchParams.set(`client_id`, clientId)

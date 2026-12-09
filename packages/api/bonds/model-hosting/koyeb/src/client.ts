@@ -71,19 +71,24 @@ export class KoyebClient {
   private async call<T>(method: string, path: string, body?: unknown): Promise<T | null> {
     const res = await fetch(`${this.baseUrl}${path}`, {
       method,
+      redirect: 'manual',
       headers: { authorization: `Bearer ${this.token()}`, 'content-type': 'application/json' },
       ...(body === undefined ? {} : { body: JSON.stringify(body) }),
     })
     if (res.status === 404) return null
     // Unparseable error body: fall back to {} — the throw below still carries
     // the HTTP status.
-    const json = (await res.json().catch((_error) => ({}))) as Record<string, unknown>
+    const payload: unknown = await res.json().catch((_error) => undefined)
+    const json =
+      payload && typeof payload === 'object' && !Array.isArray(payload)
+        ? (payload as Record<string, unknown>)
+        : {}
     if (!res.ok) {
-      throw new KoyebApiError(
-        `Koyeb ${method} ${path} failed (${res.status}): ${String(json.message ?? json.error ?? 'no message')}`,
-        res.status,
-        typeof json.code === 'string' ? json.code : undefined,
-      )
+      const code =
+        typeof json.code === 'string' && /^[a-zA-Z0-9_]{1,50}$/.test(json.code)
+          ? json.code
+          : undefined
+      throw new KoyebApiError(`Koyeb ${method} failed (${res.status})`, res.status, code)
     }
     return json as T
   }
@@ -159,8 +164,9 @@ export class KoyebClient {
         'GET',
         `/v1/services?limit=100&offset=${offset}`,
       )
-      out.push(...(res?.services ?? []))
-      if (!res?.has_next) return out
+      const page = res?.services ?? []
+      out.push(...page)
+      if (!res?.has_next || page.length === 0) return out
     }
   }
 

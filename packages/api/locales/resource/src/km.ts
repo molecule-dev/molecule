@@ -8,5 +8,7 @@ export const km: ResourceTranslations = {
   'resource.error.unableToDelete': 'មិនអាចលុប {{name}} បាន។',
   'resource.error.notFound': 'រកមិនឃើញ។',
   'resource.error.badRequest': 'សំណើមិនត្រឹមត្រូវ។',
+  'resource.error.invalidPageParent': 'ទំព័រមេរបស់វិគីមិនត្រឹមត្រូវទេ',
+  'resource.error.pageSlugConflict': 'មានទំព័រមួយកំពុងប្រើឧបករណ៍សម្គាល់ URL នេះរួចហើយ',
   'resource.error.unauthorized': 'គ្មានការអនុញ្ញាត។',
 }

@@ -116,8 +116,10 @@ describe('paymentRecordService.store', () => {
       code: 'SQLITE_CONSTRAINT_NOTNULL',
     })
     mockCreate.mockRejectedValueOnce(error)
-    await expect(paymentRecordService.store(record)).resolves.toBeUndefined()
-    expect(mockLogger.error).toHaveBeenCalledWith('Failed to store payment record:', error)
+    await expect(paymentRecordService.store(record)).rejects.toBe(error)
+    expect(mockLogger.error).toHaveBeenCalledWith('Failed to store payment record:', {
+      type: 'Error',
+    })
   })
 
   it('should handle null receipt', async () => {
@@ -155,15 +157,11 @@ describe('paymentRecordService.store', () => {
     const dbError = new Error('Connection failed')
     mockCreate.mockRejectedValueOnce(dbError)
 
-    await paymentRecordService.store(record)
+    await expect(paymentRecordService.store(record)).rejects.toBe(dbError)
 
-    expect(mockLogger.error).toHaveBeenCalledWith('Failed to store payment record:', dbError)
-  })
-
-  it('should not throw on database failure', async () => {
-    mockCreate.mockRejectedValueOnce(new Error('Connection failed'))
-
-    await expect(paymentRecordService.store(record)).resolves.toBeUndefined()
+    expect(mockLogger.error).toHaveBeenCalledWith('Failed to store payment record:', {
+      type: 'Error',
+    })
   })
 })
 

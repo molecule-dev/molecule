@@ -56,6 +56,11 @@ describe('toBooking', () => {
 
     expect(booking.metadata).toBeUndefined()
   })
+
+  it('preserves metadata already decoded by the database', () => {
+    const metadata = { attendees: 5 }
+    expect(toBooking({ ...BASE_ROW, metadata }).metadata).toEqual(metadata)
+  })
 })
 
 describe('computeEndTime', () => {

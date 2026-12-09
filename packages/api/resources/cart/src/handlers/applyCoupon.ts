@@ -1,10 +1,10 @@
-import { create as dbCreate, findMany, findOne, updateById } from '@molecule/api-database'
+import { findOne } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import type { ApplyCouponInput, CartItemRow, CartRow } from '../types.js'
-import { assembleCart } from '../utilities.js'
+import { requireCart, updateCart, withCartOwner } from '../cart-store.js'
+import type { ApplyCouponInput } from '../types.js'
 
 /**
  * Applies a coupon code to the user's cart. The coupon is validated by looking
@@ -34,19 +34,25 @@ export async function applyCoupon(req: MoleculeRequest, res: MoleculeResponse): 
   }
 
   try {
-    // Look up coupon in database
-    const couponRecord = await findOne<{
-      id: string
-      code: string
-      type: 'percentage' | 'fixed'
-      value: number
-      active: boolean
-    }>('coupons', [
-      { field: 'code', operator: '=', value: input.code },
-      { field: 'active', operator: '=', value: true },
-    ])
-
-    if (!couponRecord) {
+    const cart = await withCartOwner(userId, async () => {
+      const coupon = await findOne<{
+        code: string
+        type: 'percentage' | 'fixed'
+        value: number | string
+      }>('coupons', [
+        { field: 'code', operator: '=', value: input.code },
+        { field: 'active', operator: '=', value: true },
+      ])
+      if (!coupon) return null
+      return updateCart(await requireCart(userId), {
+        coupon: JSON.stringify({
+          code: coupon.code,
+          type: coupon.type,
+          value: Number(coupon.value),
+        }),
+      })
+    })
+    if (!cart) {
       res.status(404).json({
         error: t('cart.error.couponNotFound', undefined, {
           defaultValue: 'Coupon not found or inactive',
@@ -56,36 +62,8 @@ export async function applyCoupon(req: MoleculeRequest, res: MoleculeResponse): 
       return
     }
 
-    let cartRow = await findOne<CartRow>('carts', [
-      { field: 'userId', operator: '=', value: userId },
-    ])
-    if (!cartRow) {
-      const result = await dbCreate<CartRow>('carts', { userId })
-      cartRow = result.data!
-    }
-
-    const couponData = JSON.stringify({
-      code: couponRecord.code,
-      type: couponRecord.type,
-      value: couponRecord.value,
-    })
-
-    await updateById('carts', cartRow.id, {
-      coupon: couponData,
-      updatedAt: new Date().toISOString(),
-    })
-
-    const itemRows = await findMany<CartItemRow>('cart_items', {
-      where: [{ field: 'cartId', operator: '=', value: cartRow.id }],
-      orderBy: [{ field: 'createdAt', direction: 'asc' }],
-    })
-
-    const updatedCartRow = (await findOne<CartRow>('carts', [
-      { field: 'id', operator: '=', value: cartRow.id },
-    ]))!
-
     logger.debug('Coupon applied', { userId })
-    res.json(assembleCart(updatedCartRow, itemRows))
+    res.json(cart)
   } catch (error) {
     logger.error('Failed to apply coupon', { userId, error })
     res.status(500).json({

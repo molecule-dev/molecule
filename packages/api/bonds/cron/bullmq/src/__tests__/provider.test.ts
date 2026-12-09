@@ -27,12 +27,13 @@ interface CapturedConnection {
   port?: number
   password?: string
   db?: number
-  url?: string
+  username?: string
   tls?: unknown
 }
 
 interface MockQueueInstance {
   upsertJobScheduler: ReturnType<typeof vi.fn>
+  getJobScheduler: ReturnType<typeof vi.fn>
   removeJobScheduler: ReturnType<typeof vi.fn>
   close: ReturnType<typeof vi.fn>
   on: ReturnType<typeof vi.fn>
@@ -53,6 +54,7 @@ interface MockWorkerInstance {
 vi.mock('bullmq', () => {
   class MockQueue implements MockQueueInstance {
     upsertJobScheduler = vi.fn().mockResolvedValue({ id: 'mock-job-id' })
+    getJobScheduler = vi.fn().mockResolvedValue(undefined)
     removeJobScheduler = vi.fn().mockResolvedValue(true)
     close = vi.fn().mockResolvedValue(undefined)
     on = vi.fn()
@@ -169,9 +171,26 @@ describe('bullmq cron provider', () => {
       const url = 'rediss://redis.example.com:6380'
       createProvider({ connection: { url } })
       const { queue, worker } = lastMocks()
-      expect(queue.opts.connection?.url).toBe(url)
+      expect(queue.opts.connection).toMatchObject({ host: 'redis.example.com', port: 6380 })
       expect(queue.opts.connection?.tls).toEqual({})
       expect(worker.opts.connection?.tls).toEqual({})
+    })
+
+    it('uses the full URL without logging its authentication data or raw errors', () => {
+      const marker = 'synthetic-private-value'
+      createProvider({
+        connection: { host: 'ignored', url: `redis://account:${marker}@redis.internal:6380/4` },
+      })
+      const { queue, worker } = lastMocks()
+      expect(queue.opts.connection).toMatchObject({
+        host: 'redis.internal',
+        port: 6380,
+        username: 'account',
+        password: marker,
+        db: 4,
+      })
+      findListener(worker.on, 'error')(new Error(marker))
+      expect(JSON.stringify(mockLogger.error.mock.calls)).not.toContain(marker)
     })
 
     it('an explicit tls config wins even when a rediss:// url is also present', () => {
@@ -193,7 +212,7 @@ describe('bullmq cron provider', () => {
     it('a plaintext redis:// url does NOT enable tls', () => {
       createProvider({ connection: { url: 'redis://localhost:6379' } })
       const { queue } = lastMocks()
-      expect(queue.opts.connection?.url).toBe('redis://localhost:6379')
+      expect(queue.opts.connection).toMatchObject({ host: 'localhost', port: 6379 })
       expect(queue.opts.connection!.tls).toBeUndefined()
     })
 
@@ -244,7 +263,7 @@ describe('bullmq cron provider', () => {
       ).rejects.toThrow('init boom')
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringContaining("Cron job handler threw for 'init-job'"),
-        expect.objectContaining({ error }),
+        expect.objectContaining({ errorType: 'Error' }),
       )
     })
   })
@@ -402,11 +421,13 @@ describe('bullmq cron provider', () => {
       const error = new Error('handler exploded')
       await p.schedule('flaky', '* * * * *', vi.fn().mockRejectedValue(error))
 
-      await expect(worker.processor({ name: 'flaky' })).rejects.toThrow('handler exploded')
+      await expect(worker.processor({ name: 'flaky' })).rejects.toThrow(
+        'The scheduled cron handler failed.',
+      )
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringContaining("Cron job handler threw for 'flaky'"),
-        expect.objectContaining({ error, jobId: 'flaky' }),
+        expect.objectContaining({ errorType: 'Error', jobId: 'flaky' }),
       )
     })
 
@@ -452,13 +473,13 @@ describe('bullmq cron provider', () => {
       findListener(worker.on, 'error')(new Error('ECONNREFUSED'))
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringMatching(/BullMQ cron worker error.*redis\.internal:6380/),
-        expect.objectContaining({ error: expect.any(Error) }),
+        expect.objectContaining({ errorType: 'Error' }),
       )
 
       findListener(queue.on, 'error')(new Error('ECONNREFUSED'))
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringMatching(/BullMQ cron queue error.*redis\.internal:6380/),
-        expect.objectContaining({ error: expect.any(Error) }),
+        expect.objectContaining({ errorType: 'Error' }),
       )
     })
 
@@ -541,7 +562,7 @@ describe('bullmq cron provider', () => {
 
       expect(mockLogger.error).toHaveBeenCalledWith(
         expect.stringContaining("Cron job handler threw for 'manual-run' during runNow"),
-        expect.objectContaining({ error, jobId: 'manual-run' }),
+        expect.objectContaining({ errorType: 'Error', jobId: 'manual-run' }),
       )
     })
   })

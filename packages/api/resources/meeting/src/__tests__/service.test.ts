@@ -253,6 +253,14 @@ describe('action items — meeting-scope IDOR', () => {
     expect(mockCreate.mock.calls[0][1].is_completed).toBe(false)
   })
 
+  it('returns PostgreSQL due dates as calendar dates', async () => {
+    mockFindById.mockResolvedValue(makeMeeting())
+    mockCreate.mockResolvedValue({ data: { ...makeActionItem(), due_date: new Date(2027, 1, 3) } })
+
+    const item = await createActionItem('m-1', 'user-1', { description: 'TODO' })
+    expect(item?.due_date).toBe('2027-02-03')
+  })
+
   it('updateActionItem refuses item from a different meeting', async () => {
     mockFindById
       .mockResolvedValueOnce(makeMeeting()) // meeting check ok

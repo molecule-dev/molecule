@@ -45,17 +45,42 @@ export interface ServiceSpec {
 async function getServiceOrNull(
   sprite: SpriteLike,
   name: string,
-): Promise<{ cmd: string; args: string[]; dir?: string } | null> {
+): Promise<Omit<ServiceSpec, 'name'> | null> {
   try {
-    return (await sprite.getService(name)) as {
-      cmd: string
-      args: string[]
-      dir?: string
-    }
+    return (await sprite.getService(name)) as Omit<ServiceSpec, 'name'>
   } catch (error) {
     if (/not found/i.test(String((error as Error)?.message ?? ''))) return null
     throw error
   }
+}
+
+/**
+ * Checks the fields a caller supplied and always reconciles the working directory.
+ *
+ * @param definition - The service reported by Sprites.
+ * @param desired - The requested service.
+ * @returns Whether the applied definition matches.
+ */
+function matchesDefinition(
+  definition: Omit<ServiceSpec, 'name'> | null,
+  desired: ServiceSpec,
+): boolean {
+  if (!definition) return false
+  if (
+    definition.cmd !== desired.cmd ||
+    JSON.stringify(definition.args) !== JSON.stringify(desired.args) ||
+    (definition.dir ?? '') !== (desired.dir ?? '') ||
+    (desired.httpPort !== undefined && definition.httpPort !== desired.httpPort)
+  )
+    return false
+  if (desired.env === undefined) return true
+  const currentEnv = definition.env ?? {}
+  return (
+    Object.keys(currentEnv).length === Object.keys(desired.env).length &&
+    Object.entries(desired.env).every(
+      ([key, value]) => Object.hasOwn(currentEnv, key) && currentEnv[key] === value,
+    )
+  )
 }
 
 /**
@@ -70,11 +95,7 @@ async function getServiceOrNull(
  */
 export async function ensureService(sprite: SpriteLike, spec: ServiceSpec): Promise<void> {
   const existing = await getServiceOrNull(sprite, spec.name)
-  const definitionMatches =
-    existing !== null &&
-    existing.cmd === spec.cmd &&
-    JSON.stringify(existing.args) === JSON.stringify(spec.args) &&
-    (existing.dir ?? '') === (spec.dir ?? '')
+  const definitionMatches = matchesDefinition(existing, spec)
 
   if (existing && !definitionMatches) {
     // Stop first — a PUT while running is silently ignored (see module docs).
@@ -94,7 +115,7 @@ export async function ensureService(sprite: SpriteLike, spec: ServiceSpec): Prom
       args: spec.args,
       ...(spec.dir ? { dir: spec.dir } : {}),
       ...(spec.env ? { env: spec.env } : {}),
-      ...(spec.httpPort ? { http_port: spec.httpPort } : {}),
+      ...(spec.httpPort !== undefined ? { httpPort: spec.httpPort } : {}),
     })
     // Drain the startup log stream so the create settles; the definition
     // check below is the actual success signal.
@@ -109,12 +130,7 @@ export async function ensureService(sprite: SpriteLike, spec: ServiceSpec): Prom
   }
 
   const final = await getServiceOrNull(sprite, spec.name)
-  const took =
-    final !== null &&
-    final.cmd === spec.cmd &&
-    JSON.stringify(final.args) === JSON.stringify(spec.args) &&
-    (final.dir ?? '') === (spec.dir ?? '')
-  if (!took) {
+  if (!matchesDefinition(final, spec)) {
     throw new Error(
       t(
         'codeSandbox.sprites.error.serviceDefinition',

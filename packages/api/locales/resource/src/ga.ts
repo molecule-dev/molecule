@@ -8,5 +8,7 @@ export const ga: ResourceTranslations = {
   'resource.error.unableToDelete': 'Ní féidir {{name}} a scriosadh.',
   'resource.error.notFound': 'Gan aimsiú.',
   'resource.error.badRequest': 'Droch-iarratas.',
+  'resource.error.invalidPageParent': 'Tá an máthairleathanach vicí neamhbhailí',
+  'resource.error.pageSlugConflict': 'Tá an t-aitheantóir URL seo in úsáid cheana ag leathanach',
   'resource.error.unauthorized': 'Neamhúdaraithe.',
 }

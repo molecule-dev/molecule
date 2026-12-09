@@ -89,13 +89,16 @@ export const createQueue = (
   })
 
   const workers: Map<string, Worker> = new Map()
+  const closingWorkers = new Set<Promise<void>>()
 
   registerCleanup?.(async () => {
-    for (const worker of workers.values()) {
-      await worker.close()
+    try {
+      await Promise.all([...workers.values()].map((worker) => worker.close()))
+      await Promise.all(closingWorkers)
+    } finally {
+      workers.clear()
+      await bullQueue.close()
     }
-    workers.clear()
-    await bullQueue.close()
   })
 
   return {
@@ -166,6 +169,7 @@ export const createQueue = (
       // BullMQ doesn't have a direct "receive" like SQS
       // We get jobs that are waiting
       const maxMessages = options?.maxMessages ?? 10
+      if (maxMessages <= 0) return []
       const waitingJobs = await withConnectionErrorContext(queueName, () =>
         bullQueue.getJobs(['waiting'], 0, maxMessages - 1),
       )
@@ -193,15 +197,18 @@ export const createQueue = (
             // `moveToFailed` mid-processing corrupts the worker's lock state.
             rejected = true
           }
-          await handler(receivedMessage)
-          if (rejected) {
-            throw new Error(`Message ${job.id} rejected via nack() — requeueing for retry`)
-          }
+          await Promise.resolve(receivedMessage)
+            .then(handler)
+            .catch((_error) => {
+              // BullMQ persists the rejection message, so omit application diagnostics.
+              throw new Error('The Redis queue subscriber failed.')
+            })
+          if (rejected) throw new Error('The Redis queue subscriber rejected the message.')
         },
         {
           connection: connections.worker,
           prefix,
-          concurrency: options?.maxMessages ?? 1,
+          concurrency: Math.max(1, options?.maxMessages ?? 1),
         },
       )
 
@@ -209,12 +216,12 @@ export const createQueue = (
         logger.debug(`BullMQ job ${job.id} completed`)
       })
 
-      worker.on('failed', (job, error) => {
-        logger.error(`BullMQ job ${job?.id} failed:`, error)
+      worker.on('failed', (job) => {
+        logger.error(`BullMQ job ${job?.id} failed`)
       })
 
-      worker.on('error', (error) => {
-        logger.error('BullMQ worker error:', error)
+      worker.on('error', () => {
+        logger.error('BullMQ worker error')
       })
 
       workers.set(workerId, worker)
@@ -222,9 +229,12 @@ export const createQueue = (
       return () => {
         const w = workers.get(workerId)
         if (w) {
-          w.close().catch((error) => {
-            logger.error('BullMQ worker close error:', error)
+          const closing = w.close().catch((_error) => {
+            // Closing reports an operational failure without exposing connection data.
+            logger.error('BullMQ worker close error')
           })
+          closingWorkers.add(closing)
+          void closing.then(() => closingWorkers.delete(closing))
           workers.delete(workerId)
         }
       }

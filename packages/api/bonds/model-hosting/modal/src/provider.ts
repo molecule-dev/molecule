@@ -5,7 +5,7 @@
  */
 
 // Side-effect import: registers this bond's secret definitions.
-import { mkdtemp, writeFile } from 'node:fs/promises'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -24,7 +24,7 @@ import type {
 import { assertDeployable } from '@molecule/api-model-hosting'
 import { configNotConfiguredError } from '@molecule/api-secrets'
 
-import { appSource, gpuFor, MODAL_GPUS } from './app-source.js'
+import { appSource, gpuFor, MODAL_GPUS, modalSecretEnvironment } from './app-source.js'
 import {
   endpointUrl,
   MODAL_FUNCTION_NAME,
@@ -45,6 +45,9 @@ export const MODAL_CAPABILITIES: ProviderCapabilities = {
 }
 
 const DEFAULT_TIMEOUT_MS = 15 * 60_000
+type EndpointDetails = Pick<ModelEndpoint, 'region' | 'accelerator' | 'scaling'> & {
+  access?: ModelEndpointSpec['access']
+}
 
 /**
  * Dated Modal list prices, USD per second (modal.com/pricing, 2026-09-30;
@@ -100,8 +103,8 @@ class ModalModelHosting implements ModelHostingProvider {
   readonly capabilities = MODAL_CAPABILITIES
   private readonly client: ModalClient
   private readonly cfg: ModalConfig
-  /** The last spec deployed per app name — `scale` re-derives nothing else. */
-  private readonly deployed = new Map<string, ModelEndpointSpec>()
+  /** Endpoint details that the CLI does not expose. */
+  private readonly deployed = new Map<string, EndpointDetails>()
 
   /**
    * Creates the provider.
@@ -138,6 +141,7 @@ class ModalModelHosting implements ModelHostingProvider {
     this.credentials()
     const workspace = this.workspace()
     const c = resolve(this.cfg)
+    const url = endpointUrl({ workspace, environmentSuffix: c.environmentSuffix }, spec.name)
     if (spec.access === 'private' && !(c.proxyTokenId && c.proxyTokenSecret)) {
       throw configNotConfiguredError(
         'MODAL_PROXY_TOKEN_ID / MODAL_PROXY_TOKEN_SECRET',
@@ -149,12 +153,20 @@ class ModalModelHosting implements ModelHostingProvider {
       startupTimeoutSeconds: c.startupTimeoutSeconds ?? 600,
     })
     const dir = await mkdtemp(join(tmpdir(), 'mol-model-hosting-modal-'))
-    await writeFile(join(dir, 'app.py'), source)
-    opts.log?.(`modal: deploying app "${spec.name}" (${spec.image})`)
-    await this.client.deploy(dir, spec.name)
-    const url = endpointUrl({ workspace, environmentSuffix: c.environmentSuffix }, spec.name)
+    try {
+      await writeFile(join(dir, 'app.py'), source, { mode: 0o600 })
+      opts.log?.(`modal: deploying ${spec.name}`)
+      await this.client.deploy(dir, spec.name, modalSecretEnvironment(spec))
+    } finally {
+      await rm(dir, { recursive: true, force: true })
+    }
+    this.deployed.set(spec.name, {
+      region: spec.region,
+      accelerator: spec.accelerator,
+      scaling: spec.scaling,
+      access: spec.access,
+    })
     const ready = await this.waitHealthy(spec, url, opts)
-    this.deployed.set(spec.name, spec)
     return ready
   }
 
@@ -168,29 +180,37 @@ class ModalModelHosting implements ModelHostingProvider {
   ): Promise<ModelEndpoint> {
     const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS
     const deadline = Date.now() + timeoutMs
-    const interval = resolve(this.cfg).pollIntervalMs ?? 5000
+    const interval = Math.max(1, resolve(this.cfg).pollIntervalMs)
     const headers = spec.access === 'private' ? await this.authHeaders(spec.name) : {}
-    for (;;) {
+    while (Date.now() < deadline) {
       try {
-        const res = await fetch(`${url}${spec.healthPath}`, { headers: { ...headers } })
+        const res = await fetch(`${url}${spec.healthPath}`, {
+          headers,
+          redirect: 'manual',
+          signal: AbortSignal.timeout(
+            Math.max(1, Math.min(10_000, Math.ceil(deadline - Date.now()))),
+          ),
+        })
+        void res.body?.cancel().catch((_error) => {
+          // The response status is sufficient when a stream has already closed.
+        })
         if (res.ok) {
-          opts.log?.(`modal: ${spec.name} healthy at ${url}`)
+          opts.log?.(`modal: ${spec.name} healthy`)
           return this.endpoint(spec, url, 'ready')
         }
         opts.log?.(`modal: health ${res.status}, retrying`)
-      } catch (e) {
-        opts.log?.(`modal: health check error (${(e as Error).message}), retrying`)
+      } catch (_error) {
+        opts.log?.('modal: health probe failed, retrying')
       }
-      if (Date.now() + interval > deadline) {
-        return this.endpoint(
-          spec,
-          url,
-          'failed',
-          `health path not ready after ${Math.round(timeoutMs / 1000)} s`,
-        )
-      }
+      if (Date.now() + interval >= deadline) break
       await new Promise((r) => setTimeout(r, interval))
     }
+    return this.endpoint(
+      spec,
+      url,
+      'failed',
+      `health path not ready after ${Math.round(timeoutMs / 1000)} s`,
+    )
   }
 
   /** Builds the endpoint record for a spec this provider deployed. */
@@ -261,13 +281,31 @@ class ModalModelHosting implements ModelHostingProvider {
       )
     }
     this.credentials()
+    if (
+      scaling.minInstances < 0 ||
+      scaling.maxInstances < 1 ||
+      scaling.minInstances > scaling.maxInstances ||
+      scaling.idleTimeoutSeconds < 2 ||
+      scaling.idleTimeoutSeconds > 1200 ||
+      ![scaling.minInstances, scaling.maxInstances, scaling.idleTimeoutSeconds].every(
+        Number.isFinite,
+      )
+    ) {
+      throw new Error('model-hosting (modal): invalid autoscaler bounds')
+    }
+    const ep = await this.get(id)
+    if (!ep) throw new Error(`model-hosting (modal): no endpoint ${id}`)
     await this.client.updateAutoscaler(id, MODAL_FUNCTION_NAME, {
       minInstances: scaling.minInstances,
       maxInstances: scaling.maxInstances,
       idleTimeoutSeconds: scaling.idleTimeoutSeconds,
     })
-    const ep = await this.get(id)
-    if (!ep) throw new Error(`model-hosting (modal): no endpoint ${id}`)
+    this.deployed.set(id, {
+      region: ep.region,
+      accelerator: ep.accelerator,
+      scaling,
+      access: this.deployed.get(id)?.access,
+    })
     return { ...ep, scaling }
   }
 
@@ -289,6 +327,7 @@ class ModalModelHosting implements ModelHostingProvider {
    */
   async authHeaders(id: string): Promise<Record<string, string>> {
     const c = resolve(this.cfg)
+    if (this.deployed.get(id)?.access === 'public') return {}
     if (c.proxyTokenId && c.proxyTokenSecret) {
       return { 'Modal-Key': c.proxyTokenId, 'Modal-Secret': c.proxyTokenSecret }
     }

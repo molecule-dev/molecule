@@ -65,11 +65,20 @@ export async function listMessagesHandler(
     return
   }
 
-  const before = typeof req.query.before === 'string' ? req.query.before : undefined
+  const cursor =
+    typeof req.query.before === 'string' && req.query.before
+      ? new Date(req.query.before)
+      : undefined
+  if (cursor && !Number.isFinite(cursor.getTime())) {
+    res
+      .status(400)
+      .json({ error: 'Invalid message timestamp', errorKey: 'message.error.validationFailed' })
+    return
+  }
   const limit = Math.min(MAX_LIST_LIMIT, Math.max(1, parseInt(req.query.limit as string, 10) || 50))
 
   try {
-    const messages = await listMessages(threadId, { before, limit })
+    const messages = await listMessages(threadId, { before: cursor?.toISOString(), limit })
     res.json({ data: messages, limit })
   } catch (error) {
     logger.error('Failed to list messages', { threadId, error })

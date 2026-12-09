@@ -40,3 +40,6 @@ CREATE TABLE IF NOT EXISTS "inventory_movements" (
 
 CREATE INDEX IF NOT EXISTS "idx_inventory_movements_product_created"
   ON "inventory_movements" ("productId", "createdAt" DESC);
+
+-- Reservations created before ownership was introduced remain admin-only.
+ALTER TABLE "inventory_reservations" ADD COLUMN IF NOT EXISTS "userId" TEXT CHECK (length("userId") > 0);

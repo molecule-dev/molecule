@@ -20,7 +20,15 @@
 
 import type { spawn } from 'node:child_process'
 import { EventEmitter } from 'node:events'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 
@@ -334,6 +342,7 @@ describe('processAudioRenderJob', () => {
 
     const promise = processAudioRenderJob(payload, { spawn })
     await Promise.resolve()
+    writeFileSync(spawn.mock.calls[0]![1].at(-1)!, 'rendered')
     fakeChild.emit('close', 0)
 
     const result = await promise
@@ -346,6 +355,7 @@ describe('processAudioRenderJob', () => {
     expect(getJob(job.id)?.status).toBe('completed')
     expect(getJob(job.id)?.startedAt).toBeInstanceOf(Date)
     expect(getJob(job.id)?.finishedAt).toBeInstanceOf(Date)
+    rmSync(job.outputPath, { force: true })
   })
 
   it('marks the job failed when ffmpeg exits non-zero', async () => {
@@ -364,7 +374,7 @@ describe('processAudioRenderJob', () => {
 
     const result = await promise
     expect(result.status).toBe('failed')
-    expect(result.error).toContain('mock ffmpeg error')
+    expect(result.error).toBe('ffmpeg exited with code 1')
     expect(getJob(job.id)?.status).toBe('failed')
   })
 
@@ -379,6 +389,28 @@ describe('processAudioRenderJob', () => {
     const result = await processAudioRenderJob(payload, { spawn })
     expect(result.status).toBe('cancelled')
     expect(spawn).not.toHaveBeenCalled()
+  })
+
+  it('preserves existing output when a running render is cancelled', async () => {
+    const working = mkdtempSync(join(tmpdir(), 'audio-cancel-'))
+    try {
+      const outputPath = join(working, 'audio.wav')
+      writeFileSync(outputPath, 'existing output')
+      const job = await renderAudio(sampleSession, { format: 'wav', outputPath })
+      const payload = getMockProvider().queues.get('audio-render')!.messages[0]!
+        .body as AudioRenderJobPayload
+      const fakeChild = makeFakeChild()
+      const spawn = vi.fn<SpawnFunction>(() => fakeChild)
+      const pending = processAudioRenderJob(payload, { spawn })
+      const staged = spawn.mock.calls[0]![1].at(-1)!
+      writeFileSync(staged, 'discarded render')
+      expect(cancelRender(job.id)).toBe(true)
+      fakeChild.emit('close', 0)
+      expect((await pending).status).toBe('cancelled')
+      expect(readFileSync(outputPath, 'utf8')).toBe('existing output')
+    } finally {
+      rmSync(working, { force: true, recursive: true })
+    }
   })
 
   it('reports a spawn-error as a failure', async () => {
@@ -410,11 +442,13 @@ describe('processAudioRenderJob', () => {
       const spawn = vi.fn<SpawnFunction>(() => fakeChild)
       const promise = processAudioRenderJob(payload, { spawn })
       await Promise.resolve()
+      writeFileSync(spawn.mock.calls[0]![1].at(-1)!, 'rendered')
       fakeChild.emit('close', 0)
       await promise
 
       expect(spawn).toHaveBeenCalledTimes(1)
       expect(spawn.mock.calls[0]![0]).toBe('/env/bin/ffmpeg')
+      rmSync(job.outputPath, { force: true })
     } finally {
       if (original === undefined) delete process.env.FFMPEG_PATH
       else process.env.FFMPEG_PATH = original
@@ -516,12 +550,14 @@ describe('AudioJobStore injection (split-process status fix)', () => {
     const spawn = vi.fn<SpawnFunction>(() => fakeChild)
     const promise = processAudioRenderJob(payload, { spawn })
     await Promise.resolve()
+    writeFileSync(spawn.mock.calls[0]![1].at(-1)!, 'rendered')
     fakeChild.emit('close', 0)
     await promise
 
     // ...and getRenderStatus (reading the shared store) observes the transition.
     expect(getRenderStatus(job.id)?.status).toBe('completed')
     expect(shared.get(job.id)?.status).toBe('completed')
+    rmSync(job.outputPath, { force: true })
   })
 
   it('setAudioJobStore(undefined) resets to a fresh in-memory store', async () => {

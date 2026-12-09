@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_configured_ai_vendors.py::test_live_chat_returns_input_sensitive_completions",
+  "result": "passed",
+  "operations": [
+    {
+      "test": "python/tests/test_configured_ai_vendors.py::test_live_chat_returns_input_sensitive_completions[zhipu]",
+      "operation": "stream and non-stream chat completions with different requested output, terminal events, and positive token usage",
+      "httpStatuses": [
+        200,
+        200
+      ],
+      "result": "passed"
+    }
+  ],
+  "package": "@molecule/api-ai-zhipu",
+  "checkedAt": "2026-12-09T08:28:09.520196+00:00"
+}

@@ -178,13 +178,15 @@ const parseHTML = (html: string): HTMLNode[] => {
  * @returns The decoded text.
  */
 const decodeEntities = (text: string): string => {
-  return text
-    .replace(/&amp;/g, '&')
-    .replace(/&lt;/g, '<')
-    .replace(/&gt;/g, '>')
-    .replace(/&quot;/g, '"')
-    .replace(/&#39;/g, "'")
-    .replace(/&nbsp;/g, ' ')
+  const entities: Record<string, string> = {
+    '&amp;': '&',
+    '&lt;': '<',
+    '&gt;': '>',
+    '&quot;': '"',
+    '&#39;': "'",
+    '&nbsp;': ' ',
+  }
+  return text.replace(/&(?:amp|lt|gt|quot|#39|nbsp);/g, (entity) => entities[entity])
 }
 
 /**
@@ -415,7 +417,16 @@ const interpolateTemplate = (
       if (value == null || typeof value !== 'object') return ''
       value = (value as Record<string, unknown>)[part]
     }
-    return value == null ? '' : String(value)
+    const entities: Record<string, string> = {
+      '&': '&amp;',
+      '<': '&lt;',
+      '>': '&gt;',
+      '"': '&quot;',
+      "'": '&#39;',
+    }
+    return value == null
+      ? ''
+      : String(value).replace(/[&<>"']/g, (character) => entities[character])
   })
 }
 

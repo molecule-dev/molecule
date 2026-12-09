@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "b3082a95f7187522b0f1cd5d85bd18ca191cefb9",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "livekit/livekit-server@sha256:d8b1107d9234af8c84f5f219e02401fc176023a3564dab1550c6d14befa596de",
+  "test": "python/tests/test_video_rooms.py::test_livekit_matches_original_sdk_through_twirp",
+  "operations": [
+    "cross-runtime-room-create",
+    "live-room-read",
+    "signed-owner-grants",
+    "signed-guest-grants",
+    "idempotent-room-removal"
+  ],
+  "result": "passed"
+}

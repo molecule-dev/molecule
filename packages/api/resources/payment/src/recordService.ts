@@ -116,9 +116,8 @@ export const paymentRecordService: PaymentRecordService = {
           cause: error,
         })
       }
-      // Non-conflict failure (e.g. connection error): log and swallow as before —
-      // a transient storage failure must not block an otherwise-verified grant.
-      logger.error('Failed to store payment record:', error)
+      // An entitlement needs a durable owner before it can be granted.
+      logger.error('Failed to store payment record:', { type: (error as Error)?.name })
       analytics
         .track({
           name: 'payment.record_store_failed',
@@ -132,6 +131,7 @@ export const paymentRecordService: PaymentRecordService = {
             platformKey: record.platformKey,
           })
         })
+      throw error
     }
   },
 
@@ -153,7 +153,7 @@ export const paymentRecordService: PaymentRecordService = {
       // This is intentionally database-specific per DataStore docs:
       // "For complex queries not covered by this interface, use the raw DatabasePool.query() method instead."
       const result = await query<{ userId: string }>(
-        `SELECT "userId" FROM "${tableName}" WHERE "platformKey" = $1 AND "data"->>$2 = $3 LIMIT 1`,
+        `SELECT "userId" FROM "${tableName}" WHERE "platformKey" = $1 AND "data"->>CAST($2 AS text) = $3 ORDER BY "updatedAt" DESC LIMIT 1`,
         [platformKey, key, value],
       )
 

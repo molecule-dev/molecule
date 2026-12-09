@@ -30,7 +30,7 @@ export async function listThreads(req: MoleculeRequest, res: MoleculeResponse): 
   }
 
   const limit = Math.min(MAX_LIST_LIMIT, Math.max(1, parseInt(req.query.limit as string, 10) || 50))
-  const offset = parseInt(req.query.offset as string, 10) || 0
+  const offset = Math.min(2_147_483_647, Math.max(0, parseInt(req.query.offset as string, 10) || 0))
 
   try {
     const threads = await listThreadsForParticipant(userId, { limit, offset })

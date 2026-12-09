@@ -8,5 +8,7 @@ export const is: ResourceTranslations = {
   'resource.error.unableToDelete': 'Ekki tókst að eyða {{name}}.',
   'resource.error.notFound': 'Fannst ekki.',
   'resource.error.badRequest': 'Ógild beiðni.',
+  'resource.error.invalidPageParent': 'Ógild yfirsiða í wiki',
+  'resource.error.pageSlugConflict': 'Síða notar nú þegar þetta vefslóðarauðkenni',
   'resource.error.unauthorized': 'Óheimilt.',
 }

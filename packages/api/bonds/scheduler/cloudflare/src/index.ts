@@ -55,6 +55,9 @@
  * - **Status counters live in the isolate and do not persist.** They are useful
  *   for the current invocation, not as a run history — persist to D1/KV if you
  *   need that.
+ * - Overlapping invocations in the same isolate return the current status
+ *   without starting another sweep. Failed tasks report an error class in
+ *   status and logs so task exception contents remain private.
  * - **Wrap `runDueTasks()` in `ctx.waitUntil()`** so the invocation is not
  *   cut short. The scheduled handler has a 15-minute budget; a sweep that
  *   exceeds it is killed mid-task.

@@ -123,23 +123,48 @@ export const provider: EmailTransport = {
 }
 
 /**
+ * Report the SES failure class without surfacing the SDK's private request data.
+ * @param error - SDK or transport error observed during delivery.
+ * @returns A credential-safe delivery error.
+ */
+function publicDeliveryError(error: unknown): Error {
+  const failure = error as { name?: string; $metadata?: { httpStatusCode?: number } } | null
+  const status = failure?.$metadata?.httpStatusCode
+  if (typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600) {
+    trackBondFailure({
+      bond: 'emails-ses',
+      operation: 'send',
+      error: { name: `SesHttp${status}` },
+    })
+    return new Error(`AWS SES email request returned HTTP ${status}.`)
+  }
+  trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name: 'SesError' } })
+  if (failure?.name === 'CredentialsProviderError') {
+    return Object.assign(new Error('AWS SES credentials are required for email delivery.'), {
+      status: 503,
+      errorKey: 'config.notConfigured',
+    })
+  }
+  return new Error('AWS SES email request failed.')
+}
+
+/**
  * Raw nodemailer transport for direct access. Lazily configured on first send.
  * @deprecated Use `sendMail()` or `provider` instead.
  */
 export const transport = {
   async sendMail(msg: nodemailerTypes.SendMailOptions) {
+    let result
     try {
-      return await getTransport().sendMail(msg)
+      result = await getTransport().sendMail(msg)
     } catch (error) {
-      const status = (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata
-        ?.httpStatusCode
-      const name =
-        typeof status === 'number' && Number.isInteger(status) && status >= 300 && status < 600
-          ? `SesHttp${status}`
-          : 'SesError'
-      trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name } })
-      throw error
+      throw publicDeliveryError(error)
     }
+    if (typeof result.response !== 'string' || !result.response) {
+      trackBondFailure({ bond: 'emails-ses', operation: 'send', error: { name: 'SesError' } })
+      throw new Error('AWS SES email response did not contain a message ID.')
+    }
+    return result
   },
 }
 

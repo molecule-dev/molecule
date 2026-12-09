@@ -14,6 +14,7 @@
  * @module
  */
 
+import { randomUUID } from 'node:crypto'
 import type { Server } from 'node:http'
 import { createServer } from 'node:http'
 import type { AddressInfo } from 'node:net'
@@ -139,10 +140,12 @@ afterAll(async () => {
   )
 })
 
+const fixtureClientSecret = randomUUID()
+
 const config = (): OAuthConfig => ({
   id: 'local',
   clientId: 'client-abc',
-  clientSecret: 'secret-xyz-123',
+  clientSecret: fixtureClientSecret,
   authorizationUrl: `${baseUrl}/authorize`,
   tokenUrl: `${baseUrl}/token`,
   revocationUrl: `${baseUrl}/revoke`,
@@ -184,7 +187,7 @@ describe('@molecule/api-oauth-client-generic × REAL fetch × real HTTP server',
     expect(sent.get('code_verifier')).toBe('verifier-abc')
     // Default clientAuthMethod 'body': credentials in the body, no Basic header.
     expect(sent.get('client_id')).toBe('client-abc')
-    expect(sent.get('client_secret')).toBe('secret-xyz-123')
+    expect(sent.get('client_secret')).toBe(fixtureClientSecret)
     expect(req.headers.authorization).toBeUndefined()
 
     expect(tokens.accessToken).toBe('access-123')
@@ -217,7 +220,7 @@ describe('@molecule/api-oauth-client-generic × REAL fetch × real HTTP server',
     // 1. Provider rejected the code inside a 200 body (GitHub-style) → the provider's own
     //    description reaches the caller: "get a fresh code", not "debug your wiring".
     await expect(provider.getToken(config(), 'rejected-code')).rejects.toThrow(
-      /OAuth token error: The code passed is incorrect or expired\./,
+      /OAuth token response reported an error/,
     )
 
     // 2. HTTP-level rejection → the status code is in the message.
@@ -245,7 +248,7 @@ describe('@molecule/api-oauth-client-generic × REAL fetch × real HTTP server',
     await headerProvider.getToken(config(), 'good-code')
 
     const req = lastSeen()
-    const expected = `Basic ${Buffer.from('client-abc:secret-xyz-123').toString('base64')}`
+    const expected = `Basic ${Buffer.from(`client-abc:${fixtureClientSecret}`).toString('base64')}`
     expect(req.headers.authorization).toBe(expected)
     const sent = new URLSearchParams(req.body)
     expect(sent.get('client_secret')).toBeNull()

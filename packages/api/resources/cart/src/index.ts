@@ -12,7 +12,7 @@
  * @remarks
  * **SECURITY — cart item prices are CLIENT-SUPPLIED and unverified.** This
  * resource is GENERIC (no product/catalog table), so `addItem()` stores the
- * `price` from the request body verbatim; the computed `subtotal`/`discount`/
+ * `price` from the request body rounded to cents. The computed `subtotal`/`discount`/
  * `tax`/`total` (see `utilities.ts`) are derived from those client prices.
  * Input validation rejects malformed money (negative `price`, non-integer or
  * `< 1` `quantity`) but does NOT establish that the prices are CORRECT — a

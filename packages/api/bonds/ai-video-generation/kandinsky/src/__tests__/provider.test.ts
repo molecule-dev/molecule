@@ -151,7 +151,7 @@ describe('KandinskyVideoGenerationProvider', () => {
 
     it('refuses a non-1 guidanceScale on a distilled checkpoint before any request', async () => {
       await expect(bond.generate({ prompt: 'p', guidanceScale: 5 })).rejects.toThrow(
-        /must run with guidanceScale 1/,
+        /require guidanceScale 1/,
       )
       expect(mockFetch).not.toHaveBeenCalled()
     })
@@ -394,12 +394,12 @@ describe('KandinskyVideoGenerationProvider', () => {
       )
       const status = await bond.getStatus('v')
       expect(status.status).toBe('failed')
-      expect(status.error).toEqual({ type: 'OOM', message: 'CUDA out of memory' })
+      expect(status.error).toEqual({ type: 'OOM', message: 'Kandinsky video generation failed.' })
     })
 
     it('throws on an unrecognized status word instead of polling forever', async () => {
       mockFetch.mockResolvedValue(mockJsonResponse({ id: 'v', status: 'cancelled' }))
-      await expect(bond.getStatus('v')).rejects.toThrow(/unrecognized job status "cancelled"/)
+      await expect(bond.getStatus('v')).rejects.toThrow(/unrecognized job status/)
     })
 
     it('rejects a job id whose shape would traverse or re-shape the poll URL', async () => {
@@ -551,19 +551,19 @@ describe('KandinskyVideoGenerationProvider', () => {
       const error = (await bond.generate({ prompt: 'p' }).catch((e: unknown) => e)) as Error
       expect(error).toBeInstanceOf(KandinskyVideoError)
       expect(error).toMatchObject({ status: 400, code: '400' })
-      expect(error.message).toContain('Bad size')
+      expect(error.message).toBe('Kandinsky returned HTTP 400.')
       expect(error).not.toHaveProperty('statusCode')
       expect(error).not.toHaveProperty('errorKey')
     })
 
-    it('carries the raw body on a non-JSON 503 and does not retry', async () => {
+    it('reports the HTTP status for a non-JSON 503 and does not retry', async () => {
       mockFetch.mockResolvedValue(mockErrorResponse(503, 'Diffusion engine not initialized'))
       const error = (await bond
         .generate({ prompt: 'p' })
         .catch((e: unknown) => e)) as KandinskyVideoError
       expect(error.status).toBe(503)
       expect(error.code).toBeUndefined()
-      expect(error.message).toContain('Diffusion engine not initialized')
+      expect(error.message).toBe('Kandinsky returned HTTP 503.')
       expect(mockFetch).toHaveBeenCalledTimes(1)
     })
 
@@ -592,7 +592,7 @@ describe('KandinskyVideoGenerationProvider', () => {
       const error = (await bond.generate({ prompt: 'p' }).catch((e: unknown) => e)) as Error
       expect(error).toBeInstanceOf(KandinskyVideoError)
       expect(error).toMatchObject({ status: 502 })
-      expect(error.message).toContain('non-JSON body')
+      expect(error.message).toContain('invalid response body')
       expect(error.message).toContain('HTTP 200')
     })
 

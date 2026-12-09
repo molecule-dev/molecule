@@ -125,7 +125,7 @@ describe('AWS SES Email Provider', () => {
         text: 'Test body',
       }
 
-      await expect(sendMail(message)).rejects.toThrow('SES API error')
+      await expect(sendMail(message)).rejects.toThrow('AWS SES email request failed.')
     })
 
     it('should handle multiple recipients', async () => {
@@ -153,7 +153,9 @@ describe('AWS SES Email Provider', () => {
     })
 
     it('should handle rate limit errors', async () => {
-      const error = new Error('Throttling: Rate exceeded')
+      const error = Object.assign(new Error('Throttling: Rate exceeded'), {
+        $metadata: { httpStatusCode: 429 },
+      })
       mockSendMail.mockRejectedValue(error)
 
       const { sendMail } = await import('../provider.js')
@@ -165,7 +167,7 @@ describe('AWS SES Email Provider', () => {
         text: 'Test body',
       }
 
-      await expect(sendMail(message)).rejects.toThrow('Throttling: Rate exceeded')
+      await expect(sendMail(message)).rejects.toThrow('AWS SES email request returned HTTP 429.')
     })
   })
 
@@ -333,7 +335,7 @@ describe('AWS SES Email Provider', () => {
       const error = new Error('test delivery failed')
       mockSendMail.mockRejectedValueOnce(error)
       const { transport } = await import('../provider.js')
-      await expect(transport.sendMail({})).rejects.toBe(error)
+      await expect(transport.sendMail({})).rejects.toThrow('AWS SES email request failed.')
       expect(mockCreateTransport).toHaveBeenCalledWith(
         expect.objectContaining({ disableFileAccess: true, disableUrlAccess: true }),
       )

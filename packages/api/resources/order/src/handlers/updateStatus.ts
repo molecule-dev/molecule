@@ -1,9 +1,10 @@
-import { create as dbCreate, findById, findMany, updateById } from '@molecule/api-database'
+import { findById, findMany } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import { canDriveOrderLifecycle } from '../authorizers/index.js'
+import { persistOrderStatus } from '../persistence.js'
 import type { OrderItemRow, OrderRow, OrderStatus, UpdateOrderStatusInput } from '../types.js'
 import { BUYER_ALLOWED_TRANSITIONS, ORDER_STATUSES, STATUS_TRANSITIONS } from '../types.js'
 import { assembleOrder, ORDER_ITEMS_IN_ORDER } from '../utilities.js'
@@ -89,20 +90,20 @@ export async function updateStatus(req: MoleculeRequest, res: MoleculeResponse):
       return
     }
 
-    const now = new Date().toISOString()
-
-    await updateById('orders', orderRow.id, {
-      status: input.status,
-      updatedAt: now,
-    })
-
-    await dbCreate('order_events', {
-      orderId: orderRow.id,
-      status: input.status,
-      metadata: input.metadata ? JSON.stringify(input.metadata) : null,
-    })
-
-    const updatedRow: OrderRow = { ...orderRow, status: input.status, updatedAt: now }
+    const updatedRow = await persistOrderStatus(orderRow, input.status, input.metadata)
+    if (!updatedRow) {
+      res.status(409).json({
+        error: t(
+          'order.error.invalidTransition',
+          { from: orderRow.status, to: input.status },
+          {
+            defaultValue: "Cannot transition from '{{from}}' to '{{to}}'",
+          },
+        ),
+        errorKey: 'order.error.invalidTransition',
+      })
+      return
+    }
     const itemRows = await findMany<OrderItemRow>('order_items', {
       where: [{ field: 'orderId', operator: '=' as const, value: orderRow.id }],
       orderBy: [...ORDER_ITEMS_IN_ORDER],

@@ -1,9 +1,11 @@
-import { create as dbCreate, findById, updateById } from '@molecule/api-database'
+import { findById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
+import { orderCents } from '../amounts.js'
 import { canDriveOrderLifecycle } from '../authorizers/index.js'
+import { persistOrderStatus } from '../persistence.js'
 import type { OrderRow, OrderStatus, RefundOrderInput } from '../types.js'
 import { STATUS_TRANSITIONS } from '../types.js'
 
@@ -63,8 +65,9 @@ export async function refund(req: MoleculeRequest, res: MoleculeResponse): Promi
       return
     }
 
-    const refundAmount = input?.amount ?? orderRow.total
-    if (refundAmount <= 0 || refundAmount > orderRow.total) {
+    const total = Number(orderRow.total)
+    const cents = orderCents(input?.amount ?? total)
+    if (cents === undefined || cents <= 0 || cents / 100 > total) {
       res.status(400).json({
         error: t('order.error.invalidRefundAmount', undefined, {
           defaultValue: 'Refund amount must be between 0 and the order total',
@@ -74,21 +77,24 @@ export async function refund(req: MoleculeRequest, res: MoleculeResponse): Promi
       return
     }
 
-    const now = new Date().toISOString()
-
-    await updateById('orders', orderRow.id, {
-      status: 'refunded',
-      updatedAt: now,
-    })
-
+    const refundAmount = cents / 100
     const metadata: Record<string, unknown> = { amount: refundAmount }
     if (input?.reason) metadata.reason = input.reason
 
-    await dbCreate('order_events', {
-      orderId: orderRow.id,
-      status: 'refunded',
-      metadata: JSON.stringify(metadata),
-    })
+    const updated = await persistOrderStatus(orderRow, 'refunded', metadata)
+    if (!updated) {
+      res.status(409).json({
+        error: t(
+          'order.error.cannotRefund',
+          { status: orderRow.status },
+          {
+            defaultValue: "Order cannot be refunded from '{{status}}' status",
+          },
+        ),
+        errorKey: 'order.error.cannotRefund',
+      })
+      return
+    }
 
     logger.debug('Order refunded', {
       orderId: orderRow.id,
@@ -100,7 +106,7 @@ export async function refund(req: MoleculeRequest, res: MoleculeResponse): Promi
       orderId: orderRow.id,
       amount: refundAmount,
       status: 'refunded' as const,
-      refundedAt: now,
+      refundedAt: updated.updatedAt,
     })
   } catch (error) {
     logger.error('Failed to refund order', { orderId: req.params.id, error })

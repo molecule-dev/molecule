@@ -235,7 +235,7 @@ describe('alpha-vantage equity-prices provider', () => {
         caught = error as Error
       }
 
-      expect(caught?.message).toContain('Invalid API call')
+      expect(caught?.message).toBe('Alpha Vantage rejected the request.')
       const cause = caught?.cause as { code?: string } | undefined
       expect(cause?.code).toBe('UPSTREAM_ERROR')
     })
@@ -274,7 +274,7 @@ describe('alpha-vantage equity-prices provider', () => {
 
       expect(caught).toBeDefined()
       expect(caught?.message).not.toContain('super-secret-key')
-      expect(caught?.message).toContain('apikey=REDACTED')
+      expect(caught?.message).not.toContain('apikey=')
       expect(caught?.message).toContain('status 500')
     })
   })

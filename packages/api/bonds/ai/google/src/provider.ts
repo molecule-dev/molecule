@@ -215,8 +215,8 @@ class GoogleAIProvider implements AIProvider {
     // Fail fast with an actionable local error rather than a cryptic 401 on the
     // first request. The default `provider` export constructs lazily on first
     // use, so this surfaces the moment the provider is actually used. A key is
-    // required only for the official endpoint — a custom baseUrl may target a
-    // keyless self-hosted / local server, where the `key=` param is omitted.
+    // required only for the official endpoint. A custom baseUrl can use a
+    // keyless self-hosted server without the authentication header.
     const usingCustomEndpoint = Boolean(config.baseUrl ?? process.env.GOOGLE_AI_BASE_URL)
     if (!this.apiKey && !usingCustomEndpoint) {
       throw new Error(
@@ -250,19 +250,15 @@ class GoogleAIProvider implements AIProvider {
       'Content-Type': 'application/json',
       'X-Mol-Request-Id': requestId,
     }
+    if (this.apiKey) headers['X-Goog-Api-Key'] = this.apiKey
 
     // Default timeout of 5 minutes to prevent hung connections.
     // Caller can override via params.signal for custom timeouts / cancellation.
     const DEFAULT_TIMEOUT_MS = 5 * 60 * 1000
     const signal = params.signal ?? AbortSignal.timeout(DEFAULT_TIMEOUT_MS)
 
-    // The key is passed as a query param (`?key=`) per Google's REST auth; the
-    // URL is never logged, so the key is not leaked into logs. Omitted for a
-    // keyless custom endpoint (a self-hosted / local server).
     const method = streaming ? 'streamGenerateContent' : 'generateContent'
-    const queryParts = streaming ? ['alt=sse'] : []
-    if (this.apiKey) queryParts.push(`key=${encodeURIComponent(this.apiKey)}`)
-    const query = queryParts.length > 0 ? `?${queryParts.join('&')}` : ''
+    const query = streaming ? '?alt=sse' : ''
     const url = `${this.baseUrl}/models/${encodeURIComponent(model)}:${method}${query}`
 
     // Retry with exponential backoff for rate limits (429) and transient
@@ -280,6 +276,7 @@ class GoogleAIProvider implements AIProvider {
           method: 'POST',
           headers,
           body: JSON.stringify(body),
+          redirect: 'error',
           signal,
         })
       } catch (error) {

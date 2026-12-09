@@ -14,7 +14,9 @@ import {
   inviteMember,
   listPendingInvites,
   revokeInvite,
+  roleAtLeast,
 } from '../service.js'
+import { withWorkspaceWrite } from '../storage.js'
 import { acceptInviteSchema, inviteMemberSchema } from '../validation.js'
 
 /**
@@ -50,8 +52,11 @@ export async function invite(req: MoleculeRequest, res: MoleculeResponse): Promi
   }
 
   try {
-    const caller = await assertMember(id, userId, 'admin')
-    const result = await inviteMember(id, parsed.data.email, caller.role, parsed.data.role)
+    const result = await withWorkspaceWrite(id, async () => {
+      const caller = await assertMember(id, userId, 'admin')
+      return inviteMember(id, parsed.data.email, caller.role, parsed.data.role)
+    })
+    res.setHeader('Cache-Control', 'no-store')
     res.status(201).json(result)
   } catch (error) {
     const code = (error as { code?: string }).code
@@ -107,9 +112,10 @@ export async function listInvites(req: MoleculeRequest, res: MoleculeResponse): 
   }
 
   try {
-    await assertMember(id, userId, 'admin')
+    const caller = await assertMember(id, userId, 'admin')
     const invites = await listPendingInvites(id)
-    res.json({ data: invites })
+    res.setHeader('Cache-Control', 'no-store')
+    res.json({ data: invites.filter((invite) => roleAtLeast(caller.role, invite.role)) })
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'workspace.error.notAMember' || code === 'workspace.error.insufficientRole') {
@@ -157,6 +163,7 @@ export async function accept(req: MoleculeRequest, res: MoleculeResponse): Promi
 
   try {
     const membership = await acceptInviteService(parsed.data.token, userId)
+    res.setHeader('Cache-Control', 'no-store')
     res.status(200).json(membership)
   } catch (error) {
     const code = (error as { code?: string }).code
@@ -204,14 +211,23 @@ export async function revoke(req: MoleculeRequest, res: MoleculeResponse): Promi
   }
 
   try {
-    await assertMember(id, userId, 'admin')
-    await revokeInvite(id, inviteId)
+    await withWorkspaceWrite(id, async () => {
+      const caller = await assertMember(id, userId, 'admin')
+      await revokeInvite(id, inviteId, caller.role)
+    })
     res.status(204).end()
   } catch (error) {
     const code = (error as { code?: string }).code
     if (code === 'workspace.error.notAMember' || code === 'workspace.error.insufficientRole') {
       res.status(403).json({
         error: t(code, undefined, { defaultValue: 'Insufficient role for this workspace' }),
+        errorKey: code,
+      })
+      return
+    }
+    if (code === 'workspace.error.cannotGrantHigherRole') {
+      res.status(403).json({
+        error: t(code, undefined, { defaultValue: 'Cannot assign a role higher than your own' }),
         errorKey: code,
       })
       return

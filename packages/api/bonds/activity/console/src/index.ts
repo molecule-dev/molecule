@@ -1,7 +1,9 @@
 /**
  * Console activity sink for molecule.dev.
  *
- * Logs captured activity events via `@molecule/api-logger`. The default sink
+ * Logs captured activity IDs, types, statuses, and timestamps via
+ * `@molecule/api-logger`. Recipients, summaries, payloads, and results are
+ * kept out of console output. The default sink
  * for standalone scaffolded apps.
  *
  * @example

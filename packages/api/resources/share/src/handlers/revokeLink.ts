@@ -71,6 +71,7 @@ export async function revokeLink(req: MoleculeRequest, res: MoleculeResponse): P
       })
       return
     }
+    res.setHeader('Cache-Control', 'no-store')
     res.json(link)
   } catch (error) {
     logger.error('Failed to revoke share link', { userId, id, error })

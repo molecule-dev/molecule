@@ -8,5 +8,7 @@ export const tr: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} silinemedi.',
   'resource.error.notFound': 'Bulunamadı.',
   'resource.error.badRequest': 'Geçersiz istek.',
+  'resource.error.invalidPageParent': 'Geçersiz üst wiki sayfası',
+  'resource.error.pageSlugConflict': 'Bir sayfa bu URL tanımlayıcısını zaten kullanıyor',
   'resource.error.unauthorized': 'Yetkisiz.',
 }

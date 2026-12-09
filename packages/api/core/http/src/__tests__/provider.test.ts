@@ -27,6 +27,8 @@ describe('http provider', () => {
   beforeEach(async () => {
     // Reset modules to get fresh state
     vi.resetModules()
+    const { clearProviders } = await import('@molecule/api-bond')
+    clearProviders('http-client')
     const providerModule = await import('../provider.js')
     setClient = providerModule.setClient
     getClient = providerModule.getClient

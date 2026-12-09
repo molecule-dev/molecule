@@ -114,7 +114,8 @@ describe('runDueTasks', () => {
     await expect(scheduler.runDueTasks()).resolves.toBeInstanceOf(Array)
 
     expect(after).toHaveBeenCalledTimes(1)
-    expect(scheduler.getStatus('boom')?.lastError).toBe('probe exploded')
+    expect(scheduler.getStatus('boom')?.lastError).toBe('Error')
+    expect(logger.error).not.toHaveBeenCalledWith(expect.stringContaining('probe exploded'))
     expect(scheduler.getStatus('boom')?.totalFailures).toBe(1)
   })
 
@@ -199,7 +200,7 @@ describe('status', () => {
     scheduler.start()
 
     await scheduler.runDueTasks()
-    expect(scheduler.getStatus('flaky')?.lastError).toBe('nope')
+    expect(scheduler.getStatus('flaky')?.lastError).toBe('Error')
 
     shouldFail = false
     await scheduler.runDueTasks()

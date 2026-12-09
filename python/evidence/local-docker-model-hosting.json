@@ -1,0 +1,19 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "0c8386c6b5136123aad99ed305ea24805dea9278",
+  "service": "docker-engine",
+  "engineApiVersion": "1.56",
+  "image": "busybox@sha256:a7dbc319b1438115a207e11930dc4bb3e643dcb3ec0bdd694bb36cd8fad289ec",
+  "test": "python/tests/test_model_hosting.py::test_live_docker_model_hosting_cpu_and_container_lifecycle",
+  "operations": [
+    "deploy",
+    "health-check",
+    "list",
+    "scale-down",
+    "scale-up",
+    "replace",
+    "remove"
+  ],
+  "result": "passed"
+}

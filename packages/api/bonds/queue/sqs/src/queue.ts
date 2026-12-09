@@ -117,9 +117,11 @@ export const createQueue = (client: SQSClient, queueName: string, queueUrl: stri
     },
 
     async receive<T = unknown>(options?: ReceiveOptions): Promise<ReceivedMessage<T>[]> {
+      const maxMessages = Math.min(options?.maxMessages ?? 10, 10)
+      if (maxMessages <= 0) return []
       const command = new ReceiveMessageCommand({
         QueueUrl: queueUrl,
-        MaxNumberOfMessages: Math.min(options?.maxMessages ?? 10, 10), // SQS max is 10
+        MaxNumberOfMessages: maxMessages,
         VisibilityTimeout: options?.visibilityTimeout,
         WaitTimeSeconds: options?.waitTimeSeconds ?? 0,
         MessageAttributeNames: ['All'],
@@ -245,8 +247,15 @@ export function createReceivedMessage(
       )
     : undefined
 
-  // Settle-once latch: the first ack/nack wins; later settlements are no-ops.
-  let settled = false
+  // Share one in-flight settlement. A failed operation leaves the receipt reusable.
+  let settlement: Promise<unknown> | undefined
+  const settle = async (send: () => Promise<unknown>): Promise<void> => {
+    settlement ??= send().catch((error) => {
+      settlement = undefined
+      throw error
+    })
+    await settlement
+  }
 
   return {
     id: msg.MessageId ?? '',
@@ -259,18 +268,14 @@ export function createReceivedMessage(
       : undefined,
 
     async ack(): Promise<void> {
-      if (settled) return
-      settled = true
       const command = new DeleteMessageCommand({
         QueueUrl: queueUrl,
         ReceiptHandle: msg.ReceiptHandle,
       })
-      await client.send(command)
+      await settle(() => client.send(command))
     },
 
     async nack(): Promise<void> {
-      if (settled) return
-      settled = true
       // SQS has no native nack — zeroing the visibility timeout returns the
       // message to the queue immediately instead of waiting out the lease.
       const command = new ChangeMessageVisibilityCommand({
@@ -278,7 +283,7 @@ export function createReceivedMessage(
         ReceiptHandle: msg.ReceiptHandle,
         VisibilityTimeout: 0,
       })
-      await client.send(command)
+      await settle(() => client.send(command))
     },
   }
 }

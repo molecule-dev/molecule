@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "backendRevision": "371b2d3b3bbc3ac22eb419c4f57d116720efbdab",
+  "test": "python/tests/test_cache.py::test_redis_tag_index_interoperates_with_pinned_node_provider",
+  "result": "passed",
+  "operations": [
+    "node-reads-python-value",
+    "node-invalidates-python-tag",
+    "python-reads-node-value",
+    "python-invalidates-node-tag"
+  ],
+  "service": "redis",
+  "serviceVersion": "7.4.12"
+}

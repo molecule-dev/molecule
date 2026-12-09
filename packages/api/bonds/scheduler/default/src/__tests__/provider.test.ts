@@ -349,9 +349,7 @@ describe('@molecule/api-scheduler-default', () => {
 
       await vi.advanceTimersByTimeAsync(1)
 
-      expect(mockLogger.error).toHaveBeenCalledWith(
-        "Scheduler task 'failing' failed: Something broke",
-      )
+      expect(mockLogger.error).toHaveBeenCalledWith("Scheduler task 'failing' failed: Error")
     })
   })
 

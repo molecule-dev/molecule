@@ -4,8 +4,11 @@
  */
 
 import { EventEmitter } from 'node:events'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { dirname, join } from 'node:path'
 
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type { FfmpegProcess, FfmpegRunner } from '../ffmpeg.js'
 import { createMemoryJobStore, type JobStore } from '../jobStore.js'
@@ -70,9 +73,16 @@ const message: RenderJobMessage = {
 
 describe('processRenderJob', () => {
   let jobStore: JobStore
+  let outputDir: string
+
+  beforeEach(() => {
+    outputDir = mkdtempSync(join(tmpdir(), 'video-render-fixture-'))
+    message.options.outputPath = join(outputDir, 'out.mp4')
+  })
 
   afterEach(() => {
     vi.useRealTimers()
+    rmSync(outputDir, { force: true, recursive: true })
   })
 
   it('runs ffmpeg, reports progress, and resolves to completed on exit code 0', async () => {
@@ -91,7 +101,10 @@ describe('processRenderJob', () => {
     const argv = (runner as unknown as { mock: { calls: string[][] } }).mock.calls[0]![0]
     expect(argv).toContain('-i')
     expect(argv).toContain('/uploads/x.mp4')
-    expect(argv[argv.length - 1]).toBe('/tmp/out.mp4')
+    const staged = argv.at(-1)!
+    expect(dirname(staged)).toBe(outputDir)
+    expect(staged).toMatch(/\.part$/)
+    writeFileSync(staged, 'fixture render')
 
     // Halfway progress.
     child.stderrEmitter.emit('data', 'frame=60 fps=30 time=00:00:02.00 bitrate=...')
@@ -105,7 +118,7 @@ describe('processRenderJob', () => {
     const final = await promise
     expect(final.status).toBe('completed')
     expect(final.progress).toBe(1)
-    expect(final.outputUrl).toBe('/tmp/out.mp4')
+    expect(final.outputUrl).toBe(message.options.outputPath)
     expect(final.finishedAt).toBeInstanceOf(Date)
 
     snapshot = await jobStore.get('vrj_w1')
@@ -170,7 +183,11 @@ describe('processRenderJob', () => {
   it('honours mid-flight cancellation by signalling the child + preserving cancelled state', async () => {
     jobStore = createMemoryJobStore()
     const child = makeFakeChild()
-    const runner: FfmpegRunner = () => child
+    writeFileSync(message.options.outputPath, 'previous render')
+    const runner: FfmpegRunner = (argv) => {
+      writeFileSync(argv.at(-1)!, 'discarded render')
+      return child
+    }
 
     const promise = processRenderJob(message, { jobStore, ffmpegRunner: runner })
 
@@ -191,6 +208,7 @@ describe('processRenderJob', () => {
     child.emitClose(255)
     const final = await promise
     expect(final.status).toBe('cancelled')
+    expect(readFileSync(message.options.outputPath, 'utf8')).toBe('previous render')
   })
 
   it('fails fast on a malformed argv build (e.g. unsafe outputPath)', async () => {

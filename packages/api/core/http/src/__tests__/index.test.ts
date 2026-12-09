@@ -35,6 +35,8 @@ describe('@molecule/api-http exports', () => {
   beforeEach(async () => {
     // Reset modules to get fresh state
     vi.resetModules()
+    const { clearProviders } = await import('@molecule/api-bond')
+    clearProviders('http-client')
     const indexModule = await import('../index.js')
     setClient = indexModule.setClient
     getClient = indexModule.getClient

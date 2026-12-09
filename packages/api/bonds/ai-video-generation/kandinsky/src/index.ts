@@ -80,8 +80,9 @@
  *   License with a $10M revenue cap.)
  * - Errors are `KandinskyVideoError` with `status` (400 bad params, 503
  *   engine not initialised, 413 oversized upload; 0 = unreachable or timed
- *   out) and `code` when the server sent one. Nothing is retried; the
- *   default timeout is 300 s per HTTP call.
+ *   out), with a validated `code` when available. A failed job reports a
+ *   stable message and a validated code. The default timeout is 300 s per
+ *   HTTP request.
  *
  * @module
  */

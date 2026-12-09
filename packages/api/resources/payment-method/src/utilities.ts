@@ -23,7 +23,7 @@ export function toPaymentMethod(row: PaymentMethodRow): PaymentMethod {
     brand: row.brand,
     expMonth: row.expMonth,
     expYear: row.expYear,
-    isDefault: row.isDefault,
+    isDefault: Boolean(row.isDefault),
     createdAt: row.createdAt,
   }
 }

@@ -70,10 +70,11 @@ export async function list(req: MoleculeRequest, res: MoleculeResponse): Promise
       ? (principalTypeRaw as PrincipalType)
       : undefined
   const limit = Math.min(MAX_LIST_LIMIT, Math.max(1, parseInt(req.query.limit as string, 10) || 50))
-  const offset = parseInt(req.query.offset as string, 10) || 0
+  const offset = Math.min(2 ** 31 - 1, Math.max(0, parseInt(req.query.offset as string, 10) || 0))
 
   try {
     const result = await listShares(resourceType, resourceId, { principalType, limit, offset })
+    res.setHeader('Cache-Control', 'no-store')
     res.json(result)
   } catch (error) {
     logger.error('Failed to list shares', { userId, resourceType, resourceId, error })

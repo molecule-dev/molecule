@@ -5,7 +5,19 @@
  * @module
  */
 
-import { create, findById, findMany, updateById } from '@molecule/api-database'
+import {
+  count,
+  create,
+  type DatabasePool,
+  findById,
+  findMany,
+  getPool,
+  hasPool,
+  query,
+  updateById,
+  updateMany,
+  withTransaction,
+} from '@molecule/api-database'
 import type * as ApiRealtime from '@molecule/api-realtime'
 
 let cachedRealtimeModule: Promise<typeof ApiRealtime | null> | null = null
@@ -33,6 +45,64 @@ const DEVICE_TABLE = 'iot_devices'
 const COMMAND_TABLE = 'device_commands'
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+const rowLockSupport = new WeakMap<DatabasePool, Promise<boolean>>()
+
+/** Detect the database locking syntax once per pool. */
+function supportsRowLocks(pool: DatabasePool): Promise<boolean> {
+  const cached = rowLockSupport.get(pool)
+  if (cached) return cached
+  const detection = pool.query('SELECT version()').then(
+    () => true,
+    (error: unknown) => {
+      if (error instanceof Error && /no such function: version/i.test(error.message)) return false
+      rowLockSupport.delete(pool)
+      throw error
+    },
+  )
+  rowLockSupport.set(pool, detection)
+  return detection
+}
+
+/** Serialize writes to an owned firmware version or rollout. */
+async function withFirmwareLock<T>(
+  table: typeof FW_TABLE | typeof ROLLOUT_TABLE,
+  id: string,
+  owner: string,
+  work: () => Promise<T>,
+): Promise<T> {
+  if (!hasPool() || !getPool().transaction) return work()
+  const rowLocks = await supportsRowLocks(getPool())
+  return withTransaction(async () => {
+    if (rowLocks) {
+      await query(`SELECT "id" FROM "${table}" WHERE "id" = $1 AND "owner_id" = $2 FOR UPDATE`, [
+        id,
+        owner,
+      ])
+    } else {
+      // Obtain SQLite's writer lock without modifying any rows.
+      await query(`UPDATE "${table}" SET "updated_at" = "updated_at" WHERE 1 = 0`)
+    }
+    return work()
+  })
+}
+
+/** Use the numeric wire representation regardless of the SQL driver's bigint mode. */
+function firmwareRecord(row: FirmwareVersionRow): FirmwareVersionRow {
+  return { ...row, file_size: Number(row.file_size) }
+}
+
+/** Restore the JSON device list returned by SQLite or PostgreSQL. */
+function rolloutRecord(row: FirmwareRolloutRow): FirmwareRolloutRow {
+  let devices = row.device_ids
+  if (typeof devices === 'string') {
+    try {
+      devices = JSON.parse(devices) as unknown
+    } catch (_error) {
+      devices = []
+    }
+  }
+  return { ...row, device_ids: Array.isArray(devices) ? devices : [] }
+}
 
 /** Whether a string is a syntactically valid UUID. */
 export function isUuid(value: string): boolean {
@@ -58,12 +128,13 @@ export async function listFirmwareForOwner(
   if (filters.status) where.push({ field: 'status', operator: '=', value: filters.status })
   const limit = filters.limit ?? 50
   const page = filters.page ?? 1
-  return findMany<FirmwareVersionRow>(FW_TABLE, {
+  const rows = await findMany<FirmwareVersionRow>(FW_TABLE, {
     where,
     orderBy: [{ field: 'created_at', direction: 'desc' }],
     limit,
     offset: (page - 1) * limit,
   })
+  return rows.map(firmwareRecord)
 }
 
 /** Owner-scoped firmware read — null when missing or not owned. */
@@ -71,9 +142,10 @@ export async function getFirmwareForOwner(
   userId: string,
   id: string,
 ): Promise<FirmwareVersionRow | null> {
-  const row = await findById<FirmwareVersionRow>(FW_TABLE, id)
+  if (!isUuid(id)) return null
+  const row = await findById<FirmwareVersionRow>(FW_TABLE, id.toLowerCase())
   if (!row || row.owner_id !== userId) return null
-  return row
+  return firmwareRecord(row)
 }
 
 /** Create a draft firmware version. */
@@ -101,7 +173,7 @@ export async function createFirmwareForOwner(
     created_at: new Date(),
     updated_at: new Date(),
   })
-  return (result.data as FirmwareVersionRow | null) ?? null
+  return result.data ? firmwareRecord(result.data) : null
 }
 
 /** Patch a firmware version owned by the user. */
@@ -112,8 +184,13 @@ export async function updateFirmwareForOwner(
 ): Promise<FirmwareVersionRow | null> {
   const existing = await getFirmwareForOwner(userId, id)
   if (!existing) return null
-  const result = await updateById(FW_TABLE, id, { ...patch, updated_at: new Date() })
-  return (result.data as FirmwareVersionRow | null) ?? null
+  const mutable = ['release_notes', 'download_url', 'checksum', 'file_size', 'status']
+  const changes = Object.fromEntries(Object.entries(patch).filter(([key]) => mutable.includes(key)))
+  const result = await updateById<FirmwareVersionRow>(FW_TABLE, existing.id, {
+    ...changes,
+    updated_at: new Date(),
+  })
+  return result.data ? firmwareRecord(result.data) : null
 }
 
 /** Flip a firmware version to published + stamp `released_at`. */
@@ -123,12 +200,13 @@ export async function publishFirmwareForOwner(
 ): Promise<FirmwareVersionRow | null> {
   const existing = await getFirmwareForOwner(userId, id)
   if (!existing) return null
-  const result = await updateById(FW_TABLE, id, {
+  const now = new Date()
+  const result = await updateById<FirmwareVersionRow>(FW_TABLE, existing.id, {
     status: 'published',
-    released_at: new Date(),
-    updated_at: new Date(),
+    released_at: now,
+    updated_at: now,
   })
-  return (result.data as FirmwareVersionRow | null) ?? null
+  return result.data ? firmwareRecord(result.data) : null
 }
 
 /** Returns all device IDs owned by the given user. */
@@ -168,53 +246,59 @@ export async function createRolloutForOwner(
   | { ok: false; reason: 'not_found' | 'not_published' | 'no_targets' }
 > {
   if (!isUuid(input.firmware_id)) return { ok: false, reason: 'not_found' }
-  const firmware = await getFirmwareForOwner(userId, input.firmware_id)
-  if (!firmware) return { ok: false, reason: 'not_found' }
-  if (firmware.status !== 'published') return { ok: false, reason: 'not_published' }
+  const firmwareId = input.firmware_id.toLowerCase()
+  const fleetId =
+    input.fleet_id && (isUuid(input.fleet_id) || !hasPool()) ? input.fleet_id.toLowerCase() : null
+  const selected = await withFirmwareLock(FW_TABLE, firmwareId, userId, async () => {
+    const firmware = await getFirmwareForOwner(userId, firmwareId)
+    if (!firmware) return { ok: false, reason: 'not_found' } as const
+    if (firmware.status !== 'published') return { ok: false, reason: 'not_published' } as const
 
-  const owned = new Set(await ownerDeviceIds(userId))
-  const fromExplicit = (input.device_ids ?? []).filter((id) => owned.has(id))
-  const fromFleet = input.fleet_id ? await fleetDeviceIds(userId, input.fleet_id) : []
-  const targets = Array.from(new Set<string>([...fromExplicit, ...fromFleet]))
-  if (targets.length === 0) return { ok: false, reason: 'no_targets' }
+    const owned = new Set(await ownerDeviceIds(userId))
+    const fleet = fleetId ? await fleetDeviceIds(userId, fleetId) : []
+    const candidates = [...(input.device_ids ?? []).map((id) => id.toLowerCase()), ...fleet]
+    const targets = Array.from(new Set(candidates.filter((id) => owned.has(id))))
+    if (targets.length === 0) return { ok: false, reason: 'no_targets' } as const
 
-  const rollout = await create<FirmwareRolloutRow>(ROLLOUT_TABLE, {
-    owner_id: userId,
-    firmware_id: input.firmware_id,
-    fleet_id: input.fleet_id ?? null,
-    device_ids: JSON.stringify(targets),
-    strategy: input.strategy ?? 'immediate',
-    status: 'active',
-    target_count: targets.length,
-    completed_count: 0,
-    failed_count: 0,
-    progress_percent: 0,
-    created_at: new Date(),
-    updated_at: new Date(),
-  })
-  const rolloutRow = rollout.data as FirmwareRolloutRow
-
-  for (const deviceId of targets) {
-    try {
-      await create(TASK_TABLE, {
-        rollout_id: rolloutRow.id,
-        firmware_id: input.firmware_id,
+    const now = new Date()
+    const created = await create<FirmwareRolloutRow>(ROLLOUT_TABLE, {
+      owner_id: userId,
+      firmware_id: firmwareId,
+      fleet_id: fleetId,
+      device_ids: JSON.stringify(targets),
+      strategy: input.strategy ?? 'immediate',
+      status: 'active',
+      target_count: targets.length,
+      completed_count: 0,
+      failed_count: 0,
+      progress_percent: 0,
+      created_at: now,
+      updated_at: now,
+    })
+    if (!created.data) throw new Error('Firmware rollout was not created')
+    const rollout = rolloutRecord(created.data)
+    const queued: Array<{ deviceId: string; command: unknown }> = []
+    for (const deviceId of targets) {
+      const task = await create(TASK_TABLE, {
+        rollout_id: rollout.id,
+        firmware_id: firmwareId,
         device_id: deviceId,
         status: 'pending',
         error_message: null,
         completed_at: null,
-        created_at: new Date(),
-        updated_at: new Date(),
+        created_at: now,
+        updated_at: now,
       })
-      const cmd = await create(COMMAND_TABLE, {
+      if (!task.data) throw new Error('Firmware task was not created')
+      const command = await create(COMMAND_TABLE, {
         device_id: deviceId,
         command_type: 'firmware_update',
         payload: JSON.stringify({
-          firmware_id: input.firmware_id,
+          firmware_id: firmwareId,
           version: firmware.version,
           download_url: firmware.download_url,
           checksum: firmware.checksum,
-          rollout_id: rolloutRow.id,
+          rollout_id: rollout.id,
         }),
         priority: 'high',
         status: 'pending',
@@ -222,26 +306,31 @@ export async function createRolloutForOwner(
         error_message: null,
         acknowledged_at: null,
         completed_at: null,
-        created_at: new Date(),
-        updated_at: new Date(),
+        created_at: now,
+        updated_at: now,
       })
+      if (!command.data) throw new Error('Firmware command was not created')
+      queued.push({ deviceId, command: command.data })
+    }
+    return { ok: true, firmware, rollout, targets, queued } as const
+  })
+  if (!selected.ok) return selected
+
+  const realtime = await getOptionalRealtime()
+  if (realtime) {
+    for (const { deviceId, command } of selected.queued) {
       try {
-        const realtime = await getOptionalRealtime()
-        if (realtime) {
-          await realtime.broadcast(`firmware:${deviceId}`, 'rollout', {
-            firmware,
-            rollout_id: rolloutRow.id,
-          })
-          await realtime.broadcast(`commands:${deviceId}`, 'command', { command: cmd.data })
-        }
+        await realtime.broadcast(`firmware:${deviceId}`, 'rollout', {
+          firmware: selected.firmware,
+          rollout_id: selected.rollout.id,
+        })
+        await realtime.broadcast(`commands:${deviceId}`, 'command', { command })
       } catch (_error) {
-        /* realtime is best-effort — a failed broadcast does not block the rollout */
+        // Realtime is best-effort after the database transaction has committed.
       }
-    } catch (_error) {
-      /* per-target failure already recorded as failed task; continue with remaining targets */
     }
   }
-  return { ok: true, rollout: rolloutRow, targets }
+  return { ok: true, rollout: selected.rollout, targets: selected.targets }
 }
 
 /** Owner-scoped rollout list. */
@@ -258,17 +347,19 @@ export async function listRolloutsForOwner(
     { field: 'owner_id', operator: '=', value: userId },
   ]
   if (filters.firmware_id) {
-    where.push({ field: 'firmware_id', operator: '=', value: filters.firmware_id })
+    if (!isUuid(filters.firmware_id)) return []
+    where.push({ field: 'firmware_id', operator: '=', value: filters.firmware_id.toLowerCase() })
   }
   if (filters.status) where.push({ field: 'status', operator: '=', value: filters.status })
   const limit = filters.limit ?? 50
   const page = filters.page ?? 1
-  return findMany<FirmwareRolloutRow>(ROLLOUT_TABLE, {
+  const rows = await findMany<FirmwareRolloutRow>(ROLLOUT_TABLE, {
     where,
     orderBy: [{ field: 'created_at', direction: 'desc' }],
     limit,
     offset: (page - 1) * limit,
   })
+  return rows.map(rolloutRecord)
 }
 
 /**
@@ -283,53 +374,71 @@ export async function recordRolloutDeviceStatus(opts: {
   status: RolloutTaskStatus
   errorMessage?: string | null
 }): Promise<{ ok: true } | { ok: false; reason: 'task_not_found' }> {
-  const tasks = await findMany<FirmwareUpdateTaskRow>(TASK_TABLE, {
-    where: [
-      { field: 'rollout_id', operator: '=', value: opts.rolloutId },
-      { field: 'device_id', operator: '=', value: opts.deviceId },
-    ],
-    limit: 1,
-  })
-  const task = tasks[0]
-  if (!task) return { ok: false, reason: 'task_not_found' }
+  const missing = { ok: false, reason: 'task_not_found' } as const
+  if (!isUuid(opts.rolloutId) || !isUuid(opts.deviceId)) return missing
+  const rolloutId = opts.rolloutId.toLowerCase()
+  const deviceId = opts.deviceId.toLowerCase()
+  return withFirmwareLock(ROLLOUT_TABLE, rolloutId, opts.ownerId, async () => {
+    const rollout = await findById<FirmwareRolloutRow>(ROLLOUT_TABLE, rolloutId)
+    if (!rollout || rollout.owner_id !== opts.ownerId) return missing
+    const device = await findById<{ owner_id: string }>(DEVICE_TABLE, deviceId)
+    if (device?.owner_id !== opts.ownerId) return missing
 
-  const taskUpdates: Record<string, unknown> = {
-    status: opts.status,
-    error_message: opts.errorMessage ?? null,
-    updated_at: new Date(),
-  }
-  if (opts.status === 'completed' || opts.status === 'failed') {
-    taskUpdates.completed_at = new Date()
-  }
-  await updateById(TASK_TABLE, task.id, taskUpdates)
+    const tasks = await findMany<FirmwareUpdateTaskRow>(TASK_TABLE, {
+      where: [
+        { field: 'rollout_id', operator: '=', value: rolloutId },
+        { field: 'device_id', operator: '=', value: deviceId },
+      ],
+      limit: 1,
+    })
+    const task = tasks[0]
+    if (!task) return missing
 
-  const rollout = await findById<FirmwareRolloutRow>(ROLLOUT_TABLE, opts.rolloutId)
-  if (rollout && rollout.owner_id === opts.ownerId) {
-    let completed = Number(rollout.completed_count ?? 0)
-    let failed = Number(rollout.failed_count ?? 0)
-    if (opts.status === 'completed') completed += 1
-    else if (opts.status === 'failed') failed += 1
-    const target = Number(rollout.target_count ?? 0)
+    const now = new Date()
+    const finished = opts.status === 'completed' || opts.status === 'failed'
+    await updateById(TASK_TABLE, task.id, {
+      status: opts.status,
+      error_message: opts.errorMessage ?? null,
+      completed_at: finished ? (task.completed_at ?? now) : null,
+      updated_at: now,
+    })
+
+    const filter = { field: 'rollout_id', operator: '=' as const, value: rolloutId }
+    const [completed, failed] = await Promise.all([
+      count(TASK_TABLE, [filter, { field: 'status', operator: '=', value: 'completed' }]),
+      count(TASK_TABLE, [filter, { field: 'status', operator: '=', value: 'failed' }]),
+    ])
+    const target = Number(rollout.target_count)
     const done = completed + failed
-    const progress = target > 0 ? Math.min(100, Math.round((done * 100) / target)) : 100
-    const rolloutUpdates: Record<string, unknown> = {
+    const status =
+      rollout.status === 'canceled'
+        ? 'canceled'
+        : done >= target
+          ? failed
+            ? 'failed'
+            : 'completed'
+          : 'active'
+    await updateById(ROLLOUT_TABLE, rolloutId, {
       completed_count: completed,
       failed_count: failed,
-      progress_percent: progress,
-      updated_at: new Date(),
-    }
-    if (done >= target) rolloutUpdates.status = failed > 0 ? 'failed' : 'completed'
-    await updateById(ROLLOUT_TABLE, opts.rolloutId, rolloutUpdates)
-  }
+      progress_percent: target ? Math.min(100, Math.round((done * 100) / target)) : 100,
+      status,
+      updated_at: now,
+    })
 
-  if (opts.status === 'completed') {
-    const firmware = await findById<FirmwareVersionRow>(FW_TABLE, task.firmware_id)
-    if (firmware) {
-      await updateById(DEVICE_TABLE, opts.deviceId, {
-        firmware_version: firmware.version,
-        updated_at: new Date(),
-      })
+    if (opts.status === 'completed') {
+      const firmware = await getFirmwareForOwner(opts.ownerId, task.firmware_id)
+      if (firmware) {
+        await updateMany(
+          DEVICE_TABLE,
+          [
+            { field: 'id', operator: '=', value: deviceId },
+            { field: 'owner_id', operator: '=', value: opts.ownerId },
+          ],
+          { firmware_version: firmware.version, updated_at: now },
+        )
+      }
     }
-  }
-  return { ok: true }
+    return { ok: true }
+  })
 }

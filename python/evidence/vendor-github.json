@@ -1,0 +1,18 @@
+{
+  "schemaVersion": 1,
+  "mode": "vendor-live",
+  "backendRevision": "c19dc373f4d329666991b0fe1ea541f415331775",
+  "vendor": "github",
+  "test": "python/tests/test_git_providers.py::test_live_github_lookups_in_public_molecule_repositories",
+  "result": "passed",
+  "operations": [
+    {
+      "operation": "authenticated-repository-lookup",
+      "repository": "molecule-dev/molecule"
+    },
+    {
+      "operation": "authenticated-repository-lookup",
+      "repository": "molecule-dev/mlcl"
+    }
+  ]
+}

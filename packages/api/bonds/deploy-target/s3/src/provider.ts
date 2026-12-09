@@ -20,6 +20,7 @@ import { createHash } from 'node:crypto'
 
 import {
   DeleteObjectsCommand,
+  HeadObjectCommand,
   ListObjectsV2Command,
   type ListObjectsV2CommandOutput,
   PutObjectCommand,
@@ -52,6 +53,9 @@ const IMMUTABLE = 'public, max-age=31536000, immutable'
 /** An error carrying a machine-readable `code`. */
 const codedError = (message: string, code: string): Error & { code: string } =>
   Object.assign(new Error(message), { code })
+
+const storageStatus = (error: unknown): number | undefined =>
+  (error as { $metadata?: { httpStatusCode?: number } } | null)?.$metadata?.httpStatusCode
 
 /**
  * Validate a site-relative path. Refused, never normalized: a normalized path
@@ -173,7 +177,8 @@ export function createS3DeployTarget(config: S3DeployTargetConfig): DeployTarget
   if (!config.publicBaseUrl) throw new Error('createS3DeployTarget: `publicBaseUrl` is required')
   const bucket = config.bucket
   const publicBase = config.publicBaseUrl.replace(/\/+$/, '')
-  const keyPrefix = (config.keyPrefix ?? 'sites/').replace(/^\/+/, '')
+  const prefix = (config.keyPrefix ?? 'sites/').replace(/^\/+|\/+$/g, '')
+  const keyPrefix = prefix ? `${prefix}/` : ''
   const name = config.name ?? 's3'
   const concurrency = Math.max(1, config.concurrency ?? 16)
   let client: S3SendClient | null = config.client ?? null
@@ -288,15 +293,25 @@ export function createS3DeployTarget(config: S3DeployTargetConfig): DeployTarget
     const cancelled = async (): Promise<boolean> => Boolean(await request.isCancelled?.())
 
     const root = releaseRoot(siteId, releaseId)
+    const manifestKey = `${root}manifest.json`
     const manifestFiles: Record<string, StaticSiteManifestEntry> = {}
     let bytes = 0
     for (const file of files) {
+      if (Buffer.byteLength(`${root}files${file.path}`, 'utf8') > 1024) {
+        throw codedError('The file path exceeds the S3 key length limit', 'invalid-request')
+      }
       manifestFiles[file.path] = {
         contentType: contentTypeFor(file.path, file.contentType),
         size: file.body.byteLength,
         etag: createHash('sha256').update(file.body).digest('hex').slice(0, 32),
       }
       bytes += file.body.byteLength
+    }
+    try {
+      await s3().send(new HeadObjectCommand({ Bucket: bucket, Key: manifestKey }))
+      throw codedError('The static release already exists', 'release-exists')
+    } catch (error) {
+      if (storageStatus(error) !== 404) throw error
     }
 
     try {
@@ -310,10 +325,36 @@ export function createS3DeployTarget(config: S3DeployTargetConfig): DeployTarget
         `(${(bytes / 1024 / 1024).toFixed(2)} MB) to ${bucket}/${root}`,
     )
 
-    /** Remove what THIS deploy wrote, then rethrow — never another release. */
+    const written: string[] = []
+    const put = async (
+      key: string,
+      body: Uint8Array | string,
+      contentType: string,
+    ): Promise<void> => {
+      try {
+        await s3().send(
+          new PutObjectCommand({
+            Bucket: bucket,
+            Key: key,
+            Body: body,
+            ContentType: contentType,
+            CacheControl: IMMUTABLE,
+            IfNoneMatch: '*',
+          }),
+        )
+        written.push(key)
+      } catch (error) {
+        if (storageStatus(error) === 412) {
+          throw codedError('An immutable release object already exists', 'release-exists')
+        }
+        throw error
+      }
+    }
+
+    /** Remove only the objects created by this attempt after its writes settle. */
     const abandon = async (error: unknown): Promise<never> => {
       try {
-        await deleteKeys(await listKeys(root))
+        await deleteKeys(written)
       } catch (cleanupError) {
         await log(
           `[deploy-target:${name}] Could not remove the partial release ${root}: ` +
@@ -329,15 +370,7 @@ export function createS3DeployTarget(config: S3DeployTargetConfig): DeployTarget
         if (uploaded % 32 === 0 && (await cancelled())) {
           throw codedError('Deployment cancelled', 'cancelled')
         }
-        await s3().send(
-          new PutObjectCommand({
-            Bucket: bucket,
-            Key: `${root}files${file.path}`,
-            Body: file.body,
-            ContentType: manifestFiles[file.path].contentType,
-            CacheControl: IMMUTABLE,
-          }),
-        )
+        await put(`${root}files${file.path}`, file.body, manifestFiles[file.path].contentType)
         uploaded++
       })
       if (await cancelled()) throw codedError('Deployment cancelled', 'cancelled')
@@ -350,15 +383,7 @@ export function createS3DeployTarget(config: S3DeployTargetConfig): DeployTarget
         routing,
         files: manifestFiles,
       }
-      await s3().send(
-        new PutObjectCommand({
-          Bucket: bucket,
-          Key: `${root}manifest.json`,
-          Body: JSON.stringify(manifest),
-          ContentType: 'application/json; charset=utf-8',
-          CacheControl: IMMUTABLE,
-        }),
-      )
+      await put(manifestKey, JSON.stringify(manifest), 'application/json; charset=utf-8')
     } catch (error) {
       return abandon(error)
     }

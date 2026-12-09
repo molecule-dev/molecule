@@ -8,5 +8,7 @@ export const ne: ResourceTranslations = {
   'resource.error.unableToDelete': '{{name}} मेटाउन असमर्थ।',
   'resource.error.notFound': 'फेला परेन।',
   'resource.error.badRequest': 'खराब अनुरोध।',
+  'resource.error.invalidPageParent': 'विकीको मूल पृष्ठ अमान्य छ',
+  'resource.error.pageSlugConflict': 'एउटा पृष्ठले यो URL पहिचानकर्ता पहिले नै प्रयोग गरिरहेको छ',
   'resource.error.unauthorized': 'अनधिकृत।',
 }

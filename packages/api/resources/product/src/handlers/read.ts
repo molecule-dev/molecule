@@ -4,6 +4,7 @@ import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
 import type { Product } from '../types.js'
+import { normalizePrice } from './price.js'
 
 /**
  * Reads a single product by ID. Returns 404 if not found or soft-deleted.
@@ -23,7 +24,7 @@ export async function read(req: MoleculeRequest, res: MoleculeResponse): Promise
       return
     }
 
-    res.json(product)
+    res.json(normalizePrice(product))
   } catch (error) {
     logger.error('Failed to read product', { id, error })
     res.status(500).json({
