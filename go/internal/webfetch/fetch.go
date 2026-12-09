@@ -179,11 +179,14 @@ func (c *Client) Get(ctx context.Context, target string, request Request) (Respo
 		}
 		switch res.StatusCode {
 		case 301, 302, 303, 307, 308:
+			location, err := res.Location()
+			if errors.Is(err, http.ErrNoLocation) && request.AllowHTTPError {
+				return c.read(ctx, res, address, request)
+			}
 			res.Body.Close()
 			if hop >= *c.config.MaxRedirects {
 				return Response{}, &Failure{Code: Redirects, Status: res.StatusCode}
 			}
-			location, err := res.Location()
 			if err != nil {
 				return Response{}, &Failure{Code: HTTPStatus, Status: res.StatusCode}
 			}

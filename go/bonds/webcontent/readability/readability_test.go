@@ -67,6 +67,9 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 		if r.Header.Get("User-Agent") != "go-readability-fixture" {
 			t.Error("configured reading user agent was not sent")
 		}
+		if r.Header.Get("Accept") != "text/html,application/xhtml+xml,text/*;q=0.9,*/*;q=0.1" {
+			t.Error("reading proxy did not negotiate the source representations")
+		}
 		switch r.URL.Path {
 		case "/go-source":
 			http.Redirect(w, r, "/go-note", http.StatusFound)
@@ -74,6 +77,10 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			w.WriteHeader(http.StatusServiceUnavailable)
 			_, _ = w.Write([]byte("<title>Go retry later</title><article><p>Go retry later</p></article>"))
+		case "/go-missing-location":
+			w.Header().Set("Content-Type", "text/html")
+			w.WriteHeader(http.StatusFound)
+			_, _ = w.Write([]byte("<p>Go response without a redirect location</p>"))
 		default:
 			w.Header().Set("Content-Type", "text/html")
 			_, _ = w.Write([]byte(strings.Repeat("x", 300)))
@@ -96,6 +103,12 @@ func TestReadableFetchPreservesResponseAndRejectsBrowserMode(t *testing.T) {
 	}
 	if _, err := client.Fetch(t.Context(), webcontent.Source{URL: url}, webcontent.Options{Mode: webcontent.Browser}); !errors.Is(err, webcontent.ErrMode) {
 		t.Fatal("script-rendered browser mode was incorrectly advertised")
+	}
+	withoutLocation := server.URL + "/go-missing-location"
+	result, err = client.Fetch(t.Context(), webcontent.Source{URL: withoutLocation}, webcontent.Options{})
+	if err != nil || result.FinalURL != withoutLocation || result.StatusCode != http.StatusFound ||
+		!strings.Contains(result.Content, "Go response without a redirect location") {
+		t.Fatal("a redirect response without a target did not expose its bounded response body")
 	}
 	_, err = client.Fetch(t.Context(), webcontent.Source{URL: server.URL + "/go-large"}, webcontent.Options{})
 	var response *webfetch.Failure
