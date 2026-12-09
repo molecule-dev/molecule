@@ -52,6 +52,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"geolocation-mapbox", "bonds/geolocation/mapbox"},
 		{"analytics-mixpanel", "bonds/analytics/mixpanel"},
 		{"ai-vector-store-memory", "bonds/vectorstore/memory"},
+		{"ai-vector-store-chroma", "bonds/vectorstore/chroma"},
 		{"ai-vector-store-pgvector", "bonds/vectorstore/pgvector"},
 		{"notification-center-database", "bonds/notificationcenter/database"},
 		{"process-lifecycle-express", "bonds/processlifecycle/nethttp"},

@@ -5,8 +5,10 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"net"
 	"net/http"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,14 +21,17 @@ import (
 
 // Config defines the server and namespace of collections.
 type Config struct {
-	URL           string
-	APIKey        string
+	URL           string `json:"-"`
+	APIKey        string `json:"-"`
 	Tenant        string
 	Database      string
 	Prefix        string
 	DefaultMetric vectorstore.Metric
 	Client        httpclient.Client
 }
+
+func (Config) String() string     { return "Chroma vector store configuration" }
+func (c Config) GoString() string { return c.String() }
 
 // Provider implements a scoped collection namespace over Chroma v2.
 type Provider struct {
@@ -37,11 +42,9 @@ type Provider struct {
 
 var _ vectorstore.Provider = (*Provider)(nil)
 
-// New constructs a provider. The default names match Chroma's local server.
+// New constructs a provider. With no explicit URL or client, CHROMA_URL and
+// CHROMA_API_KEY configure the same endpoint. The default is the local server.
 func New(cfg Config) (*Provider, error) {
-	if cfg.URL == "" {
-		cfg.URL = "http://localhost:8000"
-	}
 	if cfg.Tenant == "" {
 		cfg.Tenant = "default_tenant"
 	}
@@ -58,8 +61,21 @@ func New(cfg Config) (*Provider, error) {
 		return nil, err
 	}
 	if cfg.Client == nil {
+		if cfg.URL == "" {
+			cfg.URL = os.Getenv("CHROMA_URL")
+			if cfg.APIKey == "" {
+				cfg.APIKey = os.Getenv("CHROMA_API_KEY")
+			}
+		}
+		if cfg.URL == "" {
+			cfg.URL = "http://localhost:8000"
+		}
 		header := make(http.Header)
 		if cfg.APIKey != "" {
+			endpoint, err := url.Parse(cfg.URL)
+			if err != nil || !trustedTokenEndpoint(endpoint) {
+				return nil, errors.New("chroma: credentials require HTTPS or a loopback endpoint")
+			}
 			header.Set("Authorization", "Bearer "+cfg.APIKey)
 		}
 		client, err := nethttp.New(nethttp.Config{BaseURL: cfg.URL, Header: header, MaxResponseBytes: 16 << 20})
@@ -70,6 +86,14 @@ func New(cfg Config) (*Provider, error) {
 	}
 	base := "/api/v2/tenants/" + url.PathEscape(cfg.Tenant) + "/databases/" + url.PathEscape(cfg.Database) + "/collections"
 	return &Provider{client: cfg.Client, base: base, prefix: cfg.Prefix, metric: cfg.DefaultMetric}, nil
+}
+
+func trustedTokenEndpoint(endpoint *url.URL) bool {
+	if endpoint.Scheme == "https" {
+		return true
+	}
+	host := endpoint.Hostname()
+	return endpoint.Scheme == "http" && (strings.EqualFold(host, "localhost") || net.ParseIP(host).IsLoopback())
 }
 
 // Name identifies this provider.
@@ -114,6 +138,12 @@ func (p *Provider) collection(ctx context.Context, name string) (collection, err
 	}
 	if result.Name != target || result.ID == "" || result.Metadata.Dimension < 1 {
 		return collection{}, errors.New("chroma: collection ownership or dimension could not be verified")
+	}
+	if result.Metadata.Metric == "" {
+		result.Metadata.Metric = p.metric
+	}
+	if _, err := space(result.Metadata.Metric); err != nil {
+		return collection{}, err
 	}
 	return result, nil
 }
@@ -248,7 +278,7 @@ func filters(raw []vectorstore.Filter) (any, error) {
 	for _, item := range raw {
 		operator, ok := names[item.Operator]
 		if !ok || item.Field == "" || strings.HasPrefix(item.Field, "$") {
-			return nil, errors.New("chroma: invalid metadata filter")
+			return nil, vectorstore.ErrInvalidFilter
 		}
 		conditions = append(conditions, map[string]any{item.Field: map[string]any{operator: item.Value}})
 	}
@@ -272,6 +302,9 @@ func (p *Provider) Query(ctx context.Context, input vectorstore.Query) ([]vector
 	}
 	count := input.TopK
 	if count == 0 {
+		if input.TopKSet {
+			return []vectorstore.Result{}, nil
+		}
 		count = 10
 	}
 	if count < 1 || count > 1000 {
