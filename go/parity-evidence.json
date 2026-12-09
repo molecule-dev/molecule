@@ -1045,15 +1045,32 @@
     ]
   },
   "@molecule/api-ai-embeddings-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/embeddings/molecule/service.go"
+      "go/bonds/embeddings/molecule/service.go",
+      "go/bonds/embeddings/molecule/secrets.go",
+      "go/bonds/embeddings/molecule/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/embeddings/conformance/embeddings_test.go",
         "case": "TestMoleculeProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/embeddings/molecule/service_test.go",
+        "case": "TestHostedEmbeddingBatches"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/embeddings/molecule/service_test.go",
+        "case": "TestHostedEmbeddingHelpersAndCredentialScope"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-embeddings-molecule"
       }
     ]
   },
@@ -15708,6 +15725,24 @@
         "path": "go/staging/dockercompose/nginx_test.go",
         "case": "TestLiveStagingFrontendRoutingAndCache",
         "receipt": "go/evidence/local-live-staging-compose-ac61906f51.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/up_test.go",
+        "case": "TestLiveDockerComposeUpAndDown",
+        "receipt": "go/evidence/local-live-staging-compose-4d5e037fe8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/up_test.go",
+        "case": "TestLiveDockerComposeAPIOnlyUpAndDown",
+        "receipt": "go/evidence/local-live-staging-compose-4d5e037fe8.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/staging/dockercompose/driver_test.go",
+        "case": "TestLiveDockerComposeConfig",
+        "receipt": "go/evidence/local-live-staging-compose-4d5e037fe8.json"
       }
     ]
   },
