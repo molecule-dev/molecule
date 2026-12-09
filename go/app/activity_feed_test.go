@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
+	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
 )
@@ -134,4 +135,17 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	if fourth.Action != largeAction {
 		t.Fatal("the decoded language-neutral action did not persist")
 	}
+	compact := strings.ReplaceAll(uuid.New(), "-", "")
+	legacy, err := pool.Query(t.Context(), `INSERT INTO "activities" ("id", "actorId", "action", "resourceType", "resourceId", "createdAt")
+		VALUES ($1, $2, 'go-legacy', 'go-article', 'go-legacy', $3) RETURNING "id"`, compact, authorID, cfg.Clock().Add(time.Hour))
+	if err != nil || len(legacy.Values) != 1 {
+		t.Fatal("could not seed a row in the TypeScript activity layout")
+	}
+	legacyID := resourcewire.ID(legacy.Values[0][0])
+	if result := page(path+"/feed?action=go-legacy", viewer); result.Total != 1 || len(result.Data) != 1 || result.Data[0].ID != legacyID {
+		t.Fatal("feed did not expose the legacy activity identifier")
+	}
+	mark(viewer, strings.Repeat("g", 32), 400)
+	mark(viewer, legacyID, 204)
+	count(viewer, 0)
 }

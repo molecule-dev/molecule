@@ -3,6 +3,7 @@ package activityfeed
 
 import (
 	"context"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"time"
@@ -189,7 +190,7 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 	if !uuid.Valid(viewer) {
 		return ErrActor
 	}
-	if !uuid.Valid(id) {
+	if !validActivityID(id) {
 		return ErrCursor
 	}
 	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
@@ -207,12 +208,13 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 		if target == nil {
 			return ErrCursor
 		}
+		position := resourcewire.ID(target["id"])
 		cursor, err := tx.FindOne(ctx, cursors, []database.Condition{equal("userId", viewer)})
 		if err != nil {
 			return err
 		}
 		if cursor == nil {
-			_, err := tx.Create(ctx, cursors, database.Record{"userId": viewer, "lastSeenActivityId": id, "updatedAt": s.clock().UTC()})
+			_, err := tx.Create(ctx, cursors, database.Record{"userId": viewer, "lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
 			return err
 		}
 		prior, err := tx.FindByID(ctx, activities, resourcewire.ID(cursor["lastSeenActivityId"]))
@@ -222,9 +224,19 @@ func (s *Service) MarkSeen(ctx context.Context, viewer, id string) error {
 		if prior != nil && !newer(target, prior) {
 			return nil
 		}
-		_, err = tx.UpdateMany(ctx, cursors, []database.Condition{equal("userId", viewer)}, database.Record{"lastSeenActivityId": id, "updatedAt": s.clock().UTC()})
+		_, err = tx.UpdateMany(ctx, cursors, []database.Condition{equal("userId", viewer)}, database.Record{"lastSeenActivityId": position, "updatedAt": s.clock().UTC()})
 		return err
 	})
+}
+
+// Existing TypeScript SQLite migrations generate activity IDs as 32 hex digits.
+func validActivityID(id string) bool {
+	if len(id) == 32 {
+		var raw [16]byte
+		_, err := hex.Decode(raw[:], []byte(id))
+		return err == nil
+	}
+	return uuid.Valid(id)
 }
 
 func (s *Service) Unseen(ctx context.Context, viewer string) (int64, error) {
