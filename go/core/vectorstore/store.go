@@ -64,6 +64,8 @@ type Query struct {
 	TopK       int
 	MinScore   *float64
 	Filters    []Filter
+	// TopKSet allows an explicit zero-result query where the provider supports it.
+	TopKSet bool `json:"-"`
 }
 
 // Result is an embedding record with a provider-normalized similarity.

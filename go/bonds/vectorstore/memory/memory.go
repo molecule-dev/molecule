@@ -10,6 +10,7 @@ import (
 	"math"
 	"slices"
 	"sync"
+	"unicode/utf16"
 
 	"github.com/molecule-dev/molecule/go/core/vectorstore"
 	"github.com/molecule-dev/molecule/go/internal/vectorstoreutil"
@@ -18,6 +19,7 @@ import (
 type collection struct {
 	config  vectorstore.Collection
 	records map[string]vectorstore.Record
+	order   []string
 }
 
 // Provider stores independent collections in memory. Its zero value is ready to use.
@@ -73,7 +75,12 @@ func (p *Provider) Collections(ctx context.Context) ([]string, error) {
 	}
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return slices.Sorted(maps.Keys(p.collections)), nil
+	names := make([]string, 0, len(p.collections))
+	names = slices.AppendSeq(names, maps.Keys(p.collections))
+	slices.SortFunc(names, func(a, b string) int {
+		return slices.Compare(utf16.Encode([]rune(a)), utf16.Encode([]rune(b)))
+	})
+	return names, nil
 }
 
 func (p *Provider) Upsert(ctx context.Context, name string, records []vectorstore.Record) error {
@@ -98,6 +105,9 @@ func (p *Provider) Upsert(ctx context.Context, name string, records []vectorstor
 		clones = append(clones, copy)
 	}
 	for _, record := range clones {
+		if _, exists := collection.records[record.ID]; !exists {
+			collection.order = append(collection.order, record.ID)
+		}
 		collection.records[record.ID] = record
 	}
 	return nil
@@ -124,23 +134,30 @@ func (p *Provider) Query(ctx context.Context, query vectorstore.Query) ([]vector
 		return nil, err
 	}
 	results := make([]vectorstore.Result, 0)
-	for _, record := range collection.records {
+	if query.TopK < 0 {
+		return nil, errors.New("memory vector store: topK must be nonnegative")
+	}
+	if query.TopKSet && query.TopK == 0 {
+		return results, nil
+	}
+	for _, id := range collection.order {
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
+		record := collection.records[id]
 		if !vectorstoreutil.Matches(record.Metadata, filters) {
 			continue
 		}
 		score := similarity(query.Embedding, record.Embedding, collection.config.Metric)
+		if math.IsNaN(score) || math.IsInf(score, 0) {
+			return nil, errors.New("memory vector store: score is outside the finite range")
+		}
 		if query.MinScore == nil || score >= *query.MinScore {
 			results = append(results, vectorstore.Result{Record: record, Score: score})
 		}
 	}
-	slices.SortFunc(results, func(a, b vectorstore.Result) int {
-		if order := cmp.Compare(b.Score, a.Score); order != 0 {
-			return order
-		}
-		return cmp.Compare(a.Record.ID, b.Record.ID)
+	slices.SortStableFunc(results, func(a, b vectorstore.Result) int {
+		return cmp.Compare(b.Score, a.Score)
 	})
 	results = results[:min(len(results), vectorstoreutil.QueryLimit(query.TopK))]
 	for i := range results {
@@ -185,6 +202,10 @@ func (p *Provider) Delete(ctx context.Context, name string, ids []string) error 
 		for _, id := range ids {
 			delete(collection.records, id)
 		}
+		collection.order = slices.DeleteFunc(collection.order, func(id string) bool {
+			_, exists := collection.records[id]
+			return !exists
+		})
 	}
 	return nil
 }
@@ -208,23 +229,41 @@ func clone(record vectorstore.Record) (vectorstore.Record, error) {
 }
 
 func similarity(a, b []float64, metric vectorstore.Metric) float64 {
-	var dot, aSquared, bSquared, distance float64
-	for i, left := range a {
-		right := b[i]
+	switch metric {
+	case vectorstore.InnerProduct:
+		var dot float64
+		for i, left := range a {
+			dot += left * b[i]
+		}
+		return dot
+	case vectorstore.Euclidean:
+		var distance float64
+		for i, left := range a {
+			distance = math.Hypot(distance, left-b[i])
+		}
+		return 1 / (1 + distance)
+	default:
+		return cosineScore(a, b)
+	}
+}
+
+func cosineScore(a, b []float64) float64 {
+	var aScale, bScale float64
+	for i := range a {
+		aScale = max(aScale, math.Abs(a[i]))
+		bScale = max(bScale, math.Abs(b[i]))
+	}
+	if aScale == 0 || bScale == 0 {
+		return 0.5
+	}
+	// Scaling before multiplication avoids overflow and underflow in the norms.
+	var dot, aSquared, bSquared float64
+	for i := range a {
+		left, right := a[i]/aScale, b[i]/bScale
 		dot += left * right
 		aSquared += left * left
 		bSquared += right * right
-		distance = math.Hypot(distance, left-right)
 	}
-	switch metric {
-	case vectorstore.InnerProduct:
-		return dot
-	case vectorstore.Euclidean:
-		return 1 / (1 + distance)
-	default:
-		if aSquared == 0 || bSquared == 0 {
-			return 0.5
-		}
-		return (dot/(math.Sqrt(aSquared)*math.Sqrt(bSquared)) + 1) / 2
-	}
+	cosine := min(1, max(-1, dot/(math.Sqrt(aSquared)*math.Sqrt(bSquared))))
+	return (cosine + 1) / 2
 }
