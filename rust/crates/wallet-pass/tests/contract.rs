@@ -43,7 +43,7 @@ fn apple_pass_contains_passkit_layout_hashes_and_a_verifiable_detached_chain() {
         .insert("backgroundColor".into(), json!("rgb(1, 2, 3)"));
     let assets = ApplePassAssets::from([
         ("icon.png".into(), vec![11, 22, 33]),
-        ("en.lproj/pass.strings".into(), b"fixture asset".to_vec()),
+        ("fr.lproj/été.strings".into(), b"fixture asset".to_vec()),
     ]);
     let package = create_apple_pass(&data, &certificates, &assets).unwrap();
     let mut zip = ZipArchive::new(Cursor::new(package)).unwrap();
@@ -62,9 +62,10 @@ fn apple_pass_contains_passkit_layout_hashes_and_a_verifiable_detached_chain() {
     assert_eq!(hashes["pass.json"], hex::encode(Sha1::digest(pass_json)));
     assert_eq!(hashes["icon.png"], hex::encode(Sha1::digest([11, 22, 33])));
     assert_eq!(
-        hashes["en.lproj/pass.strings"],
+        hashes["fr.lproj/été.strings"],
         hex::encode(Sha1::digest(b"fixture asset"))
     );
+    assert_eq!(read_zip(&mut zip, "fr.lproj/été.strings"), b"fixture asset");
 
     let signature = Pkcs7::from_der(&read_zip(&mut zip, "signature")).unwrap();
     assert_eq!(signature.signed().unwrap().certificates().unwrap().len(), 2);
@@ -155,7 +156,7 @@ async fn wallet_axum_delivery_preserves_mime_attachment_error_and_redirect_contr
     let resolver = Arc::new(FixtureResolver { certificates, key });
     let apple = Arc::new(ApplePassHandler::new(
         resolver.clone(),
-        Some(Arc::new(|id| format!("receipt-{id}.pkpass"))),
+        Some(Arc::new(|id| format!("receipt-{id}\"\\\t.pkpass"))),
     ));
     let google = Arc::new(GooglePassHandler::new(resolver.clone()));
     let app = Router::new()
@@ -197,7 +198,7 @@ async fn wallet_axum_delivery_preserves_mime_attachment_error_and_redirect_contr
     );
     assert_eq!(
         response.headers()[header::CONTENT_DISPOSITION],
-        "attachment; filename=\"receipt-rust-issue.pkpass\""
+        "attachment; filename=\"receipt-rust-issue___.pkpass\""
     );
     let length: usize = response.headers()[header::CONTENT_LENGTH]
         .to_str()

@@ -64,7 +64,10 @@ impl ApplePassHandler {
             .file_name
             .as_ref()
             .map_or_else(|| format!("{id}.pkpass"), |name| name(&id));
-        let file = file.replace(['/', '\\'], "_").replace('"', "\\\"");
+        let file = file.replace(
+            |character: char| matches!(character, '/' | '\\' | '"') || character.is_ascii_control(),
+            "_",
+        );
         let disposition = HeaderValue::from_str(&format!("attachment; filename=\"{file}\""))
             .map_err(|_| WalletError::InvalidDelivery)?;
         let bytes = tokio::task::spawn_blocking(move || {
