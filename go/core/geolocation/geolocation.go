@@ -66,6 +66,10 @@ type AutocompleteOptions struct {
 	Limit        int
 	Language     string
 	SessionToken string
+
+	// These flags distinguish explicit zero or empty options from provider defaults.
+	LimitSet    bool `json:"-"`
+	LanguageSet bool `json:"-"`
 }
 
 // Suggestion is a place prediction.
