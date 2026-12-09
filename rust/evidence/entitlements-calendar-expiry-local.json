@@ -1,0 +1,32 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "38156a24bae9214789bb9e9bfb22364884fa415d",
+  "sourceTree": "998126a609d0b08f9c4c1f90ce7b03353bf10dcd",
+  "verifiedAt": "2026-12-09T05:32:54Z",
+  "environment": "molecule native SQLite and isolated Docker PostgreSQL 16",
+  "isolationPrefix": "rust-",
+  "scope": "Actual user rows on both databases passed paid-plan expiry, invalidation, and renewal using a date-only expiry. The date-only value resolves to UTC midnight and preserves the renewed plan on the next read.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_plan_reader_refreshes_real_billing_fields",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_plan_reader_refreshes_real_billing_fields",
+          "path": "rust/crates/entitlements/tests/entitlement_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 2, "failed": 0, "ignored": 0 }
+}
