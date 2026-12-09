@@ -1,0 +1,141 @@
+use std::{error::Error as _, sync::Arc};
+
+use async_trait::async_trait;
+use molecule_api::{
+    bond::{Configure, Registry},
+    deploy_target::{
+        DEPLOY_TARGET, DeployError, DeployTarget, DeployTargets, Hosts, Id, Origin, Release,
+        Request, Routing, UnmatchedPaths,
+    },
+};
+use tokio_util::sync::CancellationToken;
+
+struct Target {
+    name: &'static str,
+    hosts: Hosts,
+}
+
+#[async_trait]
+impl DeployTarget for Target {
+    fn name(&self) -> &str {
+        self.name
+    }
+
+    fn hosts(&self) -> Hosts {
+        self.hosts
+    }
+
+    async fn deploy(&self, request: Request<'_>) -> Result<Release, DeployError> {
+        if request.cancel.is_cancelled() {
+            return Err(DeployError::Cancelled);
+        }
+        let origin = match self.hosts {
+            Hosts::StaticFiles => Origin::StaticFiles {
+                files_base_url: "https://static.example.invalid/rust/".to_owned(),
+                manifest_url: "https://static.example.invalid/rust/manifest.json".to_owned(),
+            },
+            Hosts::AppServer => Origin::HttpUpstream {
+                url: "https://server.example.invalid/".to_owned(),
+            },
+        };
+        Ok(Release {
+            target: self.name.to_owned(),
+            site_id: request.site_id.clone(),
+            release_id: request.release_id.clone(),
+            origin,
+            url: None,
+            routing: request.routing,
+            file_count: request.files.len(),
+            bytes: request
+                .files
+                .iter()
+                .map(|file| file.body.len() as u64)
+                .sum(),
+        })
+    }
+
+    async fn remove(&self, _: &Id, _: &[Id]) -> Result<(), DeployError> {
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn deploy_targets_stay_named_and_keep_static_and_server_origins_separate() {
+    let application = Registry::default();
+    let other_application = Registry::default();
+    let targets = DeployTargets::new(&application);
+    let other = DeployTargets::new(&other_application);
+    assert!(targets.list_providers().is_empty());
+    assert!(application.validate_bonds().is_ok());
+    assert!(!targets.has_provider("rust-unwired"));
+    let missing = targets.require_provider("rust-unwired").err().unwrap();
+    assert_eq!(
+        missing.to_string(),
+        "No deploy target is bonded as 'rust-unwired'. Bond one with setProvider('rust-unwired', provider)."
+    );
+    assert!(missing.source().is_some());
+
+    let files: Arc<dyn DeployTarget> = Arc::new(Target {
+        name: "rust-files",
+        hosts: Hosts::StaticFiles,
+    });
+    let server: Arc<dyn DeployTarget> = Arc::new(Target {
+        name: "rust-server",
+        hosts: Hosts::AppServer,
+    });
+    targets.set_provider("rust-static", files.clone()).unwrap();
+    targets
+        .set_provider("rust-machine", server.clone())
+        .unwrap();
+    assert!(targets.has_provider("rust-machine"));
+    assert!(other.provider("rust-machine").is_none());
+    assert!(application.get(DEPLOY_TARGET).is_none());
+    assert!(application.validate_bonds().is_ok());
+    assert!(Arc::ptr_eq(
+        &targets.require_provider("rust-static").unwrap(),
+        &files
+    ));
+    assert_eq!(
+        targets
+            .list_providers()
+            .keys()
+            .map(String::as_str)
+            .collect::<Vec<_>>(),
+        ["rust-static", "rust-machine"]
+    );
+    assert!(targets.require_provider("rust-unwired").is_err());
+    application.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(targets.set_provider("rust-static", server).is_err());
+
+    let site = Id::new("rust-project").unwrap();
+    let release = Id::new("rust-release").unwrap();
+    let request = || Request {
+        site_id: &site,
+        release_id: &release,
+        files: &[],
+        routing: Routing {
+            base_path: None,
+            unmatched_paths: UnmatchedPaths::NotFound,
+        },
+        cancel: CancellationToken::new(),
+    };
+    let machine = targets.require_provider("rust-machine").unwrap();
+    let app = machine.deploy(request()).await.unwrap();
+    assert!(matches!(app.origin, Origin::HttpUpstream { .. }));
+    let assets = targets
+        .require_provider("rust-static")
+        .unwrap()
+        .deploy(request())
+        .await
+        .unwrap();
+    assert!(matches!(assets.origin, Origin::StaticFiles { .. }));
+    let cancelled = request();
+    cancelled.cancel.cancel();
+    assert!(matches!(
+        machine.deploy(cancelled).await,
+        Err(DeployError::Cancelled)
+    ));
+}

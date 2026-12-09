@@ -3698,6 +3698,11 @@
   "@molecule/api-deploy-target": {
     "checks": [
       {
+        "mode": "contract",
+        "case": "deploy_targets_stay_named_and_keep_static_and_server_origins_separate",
+        "path": "rust/crates/molecule-api/tests/deploy_target_contract.rs"
+      },
+      {
         "case": "upload_content_and_deployment_paths_fail_closed",
         "mode": "contract",
         "path": "rust/crates/s3/tests/s3_contract.rs"

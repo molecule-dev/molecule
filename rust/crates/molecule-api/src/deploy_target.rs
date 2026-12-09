@@ -2,16 +2,78 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::Arc;
 
 use async_trait::async_trait;
 use bytes::Bytes;
+use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 use tokio_util::sync::CancellationToken;
 
-use crate::bond::Category;
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 
 /// Deploy targets can be registered by name to support more than one host.
 pub const DEPLOY_TARGET: Category<dyn DeployTarget> = Category::new("deploy-target");
+
+/// Targets are selected by name within the application that owns the deployment.
+pub struct DeployTargets<'a>(&'a Registry);
+
+impl<'a> DeployTargets<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        Self(registry)
+    }
+
+    pub fn set_provider(
+        &self,
+        name: &str,
+        provider: Arc<dyn DeployTarget>,
+    ) -> Result<(), AlreadyBonded> {
+        self.0
+            .register_named(DEPLOY_TARGET, name, provider)
+            .map(|_| ())
+    }
+
+    pub fn provider(&self, name: &str) -> Option<Arc<dyn DeployTarget>> {
+        self.0.get_named(DEPLOY_TARGET, name)
+    }
+
+    pub fn has_provider(&self, name: &str) -> bool {
+        self.0.is_named_bonded(DEPLOY_TARGET, name)
+    }
+
+    pub fn require_provider(
+        &self,
+        name: &str,
+    ) -> Result<Arc<dyn DeployTarget>, MissingDeployTarget> {
+        self.0
+            .require_named(DEPLOY_TARGET, name)
+            .map_err(MissingDeployTarget)
+    }
+
+    /// Named targets in registration order.
+    pub fn list_providers(&self) -> IndexMap<String, Arc<dyn DeployTarget>> {
+        self.0.named_in_order(DEPLOY_TARGET).into_iter().collect()
+    }
+}
+
+#[derive(Debug)]
+pub struct MissingDeployTarget(MissingBond);
+
+impl fmt::Display for MissingDeployTarget {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        let name = self.0.name.as_deref().unwrap_or_default();
+        write!(
+            output,
+            "No deploy target is bonded as '{name}'. Bond one with setProvider('{name}', provider)."
+        )
+    }
+}
+
+impl std::error::Error for MissingDeployTarget {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
 
 /// A site or release identifier that can be used as one object-key segment.
 #[derive(Clone, Debug, Deserialize, Eq, Ord, PartialEq, PartialOrd, Serialize)]
