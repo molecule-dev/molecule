@@ -4,7 +4,9 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"math/rand/v2"
 	"net/http"
+	"strconv"
 	"strings"
 	"time"
 
@@ -83,18 +85,27 @@ func (p *Provider) retry(ctx context.Context, input ai.Chat, model string,
 			return err
 		}
 		status, headers, discard, err := request()
-		if status != 429 && status != 503 && status != 529 {
+		if status != 429 && status != 503 && (status != 529 || p.cfg.localContract) {
 			return err
 		}
 		event := ai.RateLimitEvent{Provider: p.cfg.Name, Model: model, Status: status, Attempt: attempt}
 		delay := min(policy.BaseDelay<<(attempt-1), policy.MaxDelay)
-		if retryAfter := vendorwire.RetryAfter(headers.Get("Retry-After"), time.Now()); retryAfter != nil {
+		retryHeader := headers.Get("Retry-After")
+		if p.cfg.localContract {
+			if seconds, err := strconv.ParseUint(strings.TrimSpace(retryHeader), 10, 64); err == nil {
+				delay = min(time.Duration(min(seconds, 60))*time.Second, policy.MaxDelay)
+				event.RetryAfterSeconds = new(float64(seconds))
+			}
+		} else if retryAfter := vendorwire.RetryAfter(retryHeader, time.Now()); retryAfter != nil {
 			seconds := retryAfter.Seconds()
 			event.RetryAfterSeconds = &seconds
 			delay = max(delay, *retryAfter)
 		}
 		event.WillRetry = !errors.Is(err, ErrQuotaExhausted) && attempt <= policy.MaxRetries && delay <= policy.MaxDelay && ctx.Err() == nil
 		if event.WillRetry {
+			if p.cfg.localContract {
+				delay += time.Duration(rand.Int64N(int64(500 * time.Millisecond)))
+			}
 			event.RetryInMS = delay.Milliseconds()
 		}
 		ai.ReportRateLimit(p.cfg.OnRateLimit, event)

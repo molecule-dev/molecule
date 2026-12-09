@@ -113,6 +113,8 @@ type Meta struct {
 // Event is one part of a chat stream.
 type Event struct {
 	Type      string          `json:"type"`
+	Message   string          `json:"message,omitempty"`
+	ErrorKey  string          `json:"errorKey,omitempty"`
 	Content   string          `json:"content,omitempty"`
 	ID        string          `json:"id,omitempty"`
 	Name      string          `json:"name,omitempty"`
@@ -129,7 +131,7 @@ type Event struct {
 type Emit func(Event) error
 
 // Provider transforms an upstream response to normalized chat events.
-// A successful Chat emits one terminal done event.
+// A completed response emits a terminal done or provider error event.
 type Provider interface {
 	Name() string
 	Chat(context.Context, Chat, Emit) error

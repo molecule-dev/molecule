@@ -40,8 +40,8 @@ func Profiles() []Profile {
 			KeyBindings: []string{"ZHIPU_API_KEY"}, URLBinding: "ZHIPU_BASE_URL", PathBinding: "ZHIPU_COMPLETIONS_PATH", IncludeUsage: true},
 		{Name: "minimax", BaseURL: "https://api.minimax.io", Path: "/v1/chat/completions", DefaultModel: "minimax-m4",
 			KeyBindings: []string{"MINIMAX_API_KEY"}, URLBinding: "MINIMAX_BASE_URL", PathBinding: "MINIMAX_COMPLETIONS_PATH", IncludeUsage: true},
-		{Name: "local", BaseURL: "http://localhost:11434/v1", Path: "/chat/completions", DefaultModel: "llama3.1",
-			KeyBindings: []string{"LOCAL_AI_API_KEY"}, URLBinding: "LOCAL_AI_BASE_URL", Anonymous: true},
+		{Name: "local", BaseURL: defaultLocalBaseURL, Path: "/chat/completions", DefaultModel: "llama3.1",
+			KeyBindings: []string{"LOCAL_AI_API_KEY"}, URLBinding: "LOCAL_AI_BASE_URL", Anonymous: true, IncludeUsage: true},
 	}
 }
 
@@ -97,6 +97,12 @@ func Configuration(name string) (Config, error) {
 		if name == "deepseek" {
 			configured.Retry.MaxRetries = 3
 			configured.StreamTimeouts = StreamTimeouts{FirstContent: 45 * time.Second, BetweenChunks: 45 * time.Second}
+		}
+		if name == "local" {
+			configured.localContract = true
+			configured.MaxTokens = 4096
+			configured.Timeout = 5 * time.Minute
+			configured.Retry = RetryPolicy{MaxRetries: 3, BaseDelay: time.Second, MaxDelay: time.Minute}
 		}
 		return configured, nil
 	}

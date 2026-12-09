@@ -45,6 +45,7 @@ type Config struct {
 	OnStreamStall                func(ai.StreamStallEvent)
 	Timeout                      time.Duration
 	Client                       httpclient.StreamingClient `json:"-"`
+	localContract                bool
 }
 
 // Provider implements one OpenAI-compatible chat endpoint.
@@ -68,7 +69,7 @@ func New(cfg Config) (*Provider, error) {
 	if cfg.API == "" {
 		cfg.API = ChatCompletions
 	}
-	if cfg.API != ChatCompletions && cfg.API != Responses || cfg.MaxTokens < 0 {
+	if cfg.API != ChatCompletions && (cfg.API != Responses || cfg.localContract) || cfg.MaxTokens < 0 {
 		return nil, ai.ErrProviderConfig
 	}
 	if cfg.QuotaSemantics == "" {
@@ -101,7 +102,7 @@ func New(cfg Config) (*Provider, error) {
 	}
 	if cfg.Client == nil {
 		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: address.Scheme + "://" + address.Host,
-			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses})
+			Timeout: cfg.Timeout, MaxResponseBytes: 16 << 20, RejectRedirects: cfg.API == Responses || cfg.localContract})
 		if err != nil {
 			return nil, err
 		}
@@ -165,6 +166,9 @@ func (p *Provider) Chat(ctx context.Context, input ai.Chat, emit ai.Emit) error 
 	}
 	ctx, cancel := context.WithTimeout(ctx, p.cfg.Timeout)
 	defer cancel()
+	if p.cfg.localContract && p.cfg.API == ChatCompletions {
+		return p.chatLocal(ctx, input, model, request, emit)
+	}
 	metadata := ai.Meta{RequestID: input.RequestID, Endpoint: p.host}
 	if input.NonStreaming {
 		var decoded json.RawMessage
@@ -297,7 +301,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		return p.postRequest(input, body), nil
 	}
-	messages, err := history(input.Messages)
+	messages, err := history(input.Messages, p.cfg.localContract)
 	if err != nil {
 		return httpclient.Request{}, err
 	}
@@ -383,7 +387,7 @@ func (p *Provider) request(input ai.Chat, model string) (httpclient.Request, err
 		}
 		if choice.Mode == ai.ToolNamed {
 			payload["tool_choice"] = map[string]any{"type": "function", "function": map[string]string{"name": choice.Name}}
-		} else {
+		} else if !p.cfg.localContract || choice.Mode == ai.ToolRequired {
 			payload["tool_choice"] = choice.Mode
 		}
 	}
@@ -396,7 +400,11 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 		header.Set("Authorization", "Bearer "+p.cfg.APIKey)
 	}
 	if input.RequestID != "" {
-		header.Set("X-Client-Request-Id", input.RequestID)
+		if p.cfg.localContract {
+			header.Set("X-Mol-Request-Id", input.RequestID)
+		} else {
+			header.Set("X-Client-Request-Id", input.RequestID)
+		}
 	}
 	if !input.NonStreaming {
 		header.Set("Accept", "text/event-stream")
@@ -404,7 +412,10 @@ func (p *Provider) postRequest(input ai.Chat, payload map[string]any) httpclient
 	return httpclient.Request{URL: p.cfg.Endpoint, Method: http.MethodPost, Body: payload, Header: header, Timeout: p.cfg.Timeout}
 }
 
-func history(input []ai.Message) ([]map[string]any, error) {
+func history(input []ai.Message, local bool) ([]map[string]any, error) {
+	if local {
+		input = localMessages(input)
+	}
 	result := make([]map[string]any, 0, len(input))
 	for _, item := range input {
 		if item.Role != ai.User && item.Role != ai.Assistant && item.Role != ai.System ||
@@ -453,14 +464,25 @@ func history(input []ai.Message) ([]map[string]any, error) {
 				return nil, errors.New("ai: unsupported rich content block")
 			}
 		}
+		if local {
+			result = append(result, results...)
+		}
 		if len(content) > 0 || len(calls) > 0 || len(results) == 0 {
 			message["content"] = content
+			if local && len(content) == 1 && content[0]["type"] == "text" && len(calls) == 0 && len(results) == 0 {
+				message["content"] = content[0]["text"]
+			}
 			if len(calls) > 0 {
 				message["tool_calls"] = calls
+				if local && len(content) == 0 {
+					message["content"] = nil
+				}
 			}
 			result = append(result, message)
 		}
-		result = append(result, results...)
+		if !local {
+			result = append(result, results...)
+		}
 	}
 	if len(result) == 0 {
 		return nil, errors.New("ai: conversation messages are required")
