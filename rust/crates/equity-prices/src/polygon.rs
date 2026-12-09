@@ -9,9 +9,43 @@ use molecule_api::equity_prices::{
     SymbolMatch,
 };
 use molecule_api::http::HttpError;
+use molecule_api::secrets::{Definition, Definitions};
 use serde_json::Value;
 
 use crate::{EquityClient, nonempty};
+
+const API_KEY: &str = "POLYGON_API_KEY";
+
+/// Redact Polygon query credentials while preserving URL structure.
+pub fn sanitize_polygon_url(url: &str) -> String {
+    let Some((base, query)) = url.split_once('?') else {
+        return url.to_owned();
+    };
+    let (query, fragment) = query
+        .split_once('#')
+        .map_or((query, None), |(query, fragment)| (query, Some(fragment)));
+    let mut sanitized = String::from(base);
+    sanitized.push('?');
+    for (index, pair) in query.split('&').enumerate() {
+        if index > 0 {
+            sanitized.push('&');
+        }
+        let mut parts = url::form_urlencoded::parse(pair.as_bytes());
+        if parts
+            .next()
+            .is_some_and(|(name, _)| name.eq_ignore_ascii_case("apiKey"))
+        {
+            sanitized.push_str("apiKey=REDACTED");
+        } else {
+            sanitized.push_str(pair);
+        }
+    }
+    if let Some(fragment) = fragment {
+        sanitized.push('#');
+        sanitized.push_str(fragment);
+    }
+    sanitized
+}
 
 pub struct PolygonConfig {
     pub base_url: String,
@@ -30,6 +64,16 @@ impl Default for PolygonConfig {
 pub struct Polygon(EquityClient);
 
 impl Polygon {
+    /// Register Polygon's configuration metadata for application reports.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut credential = Definition::required(
+            API_KEY,
+            "Polygon.io API key — Copy your API key from the Polygon.io dashboard.",
+        );
+        credential.help_url = Some("https://polygon.io/dashboard/api-keys".into());
+        definitions.register(credential);
+    }
+
     pub fn new(key: Option<&str>, config: PolygonConfig) -> Result<Self, HttpError> {
         Ok(Self(EquityClient::new(
             &config.base_url,
@@ -40,7 +84,7 @@ impl Polygon {
     }
 
     pub fn from_environment() -> Result<Self, HttpError> {
-        let key = std::env::var("POLYGON_API_KEY").ok();
+        let key = std::env::var(API_KEY).ok();
         let mut config = PolygonConfig::default();
         if let Ok(url) = std::env::var("POLYGON_BASE_URL") {
             config.base_url = url;
@@ -53,10 +97,20 @@ impl Polygon {
         segments: &[&str],
         query: &[(&str, &str)],
     ) -> Result<Value, EquityError> {
-        let reply = self.0.get(segments, query).await?;
-        if reply["status"]
-            .as_str()
-            .is_some_and(|status| !matches!(status, "OK" | "DELAYED"))
+        let reply = self
+            .0
+            .get(segments, query)
+            .await
+            .map_err(|error| match error {
+                EquityError::Http(HttpError::TimedOut | HttpError::Unavailable) => {
+                    EquityError::Upstream
+                }
+                error => error,
+            })?;
+        if !reply.is_object()
+            || reply["status"]
+                .as_str()
+                .is_some_and(|status| !matches!(status, "OK" | "DELAYED"))
         {
             return Err(EquityError::Upstream);
         }
@@ -70,9 +124,9 @@ impl EquityPricesProvider for Polygon {
         let reply = self.request(&["v2", "last", "trade", symbol], &[]).await?;
         let result = &reply["results"];
         let ts = result["t"]
-            .as_i64()
+            .as_f64()
             .map(|time| {
-                DateTime::from_timestamp_millis(time.div_euclid(1_000_000))
+                DateTime::from_timestamp_millis((time / 1_000_000.0).floor() as i64)
                     .ok_or(EquityError::Upstream)
             })
             .transpose()?
@@ -125,15 +179,17 @@ impl EquityPricesProvider for Polygon {
         let Some(items) = response["results"].as_array() else {
             return Ok(Vec::new());
         };
-        Ok(items[items.len().saturating_sub(max)..]
+        let mut bars = items[items.len().saturating_sub(max)..]
             .iter()
             .filter_map(|bar| {
                 Some(HistoricalBar {
-                    ts: DateTime::from_timestamp_millis(bar["t"].as_i64()?)?,
+                    ts: DateTime::from_timestamp_millis(bar["t"].as_f64()? as i64)?,
                     close: bar["c"].as_f64()?,
                 })
             })
-            .collect())
+            .collect::<Vec<_>>();
+        bars.sort_by_key(|bar| bar.ts);
+        Ok(bars)
     }
 
     async fn fundamentals(&self, symbol: &str) -> Result<Fundamentals, EquityError> {
@@ -148,9 +204,11 @@ impl EquityPricesProvider for Polygon {
         let financials = financials?;
         let details = &details["results"];
         let income = &financials["results"][0]["financials"]["income_statement"];
-        let eps = income["diluted_earnings_per_share"]["value"]
-            .as_f64()
-            .or_else(|| income["basic_earnings_per_share"]["value"].as_f64());
+        let eps = first_present([
+            &income["diluted_earnings_per_share"]["value"],
+            &income["basic_earnings_per_share"]["value"],
+        ])
+        .and_then(Value::as_f64);
         // A plan may expose financials and ticker details while withholding the last trade.
         let pe_ratio = quote
             .ok()
@@ -162,7 +220,7 @@ impl EquityPricesProvider for Polygon {
             pe_ratio,
             eps,
             dividend_yield: None,
-            currency: nonempty(&details["currency_name"]).map(str::to_ascii_uppercase),
+            currency: nonempty(&details["currency_name"]).map(str::to_uppercase),
         })
     }
 
@@ -187,7 +245,7 @@ impl EquityPricesProvider for Polygon {
                     symbol: nonempty(&row["ticker"])?.to_owned(),
                     name: nonempty(&row["name"])?.to_owned(),
                     exchange: nonempty(&row["primary_exchange"]).map(str::to_owned),
-                    currency: nonempty(&row["currency_name"]).map(str::to_ascii_uppercase),
+                    currency: nonempty(&row["currency_name"]).map(str::to_uppercase),
                 })
             })
             .collect())
@@ -204,14 +262,15 @@ impl EquityPricesProvider for Polygon {
             .as_array()
             .into_iter()
             .flatten()
-            .filter(|row| row["type"].as_str().is_none_or(|kind| kind == "exchange"))
-            .filter_map(|row| {
-                ["acronym", "mic", "operating_mic"]
-                    .into_iter()
-                    .find_map(|field| nonempty(&row[field]))
-            })
+            .filter(|row| nonempty(&row["type"]).is_none_or(|kind| kind == "exchange"))
+            .filter_map(|row| first_present([&row["acronym"], &row["mic"], &row["operating_mic"]]))
+            .filter_map(nonempty)
             .map(str::to_owned)
             .collect();
         Ok(unique.into_iter().collect())
     }
+}
+
+fn first_present<const N: usize>(values: [&Value; N]) -> Option<&Value> {
+    values.into_iter().find(|value| !value.is_null())
 }

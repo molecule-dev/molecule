@@ -10,6 +10,7 @@ use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use http::{Method, StatusCode, header};
 use molecule_api::equity_prices::EquityError;
 use molecule_api::http::HttpError;
+use molecule_api::secrets::SecretValue;
 use molecule_api_http::ai_transport::secure_endpoint;
 use molecule_api_http::{ServiceClient, accepted, json, send};
 use serde_json::Value;
@@ -17,11 +18,11 @@ use url::Url;
 
 pub use alpha_vantage::{AlphaVantage, AlphaVantageConfig};
 pub use iex::{Iex, IexConfig};
-pub use polygon::{Polygon, PolygonConfig};
+pub use polygon::{Polygon, PolygonConfig, sanitize_polygon_url};
 
 struct EquityClient {
     client: ServiceClient,
-    key: Option<String>,
+    key: Option<SecretValue>,
     param: &'static str,
 }
 
@@ -38,19 +39,19 @@ impl EquityClient {
         }
         Ok(Self {
             client: ServiceClient::new(url.as_str(), None, timeout)?,
-            key: key.filter(|value| !value.is_empty()).map(str::to_owned),
+            key: key.filter(|value| !value.is_empty()).map(SecretValue::new),
             param,
         })
     }
 
     async fn get(&self, segments: &[&str], query: &[(&str, &str)]) -> Result<Value, EquityError> {
-        let key = self.key.as_deref().ok_or(EquityError::MissingApiKey)?;
+        let key = self.key.as_ref().ok_or(EquityError::MissingApiKey)?;
         let request = self
             .client
             .request(Method::GET, segments)?
             .header(header::ACCEPT, "application/json")
             .query(query)
-            .query(&[(self.param, key)]);
+            .query(&[(self.param, key.expose())]);
         let response = send(request).await?;
         if response.status() == StatusCode::TOO_MANY_REQUESTS {
             let wait = response

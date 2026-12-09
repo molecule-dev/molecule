@@ -8,8 +8,9 @@ use molecule_api::bond::Registry;
 use molecule_api::equity_prices::{
     EQUITY_PRICES, EquityError, EquityPricesProvider, HistoricalRange,
 };
+use molecule_api::secrets::Definitions;
 use molecule_api_equity_prices::{
-    AlphaVantage, AlphaVantageConfig, Iex, IexConfig, Polygon, PolygonConfig,
+    AlphaVantage, AlphaVantageConfig, Iex, IexConfig, Polygon, PolygonConfig, sanitize_polygon_url,
 };
 use serde_json::json;
 use tokio::net::TcpListener;
@@ -47,7 +48,7 @@ fn alpha_reply(query: &Query) -> Response {
     Json(body).into_response()
 }
 
-fn polygon_reply(path: &str) -> Response {
+fn polygon_reply(path: &str, query: &Query) -> Response {
     if path.ends_with("RUST-LIMIT") {
         return (
             StatusCode::TOO_MANY_REQUESTS,
@@ -59,18 +60,33 @@ fn polygon_reply(path: &str) -> Response {
     if path.ends_with("RUST-NOQUOTE") && path.contains("/last/") {
         return StatusCode::NOT_FOUND.into_response();
     }
+    if path.ends_with("RUST-BADREPLY") {
+        return Json(json!(["rust-polygon-fixture"])).into_response();
+    }
+    if path.ends_with("RUST-LIMIT-DATE") {
+        return (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "Wed, 21 Oct 2015 07:28:00 GMT")],
+        )
+            .into_response();
+    }
     let body = if path.contains("/last/trade/") {
         json!({"ticker":"RUST","status":"DELAYED","results":{"p":180.5,"t":1767326400123000000_i64}})
     } else if path.contains("/aggs/ticker/") {
-        json!({"status":"OK","results":[{"c":140.0,"t":1767300000000_i64},{"c":141.0,"t":1767310000000_i64},{"c":null,"t":1767320000000_i64}]})
+        json!({"status":"OK","results":[{"c":141.0,"t":1767310000000_i64},{"c":140.0,"t":1767300000000_i64},{"c":null,"t":1767320000000_i64}]})
     } else if path == "/v3/reference/tickers" {
         json!({"status":"OK","results":[{"ticker":"RUST","name":"Rust fixture company","primary_exchange":"XNAS","currency_name":"usd"},{"ticker":"RUST-MISSING"}]})
     } else if path.starts_with("/v3/reference/tickers/") {
         json!({"status":"OK","results":{"ticker":"RUST","market_cap":123000000,"currency_name":"usd"}})
     } else if path == "/vX/reference/financials" {
-        json!({"status":"OK","results":[{"financials":{"income_statement":{"basic_earnings_per_share":{"value":3.0},"diluted_earnings_per_share":{"value":2.0}}}}]})
+        let diluted = match query.get("ticker").map(String::as_str) {
+            Some("RUST-EPS-NULL") => json!(null),
+            Some("RUST-EPS-BAD") => json!("rust-malformed"),
+            _ => json!(2.0),
+        };
+        json!({"status":"OK","results":[{"financials":{"income_statement":{"basic_earnings_per_share":{"value":3.0},"diluted_earnings_per_share":{"value":diluted}}}}]})
     } else {
-        json!({"status":"OK","results":[{"type":"exchange","acronym":"NYSE"},{"type":"TRF","mic":"FINRA"},{"type":"exchange","mic":"XNAS"},{"acronym":"NYSE"}]})
+        json!({"status":"OK","results":[{"type":"exchange","acronym":"NYSE"},{"type":"TRF","mic":"FINRA"},{"type":"","mic":"XNAS"},{"acronym":"NYSE"},{"acronym":"","mic":"RUST-OMIT"}]})
     };
     Json(body).into_response()
 }
@@ -106,7 +122,7 @@ async fn reply(
     } else if path.starts_with("/stable/") {
         iex_reply(path)
     } else {
-        polygon_reply(path)
+        polygon_reply(path, &query)
     };
     observed.send((path.to_owned(), query)).unwrap();
     reply
@@ -209,7 +225,7 @@ async fn polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_disco
     let provider = Polygon::new(
         Some("rust-polygon-fixture"),
         PolygonConfig {
-            base_url,
+            base_url: base_url.clone(),
             ..PolygonConfig::default()
         },
     )
@@ -224,7 +240,10 @@ async fn polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_disco
         .historical("RUST", HistoricalRange::FiveDays)
         .await
         .unwrap();
-    assert_eq!(data.len(), 2);
+    assert_eq!(
+        data.iter().map(|bar| bar.close).collect::<Vec<_>>(),
+        [140.0, 141.0]
+    );
     let (path, wire) = observed.try_recv().unwrap();
     assert!(path.starts_with("/v2/aggs/ticker/RUST/range/30/minute/"));
     assert_eq!(wire["adjusted"], "true");
@@ -239,6 +258,12 @@ async fn polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_disco
     assert_eq!(fundamentals.pe_ratio, Some(90.25));
     for _ in 0..3 {
         observed.try_recv().unwrap();
+    }
+    for (symbol, eps) in [("RUST-EPS-NULL", Some(3.0)), ("RUST-EPS-BAD", None)] {
+        assert_eq!(provider.fundamentals(symbol).await.unwrap().eps, eps);
+        for _ in 0..3 {
+            observed.try_recv().unwrap();
+        }
     }
     let no_quote = provider.fundamentals("RUST-NOQUOTE").await.unwrap();
     assert_eq!(no_quote.eps, Some(2.0));
@@ -256,6 +281,40 @@ async fn polygon_maps_trade_timestamp_aggregates_fundamentals_and_exchange_disco
         Err(EquityError::RateLimited {
             retry_after_seconds: Some(15)
         })
+    );
+    observed.try_recv().unwrap();
+    assert_eq!(
+        provider.quote("RUST-LIMIT-DATE").await,
+        Err(EquityError::RateLimited {
+            retry_after_seconds: Some(0)
+        })
+    );
+    assert_eq!(
+        provider.quote("RUST-BADREPLY").await,
+        Err(EquityError::Upstream)
+    );
+    let missing = Polygon::new(
+        None,
+        PolygonConfig {
+            base_url,
+            ..PolygonConfig::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(missing.quote("RUST").await, Err(EquityError::MissingApiKey));
+    let definitions = Definitions::default();
+    Polygon::register_secrets(&definitions);
+    let definition = definitions.get("POLYGON_API_KEY").unwrap();
+    assert!(definition.required);
+    assert_eq!(
+        definition.help_url.as_deref(),
+        Some("https://polygon.io/dashboard/api-keys")
+    );
+    assert_eq!(
+        sanitize_polygon_url(
+            "https://polygon.example/quote?tag=unchanged&APIKEY=rust-first&api%4Bey=rust-second#section"
+        ),
+        "https://polygon.example/quote?tag=unchanged&apiKey=REDACTED&apiKey=REDACTED#section"
     );
     server.abort();
 }
