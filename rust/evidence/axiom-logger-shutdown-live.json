@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "case": "axiom_log_live_rust_sandbox_record",
+  "mode": "vendor-live",
+  "result": "passed",
+  "runtimeCommit": "5fe13351e7d7f403005903a6e40107adf61af8bd",
+  "sourceTree": "9c8a8500637af0021f3aaa11476df6515e9897a9",
+  "runDate": "2026-12-09",
+  "environment": "molecule saved Cloud with configured Axiom sandbox credential",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-analytics-axiom",
+    "--test",
+    "axiom_contract",
+    "axiom_log",
+    "--",
+    "--include-ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "rustScopedFixtureRecords": 1,
+    "shutdownDeadlineMilliseconds": 5000,
+    "pendingLogDrained": true,
+    "completedWorker": true
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -7068,6 +7068,22 @@
         "mode": "vendor-live",
         "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
         "receipt": "rust/evidence/axiom-logger-live.json"
+      },
+      {
+        "case": "axiom_logger_shutdown_drains_once_and_keeps_the_inner_logger_open",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      },
+      {
+        "case": "axiom_logger_shutdown_deadline_aborts_the_live_transport_worker",
+        "mode": "stub-server",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
+      },
+      {
+        "case": "axiom_log_live_rust_sandbox_record",
+        "mode": "vendor-live",
+        "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
+        "receipt": "rust/evidence/axiom-logger-shutdown-live.json"
       }
     ],
     "implementation": [
