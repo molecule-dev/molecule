@@ -2324,7 +2324,7 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -2362,6 +2362,12 @@
           "path": "go/ai/ragqa/pipeline_test.go",
           "case": "TestRAGQAOpenAIAndPgvector",
           "receipt": "go/evidence/vendor-live-openai-pgvector-rag-14bf9fa03f.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/ai/ragqa/typescript_test.go",
+          "case": "TestRAGQAWithPublishedTypeScriptReference",
+          "receipt": "go/evidence/local-live-rag-typescript-857bea9798.json"
         }
       ],
       "implementation": [

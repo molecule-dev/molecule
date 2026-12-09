@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "857bea9798e5549bc9d245579553c6f6bbb7f9ea",
+  "mode": "local-live",
+  "recordedAt": "2026-12-09T17:14:20Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/ai/ragqa/typescript_test.go",
+      "case": "TestRAGQAWithPublishedTypeScriptReference",
+      "status": "passed"
+    }
+  ],
+  "referencePackage": "@molecule/api-ai-rag-qa@1.0.4",
+  "goTestJSONSHA256": "736b974de20e220a45bf06f012b8091a1ae2ce18d565774e0b9e34fbeb5ea754"
+}
