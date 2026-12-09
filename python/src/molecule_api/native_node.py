@@ -60,7 +60,7 @@ class NativeNodeWorker:
         self._startup = asyncio.Lock()
         self._next = count(1)
         self._requests: dict[int, asyncio.Future[Any]] = {}
-        self._callback_tasks: set[asyncio.Task[None]] = set()
+        self._callback_tasks: dict[int, asyncio.Task[None]] = {}
 
     async def _start(self) -> asyncio.subprocess.Process:
         async with self._startup:
@@ -128,9 +128,16 @@ class NativeNodeWorker:
                         raise NativeNodeError(
                             "The native worker exceeded its callback concurrency limit"
                         )
+                    key = message["id"]
                     task = asyncio.create_task(self._answer_callback(process, message))
-                    self._callback_tasks.add(task)
-                    task.add_done_callback(self._callback_tasks.discard)
+                    self._callback_tasks[key] = task
+                    task.add_done_callback(
+                        lambda _, key=key: self._callback_tasks.pop(key, None)
+                    )
+                    continue
+                if message.get("type") == "callback-cancel":
+                    if task := self._callback_tasks.get(message.get("id")):
+                        task.cancel()
                     continue
                 future = self._requests.get(message.get("id"))
                 if future is not None and not future.done():
@@ -145,7 +152,7 @@ class NativeNodeWorker:
                             else "Native package operation failed"
                         )
                         future.set_exception(error)
-        except (AttributeError, OSError, ValueError, NativeNodeError):
+        except (AttributeError, KeyError, OSError, ValueError, NativeNodeError):
             # No worker-supplied text leaves this transport.
             if process.returncode is None:
                 with suppress(ProcessLookupError):
@@ -223,9 +230,10 @@ class NativeNodeWorker:
         async with self._startup:
             if self._process is None:
                 return
-            for task in tuple(self._callback_tasks):
+            callbacks = tuple(self._callback_tasks.values())
+            for task in callbacks:
                 task.cancel()
-            await asyncio.gather(*self._callback_tasks, return_exceptions=True)
+            await asyncio.gather(*callbacks, return_exceptions=True)
             await self._stop(self._process)
             if self._reader is not None:
                 await self._reader

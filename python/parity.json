@@ -1772,16 +1772,24 @@
       "dependencies": [
         "@molecule/api-ai"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_ai_tools.py",
-          "case": "tool input aliases, type normalization, redacted callback errors, and original TypeScript line-count parity including large input bounds",
+          "case": "Input aliases, type normalization, masked callback errors, line-count parity and bounded diff, and deferred selection with the original TypeScript tool metadata and per-turn permissions.",
+          "mode": "contract"
+        },
+        {
+          "path": "python/tests/test_ai_tools.py",
+          "case": "The pinned Molecule tool definitions run through Python-confined file and command backends. Project writes, edits, path guards, command callbacks, syntax dispatch and Playwright revision, reuse, reporting and cancellation are exercised.",
           "mode": "contract"
         }
       ],
       "implementation": [
-        "python/src/molecule_api/ai_tools.py"
+        "python/src/molecule_api/ai_tools.py",
+        "python/src/molecule_api/ai_tools_native.py",
+        "python/src/molecule_api/ai_tools_worker.mjs",
+        "python/src/molecule_api/native_node.py"
       ]
     },
     "@molecule/api-ai-translation": {

@@ -82,6 +82,106 @@ class NormalizedInput(TypedDict):
     aliased: list[str]
 
 
+class DeferredToolCatalog:
+    """Offer initial tools and load additional permitted schemas by name."""
+
+    def __init__(
+        self,
+        available: Callable[[], Sequence[AITool]],
+        initial_names: Sequence[str],
+        *,
+        loaded_names: Sequence[str] = (),
+        on_load: Callable[[list[str]], None] | None = None,
+    ) -> None:
+        self._available = available
+        self._initial = frozenset(initial_names)
+        self._loaded = dict.fromkeys(loaded_names)
+        self._on_load = on_load
+
+    def _tools(self) -> list[AITool]:
+        return [tool for tool in self._available() if tool["name"] != "load_tools"]
+
+    @property
+    def loader(self) -> AITool:
+        descriptions = [
+            tool["name"]
+            + ": "
+            + re.split(r"\n|(?<=[.!?])\s", tool["description"], maxsplit=1)[0][:160]
+            for tool in self._tools()
+            if tool["name"] not in self._initial
+        ]
+        return {
+            "name": "load_tools",
+            "description": (
+                "Load additional tools by exact name before calling them. Loading only exposes their "
+                "schemas; it does not run them. They remain available for later requests. Other tools: "
+                + "; ".join(descriptions)
+            ),
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "names": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "minItems": 1,
+                        "description": 'Exact tool names to load together, for example ["git_push", "git_pull"].',
+                    },
+                },
+                "required": ["names"],
+            },
+            "execute": self._load,
+        }
+
+    async def _load(self, input: object) -> dict[str, object]:
+        names = input.get("names") if isinstance(input, Mapping) else None
+        if (
+            not isinstance(names, list)
+            or not names
+            or any(not isinstance(name, str) for name in names)
+        ):
+            return {
+                "error": "names must be a nonempty array of exact tool names. Nothing was loaded."
+            }
+        permitted = {tool["name"] for tool in self._tools()}
+        refused = [name for name in names if name not in permitted]
+        if refused:
+            return {
+                "error": f"Tools unavailable in the current mode: {', '.join(refused)}. Nothing was loaded."
+            }
+        self._loaded.update(dict.fromkeys(names))
+        if self._on_load:
+            self._on_load(list(self._loaded))
+        return {
+            "loaded": list(dict.fromkeys(names)),
+            "message": "Schemas loaded. Call these tools with their declared arguments.",
+        }
+
+    def select(self) -> list[AITool]:
+        tools = self._tools()
+        by_name = {tool["name"]: tool for tool in tools}
+        return [
+            *(tool for tool in tools if tool["name"] in self._initial),
+            self.loader,
+            *(
+                by_name[name]
+                for name in self._loaded
+                if name in by_name and name not in self._initial
+            ),
+        ]
+
+
+def create_deferred_tool_catalog(
+    available: Callable[[], Sequence[AITool]],
+    initial_names: Sequence[str],
+    *,
+    loaded_names: Sequence[str] = (),
+    on_load: Callable[[list[str]], None] | None = None,
+) -> DeferredToolCatalog:
+    return DeferredToolCatalog(
+        available, initial_names, loaded_names=loaded_names, on_load=on_load
+    )
+
+
 class LineDiff(TypedDict):
     added: int
     removed: int

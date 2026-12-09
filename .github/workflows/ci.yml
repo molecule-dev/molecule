@@ -137,7 +137,7 @@ jobs:
           @molecule/api-password@1.0.5 @molecule/api-locales-user@1.2.2 @molecule/api-config@1.0.4 @molecule/api-jwt@1.1.0
           express@5.3.0 zod@4.6.7 decimal.js@10.6.0 @fly/sprites@0.2.4
       - run: npm install --prefix "$RUNNER_TEMP/molecule-pglite-test" --package-lock=false --ignore-scripts --no-audit --no-fund --legacy-peer-deps @electric-sql/pglite@0.5.11 @electric-sql/pglite-socket@0.2.14
-      - run: npm install --prefix "$RUNNER_TEMP/molecule-fly-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-code-sandbox-flyio@1.5.6 @molecule/api-code-sandbox@1.10.0 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6
+      - run: npm install --prefix "$RUNNER_TEMP/molecule-native-tools-test" --package-lock=false --ignore-scripts --no-audit --no-fund @molecule/api-code-sandbox-flyio@1.5.6 @molecule/api-code-sandbox@1.10.0 @molecule/api-bond@1.0.5 @molecule/api-i18n@1.0.6 @molecule/api-ai-tools@2.2.4 @molecule/api-ai@1.6.3
       - run: npm install --prefix "$RUNNER_TEMP/molecule-database-test" --package-lock=false --no-audit --no-fund @duckdb/node-api@2.0.0-r.1 mysql2@3.24.6 pg@8.23.1 better-sqlite3@13.0.3 @molecule/api-analytics@1.1.2 @molecule/api-uptime@1.1.0
       - run: npm install --prefix "$RUNNER_TEMP/molecule-vector-test" --package-lock=false --ignore-scripts --no-audit --no-fund chromadb@3.5.0 pg@8.23.1 pgvector@0.3.0 @pinecone-database/pinecone@8.1.0
       - run: npm install --prefix "$RUNNER_TEMP/molecule-hono-server-test" --package-lock=false --ignore-scripts --no-audit --no-fund hono@4.13.23 cookie@2.0.2 @molecule/api-error-tracking@1.0.4 @molecule/api-logger@1.0.3 @molecule/api-secrets@1.0.2 @molecule/api-middleware-body-parser@1.2.0 @molecule/api-middleware-cookie-parser@1.0.3 @molecule/api-middleware-cors@1.1.0 @molecule/api-middleware-body-parser-hono@1.0.0 @molecule/api-middleware-cookie-parser-hono@1.0.0 @molecule/api-middleware-cors-hono@1.0.0
@@ -328,7 +328,8 @@ jobs:
           MOLECULE_TEST_CASBIN_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_NOTIFICATION_JS_DIR: ${{ runner.temp }}/molecule-notification-test
           MOLECULE_TEST_RESOURCE_JS_DIR: ${{ runner.temp }}/molecule-notification-test
-          MOLECULE_TEST_FLY_NODE_PACKAGES: ${{ runner.temp }}/molecule-fly-test
+          MOLECULE_TEST_FLY_NODE_PACKAGES: ${{ runner.temp }}/molecule-native-tools-test
+          MOLECULE_TEST_AI_TOOLS_NODE_PACKAGES: ${{ runner.temp }}/molecule-native-tools-test
           MOLECULE_TEST_SUPABASE_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_LIVEKIT_JS_DIR: ${{ runner.temp }}/molecule-python-test
           MOLECULE_TEST_POSTGRES_SCHEDULER_JS_DIR: ${{ runner.temp }}/molecule-python-test

@@ -42,7 +42,10 @@ export async function serve(setup) {
     try {
       const response = new Promise((resolve, reject) => {
         callbacks.set(id, { resolve, reject })
-        stop = () => reject(signal.reason)
+        stop = () => {
+          void send({ type: 'callback-cancel', id }).catch(() => {})
+          reject(signal.reason)
+        }
         signal?.addEventListener('abort', stop, { once: true })
       })
       // The pipe can close between checking the signal and writing the message.
