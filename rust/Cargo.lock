@@ -5089,6 +5089,8 @@ version = "0.1.0"
 dependencies = [
  "molecule-api",
  "regex-lite",
+ "ryu-js",
+ "serde",
  "serde_json",
 ]
 

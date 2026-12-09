@@ -172,6 +172,41 @@ fn env_config_keeps_overrides_scoped_and_provides_exact_typed_casts() {
 }
 
 #[test]
+fn env_config_coerces_json_values_and_validates_raw_json_like_typescript() {
+    let provider = Env::from_values(Default::default()).unwrap();
+    let key = "RUST_JSON_VALUE";
+    for (value, expected) in [
+        (json!(-0.0), "0"),
+        (json!(3.0), "3"),
+        (json!(1e-7), "1e-7"),
+        (json!(1e21), "1e+21"),
+        (json!(9_007_199_254_740_993_u64), "9007199254740992"),
+        (
+            json!([null, [1.0, null, -0.0], {"unused":true}]),
+            ",1,,0,[object Object]",
+        ),
+    ] {
+        provider.set(key, &value).unwrap();
+        assert_eq!(provider.required(key).unwrap().expose(), expected);
+    }
+    let schema = [Schema {
+        key: key.to_owned(),
+        kind: Some(Kind::Json),
+        ..Schema::default()
+    }];
+    for (raw, valid) in [
+        (r#"{"x":[1e400,"\uD800",-0]}"#, true),
+        (r#""\uD800""#, true),
+        (r#"{"x":0,}"#, false),
+        (r#""\u0xyz""#, false),
+        ("01", false),
+    ] {
+        provider.set(key, &json!(raw)).unwrap();
+        assert_eq!(provider.validate(&schema).unwrap().valid, valid, "{raw}");
+    }
+}
+
+#[test]
 fn env_config_scopes_explicit_bindings_to_the_application_and_its_children() {
     let name = "RUST_CONFIG_ONLY";
     let empty = "RUST_CONFIG_EMPTY";

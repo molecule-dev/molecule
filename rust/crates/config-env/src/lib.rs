@@ -16,6 +16,7 @@ use molecule_api::{
     secrets::SecretValue,
 };
 use regex_lite::Regex;
+use serde::de::IgnoredAny;
 use serde_json::Value;
 
 #[derive(Default)]
@@ -114,8 +115,15 @@ fn string(value: &Value) -> String {
             .collect::<Vec<_>>()
             .join(","),
         Value::Object(_) => "[object Object]".to_owned(),
+        Value::Number(value) => value
+            .as_f64()
+            .map_or_else(|| value.to_string(), number_string),
         value => value.to_string(),
     }
+}
+
+fn number_string(value: f64) -> String {
+    ryu_js::Buffer::new().format(value).to_owned()
 }
 
 impl ConfigProvider for Env {
@@ -191,14 +199,14 @@ impl ConfigProvider for Env {
                             issue(
                                 "config.error.minValue",
                                 "Configuration '{{key}}' must be at least {{min}}.",
-                                Some(("min", Interpolation::Number(minimum))),
+                                Some(("min", Interpolation::Text(number_string(minimum)))),
                             );
                         }
                         if let Some(maximum) = field.max.filter(|maximum| number > *maximum) {
                             issue(
                                 "config.error.maxValue",
                                 "Configuration '{{key}}' must be at most {{max}}.",
-                                Some(("max", Interpolation::Number(maximum))),
+                                Some(("max", Interpolation::Text(number_string(maximum)))),
                             );
                         }
                     } else {
@@ -221,7 +229,7 @@ impl ConfigProvider for Env {
                         None,
                     );
                 }
-                Some(Kind::Json) if serde_json::from_str::<Value>(value).is_err() => {
+                Some(Kind::Json) if serde_json::from_str::<IgnoredAny>(value).is_err() => {
                     issue(
                         "config.error.mustBeJson",
                         "Configuration '{{key}}' must be valid JSON.",
