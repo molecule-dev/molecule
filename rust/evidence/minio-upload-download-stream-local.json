@@ -1,0 +1,24 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "b22581f4b10093b650581b78ef01e5aa18ccab5a",
+  "sourceTree": "c856b6cbe67dbb31e237738fdab599a6a9f99711",
+  "verifiedAt": "2026-12-09T05:17:28Z",
+  "environment": "molecule isolated MinIO Docker service",
+  "isolationPrefix": "rust-",
+  "scope": "The scoped upload test stored an object, checked its default attachment metadata, and verified that an Axum response streamed the original bytes from MinIO with the allowed inline MIME type and nosniff. The test also exercised blocked types, limits, cancellation, and deletion of the disposable object and bucket.",
+  "services": {
+    "MinIO": {
+      "dockerImage": "rust-molecule-minio:2025-10-15",
+      "cases": [
+        {
+          "case": "minio_live_upload_contract",
+          "path": "rust/crates/s3/tests/s3_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": { "passed": 1, "failed": 0, "ignored": 0 }
+}
