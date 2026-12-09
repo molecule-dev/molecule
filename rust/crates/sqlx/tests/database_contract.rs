@@ -422,6 +422,30 @@ fn mysql_migration_preflight_reports_only_unsupported_real_constraints() {
 
 #[cfg(feature = "mysql")]
 #[tokio::test]
+#[ignore = "requires the loopback MYSQL_URL to select a disposable rust-* database"]
+async fn mysql_environment_opens_the_configured_isolated_database() {
+    use molecule_api_sqlx::Mysql;
+
+    let endpoint = std::env::var("MYSQL_URL").expect("configure the isolated MySQL URL");
+    let endpoint = Url::parse(&endpoint).unwrap_or_else(|_| panic!("invalid MySQL test URL"));
+    assert!(matches!(
+        endpoint.host_str(),
+        Some("127.0.0.1" | "localhost")
+    ));
+    let name = endpoint.path().trim_start_matches('/');
+    assert!(name.starts_with("rust-"));
+    let database = Mysql::from_environment(FailureReporter::default())
+        .await
+        .unwrap();
+    let result = database
+        .query("SELECT DATABASE() AS current_name", &[])
+        .await
+        .unwrap();
+    assert_eq!(result.rows[0]["current_name"], Cell::Text(name.into()));
+}
+
+#[cfg(feature = "mysql")]
+#[tokio::test]
 #[ignore = "requires a disposable MySQL database named rust-* in MOLECULE_TEST_MYSQL_URL"]
 async fn mysql_bindings_session_modes_errors_and_rollback() {
     use molecule_api_sqlx::Mysql;

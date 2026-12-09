@@ -4,9 +4,12 @@ use std::str::FromStr;
 
 use chrono::{DateTime, NaiveDate, NaiveDateTime, SecondsFormat, Utc};
 use futures_util::TryStreamExt;
-use molecule_api::database::{
-    Cell, DatabaseError, Field, Parameter, QueryResult, Row,
-    sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
+use molecule_api::{
+    database::{
+        Cell, DatabaseError, Field, Parameter, QueryResult, Row,
+        sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature, SqlSupport},
+    },
+    secrets::{ConfigNotConfigured, SecretValue, environment},
 };
 use sqlx::mysql::types::MySqlTime;
 use sqlx::mysql::{MySqlConnectOptions, MySqlDatabaseError, MySqlPool, MySqlPoolOptions, MySqlRow};
@@ -51,6 +54,20 @@ impl Mysql {
     pub async fn open(url: &str, reporter: FailureReporter) -> Result<Self, DatabaseError> {
         let options = MySqlConnectOptions::from_str(url)
             .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Self::open_with(options, reporter).await
+    }
+
+    /// Open the configured MySQL database, preferring the URL over discrete settings.
+    pub async fn from_environment(reporter: FailureReporter) -> Result<Self, DatabaseError> {
+        let options = environment_options(environment)
+            .map_err(|error| reporter.driver(Operation::Open, error))?;
+        Self::open_with(options, reporter).await
+    }
+
+    async fn open_with(
+        options: MySqlConnectOptions,
+        reporter: FailureReporter,
+    ) -> Result<Self, DatabaseError> {
         let pool = standard_pool(reporter.clone())
             .connect_with(isolated_options(options))
             .await
@@ -102,10 +119,80 @@ impl Mysql {
     }
 }
 
+fn environment_options(
+    lookup: impl Fn(&str) -> Option<SecretValue>,
+) -> Result<MySqlConnectOptions, sqlx::Error> {
+    if let Some(url) = lookup("MYSQL_URL").filter(|value| !value.expose().is_empty()) {
+        return MySqlConnectOptions::from_str(url.expose());
+    }
+
+    let database = lookup("MYSQL_DATABASE")
+        .filter(|value| !value.expose().is_empty())
+        .ok_or_else(|| {
+            sqlx::Error::Configuration(Box::new(ConfigNotConfigured::new(
+                "MYSQL_URL",
+                Some("the MySQL database connection"),
+            )))
+        })?;
+    let mut options = MySqlConnectOptions::new().database(database.expose());
+    if let Some(host) = lookup("MYSQL_HOST") {
+        options = options.host(host.expose());
+    }
+    if let Some(port) = lookup("MYSQL_PORT") {
+        options = options.port(
+            port.expose()
+                .parse()
+                .map_err(|error| sqlx::Error::Configuration(Box::new(error)))?,
+        );
+    }
+    if let Some(username) = lookup("MYSQL_USER") {
+        options = options.username(username.expose());
+    }
+    if let Some(password) = lookup("MYSQL_PASSWORD") {
+        options = options.password(password.expose());
+    }
+    Ok(options)
+}
+
 fn isolated_options(options: MySqlConnectOptions) -> MySqlConnectOptions {
     options
         .timezone(Some("+00:00".to_owned()))
         .disable_statement_logging()
+}
+
+#[cfg(test)]
+mod environment_tests {
+    use super::*;
+
+    #[test]
+    fn mysql_url_overrides_discrete_environment_settings() {
+        let options = environment_options(|key| {
+            Some(SecretValue::new(match key {
+                "MYSQL_URL" => "mysql://rust-fixture@127.0.0.1:3307/rust-primary",
+                _ => panic!("unexpected discrete setting"),
+            }))
+        })
+        .unwrap();
+        assert_eq!(options.get_database(), Some("rust-primary"));
+        assert_eq!(options.get_port(), 3307);
+        assert_eq!(options.get_username(), "rust-fixture");
+    }
+
+    #[test]
+    fn mysql_discrete_environment_uses_an_explicit_database_and_port() {
+        let options = environment_options(|key| {
+            Some(SecretValue::new(match key {
+                "MYSQL_DATABASE" => "rust-discrete",
+                "MYSQL_PORT" => "3308",
+                _ => return None,
+            }))
+        })
+        .unwrap();
+        assert_eq!(options.get_database(), Some("rust-discrete"));
+        assert_eq!(options.get_port(), 3308);
+        assert_eq!(options.get_username(), "root");
+        assert!(environment_options(|_| None).is_err());
+    }
 }
 
 fn standard_pool(reporter: FailureReporter) -> MySqlPoolOptions {
