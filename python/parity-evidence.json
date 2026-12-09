@@ -4374,7 +4374,7 @@
     ]
   },
   "@molecule/api-resource-workspace": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/workspaces.py",
       "python/src/molecule_api/schemas/workspaces.sql",
@@ -4384,6 +4384,11 @@
       {
         "path": "python/tests/test_workspaces.py",
         "case": "all twelve workspace routes, account-bound single-use invitations, per-workspace roles, concurrent slug allocation and last-owner protection on SQLite and PostgreSQL",
+        "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_workspaces.py",
+        "case": "all twelve mounted Express routes match FastAPI on SQLite and PostgreSQL, and both runtimes preserve workspace ownership under concurrent slug creation, owner changes, invitation reuse, and single-use claims",
         "mode": "local-live"
       }
     ]

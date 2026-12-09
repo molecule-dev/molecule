@@ -43,12 +43,16 @@ def role_at_least(actual: WorkspaceRole, required: WorkspaceRole) -> bool:
     return _ORDER.get(actual, -1) >= _ORDER[required]
 
 
-def _ensure_can_grant(actor: WorkspaceRole, target: WorkspaceRole) -> None:
+def _ensure_can_grant(
+    actor: WorkspaceRole,
+    target: WorkspaceRole,
+    message: str = "Cannot assign a role higher than your own",
+) -> None:
     if not role_at_least(actor, target):
         raise ApiError(
             403,
             "workspace.error.cannotGrantHigherRole",
-            "Cannot grant a role greater than your own",
+            message,
         )
 
 
@@ -60,14 +64,19 @@ def _active_invite(row: Row | None, now: datetime | None = None) -> bool:
     if not row or row["acceptedAt"] is not None:
         return False
     stamp = row["expiresAt"]
-    expires = datetime.fromisoformat(stamp) if isinstance(stamp, str) else stamp
+    try:
+        expires = datetime.fromisoformat(stamp) if isinstance(stamp, str) else stamp
+    except ValueError:
+        return False
+    if not isinstance(expires, datetime):
+        return False
+    if expires.tzinfo is None:
+        expires = expires.replace(tzinfo=UTC)
     return expires > (now or datetime.now(UTC))
 
 
 def _invalid_invite() -> ApiError:
-    return ApiError(
-        400, "workspace.error.invalidInvite", "Invalid or expired invitation"
-    )
+    return ApiError(400, "workspace.error.invalidInvite", "Invalid or expired invite")
 
 
 class CreateWorkspace(BaseModel):
@@ -175,7 +184,7 @@ class Workspaces:
     ) -> Row:
         if await self._lock_active(workspace_id) is None:
             raise ApiError(
-                403, "workspace.error.notAMember", "Workspace membership is required"
+                403, "workspace.error.notAMember", "Not a member of this workspace"
             )
         return await self.require_member(workspace_id, user_id, minimum)
 
@@ -236,11 +245,13 @@ class Workspaces:
         member = await self.membership(workspace_id, user_id)
         if not member:
             raise ApiError(
-                403, "workspace.error.notAMember", "Workspace membership is required"
+                403, "workspace.error.notAMember", "Not a member of this workspace"
             )
         if not role_at_least(member["role"], minimum):
             raise ApiError(
-                403, "workspace.error.insufficientRole", "Insufficient workspace role"
+                403,
+                "workspace.error.insufficientRole",
+                "Insufficient role for this workspace",
             )
         return member
 
@@ -265,7 +276,9 @@ class Workspaces:
             raise ApiError(
                 409,
                 "workspace.error.lastOwner",
-                "The workspace must retain an owner",
+                "Cannot remove the last owner"
+                if new_role is None
+                else "Cannot demote the last owner",
             )
 
     async def update_role(
@@ -309,7 +322,8 @@ class Workspaces:
     ) -> Row:
         async with self.store.transaction():
             actor = await self._manage(workspace_id, actor_id, "admin")
-            _ensure_can_grant(actor["role"], data.role)
+            message = "Cannot invite with a role higher than your own"
+            _ensure_can_grant(actor["role"], data.role, message)
             now = datetime.now(UTC)
             rows = await self.store.database.query(
                 """SELECT * FROM "workspace_invites" WHERE "workspaceId" = $1 AND LOWER("email") = $2
@@ -318,7 +332,7 @@ class Workspaces:
             )
             if rows.rows:
                 existing = rows.rows[0]
-                _ensure_can_grant(actor["role"], existing["role"])
+                _ensure_can_grant(actor["role"], existing["role"], message)
                 return existing
             return await self.store.create(
                 _INVITES,
@@ -488,7 +502,9 @@ class WorkspaceRoutes:
 
     async def members(self, id: str, request: Request) -> Response:
         session, workspace = await self._subject(request, id)
-        return json_response(await self.workspaces.members(workspace, session.user_id))
+        return json_response(
+            {"data": await self.workspaces.members(workspace, session.user_id)}
+        )
 
     async def role(self, id: str, userId: str, request: Request) -> Response:
         session, workspace = await self._subject(request, id)
@@ -529,6 +545,16 @@ class WorkspaceRoutes:
             row = await self.workspaces.invite(workspace, session.user_id, data)
         except ApiError as error:
             error.headers = {**headers, **(error.headers or {})}
+            if error.key in {
+                "workspace.error.notAMember",
+                "workspace.error.insufficientRole",
+            }:
+                raise ApiError(
+                    error.status,
+                    error.key,
+                    "Insufficient role to invite members",
+                    headers=error.headers,
+                ) from error
             raise
         response = json_response(row, 201)
         response.headers.update(headers)
@@ -537,7 +563,7 @@ class WorkspaceRoutes:
     async def invites(self, id: str, request: Request) -> Response:
         session, workspace = await self._subject(request, id)
         response = json_response(
-            await self.workspaces.pending(workspace, session.user_id)
+            {"data": await self.workspaces.pending(workspace, session.user_id)}
         )
         response.headers["Cache-Control"] = "no-store"
         return response

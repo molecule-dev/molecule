@@ -282,6 +282,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         additional_features=(),
         fixture_rows=(),
         order_merchant_after=None,
+        signup_fields=None,
     ):
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
@@ -296,13 +297,13 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
               observer: '22222222-3333-4555-8222-222222222222',
             };
             if (data.moderation || data.permission || data.merchantAfter !== null) personas.moderator = '33333333-4444-4555-8222-333333333333';
-            if (data.canonicalParticipants) personas.outsider = '44444444-5555-4555-8222-444444444444';
-            if (data.publicProfiles) {
+            if (data.canonicalParticipants || data.signupFields.outsider) personas.outsider = '44444444-5555-4555-8222-444444444444';
+            if (data.publicProfiles || Object.keys(data.signupFields).length > 0) {
               const {create, findMany} = await import('@molecule/api-database');
               for (const [persona, id] of Object.entries(personas)) {
-                  await create('users', {id, username:`${data.resource}-fixture-${persona}`});
+                await create('users', {id, username:`${data.resource}-fixture-${persona}`, ...data.signupFields[persona]});
               }
-              globalThis[Symbol.for('@molecule/api-resource/public-profiles')] = async userIds => {
+              if (data.publicProfiles) globalThis[Symbol.for('@molecule/api-resource/public-profiles')] = async userIds => {
                 const rows = await findMany('users', {
                   where:[{field:'id',operator:'in',value:userIds}],
                   select:['id','username','name','avatar','bio'],
@@ -361,6 +362,9 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                       });
                     });
                   }
+                  if (name.startsWith('rateLimit') && provider.requestHandlerMap[name]) {
+                    return provider.requestHandlerMap[name];
+                  }
                   if (name !== 'authenticate') throw new Error('Unknown fixture middleware ' + name);
                   return (_req, res, next) => {
                     if (res.locals.session) next();
@@ -396,7 +400,8 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 const type = response.headers.get('content-type') ?? '';
                 const document = type.includes('application/json') ? await response.json() : null;
                 if (response.status === 201 && (capture || method === 'POST' && path === '')) {
-                  ids[capture ?? 'id'] = document.id;
+                  const fields = typeof capture === 'object' ? capture : {[capture ?? 'id']:'id'};
+                  for (const [label,field] of Object.entries(fields)) ids[label] = document[field];
                 }
                 result.push([response.status, document]);
               }
@@ -423,6 +428,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 "scaffoldFeatures": original_scaffold_features,
                 "rows": fixture_rows,
                 "merchantAfter": order_merchant_after,
+                "signupFields": signup_fields or {},
             },
             same_database_engine=same_database_engine,
         )
@@ -448,7 +454,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             personas = ["owner", "observer"]
             if moderation_bond or administration_permission or order_merchant_after is not None:
                 personas.append("moderator")
-            if canonical_participants:
+            if canonical_participants or "outsider" in (signup_fields or {}):
                 personas.append("outsider")
             for persona in personas:
                 signup = await client.post(
@@ -456,6 +462,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                     json={
                         "username": f"{resource}-fixture-{persona}",
                         "password": "valid-password",
+                        **(signup_fields or {}).get(persona, {}),
                     },
                 )
                 assert signup.status_code == 201
@@ -523,7 +530,9 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
                 if response.status_code == 201 and (
                     target or method == "POST" and not path
                 ):
-                    identifiers[target or "id"] = document["id"]
+                    fields = target if isinstance(target, dict) else {target or "id": "id"}
+                    for label, field in fields.items():
+                        identifiers[label] = document[field]
                 actual.append([response.status_code, document])
         actual_ids = {value: ":" + name for name, value in identifiers.items()}
         expected_ids = {value: ":" + name for name, value in reference["ids"].items()}

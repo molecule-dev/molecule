@@ -57,7 +57,7 @@ import {
 describe('@molecule/api-resource-workspace service', () => {
   beforeEach(() => {
     vi.clearAllMocks()
-    mockHasPool.mockReturnValue(true)
+    mockHasPool.mockReturnValue(false)
     mockGetPool.mockReturnValue({ transaction: vi.fn() })
     mockWithTransaction.mockImplementation((work: () => Promise<unknown>) => work())
   })
@@ -290,6 +290,9 @@ describe('@molecule/api-resource-workspace service', () => {
   })
 
   describe('acceptInvite', () => {
+    beforeEach(() => {
+      mockHasPool.mockReturnValue(true)
+    })
     const pendingInvite = {
       id: 'i1',
       workspaceId: 'w1',
@@ -479,10 +482,7 @@ describe('@molecule/api-resource-workspace service', () => {
         { workspaceId: 'w1', userId: 'u1', role: 'owner' },
         { workspaceId: 'w1', userId: 'u2', role: 'owner' },
       ])
-      mockDeleteMany.mockResolvedValueOnce({ affected: 1 })
-      mockCreate.mockResolvedValueOnce({
-        data: { workspaceId: 'w1', userId: 'u1', role: 'admin' },
-      })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 })
 
       const result = await updateMemberRole('w1', 'u1', 'admin', 'owner')
       expect(result.role).toBe('admin')
@@ -507,8 +507,7 @@ describe('@molecule/api-resource-workspace service', () => {
 
     it('allows an owner to assign owner', async () => {
       mockFindOne.mockResolvedValueOnce({ workspaceId: 'w1', userId: 'u2', role: 'member' })
-      mockDeleteMany.mockResolvedValueOnce({ affected: 1 })
-      mockCreate.mockResolvedValueOnce({ data: { workspaceId: 'w1', userId: 'u2', role: 'owner' } })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 })
 
       const result = await updateMemberRole('w1', 'u2', 'owner', 'owner')
       expect(result.role).toBe('owner')
@@ -516,8 +515,7 @@ describe('@molecule/api-resource-workspace service', () => {
 
     it('allows an admin to assign admin or member', async () => {
       mockFindOne.mockResolvedValueOnce({ workspaceId: 'w1', userId: 'u2', role: 'member' })
-      mockDeleteMany.mockResolvedValueOnce({ affected: 1 })
-      mockCreate.mockResolvedValueOnce({ data: { workspaceId: 'w1', userId: 'u2', role: 'admin' } })
+      mockUpdateMany.mockResolvedValueOnce({ affected: 1 })
 
       const result = await updateMemberRole('w1', 'u2', 'admin', 'admin')
       expect(result.role).toBe('admin')
