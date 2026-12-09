@@ -24,10 +24,9 @@ type Config struct {
 }
 
 type Provider struct {
-	wire        oauthwire.Client
-	emails      string
-	redirectURI string
-	missingKey  string
+	wire       oauthwire.Client
+	emails     string
+	missingKey string
 }
 
 var _ oauth.Provider = (*Provider)(nil)
@@ -54,15 +53,16 @@ func New(config Config) (*Provider, error) {
 	}
 	wire, err := oauthwire.New(oauthwire.Config{
 		ClientID: id, ClientSecret: secret,
-		AuthorizeURL: oauthwire.EnvOr(config.AuthorizeURL, "OAUTH_GITHUB_AUTHORIZE_URL", "https://github.com/login/oauth/authorize"),
-		TokenURL:     oauthwire.EnvOr(config.TokenURL, "OAUTH_GITHUB_TOKEN_URL", "https://github.com/login/oauth/access_token"),
-		ProfileURL:   profileURL,
-		Scopes:       "read:user user:email", Client: config.Client,
+		AuthorizeURL:       oauthwire.EnvOr(config.AuthorizeURL, "OAUTH_GITHUB_AUTHORIZE_URL", "https://github.com/login/oauth/authorize"),
+		TokenURL:           oauthwire.EnvOr(config.TokenURL, "OAUTH_GITHUB_TOKEN_URL", "https://github.com/login/oauth/access_token"),
+		ProfileURL:         profileURL,
+		DefaultRedirectURI: oauthwire.EnvOr(config.RedirectURI, "APP_ORIGIN", ""),
+		Scopes:             "read:user user:email", Client: config.Client,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{wire: wire, emails: emails, redirectURI: oauthwire.EnvOr(config.RedirectURI, "APP_ORIGIN", ""), missingKey: missing}, nil
+	return &Provider{wire: wire, emails: emails, missingKey: missing}, nil
 }
 
 func (Config) String() string        { return "GitHub OAuth configuration" }
@@ -80,9 +80,6 @@ func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
 	if p.missingKey != "" {
 		return oauth.User{}, oauthwire.NotConfigured(p.missingKey, "GitHub OAuth", SecretDefinitions())
-	}
-	if exchange.RedirectURI == "" {
-		exchange.RedirectURI = p.redirectURI
 	}
 	token, err := p.wire.AccessToken(ctx, exchange)
 	if err != nil {

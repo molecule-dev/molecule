@@ -12,9 +12,11 @@ import (
 )
 
 type Config struct {
-	ClientID, ClientSecret             string
+	ClientID                           string
+	ClientSecret                       string `json:"-"`
 	AuthorizeURL, TokenURL, ProfileURL string
-	Client                             httpclient.Client
+	RedirectURI                        string
+	Client                             httpclient.Client `json:"-"`
 }
 
 type Provider struct{ wire oauthwire.Client }
@@ -37,12 +39,18 @@ func New(cfg Config) (*Provider, error) {
 		AuthorizeURL: oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_TWITTER_AUTHORIZE_URL", "https://x.com/i/oauth2/authorize"),
 		TokenURL:     oauthwire.EnvOr(cfg.TokenURL, "OAUTH_TWITTER_TOKEN_URL", "https://api.twitter.com/2/oauth2/token"),
 		ProfileURL:   profile.String(), Scopes: "users.read tweet.read", TokenBasicAuth: true, Client: cfg.Client,
+		DefaultRedirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""),
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &Provider{wire: wire}, nil
 }
+
+func (Config) String() string        { return "X OAuth configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "X OAuth provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 	return p.wire.Authorize(params)

@@ -26,6 +26,7 @@ type Config struct {
 	ClientID, ClientSecret string
 	AuthorizeURL, TokenURL string
 	ProfileURL, Scopes     string
+	DefaultRedirectURI     string
 	TokenBasicAuth         bool
 	Client                 httpclient.Client
 }
@@ -70,7 +71,7 @@ func ValidEndpoint(raw string) bool {
 }
 
 func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
-	if c.config.ClientID == "" || c.config.ClientSecret == "" || params.State == "" || params.Challenge == "" {
+	if c.config.ClientID == "" || c.config.ClientSecret == "" || strings.TrimSpace(params.State) == "" || strings.TrimSpace(params.Challenge) == "" {
 		return nil, ErrConfiguration
 	}
 	if params.RedirectURI != "" && !ValidEndpoint(params.RedirectURI) {
@@ -97,6 +98,9 @@ func (c Client) Authorize(params oauth.Authorization) (*url.URL, error) {
 func (c Client) AccessToken(ctx context.Context, exchange oauth.Exchange) (string, error) {
 	if c.config.ClientID == "" || c.config.ClientSecret == "" || c.config.Client == nil {
 		return "", ErrConfiguration
+	}
+	if exchange.RedirectURI == "" {
+		exchange.RedirectURI = c.config.DefaultRedirectURI
 	}
 	if exchange.Code == "" || exchange.Verifier == "" || len(exchange.Code) > 4096 || len(exchange.Verifier) > 128 ||
 		exchange.RedirectURI != "" && !ValidEndpoint(exchange.RedirectURI) {

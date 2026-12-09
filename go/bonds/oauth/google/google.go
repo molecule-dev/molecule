@@ -12,9 +12,11 @@ import (
 )
 
 type Config struct {
-	ClientID, ClientSecret             string
+	ClientID                           string
+	ClientSecret                       string `json:"-"`
 	AuthorizeURL, TokenURL, ProfileURL string
-	Client                             httpclient.Client
+	RedirectURI                        string
+	Client                             httpclient.Client `json:"-"`
 }
 
 type Provider struct{ wire oauthwire.Client }
@@ -24,16 +26,22 @@ var _ oauth.Provider = (*Provider)(nil)
 func New(config Config) (*Provider, error) {
 	wire, err := oauthwire.New(oauthwire.Config{
 		ClientID: oauthwire.EnvOr(config.ClientID, "OAUTH_GOOGLE_CLIENT_ID", ""), ClientSecret: oauthwire.EnvOr(config.ClientSecret, "OAUTH_GOOGLE_CLIENT_SECRET", ""),
-		AuthorizeURL: oauthwire.EnvOr(config.AuthorizeURL, "OAUTH_GOOGLE_AUTHORIZE_URL", "https://accounts.google.com/o/oauth2/v2/auth"),
-		TokenURL:     oauthwire.EnvOr(config.TokenURL, "OAUTH_GOOGLE_TOKEN_URL", "https://www.googleapis.com/oauth2/v4/token"),
-		ProfileURL:   oauthwire.EnvOr(config.ProfileURL, "OAUTH_GOOGLE_USER_URL", "https://www.googleapis.com/oauth2/v3/userinfo"),
-		Scopes:       "openid email profile", Client: config.Client,
+		AuthorizeURL:       oauthwire.EnvOr(config.AuthorizeURL, "OAUTH_GOOGLE_AUTHORIZE_URL", "https://accounts.google.com/o/oauth2/v2/auth"),
+		TokenURL:           oauthwire.EnvOr(config.TokenURL, "OAUTH_GOOGLE_TOKEN_URL", "https://www.googleapis.com/oauth2/v4/token"),
+		ProfileURL:         oauthwire.EnvOr(config.ProfileURL, "OAUTH_GOOGLE_USER_URL", "https://www.googleapis.com/oauth2/v3/userinfo"),
+		DefaultRedirectURI: oauthwire.EnvOr(config.RedirectURI, "APP_ORIGIN", ""),
+		Scopes:             "openid email profile", Client: config.Client,
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &Provider{wire: wire}, nil
 }
+
+func (Config) String() string        { return "Google OAuth configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Google OAuth provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 	return p.wire.Authorize(params)

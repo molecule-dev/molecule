@@ -58,6 +58,7 @@ func TestOAuthClientCredentialsLive(t *testing.T) {
 	if os.Getenv("MOLECULE_TEST_OAUTH_CLIENTS") != "1" {
 		t.Skip("requires explicitly enabled OAuth application credential probes")
 	}
+	t.Setenv("APP_ORIGIN", "")
 	type vendor struct {
 		name, prefix, endpoint string
 		redirect               string

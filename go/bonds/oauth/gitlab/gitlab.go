@@ -24,9 +24,8 @@ type Config struct {
 }
 
 type Provider struct {
-	wire        oauthwire.Client
-	redirectURI string
-	missingKey  string
+	wire       oauthwire.Client
+	missingKey string
 }
 
 var _ oauth.Provider = (*Provider)(nil)
@@ -42,15 +41,16 @@ func New(cfg Config) (*Provider, error) {
 	}
 	wire, err := oauthwire.New(oauthwire.Config{
 		ClientID: id, ClientSecret: secret,
-		AuthorizeURL: oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_GITLAB_AUTHORIZE_URL", "https://gitlab.com/oauth/authorize"),
-		TokenURL:     oauthwire.EnvOr(cfg.TokenURL, "OAUTH_GITLAB_TOKEN_URL", "https://gitlab.com/oauth/token"),
-		ProfileURL:   oauthwire.EnvOr(cfg.ProfileURL, "OAUTH_GITLAB_USER_URL", "https://gitlab.com/api/v4/user"),
-		Scopes:       "read_user", Client: cfg.Client,
+		AuthorizeURL:       oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_GITLAB_AUTHORIZE_URL", "https://gitlab.com/oauth/authorize"),
+		TokenURL:           oauthwire.EnvOr(cfg.TokenURL, "OAUTH_GITLAB_TOKEN_URL", "https://gitlab.com/oauth/token"),
+		ProfileURL:         oauthwire.EnvOr(cfg.ProfileURL, "OAUTH_GITLAB_USER_URL", "https://gitlab.com/api/v4/user"),
+		DefaultRedirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""),
+		Scopes:             "read_user", Client: cfg.Client,
 	})
 	if err != nil {
 		return nil, err
 	}
-	return &Provider{wire: wire, redirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""), missingKey: missing}, nil
+	return &Provider{wire: wire, missingKey: missing}, nil
 }
 
 func (Config) String() string        { return "GitLab OAuth configuration" }
@@ -68,9 +68,6 @@ func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.User, error) {
 	if p.missingKey != "" {
 		return oauth.User{}, oauthwire.NotConfigured(p.missingKey, "GitLab OAuth", SecretDefinitions())
-	}
-	if exchange.RedirectURI == "" {
-		exchange.RedirectURI = p.redirectURI
 	}
 	token, err := p.wire.AccessToken(ctx, exchange)
 	if err != nil {

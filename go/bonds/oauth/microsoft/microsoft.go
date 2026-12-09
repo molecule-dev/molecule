@@ -15,9 +15,11 @@ import (
 var tenant = regexp.MustCompile(`^[A-Za-z0-9._-]{1,253}$`)
 
 type Config struct {
-	ClientID, ClientSecret, TenantID   string
+	ClientID, TenantID                 string
+	ClientSecret                       string `json:"-"`
 	AuthorizeURL, TokenURL, ProfileURL string
-	Client                             httpclient.Client
+	RedirectURI                        string
+	Client                             httpclient.Client `json:"-"`
 }
 
 type Provider struct{ wire oauthwire.Client }
@@ -32,16 +34,22 @@ func New(cfg Config) (*Provider, error) {
 	base := "https://login.microsoftonline.com/" + tenantID + "/oauth2/v2.0"
 	wire, err := oauthwire.New(oauthwire.Config{
 		ClientID: oauthwire.EnvOr(cfg.ClientID, "OAUTH_MICROSOFT_CLIENT_ID", ""), ClientSecret: oauthwire.EnvOr(cfg.ClientSecret, "OAUTH_MICROSOFT_CLIENT_SECRET", ""),
-		AuthorizeURL: oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_MICROSOFT_AUTHORIZE_URL", base+"/authorize"),
-		TokenURL:     oauthwire.EnvOr(cfg.TokenURL, "OAUTH_MICROSOFT_TOKEN_URL", base+"/token"),
-		ProfileURL:   oauthwire.EnvOr(cfg.ProfileURL, "OAUTH_MICROSOFT_USER_URL", "https://graph.microsoft.com/v1.0/me"),
-		Scopes:       "openid email profile User.Read", Client: cfg.Client,
+		AuthorizeURL:       oauthwire.EnvOr(cfg.AuthorizeURL, "OAUTH_MICROSOFT_AUTHORIZE_URL", base+"/authorize"),
+		TokenURL:           oauthwire.EnvOr(cfg.TokenURL, "OAUTH_MICROSOFT_TOKEN_URL", base+"/token"),
+		ProfileURL:         oauthwire.EnvOr(cfg.ProfileURL, "OAUTH_MICROSOFT_USER_URL", "https://graph.microsoft.com/v1.0/me"),
+		DefaultRedirectURI: oauthwire.EnvOr(cfg.RedirectURI, "APP_ORIGIN", ""),
+		Scopes:             "openid email profile User.Read", Client: cfg.Client,
 	})
 	if err != nil {
 		return nil, err
 	}
 	return &Provider{wire: wire}, nil
 }
+
+func (Config) String() string        { return "Microsoft OAuth configuration" }
+func (c Config) GoString() string    { return c.String() }
+func (*Provider) String() string     { return "Microsoft OAuth provider" }
+func (p *Provider) GoString() string { return p.String() }
 
 func (p *Provider) Authorize(params oauth.Authorization) (*url.URL, error) {
 	address, err := p.wire.Authorize(params)

@@ -15,6 +15,7 @@ import (
 
 func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 	const id, credential = "go-client", "go-fixture-secret"
+	t.Setenv("APP_ORIGIN", "https://go.invalid/go-callback")
 	type partner struct {
 		name, scope, profile string
 		want                 oauth.User
@@ -88,7 +89,7 @@ func TestGitLabMicrosoftAndXOAuth(t *testing.T) {
 				params.Get("code_challenge_method") != "S256" || strings.Contains(url.String(), credential) || fixture.name == "microsoft" && params.Get("response_mode") != "query" {
 				t.Fatal("authorize URL lost scope or exposed credentials")
 			}
-			exchange := oauth.Exchange{Code: "go-code", Verifier: "go-verifier", RedirectURI: "https://go.invalid/go-callback"}
+			exchange := oauth.Exchange{Code: "go-code", Verifier: "go-verifier"}
 			user, err := provider.Verify(t.Context(), exchange)
 			if err != nil || user != fixture.want {
 				t.Fatal("trusted provider identity or mailbox policy did not normalize correctly")

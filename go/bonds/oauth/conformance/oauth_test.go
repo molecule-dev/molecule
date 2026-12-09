@@ -13,6 +13,8 @@ import (
 )
 
 func TestOAuthVendorProtocols(t *testing.T) {
+	const redirect = "https://app.example.test/login?next=1"
+	t.Setenv("APP_ORIGIN", redirect)
 	for _, fixture := range []struct {
 		name, scope string
 		new         func(string) (oauth.Provider, error)
@@ -73,7 +75,6 @@ func TestOAuthVendorProtocols(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			const redirect = "https://app.example.test/login?next=1"
 			authorizeURL, err := provider.Authorize(oauth.Authorization{State: "go-state", Challenge: "go-challenge", RedirectURI: redirect})
 			if err != nil {
 				t.Fatal(err)
@@ -84,7 +85,7 @@ func TestOAuthVendorProtocols(t *testing.T) {
 				parameters.Get("code_challenge") != "go-challenge" || parameters.Has("client_secret") {
 				t.Fatal("OAuth authorization URL did not express the scoped code flow")
 			}
-			request := oauth.Exchange{Code: "go-code", Verifier: "go-verifier", RedirectURI: redirect}
+			request := oauth.Exchange{Code: "go-code", Verifier: "go-verifier"}
 			user, err := provider.Verify(t.Context(), request)
 			if err != nil || user.Subject == "" || !user.EmailVerified || user.Email != "go-user@example.test" || user.Username != "go-user@"+fixture.name {
 				t.Fatalf("OAuth verification lost the stable subject or verified mailbox: %v", err)
