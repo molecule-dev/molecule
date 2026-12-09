@@ -4,6 +4,7 @@ package molecule
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"net/http"
 
 	"github.com/molecule-dev/molecule/go/core/documenttext"
@@ -12,6 +13,18 @@ import (
 )
 
 const MaxPDFBytes = 8 << 20
+
+var serviceErrorKeys = []string{
+	"hostedServices.error.invalidInput",
+	"hostedServices.error.inputTooLarge",
+	"hostedServices.error.tokenInvalid",
+	"hostedServices.error.invalidResponse",
+	"broker.error.capacityPaused",
+	"broker.error.budgetExceeded",
+	"broker.error.rateLimited",
+	"broker.error.disabled",
+	"broker.error.scopeInsufficient",
+}
 
 // Config configures the endpoint and its project credential.
 type Config hostedwire.Config
@@ -31,7 +44,7 @@ type Provider struct {
 var _ documenttext.Provider = (*Provider)(nil)
 
 func New(cfg Config) (*Provider, error) {
-	client, err := hostedwire.NewClient(hostedwire.Config(cfg), 16<<20)
+	client, err := hostedwire.NewClient(hostedwire.Config(cfg), 8<<20)
 	if err != nil {
 		return nil, err
 	}
@@ -46,9 +59,15 @@ type fields struct {
 	IncludePages *bool   `json:"includePages,omitempty"`
 }
 
+type extractionResponse struct {
+	documenttext.Result
+	Text *string `json:"text"`
+}
+
 func (p *Provider) Extract(ctx context.Context, input documenttext.Input, options documenttext.Options) (documenttext.Result, error) {
 	if len(input.Data) > MaxPDFBytes {
-		return documenttext.Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge"}
+		return documenttext.Result{}, &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge",
+			Hint: refusalHint(http.StatusRequestEntityTooLarge)}
 	}
 	if documenttext.Validate(input, options) != nil {
 		return documenttext.Result{}, &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput"}
@@ -57,27 +76,57 @@ func (p *Provider) Extract(ctx context.Context, input documenttext.Input, option
 	if input.Password != nil || options.MaxPages > 0 || options.IncludePages != nil {
 		opt = &fields{Password: input.Password, MaxPages: options.MaxPages, IncludePages: options.IncludePages}
 	}
-	value, err := hostedwire.Post[documenttext.Result](ctx, p.client, "/pdf/to-text", struct {
+	wire, err := hostedwire.Post[extractionResponse](ctx, p.client, "/pdf/to-text", struct {
 		PDF     string  `json:"pdf"`
 		Options *fields `json:"options,omitempty"`
-	}{base64.StdEncoding.EncodeToString(input.Data), opt})
+	}{base64.StdEncoding.EncodeToString(input.Data), opt}, serviceErrorKeys...)
 	if err != nil {
+		var refusal *ServiceError
+		if errors.As(err, &refusal) {
+			refusal.Hint = refusalHint(refusal.Status)
+		}
 		return documenttext.Result{}, err
 	}
+	value := wire.Result
+	if wire.Text == nil {
+		return rejectedResponse()
+	}
+	value.Text = *wire.Text
 	if value.PageCount < 1 || value.PagesOmitted < 0 || len(value.Pages) > documenttext.MaxPages ||
 		value.PageCount-value.PagesOmitted != len(value.Pages) {
-		return documenttext.Result{}, &ServiceError{Status: http.StatusBadGateway}
+		return rejectedResponse()
 	}
 	if _, tooLong := documenttext.Prefix(value.Text, documenttext.MaxTextChars); tooLong {
-		return documenttext.Result{}, &ServiceError{Status: http.StatusBadGateway}
+		return rejectedResponse()
 	}
 	for i, page := range value.Pages {
 		if page.PageNumber != i+1 {
-			return documenttext.Result{}, &ServiceError{Status: http.StatusBadGateway}
+			return rejectedResponse()
 		}
 	}
 	if value.Pages == nil {
 		value.Pages = []documenttext.Page{}
 	}
 	return value, nil
+}
+
+func rejectedResponse() (documenttext.Result, error) {
+	return documenttext.Result{}, &ServiceError{Status: http.StatusBadGateway, Key: "hostedServices.error.upstreamFailed"}
+}
+
+func refusalHint(status int) string {
+	switch status {
+	case http.StatusUnauthorized:
+		return "Set MOLECULE_API_KEY to an active project API key with broker or broker:pdf scope."
+	case http.StatusPaymentRequired:
+		return "Enable usage billing on molecule.dev or use a local document text provider."
+	case http.StatusRequestEntityTooLarge:
+		return "Use documents up to 8 MiB and extract at most 500,000 characters."
+	case http.StatusTooManyRequests:
+		return "Slow down and retry after the indicated delay."
+	case http.StatusServiceUnavailable:
+		return "Retry after the indicated service pause."
+	default:
+		return ""
+	}
 }

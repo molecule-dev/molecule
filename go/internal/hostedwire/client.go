@@ -106,7 +106,7 @@ func NewClient(cfg Config, maxResponseBytes int64) (Client, error) {
 // HasProjectKey reports whether the client can authenticate to its configured service.
 func (c Client) HasProjectKey() bool { return c.config.APIKey != "" }
 
-func Post[T any](ctx context.Context, client Client, path string, input any) (T, error) {
+func Post[T any](ctx context.Context, client Client, path string, input any, allowedErrorKeys ...string) (T, error) {
 	var zero T
 	cfg := client.config
 	if cfg.APIKey == "" {
@@ -126,7 +126,7 @@ func Post[T any](ctx context.Context, client Client, path string, input any) (T,
 		return zero, &ServiceError{Status: http.StatusBadGateway}
 	}
 	if response.Status < 200 || response.Status > 299 {
-		return zero, &ServiceError{Status: response.Status, Key: ErrorKey(response.Body),
+		return zero, &ServiceError{Status: response.Status, Key: selectErrorKey(response.Body, allowedErrorKeys),
 			RetryAfter: vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now())}
 	}
 	if err != nil {

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"net"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -46,4 +47,27 @@ func ErrorKey(body []byte) string {
 		return ""
 	}
 	return key
+}
+
+func selectErrorKey(body []byte, allowed []string) string {
+	if len(allowed) == 0 {
+		return ErrorKey(body)
+	}
+	if len(body) > 8192 {
+		return ""
+	}
+	var payload struct {
+		Key  json.RawMessage `json:"errorKey"`
+		Code json.RawMessage `json:"code"`
+	}
+	if json.Unmarshal(body, &payload) != nil {
+		return ""
+	}
+	for _, value := range []json.RawMessage{payload.Key, payload.Code} {
+		var key string
+		if json.Unmarshal(value, &key) == nil && slices.Contains(allowed, key) {
+			return key
+		}
+	}
+	return ""
 }
