@@ -119,7 +119,9 @@ type EnrollmentInput struct {
 
 type Query struct {
 	Limit, Offset int
-	Status        Status
+	// LimitSet distinguishes a count-only page from the default when Limit is zero.
+	LimitSet bool
+	Status   Status
 }
 
 type Page struct {

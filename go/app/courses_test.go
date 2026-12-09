@@ -82,6 +82,14 @@ func courseService(t *testing.T, pool database.Pool) {
 	if err != nil || page.Total != 1 || len(page.Data) != 1 || page.Data[0].ID != first.ID {
 		t.Fatal("organization list lost status filter, scope, or pagination")
 	}
+	countOnly, err := team.ListCourses(ctx, course.Query{Status: course.Published, LimitSet: true})
+	if err != nil || countOnly.Total != 1 || countOnly.Limit != 0 || countOnly.Data == nil || len(countOnly.Data) != 0 {
+		t.Fatal("an explicit zero limit did not return only the scoped count")
+	}
+	defaultPage, err := team.ListCourses(ctx, course.Query{})
+	if err != nil || defaultPage.Limit != 20 || len(defaultPage.Data) != 1 {
+		t.Fatal("the default course page did not use the TypeScript default")
+	}
 	title, later, earlier := "Go module", 2, 1
 	a, err := team.CreateModule(ctx, first.ID, course.ModuleInput{Title: &title, SortOrder: &later})
 	if err != nil {
@@ -94,6 +102,14 @@ func courseService(t *testing.T, pool database.Pool) {
 	modules, err := team.ListModules(ctx, first.ID)
 	if err != nil || len(modules) != 2 || modules[0].ID != b.ID || modules[1].ID != a.ID {
 		t.Fatal("module list ignored the persisted order")
+	}
+	revised := "Go revised module"
+	if _, err := foreign.UpdateModule(ctx, a.ID, course.ModuleInput{Title: &revised}); !errors.Is(err, course.ErrNotFound) {
+		t.Fatal("a foreign organization updated a module")
+	}
+	if updated, err := team.UpdateModule(ctx, a.ID, course.ModuleInput{Title: &revised}); err != nil ||
+		updated.Title != revised || updated.CourseID != first.ID || updated.SortOrder != later {
+		t.Fatal("module update replaced fields outside its patch")
 	}
 	kind := course.Video
 	item, err := team.CreateItem(ctx, a.ID, course.ItemInput{Kind: &kind, Payload: json.RawMessage(`"go-file-url"`)})
@@ -110,6 +126,19 @@ func courseService(t *testing.T, pool database.Pool) {
 	items, err := team.ListItems(ctx, a.ID)
 	if err != nil || len(items) != 1 || items[0].ID != item.ID || string(items[0].Payload) != "null" {
 		t.Fatal("list did not return the persisted module item")
+	}
+	tempItem, err := team.CreateItem(ctx, b.ID, course.ItemInput{Kind: &kind})
+	if err != nil || string(tempItem.Payload) != "{}" {
+		t.Fatal("the omitted item payload did not default to an object")
+	}
+	if removed, err := foreign.DeleteItem(ctx, tempItem.ID); err != nil || removed {
+		t.Fatal("a foreign organization deleted a module item")
+	}
+	if removed, err := team.DeleteItem(ctx, tempItem.ID); err != nil || !removed {
+		t.Fatal("the owning organization could not delete a module item")
+	}
+	if removed, err := team.DeleteModule(ctx, b.ID); err != nil || !removed {
+		t.Fatal("the owning organization could not delete a module")
 	}
 	enrollmentResults := make(chan course.Enrollment, 8)
 	enrollmentErrors := make(chan error, 8)
@@ -148,6 +177,18 @@ func courseService(t *testing.T, pool database.Pool) {
 	listed, err := team.ListEnrollments(ctx, first.ID, course.EnrollmentQuery{Role: course.TeachingAssistant, Status: course.Active})
 	if err != nil || len(listed) != 1 || listed[0].ID != staff.ID {
 		t.Fatal("enrollment filtering crossed role or status")
+	}
+	if found, err := team.ReadEnrollment(ctx, first.ID, assistant); err != nil || found.ID != staff.ID {
+		t.Fatal("the enrollment could not be read by course and user")
+	}
+	if removed, err := foreign.DeleteEnrollment(ctx, staff.ID); err != nil || removed {
+		t.Fatal("a foreign organization revoked another team's enrollment")
+	}
+	if removed, err := team.DeleteEnrollment(ctx, staff.ID); err != nil || !removed {
+		t.Fatal("the owning organization could not revoke an enrollment")
+	}
+	if allowed, err := team.IsCourseStaff(ctx, first.ID, assistant); err != nil || allowed {
+		t.Fatal("revoked enrollment retained staff access")
 	}
 	if deleted, err := foreign.DeleteCourse(ctx, first.ID); err != nil || deleted {
 		t.Fatal("foreign organization removed another team's course")

@@ -173,10 +173,13 @@ func (o *Organization) DeleteCourse(ctx context.Context, id string) (bool, error
 }
 
 func (o *Organization) ListCourses(ctx context.Context, query Query) (Page, error) {
-	if query.Limit == 0 {
+	if query.Limit == 0 && !query.LimitSet {
 		query.Limit = 20
 	}
-	page := Page{Data: []Course{}, Limit: min(100, max(1, query.Limit)), Offset: max(0, query.Offset)}
+	if query.Limit < 0 {
+		query.Limit = 1
+	}
+	page := Page{Data: []Course{}, Limit: min(100, query.Limit), Offset: max(0, query.Offset)}
 	where := []database.Condition{eq("org_id", o.id)}
 	if query.Status != "" {
 		if !validStatus(query.Status) {
@@ -186,7 +189,7 @@ func (o *Organization) ListCourses(ctx context.Context, query Query) (Page, erro
 	}
 	var err error
 	page.Total, err = o.service.store.Count(ctx, courses, where)
-	if err != nil || int64(page.Offset) >= page.Total {
+	if err != nil || page.Limit == 0 || int64(page.Offset) >= page.Total {
 		return page, err
 	}
 	rows, err := o.service.store.FindMany(ctx, courses, database.FindOptions{Where: where, Limit: &page.Limit, Offset: page.Offset,
