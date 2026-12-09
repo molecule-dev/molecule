@@ -7349,6 +7349,7 @@ dependencies = [
  "chrono",
  "futures-util",
  "molecule-api",
+ "molecule-api-process-lifecycle-axum",
  "regex-lite",
  "serde_json",
  "sha2 0.10.9",

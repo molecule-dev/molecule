@@ -2,10 +2,17 @@ use std::error::Error;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use molecule_api::database::{
-    Cell, Database, DatabaseError, ErrorKind, Parameter, with_transaction,
+use molecule_api::{
+    bond::Registry,
+    config::{ConfigProvider, Values},
+    database::{Cell, Database, DatabaseError, ErrorKind, Parameter, with_transaction},
+    process_lifecycle::{LifecycleClient, ProcessLifecycle},
+    secrets::SecretValue,
 };
-use molecule_api_sqlx::{Failure, FailureReporter, Operation, Postgres, Sqlite, SqliteSettings};
+use molecule_api_process_lifecycle_axum::Lifecycle;
+use molecule_api_sqlx::{
+    ConfiguredSqlitePool, Failure, FailureReporter, Operation, Postgres, Sqlite, SqliteSettings,
+};
 use url::Url;
 use uuid::Uuid;
 
@@ -80,6 +87,85 @@ async fn transactions(database: &dyn Database, table: &str, returning: bool) {
     .await;
     assert!(result.is_err());
     assert_eq!(database.query(&read, &[]).await.unwrap().rows.len(), 3);
+}
+
+#[tokio::test]
+async fn sqlite_configured_default_is_lazy_shared_and_reopened_after_close() {
+    struct PathConfig(String);
+
+    impl ConfigProvider for PathConfig {
+        fn get(&self, key: &str) -> Option<SecretValue> {
+            (key == "SQLITE_PATH").then(|| SecretValue::new(self.0.clone()))
+        }
+
+        fn get_all(&self) -> Values {
+            Values::from([("SQLITE_PATH".to_owned(), SecretValue::new(self.0.clone()))])
+        }
+    }
+
+    let scratch = Scratch::new();
+    let path = scratch.0.join("rust-app").join("rust-configured.sqlite3");
+    let reporter = FailureReporter::default();
+    let configured = Arc::new(ConfiguredSqlitePool::new(
+        Arc::new(PathConfig(path.to_str().unwrap().to_owned())),
+        SqliteSettings::default(),
+        reporter,
+    ));
+    let registry = Registry::default();
+    let lifecycle = LifecycleClient::new(&registry);
+    let unregister = configured.register_lifecycle(&lifecycle);
+    let process = Arc::new(Lifecycle::default());
+    lifecycle.set_provider(process.clone()).unwrap();
+    assert!(!configured.is_open().await);
+    configured.close().await;
+    assert!(!path.exists());
+
+    let (first, second) = tokio::join!(configured.pool(), configured.pool());
+    let first = first.unwrap();
+    assert!(Arc::ptr_eq(&first, &second.unwrap()));
+    assert!(configured.is_open().await);
+    first
+        .query("CREATE TABLE fixture (id INTEGER PRIMARY KEY)", &[])
+        .await
+        .unwrap();
+    first
+        .query("INSERT INTO fixture (id) VALUES (1)", &[])
+        .await
+        .unwrap();
+    configured.close().await;
+    assert!(!configured.is_open().await);
+    assert_eq!(
+        first.query("SELECT 1", &[]).await.unwrap_err().kind(),
+        ErrorKind::Connection,
+    );
+    process.mark_ready();
+    let ready = process.readiness().await;
+    assert!(
+        ready
+            .checks
+            .iter()
+            .any(|check| check.name == "database" && check.critical && check.ok)
+    );
+    assert!(configured.is_open().await);
+    let opened = configured.pool().await.unwrap();
+    assert!(!Arc::ptr_eq(&first, &opened));
+    assert_eq!(
+        opened
+            .query("SELECT id FROM fixture", &[])
+            .await
+            .unwrap()
+            .rows[0]["id"],
+        Cell::Integer(1)
+    );
+    let shutdown = process.run_shutdown_hooks(None).await;
+    assert!(
+        shutdown
+            .hooks
+            .iter()
+            .any(|hook| hook.name == "database-pool" && hook.ok)
+    );
+    assert!(!configured.is_open().await);
+    unregister();
 }
 
 #[tokio::test]

@@ -2,21 +2,25 @@
 
 use std::path::Path;
 use std::str::FromStr;
+use std::sync::Arc;
 use std::time::Duration;
 
 use chrono::SecondsFormat;
 use futures_util::TryStreamExt;
+use molecule_api::config::ConfigProvider;
 use molecule_api::database::{
     Cell, DatabaseError, Field, Parameter, QueryResult, Row,
     sql_compatibility::{SqlCapabilities, SqlCapability, SqlFeature},
     sqlite_syntax::{Placeholder, placeholders},
 };
+use molecule_api::process_lifecycle::{Check, Hook, LifecycleClient, Unregister};
 use sqlx::sqlite::{
     SqliteConnectOptions, SqliteJournalMode, SqlitePool, SqlitePoolOptions, SqliteRow,
 };
 use sqlx::{
     Column, ConnectOptions, Either, Executor, Row as _, Statement as _, TypeInfo, ValueRef,
 };
+use tokio::sync::Mutex;
 
 use crate::FailureReporter;
 use crate::adapter::implement_pool;
@@ -25,6 +29,100 @@ use crate::adapter::implement_pool;
 pub struct Sqlite {
     pool: SqlitePool,
     reporter: FailureReporter,
+}
+
+/// The lazy SQLite connection shared by one application's migrations and database bond.
+pub struct ConfiguredSqlitePool {
+    config: Arc<dyn ConfigProvider>,
+    settings: SqliteSettings,
+    reporter: FailureReporter,
+    connection: Mutex<Option<Arc<Sqlite>>>,
+}
+
+impl ConfiguredSqlitePool {
+    pub fn new(
+        config: Arc<dyn ConfigProvider>,
+        settings: SqliteSettings,
+        reporter: FailureReporter,
+    ) -> Self {
+        Self {
+            config,
+            settings,
+            reporter,
+            connection: Mutex::new(None),
+        }
+    }
+
+    /// Whether this application has opened the configured database.
+    pub async fn is_open(&self) -> bool {
+        self.connection
+            .lock()
+            .await
+            .as_ref()
+            .is_some_and(|database| !database.pool.is_closed())
+    }
+
+    /// Resolve the configured file or memory database and share it across callers.
+    pub async fn pool(&self) -> Result<Arc<Sqlite>, DatabaseError> {
+        let mut connection = self.connection.lock().await;
+        if let Some(pool) = connection
+            .as_ref()
+            .filter(|database| !database.pool.is_closed())
+        {
+            return Ok(pool.clone());
+        }
+        let path = self.config.get("SQLITE_PATH");
+        let path = path
+            .as_ref()
+            .map_or("./data/app.db", |value| value.expose());
+        let pool = Arc::new(Sqlite::open_path(path, self.settings, self.reporter.clone()).await?);
+        *connection = Some(pool.clone());
+        Ok(pool)
+    }
+
+    /// Close the current connection without forcing an unopened database to initialize.
+    pub async fn close(&self) {
+        let mut connection = self.connection.lock().await;
+        if let Some(database) = connection.take() {
+            database.pool.close().await;
+        }
+    }
+
+    /// Register the database probe and ordered shutdown with the application's lifecycle.
+    pub fn register_lifecycle(self: &Arc<Self>, lifecycle: &LifecycleClient<'_>) -> Unregister {
+        let database = self.clone();
+        let readiness = lifecycle.register_readiness_check(Check {
+            name: "database".to_owned(),
+            timeout: Some(Duration::from_secs(2)),
+            critical: true,
+            run: Arc::new(move || {
+                let database = database.clone();
+                Box::pin(async move {
+                    match database.pool().await {
+                        Ok(pool) => pool.query("SELECT 1", &[]).await.is_ok().into(),
+                        Err(_) => false.into(),
+                    }
+                })
+            }),
+        });
+        let database = self.clone();
+        let shutdown = lifecycle.register_shutdown_hook(Hook {
+            name: "database-pool".to_owned(),
+            timeout: Some(Duration::from_secs(10)),
+            order: 40,
+            run: Arc::new(move |_| {
+                let database = database.clone();
+                Box::pin(async move {
+                    database.close().await;
+                    Ok(())
+                })
+            }),
+        });
+        Box::new(move || {
+            readiness();
+            shutdown();
+        })
+    }
 }
 
 /// Defaults for a database opened from an application's filesystem path.

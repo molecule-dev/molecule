@@ -4290,6 +4290,11 @@
       "status": "partial",
       "evidence": [
         {
+          "case": "sqlite_configured_default_is_lazy_shared_and_reopened_after_close",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
+        {
           "case": "sqlite_store_preserves_types_from_existing_declarations_and_uses_current_schema",
           "mode": "contract",
           "path": "rust/crates/sqlx/tests/store_contract.rs"
@@ -4838,6 +4843,11 @@
       ],
       "status": "partial",
       "evidence": [
+        {
+          "case": "sqlite_configured_default_is_lazy_shared_and_reopened_after_close",
+          "mode": "contract",
+          "path": "rust/crates/sqlx/tests/database_contract.rs"
+        },
         {
           "case": "sqlite_store_preserves_types_from_existing_declarations_and_uses_current_schema",
           "mode": "contract",

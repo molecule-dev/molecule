@@ -21,6 +21,7 @@ uuid.workspace = true
 mysql = ["dep:sha2", "sqlx/mysql"]
 
 [dev-dependencies]
+molecule-api-process-lifecycle-axum = { path = "../process-lifecycle", version = "=0.1.0" }
 tokio.workspace = true
 
 [lints]

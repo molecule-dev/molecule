@@ -14,7 +14,7 @@ mod sqlite;
 #[cfg(feature = "mysql")]
 pub use mysql::{Mysql, MysqlMigrationIssue, MysqlMigrationRestriction};
 pub use postgres::Postgres;
-pub use sqlite::{Sqlite, SqliteSettings};
+pub use sqlite::{ConfiguredSqlitePool, Sqlite, SqliteSettings};
 
 /// The operation to classify when a pool or transaction reports a failure.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
