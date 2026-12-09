@@ -20705,7 +20705,7 @@
         "@molecule/api-secrets",
         "@molecule/api-web-search"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "stub-server",
@@ -20717,10 +20717,28 @@
           "path": "go/bonds/websearch/brave/brave_test.go",
           "case": "TestBraveSearchLive",
           "receipt": "go/evidence/vendor-live-fe85d1d113de.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/websearch/brave/brave_test.go",
+          "case": "TestBraveSearchCredentialStaysOnItsConfiguredEndpoint"
+        },
+        {
+          "mode": "contract",
+          "path": "go/internal/serveronly/guard_test.go",
+          "case": "TestBrowserImportGuard/web-search-brave"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/websearch/brave/brave_test.go",
+          "case": "TestBraveSearchLive",
+          "receipt": "go/evidence/vendor-live-brave-search-db9dd20ade.json"
         }
       ],
       "implementation": [
-        "go/bonds/websearch/brave/brave.go"
+        "go/bonds/websearch/brave/brave.go",
+        "go/bonds/websearch/brave/browser_js.go",
+        "go/bonds/websearch/brave/secrets.go"
       ]
     },
     "@molecule/api-web-search-molecule": {
