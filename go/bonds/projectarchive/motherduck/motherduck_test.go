@@ -6,11 +6,14 @@ import (
 	"errors"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
 	native "github.com/molecule-dev/molecule/go/bonds/database/duckdb"
+	md "github.com/molecule-dev/molecule/go/bonds/database/motherduck"
 	"github.com/molecule-dev/molecule/go/bonds/projectarchive/dumptool"
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/projectarchive"
 )
 
@@ -159,4 +162,124 @@ func (fixture failingEngine) Export(context.Context, string, string) error {
 }
 func (fixture failingEngine) Import(context.Context, string, string) error {
 	return errors.New(fixture.message)
+}
+
+type catalogFixturePool struct {
+	database.Pool
+	checkout func(context.Context) (database.Connection, error)
+}
+
+func (p catalogFixturePool) Connect(ctx context.Context) (database.Connection, error) {
+	return p.checkout(ctx)
+}
+
+type catalogFixtureConnection struct {
+	database.Connection
+	statements *[]string
+}
+
+func (c catalogFixtureConnection) Exec(ctx context.Context, sql string, args ...any) (int64, error) {
+	switch sql {
+	case `CREATE DATABASE IF NOT EXISTS "go-archive"`, `USE "go-archive"`:
+		*c.statements = append(*c.statements, sql)
+		return 0, nil
+	}
+	if !strings.HasPrefix(sql, "IMPORT DATABASE '") || !slices.Equal(*c.statements,
+		[]string{`CREATE DATABASE IF NOT EXISTS "go-archive"`, `USE "go-archive"`}) {
+		return 0, errors.New("the archive did not select the declared catalog on this connection")
+	}
+	*c.statements = append(*c.statements, "IMPORT DATABASE")
+	return c.Connection.Exec(ctx, sql, args...)
+}
+
+func TestMotherDuckArchiveNativeCommandProtocol(t *testing.T) {
+	const fixtureToken = "go-motherduck-catalog-fixture"
+	source, target := filepath.Join(t.TempDir(), "go-source.duckdb"), filepath.Join(t.TempDir(), "go-target.duckdb")
+	ctx := t.Context()
+	seed, err := native.Open(ctx, source)
+	if errors.Is(err, native.ErrUnavailable) {
+		t.Skip("this platform has no native DuckDB driver")
+	}
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := seed.Exec(ctx, "CREATE TABLE go_archive AS SELECT 42::BIGINT AS id, 'go-motherduck-restored' AS note"); err != nil {
+		t.Fatal("could not seed the native archive fixture")
+	}
+	if err := seed.Close(); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := New(Config{Token: fixtureToken, TokenEnv: "GO_MOTHERDUCK_FIXTURE_TOKEN",
+		Settings: map[string]string{"threads": "1"},
+		Databases: func(_ context.Context, project string) ([]string, error) {
+			if project != "go-motherduck-project" {
+				return nil, projectarchive.ErrInput
+			}
+			return []string{"go-archive"}, nil
+		},
+		ApproveRestore: func(context.Context, projectarchive.ExternalRestoreInput) error { return nil },
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	engine := provider.config.Engine.(nativeEngine)
+	var opened, statements []string
+	checkouts := 0
+	engine.open = func(ctx context.Context, config md.Config) (database.Pool, error) {
+		if config.Token != fixtureToken || config.TokenEnv != "GO_MOTHERDUCK_FIXTURE_TOKEN" || config.Settings["threads"] != "1" {
+			return nil, errors.New("incorrect archive connector configuration")
+		}
+		opened = append(opened, config.ConnectionString)
+		switch config.ConnectionString {
+		case "md:go-archive":
+			return native.Open(ctx, source)
+		case "md:":
+			pool, err := native.Open(ctx, target)
+			if err != nil {
+				return nil, err
+			}
+			return catalogFixturePool{Pool: pool, checkout: func(ctx context.Context) (database.Connection, error) {
+				checkouts++
+				conn, err := pool.Connect(ctx)
+				if err != nil {
+					return nil, err
+				}
+				return catalogFixtureConnection{Connection: conn, statements: &statements}, nil
+			}}, nil
+		default:
+			return nil, errors.New("unexpected archive catalog")
+		}
+	}
+	provider.config.Engine = engine
+	const project = "go-motherduck-project"
+	work := t.TempDir()
+	snapshot, err := provider.Capture(ctx, projectarchive.ExternalCaptureInput{ProjectID: project, WorkDir: work})
+	if err != nil || len(snapshot.Parts) != 3 {
+		t.Fatalf("native MotherDuck export did not produce a complete Parquet archive: %v", err)
+	}
+	paths := map[string]string{}
+	for _, part := range snapshot.Parts {
+		file := filepath.Join(work, filepath.Base(part.Path))
+		if err := os.WriteFile(file, part.Content, 0600); err != nil {
+			t.Fatal(err)
+		}
+		paths[part.Path] = file
+	}
+	if err := provider.Restore(ctx, projectarchive.ExternalRestoreInput{ProjectID: project, Records: snapshot.Records,
+		PartPath: func(name string) (string, error) { return paths[name], nil }}); err != nil {
+		t.Fatalf("native MotherDuck import did not complete: %v", err)
+	}
+	if !slices.Equal(opened, []string{"md:go-archive", "md:"}) || checkouts != 1 ||
+		!slices.Equal(statements, []string{`CREATE DATABASE IF NOT EXISTS "go-archive"`, `USE "go-archive"`, "IMPORT DATABASE"}) {
+		t.Fatal("archive commands did not remain scoped to the requested catalog and a single restore connection")
+	}
+	restored, err := native.Open(ctx, target)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = restored.Close() })
+	rows, err := restored.Query(ctx, "SELECT id, note FROM go_archive")
+	if err != nil || len(rows.Values) != 1 || rows.Values[0][0] != int64(42) || rows.Values[0][1] != "go-motherduck-restored" {
+		t.Fatal("the restored Parquet row did not match the source")
+	}
 }

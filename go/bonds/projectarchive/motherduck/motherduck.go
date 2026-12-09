@@ -16,6 +16,7 @@ import (
 
 	md "github.com/molecule-dev/molecule/go/bonds/database/motherduck"
 	"github.com/molecule-dev/molecule/go/bonds/projectarchive/dumptool"
+	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/projectarchive"
 )
 
@@ -74,7 +75,10 @@ func New(config Config) (*Provider, error) {
 		}
 	}
 	if config.Engine == nil {
-		config.Engine = nativeEngine{options: md.Config{Token: config.Token, TokenEnv: config.TokenEnv, Settings: config.Settings}}
+		config.Engine = nativeEngine{
+			options: md.Config{Token: config.Token, TokenEnv: config.TokenEnv, Settings: config.Settings},
+			open:    func(ctx context.Context, cfg md.Config) (database.Pool, error) { return md.Open(ctx, cfg) },
+		}
 	}
 	return &Provider{config: config, limit: limit}, nil
 }
@@ -288,7 +292,10 @@ func operationError(ctx context.Context) error {
 	return dumptool.ErrDriver
 }
 
-type nativeEngine struct{ options md.Config }
+type nativeEngine struct {
+	options md.Config
+	open    func(context.Context, md.Config) (database.Pool, error)
+}
 
 func quotePath(directory string) string {
 	return "'" + strings.ReplaceAll(filepath.ToSlash(directory), "'", "''") + "'"
@@ -297,7 +304,7 @@ func quotePath(directory string) string {
 func (engine nativeEngine) Export(ctx context.Context, database, directory string) error {
 	options := engine.options
 	options.ConnectionString = "md:" + database
-	pool, err := md.Open(ctx, options)
+	pool, err := engine.open(ctx, options)
 	if err != nil {
 		return err
 	}
@@ -309,7 +316,7 @@ func (engine nativeEngine) Export(ctx context.Context, database, directory strin
 func (engine nativeEngine) Import(ctx context.Context, database, directory string) error {
 	options := engine.options
 	options.ConnectionString = md.DefaultConnectionString
-	pool, err := md.Open(ctx, options)
+	pool, err := engine.open(ctx, options)
 	if err != nil {
 		return err
 	}
