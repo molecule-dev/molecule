@@ -13,6 +13,7 @@ use molecule_api::{
     analytics::{ANALYTICS, Event},
     bond::Registry,
     data_store::Page,
+    database::ErrorKind,
     i18n::{Interpolation, TranslateOptions, Values, translate},
     middleware::{
         body::JsonBody,
@@ -460,11 +461,26 @@ async fn create_incident(
 ) -> Result<(StatusCode, Json<Value>), Error> {
     enforce(&state, user, claims, signed).await?;
     let input: IncidentInput = state.input(body.value, &["description"])?;
-    let incident = state.store.create_incident(&input).await.map_err(|_| {
+    let failed = || {
         state.failed(
             "status.error.createIncidentFailed",
             "Failed to create incident.",
         )
+    };
+    if !state
+        .store
+        .exists("services", input.service_id)
+        .await
+        .map_err(|_| failed())?
+    {
+        return Err(state.not_found(false));
+    }
+    let incident = state.store.create_incident(&input).await.map_err(|error| {
+        if error.kind() == ErrorKind::ForeignKeyViolation {
+            state.not_found(false)
+        } else {
+            failed()
+        }
     })?;
     state.track(
         "incident.created",

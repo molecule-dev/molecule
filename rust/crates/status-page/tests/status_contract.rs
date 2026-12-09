@@ -274,6 +274,18 @@ async fn contract(database: Arc<dyn Database>) {
     assert_eq!(recent["props"]["recentChecks"][0]["status"], "down");
 
     let incident_body = json!({"serviceId":service,"title":"rust-network incident","severity":"major","status":"investigating","startedAt":now});
+    let mut unknown_service = incident_body.clone();
+    unknown_service["serviceId"] = json!(Uuid::new_v4());
+    let (status, missing) = call(
+        &app,
+        "POST",
+        "/status/incidents",
+        Some(&token),
+        unknown_service,
+    )
+    .await;
+    assert_eq!(status, StatusCode::NOT_FOUND);
+    assert_eq!(missing["errorKey"], "status.error.serviceNotFound");
     assert_eq!(
         call(
             &app,
