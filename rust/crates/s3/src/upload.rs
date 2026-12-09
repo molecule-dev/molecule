@@ -1,7 +1,12 @@
 use std::num::NonZeroUsize;
 
 use async_trait::async_trait;
-use aws_sdk_s3::Client;
+use aws_sdk_s3::{
+    Client,
+    error::ProvideErrorMetadata,
+    primitives::ByteStream,
+    types::{CompletedMultipartUpload, CompletedPart},
+};
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
 use molecule_api::uploads::{
@@ -13,6 +18,9 @@ use uuid::Uuid;
 use crate::bucket;
 use crate::storage::{Object, Storage};
 use crate::{Connection, Result, S3Error, credentials, endpoint, env};
+
+const PART_BYTES: usize = 5 * 1024 * 1024;
+const MAX_PARTS: usize = 10_000;
 
 /// Metadata for a file stored under the upload namespace.
 #[derive(Debug)]
@@ -75,6 +83,150 @@ impl Uploads {
         bucket::describe(self.client(), self.bucket()).await
     }
 
+    async fn put_multipart(
+        &self,
+        id: &str,
+        mime: &str,
+        first: Vec<u8>,
+        upload: &mut Upload,
+    ) -> std::result::Result<u64, UploadError> {
+        self.storage.check(id).map_err(upload_error)?;
+        let created = self
+            .client()
+            .create_multipart_upload()
+            .bucket(self.bucket())
+            .key(id)
+            .content_type(mime)
+            .content_disposition("attachment")
+            .send()
+            .await
+            .map_err(|_| UploadError::Unavailable)?;
+        let upload_id = created.upload_id().ok_or(UploadError::Unavailable)?;
+        let (parts, total) = match self.write_parts(id, upload_id, first, upload).await {
+            Ok(parts) => parts,
+            Err(error) => {
+                self.abort_multipart(id, upload_id).await?;
+                return Err(error);
+            }
+        };
+        if upload.cancel.is_cancelled() {
+            self.abort_multipart(id, upload_id).await?;
+            return Err(UploadError::Aborted);
+        }
+        let completed = self
+            .client()
+            .complete_multipart_upload()
+            .bucket(self.bucket())
+            .key(id)
+            .upload_id(upload_id)
+            .if_none_match("*")
+            .multipart_upload(
+                CompletedMultipartUpload::builder()
+                    .set_parts(Some(parts))
+                    .build(),
+            )
+            .send()
+            .await;
+        let cancelled = upload.cancel.is_cancelled();
+        if let Err(error) = &completed {
+            self.abort_multipart(id, upload_id).await?;
+            let conflict = error
+                .raw_response()
+                .is_some_and(|response| matches!(response.status().as_u16(), 409 | 412));
+            if !conflict {
+                self.storage
+                    .delete(id)
+                    .await
+                    .map_err(|_| UploadError::CleanupFailed)?;
+            }
+        } else if cancelled {
+            self.storage
+                .delete(id)
+                .await
+                .map_err(|_| UploadError::CleanupFailed)?;
+        }
+        if cancelled {
+            return Err(UploadError::Aborted);
+        }
+        completed.map_err(|_| UploadError::Unavailable)?;
+        Ok(total)
+    }
+
+    async fn write_parts(
+        &self,
+        id: &str,
+        upload_id: &str,
+        mut initial: Vec<u8>,
+        upload: &mut Upload,
+    ) -> std::result::Result<(Vec<CompletedPart>, u64), UploadError> {
+        let limit = self.max_bytes.get() as u64;
+        let mut total = initial.len() as u64;
+        let mut next = initial.split_off(PART_BYTES);
+        let mut chunk = initial;
+        let mut parts = Vec::new();
+        while !chunk.is_empty() {
+            if parts.len() == MAX_PARTS {
+                return Err(UploadError::TooLarge);
+            }
+            let number = parts.len() as i32 + 1;
+            let response = tokio::select! {
+                biased;
+                () = upload.cancel.cancelled() => return Err(UploadError::Aborted),
+                result = self.client().upload_part().bucket(self.bucket()).key(id)
+                    .upload_id(upload_id).part_number(number).body(ByteStream::from(chunk)).send() => {
+                    result.map_err(|_| UploadError::Unavailable)?
+                }
+            };
+            let etag = response.e_tag().ok_or(UploadError::Unavailable)?;
+            parts.push(
+                CompletedPart::builder()
+                    .part_number(number)
+                    .e_tag(etag)
+                    .build(),
+            );
+            let allowance = (PART_BYTES - next.len()) as u64;
+            let count = read_chunk(
+                upload,
+                &mut next,
+                allowance.min((limit - total).saturating_add(1)),
+            )
+            .await?;
+            total = total.saturating_add(count as u64);
+            if total > limit {
+                return Err(UploadError::TooLarge);
+            }
+            chunk = std::mem::take(&mut next);
+        }
+        Ok((parts, total))
+    }
+
+    async fn abort_multipart(
+        &self,
+        key: &str,
+        upload_id: &str,
+    ) -> std::result::Result<(), UploadError> {
+        match self
+            .client()
+            .abort_multipart_upload()
+            .bucket(self.bucket())
+            .key(key)
+            .upload_id(upload_id)
+            .send()
+            .await
+        {
+            Ok(_) => Ok(()),
+            Err(error)
+                if error
+                    .as_service_error()
+                    .and_then(ProvideErrorMetadata::code)
+                    == Some("NoSuchUpload") =>
+            {
+                Ok(())
+            }
+            Err(_) => Err(UploadError::CleanupFailed),
+        }
+    }
+
     /// Read stored object length and provider metadata when the file exists.
     pub async fn head_file(&self, id: &str) -> std::result::Result<Option<FileHead>, UploadError> {
         if !self.valid_id(id) {
@@ -114,19 +266,19 @@ impl UploadProvider for Uploads {
         Ok(Some(self.head_file(id).await?.is_some()))
     }
 
-    async fn upload(&self, upload: Upload) -> std::result::Result<UploadedFile, UploadError> {
+    async fn upload(&self, mut upload: Upload) -> std::result::Result<UploadedFile, UploadError> {
         let mime = truncate(&upload.mime_type, 255);
         if !upload.allow_active_types && is_active_type(&upload.mime_type) {
             return Err(UploadError::RefusedType);
         }
         let mut bytes = Vec::new();
         let limit = self.max_bytes.get() as u64;
-        let mut stream = upload.stream.take(limit.saturating_add(1));
-        tokio::select! {
-            biased;
-            () = upload.cancel.cancelled() => return Err(UploadError::Aborted),
-            read = stream.read_to_end(&mut bytes) => read.map_err(|_| UploadError::Unavailable)?,
-        };
+        read_chunk(
+            &mut upload,
+            &mut bytes,
+            limit.saturating_add(1).min(PART_BYTES as u64 + 1),
+        )
+        .await?;
         let size = bytes.len() as u64;
         if size > limit {
             return Err(UploadError::TooLarge);
@@ -135,29 +287,34 @@ impl UploadProvider for Uploads {
             return Err(UploadError::Aborted);
         }
         let id = self.storage.key(&Uuid::new_v4().to_string());
-        let result = self
-            .storage
-            .put_new(
-                &id,
-                Object {
-                    body: Bytes::from(bytes),
-                    content_type: &mime,
-                    cache_control: None,
-                    attachment: true,
-                },
-            )
-            .await;
-        let cancelled = upload.cancel.is_cancelled();
-        if result == Err(S3Error::Unavailable) || (cancelled && result.is_ok()) {
-            self.storage
-                .delete(&id)
-                .await
-                .map_err(|_| UploadError::CleanupFailed)?;
-        }
-        if cancelled {
-            return Err(UploadError::Aborted);
-        }
-        result.map_err(upload_error)?;
+        let size = if bytes.len() > PART_BYTES {
+            self.put_multipart(&id, &mime, bytes, &mut upload).await?
+        } else {
+            let result = self
+                .storage
+                .put_new(
+                    &id,
+                    Object {
+                        body: Bytes::from(bytes),
+                        content_type: &mime,
+                        cache_control: None,
+                        attachment: true,
+                    },
+                )
+                .await;
+            let cancelled = upload.cancel.is_cancelled();
+            if result == Err(S3Error::Unavailable) || (cancelled && result.is_ok()) {
+                self.storage
+                    .delete(&id)
+                    .await
+                    .map_err(|_| UploadError::CleanupFailed)?;
+            }
+            if cancelled {
+                return Err(UploadError::Aborted);
+            }
+            result.map_err(upload_error)?;
+            size
+        };
         Ok(UploadedFile {
             id,
             fieldname: upload.fieldname,
@@ -187,6 +344,19 @@ impl UploadProvider for Uploads {
 
     async fn ping(&self) -> std::result::Result<(), UploadError> {
         self.storage.ping().await.map_err(upload_error)
+    }
+}
+
+async fn read_chunk(
+    upload: &mut Upload,
+    bytes: &mut Vec<u8>,
+    limit: u64,
+) -> std::result::Result<usize, UploadError> {
+    let mut stream = (&mut upload.stream).take(limit);
+    tokio::select! {
+        biased;
+        () = upload.cancel.cancelled() => Err(UploadError::Aborted),
+        result = stream.read_to_end(bytes) => result.map_err(|_| UploadError::Unavailable),
     }
 }
 

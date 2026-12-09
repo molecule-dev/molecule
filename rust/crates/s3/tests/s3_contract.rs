@@ -209,6 +209,7 @@ async fn minio_live_upload_contract() {
     assert!(store.get_file("../rust-fixture").await.unwrap().is_none());
     store.delete_file(&saved.id).await.unwrap();
     assert!(store.get_file(&saved.id).await.unwrap().is_none());
+    multipart_upload_contract(&fixture).await;
     fixture.drop_bucket().await;
 
     let locked = Fixture::create_with_lock(true).await;
@@ -219,6 +220,42 @@ async fn minio_live_upload_contract() {
     if let Err(error) = result {
         resume_unwind(error);
     }
+}
+
+async fn multipart_upload_contract(fixture: &Fixture) {
+    let limit = 6 * 1024 * 1024;
+    let store = Uploads::new(
+        fixture.client.clone(),
+        fixture.bucket.clone(),
+        fixture.prefix.clone(),
+        NonZeroUsize::new(limit).unwrap(),
+    )
+    .unwrap();
+    let bytes = vec![b'r'; limit];
+    let saved = store.upload(upload(&bytes, "text/plain")).await.unwrap();
+    assert!(saved.id.starts_with(&fixture.prefix));
+    let metadata = store.head_file(&saved.id).await.unwrap().unwrap();
+    let mut stream = store.get_file(&saved.id).await.unwrap().unwrap();
+    let mut body = Vec::new();
+    stream.read_to_end(&mut body).await.unwrap();
+    store.delete_file(&saved.id).await.unwrap();
+    assert_eq!(saved.size, limit as u64);
+    assert_eq!(metadata.bytes, limit as u64);
+    assert!(body == bytes);
+
+    let too_large = store
+        .upload(upload(&vec![b'r'; limit + 1], "text/plain"))
+        .await;
+    assert!(matches!(too_large, Err(UploadError::TooLarge)));
+    let pending = fixture
+        .client
+        .list_multipart_uploads()
+        .bucket(&fixture.bucket)
+        .prefix(&fixture.prefix)
+        .send()
+        .await
+        .unwrap_or_else(|_| panic!("could not verify multipart fixture cleanup"));
+    assert!(pending.uploads().is_empty());
 }
 
 async fn protected_bucket_contract(fixture: &Fixture) {
