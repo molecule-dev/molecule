@@ -404,7 +404,7 @@ async fn update_service(
     }
     let service = state
         .store
-        .update_service(id, &input)
+        .update_service(id, &input.with_http_defaults())
         .await
         .map_err(|_| failure())?
         .ok_or_else(|| state.not_found(false))?;

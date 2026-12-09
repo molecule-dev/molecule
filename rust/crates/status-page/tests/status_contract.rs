@@ -196,6 +196,33 @@ async fn contract(database: Arc<dyn Database>) {
     assert_eq!(patched.1["props"]["groupName"], "rust-edge");
     assert!(patched.1["props"].get("unexpected").is_none());
 
+    let (status, configured) = call(
+        &app,
+        "PATCH",
+        &service_path,
+        Some(&token),
+        json!({"method":"POST","expectedStatus":204,"timeoutMs":2000,"intervalMs":7000,"enabled":false}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(configured["props"]["enabled"], false);
+    let (status, reset) = call(
+        &app,
+        "PATCH",
+        &service_path,
+        Some(&token),
+        json!({"name":"rust-renamed-service"}),
+    )
+    .await;
+    assert_eq!(status, StatusCode::OK);
+    assert_eq!(reset["props"]["name"], "rust-renamed-service");
+    assert_eq!(reset["props"]["method"], "GET");
+    assert_eq!(reset["props"]["expectedStatus"], 200);
+    assert_eq!(reset["props"]["timeoutMs"], 10_000);
+    assert_eq!(reset["props"]["intervalMs"], 60_000);
+    assert_eq!(reset["props"]["enabled"], true);
+    assert_eq!(reset["props"]["groupName"], "rust-edge");
+
     let now = Utc
         .with_ymd_and_hms(2026, 12, 7, 18, 0, 0)
         .single()

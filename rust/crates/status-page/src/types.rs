@@ -53,6 +53,18 @@ pub struct ServicePatch {
     pub enabled: Option<bool>,
 }
 
+impl ServicePatch {
+    /// The HTTP schema carries service defaults through its partial update schema.
+    pub(crate) fn with_http_defaults(mut self) -> Self {
+        self.method.get_or_insert_with(ProbeMethod::default);
+        self.expected_status.get_or_insert_with(default_expected);
+        self.timeout_ms.get_or_insert_with(default_timeout);
+        self.interval_ms.get_or_insert_with(default_interval);
+        self.enabled.get_or_insert_with(enabled);
+        self
+    }
+}
+
 #[derive(Clone, Copy, Debug, Deserialize, Eq, PartialEq, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum IncidentSeverity {
