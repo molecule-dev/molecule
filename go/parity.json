@@ -4656,7 +4656,7 @@
         "@molecule/api-cache",
         "@molecule/api-secrets"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "local-live",
@@ -4777,6 +4777,18 @@
           "path": "go/bonds/cache/memcached/typescript_test.go",
           "case": "TestTypeScriptMemcachedMultipleServersLive",
           "receipt": "go/evidence/local-live-memcached-batch-677e463432.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/published_typescript_test.go",
+          "case": "TestPublishedTypeScriptMemcachedBidirectionalLive",
+          "receipt": "go/evidence/local-live-memcached-typescript-b93c1abe44.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/cache/memcached/typescript_test.go",
+          "case": "TestTypeScriptMemcachedSharedLayoutLive",
+          "receipt": "go/evidence/local-live-memcached-typescript-b93c1abe44.json"
         }
       ],
       "implementation": [
