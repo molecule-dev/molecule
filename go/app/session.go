@@ -19,6 +19,14 @@ type identity struct {
 	headerToken string
 }
 
+func (i identity) authenticatedUser() userresource.AuthenticatedUser {
+	source := userresource.SessionCookie
+	if i.headerToken != "" {
+		source = userresource.SessionHeader
+	}
+	return userresource.AuthenticatedUser{UserID: i.UserID, DeviceID: i.DeviceID, Source: source}
+}
+
 type sessions struct {
 	store               store
 	tokens              jwt.Provider

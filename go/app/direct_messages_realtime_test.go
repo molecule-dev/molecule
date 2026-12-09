@@ -42,10 +42,10 @@ func TestDirectMessagesRealtimeDelivery(t *testing.T) {
 
 func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 	const threads = "/api/message-threads"
-	accounts := make(map[string]string)
+	var runtime *Application
 	transport, err := sse.New(sse.Config{Authenticate: func(r *http.Request) (string, bool) {
-		subject, ok := accounts[r.Header.Get("Authorization")]
-		return subject, ok
+		subject, ok := runtime.AuthenticateAccount(r)
+		return subject.UserID, ok
 	}})
 	if err != nil {
 		t.Fatal(err)
@@ -64,10 +64,10 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 				return err == nil, err
 			})
 		}})
+	runtime = fixture.runtime
 	senderToken, sender := fixture.signup("go-sse-message-sender")
 	recipientToken, recipient := fixture.signup("go-sse-message-recipient")
-	outsiderToken, outsider := fixture.signup("go-sse-message-outsider")
-	accounts["Bearer "+senderToken], accounts["Bearer "+recipientToken], accounts["Bearer "+outsiderToken] = sender, recipient, outsider
+	outsiderToken, _ := fixture.signup("go-sse-message-outsider")
 	payload, err := json.Marshal(map[string]string{"participantId": recipient})
 	if err != nil {
 		t.Fatal(err)
@@ -79,7 +79,7 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 	server := httptest.NewServer(transport)
 	t.Cleanup(server.Close)
 	room := message.Room(thread.ID)
-	startStream := func(token string) *bufio.Scanner {
+	startStream := func(token string, cookie bool, expectedStatus int) *bufio.Scanner {
 		t.Helper()
 		ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
 		t.Cleanup(cancel)
@@ -87,14 +87,18 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		request.Header.Set("Authorization", "Bearer "+token)
+		if cookie {
+			request.AddCookie(&http.Cookie{Name: runtime.sessions.cookieName("token"), Value: token})
+		} else {
+			request.Header.Set("Authorization", "Bearer "+token)
+		}
 		response, err := server.Client().Do(request)
 		if err != nil {
 			t.Fatal("could not open an authenticated event stream")
 		}
 		t.Cleanup(func() { _ = response.Body.Close() })
-		if response.StatusCode != http.StatusOK {
-			t.Fatalf("expected a 200 stream, got %d", response.StatusCode)
+		if response.StatusCode != expectedStatus {
+			t.Fatalf("expected stream status %d, got %d", expectedStatus, response.StatusCode)
 		}
 		return bufio.NewScanner(response.Body)
 	}
@@ -110,14 +114,15 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 		t.Fatalf("the event stream did not deliver %q", event)
 		return ""
 	}
-	receiverStream := startStream(recipientToken)
+	startStream("go-invalid-token", false, http.StatusUnauthorized)
+	receiverStream := startStream(recipientToken, true, http.StatusOK)
 	nextEvent(receiverStream, realtime.JoinedEvent)
-	outsiderStream := startStream(outsiderToken)
+	outsiderStream := startStream(outsiderToken, false, http.StatusOK)
 	nextEvent(outsiderStream, realtime.DeniedEvent)
 	if len(transport.Presence(room)) != 1 {
 		t.Fatal("a nonparticipant subscribed to the conversation")
 	}
-	senderStream := startStream(senderToken)
+	senderStream := startStream(senderToken, false, http.StatusOK)
 	nextEvent(senderStream, realtime.JoinedEvent)
 	fixture.call(http.StatusCreated, http.MethodPost, threads+"/"+thread.ID+"/messages", senderToken, `{"body":"Go live delivery"}`)
 	var delivered message.Message
@@ -129,4 +134,6 @@ func testDirectMessagesRealtime(t *testing.T, pool database.Pool) {
 	if err := json.Unmarshal([]byte(nextEvent(senderStream, message.ReadEvent)), &notice); err != nil || notice.ReaderID != recipient || notice.ThreadID != thread.ID {
 		t.Fatal("the sender did not receive the participant-scoped read receipt")
 	}
+	fixture.call(http.StatusOK, http.MethodPost, "/api/users/logout", recipientToken, "")
+	startStream(recipientToken, true, http.StatusUnauthorized)
 }

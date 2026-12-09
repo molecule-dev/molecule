@@ -1171,6 +1171,19 @@ func (a *Application) Realtime() *realtime.Service { return a.realtime }
 // the user resource is mounted.
 func (a *Application) Accounts() userresource.AccountService { return a.accounts }
 
+// AuthenticateAccount verifies the request's active cookie or header session.
+// Transport adapters can use the returned user and device to scope subscriptions.
+func (a *Application) AuthenticateAccount(r *http.Request) (userresource.AuthenticatedUser, bool) {
+	if a.sessions == nil {
+		return userresource.AuthenticatedUser{}, false
+	}
+	session, ok := a.sessions.authenticate(r)
+	if !ok {
+		return userresource.AuthenticatedUser{}, false
+	}
+	return session.authenticatedUser(), true
+}
+
 // RequireAccount protects custom routes with the same session middleware as
 // the built-in user resource.
 func (a *Application) RequireAccount(next func(http.ResponseWriter, *http.Request, userresource.AuthenticatedUser)) http.HandlerFunc {
@@ -1178,11 +1191,7 @@ func (a *Application) RequireAccount(next func(http.ResponseWriter, *http.Reques
 		return func(w http.ResponseWriter, _ *http.Request) { unauthorized(w) }
 	}
 	return a.sessions.require(func(w http.ResponseWriter, r *http.Request, session identity) {
-		source := userresource.SessionCookie
-		if session.headerToken != "" {
-			source = userresource.SessionHeader
-		}
-		next(w, r, userresource.AuthenticatedUser{UserID: session.UserID, DeviceID: session.DeviceID, Source: source})
+		next(w, r, session.authenticatedUser())
 	})
 }
 
