@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -14,10 +15,17 @@ import (
 const table = "grades"
 const LockTable = "grade_scope_locks"
 
+const (
+	PermissionAction   = "manage"
+	PermissionResource = "grade"
+	AdminPermission    = PermissionResource + ":" + PermissionAction
+)
+
 type Catalog struct {
-	store  database.TransactionalDataStore
-	access permissions.Provider
-	clock  func() time.Time
+	store        database.TransactionalDataStore
+	access       permissions.Provider
+	clock        func() time.Time
+	sessionAdmin string
 }
 
 func New(store database.TransactionalDataStore, access permissions.Provider, clock func() time.Time) (*Catalog, error) {
@@ -27,14 +35,25 @@ func New(store database.TransactionalDataStore, access permissions.Provider, clo
 	if clock == nil {
 		clock = time.Now
 	}
-	return &Catalog{store, access, clock}, nil
+	return &Catalog{store: store, access: access, clock: clock}, nil
+}
+
+// ForVerifiedSession confines signed authorization claims to one authenticated actor.
+func (c *Catalog) ForVerifiedSession(session jwt.Claims) *Catalog {
+	scoped := *c
+	scoped.sessionAdmin = ""
+	if session.Authorization.AllowsAdministration(AdminPermission) {
+		scoped.sessionAdmin = session.UserID
+	}
+	return &scoped
 }
 
 // Editor is a short-lived capability for an authorized grade manager.
 type Editor struct{ catalog *Catalog }
 
 func (c *Catalog) admin(ctx context.Context, actor string) bool {
-	return uuid.Valid(actor) && permissions.UserAllowed(ctx, c.access, actor, "manage", "grade")
+	return uuid.Valid(actor) && (c.sessionAdmin == actor ||
+		permissions.UserAllowed(ctx, c.access, actor, PermissionAction, PermissionResource))
 }
 
 func (c *Catalog) Editor(ctx context.Context, actor string) (*Editor, error) {

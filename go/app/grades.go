@@ -35,7 +35,7 @@ func (h handlers) mountGrades(r chi.Router) {
 	}
 	manage := func(next func(http.ResponseWriter, *http.Request, *grade.Editor)) http.HandlerFunc {
 		return require(func(w http.ResponseWriter, r *http.Request, viewer identity) {
-			editor, err := h.grades.Editor(r.Context(), viewer.UserID)
+			editor, err := h.grades.ForVerifiedSession(viewer.Claims).Editor(r.Context(), viewer.UserID)
 			if err != nil {
 				httpmiddleware.WriteError(w, http.StatusForbidden, "grade.error.forbidden", "Admin access required to manage grades")
 				return
@@ -68,12 +68,12 @@ func (h handlers) listGrades(w http.ResponseWriter, r *http.Request, viewer iden
 	perPage, _ := decimalPrefix(query.Get("perPage"))
 	input := grade.Query{Page: page, PerPage: perPage, EnrollmentID: query.Get("enrollmentId"),
 		UserID: query.Get("userId"), CourseID: query.Get("courseId"), AssignmentID: query.Get("assignmentId")}
-	result, err := h.grades.List(r.Context(), viewer.UserID, input)
+	result, err := h.grades.ForVerifiedSession(viewer.Claims).List(r.Context(), viewer.UserID, input)
 	gradeResponse(w, http.StatusOK, result, err, "listFailed", "Failed to list grades")
 }
 
 func (h handlers) readGrade(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.grades.Read(r.Context(), viewer.UserID, chi.URLParam(r, "id"))
+	result, err := h.grades.ForVerifiedSession(viewer.Claims).Read(r.Context(), viewer.UserID, chi.URLParam(r, "id"))
 	gradeResponse(w, http.StatusOK, result, err, "readFailed", "Failed to read grade")
 }
 
@@ -100,18 +100,18 @@ func requestedGradeScale(r *http.Request) *grade.Scale {
 }
 
 func (h handlers) gradeAverage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.grades.CourseAverage(r.Context(), viewer.UserID, chi.URLParam(r, "enrollmentId"), requestedGradeScale(r))
+	result, err := h.grades.ForVerifiedSession(viewer.Claims).CourseAverage(r.Context(), viewer.UserID, chi.URLParam(r, "enrollmentId"), requestedGradeScale(r))
 	gradeResponse(w, http.StatusOK, result, err, "courseAverageFailed", "Failed to compute course average")
 }
 
 func (h handlers) gradeGPA(w http.ResponseWriter, r *http.Request, viewer identity) {
 	scale := grade.DefaultScale()
-	result, err := h.grades.GPA(r.Context(), viewer.UserID, chi.URLParam(r, "userId"), &scale)
+	result, err := h.grades.ForVerifiedSession(viewer.Claims).GPA(r.Context(), viewer.UserID, chi.URLParam(r, "userId"), &scale)
 	gradeResponse(w, http.StatusOK, result, err, "gpaFailed", "Failed to compute GPA")
 }
 
 func (h handlers) gradeTranscript(w http.ResponseWriter, r *http.Request, viewer identity) {
-	result, err := h.grades.Transcript(r.Context(), viewer.UserID, chi.URLParam(r, "userId"), requestedGradeScale(r))
+	result, err := h.grades.ForVerifiedSession(viewer.Claims).Transcript(r.Context(), viewer.UserID, chi.URLParam(r, "userId"), requestedGradeScale(r))
 	gradeResponse(w, http.StatusOK, result, err, "transcriptFailed", "Failed to build transcript")
 }
 

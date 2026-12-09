@@ -9,11 +9,13 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/bonds/permissions/custom"
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/jwt"
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
@@ -85,6 +87,37 @@ func gradeHTTP(t *testing.T, pool database.Pool) {
 		first.Comment == nil || second.Letter != nil || second.ScorePoints != 20 {
 		t.Fatal("post grade lost denormalized keys, custom threshold or default null letter")
 	}
+	tokens, err := jwt.GetProvider(f.runtime.Registry())
+	if err != nil {
+		t.Fatal(err)
+	}
+	session, err := tokens.Verify(foreign, time.Now())
+	if err != nil {
+		t.Fatal("the grade fixture session could not be verified")
+	}
+	for _, claims := range []jwt.AuthorizationClaims{
+		{IsAdmin: true},
+		{Role: "admin"},
+		{Roles: []string{"admin"}},
+		{Permissions: []string{"admin"}},
+		{Permissions: []string{grade.AdminPermission}},
+	} {
+		session.Authorization = &claims
+		signed, err := tokens.Sign(session)
+		if err != nil {
+			t.Fatal(err)
+		}
+		f.call(200, "GET", root+"/"+first.ID, signed, "")
+		temporary := read(f.call(201, "POST", root, signed, create(studentID, enrollmentA, courseA, 50, 100, "")))
+		f.call(204, "DELETE", root+"/"+temporary.ID, signed, "")
+	}
+	session.Authorization = &jwt.AuthorizationClaims{Permissions: []string{"status:manage"}}
+	unrelated, err := tokens.Sign(session)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checkError(f.call(403, "GET", root+"/"+first.ID, unrelated, ""), "grade.error.forbidden")
+	checkError(f.call(403, "POST", root, foreign, payload), "grade.error.forbidden")
 	checkError(f.call(400, "POST", root, admin, create(foreignID, enrollmentA, courseA, 20, 100, "")), "grade.error.foreignKeysRequired")
 	path := root + "/" + first.ID
 	f.call(200, "GET", path, student, "")
