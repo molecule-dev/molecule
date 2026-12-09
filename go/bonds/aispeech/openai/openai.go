@@ -19,6 +19,7 @@ import (
 	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/aispeech"
 	"github.com/molecule-dev/molecule/go/core/httpclient"
+	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/vendorwire"
 )
 
@@ -30,10 +31,24 @@ var (
 )
 
 type Config struct {
-	APIKey, BaseURL, TTSModel, STTModel, Voice, Format string
-	Speed                                              float64
-	Timeout                                            time.Duration
-	HTTP                                               httpclient.Client
+	APIKey                            string `json:"-"`
+	BaseURL                           string `json:"-"`
+	TTSModel, STTModel, Voice, Format string
+	Speed                             float64
+	Timeout                           time.Duration
+	HTTP                              httpclient.Client `json:"-"`
+}
+
+func (Config) String() string     { return "OpenAI speech configuration" }
+func (c Config) GoString() string { return c.String() }
+
+// SecretDefinitions describes the required environment credential.
+func SecretDefinitions() []secrets.Definition {
+	required := true
+	return []secrets.Definition{{
+		Key: "OPENAI_API_KEY", Description: "OpenAI API key for speech, transcription and translation.",
+		HelpURL: "https://platform.openai.com/api-keys", Required: &required,
+	}}
 }
 
 type Provider struct {
@@ -188,8 +203,30 @@ func (p *Provider) audioToText(ctx context.Context, path string, input aispeech.
 }
 
 func (p *Provider) call(ctx context.Context, path, content string, body any) (httpclient.Response, error) {
-	return p.wire.Do(ctx, httpclient.Request{Method: http.MethodPost, URL: path, Body: body,
-		Header: http.Header{"Authorization": {"Bearer " + p.token}, "Content-Type": {content}}})
+	request := httpclient.Request{Method: http.MethodPost, URL: path, Body: body,
+		Header: http.Header{"Authorization": {"Bearer " + p.token}, "Content-Type": {content}}}
+	const maxRetries = 3
+	for attempt := 0; ; attempt++ {
+		response, err := p.wire.Do(ctx, request)
+		if err == nil || attempt == maxRetries || !retryable(response.Status) {
+			return response, err
+		}
+		delay := time.Second << attempt
+		if hint := vendorwire.RetryAfter(response.Header.Get("Retry-After"), time.Now()); hint != nil {
+			delay = min(*hint, time.Minute)
+		}
+		timer := time.NewTimer(delay)
+		select {
+		case <-timer.C:
+		case <-ctx.Done():
+			timer.Stop()
+			return httpclient.Response{}, ctx.Err()
+		}
+	}
+}
+
+func retryable(status int) bool {
+	return status == http.StatusTooManyRequests || status == http.StatusServiceUnavailable || status == 529
 }
 
 func fallback(value, defaultValue string) string {
