@@ -2,7 +2,7 @@
 
 mod memory;
 
-pub use memory::Memory;
+pub use memory::{Memory, MemoryOptions};
 mod rabbitmq;
 mod redis_queue;
 

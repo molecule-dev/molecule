@@ -11224,6 +11224,11 @@
           "case": "memory_queue_contract_and_expired_receipts",
           "mode": "contract",
           "path": "rust/crates/queue/tests/queue_contract.rs"
+        },
+        {
+          "case": "memory_queue_preserves_creation_options_retention_and_delivery_counts",
+          "mode": "contract",
+          "path": "rust/crates/queue/tests/queue_contract.rs"
         }
       ],
       "implementation": [

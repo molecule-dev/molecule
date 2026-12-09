@@ -1,4 +1,4 @@
-use std::{sync::Arc, time::Duration};
+use std::{num::NonZeroU32, sync::Arc, time::Duration};
 
 use molecule_api::bond::{Configure, Registry};
 use molecule_api::i18n::{I18N, TranslateOptions, Translator, Values};
@@ -6,7 +6,7 @@ use molecule_api::queue::{
     Attribute, CreateOptions, Message, QUEUE, QueueClient, QueueClientError, QueueError, QueueName,
     QueueProvider, ReceiveOptions, subscribe,
 };
-use molecule_api_queue::{Memory, RabbitMq, RedisQueue};
+use molecule_api_queue::{Memory, MemoryOptions, RabbitMq, RedisQueue};
 use serde_json::json;
 use tokio::sync::mpsc;
 use uuid::Uuid;
@@ -219,6 +219,118 @@ async fn memory_queue_contract_and_expired_receipts() {
     assert_eq!(first.id, retry.id);
     assert_eq!(first.ack().await, Err(QueueError::InvalidReceipt));
     retry.ack().await.unwrap();
+}
+
+#[tokio::test]
+async fn memory_queue_preserves_creation_options_retention_and_delivery_counts() {
+    let retry_delay = Duration::from_millis(40);
+    let provider = Memory::new(MemoryOptions {
+        max_receive_count: NonZeroU32::new(2).unwrap(),
+        redelivery_delay: retry_delay,
+        ..MemoryOptions::default()
+    });
+    let short = QueueName::new("rust-retention").unwrap();
+    let expired = provider
+        .create_queue(
+            short.clone(),
+            CreateOptions {
+                message_retention_seconds: Some(0),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let repeated = provider
+        .create_queue(
+            short,
+            CreateOptions {
+                message_retention_seconds: Some(50),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    assert!(Arc::ptr_eq(&expired, &repeated));
+    expired
+        .send(Message::new(json!("rust-expired")))
+        .await
+        .unwrap();
+    assert_eq!(expired.size().await.unwrap(), 0);
+    assert!(
+        expired
+            .receive(ReceiveOptions::default())
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    let immediate = provider
+        .create_queue(
+            QueueName::new("rust-zero-lease").unwrap(),
+            CreateOptions {
+                visibility_timeout: Some(0),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    immediate
+        .send(Message::new(json!("rust-lease")))
+        .await
+        .unwrap();
+    let first = immediate
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    let second = immediate
+        .receive(ReceiveOptions {
+            visibility_timeout: Some(Duration::from_secs(5)),
+            ..ReceiveOptions::default()
+        })
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(first.id, second.id);
+    assert_eq!(second.receive_count, Some(2));
+    assert_eq!(first.ack().await, Err(QueueError::InvalidReceipt));
+    second.ack().await.unwrap();
+
+    let queue = provider
+        .queue(QueueName::new("rust-delayed-retry").unwrap())
+        .await
+        .unwrap();
+    let mut future = Message::new(json!("rust-delayed"));
+    future.delay = Duration::from_secs(10);
+    queue.send(future).await.unwrap();
+    assert_eq!(queue.size().await.unwrap(), 1);
+    queue.send(Message::new(json!("rust-retry"))).await.unwrap();
+    let first = queue
+        .receive(ReceiveOptions::default())
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(queue.size().await.unwrap(), 2);
+    let started = tokio::time::Instant::now();
+    let id = first.id.clone();
+    first.nack().await.unwrap();
+    let retry = queue
+        .receive(ReceiveOptions {
+            wait: Duration::from_secs(2),
+            ..ReceiveOptions::default()
+        })
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert!(started.elapsed() >= retry_delay);
+    assert_eq!(retry.id, id);
+    assert_eq!(retry.receive_count, Some(2));
+    retry.nack().await.unwrap();
+    assert_eq!(queue.size().await.unwrap(), 1);
 }
 
 #[tokio::test]

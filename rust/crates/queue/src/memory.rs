@@ -1,10 +1,11 @@
 use std::collections::{BTreeMap, HashMap, VecDeque};
+use std::num::NonZeroU32;
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime};
 
 use molecule_api::queue::{
-    Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName, QueueProvider,
-    Receipt, ReceiveOptions,
+    CreateOptions, Delivery, Disposition, Message, Queue, QueueError, QueueFuture, QueueName,
+    QueueProvider, Receipt, ReceiveOptions,
 };
 use tokio::sync::Notify;
 use tokio::time::{Instant, sleep_until};
@@ -14,6 +15,24 @@ use uuid::Uuid;
 #[derive(Default)]
 pub struct Memory {
     provider: Mutex<Provider>,
+    options: MemoryOptions,
+}
+
+#[derive(Clone, Copy)]
+pub struct MemoryOptions {
+    pub visibility_timeout: Duration,
+    pub max_receive_count: NonZeroU32,
+    pub redelivery_delay: Duration,
+}
+
+impl Default for MemoryOptions {
+    fn default() -> Self {
+        Self {
+            visibility_timeout: Duration::from_secs(30),
+            max_receive_count: NonZeroU32::new(3).expect("three attempts"),
+            redelivery_delay: Duration::ZERO,
+        }
+    }
 }
 
 #[derive(Default)]
@@ -23,6 +42,13 @@ struct Provider {
 }
 
 impl Memory {
+    pub fn new(options: MemoryOptions) -> Self {
+        Self {
+            options,
+            ..Self::default()
+        }
+    }
+
     /// Close existing handles and start with an empty, available in-process provider.
     pub fn reset(&self) {
         let previous =
@@ -31,21 +57,56 @@ impl Memory {
             queue.close();
         }
     }
+
+    fn get_or_create(
+        &self,
+        name: QueueName,
+        options: CreateOptions,
+    ) -> Result<Arc<dyn Queue>, QueueError> {
+        let mut provider = self.provider.lock().expect("queue provider lock poisoned");
+        if provider.closed {
+            return Err(QueueError::Closed);
+        }
+        if let Some(queue) = provider.queues.get(&name) {
+            return Ok(queue.clone());
+        }
+        if options.fifo == Some(true)
+            || options.max_message_size.is_some()
+            || options.dead_letter_queue.is_some()
+        {
+            return Err(QueueError::UnsupportedOption);
+        }
+        let visibility_timeout = options
+            .visibility_timeout
+            .map(|seconds| Duration::from_secs(u64::from(seconds)))
+            .unwrap_or(self.options.visibility_timeout);
+        let retention = options
+            .message_retention_seconds
+            .map(|seconds| Duration::from_secs(u64::from(seconds)));
+        let queue = Arc::new(MemoryQueue::new(
+            name.clone(),
+            MemoryOptions {
+                visibility_timeout,
+                ..self.options
+            },
+            retention,
+        ));
+        provider.queues.insert(name, queue.clone());
+        Ok(queue)
+    }
 }
 
 impl QueueProvider for Memory {
     fn queue(&self, name: QueueName) -> QueueFuture<'_, Arc<dyn Queue>> {
-        Box::pin(async move {
-            let mut provider = self.provider.lock().expect("queue provider lock poisoned");
-            if provider.closed {
-                return Err(QueueError::Closed);
-            }
-            let queue = provider
-                .queues
-                .entry(name.clone())
-                .or_insert_with(|| Arc::new(MemoryQueue::new(name)));
-            Ok(queue.clone() as Arc<dyn Queue>)
-        })
+        self.create_queue(name, CreateOptions::default())
+    }
+
+    fn create_queue(
+        &self,
+        name: QueueName,
+        options: CreateOptions,
+    ) -> QueueFuture<'_, Arc<dyn Queue>> {
+        Box::pin(async move { self.get_or_create(name, options) })
     }
 
     fn list_queues(&self) -> QueueFuture<'_, Vec<QueueName>> {
@@ -111,6 +172,7 @@ struct Entry {
     id: String,
     sent: SystemTime,
     visible: Instant,
+    expires: Option<Instant>,
     receive_count: u32,
 }
 
@@ -122,7 +184,9 @@ struct State {
 }
 
 impl State {
-    fn expire(&mut self, now: Instant) {
+    fn expire(&mut self, now: Instant, max_receive_count: u32) {
+        self.ready
+            .retain(|entry| entry.expires.is_none_or(|expires| expires > now));
         let expired = self
             .inflight
             .iter()
@@ -130,21 +194,21 @@ impl State {
             .map(|(receipt, _)| *receipt)
             .collect::<Vec<_>>();
         for receipt in expired {
-            if let Some(entry) = self
-                .inflight
-                .remove(&receipt)
-                .filter(|entry| entry.receive_count < 3)
-            {
+            if let Some(entry) = self.inflight.remove(&receipt).filter(|entry| {
+                entry.receive_count < max_receive_count
+                    && entry.expires.is_none_or(|expires| expires > now)
+            }) {
                 self.ready.push_back(entry);
             }
         }
     }
 }
 
-#[derive(Default)]
 struct Shared {
     state: Mutex<State>,
     change: Notify,
+    options: MemoryOptions,
+    retention: Option<Duration>,
 }
 
 struct MemoryQueue {
@@ -153,10 +217,15 @@ struct MemoryQueue {
 }
 
 impl MemoryQueue {
-    fn new(name: QueueName) -> Self {
+    fn new(name: QueueName, options: MemoryOptions, retention: Option<Duration>) -> Self {
         Self {
             name,
-            shared: Arc::new(Shared::default()),
+            shared: Arc::new(Shared {
+                state: Mutex::new(State::default()),
+                change: Notify::new(),
+                options,
+                retention,
+            }),
         }
     }
 
@@ -185,12 +254,12 @@ impl MemoryQueue {
         if state.closed {
             return Err(QueueError::Closed);
         }
-        state.expire(now);
+        state.expire(now, self.shared.options.max_receive_count.get());
         let visible = now
             .checked_add(
                 options
                     .visibility_timeout
-                    .unwrap_or(Duration::from_secs(30)),
+                    .unwrap_or(self.shared.options.visibility_timeout),
             )
             .ok_or(QueueError::InvalidMessage)?;
         let mut deliveries = Vec::new();
@@ -237,9 +306,15 @@ impl Queue for MemoryQueue {
             if message.group_id.is_some() || message.deduplication_id.is_some() {
                 return Err(QueueError::UnsupportedOption);
             }
-            let visible = Instant::now()
+            let now = Instant::now();
+            let visible = now
                 .checked_add(message.delay)
                 .ok_or(QueueError::InvalidMessage)?;
+            let expires = self
+                .shared
+                .retention
+                .map(|retention| now.checked_add(retention).ok_or(QueueError::InvalidMessage))
+                .transpose()?;
             let id = message
                 .id
                 .clone()
@@ -258,6 +333,7 @@ impl Queue for MemoryQueue {
                     id: id.clone(),
                     sent: SystemTime::now(),
                     visible,
+                    expires,
                     receive_count: 0,
                 });
             }
@@ -300,12 +376,8 @@ impl Queue for MemoryQueue {
                 return Err(QueueError::Closed);
             }
             let now = Instant::now();
-            state.expire(now);
-            Ok(state
-                .ready
-                .iter()
-                .filter(|entry| entry.visible <= now)
-                .count())
+            state.expire(now, self.shared.options.max_receive_count.get());
+            Ok(state.ready.len() + state.inflight.len())
         })
     }
 
@@ -344,13 +416,23 @@ impl Receipt for MemoryReceipt {
                     return Err(QueueError::Closed);
                 }
                 let now = Instant::now();
-                state.expire(now);
+                let retry_visible = if matches!(disposition, Disposition::Retry) {
+                    Some(
+                        now.checked_add(self.shared.options.redelivery_delay)
+                            .ok_or(QueueError::InvalidMessage)?,
+                    )
+                } else {
+                    None
+                };
+                state.expire(now, self.shared.options.max_receive_count.get());
                 let mut entry = state
                     .inflight
                     .remove(&self.receipt)
                     .ok_or(QueueError::InvalidReceipt)?;
-                if matches!(disposition, Disposition::Retry) && entry.receive_count < 3 {
-                    entry.visible = now;
+                if let Some(visible) = retry_visible
+                    && entry.receive_count < self.shared.options.max_receive_count.get()
+                {
+                    entry.visible = visible;
                     state.ready.push_back(entry);
                 }
             }
