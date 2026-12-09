@@ -1,16 +1,15 @@
 package app
 
 import (
+	"encoding/json"
 	"errors"
-	"math"
 	"net/http"
-	"strconv"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/readings"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var readingsSchema = []string{
@@ -36,8 +35,13 @@ func (h handlers) mountReadings(r chi.Router) {
 }
 
 func (h handlers) ingestReading(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input readings.Input
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		return
+	}
+	input, issues := readings.DecodeInput(raw)
+	if len(issues) != 0 {
+		readingsValidation(w, issues)
 		return
 	}
 	result, err := h.readings.Ingest(r.Context(), viewer.UserID, input)
@@ -45,31 +49,24 @@ func (h handlers) ingestReading(w http.ResponseWriter, r *http.Request, viewer i
 }
 
 func (h handlers) ingestReadings(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Readings []readings.Input `json:"readings"`
-	}
-	if !httpmiddleware.ParseJSON(r, w, &input) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
 		return
 	}
-	result, err := h.readings.IngestBulk(r.Context(), viewer.UserID, input.Readings)
+	input, issues := readings.DecodeBulk(raw)
+	if len(issues) != 0 {
+		readingsValidation(w, issues)
+		return
+	}
+	result, err := h.readings.IngestBulk(r.Context(), viewer.UserID, input)
 	readingsResponse(w, http.StatusCreated, object{"inserted": result}, err)
 }
 
 func (h handlers) listReadings(w http.ResponseWriter, r *http.Request, viewer identity) {
-	params := r.URL.Query()
-	query := readings.Query{SensorID: params.Get("sensor_id"), Metric: params.Get("metric"),
-		From: params.Get("from"), To: params.Get("to"), Granularity: readings.Granularity(params.Get("granularity"))}
-	if params.Has("granularity") && query.Granularity == "" {
-		readingsResponse(w, 0, nil, &readings.InputError{Field: "granularity"})
+	query, issues := readings.DecodeQuery(r.URL.Query())
+	if len(issues) != 0 {
+		readingsValidation(w, issues)
 		return
-	}
-	if params.Has("limit") {
-		value, err := strconv.ParseFloat(strings.TrimSpace(params.Get("limit")), 64)
-		if err != nil || value < 1 || value > readings.MaxBulk || value != math.Trunc(value) {
-			readingsResponse(w, 0, nil, &readings.InputError{Field: "limit"})
-			return
-		}
-		query.Limit = int(value)
 	}
 	if query.Granularity == "" || query.Granularity == readings.Raw {
 		result, err := h.readings.ListRaw(r.Context(), viewer.UserID, query)
@@ -80,16 +77,19 @@ func (h handlers) listReadings(w http.ResponseWriter, r *http.Request, viewer id
 	readingsResponse(w, http.StatusOK, result, err)
 }
 
+func readingsValidation(w http.ResponseWriter, issues []validation.Issue) {
+	httpmiddleware.WriteJSON(w, http.StatusBadRequest, object{"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"), "errors": issues})
+}
+
 func readingsResponse(w http.ResponseWriter, status int, value any, err error) {
-	var validation *readings.InputError
+	var invalid *readings.InputError
 	switch {
 	case err == nil:
 		httpmiddleware.WriteJSON(w, status, value)
 	case errors.Is(err, readings.ErrOwner):
 		httpmiddleware.WriteJSON(w, http.StatusUnauthorized, object{"error": httpmiddleware.ErrorMessage(w, "resource.error.unauthorized", "Unauthorized.")})
-	case errors.As(err, &validation):
-		httpmiddleware.WriteJSON(w, http.StatusBadRequest, object{"error": httpmiddleware.ErrorMessage(w, "validation.failed", "Validation failed"),
-			"errors": []object{{"field": validation.Field, "message": "Invalid input", "code": "custom"}}})
+	case errors.As(err, &invalid):
+		readingsValidation(w, []validation.Issue{{Field: invalid.Field, Message: "Invalid input", Code: "custom"}})
 	default:
 		httpmiddleware.WriteError(w, http.StatusInternalServerError, "server.error.internal", "Internal server error.")
 	}

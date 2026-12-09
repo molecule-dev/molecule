@@ -40,10 +40,26 @@ func readingsHTTP(t *testing.T, pool database.Pool) {
 	if response := f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value"}`); !strings.Contains(response.Body.String(), `"field":"value"`) {
 		t.Fatal("missing reading value did not identify its validation field")
 	}
+	invalid := f.call(400, "POST", root, owner, `{"sensor_id":"","metric":null,"value":"5","unit":{},"recorded_at":25,"metadata":null}`).Body.String()
+	for _, issue := range []string{
+		`{"field":"sensor_id","message":"Too small: expected string to have >=1 characters","code":"too_small"}`,
+		`{"field":"metric","message":"Invalid input: expected string, received null","code":"invalid_type"}`,
+		`{"field":"value","message":"Invalid input: expected number, received string","code":"invalid_type"}`,
+		`{"field":"unit","message":"Invalid input: expected string, received object","code":"invalid_type"}`,
+		`{"field":"recorded_at","message":"Invalid input: expected string, received number","code":"invalid_type"}`,
+		`{"field":"metadata","message":"Invalid input: expected record, received null","code":"invalid_type"}`,
+	} {
+		if !strings.Contains(invalid, issue) {
+			t.Fatalf("wire validation omitted an issue: %s", issue)
+		}
+	}
 	f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value","value":3.1,"recorded_at":"go-invalid"}`)
 	f.call(400, "POST", root, owner, `{"sensor_id":"go-temp","metric":"go-value","value":3.1,"metadata":null}`)
-	f.call(400, "POST", root+"/bulk", owner, `{"readings":[{"sensor_id":"go-temp","metric":"go-check","value":900},`+
-		`{"sensor_id":"","metric":"go-check","value":1}]}`)
+	badBulk := f.call(400, "POST", root+"/bulk", owner, `{"readings":[{"sensor_id":"go-temp","metric":"go-check","value":900},`+
+		`{"sensor_id":"","metric":"go-check","value":1}]}`).Body.String()
+	if !strings.Contains(badBulk, `"field":"readings.1.sensor_id"`) {
+		t.Fatal("bulk validation did not name the rejected reading and field")
+	}
 	if response := f.call(200, "GET", root, owner, ""); response.Body.String() != "[]" {
 		t.Fatal("invalid bulk ingestion persisted part of the batch")
 	}
@@ -72,6 +88,17 @@ func readingsHTTP(t *testing.T, pool database.Pool) {
 	}
 	if json.Unmarshal(f.call(200, "GET", root+"?"+query.Encode(), alien, "").Body.Bytes(), &points) != nil || len(points) != 1 || points[0].Value != 1000 {
 		t.Fatal("raw reading query mixed owners")
+	}
+	query.Set("limit", "0x2")
+	if json.Unmarshal(f.call(200, "GET", root+"?"+query.Encode(), owner, "").Body.Bytes(), &points) != nil || len(points) != 2 {
+		t.Fatal("query did not apply the public numeric limit coercion")
+	}
+	query.Del("limit")
+	badQuery := f.call(400, "GET", root+"?metric=go-check&metric=go-other&limit=1.5&granularity=year", owner, "").Body.String()
+	for _, field := range []string{"metric", "limit", "granularity"} {
+		if !strings.Contains(badQuery, `"field":"`+field+`"`) {
+			t.Fatalf("query validation omitted the %s issue", field)
+		}
 	}
 	query.Set("granularity", "5min")
 	var buckets []readings.Aggregate
