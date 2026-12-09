@@ -17856,6 +17856,12 @@
           "path": "go/bonds/realtime/conformance/socketio_typescript_test.go",
           "case": "TestPublishedMoleculeSocketIOClientLive/polling",
           "receipt": "go/evidence/local-live-socketio-app-8d43543ea0.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSocketIOProtocol",
+          "receipt": "go/evidence/local-live-realtime-room-boundaries-f9d7373ae1.json"
         }
       ],
       "implementation": [
@@ -17910,6 +17916,12 @@
           "path": "go/bonds/realtime/conformance/attachment_test.go",
           "case": "TestBondedRealtimeSharesLiveAPIPort/sse",
           "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestSSEProtocol",
+          "receipt": "go/evidence/local-live-realtime-room-boundaries-f9d7373ae1.json"
         }
       ],
       "implementation": [
@@ -17947,6 +17959,12 @@
           "path": "go/bonds/realtime/conformance/attachment_test.go",
           "case": "TestBondedRealtimeSharesLiveAPIPort/ws",
           "receipt": "go/evidence/local-live-realtime-api-port-72a2145bfe.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/realtime/conformance/realtime_test.go",
+          "case": "TestWebSocketProtocol",
+          "receipt": "go/evidence/local-live-realtime-room-boundaries-f9d7373ae1.json"
         }
       ],
       "implementation": [

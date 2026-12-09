@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "f9d7373ae17fc76c3a751e4082666b7679711fdb",
+  "mode": "local-live",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSSEProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestWebSocketProtocol",
+      "status": "passed"
+    },
+    {
+      "path": "go/bonds/realtime/conformance/realtime_test.go",
+      "case": "TestSocketIOProtocol",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "1f226eff2ae9fb7118cd74ad8df589bfa3a191aa90fd95f74b376476b1f572f3"
+}
