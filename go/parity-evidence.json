@@ -2965,13 +2965,24 @@
   "@molecule/api-channel-messenger": {
     "status": "partial",
     "implementation": [
-      "go/bonds/channel/messenger/messenger.go"
+      "go/bonds/channel/messenger/messenger.go",
+      "go/bonds/channel/messenger/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestMessengerChannelProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestMetaChannelCredentialDefaultsAndRedaction/messenger"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/channel-messenger"
       }
     ]
   },
@@ -3040,13 +3051,24 @@
   "@molecule/api-channel-whatsapp": {
     "status": "partial",
     "implementation": [
-      "go/bonds/channel/whatsapp/whatsapp.go"
+      "go/bonds/channel/whatsapp/whatsapp.go",
+      "go/bonds/channel/whatsapp/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/channel/conformance/channel_test.go",
         "case": "TestWhatsAppChannelProtocol"
+      },
+      {
+        "mode": "contract",
+        "path": "go/bonds/channel/conformance/channel_test.go",
+        "case": "TestMetaChannelCredentialDefaultsAndRedaction/whatsapp"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/channel-whatsapp"
       }
     ]
   },
