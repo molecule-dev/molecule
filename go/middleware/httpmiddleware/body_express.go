@@ -13,7 +13,7 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"unicode"
+	stdunicode "unicode"
 
 	"github.com/andybalholm/brotli"
 	htmlcharset "golang.org/x/net/html/charset"
@@ -158,7 +158,7 @@ func expressTextDecoder(charset string) (func(io.Reader) io.Reader, error) {
 func IsURLEncoded(contentType string) bool {
 	typeName, _, parameters := strings.Cut(contentType, ";")
 	if parameters {
-		typeName = strings.TrimRightFunc(typeName, unicode.IsSpace)
+		typeName = strings.TrimRightFunc(typeName, stdunicode.IsSpace)
 	}
 	return strings.EqualFold(typeName, "application/x-www-form-urlencoded")
 }
