@@ -960,6 +960,12 @@ jobs:
             @molecule/api-ai-rag-qa@1.0.4 @molecule/api-ai@1.6.3 \
             @molecule/api-ai-embeddings@1.1.1 @molecule/api-ai-vector-store@1.0.3
           printf 'MOLECULE_TEST_RAG_QA_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
+      - name: Install the pinned TypeScript Memcached reference
+        run: |
+          fixture="$RUNNER_TEMP/go-typescript-memcached-reference"
+          npm install --prefix "$fixture" --ignore-scripts --no-audit --no-fund --save-exact \
+            @molecule/api-cache-memcached@1.1.3
+          printf 'MOLECULE_TEST_MEMCACHED_NODE_DIR=%s\n' "$fixture" >> "$GITHUB_ENV"
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
