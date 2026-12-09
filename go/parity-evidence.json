@@ -16896,6 +16896,12 @@
         "mode": "contract",
         "path": "go/infrastructure/defaulthttp/server_test.go",
         "case": "TestPreparedServerStopsStartupAtMigrationOrHookFailure"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+        "receipt": "go/evidence/local-live-http-diagnostics-17361c5b74.json"
       }
     ]
   },
@@ -18849,7 +18855,8 @@
       "go/testing/mockserver/semantic.go",
       "go/testing/mockserver/semantic_pools.go",
       "go/testing/mockserver/states.go",
-      "go/testing/mockserver/serialize.go"
+      "go/testing/mockserver/serialize.go",
+      "go/testing/mockserver/discovery.go"
     ],
     "checks": [
       {
@@ -18928,6 +18935,17 @@
         "path": "go/testing/mockserver/server_test.go",
         "case": "TestLoadFixtureDirectoryOverHTTP",
         "receipt": "go/evidence/local-live-mysql-mock-staging-abdeaa073f.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/testing/mockserver/discovery_test.go",
+        "case": "TestFixtureDiscoveryFromLiveMountedRoutes",
+        "receipt": "go/evidence/local-live-mock-route-discovery-a419a9c9cd.json"
+      },
+      {
+        "mode": "contract",
+        "path": "go/testing/mockserver/discovery_test.go",
+        "case": "TestFixtureDiscoveryRejectsUnrepresentablePaths"
       }
     ]
   },
@@ -21485,6 +21503,12 @@
         "path": "go/infrastructure/defaultbonds/standard_test.go",
         "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
         "receipt": "go/evidence/local-live-standard-errors-3d2c1ca3a6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaultbonds/standard_test.go",
+        "case": "TestStandardBondsRespondToTaggedAndAuthorizationErrors",
+        "receipt": "go/evidence/local-live-http-diagnostics-17361c5b74.json"
       }
     ]
   },
