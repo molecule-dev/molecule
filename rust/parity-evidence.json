@@ -14096,6 +14096,30 @@
         "case": "mirror_propagates_cancellation_and_validates_node_compatible_ids",
         "mode": "contract",
         "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs"
+      },
+      {
+        "case": "mirror_streams_to_disks_and_preserves_preference_locate_and_legacy_ids",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs",
+        "receipt": "rust/evidence/uploads-mirror-published-typescript-contract.json"
+      },
+      {
+        "case": "mirror_required_failures_roll_back_and_optional_failures_keep_complete_objects",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs",
+        "receipt": "rust/evidence/uploads-mirror-published-typescript-contract.json"
+      },
+      {
+        "case": "mirror_reports_target_failures_during_read_fallback_and_deletion",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs",
+        "receipt": "rust/evidence/uploads-mirror-published-typescript-contract.json"
+      },
+      {
+        "case": "mirror_propagates_cancellation_and_validates_node_compatible_ids",
+        "mode": "contract",
+        "path": "rust/crates/uploads-mirror/tests/mirror_contract.rs",
+        "receipt": "rust/evidence/uploads-mirror-published-typescript-contract.json"
       }
     ],
     "implementation": [
