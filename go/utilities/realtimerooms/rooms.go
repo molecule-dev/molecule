@@ -81,6 +81,7 @@ type Service struct {
 	mu          sync.Mutex
 	handlers    map[string]map[*subscription]struct{}
 	count       int
+	revocations uint64
 }
 
 func New(options Options) (*Service, error) {

@@ -93,34 +93,49 @@ func (s *Service) Subscribe(ctx context.Context, roomID, actor string, handler H
 	if handler == nil {
 		return nil, ErrInvalid
 	}
-	if _, err := s.AssertCanAct(ctx, roomID, actor, Guest); err != nil {
-		return nil, err
-	}
-	subscriber := &subscription{actor: actor, handler: handler}
-	subscriber.active.Store(true)
-	detach := func() {
+	for range 3 {
+		if err := ctx.Err(); err != nil {
+			return nil, err
+		}
 		s.mu.Lock()
-		defer s.mu.Unlock()
-		s.removeHandler(roomID, subscriber)
-	}
-	s.mu.Lock()
-	if s.count >= 4096 {
+		generation := s.revocations
 		s.mu.Unlock()
-		return nil, realtime.ErrCapacity
+		if _, err := s.AssertCanAct(ctx, roomID, actor, Guest); err != nil {
+			return nil, err
+		}
+		s.mu.Lock()
+		if s.revocations != generation {
+			s.mu.Unlock()
+			continue
+		}
+		if s.count >= 4096 {
+			s.mu.Unlock()
+			return nil, realtime.ErrCapacity
+		}
+		subscriber := &subscription{actor: actor, handler: handler}
+		subscriber.active.Store(true)
+		detach := func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+			s.removeHandler(roomID, subscriber)
+		}
+		if s.handlers[roomID] == nil {
+			s.handlers[roomID] = make(map[*subscription]struct{})
+		}
+		s.handlers[roomID][subscriber] = struct{}{}
+		s.count++
+		subscriber.stop = context.AfterFunc(ctx, detach)
+		s.mu.Unlock()
+		return detach, nil
 	}
-	if s.handlers[roomID] == nil {
-		s.handlers[roomID] = make(map[*subscription]struct{})
-	}
-	s.handlers[roomID][subscriber] = struct{}{}
-	s.count++
-	subscriber.stop = context.AfterFunc(ctx, detach)
-	s.mu.Unlock()
-	return detach, nil
+	return nil, &UnauthorizedRoomActionError{RoomID: roomID, UserID: actor, RequiredRole: Guest}
 }
 
 func (s *Service) detach(roomID, actor string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	// A subscriber may have read membership before this revocation committed.
+	s.revocations++
 	for handler := range s.handlers[roomID] {
 		if actor == "" || handler.actor == actor {
 			s.removeHandler(roomID, handler)

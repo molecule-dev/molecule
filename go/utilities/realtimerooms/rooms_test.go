@@ -26,6 +26,32 @@ import (
 
 type publisherOnly struct{ realtime.Publisher }
 
+type isolatedPublisher struct{}
+
+func (isolatedPublisher) Broadcast(context.Context, string, string, any) error { return nil }
+
+type membershipReadContext struct{}
+
+type pausedMembershipStore struct {
+	database.TransactionalDataStore
+	checked chan struct{}
+	resume  chan struct{}
+	paused  atomic.Bool
+}
+
+func (s *pausedMembershipStore) FindOne(ctx context.Context, table string, conditions []database.Condition) (database.Record, error) {
+	row, err := s.TransactionalDataStore.FindOne(ctx, table, conditions)
+	if err == nil && table == realtimerooms.MembersTable && ctx.Value(membershipReadContext{}) == true && s.paused.CompareAndSwap(false, true) {
+		close(s.checked)
+		select {
+		case <-s.resume:
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		}
+	}
+	return row, err
+}
+
 func TestRealtimeRoomsLiveSQLite(t *testing.T) {
 	pool, err := sqlite.OpenConfig(t.Context(), sqlite.Config{Path: filepath.Join(t.TempDir(), "go-realtime-rooms.sqlite")})
 	if err != nil {
@@ -54,6 +80,7 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	if err := realtimerooms.EnsureSchema(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
+	verifyStaleSubscription(t, store)
 	const roomID, owner, code = "go-shared-room", "go-room-host", "go-join-fixture"
 	provider, err := ws.New(ws.Config{Authenticate: func(r *http.Request) (string, bool) {
 		fixtureUser := r.Header.Get("X-Go-Fixture-User")
@@ -252,5 +279,56 @@ func verifyRooms(t *testing.T, pool database.Pool, input database.DataStore) {
 	if _, err := service.Join(ctx, roomID, guest, code); !errors.Is(err, realtimerooms.ErrNotFound) ||
 		!errors.As(err, &missing) || missing.RoomID != roomID {
 		t.Fatalf("closed room still joinable, %v", err)
+	}
+}
+
+func verifyStaleSubscription(t *testing.T, store database.TransactionalDataStore) {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
+	defer cancel()
+	gated := &pausedMembershipStore{TransactionalDataStore: store, checked: make(chan struct{}), resume: make(chan struct{})}
+	rooms, err := realtimerooms.New(realtimerooms.Options{Store: gated, Realtime: isolatedPublisher{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const roomID, owner, guest = "go-stale-subscription", "go-stale-owner", "go-stale-guest"
+	if _, err := rooms.Create(ctx, realtimerooms.CreateOptions{ID: roomID, Kind: "go-subscription", OwnerID: owner}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rooms.Join(ctx, roomID, guest, ""); err != nil {
+		t.Fatal(err)
+	}
+	var callbacks atomic.Int32
+	result := make(chan error, 1)
+	go func() {
+		_, err := rooms.Subscribe(context.WithValue(ctx, membershipReadContext{}, true), roomID, guest,
+			func(context.Context, realtimerooms.Event) { callbacks.Add(1) })
+		result <- err
+	}()
+	select {
+	case <-gated.checked:
+	case <-ctx.Done():
+		t.Fatal("the subscription never reached its membership check")
+	}
+	if err := rooms.Kick(ctx, roomID, owner, guest); err != nil {
+		t.Fatal(err)
+	}
+	close(gated.resume)
+	select {
+	case err := <-result:
+		if !errors.Is(err, realtimerooms.ErrForbidden) {
+			t.Fatalf("a revoked membership admitted a stale subscriber: %v", err)
+		}
+	case <-ctx.Done():
+		t.Fatal("the stale subscription did not settle")
+	}
+	if _, err := rooms.Join(ctx, roomID, guest, ""); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := rooms.Broadcast(ctx, roomID, owner, realtimerooms.BroadcastOptions{Kind: "go-after-rejoin"}); err != nil {
+		t.Fatal(err)
+	}
+	if callbacks.Load() != 0 {
+		t.Fatal("rejoining revived a stale subscription")
 	}
 }
