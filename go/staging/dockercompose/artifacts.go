@@ -186,8 +186,8 @@ func Generate(environment staging.Environment, ports stagingstate.Ports, layout 
 	privateEnv := artifacts + "/.env.private"
 	database := databaseName(slug)
 	apiEnv := map[string]string{"HOST": "0.0.0.0", "PORT": "4000", "STAGING_SLUG": slug, "STAGING_BRANCH": escapeCompose(headerValue(environment.Branch)),
-		"CORS_ORIGINS": "http://127.0.0.1:" + strconv.Itoa(ports.App) + ",http://localhost:" + strconv.Itoa(ports.App),
-		"SQLITE_PATH":  "/srv/data/go-app.sqlite"}
+		"CORS_ORIGINS":  "http://127.0.0.1:" + strconv.Itoa(ports.App) + ",http://localhost:" + strconv.Itoa(ports.App),
+		"DATABASE_PATH": "/srv/data/go-app.sqlite", "SQLITE_PATH": "/srv/data/go-app.sqlite"}
 	for _, key := range overrides {
 		if !environmentKey.MatchString(key) {
 			return Artifacts{}, errors.New("staging compose: invalid environment variable name")

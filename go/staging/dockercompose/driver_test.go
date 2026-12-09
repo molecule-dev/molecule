@@ -62,6 +62,11 @@ func TestStagingComposeArtifacts(t *testing.T) {
 	if result.Services["api"].Environment["STAGING_BRANCH"] != "go-branch services: $${GO_STAGE_BRANCH}" {
 		t.Fatal("branch metadata was interpreted as a Compose variable")
 	}
+	api := result.Services["api"]
+	if api.Environment["DATABASE_PATH"] != "/srv/data/go-app.sqlite" || api.Environment["SQLITE_PATH"] != api.Environment["DATABASE_PATH"] ||
+		!slices.Contains(api.Volumes, "api-data:/srv/data") {
+		t.Fatal("staged SQLite did not use the persistent volume for native Go projects")
+	}
 	if _, err := Generate(staging.Environment{Slug: "../go-invalid"}, ports, Layout{APIContext: "."}, nil); err == nil {
 		t.Fatal("a branch could leave the environment's staging directory")
 	}
