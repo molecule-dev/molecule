@@ -4,14 +4,13 @@ import (
 	"context"
 	"encoding/json"
 	"math"
-	"strconv"
-	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/realtime"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const versions = "firmware_versions"
@@ -42,8 +41,8 @@ func (size *Size) UnmarshalJSON(data []byte) error {
 			return &FieldError{Field: "file_size"}
 		}
 	}
-	amount, err := strconv.ParseFloat(strings.TrimSpace(value), 64)
-	if err != nil || amount < 0 || amount > (1<<53)-1 || amount != math.Trunc(amount) {
+	amount := validation.QueryNumber(value)
+	if amount < 0 || amount > (1<<53)-1 || amount != math.Trunc(amount) {
 		return &FieldError{Field: "file_size"}
 	}
 	*size = Size(amount)

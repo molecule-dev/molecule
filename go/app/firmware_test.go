@@ -109,9 +109,10 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 	f.call(400, "GET", root+"?limit=1&limit=2", owner, "")
 	f.call(200, "GET", root+"?page=0b1&limit=%EF%BB%BF0x1", owner, "")
 	f.call(400, "POST", root, owner, `{"version":"go-test","device_type":"go-test","file_size":"-1"}`)
+	f.call(400, "POST", root, owner, `{"version":"go-test","device_type":"go-test","file_size":"0x1_00"}`)
 	var version firmware.Version
 	result := f.call(201, "POST", root, owner, `{"owner_id":"`+otherID+`","version":"go-v2","device_type":"go-probe",`+
-		`"download_url":"https://example.test/go-probe.bin","file_size":"256","checksum":"go-synthetic-checksum","status":"published"}`)
+		`"download_url":"https://example.test/go-probe.bin","file_size":"\ufeff0x100","checksum":"go-synthetic-checksum","status":"published"}`)
 	if json.Unmarshal(result.Body.Bytes(), &version) != nil || version.OwnerID != ownerID || !isID(version.ID) ||
 		version.Status != firmware.Draft || version.FileSize != 256 || version.ReleasedAt != nil || version.DownloadURL == nil {
 		t.Fatal("firmware creation did not preserve owner isolation, URL, extent or draft default")
