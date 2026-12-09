@@ -1,9 +1,12 @@
+use std::{num::NonZeroUsize, time::Duration};
+
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::{Json, Router, routing::post};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, User};
 use molecule_api::http::HttpError;
-use molecule_api_analytics_posthog::{Options, PostHog};
+use molecule_api::secrets::Definitions;
+use molecule_api_analytics_posthog::{BufferOptions, Options, PostHog};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -11,6 +14,17 @@ use uuid::Uuid;
 
 #[tokio::test]
 async fn posthog_preserves_identity_event_and_group_payloads() {
+    let definitions = Definitions::default();
+    PostHog::register_secrets(&definitions);
+    let key = definitions.get("POSTHOG_API_KEY").unwrap();
+    assert!(key.required);
+    assert_eq!(
+        key.help_url.as_deref(),
+        Some("https://app.posthog.com/settings/project")
+    );
+    let host = definitions.get("POSTHOG_HOST").unwrap();
+    assert!(!host.required);
+    assert_eq!(host.example.as_deref(), Some("https://us.i.posthog.com"));
     let (observed, mut requests) = mpsc::unbounded_channel::<Value>();
     let app = Router::new()
         .route("/batch/", post(ingest))
@@ -60,7 +74,7 @@ async fn posthog_preserves_identity_event_and_group_payloads() {
         json!({"event":"$identify","distinct_id":"rust-user","properties":{"$set":{"name":"Fixture"}}}),
         json!({"event":"rust-track","distinct_id":"rust-visitor","properties":{},"timestamp":"2026-03-20T13:45:00.000Z"}),
         json!({"event":"$pageview","distinct_id":"rust-user","properties":{"$pathname":"/rust-home"}}),
-        json!({"event":"$groupidentify","distinct_id":"$group_rust-company_rust-group","properties":{"$group_type":"rust-company","$group_key":"rust-group","$group_set":{}}}),
+        json!({"event":"$groupidentify","distinct_id":"$rust-company_rust-group","properties":{"$group_type":"rust-company","$group_key":"rust-group","$group_set":{}}}),
     ] {
         assert_eq!(
             requests.try_recv().unwrap(),
@@ -93,6 +107,89 @@ async fn posthog_preserves_identity_event_and_group_payloads() {
     server.abort();
 }
 
+#[tokio::test]
+async fn buffered_posthog_delivers_threshold_tick_flush_and_shutdown_events() {
+    let (observed, mut requests) = mpsc::unbounded_channel::<Value>();
+    let app = Router::new()
+        .route("/batch/", post(ingest))
+        .with_state(observed);
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let host = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let make_event = |name: &str| Event {
+        name: name.to_owned(),
+        anonymous_id: Some("rust-buffered-visitor".into()),
+        ..Event::default()
+    };
+    let provider = PostHog::buffered(
+        Some("rust-fixture-key".into()),
+        Options {
+            host: host.clone(),
+            ..Options::default()
+        },
+        BufferOptions {
+            flush_at: NonZeroUsize::new(2).unwrap(),
+            flush_interval: Duration::from_secs(1_800),
+            ..BufferOptions::default()
+        },
+    )
+    .unwrap();
+    provider.track(make_event("rust-first")).await.unwrap();
+    assert!(requests.try_recv().is_err());
+    provider.track(make_event("rust-second")).await.unwrap();
+    let batch = tokio::time::timeout(Duration::from_secs(5), requests.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(batch["batch"][0]["event"], "rust-first");
+    assert_eq!(batch["batch"][1]["event"], "rust-second");
+    assert_eq!(batch["batch"].as_array().unwrap().len(), 2);
+    provider.track(make_event("rust-rejected")).await.unwrap();
+    assert_eq!(
+        provider.flush().await,
+        Err(AnalyticsError::Transport(HttpError::Rejected(400)))
+    );
+    assert_eq!(
+        requests.try_recv().unwrap()["batch"][0]["event"],
+        "rust-rejected"
+    );
+    provider.flush().await.unwrap();
+    assert!(requests.try_recv().is_err());
+    provider.track(make_event("rust-drained")).await.unwrap();
+    let (first, second) = tokio::join!(provider.shutdown(), provider.shutdown());
+    first.unwrap();
+    second.unwrap();
+    assert_eq!(
+        requests.try_recv().unwrap()["batch"][0]["event"],
+        "rust-drained"
+    );
+    assert_eq!(
+        provider.track(make_event("rust-stopped")).await,
+        Err(AnalyticsError::Transport(HttpError::Unavailable))
+    );
+
+    let timed = PostHog::buffered(
+        Some("rust-fixture-key".into()),
+        Options {
+            host,
+            ..Options::default()
+        },
+        BufferOptions {
+            flush_interval: Duration::from_millis(25),
+            ..BufferOptions::default()
+        },
+    )
+    .unwrap();
+    timed.track(make_event("rust-timer")).await.unwrap();
+    let batch = tokio::time::timeout(Duration::from_secs(5), requests.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(batch["batch"][0]["event"], "rust-timer");
+    timed.shutdown().await.unwrap();
+    server.abort();
+}
+
 async fn ingest(
     State(sender): State<mpsc::UnboundedSender<Value>>,
     Json(payload): Json<Value>,
@@ -122,4 +219,5 @@ async fn posthog_live_rust_sandbox_event() {
         })
         .await
         .unwrap();
+    provider.shutdown().await.unwrap();
 }

@@ -6,10 +6,21 @@ use async_trait::async_trait;
 use http::{Request, Uri, header};
 use molecule_api::analytics::{Analytics, AnalyticsError, Event, PageView, Properties, User};
 use molecule_api::http::{HttpClient, HttpError};
+use molecule_api::secrets::{Definition, Definitions, SecretValue};
 use molecule_api_http::Fetch;
 use serde::Serialize;
-use serde_json::Value;
+use serde_json::{
+    Value,
+    value::{RawValue, to_raw_value},
+};
 use url::Url;
+
+mod buffer;
+
+pub use buffer::BufferOptions;
+use buffer::Buffered;
+
+const API_KEY: &str = "POSTHOG_API_KEY";
 
 /// Ingestion host, group name, and request deadline.
 pub struct Options {
@@ -30,13 +41,41 @@ impl Default for Options {
 
 /// A PostHog analytics provider. Missing credentials disable delivery.
 pub struct PostHog {
-    http: Fetch,
-    endpoint: Uri,
-    api_key: Option<String>,
+    delivery: Option<Delivery>,
     group_type: String,
 }
 
+enum Delivery {
+    Direct(Ingest),
+    Buffered(Buffered),
+}
+
+struct Ingest {
+    http: Fetch,
+    endpoint: Uri,
+    api_key: SecretValue,
+}
+
 impl PostHog {
+    /// Publish the project credential and ingestion host in configuration reports.
+    pub fn register_secrets(definitions: &Definitions) {
+        let mut key = Definition::required(
+            API_KEY,
+            "PostHog project API key — Copy the Project API key from PostHog → Project settings.",
+        );
+        key.example = Some("phc_...".into());
+        key.help_url = Some("https://app.posthog.com/settings/project".into());
+        definitions.register(key);
+        let mut host = Definition::required(
+            "POSTHOG_HOST",
+            "PostHog host — Origin of your PostHog instance (US cloud, EU cloud, or self-hosted).",
+        );
+        host.required = false;
+        host.example = Some("https://us.i.posthog.com".into());
+        host.default = Some(SecretValue::new("https://app.posthog.com"));
+        definitions.register(host);
+    }
+
     /// Validate the ingress host and construct a bounded HTTP client.
     pub fn new(api_key: Option<String>, options: Options) -> Result<Self, HttpError> {
         let mut endpoint =
@@ -64,15 +103,36 @@ impl PostHog {
             .as_str()
             .parse()
             .map_err(|_| HttpError::InvalidConfiguration)?;
+        let http = Fetch::new(options.timeout)?;
+        let delivery = api_key.filter(|key| !key.is_empty()).map(|api_key| {
+            Delivery::Direct(Ingest {
+                http,
+                endpoint,
+                api_key: SecretValue::new(api_key),
+            })
+        });
         Ok(Self {
-            http: Fetch::new(options.timeout)?,
-            endpoint,
-            api_key: api_key.filter(|key| !key.is_empty()),
+            delivery,
             group_type: options.group_type,
         })
     }
 
-    /// Read PostHog credentials, the configured host, and group type from the environment.
+    /// Buffer events with bounded queue and batch settings. Call `shutdown` to
+    /// confirm delivery before stopping the application runtime.
+    pub fn buffered(
+        api_key: Option<String>,
+        options: Options,
+        buffer: BufferOptions,
+    ) -> Result<Self, HttpError> {
+        let mut provider = Self::new(api_key, options)?;
+        if let Some(Delivery::Direct(ingest)) = provider.delivery.take() {
+            provider.delivery = Some(Delivery::Buffered(Buffered::new(ingest, buffer)?));
+        }
+        Ok(provider)
+    }
+
+    /// Read credentials, host, and group type from the environment and start
+    /// the default buffered provider on the current Tokio runtime.
     pub fn from_env() -> Result<Self, HttpError> {
         let mut options = Options::default();
         if let Ok(host) = std::env::var("POSTHOG_HOST") {
@@ -81,26 +141,50 @@ impl PostHog {
         if let Ok(group) = std::env::var("POSTHOG_GROUP_TYPE") {
             options.group_type = group;
         }
-        Self::new(std::env::var("POSTHOG_API_KEY").ok(), options)
+        Self::buffered(
+            std::env::var(API_KEY).ok(),
+            options,
+            BufferOptions::default(),
+        )
+    }
+
+    /// Stop accepting buffered events and confirm queued deliveries.
+    pub async fn shutdown(&self) -> Result<(), AnalyticsError> {
+        if let Some(Delivery::Buffered(buffered)) = &self.delivery {
+            buffered
+                .shutdown()
+                .await
+                .map_err(AnalyticsError::Transport)?;
+        }
+        Ok(())
     }
 
     async fn emit(&self, event: Record) -> Result<(), AnalyticsError> {
-        let Some(api_key) = self.api_key.as_deref() else {
+        let Some(delivery) = &self.delivery else {
             return Ok(());
         };
+        let event = to_raw_value(&event)
+            .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
+        match delivery {
+            Delivery::Direct(ingest) => ingest.send(&[event]).await,
+            Delivery::Buffered(buffered) => buffered.send(event),
+        }
+        .map_err(AnalyticsError::Transport)
+    }
+}
+
+impl Ingest {
+    async fn send(&self, events: &[Box<RawValue>]) -> Result<(), HttpError> {
         let bytes = serde_json::to_vec(&Batch {
-            api_key,
-            batch: [event],
+            api_key: self.api_key.expose(),
+            batch: events,
         })
-        .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
+        .map_err(|_| HttpError::InvalidRequest)?;
         let request = Request::post(&self.endpoint)
             .header(header::CONTENT_TYPE, "application/json")
             .body(bytes)
-            .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
-        self.http
-            .request(request, None)
-            .await
-            .map_err(AnalyticsError::Transport)?;
+            .map_err(|_| HttpError::InvalidRequest)?;
+        self.http.request(request, None).await?;
         Ok(())
     }
 }
@@ -108,7 +192,7 @@ impl PostHog {
 #[derive(Serialize)]
 struct Batch<'a> {
     api_key: &'a str,
-    batch: [Record; 1],
+    batch: &'a [Box<RawValue>],
 }
 
 #[derive(Serialize)]
@@ -133,6 +217,13 @@ fn identity(user: Option<String>, anonymous: Option<String>) -> String {
 
 #[async_trait]
 impl Analytics for PostHog {
+    async fn flush(&self) -> Result<(), AnalyticsError> {
+        if let Some(Delivery::Buffered(buffered)) = &self.delivery {
+            buffered.flush().await.map_err(AnalyticsError::Transport)?;
+        }
+        Ok(())
+    }
+
     async fn identify(&self, user: User) -> Result<(), AnalyticsError> {
         let mut set = fields([("email", user.email), ("name", user.name)]);
         set.extend(user.traits.unwrap_or_default());
@@ -185,7 +276,7 @@ impl Analytics for PostHog {
         ]);
         self.emit(Record {
             event: "$groupidentify".to_owned(),
-            distinct_id: format!("$group_{}_{}", self.group_type, id),
+            distinct_id: format!("${}_{}", self.group_type, id),
             properties,
             timestamp: None,
         })
