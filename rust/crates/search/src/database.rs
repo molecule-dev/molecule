@@ -12,8 +12,8 @@ use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
     database::{
-        Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, Row, Transaction,
-        with_transaction,
+        Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter, Row, SqlDialect,
+        Transaction, with_transaction,
     },
     search::{
         BulkIndexResult, Document, FieldType, IndexDocument, IndexSchema, SearchError,
@@ -68,6 +68,40 @@ impl DatabaseSearch {
             database,
             backend: Backend::Sqlite,
         }
+    }
+
+    /// Use the database bonded to this application for SQLite FTS5 indexes.
+    pub fn sqlite_from_registry(registry: &Registry) -> Result<Self, SearchError> {
+        let database = registry
+            .require(DATABASE)
+            .map_err(|_| SearchError::InvalidConfiguration)?;
+        if database.sql_dialect() != SqlDialect::Sqlite {
+            return Err(SearchError::InvalidConfiguration);
+        }
+        Ok(Self::sqlite(database))
+    }
+
+    /// Delete SQLite documents and their search entries in one statement.
+    pub async fn bulk_delete(&self, name: &str, ids: &[String]) -> Result<(), SearchError> {
+        if !matches!(self.backend, Backend::Sqlite) {
+            return Err(SearchError::InvalidConfiguration);
+        }
+        if ids.is_empty() {
+            return Ok(());
+        }
+        let tables = self.tables(name)?;
+        let values = json!(ids);
+        self.database
+            .query(
+                &format!(
+                    r#"DELETE FROM "{}" WHERE id IN (SELECT value FROM json_each($1))"#,
+                    tables.docs
+                ),
+                &[Parameter::Json(&values)],
+            )
+            .await
+            .map_err(|error| SearchFailure::from(error).error())?;
+        Ok(())
     }
 
     pub fn postgres(
@@ -318,11 +352,7 @@ impl SearchProvider for DatabaseSearch {
         let serialized = Value::Object(document.clone());
         let (sql, parameters) = match &self.backend {
             Backend::Sqlite => (
-                format!(
-                    r#"INSERT INTO "{}" (id,document) VALUES ($1,$2)
-                ON CONFLICT(id) DO UPDATE SET document=excluded.document"#,
-                    tables.docs
-                ),
+                sqlite_upsert(&tables.docs),
                 vec![Parameter::Text(id), Parameter::Json(&serialized)],
             ),
             Backend::Postgres(options) => {
@@ -350,6 +380,35 @@ impl SearchProvider for DatabaseSearch {
         let tables = self.tables(name)?;
         let mut result = BulkIndexResult::default();
         if documents.is_empty() {
+            return Ok(result);
+        }
+        if matches!(self.backend, Backend::Sqlite) {
+            let mut transaction = self
+                .database
+                .begin()
+                .await
+                .map_err(|error| SearchFailure::from(error).error())?;
+            let sql = sqlite_upsert(&tables.docs);
+            for entry in documents {
+                let outcome = if valid_document_id(&entry.id) {
+                    let document = Value::Object(entry.document.clone());
+                    transaction
+                        .query(
+                            &sql,
+                            &[Parameter::Text(&entry.id), Parameter::Json(&document)],
+                        )
+                        .await
+                        .map(|_| ())
+                        .map_err(|error| SearchFailure::from(error).error())
+                } else {
+                    Err(SearchError::InvalidInput)
+                };
+                account_for_index(&mut result, &entry.id, outcome);
+            }
+            transaction
+                .commit()
+                .await
+                .map_err(|error| SearchFailure::from(error).error())?;
             return Ok(result);
         }
         if let Backend::Postgres(options) = &self.backend
@@ -391,13 +450,8 @@ impl SearchProvider for DatabaseSearch {
             // so duplicate IDs and row-level errors retain their individual results.
         }
         for document in documents {
-            match self.index(name, &document.id, &document.document).await {
-                Ok(()) => result.indexed += 1,
-                Err(error) => {
-                    result.failed += 1;
-                    result.errors.insert(document.id.clone(), error.to_string());
-                }
-            }
+            let outcome = self.index(name, &document.id, &document.document).await;
+            account_for_index(&mut result, &document.id, outcome);
         }
         Ok(result)
     }
@@ -450,6 +504,23 @@ impl SearchProvider for DatabaseSearch {
             .map(parse_document)
             .transpose()
             .map_err(SearchFailure::error)
+    }
+}
+
+fn sqlite_upsert(table: &str) -> String {
+    format!(
+        r#"INSERT INTO "{table}" (id,document) VALUES ($1,$2)
+        ON CONFLICT(id) DO UPDATE SET document=excluded.document"#
+    )
+}
+
+fn account_for_index(result: &mut BulkIndexResult, id: &str, outcome: Result<(), SearchError>) {
+    match outcome {
+        Ok(()) => result.indexed += 1,
+        Err(error) => {
+            result.failed += 1;
+            result.errors.insert(id.to_owned(), error.to_string());
+        }
     }
 }
 

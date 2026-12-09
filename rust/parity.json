@@ -15130,6 +15130,11 @@
           "case": "sqlite_search_contract",
           "mode": "contract",
           "path": "rust/crates/search/tests/database_search_contract.rs"
+        },
+        {
+          "case": "sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transaction",
+          "mode": "contract",
+          "path": "rust/crates/search/tests/database_search_contract.rs"
         }
       ],
       "implementation": [

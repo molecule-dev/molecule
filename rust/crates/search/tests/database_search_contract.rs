@@ -18,8 +18,101 @@ async fn sqlite_search_contract() {
     let database = Sqlite::open("sqlite::memory:", FailureReporter::default())
         .await
         .unwrap();
-    let provider = DatabaseSearch::sqlite(Arc::new(database));
+    let registry = Registry::default();
+    assert!(matches!(
+        DatabaseSearch::sqlite_from_registry(&registry),
+        Err(SearchError::InvalidConfiguration)
+    ));
+    registry.register(DATABASE, Arc::new(database)).unwrap();
+    let provider = DatabaseSearch::sqlite_from_registry(&registry).unwrap();
     contract(Arc::new(provider), "rust-search-sqlite").await;
+}
+
+#[tokio::test]
+async fn sqlite_bulk_writes_keep_documents_and_full_text_entries_in_one_transaction() {
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let provider = DatabaseSearch::sqlite(Arc::clone(&database));
+    let index = "rust-search-bulk-operations";
+    provider.create_index(index, None).await.unwrap();
+    let row = |id: &str, title: &str| IndexDocument {
+        id: id.to_owned(),
+        document: object(json!({"title": title})),
+    };
+    let output = provider
+        .bulk_index(
+            index,
+            &[
+                row("rust-first", "Rust initial"),
+                row("", "Invalid id"),
+                row("rust-first", "Rust fennel"),
+                row("rust-second", "Rust celery"),
+            ],
+        )
+        .await
+        .unwrap();
+    assert_eq!((output.indexed, output.failed), (3, 1));
+    assert!(output.errors.contains_key(""));
+    assert_eq!(
+        provider.get_document(index, "rust-first").await.unwrap(),
+        Some(object(json!({"title":"Rust fennel"})))
+    );
+
+    let tables = database.query("SELECT name FROM sqlite_schema WHERE type='table' AND name LIKE 'molecule_search_docs_%'", &[]).await.unwrap();
+    let Some(Cell::Text(table)) = tables.rows[0].get("name") else {
+        panic!("missing SQLite search table");
+    };
+    for sql in [
+        "CREATE TABLE rust_parent_index_fixture (id INTEGER PRIMARY KEY)".to_owned(),
+        "CREATE TABLE rust_deferred_index_fixture (parent INTEGER REFERENCES rust_parent_index_fixture(id) DEFERRABLE INITIALLY DEFERRED)".to_owned(),
+        format!(r#"CREATE TRIGGER rust_force_search_batch_rollback AFTER INSERT ON "{table}"
+            WHEN NEW.id='rust-rollback' BEGIN INSERT INTO rust_deferred_index_fixture VALUES (42); END"#),
+    ] {
+        database.query(&sql, &[]).await.unwrap();
+    }
+    let failed = provider
+        .bulk_index(
+            index,
+            &[
+                row("rust-revert", "Rust arugula"),
+                row("rust-rollback", "Rust spinach"),
+            ],
+        )
+        .await;
+    assert!(matches!(failed, Err(SearchError::FailedTask)));
+    for id in ["rust-revert", "rust-rollback"] {
+        assert!(provider.get_document(index, id).await.unwrap().is_none());
+    }
+    let search = SearchQuery {
+        text: "rust".to_owned(),
+        ..SearchQuery::default()
+    };
+    assert_eq!(provider.search(index, &search).await.unwrap().total, 2);
+
+    provider
+        .bulk_delete(
+            index,
+            &[
+                "rust-first".to_owned(),
+                "rust-unknown".to_owned(),
+                "rust-first".to_owned(),
+            ],
+        )
+        .await
+        .unwrap();
+    assert!(
+        provider
+            .get_document(index, "rust-first")
+            .await
+            .unwrap()
+            .is_none()
+    );
+    let remaining = provider.search(index, &search).await.unwrap();
+    assert_eq!(remaining.total, 1);
+    assert_eq!(remaining.hits[0].id, "rust-second");
 }
 
 #[tokio::test]
@@ -32,6 +125,10 @@ async fn postgres_search_contract() {
         Err(SearchError::InvalidConfiguration)
     ));
     registry.register(DATABASE, database).unwrap();
+    assert!(matches!(
+        DatabaseSearch::sqlite_from_registry(&registry),
+        Err(SearchError::InvalidConfiguration)
+    ));
     let provider =
         DatabaseSearch::postgres_from_registry(&registry, PostgresSearchOptions::default())
             .unwrap();
