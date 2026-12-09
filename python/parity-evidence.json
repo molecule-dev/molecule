@@ -4302,7 +4302,7 @@
     ]
   },
   "@molecule/api-resource-thread": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "python/src/molecule_api/resources/threads.py",
       "python/src/molecule_api/schemas/threads.sql",
@@ -4313,6 +4313,11 @@
         "path": "python/tests/test_threads.py",
         "case": "all eleven owner-scoped thread and author-scoped message routes, closed writes, code-point validation with typed errors, operation-specific errors, paging, unread counts, and concurrent same-thread read markers on SQLite and PostgreSQL",
         "mode": "local-live"
+      },
+      {
+        "path": "python/tests/test_threads.py",
+        "case": "Original Express and FastAPI match status and response contracts for all eleven mounted routes with real SQLite and PostgreSQL. Concurrent read marks settle in one same-thread marker and cascade on deletion. Unread comparisons preserve database timestamp precision.",
+        "mode": "contract"
       }
     ]
   },

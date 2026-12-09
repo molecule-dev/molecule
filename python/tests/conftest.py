@@ -274,6 +274,7 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
         same_database_engine=False,
         path_prefix=None,
         administration_permission=None,
+        generated_timestamps=(),
     ):
         from httpx import ASGITransport, AsyncClient
         from molecule_api.bond import BondRegistry
@@ -447,22 +448,33 @@ def compare_mounted_resource(resource_database, run_original_resource_database):
             cases, actual, reference["result"], strict=True
         ):
             assert _normalize_resource_fixture(
-                observed, actual_ids
-            ) == _normalize_resource_fixture(expected, expected_ids), tuple(request[:3])
+                observed, actual_ids, generated_timestamps
+            ) == _normalize_resource_fixture(
+                expected, expected_ids, generated_timestamps
+            ), tuple(request[:3])
 
     return compare
 
 
-def _normalize_resource_fixture(value, identifiers):
+def _normalize_resource_fixture(value, identifiers, generated_timestamps=()):
     if isinstance(value, str):
         return identifiers.get(value, value)
     if isinstance(value, list):
         if len(value) == 2 and value[0] == 401:
             return [401]
-        return [_normalize_resource_fixture(item, identifiers) for item in value]
+        return [
+            _normalize_resource_fixture(item, identifiers, generated_timestamps)
+            for item in value
+        ]
     if isinstance(value, dict):
         return {
-            name: _normalize_resource_fixture(item, identifiers)
+            name: (
+                datetime.fromisoformat(item).utcoffset()
+                if name in generated_timestamps and item is not None
+                else _normalize_resource_fixture(
+                    item, identifiers, generated_timestamps
+                )
+            )
             for name, item in value.items()
             if name
             not in {
