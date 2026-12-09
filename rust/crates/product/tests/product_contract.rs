@@ -9,9 +9,11 @@ use molecule_api::{
     bond::Registry,
     database::{Cell, Database, Parameter},
     jwt::{Algorithm, JwtProvider, SignOptions, VerifyOptions},
+    permissions::{CreateRole, PERMISSIONS, Permission, PermissionsProvider},
 };
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_jwt_jsonwebtoken::JsonWebToken;
+use molecule_api_permissions_custom::CustomPermissions;
 use molecule_api_product::{Dialect, ProductStore, Products, TrustedProductClaims};
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -25,6 +27,83 @@ async fn sqlite_products_support_catalog_variants_and_atomic_soft_delete() {
         .unwrap();
     let test = format!("rust-prod-{}", Uuid::new_v4().simple());
     contract(Arc::new(database), Dialect::Sqlite, &test).await;
+}
+
+#[tokio::test]
+async fn catalog_route_failures_keep_their_operation_specific_error_keys() {
+    let database: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let catalog: Arc<dyn Database> = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let store = ProductStore::open(Arc::clone(&catalog), Dialect::Sqlite)
+        .await
+        .unwrap();
+    let key = [*Uuid::new_v4().as_bytes(), *Uuid::new_v4().as_bytes()].concat();
+    let auth = Auth::new(database, &key, AuthConfig::default())
+        .await
+        .unwrap();
+    let app = auth
+        .router()
+        .merge(Products::new(store, auth, Arc::default()).router());
+    let (admin, token) = register(&app, "rust-prod-route-failures").await;
+    let app = app.layer(Extension(TrustedProductClaims {
+        user: admin,
+        is_admin: true,
+        ..TrustedProductClaims::default()
+    }));
+    catalog.close().await;
+
+    let item = format!("/products/{}", Uuid::new_v4());
+    let variants = format!("{item}/variants");
+    for (method, endpoint, input, key) in [
+        ("GET", "/products", Value::Null, "product.error.listFailed"),
+        (
+            "POST",
+            "/products",
+            json!({"name":"Rust fixture","price":0}),
+            "product.error.createFailed",
+        ),
+        (
+            "GET",
+            item.as_str(),
+            Value::Null,
+            "product.error.readFailed",
+        ),
+        (
+            "PATCH",
+            item.as_str(),
+            json!({}),
+            "product.error.updateFailed",
+        ),
+        (
+            "DELETE",
+            item.as_str(),
+            Value::Null,
+            "product.error.deleteFailed",
+        ),
+        (
+            "GET",
+            variants.as_str(),
+            Value::Null,
+            "product.error.listVariantsFailed",
+        ),
+        (
+            "POST",
+            variants.as_str(),
+            json!({"name":"Rust fixture"}),
+            "product.error.createVariantFailed",
+        ),
+    ] {
+        let (status, output) = call(&app, method, endpoint, Some(&token), input).await;
+        assert_eq!(status, StatusCode::INTERNAL_SERVER_ERROR);
+        assert_eq!(output["errorKey"], key);
+    }
 }
 
 #[tokio::test]
@@ -71,11 +150,35 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
         .await
         .unwrap();
     let registry = Arc::new(Registry::default());
+    let permissions = Arc::new(CustomPermissions::default());
+    registry
+        .register(
+            PERMISSIONS,
+            Arc::clone(&permissions) as Arc<dyn PermissionsProvider>,
+        )
+        .unwrap();
     let app = auth
         .router()
         .merge(Products::new(store, auth, registry).router());
     let (admin, admin_token) = register(&app, &format!("{fixture}-a")).await;
     let (_, ordinary) = register(&app, &format!("{fixture}-b")).await;
+    let (merchant, merchant_token) = register(&app, &format!("{fixture}-c")).await;
+    let role = permissions
+        .create_role(CreateRole {
+            name: "rust-catalog-operator".to_owned(),
+            description: None,
+            permissions: vec![Permission {
+                action: "manage".to_owned(),
+                resource: "product".to_owned(),
+                ..Permission::default()
+            }],
+        })
+        .await
+        .unwrap();
+    permissions
+        .assign(&format!("user:{merchant}"), &role.name, None)
+        .await
+        .unwrap();
     let operator = app.clone().layer(Extension(TrustedProductClaims {
         user: admin,
         permissions: vec!["product:manage".to_owned()],
@@ -172,7 +275,7 @@ async fn contract(db: Arc<dyn Database>, dialect: Dialect, fixture: &str) {
 
     assert_eq!(call(&app, "GET", &path, None, Value::Null).await.1, product);
     let changed_name = "  rust catalog name  ";
-    let updated = call(&operator, "PATCH", &path, Some(&admin_token),
+    let updated = call(&app, "PATCH", &path, Some(&merchant_token),
         json!({"name":changed_name,"status":"active","inventory":null,"price":1899,"description":"rust catalog product"})).await;
     assert_eq!(updated.0, StatusCode::OK);
     assert_eq!(updated.1["status"], "active");

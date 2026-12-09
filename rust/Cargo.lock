@@ -6707,6 +6707,7 @@ dependencies = [
  "molecule-api",
  "molecule-api-auth",
  "molecule-api-jwt-jsonwebtoken",
+ "molecule-api-permissions-custom",
  "molecule-api-sqlx",
  "molecule-api-utilities",
  "serde",
