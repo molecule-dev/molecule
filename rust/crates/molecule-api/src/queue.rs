@@ -265,6 +265,16 @@ pub enum Disposition {
 /// Provider-owned acknowledgement. The caller consumes a receipt exactly once.
 pub trait Receipt: Send + Sync {
     fn complete(self: Box<Self>, disposition: Disposition) -> QueueFuture<'static, ()>;
+
+    /// Settle an uncaught subscriber failure using the owning provider's retry policy.
+    fn handler_failed(self: Box<Self>, receive_count: Option<u32>) -> QueueFuture<'static, ()> {
+        let disposition = if receive_count.unwrap_or(1) < 2 {
+            Disposition::Retry
+        } else {
+            Disposition::Reject
+        };
+        self.complete(disposition)
+    }
 }
 
 /// A message and its one-use acknowledgement handle.
@@ -308,6 +318,10 @@ impl Delivery {
     /// Reject a delivery without returning it to the active queue.
     pub fn reject(self) -> QueueFuture<'static, ()> {
         self.receipt.complete(Disposition::Reject)
+    }
+
+    fn handler_failed(self) -> QueueFuture<'static, ()> {
+        self.receipt.handler_failed(self.receive_count)
     }
 }
 
@@ -386,10 +400,8 @@ pub fn subscribe(
                     for delivery in deliveries {
                         let result = if handler(&delivery).await.is_ok() {
                             delivery.ack().await
-                        } else if delivery.receive_count.unwrap_or(1) < 2 {
-                            delivery.nack().await
                         } else {
-                            delivery.reject().await
+                            delivery.handler_failed().await
                         };
                         if matches!(result, Err(QueueError::Closed)) {
                             return;

@@ -8513,6 +8513,11 @@
         "mode": "local-live",
         "path": "rust/crates/queue/tests/queue_contract.rs",
         "receipt": "rust/evidence/postgres-resources-redis-hls-hosted-live.json"
+      },
+      {
+        "case": "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
       }
     ],
     "implementation": [
@@ -8539,6 +8544,11 @@
       },
       {
         "case": "memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_delivery",
+        "mode": "contract",
+        "path": "rust/crates/queue/tests/queue_contract.rs"
+      },
+      {
+        "case": "memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap",
         "mode": "contract",
         "path": "rust/crates/queue/tests/queue_contract.rs"
       }

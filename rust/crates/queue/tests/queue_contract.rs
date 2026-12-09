@@ -508,6 +508,68 @@ async fn memory_dead_letter_retains_payload_attributes_and_id_after_exhausted_de
     terminal.ack().await.unwrap();
 }
 
+#[tokio::test(start_paused = true)]
+async fn memory_subscriber_failures_wait_for_the_configured_retry_and_delivery_cap() {
+    let retry = Duration::from_secs(2);
+    let provider = Memory::new(MemoryOptions {
+        redelivery_delay: Duration::ZERO,
+        handler_failure_redelivery_delay: retry,
+        ..MemoryOptions::default()
+    });
+    let dead = QueueName::new("rust-memory-subscriber-dead").unwrap();
+    let dead_queue = provider.queue(dead.clone()).await.unwrap();
+    let queue = provider
+        .create_queue(
+            QueueName::new("rust-memory-subscriber-source").unwrap(),
+            CreateOptions {
+                dead_letter_queue: Some(DeadLetterQueue {
+                    name: dead,
+                    max_receive_count: NonZeroU32::new(3).unwrap(),
+                }),
+                ..CreateOptions::default()
+            },
+        )
+        .await
+        .unwrap();
+    let (events, mut observed) = mpsc::unbounded_channel();
+    let subscription = subscribe(queue.clone(), ReceiveOptions::default(), move |delivery| {
+        events
+            .send((delivery.receive_count, tokio::time::Instant::now()))
+            .unwrap();
+        Box::pin(async { Err(QueueError::Unavailable) })
+    });
+    let id = queue
+        .send(Message::new(json!("rust-subscriber-poison")))
+        .await
+        .unwrap();
+    let mut previous = None;
+    for expected in 1..=3 {
+        let (count, time) = tokio::time::timeout(Duration::from_secs(4), observed.recv())
+            .await
+            .unwrap()
+            .unwrap();
+        assert_eq!(count, Some(expected));
+        if let Some(previous) = previous {
+            assert!(time - previous >= retry);
+        }
+        previous = Some(time);
+    }
+    let terminal = dead_queue
+        .receive(ReceiveOptions {
+            wait: Duration::from_secs(2),
+            ..ReceiveOptions::default()
+        })
+        .await
+        .unwrap()
+        .pop()
+        .unwrap();
+    assert_eq!(terminal.id, id);
+    assert_eq!(terminal.body, "rust-subscriber-poison");
+    terminal.ack().await.unwrap();
+    subscription.unsubscribe().await;
+    assert!(observed.try_recv().is_err());
+}
+
 #[tokio::test]
 #[ignore = "requires isolated RabbitMQ backing service in RABBITMQ_URL"]
 async fn rabbitmq_live_queue_contract() {

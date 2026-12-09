@@ -25,6 +25,7 @@ pub struct MemoryOptions {
     pub visibility_timeout: Duration,
     pub max_receive_count: NonZeroU32,
     pub redelivery_delay: Duration,
+    pub handler_failure_redelivery_delay: Duration,
 }
 
 impl Default for MemoryOptions {
@@ -33,6 +34,7 @@ impl Default for MemoryOptions {
             visibility_timeout: Duration::from_secs(30),
             max_receive_count: NonZeroU32::new(3).expect("three attempts"),
             redelivery_delay: Duration::ZERO,
+            handler_failure_redelivery_delay: Duration::from_secs(1),
         }
     }
 }
@@ -584,6 +586,22 @@ struct MemoryReceipt {
 
 impl Receipt for MemoryReceipt {
     fn complete(self: Box<Self>, disposition: Disposition) -> QueueFuture<'static, ()> {
+        let redelivery_delay = self.shared.options.redelivery_delay;
+        (*self).settle(disposition, redelivery_delay)
+    }
+
+    fn handler_failed(self: Box<Self>, _: Option<u32>) -> QueueFuture<'static, ()> {
+        let failure_delay = self.shared.options.handler_failure_redelivery_delay;
+        (*self).settle(Disposition::Retry, failure_delay)
+    }
+}
+
+impl MemoryReceipt {
+    fn settle(
+        self,
+        disposition: Disposition,
+        redelivery_delay: Duration,
+    ) -> QueueFuture<'static, ()> {
         Box::pin(async move {
             let (exhausted, settled) = {
                 let mut state = self
@@ -597,7 +615,7 @@ impl Receipt for MemoryReceipt {
                 let now = Instant::now();
                 let retry_visible = if matches!(disposition, Disposition::Retry) {
                     Some(
-                        now.checked_add(self.shared.options.redelivery_delay)
+                        now.checked_add(redelivery_delay)
                             .ok_or(QueueError::InvalidMessage)?,
                     )
                 } else {
