@@ -47,12 +47,19 @@ async fn vendor(
         serde_json::from_slice(&bytes).unwrap()
     };
     let reply = match (path, &method) {
+        ("/v1/rooms", &Method::POST) if body["name"] == "rust-disable-recording" => Json(json!({
+            "name":body["name"],"url":"https://demo.daily.example/rust-disable-recording","config":{}
+        })).into_response(),
         ("/v1/rooms", &Method::POST) => Json(json!({
             "name":body["name"],"url":"https://demo.daily.example/rust-room","privacy":"private",
             "config":{"exp":1_767_225_600,"max_participants":6,"enable_recording":"cloud"}
         })).into_response(),
         ("/v1/rooms/rust%2Froom", &Method::GET) => Json(json!({
             "name":"rust/room","url":"https://demo.daily.example/rust-room","config":{"enable_recording":"off"}
+        })).into_response(),
+        ("/v1/rooms/rust-disable-recording", &Method::GET) => Json(json!({
+            "name":"rust-disable-recording","url":"https://demo.daily.example/rust-disable-recording",
+            "config":{"enable_recording":null}
         })).into_response(),
         ("/v1/rooms/rust%2Froom", &Method::DELETE) => StatusCode::NO_CONTENT.into_response(),
         ("/v1/rooms/rust-missing", _) => StatusCode::NOT_FOUND.into_response(),
@@ -108,6 +115,38 @@ async fn fixture() -> (
     let url = format!("http://{}", listener.local_addr().unwrap());
     let server = tokio::spawn(async move { axum::serve(listener, router).await.unwrap() });
     (url, calls, server)
+}
+
+#[tokio::test]
+async fn daily_disables_recording_with_explicit_null_and_reads_both_response_shapes() {
+    let (url, mut calls, server) = fixture().await;
+    let provider = Daily::new(
+        "rust-daily-key",
+        DailyConfig {
+            base_url: format!("{url}/v1"),
+            ..DailyConfig::default()
+        },
+    )
+    .unwrap();
+    let result = provider
+        .create_room(&CreateRoomOptions {
+            name: Some("rust-disable-recording".to_owned()),
+            recording: Some(false),
+            ..CreateRoomOptions::default()
+        })
+        .await
+        .unwrap();
+    assert_eq!(result.room.recording, Some(false));
+    let call = calls.recv().await.unwrap();
+    assert_eq!(call.body["properties"], json!({"enable_recording":null}));
+    let room = provider
+        .get_room("rust-disable-recording")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(room.recording, Some(false));
+    assert_eq!(calls.recv().await.unwrap().method, Method::GET);
+    server.abort();
 }
 
 #[tokio::test]
@@ -368,7 +407,7 @@ async fn livekit_enforces_private_rooms_signs_scoped_tokens_and_maps_egress() {
     server.abort();
 }
 
-async fn isolate_live_room(provider: &dyn VideoRoomsProvider) {
+async fn isolate_live_room(provider: &dyn VideoRoomsProvider, recording: Option<bool>) {
     let name = format!("rust-{}", Uuid::new_v4().simple());
     let expiry = Utc::now() + TimeDelta::minutes(10);
     let created = provider
@@ -377,7 +416,7 @@ async fn isolate_live_room(provider: &dyn VideoRoomsProvider) {
             expires_at: Some(expiry),
             max_participants: Some(2),
             privacy: Some(Privacy::Private),
-            recording: None,
+            recording,
         })
         .await;
     if created.is_err() {
@@ -402,6 +441,9 @@ async fn isolate_live_room(provider: &dyn VideoRoomsProvider) {
     }
     let absent = provider.get_room(&name).await;
     assert_eq!(created.room.name, name);
+    if let Some(recording) = recording {
+        assert_eq!(created.room.recording, Some(recording));
+    }
     assert_eq!(found.unwrap().unwrap().name, name);
     assert!(!token.unwrap().expose().is_empty());
     assert!(recordings.unwrap().is_empty());
@@ -412,12 +454,12 @@ async fn isolate_live_room(provider: &dyn VideoRoomsProvider) {
 #[ignore = "requires an explicitly configured Daily.co test account"]
 async fn daily_live_creates_reads_lists_and_removes_an_isolated_room() {
     let provider = Daily::from_env().unwrap();
-    isolate_live_room(&provider).await;
+    isolate_live_room(&provider, Some(false)).await;
 }
 
 #[tokio::test]
 #[ignore = "requires an explicitly configured LiveKit test project"]
 async fn livekit_live_creates_reads_lists_and_removes_an_isolated_room() {
     let provider = LiveKit::from_env().unwrap();
-    isolate_live_room(&provider).await;
+    isolate_live_room(&provider, None).await;
 }

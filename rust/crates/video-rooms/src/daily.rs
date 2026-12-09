@@ -12,7 +12,7 @@ use molecule_api::{
     },
 };
 use molecule_api_http::{ServiceClient, accepted, ai_transport::secure_endpoint, json, send};
-use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Deserializer, Serialize};
 use url::Url;
 
 pub struct DailyConfig {
@@ -61,8 +61,18 @@ struct Properties {
     exp: Option<i64>,
     #[serde(skip_serializing_if = "Option::is_none")]
     max_participants: Option<u32>,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    enable_recording: Option<String>,
+    #[serde(
+        default,
+        deserialize_with = "explicit_recording_setting",
+        skip_serializing_if = "Option::is_none"
+    )]
+    enable_recording: Option<Option<String>>,
+}
+
+fn explicit_recording_setting<'de, D: Deserializer<'de>>(
+    deserializer: D,
+) -> Result<Option<Option<String>>, D::Error> {
+    Option::<String>::deserialize(deserializer).map(Some)
 }
 
 impl Properties {
@@ -98,7 +108,9 @@ impl From<RoomWire> for Room {
             privacy: room.privacy,
             expires_at: config.exp.and_then(|ts| DateTime::from_timestamp(ts, 0)),
             max_participants: config.max_participants,
-            recording: config.enable_recording.map(|value| value != "off"),
+            recording: config
+                .enable_recording
+                .map(|mode| mode.is_some_and(|value| value != "off")),
         }
     }
 }
@@ -173,15 +185,16 @@ impl VideoRoomsProvider for Daily {
                 max_participants: options.max_participants,
                 enable_recording: options
                     .recording
-                    .map(|value| if value { "cloud" } else { "off" }.to_owned()),
+                    .map(|enabled| enabled.then(|| "cloud".to_owned())),
             },
         };
         let request = self.0.request(Method::POST, &["rooms"])?.json(&request);
         let room: RoomWire = json(accepted(send(request).await?)?).await?;
-        Ok(RoomCreated {
-            room: room.into(),
-            token: None,
-        })
+        let mut room: Room = room.into();
+        if options.recording == Some(false) && room.recording.is_none() {
+            room.recording = Some(false);
+        }
+        Ok(RoomCreated { room, token: None })
     }
 
     async fn delete_room(&self, name: &str) -> Result<(), VideoRoomError> {
