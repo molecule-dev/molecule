@@ -18,6 +18,11 @@ import (
 
 type Middleware = func(http.Handler) http.Handler
 
+const ErrorResponderCategory = "server:error-responder"
+
+// ErrorResponder writes an error before the response has been committed.
+type ErrorResponder func(http.ResponseWriter, any)
+
 type Options struct {
 	Registry         *bond.Registry
 	Setup            func(context.Context, *bond.Registry) error
@@ -56,7 +61,11 @@ func New(ctx context.Context, options Options) (http.Handler, error) {
 	if api == nil {
 		api = chiserver.NewRouter()
 	}
-	root.Use(recoverRequest, secureResponseHeaders(options.Production), addressContext(options.ClientAddress))
+	responder, found := bond.Get[ErrorResponder](registry, ErrorResponderCategory)
+	if !found {
+		responder = internalServerError
+	}
+	root.Use(recoverRequest(responder), secureResponseHeaders(options.Production), addressContext(options.ClientAddress))
 	routes := chi.Router(root)
 	if options.BeforeBodyParser != nil {
 		root.Use(cors, cookies)
@@ -167,19 +176,45 @@ func (w *commitWriter) Hijack() (net.Conn, *bufio.ReadWriter, error) {
 	return conn, stream, err
 }
 
-func recoverRequest(next http.Handler) http.Handler {
-	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		writer := &commitWriter{ResponseWriter: w}
-		defer func() {
-			if failure := recover(); failure != nil {
-				if failure == http.ErrAbortHandler || writer.committed {
-					panic(http.ErrAbortHandler)
+func recoverRequest(respond ErrorResponder) Middleware {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			writer := &commitWriter{ResponseWriter: w}
+			defer func() {
+				if failure := recover(); failure != nil {
+					if failure == http.ErrAbortHandler || writer.committed {
+						panic(http.ErrAbortHandler)
+					}
+					w.Header().Del("Set-Cookie")
+					w.Header().Del("Content-Length")
+					respond(w, failure)
 				}
-				w.Header().Del("Set-Cookie")
-				w.Header().Del("Content-Length")
-				httpmiddleware.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal Server Error"})
+			}()
+			next.ServeHTTP(writer, r)
+		})
+	}
+}
+
+// ExpressErrorResponder preserves standard authorization failures and tagged errors.
+func ExpressErrorResponder(w http.ResponseWriter, failure any) {
+	if message, ok := failure.(string); ok && (message == "Unauthorized" || message == "Unauthorized.") {
+		w.Header().Set("Content-Type", "text/html; charset=utf-8")
+		w.WriteHeader(http.StatusUnauthorized)
+		_, _ = w.Write([]byte(message))
+		return
+	}
+	if err, ok := failure.(error); ok {
+		if tagged, public := httpmiddleware.ClassifyTaggedError(err); public {
+			if tagged.Body.Error == "" {
+				tagged.Body.Error = "Error"
 			}
-		}()
-		next.ServeHTTP(writer, r)
-	})
+			httpmiddleware.WriteJSON(w, tagged.Status, tagged.Body)
+			return
+		}
+	}
+	internalServerError(w, failure)
+}
+
+func internalServerError(w http.ResponseWriter, _ any) {
+	httpmiddleware.WriteJSON(w, http.StatusInternalServerError, map[string]string{"error": "Internal Server Error"})
 }

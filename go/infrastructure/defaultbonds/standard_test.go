@@ -4,6 +4,9 @@ import (
 	"context"
 	"crypto/rand"
 	"encoding/json"
+	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/mail"
@@ -155,5 +158,66 @@ func TestStandardBondsRequireExplicitMailFallback(t *testing.T) {
 	options.Env = map[string]string{"MAILGUN_DOMAIN": "go-sample.example"}
 	if _, err := defaultbonds.NewStandard(options); err == nil {
 		t.Fatal("partial Mailgun configuration silently installed local capture")
+	}
+}
+
+type fixtureTaggedFailure struct{ status int }
+
+func (*fixtureTaggedFailure) Error() string    { return "Go fixture configuration required" }
+func (*fixtureTaggedFailure) ErrorKey() string { return "config.notConfigured" }
+func (failure *fixtureTaggedFailure) StatusCode() int {
+	return failure.status
+}
+
+func TestStandardBondsRespondToTaggedAndAuthorizationErrors(t *testing.T) {
+	registry, err := defaultbonds.NewStandard(defaultbonds.StandardOptions{
+		SecretValues: map[string]string{"JWT_SECRET": rand.Text() + rand.Text()},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var nilFailure *fixtureTaggedFailure
+	fixtures := []struct {
+		path    string
+		failure any
+		status  int
+		body    string
+	}{
+		{"/go-unauthorized", "Unauthorized", http.StatusUnauthorized, "Unauthorized"},
+		{"/go-translated-unauthorized", "Unauthorized.", http.StatusUnauthorized, "Unauthorized."},
+		{"/go-missing-config", fmt.Errorf("go-private wrapper: %w", &fixtureTaggedFailure{http.StatusServiceUnavailable}),
+			http.StatusServiceUnavailable, `{"error":"Go fixture configuration required","errorKey":"config.notConfigured"}`},
+		{"/go-invalid-status", &fixtureTaggedFailure{http.StatusOK}, http.StatusInternalServerError, `{"error":"Internal Server Error"}`},
+		{"/go-absent-tag", nilFailure, http.StatusInternalServerError, `{"error":"Internal Server Error"}`},
+		{"/go-internal-failure", errors.New("go-internal fixture details"), http.StatusInternalServerError, `{"error":"Internal Server Error"}`},
+	}
+	handler, err := defaulthttp.New(t.Context(), defaulthttp.Options{Registry: registry,
+		Mount: func(_ context.Context, router chi.Router) error {
+			for _, fixture := range fixtures {
+				router.Get(fixture.path, func(w http.ResponseWriter, _ *http.Request) {
+					w.Header().Set("Set-Cookie", "go-unsent=discarded")
+					panic(fixture.failure)
+				})
+			}
+			return nil
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	server := httptest.NewServer(handler)
+	t.Cleanup(server.Close)
+	for _, fixture := range fixtures {
+		t.Run(fixture.path[1:], func(t *testing.T) {
+			response, err := server.Client().Get(server.URL + "/api" + fixture.path)
+			if err != nil {
+				t.Fatal("the live server closed the error response")
+			}
+			defer response.Body.Close()
+			body, err := io.ReadAll(io.LimitReader(response.Body, 1024))
+			if err != nil || response.StatusCode != fixture.status || string(body) != fixture.body || response.Header.Get("Set-Cookie") != "" {
+				t.Fatalf("the error response did not match its public contract, status %d", response.StatusCode)
+			}
+		})
 	}
 }

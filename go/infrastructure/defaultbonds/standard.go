@@ -26,6 +26,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/core/twofactor"
 	"github.com/molecule-dev/molecule/go/infrastructure/bond"
+	"github.com/molecule-dev/molecule/go/infrastructure/defaulthttp"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 )
 
@@ -140,6 +141,7 @@ func NewStandard(options StandardOptions) (*bond.Registry, error) {
 		bond.Register(registry, httpmiddleware.CookieFactoryCategory, httpmiddleware.NewCookieParser),
 		bond.Register(registry, httpmiddleware.CORSCategory, cors),
 		bond.Register(registry, httpmiddleware.CORSFactoryCategory, httpmiddleware.NewExpressCORS),
+		bond.Register[defaulthttp.ErrorResponder](registry, defaulthttp.ErrorResponderCategory, defaulthttp.ExpressErrorResponder),
 		bond.Register(registry, ratelimit.Category, limits),
 	); err != nil {
 		return nil, err
