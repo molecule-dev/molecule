@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/permissions"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/forumthread"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteForumThreadsHTTP(t *testing.T) {
@@ -71,13 +72,48 @@ func forumThreadsHTTP(t *testing.T, pool database.Pool) {
 	}
 	f.call(401, "GET", "/api/threads", "", "")
 	f.call(200, "GET", api, "", "")
-	f.call(400, "GET", api+"?limit=101", "", "")
+	checkIssues := func(method, path, token, body string, expected ...validation.Issue) {
+		t.Helper()
+		response := f.call(400, method, path, token, body)
+		var actual struct {
+			Error  string             `json:"error"`
+			Errors []validation.Issue `json:"errors"`
+		}
+		if err := json.Unmarshal(response.Body.Bytes(), &actual); err != nil || actual.Error != "Validation failed" || len(actual.Errors) != len(expected) {
+			t.Fatalf("unexpected forum validation response: %s", response.Body.String())
+		}
+		for index, issue := range expected {
+			if actual.Errors[index] != issue {
+				t.Fatalf("forum issue %d = %+v, want %+v", index, actual.Errors[index], issue)
+			}
+		}
+	}
+	checkIssues("GET", api+"?category_id=go-wrong&sort=go-unknown&page=1.5&limit=101", "", "",
+		validation.Issue{Field: "category_id", Code: "invalid_format", Message: "Invalid UUID"},
+		validation.Issue{Field: "sort", Code: "invalid_value", Message: `Invalid option: expected one of "recent"|"top"|"pinned"`},
+		validation.Issue{Field: "page", Code: "invalid_type", Message: "Invalid input: expected int, received number"},
+		validation.Issue{Field: "limit", Code: "too_big", Message: "Too big: expected number to be <=100"})
+	f.call(200, "GET", api+"?page=1.0&limit=0x19", "", "")
+	checkIssues("POST", api, "", `{"Title":"go-unknown","body":null,"category_id":false}`,
+		validation.Issue{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
+		validation.Issue{Field: "body", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		validation.Issue{Field: "category_id", Code: "invalid_type", Message: "Invalid input: expected string, received boolean"})
 	f.call(401, "POST", api, "", `{"title":"Go invalid","body":"Go unauthorized"}`)
 	first := read(f.call(201, "POST", api, authorToken, `{"title":"Go Café","body":"Go forum fixture","author_id":"go-forged","is_pinned":true,"status":"locked"}`).Body.Bytes())
 	if first.AuthorID != author || first.Slug != "go-cafe" || first.Pinned || first.Status != forumthread.Open {
 		t.Fatal("new thread trusted caller-supplied privileges or omitted the stable slug")
 	}
 	path := api + "/" + first.ID
+	checkIssues("PUT", path, authorToken, `{"title":null,"status":"unknown","is_pinned":1}`,
+		validation.Issue{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
+		validation.Issue{Field: "status", Code: "invalid_value", Message: `Invalid option: expected one of "open"|"closed"|"locked"|"archived"`},
+		validation.Issue{Field: "is_pinned", Code: "invalid_type", Message: "Invalid input: expected boolean, received number"})
+	checkIssues("POST", path+"/replies", authorToken, `{"body":"","parent_reply_id":42}`,
+		validation.Issue{Field: "body", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		validation.Issue{Field: "parent_reply_id", Code: "invalid_type", Message: "Invalid input: expected string, received number"})
+	checkIssues("POST", path+"/vote", authorToken, `{"value":"1"}`,
+		validation.Issue{Field: "value", Code: "invalid_union", Message: "Invalid input"})
+	f.call(404, "POST", api+"/00000000-0000-4000-8000-000000000001/vote", authorToken, `{"value":1.0}`)
 	f.call(404, "PUT", path, authorToken, `{"status":"locked"}`)
 	f.call(404, "DELETE", path, otherToken, "")
 	f.call(200, "PUT", path, authorToken, `{"title":"Go edited overview"}`)
@@ -123,6 +159,15 @@ func forumThreadsHTTP(t *testing.T, pool database.Pool) {
 
 	store := pool.(database.Stores).DataStore().(database.TransactionalDataStore)
 	svc := forumthread.New(store, access, nil)
+	if err := svc.IncrementViewCount(t.Context(), second.ID); err != nil {
+		t.Fatal("the standalone view increment failed")
+	}
+	if err := svc.IncrementViewCount(t.Context(), "00000000-0000-4000-8000-000000000001"); err != nil {
+		t.Fatal("the standalone view increment changed the missing-thread behavior")
+	}
+	if observed, err := svc.Read(t.Context(), second.ID, false); err != nil || observed.ViewCount != 1 {
+		t.Fatal("the standalone view increment did not persist")
+	}
 	var wg sync.WaitGroup
 	for round := range 12 {
 		wg.Go(func() {

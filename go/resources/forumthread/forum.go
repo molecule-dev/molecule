@@ -2,6 +2,7 @@ package forumthread
 
 import (
 	"context"
+	"errors"
 	"strings"
 	"time"
 	"unicode/utf16"
@@ -86,6 +87,15 @@ func (s *Service) Read(ctx context.Context, id string, countView bool) (Thread, 
 		return err
 	})
 	return out, err
+}
+
+// IncrementViewCount records a view without fetching a thread for its caller.
+func (s *Service) IncrementViewCount(ctx context.Context, id string) error {
+	_, err := s.Read(ctx, id, true)
+	if errors.Is(err, ErrNotFound) {
+		return nil
+	}
+	return err
 }
 
 func (s *Service) Create(ctx context.Context, user string, input NewThread) (Thread, error) {
@@ -247,7 +257,7 @@ func validStatus(status Status) bool {
 	return status == Open || status == Closed || status == Locked || status == Archived
 }
 func valid(body string, maximum int) bool {
-	return strings.TrimSpace(body) != "" && len(utf16.Encode([]rune(body))) <= maximum
+	return strings.TrimSpace(body) != "" && !strings.ContainsRune(body, 0) && len(utf16.Encode([]rune(body))) <= maximum
 }
 
 func decodeThread(row database.Record) Thread {

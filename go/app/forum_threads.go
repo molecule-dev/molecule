@@ -4,11 +4,11 @@ import (
 	"errors"
 	"net/http"
 	"regexp"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
+	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/resources/forumthread"
 )
 
@@ -59,34 +59,30 @@ func forumThreadPath(configured string, privateThreads bool) (string, error) {
 
 func (h handlers) mountForumThreads(r chi.Router) {
 	base := h.forumPath
+	require := func(next authenticatedHandler) http.HandlerFunc {
+		return h.auth.requireWithError(next, func(w http.ResponseWriter) {
+			forumResponse(w, http.StatusUnauthorized, nil, forumthread.ErrUnauthorized, "")
+		})
+	}
 	r.Get(base, h.forumList)
 	r.Get(base+"/{id}", h.forumRead)
 	r.Get(base+"/{id}/replies", h.forumReplies)
-	r.Post(base, h.auth.require(h.forumCreate))
-	r.Put(base+"/{id}", h.auth.require(h.forumUpdate))
-	r.Delete(base+"/{id}", h.auth.require(h.forumDelete))
-	r.Post(base+"/{id}/replies", h.auth.require(h.forumReply))
-	r.Delete(base+"/replies/{id}", h.auth.require(h.forumDeleteReply))
-	r.Post(base+"/{id}/vote", h.auth.require(h.forumVote(forumthread.ThreadVote)))
-	r.Post(base+"/replies/{id}/vote", h.auth.require(h.forumVote(forumthread.ReplyVote)))
+	r.Post(base, validatedResourceBody(require, forumthread.DecodeCreate, h.forumCreate))
+	r.Put(base+"/{id}", validatedResourceBody(require, forumthread.DecodeUpdate, h.forumUpdate))
+	r.Delete(base+"/{id}", require(h.forumDelete))
+	r.Post(base+"/{id}/replies", validatedResourceBody(require, forumthread.DecodeReply, h.forumReply))
+	r.Delete(base+"/replies/{id}", require(h.forumDeleteReply))
+	r.Post(base+"/{id}/vote", validatedResourceBody(require, forumthread.DecodeVote, h.forumVote(forumthread.ThreadVote)))
+	r.Post(base+"/replies/{id}/vote", validatedResourceBody(require, forumthread.DecodeVote, h.forumVote(forumthread.ReplyVote)))
 }
 
 func (h handlers) forumList(w http.ResponseWriter, r *http.Request) {
-	query := r.URL.Query()
-	page, limit := 1, 25
-	var err error
-	if query.Has("page") {
-		page, err = strconv.Atoi(query.Get("page"))
-	}
-	if err == nil && query.Has("limit") {
-		limit, err = strconv.Atoi(query.Get("limit"))
-	}
-	if err != nil || page < 1 || limit < 1 {
-		forumResponse(w, 400, nil, forumthread.ErrInput, "")
+	query, issues := forumthread.DecodeQuery(r.URL.Query())
+	if len(issues) != 0 {
+		validationmiddleware.WriteFailure(w, validationmiddleware.Options{}, issues)
 		return
 	}
-	result, err := h.forum.List(r.Context(), forumthread.Query{CategoryID: query.Get("category_id"),
-		Status: forumthread.Status(query.Get("status")), Sort: query.Get("sort"), Page: page, Limit: limit})
+	result, err := h.forum.List(r.Context(), query)
 	forumResponse(w, 200, result, err, "Thread not found")
 }
 
@@ -100,20 +96,12 @@ func (h handlers) forumReplies(w http.ResponseWriter, r *http.Request) {
 	forumResponse(w, 200, result, err, "Thread not found")
 }
 
-func (h handlers) forumCreate(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input forumthread.NewThread
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) forumCreate(w http.ResponseWriter, r *http.Request, viewer identity, input forumthread.NewThread) {
 	result, err := h.forum.Create(r.Context(), viewer.UserID, input)
 	forumResponse(w, 201, result, err, "Thread not found")
 }
 
-func (h handlers) forumUpdate(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input forumthread.UpdateThread
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) forumUpdate(w http.ResponseWriter, r *http.Request, viewer identity, input forumthread.UpdateThread) {
 	result, err := h.forum.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	forumResponse(w, 200, result, err, "Thread not found")
 }
@@ -123,11 +111,7 @@ func (h handlers) forumDelete(w http.ResponseWriter, r *http.Request, viewer ide
 	forumResponse(w, 204, nil, err, "Thread not found")
 }
 
-func (h handlers) forumReply(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input forumthread.NewReply
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) forumReply(w http.ResponseWriter, r *http.Request, viewer identity, input forumthread.NewReply) {
 	result, err := h.forum.Reply(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	forumResponse(w, 201, result, err, "Thread not found")
 }
@@ -137,19 +121,13 @@ func (h handlers) forumDeleteReply(w http.ResponseWriter, r *http.Request, viewe
 	forumResponse(w, 204, nil, err, "Reply not found")
 }
 
-func (h handlers) forumVote(target forumthread.Target) authenticatedHandler {
+func (h handlers) forumVote(target forumthread.Target) func(http.ResponseWriter, *http.Request, identity, int64) {
 	message := "Thread not found"
 	if target == forumthread.ReplyVote {
 		message = "Reply not found"
 	}
-	return func(w http.ResponseWriter, r *http.Request, viewer identity) {
-		var input struct {
-			Value int64 `json:"value"`
-		}
-		if !httpmiddleware.ParseJSON(r, w, &input) {
-			return
-		}
-		result, err := h.forum.CastVote(r.Context(), viewer.UserID, target, chi.URLParam(r, "id"), input.Value)
+	return func(w http.ResponseWriter, r *http.Request, viewer identity, value int64) {
+		result, err := h.forum.CastVote(r.Context(), viewer.UserID, target, chi.URLParam(r, "id"), value)
 		forumResponse(w, 200, result, err, message)
 	}
 }
@@ -157,13 +135,17 @@ func (h handlers) forumVote(target forumthread.Target) authenticatedHandler {
 func forumResponse(w http.ResponseWriter, status int, result any, err error, missing string) {
 	switch {
 	case errors.Is(err, forumthread.ErrNotFound):
-		httpmiddleware.WriteJSON(w, 404, object{"error": missing})
+		key := "thread.notFound"
+		if missing == "Reply not found" {
+			key = "reply.notFound"
+		}
+		httpmiddleware.WriteJSON(w, 404, object{"error": httpmiddleware.ErrorMessage(w, key, missing)})
 	case errors.Is(err, forumthread.ErrUnavailable):
-		httpmiddleware.WriteJSON(w, 400, object{"error": "Thread is closed for replies"})
+		httpmiddleware.WriteJSON(w, 400, object{"error": httpmiddleware.ErrorMessage(w, "thread.locked", "Thread is closed for replies")})
 	case errors.Is(err, forumthread.ErrInput):
 		httpmiddleware.WriteJSON(w, 400, object{"error": "Invalid forum request"})
 	case errors.Is(err, forumthread.ErrUnauthorized):
-		unauthorized(w)
+		httpmiddleware.WriteJSON(w, 401, object{"error": httpmiddleware.ErrorMessage(w, "resource.error.unauthorized", "Unauthorized.")})
 	case err != nil:
 		httpmiddleware.WriteJSON(w, 500, object{"error": "Forum operation failed"})
 	case status == 204:
