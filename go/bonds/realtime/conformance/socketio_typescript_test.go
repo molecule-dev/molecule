@@ -34,7 +34,8 @@ func TestPublishedMoleculeSocketIOClientLive(t *testing.T) {
 			t.Cleanup(server.Close)
 			t.Cleanup(func() { _ = provider.Close() })
 			provider.OnJoinRequest(func(_ context.Context, request realtime.JoinRequest) (bool, error) {
-				return request.Room == "go-published-room" && request.Auth["marker"] == "go-room-member", nil
+				return (request.Room == "go-published-room" || request.Room == "go-release-control") &&
+					request.Auth["marker"] == "go-room-member", nil
 			})
 			messages := make(chan string, 1)
 			provider.OnMessage(func(ctx context.Context, room, client string, event string, payload json.RawMessage) {
@@ -43,7 +44,7 @@ func TestPublishedMoleculeSocketIOClientLive(t *testing.T) {
 						messages <- string(payload)
 					}
 				}
-				if room == "" && event == "go-left-control" {
+				if room == "go-release-control" && event == "go-left-control" {
 					_ = provider.SendTo(ctx, client, "go-left-ack", len(provider.Presence("go-published-room")) == 0)
 				}
 			})
@@ -87,8 +88,10 @@ try {
   assert.deepEqual(incoming,{message:'go-published-client'});
   assert.equal(leaked,false);
   stage = 'leave';
+  const control = 'go-release-control';
+  await owner.joinRoom(control);
   await owner.leaveRoom(room);
-  owner.send('go-left-control',{});
+  owner.sendTo(control,'go-left-control',{});
   await waitFor(() => left !== undefined);
   assert.equal(left,true);
   assert.deepEqual(owner.getPresence(room),[]);
