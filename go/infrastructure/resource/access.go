@@ -1,4 +1,4 @@
-// Package resource provides app-scoped rules for polymorphic resource access.
+// Package resource provides structured HTTP handlers and app-scoped resource access rules.
 package resource
 
 import (

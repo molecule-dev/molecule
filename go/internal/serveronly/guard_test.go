@@ -24,6 +24,7 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"deploy-target-s3", "bonds/deploytarget/s3"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
+		{"resource", "infrastructure/resource"},
 		{"resource-notification", "resources/notification"},
 		{"resource-medication", "resources/medication"},
 		{"resource-article", "resources/article"},
@@ -175,8 +176,8 @@ WebAssembly.instantiate(fs.readFileSync(host.argv[2]), go.importObject)
 				if name == "logger-axiom" {
 					guarded = guarded || strings.Contains(string(output), "molecule logger-console is server-only")
 				}
-				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" {
-					// These providers initialize server-only HTTP middleware first.
+				if name == "rate-limit-redis" || name == "rate-limit-memory" || name == "wallet-pass" || name == "resource" {
+					// These packages initialize server-only HTTP middleware first.
 					guarded = guarded || strings.Contains(string(output), "molecule http-middleware is server-only")
 				}
 				if name == "fx-rates-ecb" || name == "fx-rates-openexchange" {
