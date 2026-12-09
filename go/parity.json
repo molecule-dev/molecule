@@ -7963,6 +7963,77 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/document-text-pdfjs"
+        },
+        {
+          "mode": "contract",
+          "path": "go/bonds/documenttext/pdfjs/pdf_test.go",
+          "case": "TestPDFMetadataEncodings"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/default-pages",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/empty-bytes",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/empty-password",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/hidden-and-truncated",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/invalid-max-pages",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/invoice",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/malformed-pdf",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/missing-password",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/override-pages",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/password",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/documenttext/pdfjs/published_typescript_test.go",
+          "case": "TestPublishedPDFTextWire/wrong-password",
+          "receipt": "go/evidence/local-live-pdf-text-7055eec95d.json"
         }
       ],
       "implementation": [
