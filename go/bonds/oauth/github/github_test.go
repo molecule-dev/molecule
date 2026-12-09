@@ -33,6 +33,10 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 				_, _ = fmt.Fprint(w, `{"id":"go-person","login":"go-account"}`)
 			case "Bearer go-legacy":
 				_, _ = fmt.Fprint(w, `{"id":37.0,"login":"go-account","email":"go-public@example.test"}`)
+			case "Bearer go-subject-fallback":
+				_, _ = fmt.Fprint(w, `{"id":42,"login":false,"name":{"unused":true},"bio":"Go bio","avatar_url":null,"email":31}`)
+			case "Bearer go-broken-profile":
+				_, _ = fmt.Fprint(w, `{"id":false,"login":"go-account"}`)
 			default:
 				t.Error("GitHub profile did not receive its access token")
 				w.WriteHeader(http.StatusUnauthorized)
@@ -43,6 +47,14 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 			}
 			if r.Header.Get("Authorization") == "Bearer go-legacy" {
 				w.WriteHeader(http.StatusForbidden)
+				return
+			}
+			if r.Header.Get("Authorization") == "Bearer go-subject-fallback" {
+				_, _ = fmt.Fprint(w, `[null,false,{"email":17,"verified":"true","primary":true},{"email":"go-nonprimary@example.test","verified":true},{"email":"go-primary@example.test","primary":true,"verified":true}]`)
+				return
+			}
+			if r.Header.Get("Authorization") == "Bearer go-broken-profile" {
+				t.Error("an invalid upstream profile reached mailbox discovery")
 				return
 			}
 			_, _ = fmt.Fprint(w, `[{"email":"go-unverified@example.test","primary":true},{"email":"go-verified@example.test","verified":true}]`)
@@ -76,6 +88,15 @@ func TestGitHubCallbackAndMailboxDiscovery(t *testing.T) {
 			t.Fatal("GitHub rejected a valid subject or lost the verified mailbox")
 		}
 	}
+	fallback, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-subject-fallback", Verifier: "go-verifier"})
+	if err != nil || fallback.Subject != "42" || fallback.Username != "42@github" || fallback.Name != "" ||
+		fallback.Bio != "Go bio" || fallback.Avatar != "" || !fallback.EmailVerified || fallback.Email != "go-primary@example.test" {
+		t.Fatal("GitHub did not fall back to the provider subject and skip malformed optional fields")
+	}
+	if _, err := provider.Verify(t.Context(), oauth.Exchange{Code: "go-broken-profile", Verifier: "go-verifier"}); err == nil || errors.Is(err, oauth.ErrRejected) {
+		t.Fatal("GitHub classified a malformed upstream profile as a rejected grant")
+	}
+	cfg.EmailURL = "https://example.test/go-protected?api_key=" + credential
 	encoded, err := json.Marshal(cfg)
 	if err != nil || strings.Contains(string(encoded), credential) || strings.Contains(fmt.Sprintf("%#v %#v", cfg, provider), credential) {
 		t.Fatal("GitHub configuration exposed its credential")

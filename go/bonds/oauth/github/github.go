@@ -16,11 +16,14 @@ import (
 const Name = "github"
 
 type Config struct {
-	ClientID                                     string
-	ClientSecret                                 string `json:"-"`
-	AuthorizeURL, TokenURL, ProfileURL, EmailURL string
-	RedirectURI                                  string
-	Client                                       httpclient.Client `json:"-"`
+	ClientID     string
+	ClientSecret string            `json:"-"`
+	AuthorizeURL string            `json:"-"`
+	TokenURL     string            `json:"-"`
+	ProfileURL   string            `json:"-"`
+	EmailURL     string            `json:"-"`
+	RedirectURI  string            `json:"-"`
+	Client       httpclient.Client `json:"-"`
 }
 
 type Provider struct {
@@ -86,10 +89,8 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 		return oauth.User{}, err
 	}
 	type profile struct {
-		ID               json.RawMessage
-		Login, Name, Bio string
-		Avatar           string `json:"avatar_url"`
-		Email            string
+		ID, Login, Name, Bio, Email json.RawMessage
+		Avatar                      json.RawMessage `json:"avatar_url"`
 	}
 	data, err := oauthwire.Profile[profile](ctx, p.wire, "", token)
 	if err != nil {
@@ -97,22 +98,32 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 	}
 	subject := oauthwire.Subject(data.ID)
 	if subject == "" {
-		return oauth.User{}, oauth.ErrRejected
+		return oauth.User{}, oauthwire.ErrUpstream
 	}
-	user := oauth.User{Subject: subject, Username: data.Login + "@" + Name, Name: data.Name, Bio: data.Bio,
-		Avatar: data.Avatar, Email: data.Email, EmailVerified: data.Email != ""}
+	login := textField(data.Login)
+	if login == "" {
+		login = subject
+	}
+	publicEmail := textField(data.Email)
+	user := oauth.User{Subject: subject, Username: login + "@" + Name, Name: textField(data.Name), Bio: textField(data.Bio),
+		Avatar: textField(data.Avatar), Email: publicEmail, EmailVerified: publicEmail != ""}
 	type address struct {
-		Email             string
-		Primary, Verified bool
+		Email, Primary, Verified json.RawMessage
 	}
-	if emails, err := oauthwire.Profile[[]address](ctx, p.wire, p.emails, token); err == nil {
+	if emails, err := oauthwire.Profile[[]json.RawMessage](ctx, p.wire, p.emails, token); err == nil {
 		var preferred string
-		for _, email := range emails {
-			if email.Verified && email.Email != "" {
-				if preferred == "" || email.Primary {
-					preferred = email.Email
+		for _, raw := range emails {
+			var item address
+			if json.Unmarshal(raw, &item) != nil {
+				continue
+			}
+			email := textField(item.Email)
+			if string(item.Verified) == "true" && email != "" {
+				primary := string(item.Primary) == "true"
+				if preferred == "" || primary {
+					preferred = email
 				}
-				if email.Primary {
+				if primary {
 					break
 				}
 			}
@@ -122,4 +133,12 @@ func (p *Provider) Verify(ctx context.Context, exchange oauth.Exchange) (oauth.U
 		}
 	}
 	return user, nil
+}
+
+func textField(raw json.RawMessage) string {
+	var value string
+	if json.Unmarshal(raw, &value) != nil {
+		return ""
+	}
+	return value
 }
