@@ -6962,6 +6962,9 @@
           "@molecule/api-i18n",
           "@molecule/api-logger",
           "@molecule/api-resource"
+        ],
+        "externalImports": [
+          "decimal.js"
         ]
       }
     },

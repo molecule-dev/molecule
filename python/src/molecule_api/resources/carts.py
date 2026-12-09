@@ -279,12 +279,7 @@ class CartRoutes:
         self.carts, self.sessions, self.rate_limit = carts, sessions, rate_limit
 
     async def _actor(self, request: Request) -> str:
-        try:
-            return (await self.sessions.authenticate(request)).user_id
-        except ApiError as error:
-            if error.status != 401:
-                raise
-            raise _error(401, "unauthorized", "Unauthorized") from None
+        return (await self.sessions.authenticate(request)).user_id
 
     def router(self) -> APIRouter:
         router = APIRouter()

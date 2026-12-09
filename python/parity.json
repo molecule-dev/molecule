@@ -9757,7 +9757,7 @@
         "@molecule/api-logger",
         "@molecule/api-resource"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "path": "python/tests/test_carts.py",
@@ -9766,7 +9766,7 @@
         },
         {
           "path": "python/tests/test_carts.py",
-          "case": "parallel item writes preserve one cart and one line for each product and variant without losing quantities",
+          "case": "All eight mounted original Express and FastAPI routes match on live SQLite and PostgreSQL. Concurrent writes preserve one owner cart and separate default and named variants. The shared schema and requests cover decimal totals, coupon rate limits, and cross-account exclusions.",
           "mode": "contract"
         }
       ],

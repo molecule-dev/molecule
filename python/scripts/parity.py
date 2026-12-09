@@ -49,7 +49,7 @@ RESOURCE_SCHEMAS = {
     "api-key": ["api_keys"],
     "article": ["articles"],
     "bookmark": ["bookmarks"],
-    "cart": ["carts"],
+    "cart": ["carts", "cart_coupons"],
     "comment": ["comments", "comment_numbers"],
     "device": ["devices"],
     "device-auth-token": ["device_auth_tokens"],

@@ -1,10 +1,10 @@
-import { findById, findMany, findOne, updateById } from '@molecule/api-database'
+import { updateById } from '@molecule/api-database'
 import { t } from '@molecule/api-i18n'
 import { logger } from '@molecule/api-logger'
 import type { MoleculeRequest, MoleculeResponse } from '@molecule/api-resource'
 
-import type { CartItemRow, CartRow, UpdateCartItemInput } from '../types.js'
-import { assembleCart } from '../utilities.js'
+import { changeItem } from '../cart-store.js'
+import type { UpdateCartItemInput } from '../types.js'
 
 /**
  * Updates the quantity of a specific item in the user's cart.
@@ -22,13 +22,14 @@ export async function updateQuantity(req: MoleculeRequest, res: MoleculeResponse
   }
 
   const itemId = req.params.itemId as string
-  const input = req.body as UpdateCartItemInput
+  const input = (req.body ?? {}) as UpdateCartItemInput
 
   if (
     input.quantity == null ||
     typeof input.quantity !== 'number' ||
     !Number.isInteger(input.quantity) ||
-    input.quantity < 1
+    input.quantity < 1 ||
+    input.quantity > 2_147_483_647
   ) {
     res.status(400).json({
       error: t('cart.error.invalidQuantity', undefined, {
@@ -40,10 +41,10 @@ export async function updateQuantity(req: MoleculeRequest, res: MoleculeResponse
   }
 
   try {
-    const cartRow = await findOne<CartRow>('carts', [
-      { field: 'userId', operator: '=', value: userId },
-    ])
-    if (!cartRow) {
+    const cart = await changeItem(userId, itemId, (id) =>
+      updateById('cart_items', id, { quantity: input.quantity }),
+    )
+    if (cart === 'cart-missing') {
       res.status(404).json({
         error: t('cart.error.notFound', undefined, { defaultValue: 'Cart not found' }),
         errorKey: 'cart.error.notFound',
@@ -51,8 +52,7 @@ export async function updateQuantity(req: MoleculeRequest, res: MoleculeResponse
       return
     }
 
-    const item = await findById<CartItemRow>('cart_items', itemId)
-    if (!item || item.cartId !== cartRow.id) {
+    if (cart === 'item-missing') {
       res.status(404).json({
         error: t('cart.error.itemNotFound', undefined, { defaultValue: 'Cart item not found' }),
         errorKey: 'cart.error.itemNotFound',
@@ -60,19 +60,7 @@ export async function updateQuantity(req: MoleculeRequest, res: MoleculeResponse
       return
     }
 
-    await updateById('cart_items', itemId, { quantity: input.quantity })
-    await updateById('carts', cartRow.id, { updatedAt: new Date().toISOString() })
-
-    const itemRows = await findMany<CartItemRow>('cart_items', {
-      where: [{ field: 'cartId', operator: '=', value: cartRow.id }],
-      orderBy: [{ field: 'createdAt', direction: 'asc' }],
-    })
-
-    const updatedCartRow = (await findOne<CartRow>('carts', [
-      { field: 'id', operator: '=', value: cartRow.id },
-    ]))!
-
-    res.json(assembleCart(updatedCartRow, itemRows))
+    res.json(cart)
   } catch (error) {
     logger.error('Failed to update cart item quantity', { userId, itemId, error })
     res.status(500).json({

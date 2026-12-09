@@ -4,10 +4,47 @@
  * @module
  */
 
+import { Decimal } from 'decimal.js'
+
 import type { AppliedCoupon, Cart, CartItem, CartItemRow, CartRow } from './types.js'
 
 /** Default tax rate (percentage). */
 const TAX_RATE = 0
+const Money = Decimal.clone({ precision: 40, rounding: Decimal.ROUND_HALF_UP })
+
+/** Restore persisted JSON whether the database returned text or an object. */
+function storedObject(value: string | object | null): Record<string, unknown> | undefined {
+  try {
+    const parsed: unknown = typeof value === 'string' ? JSON.parse(value) : value
+    if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+      return parsed as Record<string, unknown>
+    }
+  } catch (_error) {
+    // Malformed optional metadata or coupons cannot affect the cart totals.
+  }
+  return undefined
+}
+
+/** Total the stored decimal prices without introducing fractional pennies. */
+function subtotalFor(items: CartItem[]): Decimal {
+  return items.reduce(
+    (sum, item) => sum.plus(new Money(item.price).times(item.quantity)),
+    new Money(0),
+  )
+}
+
+/** Apply the coupon in decimal and round percentage discounts to cents. */
+function discountFor(coupon: AppliedCoupon | undefined, subtotal: Decimal): Decimal {
+  const stored: unknown = coupon?.value
+  if (!coupon || (typeof stored !== 'number' && typeof stored !== 'string')) return new Money(0)
+  const value = Number(stored)
+  if (!Number.isFinite(value) || value < 0) return new Money(0)
+  const discount =
+    coupon.type === 'percentage'
+      ? subtotal.mul(value).div(100).toDecimalPlaces(2)
+      : new Money(value)
+  return Money.min(subtotal, discount)
+}
 
 /**
  * Converts a database cart-item row into a typed {@link CartItem}.
@@ -19,18 +56,13 @@ export function toCartItem(row: CartItemRow): CartItem {
     id: row.id,
     productId: row.productId,
     name: row.name,
-    price: row.price,
+    price: Number(row.price),
     quantity: row.quantity,
   }
   if (row.variantId) item.variantId = row.variantId
   if (row.image) item.image = row.image
-  if (row.metadata) {
-    try {
-      item.metadata = JSON.parse(row.metadata) as Record<string, unknown>
-    } catch (_error) {
-      /* ignore malformed JSON — metadata is optional, a parse failure is safe to skip */
-    }
-  }
+  const metadata = storedObject(row.metadata)
+  if (metadata) item.metadata = metadata
   return item
 }
 
@@ -40,7 +72,7 @@ export function toCartItem(row: CartItemRow): CartItem {
  * @returns The subtotal amount.
  */
 export function computeSubtotal(items: CartItem[]): number {
-  return items.reduce((sum, item) => sum + item.price * item.quantity, 0)
+  return subtotalFor(items).toNumber()
 }
 
 /**
@@ -50,11 +82,7 @@ export function computeSubtotal(items: CartItem[]): number {
  * @returns The discount amount (clamped to subtotal).
  */
 export function computeDiscount(coupon: AppliedCoupon | undefined, subtotal: number): number {
-  if (!coupon) return 0
-  if (coupon.type === 'percentage') {
-    return Math.min(subtotal, Math.round(((subtotal * coupon.value) / 100) * 100) / 100)
-  }
-  return Math.min(subtotal, coupon.value)
+  return discountFor(coupon, new Money(subtotal)).toNumber()
 }
 
 /**
@@ -74,20 +102,21 @@ export function computeTax(taxableAmount: number): number {
  */
 export function assembleCart(cartRow: CartRow, itemRows: CartItemRow[]): Cart {
   const items = itemRows.map(toCartItem)
-  const coupon = cartRow.coupon ? (JSON.parse(cartRow.coupon) as AppliedCoupon) : undefined
-  const subtotal = computeSubtotal(items)
-  const discount = computeDiscount(coupon, subtotal)
-  const tax = computeTax(subtotal - discount)
+  const coupon = storedObject(cartRow.coupon) as AppliedCoupon | undefined
+  const subtotal = subtotalFor(items)
+  const discount = discountFor(coupon, subtotal)
+  const taxable = subtotal.minus(discount)
+  const tax = computeTax(taxable.toNumber())
 
   return {
     id: cartRow.id,
     userId: cartRow.userId,
     items,
     coupon,
-    subtotal,
-    discount,
+    subtotal: subtotal.toNumber(),
+    discount: discount.toNumber(),
     tax,
-    total: subtotal - discount + tax,
+    total: taxable.plus(tax).toNumber(),
     updatedAt: cartRow.updatedAt,
   }
 }
