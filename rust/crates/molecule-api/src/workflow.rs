@@ -9,14 +9,28 @@ use serde_json::{Map, Value};
 use uuid::Uuid;
 
 use crate::{
-    bond::{Category, Registry},
+    bond::{AlreadyBonded, Category, MissingBond, Registry},
     database::DatabaseError,
+    i18n::{TranslateOptions, translate},
 };
 
 /// Singleton category for the application's workflow provider.
 pub const WORKFLOW: Category<dyn WorkflowProvider> = Category::new("workflow");
 
+const MISSING_PROVIDER_KEY: &str = "workflow.error.noProvider";
+const MISSING_PROVIDER_MESSAGE: &str =
+    "Workflow provider not configured. Bond one first using bond('workflow', provider).";
+
 pub type Data = Map<String, Value>;
+
+#[derive(Clone, Debug, Default, Deserialize, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Config {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub table_prefix: Option<String>,
+    #[serde(flatten)]
+    pub provider_options: Data,
+}
 
 #[derive(Clone, Debug, Deserialize, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -92,6 +106,10 @@ pub enum HandlerKind {
 #[derive(Debug)]
 pub enum WorkflowError {
     MissingProvider,
+    ProviderNotConfigured {
+        missing: MissingBond,
+        message: String,
+    },
     WorkflowNotFound(Uuid),
     InstanceNotFound(Uuid),
     InvalidState(String),
@@ -115,7 +133,7 @@ pub enum WorkflowError {
 impl WorkflowError {
     pub fn key(&self) -> &'static str {
         match self {
-            Self::MissingProvider => "workflow.error.noProvider",
+            Self::MissingProvider | Self::ProviderNotConfigured { .. } => MISSING_PROVIDER_KEY,
             Self::WorkflowNotFound(_) => "workflow.error.workflowNotFound",
             Self::InstanceNotFound(_) => "workflow.error.instanceNotFound",
             Self::InvalidState(_) => "workflow.error.invalidState",
@@ -139,20 +157,47 @@ impl WorkflowError {
 impl fmt::Display for WorkflowError {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::MissingProvider => formatter.write_str("Workflow provider not configured. Bond one first using bond('workflow', provider)."),
+            Self::MissingProvider => formatter.write_str(MISSING_PROVIDER_MESSAGE),
+            Self::ProviderNotConfigured { message, .. } => formatter.write_str(message),
             Self::WorkflowNotFound(id) => write!(formatter, "Workflow '{id}' not found"),
             Self::InstanceNotFound(id) => write!(formatter, "Workflow instance '{id}' not found"),
-            Self::InvalidState(state) => write!(formatter, "State '{state}' not found in workflow definition"),
-            Self::InvalidAction { action, state } => write!(formatter, "Action '{action}' is not available from state '{state}'"),
+            Self::InvalidState(state) => write!(
+                formatter,
+                "State '{state}' not found in workflow definition"
+            ),
+            Self::InvalidAction { action, state } => write!(
+                formatter,
+                "Action '{action}' is not available from state '{state}'"
+            ),
             Self::HandlerNotRegistered { kind, key } => match kind {
-                HandlerKind::Guard => write!(formatter, "Guard '{key}' is referenced by this transition but no handler is registered. Register it with registerGuard('{key}', fn)."),
-                HandlerKind::Action => write!(formatter, "Action handler '{key}' is referenced by this transition but no handler is registered. Register it with registerAction('{key}', fn)."),
+                HandlerKind::Guard => write!(
+                    formatter,
+                    "Guard '{key}' is referenced by this transition but no handler is registered. Register it with registerGuard('{key}', fn)."
+                ),
+                HandlerKind::Action => write!(
+                    formatter,
+                    "Action handler '{key}' is referenced by this transition but no handler is registered. Register it with registerAction('{key}', fn)."
+                ),
                 HandlerKind::Enter | HandlerKind::Exit => {
-                    let hook = if *kind == HandlerKind::Enter { "onEnter" } else { "onExit" };
-                    write!(formatter, "{hook} hook '{key}' is referenced by this state but no handler is registered. Register it with registerHook('{key}', fn).")
+                    let hook = if *kind == HandlerKind::Enter {
+                        "onEnter"
+                    } else {
+                        "onExit"
+                    };
+                    write!(
+                        formatter,
+                        "{hook} hook '{key}' is referenced by this state but no handler is registered. Register it with registerHook('{key}', fn)."
+                    )
                 }
             },
-            Self::GuardRejected { instance, action, guard } => write!(formatter, "Transition '{action}' on instance '{instance}' was blocked by guard '{guard}'"),
+            Self::GuardRejected {
+                instance,
+                action,
+                guard,
+            } => write!(
+                formatter,
+                "Transition '{action}' on instance '{instance}' was blocked by guard '{guard}'"
+            ),
             Self::HandlerFailed => formatter.write_str("Workflow handler failed"),
             Self::Database(error) => fmt::Display::fmt(error, formatter),
         }
@@ -162,6 +207,7 @@ impl fmt::Display for WorkflowError {
 impl Error for WorkflowError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {
         match self {
+            Self::ProviderNotConfigured { missing, .. } => Some(missing),
             Self::Database(error) => Some(error),
             _ => None,
         }
@@ -208,5 +254,90 @@ pub fn get_provider(registry: &Registry) -> Result<Arc<dyn WorkflowProvider>, Wo
 }
 
 pub fn has_provider(registry: &Registry) -> bool {
-    registry.get(WORKFLOW).is_some()
+    registry.is_bonded(WORKFLOW)
+}
+
+/// Workflow operations through the provider bonded to one application.
+pub struct WorkflowClient<'a>(&'a Registry);
+
+impl<'a> WorkflowClient<'a> {
+    pub fn new(registry: &'a Registry) -> Self {
+        registry.expect_bond(WORKFLOW);
+        Self(registry)
+    }
+
+    pub fn set_provider(&self, provider: Arc<dyn WorkflowProvider>) -> Result<(), AlreadyBonded> {
+        self.0.register(WORKFLOW, provider).map(|_| ())
+    }
+
+    pub fn provider(&self) -> Result<Arc<dyn WorkflowProvider>, WorkflowError> {
+        self.0
+            .require(WORKFLOW)
+            .map_err(|missing| WorkflowError::ProviderNotConfigured {
+                missing,
+                message: translate(
+                    self.0,
+                    MISSING_PROVIDER_KEY,
+                    None,
+                    TranslateOptions {
+                        default_value: Some(MISSING_PROVIDER_MESSAGE),
+                        ..TranslateOptions::default()
+                    },
+                ),
+            })
+    }
+
+    pub fn has_provider(&self) -> bool {
+        has_provider(self.0)
+    }
+
+    pub async fn create_workflow(&self, definition: Definition) -> Result<Workflow, WorkflowError> {
+        self.provider()?.create_workflow(definition).await
+    }
+
+    pub async fn get_workflow(&self, id: Uuid) -> Result<Option<Workflow>, WorkflowError> {
+        self.provider()?.get_workflow(id).await
+    }
+
+    pub async fn list_workflows(&self) -> Result<Vec<Workflow>, WorkflowError> {
+        self.provider()?.list_workflows().await
+    }
+
+    pub async fn start_instance(
+        &self,
+        workflow: Uuid,
+        data: Option<Data>,
+    ) -> Result<Instance, WorkflowError> {
+        self.provider()?
+            .start_instance(workflow, data.unwrap_or_default())
+            .await
+    }
+
+    pub async fn get_instance(&self, instance: Uuid) -> Result<Option<Instance>, WorkflowError> {
+        self.provider()?.get_instance(instance).await
+    }
+
+    pub async fn transition(
+        &self,
+        instance: Uuid,
+        action: &str,
+        data: Option<Data>,
+    ) -> Result<Instance, WorkflowError> {
+        self.provider()?.transition(instance, action, data).await
+    }
+
+    pub async fn get_state(&self, instance: Uuid) -> Result<String, WorkflowError> {
+        self.provider()?.get_state(instance).await
+    }
+
+    pub async fn get_history(&self, instance: Uuid) -> Result<Vec<Event>, WorkflowError> {
+        self.provider()?.get_history(instance).await
+    }
+
+    pub async fn get_available_actions(
+        &self,
+        instance: Uuid,
+    ) -> Result<Vec<String>, WorkflowError> {
+        self.provider()?.get_available_actions(instance).await
+    }
 }

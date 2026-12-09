@@ -5,11 +5,12 @@ use std::sync::{
 
 use async_trait::async_trait;
 use molecule_api::{
-    bond::Registry,
+    bond::{Configure, Registry},
     database::{Database, Parameter},
+    i18n::{I18N, TranslateOptions, Translator, Values},
     workflow::{
-        Data, Definition, HandlerKind, WorkflowError, WorkflowProvider, get_provider, has_provider,
-        set_provider,
+        Config, Data, Definition, HandlerKind, WorkflowClient, WorkflowError, WorkflowProvider,
+        get_provider, has_provider, set_provider,
     },
 };
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -18,6 +19,35 @@ use molecule_api_workflow_database::{
 };
 use serde_json::{Value, json};
 use uuid::Uuid;
+
+#[test]
+fn workflow_configuration_preserves_provider_specific_options() {
+    let value = json!({"tablePrefix":"rust_wf_", "timeout": 123});
+    let config: Config = serde_json::from_value(value.clone()).unwrap();
+    assert_eq!(config.table_prefix.as_deref(), Some("rust_wf_"));
+    assert_eq!(config.provider_options["timeout"], 123);
+    assert_eq!(serde_json::to_value(config).unwrap(), value);
+}
+
+struct WorkflowTranslations;
+
+impl Translator for WorkflowTranslations {
+    fn translate(
+        &self,
+        key: &str,
+        _values: Option<&Values>,
+        options: TranslateOptions<'_>,
+    ) -> String {
+        assert_eq!(key, "workflow.error.noProvider");
+        assert_eq!(
+            options.default_value,
+            Some(
+                "Workflow provider not configured. Bond one first using bond('workflow', provider)."
+            )
+        );
+        "Configurez un fournisseur de flux de travail.".to_owned()
+    }
+}
 
 #[tokio::test]
 async fn sqlite_workflow_contract() {
@@ -103,21 +133,41 @@ async fn sqlite_event_failure_rolls_back_state_and_history() {
 
 async fn contract(database: Arc<dyn Database>, dialect: Dialect, name: &str) {
     let registry = Registry::default();
+    let api = WorkflowClient::new(&registry);
     assert!(!has_provider(&registry));
+    assert!(!api.has_provider());
+    assert_eq!(registry.validate_bonds().unwrap_err().missing, ["workflow"]);
+    let missing_provider = api.list_workflows().await.unwrap_err();
+    assert_eq!(missing_provider.key(), "workflow.error.noProvider");
+    assert!(std::error::Error::source(&missing_provider).is_some());
     assert!(matches!(
         get_provider(&registry),
         Err(WorkflowError::MissingProvider)
     ));
+    registry.bond(I18N, Arc::new(WorkflowTranslations));
+    assert_eq!(
+        api.get_workflow(Uuid::new_v4())
+            .await
+            .unwrap_err()
+            .to_string(),
+        "Configurez un fournisseur de flux de travail."
+    );
     let handlers = Arc::new(Handlers::default());
     let provider = Arc::new(
         DatabaseWorkflows::open(database.clone(), dialect, handlers.clone())
             .await
             .unwrap(),
     );
-    set_provider(&registry, provider);
-    let api = get_provider(&registry).unwrap();
-    assert!(has_provider(&registry));
-    assert_eq!(api.name(), "database");
+    set_provider(&registry, provider.clone());
+    assert!(api.has_provider());
+    assert!(registry.validate_bonds().is_ok());
+    assert_eq!(api.provider().unwrap().name(), "database");
+    assert!(!WorkflowClient::new(&Registry::default()).has_provider());
+    registry.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
+    assert!(api.set_provider(provider).is_err());
 
     let missing = Uuid::new_v4();
     assert!(api.get_workflow(missing).await.unwrap().is_none());
@@ -127,7 +177,7 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, name: &str) {
         matches!(api.get_state(missing).await, Err(WorkflowError::InstanceNotFound(id)) if id == missing)
     );
     assert!(
-        matches!(api.start_instance(missing, Data::new()).await, Err(WorkflowError::WorkflowNotFound(id)) if id == missing)
+        matches!(api.start_instance(missing, None).await, Err(WorkflowError::WorkflowNotFound(id)) if id == missing)
     );
     let workflow = api.create_workflow(definition(name)).await.unwrap();
     assert_eq!(
@@ -139,8 +189,11 @@ async fn contract(database: Arc<dyn Database>, dialect: Dialect, name: &str) {
         serde_json::to_value(&workflow).unwrap()["initialState"],
         "ready"
     );
+    let empty = api.start_instance(workflow.id, None).await.unwrap();
+    assert!(empty.data.is_empty());
+    assert_eq!(api.get_instance(empty.id).await.unwrap(), Some(empty));
     let initial = api
-        .start_instance(workflow.id, object(json!({"allow":false,"seed":1})))
+        .start_instance(workflow.id, Some(object(json!({"allow":false,"seed":1}))))
         .await
         .unwrap();
     assert_eq!(initial.state, "ready");
