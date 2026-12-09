@@ -212,7 +212,7 @@ fn connection_options(input: &str) -> Result<PgConnectOptions, sqlx::Error> {
     Ok(options.ssl_mode(mode))
 }
 
-implement_pool!(Postgres, sqlx::Postgres, Postgres);
+implement_pool!(Postgres, sqlx::Postgres, Postgres, check_commit);
 crate::migrations::implement_migrator!(
     Postgres,
     "BEGIN",
@@ -221,6 +221,15 @@ crate::migrations::implement_migrator!(
     "CURRENT_TIMESTAMP",
     crate::migrations::apply_postgres
 );
+
+async fn check_commit(
+    mut transaction: sqlx::Transaction<'_, sqlx::Postgres>,
+) -> Result<sqlx::Transaction<'_, sqlx::Postgres>, sqlx::Error> {
+    // PostgreSQL answers COMMIT with ROLLBACK when the transaction is aborted.
+    // Check the server first because SQLx does not expose the command tag.
+    transaction.execute("SELECT 1").await?;
+    Ok(transaction)
+}
 
 async fn query_on<'a>(
     executor: &'a mut sqlx::PgConnection,

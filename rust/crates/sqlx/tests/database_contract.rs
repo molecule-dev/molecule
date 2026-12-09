@@ -492,6 +492,67 @@ async fn postgres_bindings_metadata_errors_and_rollback() {
     );
 }
 
+#[tokio::test]
+#[ignore = "requires a disposable PostgreSQL database named rust-* in MOLECULE_TEST_POSTGRESQL_URL"]
+async fn postgres_rejects_commit_after_an_aborted_transaction() {
+    let (events, reporter) = failures();
+    let database = Postgres::open(&disposable_postgres_url(), reporter)
+        .await
+        .unwrap();
+    let table = format!("\"rust-{}\"", Uuid::new_v4());
+    database
+        .query(
+            &format!("CREATE TABLE {table} (id BIGINT PRIMARY KEY)"),
+            &[],
+        )
+        .await
+        .unwrap();
+    let insert = format!("INSERT INTO {table} VALUES ($1)");
+    let one = [Parameter::Integer(1)];
+    let two = [Parameter::Integer(2)];
+    let mut transaction = database.begin().await.unwrap();
+    transaction.query(&insert, &one).await.unwrap();
+    assert_eq!(
+        transaction.query(&insert, &one).await.unwrap_err().code(),
+        Some("23505")
+    );
+    let error = transaction.commit().await.unwrap_err();
+    assert_eq!(error.code(), Some("25P02"));
+    assert!(error.source().is_some());
+
+    let mut outer = database.begin().await.unwrap();
+    outer.query(&insert, &two).await.unwrap();
+    let mut nested = outer.begin_nested().await.unwrap();
+    nested.query(&insert, &one).await.unwrap();
+    assert_eq!(
+        nested.query(&insert, &two).await.unwrap_err().code(),
+        Some("23505")
+    );
+    assert_eq!(nested.commit().await.unwrap_err().code(), Some("25P02"));
+    outer.commit().await.unwrap();
+    let result = database
+        .query(&format!("SELECT id FROM {table}"), &[])
+        .await
+        .unwrap();
+    assert_eq!(result.rows.len(), 1);
+    assert_eq!(result.rows[0]["id"], Cell::Integer(2));
+    database
+        .query(&format!("DROP TABLE {table}"), &[])
+        .await
+        .unwrap();
+    database.close().await;
+    assert_eq!(
+        events
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|event| event.operation == Operation::Commit
+                && event.code.as_deref() == Some("25P02"))
+            .count(),
+        2
+    );
+}
+
 #[cfg(feature = "mysql")]
 #[test]
 fn mysql_migration_preflight_reports_only_unsupported_real_constraints() {

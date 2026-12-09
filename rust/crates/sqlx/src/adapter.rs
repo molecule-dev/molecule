@@ -1,7 +1,7 @@
 //! Pool lifecycle and transaction ownership are identical for the SQLx drivers.
 
 macro_rules! implement_pool {
-    ($provider:ident, $db:ty, $dialect:ident) => {
+    ($provider:ident, $db:ty, $dialect:ident $(, $check_commit:ident)?) => {
         use std::{future::Future, pin::Pin};
 
         use molecule_api::database::{
@@ -19,6 +19,7 @@ macro_rules! implement_pool {
         struct TransactionHandle<'a> {
             transaction: sqlx::Transaction<'a, $db>,
             reporter: FailureReporter,
+            $($check_commit: bool,)?
         }
 
         impl Database for $provider {
@@ -65,6 +66,7 @@ macro_rules! implement_pool {
                     Ok(Box::new(TransactionHandle {
                         transaction,
                         reporter: self.reporter.clone(),
+                        $($check_commit: false,)?
                     }) as Box<dyn Transaction>)
                 })
             }
@@ -103,12 +105,14 @@ macro_rules! implement_pool {
                 text: &'a str,
                 parameters: &'a [Parameter<'a>],
             ) -> DatabaseFuture<'a, QueryResult> {
-                Box::pin(query_on(
-                    &mut *self.transaction,
-                    &self.reporter,
-                    text,
-                    parameters,
-                ))
+                Box::pin(async {
+                    // A cancelled query can still have failed on the server.
+                    $(let prior_failure = std::mem::replace(&mut self.$check_commit, true);)?
+                    let result =
+                        query_on(&mut self.transaction, &self.reporter, text, parameters).await;
+                    $(self.$check_commit = prior_failure || result.is_err();)?
+                    result
+                })
             }
         }
 
@@ -124,6 +128,7 @@ macro_rules! implement_pool {
                     Ok(Box::new(TransactionHandle {
                         transaction,
                         reporter,
+                        $($check_commit: false,)?
                     }) as Box<dyn Transaction>)
                 })
             }
@@ -133,7 +138,15 @@ macro_rules! implement_pool {
                 Self: 'a,
             {
                 Box::pin(async move {
-                    self.transaction
+                    let transaction = self.transaction;
+                    $(let transaction = if self.$check_commit {
+                        $check_commit(transaction)
+                            .await
+                            .map_err(|error| self.reporter.driver(Operation::Commit, error))?
+                    } else {
+                        transaction
+                    };)?
+                    transaction
                         .commit()
                         .await
                         .map_err(|error| self.reporter.driver(Operation::Commit, error))
