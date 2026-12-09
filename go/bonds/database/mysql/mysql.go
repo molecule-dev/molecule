@@ -7,6 +7,7 @@ import (
 	"context"
 	"database/sql"
 	"database/sql/driver"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/url"
@@ -18,6 +19,7 @@ import (
 	native "github.com/go-sql-driver/mysql"
 
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/lifecycle"
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/processlifecycle"
@@ -40,6 +42,7 @@ type Pool struct {
 }
 
 var _ database.Pool = (*Pool)(nil)
+var _ database.Stores = (*Pool)(nil)
 
 // Open creates and verifies a MySQL pool.
 func Open(ctx context.Context, address string) (database.Pool, error) {
@@ -87,6 +90,7 @@ func config(raw string) (*native.Config, error) {
 	cfg.Passwd, _ = address.User.Password()
 	cfg.DBName = strings.TrimPrefix(address.Path, "/")
 	cfg.ParseTime = true
+	cfg.ClientFoundRows = true
 	cfg.Timeout = 5 * time.Second
 	cfg.ReadTimeout = 30 * time.Second
 	cfg.WriteTimeout = 30 * time.Second
@@ -115,6 +119,9 @@ func versionNumber(raw string) int {
 
 // Close releases this pool.
 func (p *Pool) Close() error { return p.db.Close() }
+
+// DataStore returns a transactional CRUD adapter over this pool.
+func (p *Pool) DataStore() database.DataStore { return sqlstore.NewMySQL(p) }
 
 // RegisterLifecycle attaches an app-scoped readiness check and ordered shutdown hook for this pool.
 func (p *Pool) RegisterLifecycle(bindings *processlifecycle.Bindings) (func(), error) {
@@ -278,13 +285,13 @@ func (e executor) Query(ctx context.Context, sqlText string, args ...any) (out d
 		return out, normalize(err)
 	}
 	defer func() { err = errors.Join(err, rows.Close()) }()
-	columns, err := rows.Columns()
+	columns, err := rows.ColumnTypes()
 	if err != nil {
 		return out, err
 	}
 	out.Fields = make([]database.Field, len(columns))
 	for i, column := range columns {
-		out.Fields[i].Name = column
+		out.Fields[i].Name = column.Name()
 	}
 	out.Values = make([][]any, 0)
 	for rows.Next() {
@@ -294,6 +301,18 @@ func (e executor) Query(ctx context.Context, sqlText string, args ...any) (out d
 		}
 		if err = rows.Scan(ptrs...); err != nil {
 			return database.Rows{}, err
+		}
+		for i, value := range row {
+			data, ok := value.([]byte)
+			if !ok {
+				continue
+			}
+			switch columns[i].DatabaseTypeName() {
+			case "CHAR", "VARCHAR", "TEXT", "TINYTEXT", "MEDIUMTEXT", "LONGTEXT", "DECIMAL", "ENUM", "SET", "TIME":
+				row[i] = string(data)
+			case "JSON":
+				row[i] = json.RawMessage(data)
+			}
 		}
 		out.Values = append(out.Values, row)
 	}

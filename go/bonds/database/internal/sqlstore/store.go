@@ -22,6 +22,7 @@ type Store struct {
 	db                 database.Pool
 	offsetWithoutLimit string
 	needsGeneratedID   func(context.Context, database.Executor, string) (bool, error)
+	mysql              bool
 }
 
 var _ database.TransactionalDataStore = (*Store)(nil)
@@ -50,25 +51,36 @@ func (s *Store) WithinTransaction(ctx context.Context, fn func(context.Context, 
 var sqlIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*$`)
 var sqlTableIdentifier = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_-]*$`)
 
-func tableIdentifier(table string) (string, error) {
+func (s *Store) tableIdentifier(table string) (string, error) {
 	if !sqlTableIdentifier.MatchString(table) {
 		return "", errors.New("data store: invalid table identifier")
 	}
-	return `"` + table + `"`, nil
+	return s.quote(table), nil
 }
 
-func identifier(field string) (string, error) {
-	if !sqlIdentifier.MatchString(field) {
+func (s *Store) identifier(field string) (string, error) {
+	pattern := sqlIdentifier
+	if s.mysql {
+		pattern = sqlTableIdentifier
+	}
+	if !pattern.MatchString(field) {
 		return "", errors.New("data store: invalid identifier")
 	}
-	return `"` + field + `"`, nil
+	return s.quote(field), nil
 }
 
-func identifiers(fields []string) ([]string, error) {
+func (s *Store) quote(name string) string {
+	if s.mysql {
+		return "`" + name + "`"
+	}
+	return `"` + name + `"`
+}
+
+func (s *Store) identifiers(fields []string) ([]string, error) {
 	result := make([]string, len(fields))
 	for i, field := range fields {
 		var err error
-		result[i], err = identifier(field)
+		result[i], err = s.identifier(field)
 		if err != nil {
 			return nil, err
 		}
@@ -77,8 +89,8 @@ func identifiers(fields []string) ([]string, error) {
 }
 
 type statement struct {
-	args []any
-	db   database.Pool
+	args  []any
+	store *Store
 }
 
 func (s *statement) bind(value any) string {
@@ -95,7 +107,7 @@ func (s *statement) where(filters []database.Condition, required bool) (string, 
 	}
 	clauses := make([]string, len(filters))
 	for i, filter := range filters {
-		clause, err := s.clause(filter)
+		clause, err := s.clause(filter, required)
 		if err != nil {
 			return "", err
 		}
@@ -104,8 +116,8 @@ func (s *statement) where(filters []database.Condition, required bool) (string, 
 	return " WHERE " + strings.Join(clauses, " AND "), nil
 }
 
-func (s *statement) clause(filter database.Condition) (string, error) {
-	field, err := identifier(filter.Field)
+func (s *statement) clause(filter database.Condition, mutation bool) (string, error) {
+	field, err := s.store.identifier(filter.Field)
 	if err != nil {
 		return "", err
 	}
@@ -116,7 +128,7 @@ func (s *statement) clause(filter database.Condition) (string, error) {
 		}
 		value := s.bind(filter.Value)
 		if filter.Chronological {
-			field, value = database.TimestampExpression(s.db, field), database.TimestampExpression(s.db, value)
+			field, value = database.TimestampExpression(s.store.db, field), database.TimestampExpression(s.store.db, value)
 		}
 		return field + " " + string(filter.Operator) + " " + value, nil
 	case database.IsNull:
@@ -125,7 +137,16 @@ func (s *statement) clause(filter database.Condition) (string, error) {
 		return field + " IS NOT NULL", nil
 	case database.In, database.NotIn:
 		values := reflect.ValueOf(filter.Value)
-		if !values.IsValid() || (values.Kind() != reflect.Slice && values.Kind() != reflect.Array) || values.Len() == 0 {
+		if !values.IsValid() || (values.Kind() != reflect.Slice && values.Kind() != reflect.Array) {
+			return "", errors.New("data store: membership filter requires a nonempty array")
+		}
+		if values.Len() == 0 {
+			if s.store.mysql && filter.Operator == database.In {
+				return "1 = 0", nil
+			}
+			if s.store.mysql && !mutation {
+				return "1 = 1", nil
+			}
 			return "", errors.New("data store: membership filter requires a nonempty array")
 		}
 		members := make([]string, values.Len())
@@ -143,6 +164,9 @@ func (s *statement) clause(filter database.Condition) (string, error) {
 			return "", errors.New("data store: pattern filter requires a string")
 		}
 		escape := ` ESCAPE '\'`
+		if s.store.mysql {
+			escape = ""
+		}
 		if filter.Operator == database.ContainsFold {
 			value = "%" + strings.NewReplacer("!", "!!", "%", "!%", "_", "!_").Replace(value) + "%"
 			escape = ` ESCAPE '!'`
@@ -171,7 +195,7 @@ func (s *Store) sortOrder(table string, order []database.Order) (string, error) 
 	}
 	clauses := make([]string, len(order))
 	for i, item := range order {
-		field, err := identifier(item.Field)
+		field, err := s.identifier(item.Field)
 		if err != nil {
 			return "", err
 		}
@@ -179,14 +203,18 @@ func (s *Store) sortOrder(table string, order []database.Order) (string, error) 
 		if item.Descending {
 			direction = " DESC"
 		}
-		if item.NullsLast {
-			direction += " NULLS LAST"
-		}
 		column := table + "." + field
 		if item.Chronological {
 			column = database.TimestampExpression(s.db, column)
 		}
 		clauses[i] = column + direction
+		if item.NullsLast {
+			if s.mysql {
+				clauses[i] = "(" + column + " IS NULL), " + clauses[i]
+			} else {
+				clauses[i] += " NULLS LAST"
+			}
+		}
 	}
 	return " ORDER BY " + strings.Join(clauses, ", "), nil
 }
@@ -211,11 +239,11 @@ func (s *Store) FindOne(ctx context.Context, table string, where []database.Cond
 
 // FindMany reads projected records with optional filtering and pagination.
 func (s *Store) FindMany(ctx context.Context, table string, options database.FindOptions) ([]database.Record, error) {
-	table, err := tableIdentifier(table)
+	table, err := s.tableIdentifier(table)
 	if err != nil {
 		return nil, err
 	}
-	columns, err := identifiers(options.Select)
+	columns, err := s.identifiers(options.Select)
 	if err != nil {
 		return nil, err
 	}
@@ -226,14 +254,18 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	}
 	for i, field := range options.Select {
 		if slices.Contains(options.AsText, field) {
-			columns[i] = "CAST(" + columns[i] + " AS TEXT) AS " + columns[i]
+			cast := "TEXT"
+			if s.mysql {
+				cast = "CHAR"
+			}
+			columns[i] = "CAST(" + columns[i] + " AS " + cast + ") AS " + columns[i]
 		}
 	}
 	selectList := "*"
 	if len(columns) > 0 {
 		selectList = strings.Join(columns, ", ")
 	}
-	stmt := statement{db: s.db}
+	stmt := statement{store: s}
 	where, err := stmt.where(options.Where, false)
 	if err != nil {
 		return nil, err
@@ -244,6 +276,10 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 	}
 	if options.Offset < 0 || options.Limit != nil && *options.Limit < 0 {
 		return nil, errors.New("data store: pagination bounds must be nonnegative")
+	}
+	if s.mysql && (options.Limit == nil || *options.Limit > mysqlMaxResults) {
+		limit := mysqlMaxResults
+		options.Limit = &limit
 	}
 	sql := "SELECT " + selectList + " FROM " + table + where + order
 	if options.Limit != nil {
@@ -263,11 +299,11 @@ func (s *Store) FindMany(ctx context.Context, table string, options database.Fin
 
 // Count counts records matching the filters.
 func (s *Store) Count(ctx context.Context, table string, filters []database.Condition) (int64, error) {
-	table, err := tableIdentifier(table)
+	table, err := s.tableIdentifier(table)
 	if err != nil {
 		return 0, err
 	}
-	stmt := statement{db: s.db}
+	stmt := statement{store: s}
 	where, err := stmt.where(filters, false)
 	if err != nil {
 		return 0, err
@@ -288,9 +324,12 @@ func (s *Store) Count(ctx context.Context, table string, filters []database.Cond
 
 // Create inserts a record and returns the actual database row.
 func (s *Store) Create(ctx context.Context, table string, data database.Record) (database.Mutation, error) {
-	quotedTable, err := tableIdentifier(table)
+	quotedTable, err := s.tableIdentifier(table)
 	if err != nil {
 		return database.Mutation{}, err
+	}
+	if s.mysql {
+		return s.mysqlCreate(ctx, table, quotedTable, data)
 	}
 	if _, supplied := data["id"]; !supplied && s.needsGeneratedID != nil {
 		generate, err := s.needsGeneratedID(ctx, transaction.Executor(ctx, s.db), table)
@@ -307,7 +346,7 @@ func (s *Store) Create(ctx context.Context, table string, data database.Record) 
 			data = withID
 		}
 	}
-	stmt := statement{db: s.db}
+	stmt := statement{store: s}
 	columns, values, err := stmt.values(data)
 	if err != nil {
 		return database.Mutation{}, err
@@ -321,7 +360,7 @@ func (s *Store) Create(ctx context.Context, table string, data database.Record) 
 
 func (s *statement) values(record database.Record) ([]string, []string, error) {
 	keys := slices.Sorted(maps.Keys(record))
-	columns, err := identifiers(keys)
+	columns, err := s.store.identifiers(keys)
 	if err != nil {
 		return nil, nil, err
 	}
@@ -342,16 +381,22 @@ func (s *Store) UpdateByID(ctx context.Context, table string, id any, data datab
 		return database.Mutation{Data: row, Affected: 1}, nil
 	}
 	where := []database.Condition{{Field: "id", Operator: database.Equal, Value: id}}
-	sql, stmt, err := s.update(table, where, data)
+	sql, stmt, err := s.update(ctx, table, where, data)
 	if err != nil {
 		return database.Mutation{}, err
+	}
+	if s.mysql {
+		if replacement := data["id"]; replacement != nil {
+			id = replacement
+		}
+		return s.mysqlReadMutation(ctx, table, id, stmt, sql)
 	}
 	return s.returning(ctx, stmt, sql)
 }
 
 // UpdateMany updates a filtered set and returns its affected count.
 func (s *Store) UpdateMany(ctx context.Context, table string, where []database.Condition, data database.Record) (database.Mutation, error) {
-	sql, stmt, err := s.update(table, where, data)
+	sql, stmt, err := s.update(ctx, table, where, data)
 	if err != nil {
 		return database.Mutation{}, err
 	}
@@ -359,11 +404,17 @@ func (s *Store) UpdateMany(ctx context.Context, table string, where []database.C
 	return database.Mutation{Affected: count}, err
 }
 
-func (s *Store) update(table string, where []database.Condition, data database.Record) (string, statement, error) {
-	stmt := statement{db: s.db}
-	table, err := tableIdentifier(table)
+func (s *Store) update(ctx context.Context, table string, where []database.Condition, data database.Record) (string, statement, error) {
+	stmt := statement{store: s}
+	quotedTable, err := s.tableIdentifier(table)
 	if err != nil {
 		return "", stmt, err
+	}
+	if s.mysql {
+		data, err = mysqlCoerce(ctx, transaction.Executor(ctx, s.db), table, data)
+		if err != nil {
+			return "", stmt, err
+		}
 	}
 	columns, values, err := stmt.values(data)
 	if err != nil || len(columns) == 0 {
@@ -377,7 +428,7 @@ func (s *Store) update(table string, where []database.Condition, data database.R
 	for i, field := range columns {
 		assignments[i] = field + " = " + values[i]
 	}
-	return "UPDATE " + table + " SET " + strings.Join(assignments, ", ") + filter, stmt, nil
+	return "UPDATE " + quotedTable + " SET " + strings.Join(assignments, ", ") + filter, stmt, nil
 }
 
 func (s *Store) returning(ctx context.Context, stmt statement, sql string) (database.Mutation, error) {
@@ -398,11 +449,11 @@ func (s *Store) DeleteByID(ctx context.Context, table string, id any) (database.
 
 // DeleteMany removes a filtered set and returns its affected count.
 func (s *Store) DeleteMany(ctx context.Context, table string, filters []database.Condition) (database.Mutation, error) {
-	table, err := tableIdentifier(table)
+	table, err := s.tableIdentifier(table)
 	if err != nil {
 		return database.Mutation{}, err
 	}
-	stmt := statement{db: s.db}
+	stmt := statement{store: s}
 	where, err := stmt.where(filters, true)
 	if err != nil {
 		return database.Mutation{}, err

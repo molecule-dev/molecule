@@ -70,7 +70,8 @@ func TestMySQLApplicationLifecycleLive(t *testing.T) {
 	}
 }
 
-func TestMySQLConformance(t *testing.T) {
+func openLiveTestDatabase(t *testing.T, observe database.Observer) (context.Context, *Pool) {
+	t.Helper()
 	raw := os.Getenv("MOLECULE_TEST_MYSQL_URL")
 	if raw == "" {
 		t.Skip("set MOLECULE_TEST_MYSQL_URL for a live MySQL contract test")
@@ -81,33 +82,37 @@ func TestMySQLConformance(t *testing.T) {
 	}
 	address.Path, address.RawPath = "", ""
 	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
-	defer cancel()
+	t.Cleanup(cancel)
 	admin, err := Open(ctx, address.String())
 	if err != nil {
 		t.Fatal("could not connect to MySQL test server")
 	}
-	defer admin.Close()
+	t.Cleanup(func() { _ = admin.Close() })
 	name := "go-molecule-" + strings.ToLower(rand.Text())
 	quoted := "`" + name + "`"
 	if _, err = admin.Exec(ctx, "CREATE DATABASE "+quoted); err != nil {
 		t.Fatal("could not create isolated MySQL test database")
 	}
-	defer func() {
+	t.Cleanup(func() {
 		cleanup, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 		if _, err := admin.Exec(cleanup, "DROP DATABASE "+quoted); err != nil {
 			t.Error("could not remove isolated MySQL test database")
 		}
-	}()
+	})
 
 	address.Path = "/" + name
-	var failures []database.Failure
-	p, err := OpenConfig(ctx, Config{URL: address.String(), ObserveFailure: func(f database.Failure) { failures = append(failures, f) }})
+	p, err := OpenConfig(ctx, Config{URL: address.String(), ObserveFailure: observe})
 	if err != nil {
 		t.Fatal("could not open isolated MySQL test database")
 	}
-	defer p.Close()
+	t.Cleanup(func() { _ = p.Close() })
+	return ctx, p
+}
 
+func TestMySQLConformance(t *testing.T) {
+	var failures []database.Failure
+	ctx, p := openLiveTestDatabase(t, func(f database.Failure) { failures = append(failures, f) })
 	values, err := p.Query(ctx, `SELECT CAST($2 AS SIGNED) AS a, '$1' AS literal, CAST($1 AS SIGNED) AS b, CAST($2 AS SIGNED) AS c /* $9 */`, 5, 6)
 	if err != nil || len(values.Values) != 1 || values.Values[0][0] != int64(6) || values.Values[0][2] != int64(5) {
 		t.Fatalf("reordered binding was not preserved: %T %v", err, values)
