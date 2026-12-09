@@ -12981,6 +12981,11 @@
   "@molecule/api-uploads-s3": {
     "checks": [
       {
+        "case": "minio_live_retention_is_applied_to_single_and_multipart_uploads",
+        "mode": "local-live",
+        "path": "rust/crates/s3/tests/s3_contract.rs"
+      },
+      {
         "case": "upload_environment_configures_positive_timeouts_and_preserves_defaults",
         "mode": "contract",
         "path": "rust/crates/s3/tests/s3_contract.rs"
