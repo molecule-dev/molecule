@@ -345,7 +345,7 @@ func (h *Hub) broadcast(ctx context.Context, roomID, event string, payload any, 
 	}
 	entry := h.rooms[roomID]
 	if entry == nil {
-		if h.cfg.RequireBroadcastRoom {
+		if h.cfg.RequireBroadcastRoom && allowed == nil {
 			return realtime.ErrUnknownRoom
 		}
 		return nil

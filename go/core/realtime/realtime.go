@@ -11,6 +11,7 @@ type Publisher interface {
 }
 
 // SubjectPublisher narrows room broadcasts to specified authenticated subjects.
+// A missing transport room has no recipients and is a successful scoped publication.
 type SubjectPublisher interface {
 	Publisher
 	BroadcastToSubjects(context.Context, string, string, any, []string) error

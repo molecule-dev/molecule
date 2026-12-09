@@ -337,6 +337,10 @@ func exercise(t *testing.T, provider liveProvider, path string,
 	if err := service.Broadcast(ctx, room, "go-before-room", nil); !errors.Is(err, missingRoom) {
 		t.Fatal("broadcast to a room that never existed did not follow the transport contract")
 	}
+	narrowed, ok := provider.(realtime.SubjectPublisher)
+	if !ok || narrowed.BroadcastToSubjects(ctx, room, "go-before-room", nil, []string{"go-owner"}) != nil {
+		t.Fatal("a missing transport room did not allow an empty scoped publication")
+	}
 	endpoint := server.URL + path + "?marker=go-join"
 	crossSite, _ := http.NewRequestWithContext(ctx, http.MethodGet, endpoint, nil)
 	crossSite.Header.Set("Origin", "https://outside.example")
