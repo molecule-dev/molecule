@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use serde::{Deserialize, Serialize, ser::SerializeStruct};
 use serde_json::Number;
 
-use crate::bond::{Category, MissingBond, Registry};
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 
 pub const ARCHIVE_FORMAT_VERSION: u32 = 3;
 pub const PROJECT_ARCHIVE: Category<dyn ArchiveProvider> = Category::new("project-archive");
@@ -239,6 +239,60 @@ pub fn provider(registry: &Registry) -> Result<Arc<dyn ArchiveProvider>, Missing
     registry.require(PROJECT_ARCHIVE)
 }
 
+/// Record that an application using project archives requires a provider.
+pub fn expect_provider(registry: &Registry) {
+    registry.expect_bond(PROJECT_ARCHIVE);
+}
+
+pub fn set_provider(
+    registry: &Registry,
+    provider: Arc<dyn ArchiveProvider>,
+) -> Result<(), AlreadyBonded> {
+    expect_provider(registry);
+    registry.register(PROJECT_ARCHIVE, provider).map(|_| ())
+}
+
+pub fn get_provider(registry: &Registry) -> Option<Arc<dyn ArchiveProvider>> {
+    registry.get(PROJECT_ARCHIVE)
+}
+
+pub fn has_provider(registry: &Registry) -> bool {
+    registry.is_bonded(PROJECT_ARCHIVE)
+}
+
+#[derive(Debug)]
+pub struct MissingArchiveProvider(MissingBond);
+
+impl fmt::Display for MissingArchiveProvider {
+    fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+        output.write_str(
+            "ProjectArchive provider not configured. Bond a project-archive provider first.",
+        )
+    }
+}
+
+impl std::error::Error for MissingArchiveProvider {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        Some(&self.0)
+    }
+}
+
+pub fn require_provider(
+    registry: &Registry,
+) -> Result<Arc<dyn ArchiveProvider>, MissingArchiveProvider> {
+    expect_provider(registry);
+    provider(registry).map_err(MissingArchiveProvider)
+}
+
+pub fn set_external_provider(
+    registry: &Registry,
+    provider: Arc<dyn ExternalStateProvider>,
+) -> Result<(), AlreadyBonded> {
+    registry
+        .register_named(EXTERNAL_STATE, provider.kind().to_owned(), provider)
+        .map(|_| ())
+}
+
 pub fn bond_external(registry: &Registry, provider: Arc<dyn ExternalStateProvider>) {
     registry.bond_named(EXTERNAL_STATE, provider.kind().to_owned(), provider);
 }
@@ -252,4 +306,15 @@ pub fn external(
 
 pub fn external_providers(registry: &Registry) -> Vec<(String, Arc<dyn ExternalStateProvider>)> {
     registry.named_in_order(EXTERNAL_STATE)
+}
+
+pub fn get_external_provider(
+    registry: &Registry,
+    kind: &str,
+) -> Option<Arc<dyn ExternalStateProvider>> {
+    registry.get_named(EXTERNAL_STATE, kind)
+}
+
+pub fn has_external_providers(registry: &Registry) -> bool {
+    !external_providers(registry).is_empty()
 }

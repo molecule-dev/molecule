@@ -10672,8 +10672,18 @@
       "dependencies": [
         "@molecule/api-bond"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
+        {
+          "case": "external_state_is_optional_named_ordered_and_resolved_by_its_own_kind",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/project_archive_contract.rs"
+        },
+        {
+          "case": "archive_bond_reports_missing_provider_and_preserves_application_scope",
+          "mode": "contract",
+          "path": "rust/crates/molecule-api/tests/project_archive_contract.rs"
+        },
         {
           "case": "archive_storage_reads_back_and_restores_a_versioned_artifact",
           "mode": "contract",
