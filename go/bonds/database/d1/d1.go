@@ -13,9 +13,9 @@ import (
 
 	"github.com/ncruces/go-sqlite3"
 
+	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlcode"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/sqlstore"
 	"github.com/molecule-dev/molecule/go/bonds/database/internal/transaction"
-	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
 )
 
@@ -158,7 +158,7 @@ func prepare(sql string, values []any) (Statement, error) {
 	if err := transaction.CheckSQL(sql); err != nil {
 		return Statement{}, err
 	}
-	sql, values, err := sqlite.BindParameters(sql, values, true)
+	sql, values, err := sqlcode.BindSQLiteParameters(sql, values, true)
 	if err != nil {
 		return Statement{}, err
 	}

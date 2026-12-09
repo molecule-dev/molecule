@@ -526,6 +526,12 @@ jobs:
             --no-fund --save-exact bullmq@5.81.3 ioredis@5.11.1
           printf 'MOLECULE_TEST_BULLMQ_NODE_DIR=%s\n' "$MOLECULE_TEST_BULLMQ_NODE_DIR" >> "$GITHUB_ENV"
           printf 'MOLECULE_TEST_BULLMQ_REDIS_URL=%s\n' "$REDIS_URL" >> "$GITHUB_ENV"
+      - name: Install pinned Cloudflare Workers D1 runtime
+        run: |
+          d1_runtime="$RUNNER_TEMP/go-d1"
+          mkdir -p "$d1_runtime"
+          npm install --prefix "$d1_runtime" --ignore-scripts --no-audit --no-fund --save-exact miniflare@4.20260730.0
+          printf 'MOLECULE_TEST_D1_NODE_DIR=%s\n' "$d1_runtime/node_modules" >> "$GITHUB_ENV"
       - name: Check Go formatting
         run: test -z "$(gofmt -l .)"
       - name: Check concurrent Sprites WebSocket shutdown
@@ -554,6 +560,7 @@ jobs:
       - name: Verify providers and HTTP contracts
         env:
           MOLECULE_TEST_MAILPIT_CONTAINER: ${{ job.services.mailpit.id }}
+          MOLECULE_TEST_CLOUDFLARE_D1: '1'
         run: go test -race -count=1 ./...
       - name: Check Go module metadata
         run: go mod tidy -diff

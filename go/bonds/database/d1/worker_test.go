@@ -53,6 +53,9 @@ func TestD1CloudflareRuntimeLive(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 45*time.Second)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "node", "testdata/d1-worker.mjs")
+	if modules := os.Getenv("MOLECULE_TEST_D1_NODE_DIR"); modules != "" {
+		cmd.Env = append(cmd.Environ(), "NODE_PATH="+modules)
+	}
 	cmd.Stderr = io.Discard
 	input, err := cmd.StdinPipe()
 	if err != nil {

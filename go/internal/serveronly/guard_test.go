@@ -27,6 +27,8 @@ func TestBrowserImportGuard(t *testing.T) {
 		{"templating-handlebars", "bonds/templating/handlebars"},
 		{"templating-mjml", "bonds/templating/mjml"},
 		{"database-sqlite", "bonds/database/sqlite"}, {"database-postgresql", "bonds/database/postgresql"},
+		{"database-d1", "bonds/database/d1"},
+		{"reporting-database", "bonds/reporting/database"},
 		{"database-remote", "utilities/databaseremote"},
 		{"code-sandbox", "core/codesandbox"},
 		{"notifications-preferences", "resources/notificationpreferences"}, {"reputation", "resources/reputation"},
