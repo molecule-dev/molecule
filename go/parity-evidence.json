@@ -1903,9 +1903,10 @@
     ]
   },
   "@molecule/api-ai-vector-store-chroma": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
-      "go/bonds/vectorstore/chroma/chroma.go"
+      "go/bonds/vectorstore/chroma/chroma.go",
+      "go/bonds/vectorstore/chroma/browser_js.go"
     ],
     "checks": [
       {
@@ -1913,6 +1914,40 @@
         "path": "go/bonds/vectorstore/chroma/chroma_test.go",
         "case": "TestChromaLive",
         "receipt": "go/evidence/local-live-369b0b9d75.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaLive",
+        "receipt": "go/evidence/local-live-chroma-interoperability-5b7120467e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaDistanceMetricsLive/euclidean",
+        "receipt": "go/evidence/local-live-chroma-interoperability-5b7120467e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaDistanceMetricsLive/inner-product",
+        "receipt": "go/evidence/local-live-chroma-interoperability-5b7120467e.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaTypeScriptCollectionLayoutLive",
+        "receipt": "go/evidence/local-live-chroma-interoperability-5b7120467e.json"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/vectorstore/chroma/chroma_test.go",
+        "case": "TestChromaConfigurationAndMetricFallback"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/ai-vector-store-chroma"
       }
     ]
   },
