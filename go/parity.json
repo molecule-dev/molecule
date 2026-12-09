@@ -6439,6 +6439,18 @@
           "path": "go/infrastructure/defaultbonds/portable_test.go",
           "case": "TestPortableDefaultsWireSQLiteSessionsAndServer",
           "receipt": "go/evidence/local-live-database-core-dc186528e7.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPostgreSQLConformance",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
         }
       ],
       "implementation": [
@@ -6631,6 +6643,18 @@
           "path": "go/bonds/database/mysql/store_test.go",
           "case": "TestMySQLLiveTypedWireAndIdentifiers",
           "receipt": "go/evidence/local-live-mysql-typed-wire-9422b04eec.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/mysql_test.go",
+          "case": "TestMySQLConformance",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/mysql/store_test.go",
+          "case": "TestMySQLLiveTypedWireAndIdentifiers",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
         }
       ],
       "implementation": [
@@ -7185,9 +7209,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestPostgreSQLConformance",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
         }
       ],
       "implementation": [
@@ -7810,9 +7840,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/database/conformance/conformance_test.go",
+          "case": "TestSQLiteConformance",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
         }
       ],
       "implementation": [
@@ -13425,15 +13461,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
         }
       ],
       "implementation": [
@@ -16910,6 +16946,12 @@
           "path": "go/bonds/queue/sqs/sqs_test.go",
           "case": "TestSQSLive",
           "receipt": "go/evidence/vendor-live-sqs-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLive",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
         }
       ],
       "implementation": [
@@ -17014,6 +17056,12 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/queue-rabbitmq"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+          "case": "TestRabbitMQLive",
+          "receipt": "go/evidence/local-live-saved-data-services-7fab605992.json"
         }
       ],
       "implementation": [
@@ -18082,15 +18130,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
         }
       ],
       "implementation": [
@@ -20424,6 +20472,29 @@
           "path": "go/resources/invoice/request_test.go",
           "case": "TestPublishedInvoiceValidationWire",
           "receipt": "go/evidence/local-live-invoice-http-f2f460fbd4.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoices_test.go",
+          "case": "TestPostgreSQLInvoiceHTTP",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoice_typescript_test.go",
+          "case": "TestPublishedInvoiceWritersSharePostgreSQLLocks",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/invoices_test.go",
+          "case": "TestSQLiteInvoiceHTTP",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/resources/invoice/request_test.go",
+          "case": "TestInvoicePagePreservesWireLimitAndBoundsRead"
         }
       ],
       "implementation": [
@@ -22985,15 +23056,15 @@
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on SQLite",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
         },
         {
           "mode": "browser-e2e",
-          "url": "https://github.com/molecule-dev/mlcl/blob/7feb5e2d31879851a015db773fa0f44eafce2009/scripts/verify-go-backend.mjs",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
           "case": "Generated React Chromium journey on PostgreSQL",
-          "receipt": "go/evidence/browser-e2e-7feb5e2d31.json"
+          "receipt": "go/evidence/browser-e2e-25aa6cb669.json"
         }
       ],
       "implementation": [
@@ -23146,7 +23217,7 @@
         "@molecule/api-resource",
         "@molecule/api-slug"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "mode": "contract",
@@ -23207,6 +23278,34 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-workspace"
+        },
+        {
+          "mode": "client-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
+          "case": "Workspace slugs, membership, invitation casing and role errors on SQLite"
+        },
+        {
+          "mode": "client-e2e",
+          "url": "https://github.com/molecule-dev/mlcl/blob/25aa6cb669fd0020a287a6ed5287e77030ca3f9d/scripts/verify-go-backend.mjs",
+          "case": "Workspace slugs, membership, invitation casing and role errors on PostgreSQL"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/workspaces_test.go",
+          "case": "TestPostgreSQLWorkspaceHTTP",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/workspace_typescript_test.go",
+          "case": "TestPublishedWorkspaceWritersSharePostgreSQLSlugLock",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/workspaces_test.go",
+          "case": "TestSQLiteWorkspaceHTTP",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
         }
       ],
       "implementation": [
@@ -26585,6 +26684,12 @@
           "mode": "contract",
           "path": "go/bonds/webcontent/readability/readability_test.go",
           "case": "TestExtractReadablePortableLimitsAndMetadataOrder"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/bonds/webcontent/readability/readability_test.go",
+          "case": "TestReadableFetchPreservesResponseAndRejectsBrowserMode/published_provider",
+          "receipt": "go/evidence/local-live-workspace-invoice-readability-0e2a4b2811.json"
         }
       ],
       "implementation": [
