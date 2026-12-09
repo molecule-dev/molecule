@@ -14,7 +14,7 @@ use std::{
     sync::{Arc, RwLock},
 };
 
-use fixed_decimal::Decimal;
+use fixed_decimal::{Decimal, SignedRoundingMode, UnsignedRoundingMode};
 use icu_locale_core::Locale;
 use icu_plurals::{PluralCategory, PluralRules};
 use indexmap::IndexMap;
@@ -395,9 +395,19 @@ pub fn plural_category(locale: &str, count: f64) -> &'static str {
     let locale = locale
         .parse::<Locale>()
         .unwrap_or_else(|_| "en".parse().expect("fixed locale"));
-    let decimal = format!("{:.3}", count.abs());
-    let decimal = decimal.trim_end_matches('0').trim_end_matches('.');
-    let operands = decimal.parse::<Decimal>().ok();
+    let operands = count
+        .abs()
+        .to_string()
+        .parse::<Decimal>()
+        .ok()
+        .map(|mut count| {
+            count.round_with_mode(
+                -3,
+                SignedRoundingMode::Unsigned(UnsignedRoundingMode::HalfExpand),
+            );
+            count.trim_end();
+            count
+        });
     let rules = PluralRules::try_new_cardinal(locale.into()).ok();
     match operands
         .zip(rules)

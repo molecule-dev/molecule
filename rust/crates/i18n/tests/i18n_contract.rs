@@ -418,6 +418,24 @@ fn translation_fallback_interpolates_explicit_defaults_and_uses_flat_keys_first(
 }
 
 #[test]
+fn plural_rules_match_intl_half_expand_thousandth_boundaries() {
+    let cases = [
+        ("en", ["one", "other", "other", "other", "other", "other"]),
+        ("ar", ["one", "other", "two", "other", "other", "other"]),
+        ("ru", ["one", "other", "few", "other", "other", "other"]),
+        ("pl", ["one", "other", "few", "other", "other", "other"]),
+    ];
+    let samples = [0.9995, 1.0005, 1.9995, 2.0005, -1.0005, 10.0005];
+    for (locale, expected) in cases {
+        for (count, category) in samples.into_iter().zip(expected) {
+            assert_eq!(plural_category(locale, count), category, "{locale} {count}");
+        }
+        assert_eq!(plural_category(locale, f64::INFINITY), "other");
+        assert_eq!(plural_category(locale, f64::NAN), "other");
+    }
+}
+
+#[test]
 fn cldr_pluralization_precedes_base_keys_and_request_overrides_are_isolated() {
     for (locale, values) in [
         (
