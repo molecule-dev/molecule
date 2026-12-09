@@ -14241,6 +14241,17 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/oauth-github"
+        },
+        {
+          "mode": "vendor-live",
+          "path": "go/bonds/oauth/conformance/live_test.go",
+          "case": "TestOAuthClientCredentialsLive/github",
+          "receipt": "go/evidence/vendor-live-github-live-2da4ba9c26.json"
+        },
+        {
+          "mode": "stub-server",
+          "path": "go/bonds/oauth/github/github_test.go",
+          "case": "TestGitHubAmbientCredentialsStayWithConfiguredEndpoints"
         }
       ],
       "implementation": [
@@ -23666,6 +23677,29 @@
           "path": "go/staging/dockercompose/offline_embeddings_test.go",
           "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
           "receipt": "go/evidence/local-live-go-build-and-compose-config-f7ddf422e2.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestLiveDockerComposeConfig",
+          "receipt": "go/evidence/local-live-staging-opt-in-238d94dd3e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/offline_embeddings_test.go",
+          "case": "TestLiveDockerComposeOfflineEmbeddingsConfig",
+          "receipt": "go/evidence/local-live-staging-opt-in-238d94dd3e.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/staging/dockercompose/nginx_test.go",
+          "case": "TestLiveStagingFrontendRoutingAndCache",
+          "receipt": "go/evidence/local-live-staging-opt-in-238d94dd3e.json"
+        },
+        {
+          "mode": "contract",
+          "path": "go/staging/dockercompose/driver_test.go",
+          "case": "TestStagingComposeRejectsIncompleteFrontend"
         }
       ],
       "implementation": [

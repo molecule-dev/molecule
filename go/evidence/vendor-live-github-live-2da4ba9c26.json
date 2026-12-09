@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "repository": "molecule-dev/molecule",
+  "revision": "2da4ba9c2648274eb993b5236b6adb891282c5f1",
+  "mode": "vendor-live",
+  "recordedAt": "2026-12-09T17:40:28Z",
+  "exitCode": 0,
+  "checks": [
+    {
+      "path": "go/bonds/oauth/conformance/live_test.go",
+      "case": "TestOAuthClientCredentialsLive/github",
+      "status": "passed"
+    }
+  ],
+  "goTestJSONSHA256": "ba6d95897dac9f312a85e9d0b3c5367828f0524c704cdc526e11a67d69fc89cf",
+  "scope": "GitHub application credential acceptance against the live token endpoint, with a synthetic rejection control"
+}
