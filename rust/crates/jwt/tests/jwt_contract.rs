@@ -1,4 +1,5 @@
 use std::{
+    fs,
     io::Write,
     path::Path,
     process::{Command, Stdio},
@@ -14,7 +15,7 @@ use molecule_api::{
     jwt::{self, Algorithm, Claims, JWT, JwtError, JwtProvider, SignOptions, VerifyOptions},
     secrets::SecretValue,
 };
-use molecule_api_jwt_jsonwebtoken::{JsonWebToken, WebCryptoJwt};
+use molecule_api_jwt_jsonwebtoken::{JsonWebToken, RsaKeyPair, WebCryptoJwt};
 use rand::rngs::OsRng;
 use rsa::{
     RsaPrivateKey,
@@ -22,8 +23,59 @@ use rsa::{
 };
 use serde_json::{Value, json};
 use sha2::Sha256;
+use zeroize::Zeroizing;
 
 const FIXTURE_SECRET: &[u8] = b"rust-jwt-loopback-fixture-key-never-for-production";
+
+#[test]
+fn rsa_pair_persists_restricted_pem_and_loads_escaped_configuration() {
+    let pair = RsaKeyPair::generate().unwrap();
+    let scratch = tempfile::Builder::new()
+        .prefix("rust-jwt-")
+        .tempdir()
+        .unwrap();
+    let keys = scratch.path().join("rust-keys");
+    pair.write_to(&keys).unwrap();
+    let private = keys.join("jwt_private_key.pem");
+    let public = keys.join("jwt_public_key.pem");
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        assert_eq!(
+            fs::metadata(&keys).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            fs::metadata(&private).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
+    }
+    assert_eq!(
+        pair.write_to(&keys).unwrap_err().kind(),
+        std::io::ErrorKind::AlreadyExists
+    );
+    let private = Zeroizing::new(fs::read_to_string(private).unwrap());
+    let public = fs::read_to_string(public).unwrap();
+    assert!(private.as_str() == pair.private_pem());
+    assert!(public == pair.public_pem());
+    let escaped_private = Zeroizing::new(private.replace('\n', "\\n"));
+    let escaped_public = public.replace('\n', "\\n");
+    let signer = JsonWebToken::rsa(Algorithm::RS256, Some(&escaped_private), None).unwrap();
+    let verifier = JsonWebToken::rsa(Algorithm::RS256, None, Some(&escaped_public)).unwrap();
+    let token = signer
+        .sign(
+            claims(json!({"scope": "rust-key-storage"})),
+            SignOptions::default(),
+        )
+        .unwrap();
+    assert_eq!(
+        verifier
+            .verify(&token, VerifyOptions::default())
+            .unwrap()
+            .claims["scope"],
+        "rust-key-storage"
+    );
+}
 
 fn claims(value: Value) -> Claims {
     value.as_object().expect("claims object").clone()

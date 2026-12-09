@@ -6025,6 +6025,8 @@ dependencies = [
  "rsa",
  "serde_json",
  "sha2 0.10.9",
+ "tempfile",
+ "zeroize",
 ]
 
 [[package]]

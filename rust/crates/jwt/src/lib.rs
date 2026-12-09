@@ -1,5 +1,6 @@
 //! JWTs with algorithm-pinned keys, bounded inputs, and verified standard claims.
 
+mod keys;
 mod webcrypto;
 
 use std::time::Duration;
@@ -15,15 +16,15 @@ use molecule_api::jwt::{
     Algorithm, Claims, DEFAULT_EXPIRES_IN, Header, JwtError, JwtProvider, SignOptions,
     UnverifiedToken, VerifiedToken, VerifyOptions,
 };
-use rand::rngs::OsRng;
 use rsa::{
     RsaPrivateKey, RsaPublicKey,
     pkcs1::{DecodeRsaPrivateKey, DecodeRsaPublicKey},
-    pkcs8::{DecodePrivateKey, DecodePublicKey, EncodePrivateKey, LineEnding},
+    pkcs8::{DecodePrivateKey, DecodePublicKey},
     traits::PublicKeyParts,
 };
 use serde_json::{Value, json};
 
+pub use keys::RsaKeyPair;
 pub use webcrypto::WebCryptoJwt;
 
 const MAX_TOKEN_BYTES: usize = 16 * 1024;
@@ -74,6 +75,18 @@ impl JsonWebToken {
         ) {
             return Err(JwtError::InvalidKey);
         }
+        if private.is_some_and(|pem| pem.len() > MAX_KEY_BYTES)
+            || public.is_some_and(|pem| pem.len() > MAX_KEY_BYTES)
+        {
+            return Err(JwtError::InvalidKey);
+        }
+        let private_unescaped = private.and_then(keys::unescape_pem);
+        let public_unescaped = public.and_then(keys::unescape_pem);
+        let private = private_unescaped
+            .as_ref()
+            .map(|pem| pem.as_str())
+            .or(private);
+        let public = public_unescaped.as_ref().map(|pem| pem.as_str()).or(public);
         let signer = private.map(parse_private).transpose()?;
         let mut public = public.map(parse_public).transpose()?;
         if let Some(signer) = &signer {
@@ -104,12 +117,8 @@ impl JsonWebToken {
 
     /// Build an in-memory RSA signer for an explicitly requested local fixture.
     pub fn generate_local_rsa(algorithm: Algorithm) -> Result<Self, JwtError> {
-        let secret =
-            RsaPrivateKey::new(&mut OsRng, MIN_RSA_BITS).map_err(|_| JwtError::InvalidKey)?;
-        let pem = secret
-            .to_pkcs8_pem(LineEnding::LF)
-            .map_err(|_| JwtError::InvalidKey)?;
-        Self::rsa(algorithm, Some(pem.as_str()), None)
+        let pair = RsaKeyPair::generate()?;
+        Self::rsa(algorithm, Some(pair.private_pem()), None)
     }
 
     /// Open a pinned elliptic curve key pair. Validate key agreement through a signed probe.
@@ -287,18 +296,12 @@ impl JwtProvider for JsonWebToken {
 }
 
 fn parse_private(pem: &str) -> Result<RsaPrivateKey, JwtError> {
-    if pem.len() > MAX_KEY_BYTES {
-        return Err(JwtError::InvalidKey);
-    }
     RsaPrivateKey::from_pkcs8_pem(pem)
         .or_else(|_| RsaPrivateKey::from_pkcs1_pem(pem))
         .map_err(|_| JwtError::InvalidKey)
 }
 
 fn parse_public(pem: &str) -> Result<RsaPublicKey, JwtError> {
-    if pem.len() > MAX_KEY_BYTES {
-        return Err(JwtError::InvalidKey);
-    }
     RsaPublicKey::from_public_key_pem(pem)
         .or_else(|_| RsaPublicKey::from_pkcs1_pem(pem))
         .map_err(|_| JwtError::InvalidKey)

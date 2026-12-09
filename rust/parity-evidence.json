@@ -5457,11 +5457,17 @@
         "mode": "local-live",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs",
         "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+      },
+      {
+        "case": "rsa_pair_persists_restricted_pem_and_loads_escaped_configuration",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/molecule-api/src/jwt.rs",
-      "rust/crates/molecule-api/src/jwt/session.rs"
+      "rust/crates/molecule-api/src/jwt/session.rs",
+      "rust/crates/jwt/src/keys.rs"
     ],
     "status": "partial"
   },
@@ -5492,11 +5498,17 @@
         "mode": "local-live",
         "path": "rust/crates/auth/tests/auth_contract.rs",
         "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
+      },
+      {
+        "case": "rsa_pair_persists_restricted_pem_and_loads_escaped_configuration",
+        "mode": "contract",
+        "path": "rust/crates/jwt/tests/jwt_contract.rs"
       }
     ],
     "implementation": [
       "rust/crates/auth/src/session.rs",
-      "rust/crates/jwt/src/lib.rs"
+      "rust/crates/jwt/src/lib.rs",
+      "rust/crates/jwt/src/keys.rs"
     ],
     "status": "partial"
   },
