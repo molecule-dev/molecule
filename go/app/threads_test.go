@@ -62,14 +62,33 @@ func threadsHTTP(t *testing.T, pool database.Pool) {
 			t.Fatal("unread count did not reflect the latest owner-scoped cursor")
 		}
 	}
+	invalid := func(method, path, body, message string) {
+		t.Helper()
+		var failure struct {
+			Error    string `json:"error"`
+			ErrorKey string `json:"errorKey"`
+		}
+		response := f.call(400, method, path, owner, body)
+		if json.Unmarshal(response.Body.Bytes(), &failure) != nil || failure.ErrorKey != threadValidationKey || failure.Error != message {
+			t.Fatalf("unexpected thread validation response: %s", response.Body.String())
+		}
+	}
 	f.call(401, "GET", api, "", "")
 	f.call(401, "POST", api, "", `{"title":"go-anonymous"}`)
 	f.call(400, "POST", api, owner, `{"title":" "}`)
+	invalid("POST", api, "[]", ": Invalid input: expected object, received array")
+	invalid("POST", api, `{"title":[],"resourceType":null,"resourceId":false}`,
+		"title: Invalid input: expected string, received array, title: Too small: expected array to have >=1 items, "+
+			"resourceType: Invalid input: expected string, received null, resourceId: Invalid input: expected string, received boolean")
 	conversation := readThread(f.call(201, "POST", api, owner, `{"title":"Go private thread","resourceType":"go-project","resourceId":"go-example","creatorId":"go-forged","closed":true}`).Body.Bytes())
 	if conversation.CreatorID != ownerID || conversation.Closed || conversation.ResourceID == nil || *conversation.ResourceID != "go-example" {
 		t.Fatal("create did not bind the authenticated owner and preserve resource identity")
 	}
 	path := api + "/" + conversation.ID
+	invalid("PATCH", path, `{"title":null,"closed":"false"}`,
+		"title: Invalid input: expected string, received null, closed: Invalid input: expected boolean, received string")
+	invalid("POST", path+"/messages", `{"body":[]}`,
+		"body: Invalid input: expected string, received array, body: Too small: expected array to have >=1 items")
 	alien := readThread(f.call(201, "POST", api, other, `{"title":"Go separate thread"}`).Body.Bytes())
 	alienMessage := readMessage(f.call(201, "POST", api+"/"+alien.ID+"/messages", other, `{"body":"Go foreign message"}`).Body.Bytes())
 	if alienMessage.UserID != otherID {
@@ -103,8 +122,11 @@ func threadsHTTP(t *testing.T, pool database.Pool) {
 		len(page.Data) != 1 || page.Total != 2 || page.Data[0].ID != second.ID || page.Offset != 1 || page.Limit != 1 {
 		t.Fatal("message paging did not preserve the chronological position")
 	}
-	edited := readMessage(f.call(200, "PUT", messageRoute+second.ID, owner, `{"body":"Go edited"}`).Body.Bytes())
-	if edited.EditedAt == nil || edited.Body != "Go edited" || edited.ID != second.ID || edited.UpdatedAt <= second.UpdatedAt {
+	body := strings.Repeat("🧪", 10_000)
+	invalid("PUT", messageRoute+second.ID, fmt.Sprintf(`{"body":%q}`, body+"🧪"),
+		"body: Too big: expected string to have <=10000 characters")
+	edited := readMessage(f.call(200, "PUT", messageRoute+second.ID, owner, fmt.Sprintf(`{"body":%q}`, body)).Body.Bytes())
+	if edited.EditedAt == nil || edited.Body != body || edited.ID != second.ID || edited.UpdatedAt <= second.UpdatedAt {
 		t.Fatal("message edit did not advance its timestamp while preserving identity")
 	}
 	f.call(404, "PUT", messageRoute+second.ID, other, `{"body":"Go unauthorized"}`)
@@ -149,4 +171,11 @@ func threadsHTTP(t *testing.T, pool database.Pool) {
 	f.call(404, "GET", path, owner, "")
 	unread(owner, 0)
 	unread(other, 1)
+	title, reference := strings.Repeat("🧪", 500), strings.Repeat("🧪", 255)
+	boundary := readThread(f.call(201, "POST", api, owner,
+		fmt.Sprintf(`{"title":%q,"resourceId":%q}`, title, reference)).Body.Bytes())
+	persisted := readThread(f.call(200, "GET", api+"/"+boundary.ID, owner, "").Body.Bytes())
+	if persisted.Title != title || persisted.ResourceID == nil || *persisted.ResourceID != reference {
+		t.Fatal("thread storage did not retain text at the Unicode character limit")
+	}
 }

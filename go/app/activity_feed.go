@@ -1,18 +1,15 @@
 package app
 
 import (
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/url"
-	"strings"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/activityfeed"
-	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var activityFeedSchema = []string{
@@ -50,7 +47,7 @@ func (h handlers) logActivity(w http.ResponseWriter, r *http.Request, viewer ide
 	if !h.limiter.allow(w, r, "activity-log", viewer.UserID, 60) {
 		return
 	}
-	input, ok := parseActivity(w, r, activityfeed.DecodeEvent)
+	input, ok := parseResourceBody(w, r, "activityFeed.error.validationFailed", activityfeed.DecodeEvent)
 	if !ok {
 		return
 	}
@@ -88,7 +85,7 @@ func activityFilter(query url.Values, key string) *string {
 }
 
 func (h handlers) markActivitiesSeen(w http.ResponseWriter, r *http.Request, viewer identity) {
-	position, ok := parseActivity(w, r, activityfeed.DecodeReadPosition)
+	position, ok := parseResourceBody(w, r, "activityFeed.error.validationFailed", activityfeed.DecodeReadPosition)
 	if !ok {
 		return
 	}
@@ -99,25 +96,6 @@ func (h handlers) markActivitiesSeen(w http.ResponseWriter, r *http.Request, vie
 func (h handlers) unseenActivities(w http.ResponseWriter, r *http.Request, viewer identity) {
 	count, err := h.activities.Unseen(r.Context(), viewer.UserID)
 	activityResponse(w, 200, object{"count": count}, err, "unseenFailed", "Failed to get unseen count")
-}
-
-func parseActivity[T any](w http.ResponseWriter, r *http.Request, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
-		var zero T
-		return zero, false
-	}
-	input, issues := decode(raw)
-	if len(issues) == 0 {
-		return input, true
-	}
-	messages := make([]string, len(issues))
-	for i, issue := range issues {
-		messages[i] = issue.Field + ": " + issue.Message
-	}
-	w.Header().Set("Cache-Control", "no-store")
-	httpmiddleware.WriteError(w, http.StatusBadRequest, "activityFeed.error.validationFailed", strings.Join(messages, ", "))
-	return input, false
 }
 
 func activityResponse(w http.ResponseWriter, status int, value any, err error, suffix, message string) {

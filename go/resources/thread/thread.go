@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -33,8 +33,8 @@ func (s *Service) Create(ctx context.Context, user string, input Create) (Thread
 	if !uuid.Valid(user) {
 		return Thread{}, ErrUnauthorized
 	}
-	if !valid(input.Title, 500) || input.ResourceType != nil && !resourcewire.ReferenceSegment(*input.ResourceType) ||
-		input.ResourceID != nil && !resourcewire.ReferenceSegment(*input.ResourceID) {
+	if !valid(input.Title, maxTitleLength) || input.ResourceType != nil && !validReference(*input.ResourceType) ||
+		input.ResourceID != nil && !validReference(*input.ResourceID) {
 		return Thread{}, ErrInput
 	}
 	now := s.clock().UTC()
@@ -66,7 +66,7 @@ func (s *Service) List(ctx context.Context, user string, query Query) (Page[Thre
 }
 
 func (s *Service) Update(ctx context.Context, user, id string, input Update) (Thread, error) {
-	if input.Title != nil && !valid(*input.Title, 500) {
+	if input.Title != nil && !valid(*input.Title, maxTitleLength) {
 		return Thread{}, ErrInput
 	}
 	var result Thread
@@ -97,7 +97,7 @@ func (s *Service) Delete(ctx context.Context, user, id string) error {
 }
 
 func (s *Service) AddMessage(ctx context.Context, user, id, body string) (Message, error) {
-	if !valid(body, 10_000) {
+	if !valid(body, maxMessageLength) {
 		return Message{}, ErrInput
 	}
 	var result Message
@@ -145,7 +145,7 @@ func (s *Service) Messages(ctx context.Context, user, id string, limit, offset i
 }
 
 func (s *Service) UpdateMessage(ctx context.Context, user, id, body string) (Message, error) {
-	if !valid(body, 10_000) {
+	if !valid(body, maxMessageLength) {
 		return Message{}, ErrInput
 	}
 	var result Message
@@ -341,7 +341,15 @@ func timestamp(value any) time.Time {
 }
 
 func valid(value string, length int) bool {
-	return strings.TrimSpace(value) != "" && len(utf16.Encode([]rune(value))) <= length
+	return strings.TrimSpace(value) != "" && fits(value, length)
+}
+
+func validReference(value string) bool {
+	return value != "" && fits(value, maxReferenceLength)
+}
+
+func fits(value string, maximum int) bool {
+	return utf8.RuneCountInString(value) <= maximum && !strings.ContainsRune(value, 0)
 }
 
 func fromThread(row database.Record) Thread {

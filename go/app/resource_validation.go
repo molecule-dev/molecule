@@ -3,11 +3,31 @@ package app
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	validationmiddleware "github.com/molecule-dev/molecule/go/middleware/validation"
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
+
+func parseResourceBody[T any](w http.ResponseWriter, r *http.Request, key string, decode func(json.RawMessage) (T, []validation.Issue)) (T, bool) {
+	var raw json.RawMessage
+	if !httpmiddleware.ParseJSONValue(r, w, &raw) {
+		var zero T
+		return zero, false
+	}
+	input, issues := decode(raw)
+	if len(issues) == 0 {
+		return input, true
+	}
+	messages := make([]string, len(issues))
+	for i, issue := range issues {
+		messages[i] = issue.Field + ": " + issue.Message
+	}
+	w.Header().Set("Cache-Control", "no-store")
+	httpmiddleware.WriteError(w, http.StatusBadRequest, key, strings.Join(messages, ", "))
+	return input, false
+}
 
 func validatedResourceBody[T any](authenticate func(authenticatedHandler) http.HandlerFunc, decode func(json.RawMessage) (T, []validation.Issue),
 	handle func(http.ResponseWriter, *http.Request, identity, T)) http.HandlerFunc {

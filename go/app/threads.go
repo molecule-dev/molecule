@@ -11,6 +11,8 @@ import (
 	"github.com/molecule-dev/molecule/go/resources/thread"
 )
 
+const threadValidationKey = "thread.error.validationFailed"
+
 var threadSchema = []string{
 	`CREATE TABLE IF NOT EXISTS "threads" (
 		"id" UUID PRIMARY KEY NOT NULL, "title" VARCHAR(500) NOT NULL,
@@ -56,8 +58,8 @@ func (h handlers) mountThreads(r chi.Router) {
 }
 
 func (h handlers) createThread(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input thread.Create
-	if !threadInput(w, r, &input) {
+	input, ok := parseResourceBody(w, r, threadValidationKey, thread.DecodeCreate)
+	if !ok {
 		return
 	}
 	result, err := h.threads.Create(r.Context(), viewer.UserID, input)
@@ -87,8 +89,8 @@ func (h handlers) readThread(w http.ResponseWriter, r *http.Request, viewer iden
 }
 
 func (h handlers) updateThread(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input thread.Update
-	if !threadInput(w, r, &input) {
+	input, ok := parseResourceBody(w, r, threadValidationKey, thread.DecodeUpdate)
+	if !ok {
 		return
 	}
 	out, err := h.threads.Update(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"), input)
@@ -107,13 +109,11 @@ func (h handlers) listThreadMessages(w http.ResponseWriter, r *http.Request, vie
 }
 
 func (h handlers) createThreadMessage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Body string `json:"body"`
-	}
-	if !threadInput(w, r, &input) {
+	body, ok := parseResourceBody(w, r, threadValidationKey, thread.DecodeMessage)
+	if !ok {
 		return
 	}
-	out, err := h.threads.AddMessage(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"), input.Body)
+	out, err := h.threads.AddMessage(r.Context(), viewer.UserID, chi.URLParam(r, "threadId"), body)
 	if errors.Is(err, thread.ErrNotFound) {
 		httpmiddleware.WriteError(w, 404, "thread.error.closedOrNotFound", "Thread is closed or not found")
 		return
@@ -122,13 +122,11 @@ func (h handlers) createThreadMessage(w http.ResponseWriter, r *http.Request, vi
 }
 
 func (h handlers) updateThreadMessage(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input struct {
-		Body string `json:"body"`
-	}
-	if !threadInput(w, r, &input) {
+	body, ok := parseResourceBody(w, r, threadValidationKey, thread.DecodeMessage)
+	if !ok {
 		return
 	}
-	out, err := h.threads.UpdateMessage(r.Context(), viewer.UserID, chi.URLParam(r, "messageId"), input.Body)
+	out, err := h.threads.UpdateMessage(r.Context(), viewer.UserID, chi.URLParam(r, "messageId"), body)
 	threadResponse(w, 200, out, err, "updateMessageFailed", "Failed to update message")
 }
 
@@ -153,18 +151,6 @@ func (h handlers) markThreadRead(w http.ResponseWriter, r *http.Request, viewer 
 	threadResponse(w, 204, nil, err, "markReadFailed", "Failed to mark thread as read")
 }
 
-func threadInput(w http.ResponseWriter, r *http.Request, input any) bool {
-	var raw json.RawMessage
-	if !httpmiddleware.ParseJSON(r, w, &raw) {
-		return false
-	}
-	if json.Unmarshal(raw, input) != nil {
-		threadResponse(w, 400, nil, thread.ErrInput, "", "")
-		return false
-	}
-	return true
-}
-
 func threadResponse(w http.ResponseWriter, status int, result any, err error, code, message string) {
 	switch {
 	case errors.Is(err, thread.ErrNotFound):
@@ -172,7 +158,7 @@ func threadResponse(w http.ResponseWriter, status int, result any, err error, co
 	case errors.Is(err, thread.ErrUnauthorized):
 		httpmiddleware.WriteError(w, 401, "resource.error.unauthorized", "Unauthorized.")
 	case errors.Is(err, thread.ErrInput):
-		httpmiddleware.WriteError(w, 400, "thread.error.validationFailed", "Invalid thread input")
+		httpmiddleware.WriteError(w, 400, threadValidationKey, "Invalid thread input")
 	case err != nil:
 		httpmiddleware.WriteError(w, 500, "thread.error."+code, message)
 	case status == 204:
