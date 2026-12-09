@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 1,
+  "mode": "client-e2e",
+  "framework": "react",
+  "appServer": "vite",
+  "apiServer": "axum",
+  "playwrightVersion": "1.64.1",
+  "meilisearchHealth": "passed",
+  "cases": [
+    {
+      "database": "sqlite",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    },
+    {
+      "database": "postgresql",
+      "browser": "chromium",
+      "browserVersion": "156.0.8078.4",
+      "passed": 3,
+      "failed": 0,
+      "uncaughtPageErrors": 0,
+      "unexpectedApiServerErrors": 0,
+      "redisCommentCrud": "passed",
+      "realtimePresence": "passed",
+      "sessionRenewal": "passed",
+      "authJourney": "passed",
+      "oauthFixture": "passed"
+    }
+  ],
+  "scope": {
+    "browser": "The scaffold ran its own Chromium suite through React Vite and Axum with both live databases. Sign-up, persisted sessions, account changes, sign-out, protected routes, sign-in, Redis comment operations, and realtime presence passed.",
+    "scaffold": "Both standalone and React configurations passed with the published client, guarded comment mutations, startup cleanup migrations, the database provider swap, and mlcl check. The generated React app passed both its unit tests.",
+    "search": "The generated configuration exercised the local search provider swaps."
+  },
+  "environment": "molecule saved Cloud with isolated Docker PostgreSQL, Redis, Meilisearch, and Typesense",
+  "isolationPrefix": "rust-",
+  "result": "passed",
+  "runtimeCommit": "99bf8a62cc98e36c9ded141745eea64fd928bcb4",
+  "runtimeSourceTree": "04b562c619f1d4ce7caf450521fd28c70adcdfef",
+  "cliCommit": "8b7f714d39a30ef0a1c50b7b2988d75ee15447e5",
+  "cliSourceTree": "24f4cfc85bb657bb8cae1e49fe4b01be974ab3b7",
+  "verifiedAt": "2026-12-09T15:52:02Z",
+  "cloudReportSha256": "753a16ce6bc8d702fe69b694b1342f91d952cb2ca4195d509311c163a9c44c9f"
+}

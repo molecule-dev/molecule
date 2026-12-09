@@ -1,0 +1,36 @@
+{
+  "schemaVersion": 1,
+  "mode": "local-live",
+  "result": "passed",
+  "runtimeCommit": "f4ba9688122893437e2f85645879f30d8001f398",
+  "runtimeSourceTree": "116e61dc171198dc2fd51761a094cd333fc0397a",
+  "verifiedAt": "2026-12-09T15:42:03Z",
+  "environment": "molecule saved Cloud with SQLite and isolated Docker PostgreSQL",
+  "isolationPrefix": "rust-",
+  "scope": "The authenticated cart contracts verified half-up unit pricing, clear operations, optional-field validation, and string-backed legacy fixed coupons. The original TypeScript cart utilities matched the decimal arithmetic with decimal.js 10.6.0.",
+  "services": {
+    "SQLite": {
+      "cases": [
+        {
+          "case": "sqlite_cart_contract",
+          "path": "rust/crates/cart/tests/cart_contract.rs",
+          "result": "passed"
+        }
+      ]
+    },
+    "PostgreSQL": {
+      "cases": [
+        {
+          "case": "postgres_cart_contract",
+          "path": "rust/crates/cart/tests/cart_contract.rs",
+          "result": "passed"
+        }
+      ]
+    }
+  },
+  "tests": {
+    "passed": 2,
+    "failed": 0,
+    "ignored": 0
+  }
+}
