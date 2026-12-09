@@ -19,15 +19,28 @@ pub const DEFAULT_REFRESH_WINDOW: Duration = Duration::from_secs(60 * 60);
 
 /// Read the default JWT lifetime in whole seconds, with the seven-day fallback.
 pub fn configured_expiry(config: &dyn ConfigProvider) -> Result<Duration, JwtError> {
-    let Some(value) = config.get("JWT_EXPIRES_TIME") else {
-        return Ok(DEFAULT_EXPIRES_IN);
+    configured_seconds(config, "JWT_EXPIRES_TIME", DEFAULT_EXPIRES_IN)
+}
+
+/// Read the JWT refresh window in whole seconds, with the one-hour fallback.
+pub fn configured_refresh_window(config: &dyn ConfigProvider) -> Result<Duration, JwtError> {
+    configured_seconds(config, "JWT_REFRESH_TIME", DEFAULT_REFRESH_WINDOW)
+}
+
+fn configured_seconds(
+    config: &dyn ConfigProvider,
+    key: &str,
+    default: Duration,
+) -> Result<Duration, JwtError> {
+    let Some(value) = config.get(key) else {
+        return Ok(default);
     };
     let seconds = value.expose().trim();
     if seconds.is_empty() {
-        return Ok(DEFAULT_EXPIRES_IN);
+        return Ok(default);
     }
     match seconds.parse::<u32>() {
-        Ok(0) => Ok(DEFAULT_EXPIRES_IN),
+        Ok(0) => Ok(default),
         Ok(seconds) => Ok(Duration::from_secs(u64::from(seconds))),
         Err(_) => Err(JwtError::InvalidClaims),
     }

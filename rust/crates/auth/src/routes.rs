@@ -687,10 +687,22 @@ async fn current(State(state): State<Arc<Inner>>, headers: HeaderMap) -> ResultR
     let mut body = json!({ "props": private.user, "user": private.user,
         "twoFactorEnabled": private.user.two_factor_enabled,
         "hasPendingTwoFactor": private.pending_two_factor_secret.is_some() });
-    if let Some(token) = credential.bearer {
+    if let Some(token) = &credential.bearer {
         body["accessToken"] = json!(token);
     }
-    Ok(response(StatusCode::OK, body))
+    let mut response = response(StatusCode::OK, body);
+    if let Ok(Some((claims, token))) = state.sessions.refresh(&credential.claims).await
+        && state.store.update_last_seen(claims.device_id).await.is_ok()
+    {
+        if credential.bearer.is_some() {
+            Sessions::send_header(response.headers_mut(), &token);
+        } else {
+            state
+                .sessions
+                .send_cookies(response.headers_mut(), &claims, &token);
+        }
+    }
+    Ok(response)
 }
 
 async fn read(

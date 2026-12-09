@@ -41,6 +41,48 @@ impl ConfigProvider for SigningConfig {
 }
 
 #[test]
+fn jwt_lifetime_and_refresh_window_resolve_independently_in_whole_seconds() {
+    let mut config = SigningConfig(Values::new());
+    assert_eq!(jwt::configured_expiry(&config), Ok(jwt::DEFAULT_EXPIRES_IN));
+    assert_eq!(
+        jwt::configured_refresh_window(&config),
+        Ok(jwt::DEFAULT_REFRESH_WINDOW)
+    );
+    config
+        .0
+        .insert("JWT_EXPIRES_TIME".into(), SecretValue::new("900"));
+    config
+        .0
+        .insert("JWT_REFRESH_TIME".into(), SecretValue::new(" 120 "));
+    assert_eq!(
+        jwt::configured_expiry(&config),
+        Ok(Duration::from_secs(900))
+    );
+    assert_eq!(
+        jwt::configured_refresh_window(&config),
+        Ok(Duration::from_secs(120))
+    );
+    for value in ["0", ""] {
+        config
+            .0
+            .insert("JWT_REFRESH_TIME".into(), SecretValue::new(value));
+        assert_eq!(
+            jwt::configured_refresh_window(&config),
+            Ok(jwt::DEFAULT_REFRESH_WINDOW)
+        );
+    }
+    for value in ["-1", "0.5", "invalid"] {
+        config
+            .0
+            .insert("JWT_REFRESH_TIME".into(), SecretValue::new(value));
+        assert_eq!(
+            jwt::configured_refresh_window(&config),
+            Err(JwtError::InvalidClaims)
+        );
+    }
+}
+
+#[test]
 fn rsa_pair_persists_restricted_pem_and_loads_escaped_configuration() {
     let pair = RsaKeyPair::generate().unwrap();
     let scratch = tempfile::Builder::new()

@@ -11,20 +11,25 @@ use chrono::Utc;
 use molecule_api::{
     analytics::{ANALYTICS, Analytics, AnalyticsError, Event, PageView, User as AnalyticsUser},
     bond::Registry,
+    config::{CONFIG, ConfigProvider, Values},
     database::{
         Cell, Database, Parameter,
         migration::{MigrationPlan, Migrator},
     },
+    jwt::{self, Algorithm as JwtAlgorithm, JWT},
     logger::{Entry, LOGGER, Level, Logger},
     password::PasswordProvider,
     push::{
         Notification, PUSH, PushError, PushProvider, SendOptions, SendResult, Subscription,
         VapidConfig, VapidKeys,
     },
+    secrets::SecretValue,
 };
 use molecule_api_auth::{ApiKeys, Auth, AuthConfig, DeviceRevocation};
+use molecule_api_jwt_jsonwebtoken::JsonWebToken;
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
+use molecule_api_two_factor::Totp;
 use serde_json::{Value, json};
 use totp_rs::{Algorithm, Secret, TOTP};
 use tower::ServiceExt;
@@ -53,6 +58,115 @@ async fn call(
     let bytes = to_bytes(body, 1024 * 1024).await.unwrap();
     let result = serde_json::from_slice(&bytes).unwrap_or(Value::Null);
     (meta.status, meta.headers, result)
+}
+
+#[tokio::test]
+async fn current_user_renews_aged_verified_sessions_and_preserves_the_credential_transport() {
+    struct RefreshConfig;
+
+    impl ConfigProvider for RefreshConfig {
+        fn get(&self, key: &str) -> Option<SecretValue> {
+            (key == "JWT_REFRESH_TIME").then(|| SecretValue::new("500"))
+        }
+
+        fn get_all(&self) -> Values {
+            Values::from([("JWT_REFRESH_TIME".to_owned(), SecretValue::new("500"))])
+        }
+    }
+
+    let database = Arc::new(
+        Sqlite::open("sqlite::memory:", FailureReporter::default())
+            .await
+            .unwrap(),
+    );
+    let registry = Arc::new(Registry::default());
+    registry.bond(CONFIG, Arc::new(RefreshConfig));
+    let key = [Uuid::new_v4().into_bytes(), Uuid::new_v4().into_bytes()].concat();
+    registry.bond(
+        JWT,
+        Arc::new(JsonWebToken::hmac(JwtAlgorithm::HS256, &key).unwrap()),
+    );
+    let auth = Auth::with_jwt_registry(
+        database,
+        registry.clone(),
+        AuthConfig {
+            secure_cookies: false,
+            ..AuthConfig::default()
+        },
+        Arc::new(Bcrypt::new(4).unwrap()),
+        Arc::new(Totp),
+    )
+    .await
+    .unwrap();
+    let app = auth.router();
+    let (status, _, member) = call(&app, "POST", "/users", None, json!({
+        "username":format!("rust-refresh-{}",Uuid::new_v4().simple()), "password":Uuid::new_v4().to_string(),
+    })).await;
+    assert_eq!(status, StatusCode::CREATED);
+    let original = member["accessToken"].as_str().unwrap();
+    let old_claims = jwt::verify(&registry, original, Default::default())
+        .unwrap()
+        .claims;
+    tokio::time::sleep(Duration::from_secs(2)).await;
+
+    let (status, headers, body) = call(&app, "GET", "/users/me", Some(original), Value::Null).await;
+    assert_eq!(status, StatusCode::OK);
+    assert!(
+        body["accessToken"]
+            .as_str()
+            .is_some_and(|echo| echo == original)
+    );
+    assert!(!headers.contains_key(header::SET_COOKIE));
+    let renewed = headers[header::AUTHORIZATION]
+        .to_str()
+        .unwrap()
+        .strip_prefix("Bearer ")
+        .unwrap();
+    let new_claims = jwt::verify(&registry, renewed, Default::default())
+        .unwrap()
+        .claims;
+    for key in ["id", "userId", "deviceId"] {
+        assert_eq!(new_claims[key], old_claims[key]);
+    }
+    assert!(new_claims["iat"].as_i64().unwrap() > old_claims["iat"].as_i64().unwrap());
+    assert!(new_claims["exp"].as_i64().unwrap() > old_claims["exp"].as_i64().unwrap());
+
+    let request = Request::builder()
+        .uri("/users/me")
+        .header(header::COOKIE, format!("token={original}"))
+        .body(Body::empty())
+        .unwrap();
+    let response = app.clone().oneshot(request).await.unwrap();
+    assert_eq!(response.status(), StatusCode::OK);
+    assert!(!response.headers().contains_key(header::AUTHORIZATION));
+    let cookies = response.headers().get_all(header::SET_COOKIE);
+    assert_eq!(cookies.iter().count(), 3);
+    let cookie = cookies
+        .iter()
+        .find_map(|value| {
+            let line = value.to_str().ok()?;
+            let (cookie, options) = line.split_once(';')?;
+            assert!(cookie.starts_with("mol_auth=") || options.contains("HttpOnly"));
+            cookie.strip_prefix("token=")
+        })
+        .unwrap()
+        .to_owned();
+    let body: Value =
+        serde_json::from_slice(&to_bytes(response.into_body(), 16 * 1024).await.unwrap()).unwrap();
+    assert!(body.get("accessToken").is_none());
+    assert!(jwt::verify(&registry, &cookie, Default::default()).is_ok());
+    assert_eq!(
+        call(&app, "POST", "/users/logout", Some(original), Value::Null)
+            .await
+            .0,
+        StatusCode::OK
+    );
+    assert_eq!(
+        call(&app, "GET", "/users/me", Some(&cookie), Value::Null)
+            .await
+            .0,
+        StatusCode::UNAUTHORIZED
+    );
 }
 
 #[tokio::test]

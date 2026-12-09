@@ -3,11 +3,14 @@ use std::{sync::Arc, time::Duration};
 use axum::http::{HeaderMap, HeaderValue, Method, header};
 use chrono::Utc;
 use molecule_api::bond::Registry;
+use molecule_api::config::CONFIG;
 use molecule_api::jwt::{self, JwtError, SignOptions, VerifyOptions};
 use molecule_api::middleware::cookies::Cookies;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use uuid::Uuid;
+
+const DEFAULT_SESSION_REFRESH_AGE: Duration = Duration::from_secs(30 * 60);
 
 #[derive(Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -29,6 +32,7 @@ pub(crate) struct Sessions {
     secure_cookies: bool,
     trusted_origins: Vec<HeaderValue>,
     lifetime: u32,
+    refresh_age: Duration,
 }
 
 impl Sessions {
@@ -38,11 +42,19 @@ impl Sessions {
         trusted_origins: Vec<HeaderValue>,
         lifetime: u32,
     ) -> Self {
+        // The user resource interprets JWT_REFRESH_TIME as a session age in milliseconds.
+        let refresh_age = registry
+            .get(CONFIG)
+            .and_then(|config| config.get("JWT_REFRESH_TIME"))
+            .and_then(|value| value.expose().trim().parse::<u64>().ok())
+            .filter(|millis| *millis != 0)
+            .map_or(DEFAULT_SESSION_REFRESH_AGE, Duration::from_millis);
         Self {
             registry,
             secure_cookies,
             trusted_origins,
             lifetime,
+            refresh_age,
         }
     }
 
@@ -51,9 +63,34 @@ impl Sessions {
         user_id: Uuid,
         device_id: Uuid,
     ) -> Result<(Claims, String), JwtError> {
+        self.issue_for(Uuid::new_v4(), user_id, device_id).await
+    }
+
+    pub(crate) async fn refresh(
+        &self,
+        claims: &Claims,
+    ) -> Result<Option<(Claims, String)>, JwtError> {
+        let age = Utc::now()
+            .timestamp_millis()
+            .saturating_sub(claims.iat.saturating_mul(1000));
+        let age = Duration::from_millis(u64::try_from(age).unwrap_or_default());
+        if age <= self.refresh_age {
+            return Ok(None);
+        }
+        self.issue_for(claims.id, claims.user_id, claims.device_id)
+            .await
+            .map(Some)
+    }
+
+    async fn issue_for(
+        &self,
+        id: Uuid,
+        user_id: Uuid,
+        device_id: Uuid,
+    ) -> Result<(Claims, String), JwtError> {
         let iat = Utc::now().timestamp();
         let claims = Claims {
-            id: Uuid::new_v4(),
+            id,
             user_id,
             device_id,
             iat,
@@ -121,10 +158,18 @@ impl Sessions {
     }
 
     pub(crate) fn send(&self, headers: &mut HeaderMap, claims: &Claims, token: &str) {
+        Self::send_header(headers, token);
+        self.send_cookies(headers, claims, token);
+    }
+
+    pub(crate) fn send_header(headers: &mut HeaderMap, token: &str) {
         let mut credential = HeaderValue::from_str(&format!("Bearer {token}"))
             .expect("JWT forms a valid header value");
         credential.set_sensitive(true);
         headers.insert(header::AUTHORIZATION, credential);
+    }
+
+    pub(crate) fn send_cookies(&self, headers: &mut HeaderMap, claims: &Claims, token: &str) {
         let max_age = i64::from(self.lifetime);
         self.cookie(headers, self.name("token"), token, true, max_age);
         self.cookie(
