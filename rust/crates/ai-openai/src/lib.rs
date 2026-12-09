@@ -221,6 +221,7 @@ impl OpenAi {
         self.completions
             .as_ref()
             .and_then(|settings| settings.model_map.get(model))
+            .or_else(|| self.deepseek.as_ref()?.model_map.get(model))
             .map_or(model, String::as_str)
     }
 
@@ -359,7 +360,10 @@ impl OpenAi {
                 Api::Responses => minimax::configure_responses(&mut body, &request_id),
             }
         }
-        let endpoint = format!("{}/{}", self.origin, path.join("/"));
+        let endpoint = transport.map_or_else(
+            || format!("{}/{}", self.origin, path.join("/")),
+            |settings| settings.endpoint.clone(),
+        );
         let first = transport
             .filter(|_| params.stream)
             .map(|settings| settings.first_token_timeout);
@@ -476,10 +480,13 @@ impl OpenAi {
             .as_ref()
             .and_then(|settings| settings.on_rate_limit.as_ref());
         loop {
-            let request = self
-                .http
-                .request(Method::POST, path)
-                .map_err(|_| RequestError::Rejected(GENERAL_ERROR))?;
+            let request = if self.deepseek.is_some() {
+                self.http.request_endpoint(Method::POST)
+            } else {
+                self.http
+                    .request(Method::POST, path)
+                    .map_err(|_| RequestError::Rejected(GENERAL_ERROR))?
+            };
             let started = Instant::now();
             let pending = send(request.header("x-mol-request-id", request_id).json(body));
             let response = match first_token_timeout {

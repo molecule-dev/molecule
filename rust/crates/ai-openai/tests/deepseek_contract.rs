@@ -5,7 +5,7 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use axum::body::{Body, Bytes};
-use axum::extract::State;
+use axum::extract::{OriginalUri, State};
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::{IntoResponse, Response};
 use axum::{Json, Router, routing::post};
@@ -91,6 +91,7 @@ fn deepseek_prices_supported_images_only_on_native_endpoints_after_alias_resolut
     }
     for (base, path) in [
         ("https://api.deepseek.com/", "/v1/chat/completions"),
+        ("https://api.deepseek.com", "/v1/chat/completions/"),
         ("https://api.deepseek.com.", "/v1/chat/completions"),
         ("https://api.deepseek.com:444", "/v1/chat/completions"),
         ("https://api.deepseek.com", "/special/chat/completions"),
@@ -133,6 +134,7 @@ fn rejection(status: StatusCode, reason: &str) -> Response {
 
 async fn reply(
     State(fixture): State<Fixture>,
+    OriginalUri(uri): OriginalUri,
     headers: HeaderMap,
     Json(body): Json<Value>,
 ) -> Response {
@@ -141,6 +143,9 @@ async fn reply(
         "Bearer rust-deepseek-fixture"
     );
     let model = body["model"].as_str().unwrap().to_owned();
+    if model == "rust-preserve-slashes" {
+        assert_eq!(uri.path(), "/proxy//chat/completions/");
+    }
     fixture.requests.send(body).unwrap();
     if let Some(kind) = model.strip_prefix("rust-stream-error-") {
         let error = match kind {
@@ -200,6 +205,23 @@ async fn reply(
             json!({"choices":[{"message":{"content":"rust partial"},"finish_reason":"length"}]}),
         )
         .into_response(),
+        "rust-nonstream-missing-finish" => Json(
+            json!({"choices":[{"message":{"content":"rust partial"}}]}),
+        ).into_response(),
+        "rust-nonstream-empty-tools" => Json(
+            json!({"choices":[{"message":{"content":"rust partial"},"finish_reason":"tool_calls"}]}),
+        ).into_response(),
+        "rust-nonstream-invalid-tools" => Json(json!({"choices":[{
+            "message":{"content":"rust partial","tool_calls":[
+                {"id":"rust-valid","function":{"name":"rust_tool","arguments":"{}"}},
+                {"id":"rust-invalid","function":{"name":"rust_tool","arguments":"[]"}}
+            ]},"finish_reason":"tool_calls"
+        }]})).into_response(),
+        "rust-nonstream-success" => Json(json!({"choices":[{
+            "message":{"content":"rust partial","reasoning_content":"rust thought","tool_calls":[
+                {"id":"rust-valid","function":{"name":"rust_tool","arguments":"{\"city\":\"Tallinn\"}"}}
+            ]},"finish_reason":"tool_calls"
+        }], "usage":{"prompt_tokens":10,"prompt_cache_hit_tokens":8,"completion_tokens":7,"completion_tokens_details":{"reasoning_tokens":5}}})).into_response(),
         "rust-timeout" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => {
             sse(": prefill keepalive\n\n", true)
         }
@@ -403,6 +425,7 @@ async fn serve() -> (String, mpsc::UnboundedReceiver<Value>, JoinHandle<()>) {
     let (observed, requests) = mpsc::unbounded_channel();
     let app = Router::new()
         .route("/proxy/chat/completions", post(reply))
+        .route("/proxy//chat/completions/", post(reply))
         .with_state(Fixture {
             requests: observed,
             attempts: Arc::new(AtomicUsize::new(0)),
@@ -704,18 +727,82 @@ async fn deepseek_retries_prefill_stalls_and_refuses_incomplete_or_invalid_outpu
     assert!(after.stall_ms >= 200);
     assert_eq!(after.streamed_chars, 12);
     assert!(stalls.try_recv().is_err());
-    let nonstream = Chat {
-        stream: false,
-        ..input("rust-nonstream-length")
-    };
-    let events = provider
-        .chat(nonstream)
-        .map(|event| event.unwrap())
-        .collect::<Vec<_>>()
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_nonstreaming_validates_terminal_tools_and_preserves_partial_text() {
+    let (url, mut requests, server) = serve().await;
+    let provider = provider(url);
+    for (kind, detail) in [
+        ("length", "output token limit"),
+        ("missing-finish", "ended before completion"),
+        ("empty-tools", "AI service error"),
+        ("invalid-tools", "AI service error"),
+    ] {
+        let model = format!("rust-nonstream-{kind}");
+        let events: Vec<_> = provider
+            .chat(Chat {
+                stream: false,
+                ..input(&model)
+            })
+            .collect()
+            .await;
+        assert!(
+            matches!(events.as_slice(), [Ok(Event::Text { content }), Ok(Event::Error { message, error_key: Some(key) })]
+            if content == "rust partial" && message.contains(detail) && key == "ai.error.apiError")
+        );
+        assert_eq!(requests.try_recv().unwrap()["model"], model);
+    }
+    let events: Vec<_> = provider
+        .chat(Chat {
+            stream: false,
+            ..input("rust-nonstream-success")
+        })
+        .collect()
+        .await;
+    assert!(matches!(events.as_slice(), [
+            Ok(Event::Thinking { content: reasoning }),
+            Ok(Event::Text { content }),
+            Ok(Event::ToolUse { id, name, input, .. }),
+            Ok(Event::Done { usage, .. }),
+        ] if reasoning == "rust thought" && content == "rust partial"
+            && id == "rust-valid" && name == "rust_tool" && input == &json!({"city":"Tallinn"})
+            && usage.input_tokens == 2 && usage.cache_read_input_tokens == Some(8)
+            && usage.output_tokens == 7 && usage.reasoning_output_tokens == Some(5)));
+    assert_eq!(
+        requests.try_recv().unwrap()["model"],
+        "rust-nonstream-success"
+    );
+    assert!(requests.try_recv().is_err());
+    server.abort();
+}
+
+#[tokio::test]
+async fn deepseek_preserves_the_configured_completion_path_on_the_wire() {
+    let (url, mut requests, server) = serve().await;
+    let provider = DeepSeek::new(
+        Some("rust-deepseek-fixture"),
+        DeepSeekOptions {
+            base_url: format!("{url}/"),
+            completions_path: "/chat/completions/".to_owned(),
+            ..DeepSeekOptions::default()
+        },
+    )
+    .unwrap();
+    let events: Vec<_> = provider
+        .chat(input("rust-preserve-slashes"))
+        .collect()
         .await;
     assert!(
-        matches!(events.as_slice(), [Event::Error { message, .. }] if message.contains("output token limit"))
+        matches!(events.last(), Some(Ok(Event::Done { provider: Some(meta), .. }))
+        if meta.endpoint.as_deref() == Some(format!("{url}//chat/completions/").as_str()))
     );
+    assert_eq!(
+        requests.try_recv().unwrap()["model"],
+        "rust-preserve-slashes"
+    );
+    assert!(requests.try_recv().is_err());
     server.abort();
 }
 

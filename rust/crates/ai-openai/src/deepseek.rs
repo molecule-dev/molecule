@@ -18,7 +18,7 @@ use regex_lite::Regex;
 use serde_json::Value;
 use url::Url;
 
-use crate::{Api, Completions, OpenAi, Options, Vendor};
+use crate::{Api, OpenAi, Options, Vendor};
 
 const API_KEY: &str = "DEEPSEEK_API_KEY";
 const CREDIT_MESSAGE: &str = "AI service is unavailable — provider credit balance too low.";
@@ -170,6 +170,8 @@ impl Default for DeepSeekOptions {
 }
 
 pub(crate) struct Transport {
+    pub(crate) endpoint: String,
+    pub(crate) model_map: BTreeMap<String, String>,
     pub(crate) first_token_timeout: Duration,
     pub(crate) stream_silence_timeout: Duration,
     pub(crate) on_rate_limit: Option<RateLimitCallback>,
@@ -191,29 +193,28 @@ impl DeepSeek {
                 Some("DeepSeek AI"),
             ))
         })?;
-        let path = if options.base_url.ends_with('/') && !options.completions_path.starts_with('/')
+        let path = &options.completions_path;
+        if !(path.is_empty() || path.starts_with('/') || options.base_url.ends_with('/'))
+            || path.split('/').any(|part| {
+                matches!(part, "." | "..")
+                    || !part
+                        .bytes()
+                        .all(|byte| byte.is_ascii_alphanumeric() || b"-_.".contains(&byte))
+            })
+            || options.model_map.values().any(String::is_empty)
+            || options.first_token_timeout.is_zero()
+            || options.stream_silence_timeout.is_zero()
         {
-            Cow::Owned(format!("/{}", options.completions_path))
-        } else {
-            Cow::Borrowed(options.completions_path.as_str())
-        };
-        let completions = Completions::new(&path, options.model_map)?;
-        if options.first_token_timeout.is_zero() || options.stream_silence_timeout.is_zero() {
             return Err(HttpError::InvalidConfiguration.into());
         }
-        let endpoint = format!("{}{}", options.base_url, options.completions_path);
-        let native_vision_accounting = Url::parse(&endpoint).is_ok_and(|url| {
-            url.scheme() == "https"
-                && url.host_str() == Some("api.deepseek.com")
-                && url.port().is_none()
-                && url.username().is_empty()
-                && url.password().is_none()
-                && url.query().is_none()
-                && url.fragment().is_none()
-                && matches!(url.path(), "/v1/chat/completions" | "/chat/completions")
-        });
+        let endpoint = format!("{}{path}", options.base_url);
+        let url = Url::parse(&endpoint).map_err(|_| HttpError::InvalidConfiguration)?;
+        let native_vision_accounting = url.scheme() == "https"
+            && url.host_str() == Some("api.deepseek.com")
+            && url.port().is_none()
+            && matches!(url.path(), "/v1/chat/completions" | "/chat/completions");
         let config = Options {
-            base_url: options.base_url,
+            base_url: url.as_str().to_owned(),
             model: options.model,
             max_tokens: options.max_tokens,
             timeout: options.timeout,
@@ -221,8 +222,9 @@ impl DeepSeek {
             native_quota_semantics: Some(false),
         };
         let mut provider = OpenAi::for_vendor(Some(key), config, Vendor::DeepSeek)?;
-        provider.completions = Some(completions);
         provider.deepseek = Some(Transport {
+            endpoint: url.into(),
+            model_map: options.model_map,
             first_token_timeout: options.first_token_timeout,
             stream_silence_timeout: options.stream_silence_timeout,
             on_rate_limit: options.on_rate_limit,

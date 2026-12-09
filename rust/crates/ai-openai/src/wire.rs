@@ -2,7 +2,7 @@ use std::collections::BTreeMap;
 
 use molecule_api::ai::{Event, ResponseMeta, Usage};
 use molecule_api::http::HttpError;
-use molecule_api_http::ai_transport::api_error;
+use molecule_api_http::ai_transport::{GENERAL_ERROR, api_error};
 use serde::Deserialize;
 use serde_json::{Value, json};
 
@@ -452,6 +452,9 @@ impl State {
             Api::ChatCompletions => {
                 self.observe_zhipu_search(&data);
                 let reply: ChatReply = parse(data)?;
+                if self.vendor == Vendor::DeepSeek {
+                    return self.deepseek_json(reply);
+                }
                 let choice = reply.choices.into_iter().next();
                 let incomplete = choice
                     .as_ref()
@@ -472,25 +475,7 @@ impl State {
                         text(&mut events, message.reasoning_content.as_deref(), true);
                     }
                     text(&mut events, message.content.as_deref(), false);
-                    for call in message.tool_calls {
-                        let function = call.function;
-                        let id = call.id.unwrap_or_default();
-                        let name = function
-                            .as_ref()
-                            .and_then(|detail| detail.name.clone())
-                            .unwrap_or_default();
-                        let arguments = function.and_then(|detail| detail.arguments);
-                        let input = tool_args(arguments.as_deref(), self.vendor)?;
-                        if self.vendor.checked_tools() && (id.is_empty() || name.is_empty()) {
-                            return Err(HttpError::InvalidResponse);
-                        }
-                        events.push(Event::ToolUse {
-                            id,
-                            name,
-                            input,
-                            signature: None,
-                        });
-                    }
+                    events.extend(complete_chat_tools(message.tool_calls, self.vendor)?);
                 } else if self.vendor.checked_tools() {
                     return Err(HttpError::InvalidResponse);
                 }
@@ -508,6 +493,47 @@ impl State {
         }
         self.terminal = true;
         events.extend(self.complete(api, false)?);
+        Ok(events)
+    }
+
+    fn deepseek_json(&mut self, reply: ChatReply) -> Result<Vec<Event>, HttpError> {
+        let choice = reply
+            .choices
+            .into_iter()
+            .next()
+            .ok_or(HttpError::InvalidResponse)?;
+        let message = choice.message.ok_or(HttpError::InvalidResponse)?;
+        let mut events = Vec::new();
+        text(&mut events, message.reasoning_content.as_deref(), true);
+        text(&mut events, message.content.as_deref(), false);
+        let reason = choice.finish_reason.as_deref();
+        match reason {
+            Some("tool_calls") if message.tool_calls.is_empty() => {
+                events.push(api_error(GENERAL_ERROR));
+                return Ok(events);
+            }
+            Some("stop" | "tool_calls") => {}
+            Some("length") => {
+                events.push(api_error(
+                    "AI response reached the output token limit before completion.",
+                ));
+                return Ok(events);
+            }
+            _ => {
+                events.push(api_error(
+                    "AI response ended before completion. Please try again.",
+                ));
+                return Ok(events);
+            }
+        }
+        let Ok(tools) = complete_chat_tools(message.tool_calls, self.vendor) else {
+            events.push(api_error(GENERAL_ERROR));
+            return Ok(events);
+        };
+        events.extend(tools);
+        self.usage = Some(chat_usage(&reply.usage.unwrap_or_default(), self.vendor));
+        self.terminal = true;
+        events.extend(self.complete(Api::ChatCompletions, false)?);
         Ok(events)
     }
 
@@ -617,6 +643,29 @@ fn args(value: Option<&str>) -> Value {
     value
         .and_then(|value| serde_json::from_str(value).ok())
         .unwrap_or_else(|| json!({}))
+}
+
+fn complete_chat_tools(calls: Vec<ToolCall>, vendor: Vendor) -> Result<Vec<Event>, HttpError> {
+    calls
+        .into_iter()
+        .map(|call| {
+            let id = call.id.unwrap_or_default();
+            let (name, arguments) = call
+                .function
+                .map_or((None, None), |function| (function.name, function.arguments));
+            let name = name.unwrap_or_default();
+            let input = tool_args(arguments.as_deref(), vendor)?;
+            if vendor.checked_tools() && (id.is_empty() || name.is_empty()) {
+                return Err(HttpError::InvalidResponse);
+            }
+            Ok(Event::ToolUse {
+                id,
+                name,
+                input,
+                signature: None,
+            })
+        })
+        .collect()
 }
 
 fn tool_args(value: Option<&str>, vendor: Vendor) -> Result<Value, HttpError> {

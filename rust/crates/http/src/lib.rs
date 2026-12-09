@@ -233,6 +233,11 @@ impl ServiceClient {
         self.request_path(method, path, false)
     }
 
+    /// Use the configured endpoint exactly, including any trailing slash.
+    pub fn request_endpoint(&self, method: Method) -> RequestBuilder {
+        self.client.request(method, self.endpoint.clone())
+    }
+
     /// Build a request for a provider endpoint that requires a trailing slash.
     pub fn request_directory(&self, method: Method, path: &[&str]) -> Result<RequestBuilder> {
         self.request_path(method, path, true)
