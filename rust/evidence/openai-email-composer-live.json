@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "5ffa1188183f14e1e4924673eb5ad8410b60586f",
+  "sourceTree": "abdbf36dc95753359a13bf157b053d1c4f43c807",
+  "case": "composer_live_openai_produces_a_typed_email_without_sending_it",
+  "mode": "vendor-live",
+  "runDate": "2026-12-09",
+  "environment": "molecule saved Cloud with configured OpenAI sandbox credential",
+  "command": [
+    "cargo",
+    "test",
+    "--manifest-path",
+    "rust/Cargo.toml",
+    "--locked",
+    "-p",
+    "molecule-api-ai-text",
+    "--test",
+    "draft_extraction_contract",
+    "--",
+    "--include-ignored",
+    "--test-threads=1"
+  ],
+  "scope": {
+    "endpoint": "OpenAI Responses",
+    "model": "gpt-4o-mini",
+    "streamedText": true,
+    "typedDraft": true,
+    "fictionalMeeting": true,
+    "emailSent": false
+  },
+  "tests": {
+    "passed": 1,
+    "failed": 0,
+    "ignored": 0
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "result": "passed",
+  "runtimeCommit": "5ffa1188183f14e1e4924673eb5ad8410b60586f",
+  "sourceTree": "abdbf36dc95753359a13bf157b053d1c4f43c807",
+  "mode": "contract",
+  "cases": [
+    "composer_matches_the_default_prompt_and_preserves_partial_output_after_an_in_band_error"
+  ],
+  "reference": {
+    "npm": "@molecule/api-ai-email-composer@1.0.4",
+    "path": "packages/api/ai/email-composer/src/index.ts",
+    "gitBlob": "b6fcce9a9945bf10aa6bd4a2848d75791960cc5d"
+  },
+  "scope": "The unchanged published TypeScript package received the exact prompt asserted by the Rust test. Both accepted a typed fenced draft with an in-band error and returned the same fallback for incomplete text.",
+  "typescriptFixtureCases": 2
+}

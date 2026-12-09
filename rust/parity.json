@@ -1090,12 +1090,24 @@
         "@molecule/api-i18n",
         "@molecule/api-middleware-validation"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "composer_uses_named_chat_and_recovers_typed_fenced_drafts_and_plain_text",
           "mode": "contract",
           "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs"
+        },
+        {
+          "case": "composer_matches_the_default_prompt_and_preserves_partial_output_after_an_in_band_error",
+          "mode": "contract",
+          "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs",
+          "receipt": "rust/evidence/email-composer-typescript-contract.json"
+        },
+        {
+          "case": "composer_live_openai_produces_a_typed_email_without_sending_it",
+          "mode": "vendor-live",
+          "path": "rust/crates/ai-text/tests/draft_extraction_contract.rs",
+          "receipt": "rust/evidence/openai-email-composer-live.json"
         }
       ],
       "implementation": [
