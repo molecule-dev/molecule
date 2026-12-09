@@ -9808,6 +9808,12 @@
       {
         "mode": "local-live",
         "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
+        "case": "TestRabbitMQDelayedInteropLive",
+        "receipt": "go/evidence/local-live-rabbitmq-delay-interop-f3372786a2.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/queue/rabbitmq/rabbitmq_test.go",
         "case": "TestRabbitMQSubscriptionRecoveryLive",
         "receipt": "go/evidence/local-live-rabbitmq-subscribers-40eb4c82d7.json"
       },
