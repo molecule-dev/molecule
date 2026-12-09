@@ -7,7 +7,6 @@ import (
 	"math"
 	"regexp"
 	"strings"
-	"unicode"
 	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/ai"
@@ -74,9 +73,9 @@ func (p *Provider) Summarize(ctx context.Context, input aisummary.Input) (aisumm
 		instructions += "Focus on: " + input.Focus + "\n"
 	}
 	instructions += "Return only the summary, with no preamble, labels, or commentary."
-	text, usage, err := aicompose.Complete(ctx, provider, ai.Chat{Model: input.Model,
-		Messages: []ai.Message{aicompose.Message(ai.System, instructions), aicompose.Message(ai.User, input.Text)}})
-	return aisummary.Result{Summary: strings.TrimSpace(text), Usage: usage}, err
+	text, usage, err := aicompose.Complete(ctx, provider, ai.Chat{Model: input.Model, System: instructions,
+		Messages: []ai.Message{aicompose.Message(ai.User, input.Text)}})
+	return aisummary.Result{Summary: strings.TrimFunc(text, validation.JavaScriptWhitespace), Usage: usage}, err
 }
 
 func capped(ctx context.Context, provider ai.Provider, input aisummary.Input) (aisummary.Result, error) {
@@ -91,12 +90,12 @@ func capped(ctx context.Context, provider ai.Provider, input aisummary.Input) (a
 		initialShape += fmt.Sprintf(" of about %d words (never more than %d)", max(5, int(math.Round(float64(limit)*0.7))), limit)
 		constraints += fmt.Sprintf(" of at most %d words", limit)
 	}
-	instructions := "Summarize the user's text in " + initialShape + ", stating what it says.\n"
+	instructions := "Summarize the user's text in " + initialShape + ", stating what the text does or says.\n"
 	if input.Focus != "" {
 		instructions += "Focus on: " + input.Focus + "\n"
 	}
 	instructions += "Reply with the summary only: no preamble, no label, no quotes, no markdown."
-	messages := []ai.Message{aicompose.Message(ai.System, instructions), aicompose.Message(ai.User, input.Text)}
+	messages := []ai.Message{aicompose.Message(ai.User, input.Text)}
 	attempts := input.Attempts
 	if attempts == 0 {
 		attempts = 3
@@ -104,7 +103,7 @@ func capped(ctx context.Context, provider ai.Provider, input aisummary.Input) (a
 	var candidates []string
 	var usage *ai.Usage
 	for attempt := 1; attempt <= attempts; attempt++ {
-		text, metered, err := aicompose.Complete(ctx, provider, ai.Chat{Model: input.Model, Messages: messages, MaxTokens: max(2048, input.MaxWords*16)})
+		text, metered, err := aicompose.Complete(ctx, provider, ai.Chat{Model: input.Model, System: instructions, Messages: messages, MaxTokens: max(2048, input.MaxWords*16)})
 		if err != nil {
 			return aisummary.Result{}, err
 		}
@@ -120,8 +119,12 @@ func capped(ctx context.Context, provider ai.Provider, input aisummary.Input) (a
 		if cleaned == "" {
 			cleaned = "(no answer)"
 		}
+		followup := "Reply with the summary only, as " + constraints + "."
+		if kept != "" {
+			followup = fmt.Sprintf("That is %d words. Rewrite it as %s, ending with a full stop. Reply with the summary only.", CountWords(kept), constraints)
+		}
 		messages = append(messages, aicompose.Message(ai.Assistant, cleaned),
-			aicompose.Message(ai.User, "Rewrite the summary as "+constraints+", ending with terminal punctuation. Reply with the summary only."))
+			aicompose.Message(ai.User, followup))
 	}
 	shortest := ""
 	for _, candidate := range candidates {
@@ -151,16 +154,14 @@ func addUsage(total, next *ai.Usage) *ai.Usage {
 	}
 	total.InputTokens += next.InputTokens
 	total.OutputTokens += next.OutputTokens
-	total.ReasoningTokens += next.ReasoningTokens
-	total.CachedTokens += next.CachedTokens
-	total.CacheCreationTokens += next.CacheCreationTokens
-	total.WebSearchRequests += next.WebSearchRequests
 	return total
 }
 
 var (
 	thinking     = regexp.MustCompile(`(?is)<think(?:ing)?>.*?</think(?:ing)?>`)
 	label        = regexp.MustCompile(`(?i)^(?:\*\*)?(?:tl;?\s?dr|summary)(?:\*\*)?\s*[:\-–—]\s*`)
+	opening      = regexp.MustCompile(`^(?:\*\*|__|["“'‘])+`)
+	closing      = regexp.MustCompile(`(?:\*\*|__|["”'’])+$`)
 	markdownLink = regexp.MustCompile(`\[([^\]]+)\]\([^)]*\)`)
 	boldStars    = regexp.MustCompile(`\*\*([^*]+)\*\*`)
 	boldUnder    = regexp.MustCompile(`__([^_]+)__`)
@@ -176,17 +177,17 @@ func CountWords(value string) int { return len(summaryWords(value)) }
 func CleanSummary(raw string) string {
 	value := strings.Join(summaryWords(thinking.ReplaceAllString(raw, "")), " ")
 	value = label.ReplaceAllString(value, "")
-	value = strings.Trim(value, "*_\"“”'‘’")
-	value = markdownLink.ReplaceAllString(value, "$1")
+	value = closing.ReplaceAllString(opening.ReplaceAllString(value, ""), "")
 	value = boldStars.ReplaceAllString(value, "$1")
 	value = boldUnder.ReplaceAllString(value, "$1")
 	for next := emphasis.ReplaceAllString(value, "$1$2$3"); next != value; next = emphasis.ReplaceAllString(value, "$1$2$3") {
 		value = next
 	}
+	value = markdownLink.ReplaceAllString(value, "$1")
 	return strings.TrimFunc(strings.ReplaceAll(value, "`", ""), validation.JavaScriptWhitespace)
 }
 
-const trailing = `"')]}”’`
+const trailing = `"')]”’`
 
 func completeSentence(value string) bool {
 	value = strings.TrimRight(value, trailing)
@@ -197,25 +198,36 @@ func FirstSentences(value string, count int) string {
 	if count <= 0 {
 		return ""
 	}
-	words := summaryWords(value)
-	end := 0
-	for i, word := range words {
-		if !completeSentence(word) {
+	var sentences []string
+	start, separator := 0, -1
+	for position, char := range value {
+		if validation.JavaScriptWhitespace(char) {
+			if separator == -1 {
+				separator = position
+			}
 			continue
 		}
-		if i+1 < len(words) {
-			first, _ := utf8.DecodeRuneInString(strings.TrimLeft(words[i+1], `"'(“‘`))
-			if !unicode.IsUpper(first) && !unicode.IsDigit(first) {
-				continue
+		if separator >= start && completeSentence(value[start:separator]) && sentenceStart(value[position:]) {
+			sentences = append(sentences, value[start:separator])
+			if len(sentences) == count {
+				return strings.Join(sentences, " ")
 			}
+			start = position
 		}
-		end = i + 1
-		count--
-		if count == 0 {
-			break
-		}
+		separator = -1
 	}
-	return strings.Join(words[:end], " ")
+	if remaining := value[start:]; completeSentence(remaining) {
+		sentences = append(sentences, remaining)
+	}
+	return strings.Join(sentences, " ")
+}
+
+func sentenceStart(value string) bool {
+	char, size := utf8.DecodeRuneInString(value)
+	if strings.ContainsRune(`"'(“‘`, char) {
+		char, _ = utf8.DecodeRuneInString(value[size:])
+	}
+	return char >= 'A' && char <= 'Z' || char >= '0' && char <= '9'
 }
 
 var functionWords = strings.Fields("a an the and or but nor of to in on at by for with from into onto as than that which who whose whom is are was were be been its their his her our your my each every this these those so if then")

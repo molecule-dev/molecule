@@ -50,7 +50,9 @@ func TestSummariesKeepCompleteSentencesAndRetry(t *testing.T) {
 	if err != nil || result.Summary != "Go tests check scores." || result.WithinCap == nil || !*result.WithinCap || result.Attempts != 2 || result.Usage.InputTokens != 20 {
 		t.Fatalf("capped summary did not trim, retry, and aggregate usage correctly: %+v, %v", result, err)
 	}
-	if !chat.calls[1].NonStreaming || chat.calls[1].Model != "go-override" || len(chat.calls[1].Messages) != 4 || !strings.Contains(*chat.calls[0].Messages[0].Text, "scores") {
+	if !chat.calls[1].NonStreaming || chat.calls[1].Model != "go-override" || len(chat.calls[1].Messages) != 3 ||
+		chat.calls[0].System != "Summarize the user's text in one sentence of about 5 words (never more than 5), stating what the text does or says.\nFocus on: scores\nReply with the summary only: no preamble, no label, no quotes, no markdown." ||
+		*chat.calls[1].Messages[2].Text != "That is 10 words. Rewrite it as one sentence of at most 5 words, ending with a full stop. Reply with the summary only." {
 		t.Fatal("named summarizer did not use configured format, model, and retry history")
 	}
 	short := &script{text: []string{"Go tests check these additional words. Older response."}}
@@ -64,6 +66,36 @@ func TestSummariesKeepCompleteSentencesAndRetry(t *testing.T) {
 	}
 	if cleaned := CleanSummary(" **TL;DR:** [Go](https://example.test) `runs` **tests**."); cleaned != "Go runs tests." || MeetsCap("It provides a.", 4) {
 		t.Fatalf("summary output retained markup or was cut on a function word: %s", cleaned)
+	}
+}
+
+func TestSummaryPromptsAndSentenceBoundaries(t *testing.T) {
+	chat := &script{text: []string{"\ufeff Go uses narrow output. \u2007", "", "Go tests pass."}}
+	provider := New(Config{Chat: chat, Model: "go-configured"})
+	plain, err := provider.Summarize(t.Context(), aisummary.Input{Text: "Go summary fixture", Format: aisummary.Bullets, MaxLength: 15})
+	if err != nil || plain.Summary != "Go uses narrow output." || plain.WithinCap != nil || len(chat.calls[0].Messages) != 1 ||
+		chat.calls[0].Model != "go-configured" || chat.calls[0].System != "You are an expert summarizer. Produce a concise bulleted list summary of the user's text.\nKeep it to roughly 15 words max.\nReturn only the summary, with no preamble, labels, or commentary." {
+		t.Fatal("the plain request did not reproduce the original prompt and response")
+	}
+	capped, err := provider.Summarize(t.Context(), aisummary.Input{Text: "Go empty response fixture", Sentences: 2})
+	if err != nil || capped.WithinCap == nil || !*capped.WithinCap || capped.Attempts != 2 ||
+		*chat.calls[2].Messages[1].Text != "(no answer)" || *chat.calls[2].Messages[2].Text != "Reply with the summary only, as at most 2 sentences." {
+		t.Fatal("an empty model answer did not trigger the expected retry")
+	}
+	for _, test := range []struct {
+		input, expected string
+	}{
+		{"Go  keeps spaces.\u2007Next sentence.", "Go  keeps spaces."},
+		{"Go keeps text. Élan follows.", "Go keeps text. Élan follows."},
+		{"No complete sentence here", ""},
+		{"One statement. An incomplete tail", "One statement."},
+	} {
+		if got := FirstSentences(test.input, 1); got != test.expected {
+			t.Errorf("FirstSentences(%q) = %q, want %q", test.input, got, test.expected)
+		}
+	}
+	if CleanSummary("*Go tests pass.") != "*Go tests pass." || MeetsCap("Ends here.}", 5) {
+		t.Fatal("summary decoration or terminal punctuation drifted")
 	}
 }
 
