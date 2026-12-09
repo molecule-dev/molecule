@@ -11,6 +11,7 @@ import (
 
 	"github.com/molecule-dev/molecule/go/bonds/database/postgresql"
 	"github.com/molecule-dev/molecule/go/bonds/database/sqlite"
+	searchsqlite "github.com/molecule-dev/molecule/go/bonds/search/sqlite"
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -33,6 +34,79 @@ func TestPostgreSQLArticlesHTTP(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = pool.Close() })
 	articleHTTP(t, pool)
+}
+
+func TestSQLiteArticleSearchHTTP(t *testing.T) {
+	pool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-article-search.sqlite"))
+	if err != nil {
+		t.Fatal("could not open the SQLite article search fixture")
+	}
+	articleSearchHTTP(t, pool)
+}
+
+func TestPostgreSQLArticleSearchHTTP(t *testing.T) {
+	pool, err := postgresql.Open(t.Context(), dbtest.PostgreSQLURL(t))
+	if err != nil {
+		t.Fatal("could not open the PostgreSQL article search fixture")
+	}
+	articleSearchHTTP(t, pool)
+}
+
+func articleSearchHTTP(t *testing.T, pool database.Pool) {
+	t.Helper()
+	searchPool, err := sqlite.Open(t.Context(), filepath.Join(t.TempDir(), "go-article-index.sqlite"))
+	if err != nil {
+		t.Fatal("could not open the isolated FTS index")
+	}
+	t.Cleanup(func() { _ = searchPool.Close() })
+	index, err := searchsqlite.New(searchPool)
+	if err != nil {
+		t.Fatal("could not initialize SQLite FTS")
+	}
+	f := newResourceFixture(t, Config{Database: pool, Search: index, Resources: []Resource{ResourceUser, ResourceArticle}})
+	owner, _ := f.signup("go-article-search-owner")
+	reader, _ := f.signup("go-article-search-reader")
+	const collection = "/api/articles"
+	page := func(query, token string) article.Page {
+		t.Helper()
+		var result article.Page
+		if json.Unmarshal(f.call(200, "GET", collection+"?"+query, token, "").Body.Bytes(), &result) != nil || result.Data == nil {
+			t.Fatal("article search did not return its canonical page")
+		}
+		return result
+	}
+	var draft article.Article
+	created := f.call(201, "POST", collection, owner, `{"title":"Go fixture lantern","body":"go private lantern notes","status":"draft"}`)
+	if json.Unmarshal(created.Body.Bytes(), &draft) != nil || draft.ID == "" {
+		t.Fatal("draft article was not created")
+	}
+	location := collection + "/" + draft.Slug
+	if page("q=lantern", reader).Total != 0 || page("q=private+lantern&status=draft", owner).Total != 1 {
+		t.Fatal("draft search escaped its authoritative database scope")
+	}
+	if value, err := index.Get(t.Context(), "articles", draft.ID); err != nil || value != nil {
+		t.Fatal("a private draft entered the public search index")
+	}
+	f.call(200, "PUT", location, owner, `{"body":"go brightly painted lantern","status":"published"}`)
+	if result := page("q=lantern+brightly", reader); result.Total != 1 || result.Data[0].ID != draft.ID {
+		t.Fatal("bonded search did not resolve nonadjacent, reordered full-text terms")
+	}
+	if value, err := index.Get(t.Context(), "articles", draft.ID); err != nil || value["body"] != "go brightly painted lantern" {
+		t.Fatal("the optional search index did not reflect the committed publication")
+	}
+	f.call(200, "PUT", location, owner, `{"body":"go cedar fiber"}`)
+	if page("q=lantern+brightly", reader).Total != 0 || page("q=fiber+cedar", reader).Total != 1 {
+		t.Fatal("search retained stale public article content across an update")
+	}
+	f.call(200, "PUT", location, owner, `{"status":"draft"}`)
+	if value, err := index.Get(t.Context(), "articles", draft.ID); err != nil || value != nil || page("q=cedar", reader).Total != 0 {
+		t.Fatal("unpublishing did not remove the article from public search")
+	}
+	f.call(200, "PUT", location, owner, `{"status":"published"}`)
+	f.call(204, "DELETE", location, owner, "")
+	if value, err := index.Get(t.Context(), "articles", draft.ID); err != nil || value != nil || page("q=cedar", reader).Total != 0 {
+		t.Fatal("deletion left a public search record")
+	}
 }
 
 func articleHTTP(t *testing.T, pool database.Pool) {

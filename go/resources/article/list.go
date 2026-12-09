@@ -63,27 +63,43 @@ func (s *Service) List(ctx context.Context, filter Filter) (Page, error) {
 		where = append(where, inIDs("id", matches))
 	}
 	if query := strings.TrimFunc(filter.Query, validation.JavaScriptWhitespace); query != "" {
-		matches := make(map[string]struct{})
-		for _, field := range []string{"title", "description", "body", "tagList"} {
-			condition := database.Condition{Field: field, Operator: database.ContainsFold, Value: query}
-			items, err := projectedIDs(ctx, s.store, table, "id", append(slices.Clone(where), condition))
+		var matches []string
+		var indexed bool
+		if filter.Status == "" || filter.Status == Published {
+			matches, indexed = s.indexedMatches(ctx, query)
+		}
+		if !indexed {
+			var err error
+			matches, err = s.literalMatches(ctx, query, where)
 			if err != nil {
 				return page, err
-			}
-			for _, item := range items {
-				matches[item] = struct{}{}
 			}
 		}
 		if len(matches) == 0 {
 			return page, nil
 		}
-		ids := make([]string, 0, len(matches))
-		for id := range matches {
-			ids = append(ids, id)
-		}
-		where = append(where, inIDs("id", ids))
+		where = append(where, inIDs("id", matches))
 	}
 	return s.page(ctx, where, viewer, page)
+}
+
+func (s *Service) literalMatches(ctx context.Context, query string, where []database.Condition) ([]string, error) {
+	matches := make(map[string]struct{})
+	for _, field := range []string{"title", "description", "body", "tagList"} {
+		condition := database.Condition{Field: field, Operator: database.ContainsFold, Value: query}
+		items, err := projectedIDs(ctx, s.store, table, "id", append(slices.Clone(where), condition))
+		if err != nil {
+			return nil, err
+		}
+		for _, item := range items {
+			matches[item] = struct{}{}
+		}
+	}
+	ids := make([]string, 0, len(matches))
+	for id := range matches {
+		ids = append(ids, id)
+	}
+	return ids, nil
 }
 
 func (s *Service) Feed(ctx context.Context, viewer string, limit, offset int) (Page, error) {

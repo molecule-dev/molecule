@@ -4,9 +4,11 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sync"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
+	"github.com/molecule-dev/molecule/go/core/search"
 	"github.com/molecule-dev/molecule/go/infrastructure/resource"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
 	"github.com/molecule-dev/molecule/go/internal/uuid"
@@ -21,11 +23,13 @@ const (
 type Options struct {
 	Follows, Reactions, Comments bool
 	Clock                        func() time.Time
+	Search                       search.Provider
 }
 
 type Service struct {
-	store database.TransactionalDataStore
-	cfg   Options
+	store    database.TransactionalDataStore
+	cfg      Options
+	indexing sync.Mutex
 }
 
 func New(store database.TransactionalDataStore, options Options) *Service {
@@ -79,6 +83,9 @@ func (s *Service) Create(ctx context.Context, author string, in Input) (Article,
 		result, err = s.hydrateOne(ctx, tx, created.Data, author)
 		return err
 	})
+	if err == nil {
+		s.refreshSearch(ctx, result.ID)
+	}
 	return result, err
 }
 
@@ -139,11 +146,15 @@ func (s *Service) Update(ctx context.Context, permalink, author string, in Input
 		result, err = s.hydrateOne(ctx, tx, changed.Data, author)
 		return err
 	})
+	if err == nil {
+		s.refreshSearch(ctx, result.ID)
+	}
 	return result, err
 }
 
 func (s *Service) Delete(ctx context.Context, permalink, author string) error {
-	return s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
+	var id string
+	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		row, err := find(ctx, tx, permalink, true)
 		if err != nil {
 			return err
@@ -151,7 +162,7 @@ func (s *Service) Delete(ctx context.Context, permalink, author string) error {
 		if err := canChange(row, author); err != nil {
 			return err
 		}
-		id := resourcewire.ID(row["id"])
+		id = resourcewire.ID(row["id"])
 		attached := []database.Condition{
 			{Field: "resourceType", Operator: database.In, Value: []string{"article", "articles"}},
 			{Field: "resourceId", Operator: database.In, Value: []string{id, permalink}},
@@ -169,6 +180,10 @@ func (s *Service) Delete(ctx context.Context, permalink, author string) error {
 		_, err = tx.DeleteByID(ctx, table, id)
 		return err
 	})
+	if err == nil {
+		s.refreshSearch(ctx, id)
+	}
+	return err
 }
 
 // AuthorizeParent shares the article's publication and ownership rules with

@@ -880,8 +880,12 @@ func New(ctx context.Context, cfg Config) (*Application, error) {
 		h.paymentMethods = paymentmethod.New(transactionalStore, cardProvider, clock)
 	}
 	if resources[ResourceArticle] {
+		var articleSearch search.Provider
+		if search.HasProvider(registry) {
+			articleSearch = search.NewService(registry)
+		}
 		h.articles = article.New(transactionalStore, article.Options{
-			Follows: resources[ResourceFollow], Reactions: resources[ResourceReaction], Comments: resources[ResourceComment], Clock: clock,
+			Follows: resources[ResourceFollow], Reactions: resources[ResourceReaction], Comments: resources[ResourceComment], Clock: clock, Search: articleSearch,
 		})
 	}
 	if resources[ResourceActivityFeed] {
