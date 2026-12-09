@@ -25,6 +25,7 @@ pub struct CommentResource {
     auth: Auth,
     store: Arc<Comments>,
     registry: Arc<Registry>,
+    scaffold: bool,
 }
 
 impl CommentResource {
@@ -41,6 +42,7 @@ impl CommentResource {
             auth,
             store: Arc::new(store),
             registry,
+            scaffold: false,
         })
     }
 
@@ -49,26 +51,37 @@ impl CommentResource {
         &self.store
     }
 
+    /// Match the generated API router's path validation, rate limits, and mutation responses.
+    pub fn scaffold_router(&self) -> Router {
+        Self {
+            scaffold: true,
+            ..self.clone()
+        }
+        .router()
+    }
+
     /// Mount the comment paths beneath the API namespace.
     pub fn router(&self) -> Router {
-        let limiter = Throttle::for_resource(self.registry.clone(), |request| {
-            request.extensions().get::<ResourceUser>().map_or_else(
-                || "resource:comment:create:ip:unknown".to_owned(),
-                |ResourceUser(user)| format!("resource:comment:create:actor:{user}"),
-            )
-        });
         let creation = post(create)
-            .route_layer(middleware::from_fn_with_state(limiter, throttle))
+            .route_layer(middleware::from_fn_with_state(
+                self.rate_limit("resource:comment:create"),
+                throttle,
+            ))
             .route_layer(middleware::from_fn_with_state(
                 self.auth.clone(),
                 authenticate_resource,
             ));
-        let edits = put(update)
-            .delete(remove)
-            .route_layer(middleware::from_fn_with_state(
-                self.auth.clone(),
-                authenticate_resource,
+        let mut edits = put(update).delete(remove);
+        if self.scaffold {
+            edits = edits.route_layer(middleware::from_fn_with_state(
+                self.rate_limit("resource:comment:mutate"),
+                throttle,
             ));
+        }
+        let edits = edits.route_layer(middleware::from_fn_with_state(
+            self.auth.clone(),
+            authenticate_resource,
+        ));
         Router::new()
             .route(
                 "/{resource_type}/{resource_id}/comments",
@@ -78,6 +91,50 @@ impl CommentResource {
             .route("/comments/{id}", get(read).merge(edits))
             .route("/comments/{id}/replies", get(replies))
             .with_state(self.clone())
+    }
+
+    fn rate_limit(&self, scope: &'static str) -> Throttle {
+        Throttle::for_resource(self.registry.clone(), |request| {
+            request.extensions().get::<ResourceUser>().map_or_else(
+                || "ip:unknown".to_owned(),
+                |ResourceUser(user)| format!("actor:{user}"),
+            )
+        })
+        .with_prefix(scope)
+    }
+
+    fn validate_target(&self, target: &Target) -> Result<(), Error> {
+        let resource_type = &target.resource_type;
+        let invalid_slug = self.scaffold
+            && (resource_type.len() > 64
+                || !resource_type
+                    .as_bytes()
+                    .first()
+                    .is_some_and(u8::is_ascii_alphabetic)
+                || !resource_type
+                    .bytes()
+                    .all(|byte| byte.is_ascii_alphanumeric() || matches!(byte, b'_' | b'-')));
+        if resource_type.is_empty() || target.resource_id.is_empty() || invalid_slug {
+            return Err(Error::new(
+                StatusCode::BAD_REQUEST,
+                "comment.error.missingResource",
+                "Resource type and ID are required",
+            ));
+        }
+        Ok(())
+    }
+
+    fn mutation_error(
+        &self,
+        error: CommentError,
+        denied: &'static str,
+        key: &'static str,
+        message: &'static str,
+    ) -> Error {
+        if self.scaffold && matches!(error, CommentError::Forbidden) {
+            return Error::new(StatusCode::FORBIDDEN, "comment.error.forbidden", denied);
+        }
+        resource_error(error, key, message)
     }
 }
 
@@ -105,17 +162,6 @@ impl Paging {
             _ => default,
         }
     }
-}
-
-fn validate_target(target: &Target) -> Result<(), Error> {
-    if target.resource_type.is_empty() || target.resource_id.is_empty() {
-        return Err(Error::new(
-            StatusCode::BAD_REQUEST,
-            "comment.error.missingResource",
-            "Resource type and ID are required",
-        ));
-    }
-    Ok(())
 }
 
 fn comment_id(id: &str) -> Result<Uuid, Error> {
@@ -214,7 +260,7 @@ fn string_field<'a>(
 fn resource_error(error: CommentError, key: &'static str, message: &'static str) -> Error {
     match error {
         CommentError::InvalidInput => validation("Invalid comment"),
-        CommentError::NotFound => Error::not_found(),
+        CommentError::NotFound | CommentError::Forbidden => Error::not_found(),
         CommentError::Database(_) => Error::failed(key, message),
     }
 }
@@ -239,7 +285,7 @@ async fn create(
     Path(target): Path<Target>,
     body: Result<JsonBody<Value>, BodyRejection>,
 ) -> Result<(StatusCode, Json<Comment>), Error> {
-    validate_target(&target)?;
+    resource.validate_target(&target)?;
     let (body, parent) = validate_body(body, true)?;
     let comment = resource
         .store
@@ -263,7 +309,7 @@ async fn list(
 ) -> Result<Json<Paginated>, Error> {
     const KEY: &str = "comment.error.listFailed";
     const MESSAGE: &str = "Failed to list comments";
-    validate_target(&target)?;
+    resource.validate_target(&target)?;
     let viewer = viewer(&resource.auth, request, KEY, MESSAGE).await?;
     resource
         .store
@@ -285,7 +331,7 @@ async fn count(
 ) -> Result<Json<Count>, Error> {
     const KEY: &str = "comment.error.countFailed";
     const MESSAGE: &str = "Failed to count comments";
-    validate_target(&target)?;
+    resource.validate_target(&target)?;
     let viewer = viewer(&resource.auth, request, KEY, MESSAGE).await?;
     let count = resource
         .store
@@ -342,12 +388,13 @@ async fn update(
     let (body, _) = validate_body(body, false)?;
     resource
         .store
-        .edit(comment_id(&id)?, user, body)
+        .edit_visible(comment_id(&id)?, user, body)
         .await
         .map(Json)
         .map_err(|error| {
-            resource_error(
+            resource.mutation_error(
                 error,
+                "Only the comment author can edit this comment",
                 "comment.error.updateFailed",
                 "Failed to update comment",
             )
@@ -361,11 +408,12 @@ async fn remove(
 ) -> Result<StatusCode, Error> {
     resource
         .store
-        .delete(comment_id(&id)?, user)
+        .delete_visible(comment_id(&id)?, user)
         .await
         .map_err(|error| {
-            resource_error(
+            resource.mutation_error(
                 error,
+                "Only the comment author or resource owner can delete this comment",
                 "comment.error.deleteFailed",
                 "Failed to delete comment",
             )

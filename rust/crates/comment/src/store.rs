@@ -117,7 +117,17 @@ pub struct Paginated {
 pub enum CommentError {
     InvalidInput,
     NotFound,
+    Forbidden,
     Database(DatabaseError),
+}
+
+impl CommentError {
+    fn hide_forbidden(self) -> Self {
+        match self {
+            Self::Forbidden => Self::NotFound,
+            other => other,
+        }
+    }
 }
 
 impl From<DatabaseError> for CommentError {
@@ -131,6 +141,7 @@ impl fmt::Display for CommentError {
         match self {
             Self::InvalidInput => formatter.write_str("invalid comment input"),
             Self::NotFound => formatter.write_str("comment or attachment unavailable to viewer"),
+            Self::Forbidden => formatter.write_str("this viewer cannot mutate the comment"),
             Self::Database(error) => fmt::Display::fmt(error, formatter),
         }
     }
@@ -315,6 +326,17 @@ impl Comments {
 
     /// Edit a visible comment owned by the authenticated user.
     pub async fn edit(&self, id: Uuid, user: Uuid, body: String) -> Result<Comment, CommentError> {
+        self.edit_visible(id, user, body)
+            .await
+            .map_err(CommentError::hide_forbidden)
+    }
+
+    pub(crate) async fn edit_visible(
+        &self,
+        id: Uuid,
+        user: Uuid,
+        body: String,
+    ) -> Result<Comment, CommentError> {
         let body = checked_body(&body)?.to_owned();
         let registry = self.registry.clone();
         let mut comment =
@@ -325,17 +347,14 @@ impl Comments {
                         equal("id", Parameter::Uuid(id)),
                         equal("userId", Parameter::Uuid(user)),
                     ];
-                    if store
+                    let owns_comment = store
                         .update_count(
                             &name(TABLE),
                             &owner,
                             &[(name("userId"), Parameter::Uuid(user))],
                         )
                         .await?
-                        == 0
-                    {
-                        return Err(CommentError::NotFound);
-                    }
+                        > 0;
                     let existing = read_comment(&store, id).await?;
                     authorize(
                         &registry,
@@ -345,6 +364,9 @@ impl Comments {
                         ParentAction::Read,
                     )
                     .await?;
+                    if !owns_comment {
+                        return Err(CommentError::Forbidden);
+                    }
                     let now = Utc::now();
                     let prior = DateTime::parse_from_rfc3339(&existing.updated_at)
                         .map_err(|_| decode_error())?
@@ -377,6 +399,12 @@ impl Comments {
 
     /// Delete a visible comment as its author or an explicitly authorized parent moderator.
     pub async fn delete(&self, id: Uuid, viewer: Uuid) -> Result<(), CommentError> {
+        self.delete_visible(id, viewer)
+            .await
+            .map_err(CommentError::hide_forbidden)
+    }
+
+    pub(crate) async fn delete_visible(&self, id: Uuid, viewer: Uuid) -> Result<(), CommentError> {
         let registry = self.registry.clone();
         with_transaction(self.database.as_ref(), |transaction| {
             Box::pin(async move {
@@ -394,7 +422,7 @@ impl Comments {
                                     &store,
                                 )
                                 .await? => {}
-                        _ => return Err(CommentError::NotFound),
+                        _ => return Err(CommentError::Forbidden),
                     }
                 }
                 store

@@ -9,9 +9,11 @@ use chrono::Utc;
 use molecule_api::bond::Registry;
 use molecule_api::data_store::DataStore;
 use molecule_api::database::{Database, DatabaseError, Parameter};
+use molecule_api::rate_limit::{Limit, Options as LimitOptions, RATE_LIMIT};
 use molecule_api::resource::{PARENT_ACCESS, ParentAction, ParentContext, ParentPolicy};
 use molecule_api_auth::{Auth, AuthConfig};
 use molecule_api_comment::{Author, CommentResource, Target};
+use molecule_api_rate_limit::Memory;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
 use tower::ServiceExt;
@@ -106,6 +108,7 @@ async fn comment_contract(database: Arc<dyn Database>) {
         .await
         .unwrap();
     let app = auth.router().merge(resource.router());
+    let scaffold = resource.scaffold_router();
     let (member, member_token, username) = account(&app).await;
     let (moderator, moderator_token, _) = account(&app).await;
     let (stranger, stranger_token, _) = account(&app).await;
@@ -291,6 +294,40 @@ async fn comment_contract(database: Arc<dyn Database>) {
             .0,
         StatusCode::NOT_FOUND
     );
+    let visible_edit = request(
+        &scaffold,
+        "PUT",
+        &first_path,
+        moderator_token,
+        json!({"body":"Rust forbidden edit"}),
+    )
+    .await;
+    assert_eq!(visible_edit.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        visible_edit.1,
+        json!({
+            "errorKey":"comment.error.forbidden", "error":"Only the comment author can edit this comment"
+        })
+    );
+    let hidden_edit = request(
+        &scaffold,
+        "PUT",
+        &first_path,
+        stranger_token,
+        json!({"body":"Rust hidden edit"}),
+    )
+    .await;
+    assert_eq!(hidden_edit.0, StatusCode::NOT_FOUND);
+    let invalid_slug = request(
+        &scaffold,
+        "GET",
+        &format!("/0invalid/{parent}/comments"),
+        member_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(invalid_slug.0, StatusCode::BAD_REQUEST);
+    assert_eq!(invalid_slug.1["errorKey"], "comment.error.missingResource");
     let edited = request(
         &app,
         "PUT",
@@ -320,6 +357,21 @@ async fn comment_contract(database: Arc<dyn Database>) {
         .unwrap();
     assert_eq!(guest.author_name.as_deref(), Some("Rust guest"));
     assert!(guest.user_id.is_none());
+    let guest_denied = request(
+        &scaffold,
+        "DELETE",
+        &format!("/comments/{}", guest.id),
+        member_token,
+        Value::Null,
+    )
+    .await;
+    assert_eq!(guest_denied.0, StatusCode::FORBIDDEN);
+    assert_eq!(
+        guest_denied.1,
+        json!({
+            "errorKey":"comment.error.forbidden", "error":"Only the comment author or resource owner can delete this comment"
+        })
+    );
     assert_eq!(
         request(
             &app,
@@ -399,6 +451,56 @@ async fn comment_contract(database: Arc<dyn Database>) {
             .await
             .1,
         json!({"count":0})
+    );
+    registry.bond(
+        RATE_LIMIT,
+        Arc::new(Memory::new(LimitOptions {
+            limit: Limit {
+                max: 1,
+                ..Limit::default()
+            },
+            ..LimitOptions::default()
+        })),
+    );
+    let new_comment = request(
+        &scaffold,
+        "POST",
+        &path,
+        member_token,
+        json!({"body":"Rust limited comment"}),
+    )
+    .await;
+    assert_eq!(new_comment.0, StatusCode::CREATED);
+    let new_path = format!("/comments/{}", id(&new_comment.1));
+    assert_eq!(
+        request(
+            &scaffold,
+            "PUT",
+            &new_path,
+            member_token,
+            json!({"body":"Rust limited edit"})
+        )
+        .await
+        .0,
+        StatusCode::OK
+    );
+    let rate_limited = request(&scaffold, "DELETE", &new_path, member_token, Value::Null).await;
+    assert_eq!(rate_limited.0, StatusCode::TOO_MANY_REQUESTS);
+    assert_eq!(
+        rate_limited.1["errorKey"],
+        "rateLimit.error.tooManyRequests"
+    );
+    assert_eq!(
+        request(&scaffold, "GET", &new_path, member_token, Value::Null)
+            .await
+            .1["body"],
+        "Rust limited edit"
+    );
+    assert_eq!(
+        request(&scaffold, "DELETE", &new_path, moderator_token, Value::Null)
+            .await
+            .0,
+        StatusCode::NO_CONTENT
     );
     for user in [member, moderator, stranger] {
         database
