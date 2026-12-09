@@ -3,10 +3,87 @@ use std::{process::Command, sync::Arc};
 use molecule_api::{
     bond::Registry,
     config::{CONFIG, Config, ConfigError, ConfigProvider, Kind, Schema},
+    i18n::{I18N, Interpolation, TranslateOptions, Translator, Values},
     secrets::SecretValue,
 };
 use molecule_api_config_env::Env;
 use serde_json::{Value, json};
+
+struct ConfigTranslations(&'static str);
+
+impl Translator for ConfigTranslations {
+    fn translate(&self, key: &str, values: Option<&Values>, _: TranslateOptions<'_>) -> String {
+        let values = values.unwrap();
+        let name = match &values["key"] {
+            Interpolation::Text(name) => name,
+            _ => panic!("the diagnostic configuration name must be text"),
+        };
+        let detail = values.get("pattern").or_else(|| values.get("values"));
+        if let Some(detail) = detail {
+            assert_eq!(detail, &Interpolation::Text("[REDACTED]".to_owned()));
+        }
+        format!("{} {key} {name}", self.0)
+    }
+}
+
+#[test]
+fn env_config_localizes_diagnostics_in_the_app_registry_without_revealing_secrets() {
+    let registry = Arc::new(Registry::default());
+    let env = Arc::new(
+        Env::from_values(Default::default())
+            .unwrap()
+            .with_registry(&registry),
+    );
+    registry.bond(CONFIG, env.clone());
+    let missing = env.required("RUST_REFERENCE_MISSING").unwrap_err();
+    assert_eq!(
+        env.format_error(&missing),
+        "Required configuration 'RUST_REFERENCE_MISSING' is not set."
+    );
+    registry.bond(I18N, Arc::new(ConfigTranslations("rust-initial-locale")));
+    assert_eq!(
+        env.format_error(&missing),
+        "rust-initial-locale config.error.required RUST_REFERENCE_MISSING"
+    );
+    env.set("RUST_REFERENCE_SECRET", &json!("rust-secret-fixture-value"))
+        .unwrap();
+    registry.bond(I18N, Arc::new(ConfigTranslations("rust-updated-locale")));
+    let output = env
+        .validate(&[
+            Schema {
+                key: "RUST_REFERENCE_MISSING".to_owned(),
+                required: true,
+                ..Schema::default()
+            },
+            Schema {
+                key: "RUST_REFERENCE_SECRET".to_owned(),
+                secret: true,
+                pattern: Some("^rust-other-value$".to_owned()),
+                allowed: Some(vec![json!("rust-other-value")]),
+                ..Schema::default()
+            },
+        ])
+        .unwrap();
+    assert_eq!(
+        output
+            .errors
+            .iter()
+            .map(|entry| entry.message.as_str())
+            .collect::<Vec<_>>(),
+        [
+            "rust-updated-locale config.error.required RUST_REFERENCE_MISSING",
+            "rust-updated-locale config.error.patternMismatch RUST_REFERENCE_SECRET",
+            "rust-updated-locale config.error.invalidEnum RUST_REFERENCE_SECRET",
+        ]
+    );
+    let weak_registry = Arc::downgrade(&registry);
+    drop(registry);
+    assert!(weak_registry.upgrade().is_none());
+    assert_eq!(
+        env.format_error(&missing),
+        "Required configuration 'RUST_REFERENCE_MISSING' is not set."
+    );
+}
 
 #[test]
 fn env_config_keeps_overrides_scoped_and_provides_exact_typed_casts() {

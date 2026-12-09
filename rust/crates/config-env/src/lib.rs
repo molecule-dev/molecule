@@ -1,12 +1,18 @@
 //! Process environment configuration with scoped, concurrency-safe overrides.
 
-use std::{collections::BTreeMap, process::Command, sync::RwLock};
+use std::{
+    collections::BTreeMap,
+    process::Command,
+    sync::{Arc, RwLock, Weak},
+};
 
 use molecule_api::{
+    bond::Registry,
     config::{
         ConfigError, ConfigProvider, Kind, Schema, Validation, ValidationIssue, Values,
         parse_number,
     },
+    i18n::{Interpolation, TranslateOptions, interpolate, translate},
     secrets::SecretValue,
 };
 use regex_lite::Regex;
@@ -16,6 +22,7 @@ use serde_json::Value;
 pub struct Env {
     environment: Option<Values>,
     overrides: RwLock<Values>,
+    registry: Weak<Registry>,
 }
 
 impl Env {
@@ -31,6 +38,46 @@ impl Env {
             environment: Some(environment),
             ..Self::default()
         })
+    }
+
+    /// Use the application's current translations for configuration diagnostics.
+    pub fn with_registry(mut self, registry: &Arc<Registry>) -> Self {
+        self.registry = Arc::downgrade(registry);
+        self
+    }
+
+    /// Format a typed startup error without exposing configuration values.
+    pub fn format_error(&self, error: &ConfigError) -> String {
+        match error {
+            ConfigError::MissingValue(key) => self.diagnostic(
+                "config.error.required",
+                "Required configuration '{{key}}' is not set.",
+                key,
+                None,
+            ),
+            _ => error.to_string(),
+        }
+    }
+
+    fn diagnostic(
+        &self,
+        message: &str,
+        fallback: &str,
+        key: &str,
+        detail: Option<(&str, Interpolation)>,
+    ) -> String {
+        let mut values = BTreeMap::from([("key".to_owned(), Interpolation::Text(key.to_owned()))]);
+        if let Some((name, value)) = detail {
+            values.insert(name.to_owned(), value);
+        }
+        let options = TranslateOptions {
+            default_value: Some(fallback),
+            ..TranslateOptions::default()
+        };
+        match self.registry.upgrade() {
+            Some(registry) => translate(&registry, message, Some(&values), options),
+            None => interpolate(fallback, &values),
+        }
     }
 
     /// Apply application variables to a child process. An explicit environment replaces inheritance.
@@ -120,15 +167,19 @@ impl ConfigProvider for Env {
         let mut errors = Vec::new();
         for field in schema {
             let key = &field.key;
-            let mut issue = |message| {
+            let mut issue = |code, fallback, detail| {
                 errors.push(ValidationIssue {
                     key: key.clone(),
-                    message,
+                    message: self.diagnostic(code, fallback, key, detail),
                 })
             };
             let Some(value) = self.get(key) else {
                 if field.required {
-                    issue(ConfigError::MissingValue(key.clone()).to_string());
+                    issue(
+                        "config.error.required",
+                        "Required configuration '{{key}}' is not set.",
+                        None,
+                    );
                 }
                 continue;
             };
@@ -137,13 +188,25 @@ impl ConfigProvider for Env {
                 Some(Kind::Number) => {
                     if let Some(number) = parse_number(value) {
                         if let Some(minimum) = field.min.filter(|minimum| number < *minimum) {
-                            issue(format!("Configuration '{key}' must be at least {minimum}."));
+                            issue(
+                                "config.error.minValue",
+                                "Configuration '{{key}}' must be at least {{min}}.",
+                                Some(("min", Interpolation::Number(minimum))),
+                            );
                         }
                         if let Some(maximum) = field.max.filter(|maximum| number > *maximum) {
-                            issue(format!("Configuration '{key}' must be at most {maximum}."));
+                            issue(
+                                "config.error.maxValue",
+                                "Configuration '{{key}}' must be at most {{max}}.",
+                                Some(("max", Interpolation::Number(maximum))),
+                            );
                         }
                     } else {
-                        issue(format!("Configuration '{key}' must be a number."));
+                        issue(
+                            "config.error.mustBeNumber",
+                            "Configuration '{{key}}' must be a number.",
+                            None,
+                        );
                     }
                 }
                 Some(Kind::Boolean)
@@ -152,12 +215,18 @@ impl ConfigProvider for Env {
                         "true" | "false" | "1" | "0"
                     ) =>
                 {
-                    issue(format!(
-                        "Configuration '{key}' must be a boolean (true/false/1/0)."
-                    ))
+                    issue(
+                        "config.error.mustBeBoolean",
+                        "Configuration '{{key}}' must be a boolean (true/false/1/0).",
+                        None,
+                    );
                 }
                 Some(Kind::Json) if serde_json::from_str::<Value>(value).is_err() => {
-                    issue(format!("Configuration '{key}' must be valid JSON."));
+                    issue(
+                        "config.error.mustBeJson",
+                        "Configuration '{{key}}' must be valid JSON.",
+                        None,
+                    );
                 }
                 _ => {}
             }
@@ -170,9 +239,11 @@ impl ConfigProvider for Env {
                     Regex::new(pattern).map_err(|_| ConfigError::InvalidPattern(key.clone()))?;
                 if !regex.is_match(value) {
                     let display = if field.secret { "[REDACTED]" } else { pattern };
-                    issue(format!(
-                        "Configuration '{key}' does not match pattern '{display}'."
-                    ));
+                    issue(
+                        "config.error.patternMismatch",
+                        "Configuration '{{key}}' does not match pattern '{{pattern}}'.",
+                        Some(("pattern", Interpolation::Text(display.to_owned()))),
+                    );
                 }
             }
             if let Some(allowed) = &field.allowed {
@@ -185,7 +256,11 @@ impl ConfigProvider for Env {
                     } else {
                         allowed.iter().map(string).collect::<Vec<_>>().join(", ")
                     };
-                    issue(format!("Configuration '{key}' must be one of: {display}."));
+                    issue(
+                        "config.error.invalidEnum",
+                        "Configuration '{{key}}' must be one of: {{values}}.",
+                        Some(("values", Interpolation::Text(display))),
+                    );
                 }
             }
         }
