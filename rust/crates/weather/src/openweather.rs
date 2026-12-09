@@ -84,7 +84,7 @@ impl WeatherProvider for OpenWeather {
         let response = self.one_call(location, "minutely,hourly,daily").await?;
         response
             .current
-            .or_else(|| response.hourly.into_iter().next())
+            .or_else(|| response.hourly?.into_iter().next().flatten())
             .ok_or(HttpError::InvalidResponse)?
             .try_into()
     }
@@ -97,8 +97,10 @@ impl WeatherProvider for OpenWeather {
         let response = self.one_call(location, "current,minutely,hourly").await?;
         response
             .daily
+            .unwrap_or_default()
             .into_iter()
             .take(days.unwrap_or(DEFAULT_FORECAST_DAYS))
+            .flatten()
             .map(TryInto::try_into)
             .collect()
     }
@@ -111,8 +113,10 @@ impl WeatherProvider for OpenWeather {
         let response = self.one_call(location, "current,minutely,daily").await?;
         response
             .hourly
+            .unwrap_or_default()
             .into_iter()
             .take(hours.unwrap_or(DEFAULT_HOURLY_HOURS))
+            .flatten()
             .map(TryInto::try_into)
             .collect()
     }
@@ -121,10 +125,8 @@ impl WeatherProvider for OpenWeather {
 #[derive(Deserialize)]
 struct Forecast {
     current: Option<Reading>,
-    #[serde(default)]
-    hourly: Vec<Reading>,
-    #[serde(default)]
-    daily: Vec<Daily>,
+    hourly: Option<Vec<Option<Reading>>>,
+    daily: Option<Vec<Option<Daily>>>,
 }
 
 #[derive(Deserialize)]
@@ -147,18 +149,23 @@ impl From<Wind> for WindReading {
 
 #[derive(Deserialize)]
 struct Condition {
-    id: u16,
+    id: Option<u16>,
 }
 
-fn code(conditions: &[Condition]) -> (u16, String) {
-    let code = openweather_code_to_wmo(conditions.first().map_or(800, |condition| condition.id));
+fn code(conditions: &[Option<Condition>]) -> (u16, String) {
+    let id = conditions
+        .first()
+        .and_then(Option::as_ref)
+        .and_then(|condition| condition.id)
+        .unwrap_or(800);
+    let code = openweather_code_to_wmo(id);
     (code, summarize_wmo(code).to_owned())
 }
 
 #[derive(Deserialize)]
 struct HourlyPrecipitation {
-    #[serde(rename = "1h", default)]
-    amount: f64,
+    #[serde(rename = "1h")]
+    amount: Option<f64>,
 }
 
 #[derive(Deserialize)]
@@ -170,7 +177,7 @@ struct Reading {
     #[serde(flatten)]
     wind: Wind,
     #[serde(default)]
-    weather: Vec<Condition>,
+    weather: Vec<Option<Condition>>,
     rain: Option<HourlyPrecipitation>,
     snow: Option<HourlyPrecipitation>,
 }
@@ -184,8 +191,14 @@ impl TryFrom<Reading> for CurrentWeather {
             temperature_c: reading.temp,
             feels_like_c: reading.feels_like,
             humidity: reading.humidity,
-            precipitation_mm: reading.rain.map_or(0.0, |data| data.amount)
-                + reading.snow.map_or(0.0, |data| data.amount),
+            precipitation_mm: reading
+                .rain
+                .and_then(|data| data.amount)
+                .unwrap_or_default()
+                + reading
+                    .snow
+                    .and_then(|data| data.amount)
+                    .unwrap_or_default(),
             wind: reading.wind.into(),
             code,
             summary,
@@ -216,7 +229,7 @@ struct Daily {
     #[serde(flatten)]
     wind: Wind,
     #[serde(default)]
-    weather: Vec<Condition>,
+    weather: Vec<Option<Condition>>,
     rain: Option<f64>,
     snow: Option<f64>,
 }

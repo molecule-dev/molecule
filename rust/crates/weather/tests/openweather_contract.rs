@@ -42,14 +42,31 @@ async fn reply(
         .into_owned()
         .collect();
     let timestamp = 1_767_312_000_i64;
-    let payload=match query["lat"].as_str() {
-        "45"=>Json(json!({"hourly":[reading(timestamp)]})).into_response(),
-        "46"=>Json(json!({})).into_response(),
-        "47"=>(StatusCode::UNAUTHORIZED,"rust-openweather-fixture").into_response(),
-        _=>Json(json!({"current":reading(timestamp),"daily":[daily(timestamp),daily(timestamp+86400)],"hourly":[reading(timestamp),reading(timestamp+3600)]})).into_response(),
+    let payload = match query["lat"].as_str() {
+        "45" => json!({"hourly": [reading(timestamp)]}),
+        "46" => json!({}),
+        "47" => {
+            observed.send(query).unwrap();
+            return (StatusCode::UNAUTHORIZED, "rust-openweather-fixture").into_response();
+        }
+        "48" => {
+            let mut sparse = reading(timestamp);
+            sparse["weather"] = json!([null, {"id": 520}]);
+            sparse["rain"] = json!({"1h": null});
+            json!({
+                "daily": [null, daily(timestamp)],
+                "hourly": [null, sparse, reading(timestamp + 3600)],
+            })
+        }
+        "49" => json!({"daily": null, "hourly": null}),
+        _ => json!({
+            "current": reading(timestamp),
+            "daily": [daily(timestamp), daily(timestamp + 86400)],
+            "hourly": [reading(timestamp), reading(timestamp + 3600)],
+        }),
     };
     observed.send(query).unwrap();
-    payload
+    Json(payload).into_response()
 }
 
 #[tokio::test]
@@ -164,6 +181,40 @@ async fn openweather_normalizes_current_hourly_and_daily_weather_into_metric_uni
         .unwrap_err();
     assert_eq!(error, HttpError::Rejected(401));
     assert!(!format!("{error:?}").contains("rust-openweather-fixture"));
+    requests.try_recv().unwrap();
+    let sparse = Location {
+        lat: 48.0,
+        ..BERLIN
+    };
+    assert!(provider.hourly(&sparse, Some(1)).await.unwrap().is_empty());
+    requests.try_recv().unwrap();
+    let sparse_hours = provider.hourly(&sparse, Some(2)).await.unwrap();
+    requests.try_recv().unwrap();
+    assert_eq!(sparse_hours.len(), 1);
+    assert_eq!(sparse_hours[0].code, 0);
+    assert_eq!(sparse_hours[0].precipitation_mm, 0.6);
+    assert!(
+        provider
+            .forecast(&sparse, Some(1))
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    requests.try_recv().unwrap();
+    assert_eq!(provider.forecast(&sparse, Some(2)).await.unwrap().len(), 1);
+    requests.try_recv().unwrap();
+    assert_eq!(
+        provider.current(&sparse).await,
+        Err(HttpError::InvalidResponse)
+    );
+    requests.try_recv().unwrap();
+    let absent = Location {
+        lat: 49.0,
+        ..BERLIN
+    };
+    assert!(provider.forecast(&absent, None).await.unwrap().is_empty());
+    requests.try_recv().unwrap();
+    assert!(provider.hourly(&absent, None).await.unwrap().is_empty());
     requests.try_recv().unwrap();
     assert_eq!(
         provider
