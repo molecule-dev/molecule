@@ -3,8 +3,8 @@
 use std::{fmt, sync::Arc};
 
 use async_trait::async_trait;
-use chrono::{DateTime, Utc};
-use serde::{Deserialize, Serialize};
+use chrono::{DateTime, SecondsFormat, Utc};
+use serde::{Deserialize, Serialize, Serializer};
 
 use crate::bond::{Category, MissingBond, Registry};
 
@@ -148,6 +148,7 @@ pub struct Message {
     pub id: MessageId,
     #[serde(flatten)]
     pub content: SendInput,
+    #[serde(serialize_with = "iso_milliseconds")]
     pub sent_at: DateTime<Utc>,
 }
 
@@ -169,7 +170,15 @@ pub struct Query {
 pub struct Receipt {
     pub message_id: MessageId,
     pub by: String,
+    #[serde(serialize_with = "iso_milliseconds")]
     pub at: DateTime<Utc>,
+}
+
+fn iso_milliseconds<S: Serializer>(
+    instant: &DateTime<Utc>,
+    serializer: S,
+) -> Result<S::Ok, S::Error> {
+    serializer.serialize_str(&instant.to_rfc3339_opts(SecondsFormat::Millis, true))
 }
 
 #[derive(Clone, Copy, Deserialize, Serialize)]

@@ -5,6 +5,10 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 
+[[bin]]
+name = "paracrine"
+path = "src/main.rs"
+
 [dependencies]
 async-trait.workspace = true
 chrono.workspace = true

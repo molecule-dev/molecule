@@ -10782,6 +10782,16 @@
           "case": "file_imports_legacy_mailboxes_once_and_preserves_receipts_and_unreadable_bytes",
           "mode": "contract",
           "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+        },
+        {
+          "case": "cli_and_provider_share_the_same_mailbox_and_receipts",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/cli_contract.rs"
+        },
+        {
+          "case": "explicit_cli_root_shares_broadcast_and_filters_independently",
+          "mode": "contract",
+          "path": "rust/crates/paracrine-file/tests/cli_contract.rs"
         }
       ],
       "implementation": [
@@ -10789,7 +10799,9 @@
         "rust/crates/paracrine-file/src/delivery.rs",
         "rust/crates/paracrine-file/src/filesystem.rs",
         "rust/crates/paracrine-file/src/schema.sql",
-        "rust/crates/paracrine-file/src/legacy.rs"
+        "rust/crates/paracrine-file/src/legacy.rs",
+        "rust/crates/paracrine-file/src/cli.rs",
+        "rust/crates/paracrine-file/src/main.rs"
       ]
     },
     "@molecule/api-password": {

@@ -1,10 +1,15 @@
 //! SQLite-backed local mailboxes with atomic sends, claims, and read receipts.
 
+pub mod cli;
 mod delivery;
 mod filesystem;
 mod legacy;
 
-use std::{path::Path, time::Duration};
+use std::{
+    env,
+    path::{Path, PathBuf},
+    time::Duration,
+};
 
 use async_trait::async_trait;
 use chrono::{DateTime, SecondsFormat, Utc};
@@ -35,6 +40,16 @@ pub struct FileStore {
 }
 
 impl FileStore {
+    /// Resolve the explicit root, `PARACRINE_DIR`, or the current user's default mailbox.
+    pub async fn open_configured(root: Option<&Path>) -> Result<Self, Error> {
+        let root = root
+            .map(Path::to_path_buf)
+            .or_else(|| env::var_os("PARACRINE_DIR").map(PathBuf::from))
+            .or_else(|| env::home_dir().map(|home| home.join(".agents").join("paracrine")))
+            .ok_or(Error::Unavailable)?;
+        Self::open(root).await
+    }
+
     /// Open a private SQLite mailbox root, including stores written by the TypeScript bond.
     pub async fn open(root: impl AsRef<Path>) -> Result<Self, Error> {
         let root = root.as_ref().to_path_buf();
