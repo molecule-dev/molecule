@@ -5816,7 +5816,7 @@
         "@molecule/api-i18n",
         "@molecule/api-rate-limit"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "cache_reconfiguration_preserves_live_entries_and_updates_only_selected_options",

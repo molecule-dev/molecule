@@ -1,4 +1,4 @@
-use std::sync::Arc;
+use std::{fmt, sync::Arc};
 
 use async_trait::async_trait;
 use axum::{
@@ -9,9 +9,9 @@ use axum::{
     response::{IntoResponse, Response},
 };
 use molecule_api::{
-    bond::{AlreadyBonded, Registry},
+    bond::{AlreadyBonded, MissingBond, Registry},
     database::DatabaseError,
-    entitlements::{Limit, LimitErrorPayload, Tier, Tiers},
+    entitlements::{Limit, LimitErrorPayload, Tier, Tiers, category, provider},
     i18n::{Interpolation, TranslateOptions, Values, translate},
 };
 use molecule_api_auth::ResourceUser;
@@ -23,6 +23,53 @@ pub struct Access<L> {
     pub tiers: Arc<Tiers<L>>,
     pub cache: Arc<PlanCache>,
     pub bonds: Arc<Registry>,
+}
+
+#[derive(Debug)]
+pub enum AccessError {
+    MissingProvider {
+        message: String,
+        source: MissingBond,
+    },
+    CacheAlreadyBonded(AlreadyBonded),
+}
+
+impl fmt::Display for AccessError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::MissingProvider { message, .. } => formatter.write_str(message),
+            Self::CacheAlreadyBonded(error) => fmt::Display::fmt(error, formatter),
+        }
+    }
+}
+
+impl std::error::Error for AccessError {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Self::MissingProvider { source, .. } => Some(source),
+            Self::CacheAlreadyBonded(source) => Some(source),
+        }
+    }
+}
+
+impl<L: Send + Sync + 'static> Access<L> {
+    /// Resolve the app's tier registry and attach its cache invalidator.
+    pub fn from_registry(bonds: Arc<Registry>, cache: Arc<PlanCache>) -> Result<Self, AccessError> {
+        bonds.expect_bond(category::<L>());
+        let tiers = provider(&bonds).map_err(|source| AccessError::MissingProvider {
+            message: translate(
+                &bonds,
+                "entitlements.error.noProvider",
+                None,
+                TranslateOptions {
+                    default_value: Some("Entitlements provider not configured. Call setProvider(tierRegistry) at startup."),
+                    ..TranslateOptions::default()
+                },
+            ),
+            source,
+        })?;
+        Self::new(tiers, cache, bonds).map_err(AccessError::CacheAlreadyBonded)
+    }
 }
 
 impl<L> Access<L> {
@@ -41,7 +88,7 @@ impl<L> Access<L> {
     }
 
     pub async fn effective_tier(&self, user: Option<&str>) -> Result<&Tier<L>, CacheError> {
-        let Some(user) = user else {
+        let Some(user) = user.filter(|id| !id.is_empty()) else {
             return Ok(self.tiers.default_tier());
         };
         let key = self.cache.get_key(user).await?;

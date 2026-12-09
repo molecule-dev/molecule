@@ -5,7 +5,7 @@ use std::{fmt, sync::Arc};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
 
-use crate::bond::{Category, MissingBond, Registry};
+use crate::bond::{AlreadyBonded, Category, MissingBond, Registry};
 
 pub const PLAN_CACHE_INVALIDATOR: Category<dyn PlanCacheInvalidator> =
     Category::new("entitlements-plan-cache");
@@ -68,6 +68,18 @@ pub const fn category<L: 'static>() -> Category<Tiers<L>> {
 
 pub fn provider<L: Send + Sync + 'static>(bonds: &Registry) -> Result<Arc<Tiers<L>>, MissingBond> {
     bonds.require(category())
+}
+
+/// Bond the tier registry for this application's limits type.
+pub fn set_provider<L: Send + Sync + 'static>(
+    bonds: &Registry,
+    tiers: Arc<Tiers<L>>,
+) -> Result<(), AlreadyBonded> {
+    bonds.register(category(), tiers).map(|_| ())
+}
+
+pub fn has_provider<L: Send + Sync + 'static>(bonds: &Registry) -> bool {
+    bonds.is_bonded(category::<L>())
 }
 
 impl<L> Tiers<L> {

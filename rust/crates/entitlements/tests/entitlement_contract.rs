@@ -12,21 +12,24 @@ use axum::{
     Extension, Router,
     body::{Body, to_bytes},
     extract::Request,
-    http::{StatusCode, request::Parts},
+    http::{StatusCode, header, request::Parts},
+    middleware,
     routing::{get, post},
 };
 use chrono::{TimeDelta, Utc};
 use indexmap::IndexMap;
 use molecule_api::{
-    bond::Registry,
-    database::{Database, DatabaseError, Parameter},
-    entitlements::{Limit, Tier, TierError, Tiers, category, provider},
+    bond::{Configure, Registry},
+    database::{DATABASE, Database, DatabaseError, Parameter},
+    entitlements::{
+        Limit, Tier, TierError, Tiers, has_provider, invalidate_cached_plan, provider, set_provider,
+    },
     middleware::body::{BodyParser, JsonBody, ParsedBody},
 };
-use molecule_api_auth::{Auth, AuthConfig, ResourceUser};
+use molecule_api_auth::{Auth, AuthConfig, ResourceUser, authenticate_resource};
 use molecule_api_entitlements::{
-    Access, CacheOptions, CacheUpdate, DatabasePlanReader, Gate, LimitErrorOptions, LimitRule,
-    PlanCache, PlanReader, ResolverUpdate, StoredPlan, Usage, build_limit_error,
+    Access, AccessError, CacheOptions, CacheUpdate, DatabasePlanReader, Gate, LimitErrorOptions,
+    LimitRule, PlanCache, PlanReader, ResolverUpdate, StoredPlan, Usage, build_limit_error,
 };
 use molecule_api_password_bcrypt::Bcrypt;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
@@ -265,13 +268,38 @@ async fn tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade
         Err(TierError::MissingDefault(_))
     ));
     let bonds = Arc::new(Registry::default());
+    bonds.configure(Configure {
+        strict: Some(true),
+        ..Configure::default()
+    });
     assert!(provider::<Limit>(&bonds).is_err());
-    bonds.bond(category(), Arc::new(tiers()));
-    let tiers = provider::<Limit>(&bonds).unwrap();
+    assert!(!has_provider::<Limit>(&bonds));
     let reader = Arc::new(ControlledReader::new(StoredPlan::default(), false));
     let cache = Arc::new(PlanCache::new(reader.clone(), CacheOptions::default()));
-    let access = Arc::new(Access::new(tiers, cache.clone(), bonds).unwrap());
+    let err = Access::<Limit>::from_registry(bonds.clone(), cache.clone())
+        .err()
+        .unwrap();
+    assert!(matches!(err, AccessError::MissingProvider { .. }));
+    assert_eq!(
+        err.to_string(),
+        "Entitlements provider not configured. Call setProvider(tierRegistry) at startup."
+    );
+    assert!(bonds.validate_bonds().is_err());
+    set_provider(&bonds, Arc::new(tiers())).unwrap();
+    assert!(set_provider(&bonds, Arc::new(tiers())).is_err());
+    assert!(has_provider::<Limit>(&bonds));
+    assert!(!has_provider::<u32>(&bonds));
+    assert!(bonds.validate_bonds().is_ok());
+    let access = Arc::new(Access::<Limit>::from_registry(bonds.clone(), cache.clone()).unwrap());
+    assert!(matches!(
+        Access::<Limit>::from_registry(bonds, cache),
+        Err(AccessError::CacheAlreadyBonded(_))
+    ));
     assert_eq!(access.effective_tier(None).await.unwrap().category, "free");
+    assert_eq!(
+        access.effective_tier(Some("")).await.unwrap().category,
+        "free"
+    );
     let resource = Router::new().route(
         "/rust-metered",
         get(|| async { axum::Json(json!({"passed":true})) }),
@@ -310,7 +338,7 @@ async fn tier_and_usage_middleware_enforce_typed_limits_and_describe_the_upgrade
         key: Some("pro".to_owned()),
         ..StoredPlan::default()
     });
-    cache.invalidate(&user.to_string());
+    invalidate_cached_plan(&access.bonds, &user.to_string());
     assert_eq!(
         call(app, "GET", "/rust-metered", Value::Null).await.0,
         StatusCode::OK
@@ -438,11 +466,33 @@ async fn database_contract(database: Arc<dyn Database>) {
     })).await;
     assert_eq!(status, StatusCode::CREATED);
     let id = created["user"]["id"].as_str().unwrap();
-    let cache = PlanCache::new(
-        Arc::new(DatabasePlanReader::new(database.clone())),
+    let token = created["accessToken"].as_str().unwrap();
+    let bonds = Arc::new(Registry::default());
+    assert!(DatabasePlanReader::from_registry(&bonds).is_err());
+    bonds.register(DATABASE, database.clone()).unwrap();
+    set_provider(&bonds, Arc::new(tiers())).unwrap();
+    let cache = Arc::new(PlanCache::new(
+        Arc::new(DatabasePlanReader::from_registry(&bonds).unwrap()),
         CacheOptions::default(),
-    );
+    ));
+    let access = Arc::new(Access::<Limit>::from_registry(bonds.clone(), cache.clone()).unwrap());
+    let pro = Gate::CategoryAtLeast("pro".into())
+        .apply(
+            Router::new().route("/rust-plan", get(|| async { StatusCode::NO_CONTENT })),
+            access,
+        )
+        .route_layer(middleware::from_fn_with_state(auth, authenticate_resource));
+    let request = || {
+        pro.clone().oneshot(
+            Request::builder()
+                .uri("/rust-plan")
+                .header(header::AUTHORIZATION, format!("Bearer {token}"))
+                .body(Body::empty())
+                .unwrap(),
+        )
+    };
     assert_eq!(cache.get_key(id).await.unwrap(), None);
+    assert_eq!(request().await.unwrap().status(), StatusCode::FORBIDDEN);
     let valid = (Utc::now() + TimeDelta::minutes(5)).to_rfc3339();
     database
         .query(
@@ -455,8 +505,9 @@ async fn database_contract(database: Arc<dyn Database>) {
         )
         .await
         .unwrap();
-    cache.invalidate(id);
+    invalidate_cached_plan(&bonds, id);
     assert_eq!(cache.get_key(id).await.unwrap().as_deref(), Some("pro"));
+    assert_eq!(request().await.unwrap().status(), StatusCode::NO_CONTENT);
     let expired = (Utc::now() - TimeDelta::minutes(5)).to_rfc3339();
     database
         .query(
@@ -465,10 +516,11 @@ async fn database_contract(database: Arc<dyn Database>) {
         )
         .await
         .unwrap();
-    cache.invalidate(id);
+    invalidate_cached_plan(&bonds, id);
     let lapsed = cache.get_state(id).await.unwrap();
     assert_eq!(lapsed.key, None);
     assert!(lapsed.expires_at.is_some_and(|expiry| expiry < Utc::now()));
+    assert_eq!(request().await.unwrap().status(), StatusCode::FORBIDDEN);
     let calendar_day = (Utc::now() + TimeDelta::days(2)).date_naive();
     let date_only = calendar_day.to_string();
     database
@@ -478,12 +530,28 @@ async fn database_contract(database: Arc<dyn Database>) {
         )
         .await
         .unwrap();
-    cache.invalidate(id);
+    invalidate_cached_plan(&bonds, id);
     let renewed = cache.get_state(id).await.unwrap();
     assert_eq!(renewed.key.as_deref(), Some("pro"));
     assert_eq!(
         renewed.expires_at,
         calendar_day.and_hms_opt(0, 0, 0).map(|date| date.and_utc())
+    );
+    let stored_time = calendar_day.and_hms_milli_opt(12, 30, 45, 500).unwrap();
+    database
+        .query(
+            "UPDATE users SET \"planExpiresAt\"=$1 WHERE id=$2",
+            &[
+                Parameter::Text(&stored_time.format("%Y-%m-%d %H:%M:%S%.3f").to_string()),
+                Parameter::Text(id),
+            ],
+        )
+        .await
+        .unwrap();
+    invalidate_cached_plan(&bonds, id);
+    assert_eq!(
+        cache.get_state(id).await.unwrap().expires_at,
+        Some(stored_time.and_utc())
     );
     database
         .query("DELETE FROM users WHERE id=$1", &[Parameter::Text(id)])

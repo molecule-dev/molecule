@@ -6,12 +6,12 @@ use std::{
 };
 
 use async_trait::async_trait;
-use chrono::{DateTime, NaiveDate, Utc};
+use chrono::{DateTime, NaiveDate, NaiveDateTime, Utc};
 use hashlink::LinkedHashMap;
 use molecule_api::{
-    bond::{AlreadyBonded, Registry},
+    bond::{AlreadyBonded, MissingBond, Registry},
     data_store::{DataStore, Identifier},
-    database::{Cell, Database, DatabaseError, ErrorKind, Parameter},
+    database::{Cell, DATABASE, Database, DatabaseError, ErrorKind, Parameter},
     entitlements::{PLAN_CACHE_INVALIDATOR, PlanCacheInvalidator},
 };
 
@@ -38,6 +38,10 @@ pub struct DatabasePlanReader(Arc<dyn Database>);
 impl DatabasePlanReader {
     pub fn new(database: Arc<dyn Database>) -> Self {
         Self(database)
+    }
+
+    pub fn from_registry(bonds: &Registry) -> Result<Self, MissingBond> {
+        bonds.require(DATABASE).map(Self::new)
     }
 }
 
@@ -79,6 +83,11 @@ fn parse_plan_expiry(raw: &str) -> Option<DateTime<Utc>> {
     DateTime::parse_from_rfc3339(raw)
         .ok()
         .map(|date| date.with_timezone(&Utc))
+        .or_else(|| {
+            NaiveDateTime::parse_from_str(raw, "%Y-%m-%d %H:%M:%S%.f")
+                .ok()
+                .map(|date| date.and_utc())
+        })
         .or_else(|| {
             NaiveDate::parse_from_str(raw, "%Y-%m-%d")
                 .ok()?

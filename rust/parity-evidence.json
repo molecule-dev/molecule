@@ -4420,7 +4420,7 @@
       "rust/crates/entitlements/src/cache.rs",
       "rust/crates/entitlements/src/guards.rs"
     ],
-    "status": "partial"
+    "status": "verified"
   },
   "@molecule/api-equity-prices": {
     "checks": [
