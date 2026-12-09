@@ -12681,6 +12681,18 @@
         "path": "go/app/cart_test.go",
         "case": "TestPostgreSQLCartHTTP",
         "receipt": "go/evidence/local-live-commerce-conformance-0663373554.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestSQLiteCartHTTP",
+        "receipt": "go/evidence/local-live-cart-number-and-wal-aaf0433f9b.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/app/cart_test.go",
+        "case": "TestPostgreSQLCartHTTP",
+        "receipt": "go/evidence/local-live-cart-number-and-wal-aaf0433f9b.json"
       }
     ]
   },
@@ -17209,7 +17221,7 @@
     ]
   },
   "@molecule/api-web-content-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/webcontent/molecule/molecule.go",
       "go/internal/hostedwire/client.go",
@@ -20219,7 +20231,7 @@
     ]
   },
   "@molecule/api-image-molecule": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/image/molecule/molecule.go",
       "go/internal/imagewire/format.go",
@@ -20246,6 +20258,11 @@
         "mode": "stub-server",
         "path": "go/internal/hostedwire/client_test.go",
         "case": "TestHostedServiceKeepsRetryHintsAndClassifiesTransportFailures"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/image/molecule/molecule_test.go",
+        "case": "TestHostedImagePipelinePreservesTypedOperationsAndJPEGReceipt"
       }
     ]
   },
