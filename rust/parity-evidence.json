@@ -12437,6 +12437,11 @@
   "@molecule/api-uploads-filesystem": {
     "checks": [
       {
+        "case": "strict_filesystem_reads_and_deferred_readiness_keep_application_ownership",
+        "mode": "contract",
+        "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs"
+      },
+      {
         "case": "disk_storage_preserves_files_and_refuses_unsafe_or_over_limit_inputs",
         "mode": "contract",
         "path": "rust/crates/uploads-filesystem/tests/filesystem_contract.rs"

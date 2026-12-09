@@ -8,11 +8,11 @@ use std::{
 
 use molecule_api::{
     bond::Registry,
-    process_lifecycle::{PROCESS_LIFECYCLE, ProcessLifecycle},
+    process_lifecycle::{LifecycleClient, PROCESS_LIFECYCLE, ProcessLifecycle},
     uploads::{FileStream, Upload, UploadError, UploadProvider},
 };
 use molecule_api_process_lifecycle::{Lifecycle, Options};
-use molecule_api_uploads_filesystem::Filesystem;
+use molecule_api_uploads_filesystem::{FileStreamError, Filesystem};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio_util::sync::CancellationToken;
 use uuid::Uuid;
@@ -31,7 +31,8 @@ async fn disk_storage_preserves_files_and_refuses_unsafe_or_over_limit_inputs() 
     let uploaded = files.upload(request).await.unwrap();
     assert!(uploaded.uploaded);
     assert!(Uuid::parse_str(&uploaded.id).is_ok());
-    assert_eq!(uploaded.filename.encode_utf16().count(), 1022);
+    assert_eq!(uploaded.filename.encode_utf16().count(), 1023);
+    assert!(uploaded.filename.ends_with('\u{fffd}'));
     assert_eq!(uploaded.fieldname, "rust-file");
     assert_eq!(uploaded.mimetype, "text/plain");
     assert_eq!(uploaded.size, payload.len() as u64);
@@ -88,6 +89,73 @@ async fn disk_storage_preserves_files_and_refuses_unsafe_or_over_limit_inputs() 
     assert!(files.get_file(&uploaded.id).await.unwrap().is_none());
     assert_eq!(fs::read(root.join(".gitignore")).unwrap(), b"*\n");
     assert!(!has_staging(&root));
+}
+
+#[tokio::test]
+async fn strict_filesystem_reads_and_deferred_readiness_keep_application_ownership() {
+    let scratch = TestDirectory::new();
+    let path = scratch.0.join("rust-existing-uploads");
+    fs::create_dir(&path).unwrap();
+    fs::write(path.join(".gitignore"), b"rust-owned-pattern\n").unwrap();
+    let storage = Filesystem::open(&path, limit()).await.unwrap();
+    assert_eq!(
+        fs::read(path.join(".gitignore")).unwrap(),
+        b"rust-owned-pattern\n"
+    );
+    assert!(matches!(
+        storage.get_file_stream("rust-invalid").await,
+        Err(FileStreamError::InvalidId)
+    ));
+    let absent = Uuid::new_v4().to_string();
+    assert!(matches!(
+        storage.get_file_stream(&absent).await,
+        Err(FileStreamError::MissingFile)
+    ));
+    assert!(storage.get_file(&absent).await.unwrap().is_none());
+    let bytes = b"rust filesystem";
+    let file = storage
+        .upload(upload(Box::pin(bytes.as_slice())))
+        .await
+        .unwrap();
+    let mut received = Vec::new();
+    storage
+        .get_file_stream(&file.id)
+        .await
+        .unwrap()
+        .read_to_end(&mut received)
+        .await
+        .unwrap();
+    assert_eq!(received, bytes);
+
+    let registry = Registry::default();
+    let client = LifecycleClient::new(&registry);
+    assert!(!client.has_provider());
+    let unregister = storage.register_lifecycle(&registry);
+    let lifecycle = Arc::new(Lifecycle::new(Options {
+        consecutive_ready_passes: NonZeroUsize::MIN,
+        ..Options::default()
+    }));
+    client.set_provider(lifecycle.clone()).unwrap();
+    lifecycle.run_warmup().await;
+    lifecycle.mark_ready();
+    assert!(
+        lifecycle
+            .readiness()
+            .await
+            .checks
+            .iter()
+            .any(|check| check.name == "storage" && check.ok && !check.critical)
+    );
+    unregister();
+    assert!(
+        lifecycle
+            .readiness()
+            .await
+            .checks
+            .iter()
+            .all(|check| check.name != "storage")
+    );
+    storage.delete_file(&file.id).await.unwrap();
 }
 
 #[tokio::test]

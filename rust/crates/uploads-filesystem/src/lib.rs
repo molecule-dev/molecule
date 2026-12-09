@@ -1,6 +1,7 @@
 //! Filesystem storage for staged, bounded, cancellable uploads.
 
 use std::{
+    fmt,
     io::ErrorKind,
     num::NonZeroU64,
     path::{Path, PathBuf},
@@ -11,7 +12,7 @@ use std::{
 use async_trait::async_trait;
 use molecule_api::{
     bond::Registry,
-    process_lifecycle::{Check, PROCESS_LIFECYCLE, Unregister},
+    process_lifecycle::{Check, LifecycleClient, PROCESS_LIFECYCLE, Unregister},
     uploads::{FileStream, Upload, UploadError, UploadProvider, UploadedFile, is_active_type},
 };
 use tokio::{
@@ -25,6 +26,25 @@ pub struct Filesystem {
     root: PathBuf,
     max_bytes: NonZeroU64,
 }
+
+#[derive(Clone, Debug, Eq, PartialEq)]
+pub enum FileStreamError {
+    InvalidId,
+    MissingFile,
+    Storage(UploadError),
+}
+
+impl fmt::Display for FileStreamError {
+    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            Self::InvalidId => formatter.write_str("Invalid file ID"),
+            Self::MissingFile => formatter.write_str("No stored file has that ID"),
+            Self::Storage(error) => error.fmt(formatter),
+        }
+    }
+}
+
+impl std::error::Error for FileStreamError {}
 
 impl Filesystem {
     pub async fn open(root: impl AsRef<Path>, max_bytes: NonZeroU64) -> Result<Self, UploadError> {
@@ -80,11 +100,25 @@ impl Filesystem {
         Ok(regular_entry(&path).await?.map(|entry| entry.len()))
     }
 
+    /// Open a stored file and distinguish an invalid identifier from an absent file.
+    pub async fn get_file_stream(&self, id: &str) -> Result<FileStream, FileStreamError> {
+        let path = self.path(id).ok_or(FileStreamError::InvalidId)?;
+        open_file(path)
+            .await
+            .map_err(FileStreamError::Storage)?
+            .ok_or(FileStreamError::MissingFile)
+    }
+
     /// Attaches the optional non-critical storage readiness check to the app's lifecycle.
     pub fn register_readiness(&self, registry: &Registry) -> Option<Unregister> {
-        let lifecycle = registry.get(PROCESS_LIFECYCLE)?;
+        registry.get(PROCESS_LIFECYCLE)?;
+        Some(self.register_lifecycle(registry))
+    }
+
+    /// Register storage readiness even when the application bonds its lifecycle provider later.
+    pub fn register_lifecycle(&self, registry: &Registry) -> Unregister {
         let storage = self.clone();
-        Some(lifecycle.register_readiness_check(Check {
+        LifecycleClient::new(registry).register_readiness_check(Check {
             name: "storage".into(),
             timeout: Some(Duration::from_secs(1)),
             critical: false,
@@ -92,7 +126,7 @@ impl Filesystem {
                 let storage = storage.clone();
                 Box::pin(async move { storage.ping().await.is_ok().into() })
             }),
-        }))
+        })
     }
 
     fn path(&self, id: &str) -> Option<PathBuf> {
@@ -143,29 +177,7 @@ impl UploadProvider for Filesystem {
         let Some(path) = self.path(id) else {
             return Ok(None);
         };
-        if regular_entry(&path).await?.is_none() {
-            return Ok(None);
-        }
-        let mut options = fs::OpenOptions::new();
-        options.read(true);
-        #[cfg(unix)]
-        options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
-        match options.open(path).await {
-            Ok(file)
-                if file
-                    .metadata()
-                    .await
-                    .map_err(|_| UploadError::Unavailable)?
-                    .is_file() =>
-            {
-                Ok(Some(Box::pin(file)))
-            }
-            Ok(_) => Ok(None),
-            #[cfg(unix)]
-            Err(error) if error.raw_os_error() == Some(libc::ELOOP) => Ok(None),
-            Err(error) if missing(&error) => Ok(None),
-            Err(_) => Err(UploadError::Unavailable),
-        }
+        open_file(path).await
     }
 
     async fn delete_file(&self, id: &str) -> Result<(), UploadError> {
@@ -194,6 +206,32 @@ impl UploadProvider for Filesystem {
 
     async fn head_exists(&self, id: &str) -> Result<Option<bool>, UploadError> {
         Ok(Some(self.size(id).await?.is_some()))
+    }
+}
+
+async fn open_file(path: PathBuf) -> Result<Option<FileStream>, UploadError> {
+    if regular_entry(&path).await?.is_none() {
+        return Ok(None);
+    }
+    let mut options = fs::OpenOptions::new();
+    options.read(true);
+    #[cfg(unix)]
+    options.custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK);
+    match options.open(path).await {
+        Ok(file)
+            if file
+                .metadata()
+                .await
+                .map_err(|_| UploadError::Unavailable)?
+                .is_file() =>
+        {
+            Ok(Some(Box::pin(file)))
+        }
+        Ok(_) => Ok(None),
+        #[cfg(unix)]
+        Err(error) if error.raw_os_error() == Some(libc::ELOOP) => Ok(None),
+        Err(error) if missing(&error) => Ok(None),
+        Err(_) => Err(UploadError::Unavailable),
     }
 }
 
@@ -321,11 +359,6 @@ fn missing(error: &std::io::Error) -> bool {
 }
 
 fn truncate(text: &str, limit: usize) -> String {
-    let mut size = 0;
-    text.chars()
-        .take_while(|character| {
-            size += character.len_utf16();
-            size <= limit
-        })
-        .collect()
+    let units: Vec<_> = text.encode_utf16().take(limit).collect();
+    String::from_utf16_lossy(&units)
 }
