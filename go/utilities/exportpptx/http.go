@@ -43,13 +43,16 @@ func Handler(settings HandlerOptions) http.Handler {
 			}
 		}
 		if settings.Validate != nil {
-			if err := settings.Validate(request.Context(), deck, options); err != nil {
+			if err := settings.Validate(request.Context(), deck, options.Options); err != nil {
 				writeError(response, http.StatusBadRequest, err.Error())
 				return
 			}
 		}
 		options.ResolveImage = settings.ResolveImage
-		result, err := Export(request.Context(), deck, options)
+		if options.filenameSet && options.Filename == "" {
+			options.Filename = SanitizeFilename("")
+		}
+		result, err := Export(request.Context(), deck, options.Options)
 		if err != nil {
 			writeError(response, http.StatusBadRequest, err.Error())
 			return
@@ -65,9 +68,14 @@ func Handler(settings HandlerOptions) http.Handler {
 	})
 }
 
-func decodeRequest(reader io.Reader) (Deck, Options, error) {
+type requestOptions struct {
+	Options
+	filenameSet bool
+}
+
+func decodeRequest(reader io.Reader) (Deck, requestOptions, error) {
 	var top map[string]json.RawMessage
-	var options Options
+	var options requestOptions
 	decoder := json.NewDecoder(reader)
 	if decoder.Decode(&top) != nil || top == nil || decoder.Decode(new(json.RawMessage)) != io.EOF {
 		return Deck{}, options, errors.New("Request body must be a JSON object")
@@ -103,8 +111,11 @@ func decodeRequest(reader io.Reader) (Deck, Options, error) {
 			return Deck{}, options, errors.New("deck metadata must be strings")
 		}
 	}
-	if raw, exists := optionFields["filename"]; exists && !readString(raw, &options.Filename) {
-		return Deck{}, options, errors.New("options.filename must be a string")
+	if raw, exists := optionFields["filename"]; exists {
+		if !readString(raw, &options.Filename) {
+			return Deck{}, options, errors.New("options.filename must be a string")
+		}
+		options.filenameSet = true
 	}
 	return deck, options, nil
 }

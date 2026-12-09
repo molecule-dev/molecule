@@ -204,7 +204,11 @@ func (deck *presentation) slide(ctx context.Context, index int, input Slide, opt
 			if err == nil {
 				deck.mediaCount++
 				name, relID := fmt.Sprintf("image%d.%s", deck.mediaCount, format), fmt.Sprintf("rId%d", len(rels)+1)
-				err = deck.add("ppt/media/"+name, "", data)
+				mime := ""
+				if format == "svg" {
+					mime = svgMIME
+				}
+				err = deck.add("ppt/media/"+name, mime, data)
 				rels = append(rels, related(relID, "image", "../media/"+name))
 				code = imageXML(element, id, relID, box)
 			}

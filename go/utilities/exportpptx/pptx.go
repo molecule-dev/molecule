@@ -181,13 +181,14 @@ func Export(ctx context.Context, deck Deck, options Options) (Result, error) {
 	if name == "" {
 		name = deck.Title
 	}
-	return Result{Buffer: buffer.Bytes(), Filename: filename(name), ContentType: ContentType}, nil
+	return Result{Buffer: buffer.Bytes(), Filename: SanitizeFilename(name), ContentType: ContentType}, nil
 }
 
 var filenameChars = regexp.MustCompile(`[\x00-\x1f\x7f<>:"/\\|?*]+`)
 var rgb = regexp.MustCompile(`^[0-9a-fA-F]{6}$`)
 
-func filename(raw string) string {
+// SanitizeFilename produces a bounded presentation filename without path separators.
+func SanitizeFilename(raw string) string {
 	name := strings.Join(strings.Fields(filenameChars.ReplaceAllString(raw, " ")), " ")
 	if len(name) > 245 {
 		end := 245
@@ -240,6 +241,8 @@ func emu(inches float64) int64 { return int64(math.Round(inches * 914400)) }
 
 var rasterFormats = map[string]string{"bmp": "image/bmp", "gif": "image/gif", "jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp"}
 
+const svgMIME = "image/svg+xml"
+
 func imageData(ctx context.Context, element Element, options Options) ([]byte, string, error) {
 	count := 0
 	var data []byte
@@ -282,6 +285,12 @@ func imageData(ctx context.Context, element Element, options Options) ([]byte, s
 	if len(data) == 0 || len(data) > 8<<20 || count != 1 {
 		return nil, "", ErrImage
 	}
+	if head := bytes.TrimSpace(bytes.TrimPrefix(data, []byte("\xef\xbb\xbf"))); len(head) != 0 && head[0] == '<' {
+		if (declared != "" && declared != svgMIME) || !staticSVG(head) {
+			return nil, "", ErrImage
+		}
+		return head, "svg", nil
+	}
 	size, format, err := image.DecodeConfig(bytes.NewReader(data))
 	if err != nil || size.Width < 1 || size.Height < 1 || size.Width > 8192 || size.Height > 8192 || size.Width*size.Height > 16<<20 ||
 		rasterFormats[format] == "" || (declared != "" && declared != rasterFormats[format]) {
@@ -294,7 +303,7 @@ func decodeImageData(input, declared string) ([]byte, string, error) {
 	header, encoded, hasPayload := strings.Cut(strings.TrimPrefix(input, "data:"), ",")
 	mime, hasBase64 := strings.CutSuffix(header, ";base64")
 	format, isImage := strings.CutPrefix(mime, "image/")
-	if !hasPayload || !hasBase64 || !isImage || rasterFormats[format] != mime || (declared != "" && declared != mime) || len(encoded) > 11<<20 {
+	if !hasPayload || !hasBase64 || !isImage || (rasterFormats[format] != mime && mime != svgMIME) || (declared != "" && declared != mime) || len(encoded) > 11<<20 {
 		return nil, "", ErrImage
 	}
 	data, err := base64.StdEncoding.Strict().DecodeString(encoded)

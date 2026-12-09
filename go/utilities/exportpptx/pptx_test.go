@@ -208,6 +208,7 @@ func TestHTTPContract(t *testing.T) {
 	}{
 		{"bare", `{"slides": []}`, "deck.pptx", 200},
 		{"envelope", `{"deck":{"slides":[{}]},"options":{"filename":"Go tests"}}`, "Go tests.pptx", 200},
+		{"empty filename override", `{"deck":{"title":"Go tests","slides":[]},"options":{"filename":""}}`, "deck.pptx", 200},
 		{"non-record", `[]`, "Request body must be a JSON object", 400},
 		{"missing deck slides", `{"deck":{}}`, "deck.slides must be an array", 400},
 		{"missing slides before invalid options", `{"deck":{},"options":{"filename":1}}`, "deck.slides must be an array", 400},
@@ -240,12 +241,99 @@ func TestHTTPContract(t *testing.T) {
 	}
 }
 
+const vectorArtwork = `<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100" viewBox="0 0 100 100"><defs><linearGradient id="brand"><stop offset="0%" stop-color="#00d720"/><stop offset="100%" stop-color="#00d720"/></linearGradient></defs><rect width="100" height="100" style="fill:url(#brand);stroke:none"/></svg>`
+
+func vectorDeck(image Element) Deck {
+	image.Kind, image.Box = "image", Box{X: 1, Y: 1, W: 3, H: 3}
+	return Deck{Slides: []Slide{{Layout: "standard", Elements: []Element{image}}}}
+}
+
+func TestExportStaticSVG(t *testing.T) {
+	uri := "data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(vectorArtwork))
+	for _, entry := range []struct {
+		name    string
+		element Element
+		resolve func(context.Context, string, Element) ([]byte, error)
+	}{
+		{name: "buffer", element: Element{Buffer: []byte(vectorArtwork), MIMEType: svgMIME}},
+		{name: "data URI", element: Element{Data: uri}},
+		{name: "resolver", element: Element{Src: "go-artwork"}, resolve: func(context.Context, string, Element) ([]byte, error) {
+			return []byte(vectorArtwork), nil
+		}},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			result, err := Export(t.Context(), vectorDeck(entry.element), Options{ResolveImage: entry.resolve})
+			if err != nil {
+				t.Fatal(err)
+			}
+			parts := unzip(t, result.Buffer)
+			if string(parts["ppt/media/image1.svg"]) != vectorArtwork ||
+				!bytes.Contains(parts["ppt/slides/_rels/slide1.xml.rels"], []byte(`Target="../media/image1.svg"`)) ||
+				!bytes.Contains(parts["[Content_Types].xml"], []byte(`PartName="/ppt/media/image1.svg" ContentType="image/svg+xml"`)) {
+				t.Fatal("the original vector drawing, relationship, or content type is missing")
+			}
+		})
+	}
+	for _, entry := range []struct{ name, source, mime string }{
+		{"active element", `<svg xmlns="http://www.w3.org/2000/svg"><script/></svg>`, svgMIME},
+		{"external element", `<svg xmlns="http://www.w3.org/2000/svg"><image href="https://example.invalid/artwork"/></svg>`, svgMIME},
+		{"external paint", strings.Replace(vectorArtwork, `url(#brand)`, `url(https://example.invalid/artwork)`, 1), svgMIME},
+		{"foreign namespace", `<svg xmlns="http://www.w3.org/2000/svg"><rect xmlns="https://example.invalid/foreign"/></svg>`, svgMIME},
+		{"oversized canvas", strings.Replace(vectorArtwork, `width="100"`, `width="99999"`, 1), svgMIME},
+		{"disagreeing MIME", vectorArtwork, "image/png"},
+	} {
+		t.Run(entry.name, func(t *testing.T) {
+			_, err := Export(t.Context(), vectorDeck(Element{Buffer: []byte(entry.source), MIMEType: entry.mime}), Options{})
+			if !errors.Is(err, ErrImage) {
+				t.Fatalf("unsafe image reached export: %v", err)
+			}
+		})
+	}
+}
+
 func TestOfficeLive(t *testing.T) {
+	pdf := openInOffice(t, sampleDeck(t))
+	if !bytes.Contains(pdf, []byte("/Count 2")) {
+		t.Fatal("LibreOffice did not render both slides")
+	}
+}
+
+func TestOfficeSVGVectorLive(t *testing.T) {
+	rasterizer := os.Getenv("MOLECULE_TEST_PDFTOPPM")
+	if rasterizer == "" {
+		t.Skip("MOLECULE_TEST_PDFTOPPM is not configured")
+	}
+	pdf := openInOffice(t, vectorDeck(Element{Buffer: []byte(vectorArtwork)}))
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, "go-vector.pdf"), pdf, 0600); err != nil {
+		t.Fatal(err)
+	}
+	command := exec.CommandContext(t.Context(), rasterizer, "-r", "72", "-png", "-singlefile", filepath.Join(dir, "go-vector.pdf"), filepath.Join(dir, "go-vector"))
+	if output, err := command.CombinedOutput(); err != nil {
+		t.Fatalf("LibreOffice PDF rasterization failed: %v\n%s", err, output)
+	}
+	file, err := os.Open(filepath.Join(dir, "go-vector.png"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer file.Close()
+	picture, err := png.Decode(file)
+	if err != nil {
+		t.Fatal(err)
+	}
+	r, g, b, a := picture.At(144, 144).RGBA()
+	if r>>8 > 20 || g>>8 < 195 || b>>8 > 53 || a != 65535 {
+		t.Fatalf("LibreOffice did not render the SVG at the selected slide position: rgb=(%d,%d,%d)", r>>8, g>>8, b>>8)
+	}
+}
+
+func openInOffice(t *testing.T, deck Deck) []byte {
+	t.Helper()
 	executable := os.Getenv("MOLECULE_TEST_LIBREOFFICE")
 	if executable == "" {
 		t.Skip("MOLECULE_TEST_LIBREOFFICE is not configured")
 	}
-	result, err := Export(t.Context(), sampleDeck(t), Options{})
+	result, err := Export(t.Context(), deck, Options{})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -259,7 +347,8 @@ func TestOfficeLive(t *testing.T) {
 		t.Fatalf("LibreOffice export failed: %v\n%s", err, output)
 	}
 	pdf, err := os.ReadFile(filepath.Join(dir, "go-slides.pdf"))
-	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) || !bytes.Contains(pdf, []byte("/Count 2")) {
-		t.Fatalf("LibreOffice did not render both slides: %v", err)
+	if err != nil || !bytes.HasPrefix(pdf, []byte("%PDF-")) {
+		t.Fatalf("LibreOffice did not produce a PDF: %v", err)
 	}
+	return pdf
 }
