@@ -118,14 +118,17 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("firmware creation did not preserve owner isolation, URL, extent or draft default")
 	}
 	versionPath := root + "/" + version.ID
+	uppercaseVersionPath := root + "/" + strings.ToUpper(version.ID)
 	f.call(404, "GET", versionPath, other, "")
+	f.call(200, "GET", uppercaseVersionPath, owner, "")
 	f.call(404, "POST", versionPath+"/publish", other, "")
 	f.call(404, "PUT", versionPath, other, `{"release_notes":"Go forged release"}`)
-	if json.Unmarshal(f.call(200, "PUT", versionPath, owner, `{"release_notes":"Go release notes","file_size":256,"version":"go-forged"}`).Body.Bytes(), &version) != nil ||
+	if json.Unmarshal(f.call(200, "PUT", uppercaseVersionPath, owner, `{"release_notes":"Go release notes","file_size":256,"version":"go-forged"}`).Body.Bytes(), &version) != nil ||
 		version.Version != "go-v2" || version.ReleaseNotes != "Go release notes" {
 		t.Fatal("version patch changed immutable identity or discarded release notes")
 	}
-	explicit := `{"firmware_id":"` + version.ID + `","device_ids":["` + aID + `","` + aID + `","` + cID + `"],"fleet_id":"` + fleet + `","strategy":"canary"}`
+	explicit := `{"firmware_id":"` + strings.ToUpper(version.ID) + `","device_ids":["` + strings.ToUpper(aID) + `","` + aID + `","` + cID +
+		`"],"fleet_id":"` + strings.ToUpper(fleet) + `","strategy":"canary"}`
 	f.call(400, "POST", root+"/rollouts", owner, explicit)
 	if json.Unmarshal(f.call(200, "POST", versionPath+"/publish", owner, "").Body.Bytes(), &version) != nil ||
 		version.Status != firmware.Published || version.ReleasedAt == nil {
@@ -168,12 +171,19 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 	if response := f.call(200, "GET", root+"/rollouts/list", other, ""); response.Body.String() != "[]" {
 		t.Fatal("rollout list exposed another owner")
 	}
-	reportPath := root + "/rollouts/" + rollout.ID + "/devices/"
-	f.call(401, "POST", reportPath+aID+"/status", owner, `{"status":"completed"}`)
-	f.call(403, "POST", reportPath+aID+"/status", "go-device-b", `{"status":"completed"}`)
-	f.call(404, "POST", reportPath+aID+"/status", "go-device-wrong-owner", `{"status":"completed"}`)
-	f.call(400, "POST", reportPath+aID+"/status", "go-device-a", `{"status":"go-forged"}`)
-	f.call(200, "POST", reportPath+aID+"/status", "go-device-a", `{"status":"in_progress"}`)
+	reportPath := root + "/rollouts/" + strings.ToUpper(rollout.ID) + "/devices/"
+	checkReport := func(code int, device, token, body string) {
+		t.Helper()
+		response := f.call(code, http.MethodPost, reportPath+device+"/status", token, body)
+		if response.Header().Get("Cache-Control") != "no-store" {
+			t.Errorf("firmware report HTTP %d was missing Cache-Control: no-store", code)
+		}
+	}
+	checkReport(401, aID, owner, `{"status":"completed"}`)
+	checkReport(403, aID, "go-device-b", `{"status":"completed"}`)
+	checkReport(404, aID, "go-device-wrong-owner", `{"status":"completed"}`)
+	checkReport(400, aID, "go-device-a", `{"status":"go-forged"}`)
+	checkReport(200, aID, "go-device-a", `{"status":"in_progress"}`)
 	codes := make(chan int, 3)
 	gate := make(chan struct{})
 	report := func(device, token, data string) {
@@ -195,7 +205,7 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 		}
 	}
 	var listed []firmware.Rollout
-	if json.Unmarshal(f.call(200, "GET", root+"/rollouts/list?status=failed&firmware_id="+version.ID, owner, "").Body.Bytes(), &listed) != nil ||
+	if json.Unmarshal(f.call(200, "GET", root+"/rollouts/list?status=failed&firmware_id="+strings.ToUpper(version.ID), owner, "").Body.Bytes(), &listed) != nil ||
 		len(listed) != 1 || listed[0].CompletedCount != 1 || listed[0].FailedCount != 1 || listed[0].Status != firmware.RolloutFailed ||
 		listed[0].ProgressPercent != 100 {
 		t.Fatal("concurrent or replayed reports corrupted rollout progress")
@@ -206,4 +216,8 @@ func firmwareHTTP(t *testing.T, pool database.Pool) {
 			t.Fatal("reported completion changed the wrong device version")
 		}
 	}
+	if _, err := pool.Exec(ctx, `UPDATE "iot_devices" SET "owner_id" = $1 WHERE "id" = $2`, otherID, bID); err != nil {
+		t.Fatal("could not reassign the device for the stale-token fixture")
+	}
+	checkReport(404, bID, "go-device-b", `{"status":"failed"}`)
 }

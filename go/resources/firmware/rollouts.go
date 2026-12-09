@@ -4,6 +4,7 @@ import (
 	"context"
 	"math"
 	"slices"
+	"strings"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/resourcewire"
@@ -35,7 +36,7 @@ func (s *Service) ListRollouts(ctx context.Context, owner string, input ListOpti
 		if !uuid.Valid(input.FirmwareID) {
 			return []Rollout{}, nil
 		}
-		where = append(where, equal("firmware_id", input.FirmwareID))
+		where = append(where, equal("firmware_id", strings.ToLower(input.FirmwareID)))
 	}
 	if input.Status != "" {
 		if !rolloutStatus(RolloutStatus(input.Status)) {
@@ -59,6 +60,7 @@ func (s *Service) CreateRollout(ctx context.Context, owner string, input CreateR
 	if !validOwned(owner, input.FirmwareID) {
 		return Rollout{}, ErrNotFound
 	}
+	input.FirmwareID = strings.ToLower(input.FirmwareID)
 	if input.Strategy == "" {
 		input.Strategy = Immediate
 	}
@@ -67,6 +69,10 @@ func (s *Service) CreateRollout(ctx context.Context, owner string, input CreateR
 	}
 	if input.FleetID != nil && !uuid.Valid(*input.FleetID) || len(input.DeviceIDs) > 10_000 {
 		return Rollout{}, &FieldError{Field: "targets"}
+	}
+	if input.FleetID != nil {
+		fleet := strings.ToLower(*input.FleetID)
+		input.FleetID = &fleet
 	}
 	var result Rollout
 	var version Version
@@ -147,9 +153,11 @@ func (s *Service) CreateRollout(ctx context.Context, owner string, input CreateR
 }
 
 func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rolloutID string, input StatusInput) error {
-	if !validOwned(device.OwnerID, rolloutID) || !uuid.Valid(device.DeviceID) {
+	if s.inventory == nil || !validOwned(device.OwnerID, rolloutID) || !uuid.Valid(device.DeviceID) {
 		return ErrTaskNotFound
 	}
+	rolloutID = strings.ToLower(rolloutID)
+	device.DeviceID = strings.ToLower(device.DeviceID)
 	if !taskStatus(input.Status) {
 		return &FieldError{Field: "status"}
 	}
@@ -180,14 +188,18 @@ func (s *Service) RecordStatus(ctx context.Context, device DeviceIdentity, rollo
 		if task == nil || resourcewire.ID(task["firmware_id"]) != firmwareID {
 			return ErrTaskNotFound
 		}
+		owned, err := s.inventory.Targets(ctx, tx, device.OwnerID, []string{device.DeviceID}, nil)
+		if err != nil {
+			return err
+		}
+		if !slices.Contains(owned, device.DeviceID) {
+			return ErrTaskNotFound
+		}
 		if TaskStatus(asText(task, "status")).terminal() {
 			return nil
 		}
 		now := s.clock().UTC()
 		if input.Status == Completed {
-			if s.inventory == nil {
-				return ErrTaskNotFound
-			}
 			firmware, err := readVersion(ctx, tx, device.OwnerID, firmwareID)
 			if err != nil {
 				return err

@@ -2,6 +2,7 @@ package firmware
 
 import (
 	"context"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -17,6 +18,7 @@ func (SQLInventory) Targets(ctx context.Context, tx database.DataStore, owner st
 	ids := make([]string, 0, len(devices))
 	seen := make(map[string]bool)
 	for _, id := range devices {
+		id = strings.ToLower(id)
 		if uuid.Valid(id) && !seen[id] {
 			seen[id] = true
 			ids = append(ids, id)

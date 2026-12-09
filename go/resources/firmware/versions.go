@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"strings"
 	"time"
 
 	"github.com/molecule-dev/molecule/go/core/database"
@@ -84,7 +85,7 @@ func readVersion(ctx context.Context, store database.DataStore, owner, id string
 	if !validOwned(owner, id) {
 		return Version{}, ErrNotFound
 	}
-	row, err := store.FindOne(ctx, versions, []database.Condition{equal("id", id), equal("owner_id", owner)})
+	row, err := store.FindOne(ctx, versions, []database.Condition{equal("id", strings.ToLower(id)), equal("owner_id", owner)})
 	if row == nil && err == nil {
 		err = ErrNotFound
 	}
@@ -200,6 +201,7 @@ func (s *Service) updateVersion(ctx context.Context, owner, id string, values da
 	if !validOwned(owner, id) {
 		return Version{}, ErrNotFound
 	}
+	id = strings.ToLower(id)
 	var result Version
 	err := s.store.WithinTransaction(ctx, func(ctx context.Context, tx database.DataStore) error {
 		mutation, err := tx.UpdateMany(ctx, versions, []database.Condition{equal("id", id), equal("owner_id", owner)}, database.Record{"id": id})

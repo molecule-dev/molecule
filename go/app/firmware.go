@@ -61,7 +61,11 @@ func (h handlers) mountFirmware(r chi.Router) {
 	r.Post("/firmware/{id}/publish", require(h.publishFirmware))
 	r.Get("/firmware/rollouts/list", require(h.listFirmwareRollouts))
 	r.Post("/firmware/rollouts", require(h.createFirmwareRollout))
-	r.Post("/firmware/rollouts/{rolloutId}/devices/{deviceId}/status", h.limiter.wrap("firmware:device-status", 60, h.updateFirmwareTask))
+	reportStatus := h.limiter.wrap("firmware:device-status", 60, h.updateFirmwareTask)
+	r.Post("/firmware/rollouts/{rolloutId}/devices/{deviceId}/status", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		reportStatus(w, r)
+	})
 }
 
 func firmwareOptions(r *http.Request) (firmware.ListOptions, error) {
@@ -162,7 +166,6 @@ func (h handlers) updateFirmwareTask(w http.ResponseWriter, r *http.Request) {
 	if !parseFirmware(w, r, &input) {
 		return
 	}
-	w.Header().Set("Cache-Control", "no-store")
 	err = h.firmware.RecordStatus(r.Context(), device, chi.URLParam(r, "rolloutId"), input)
 	firmwareResponse(w, http.StatusOK, object{"ok": true}, err)
 }
