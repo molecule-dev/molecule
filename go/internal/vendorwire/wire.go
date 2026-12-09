@@ -26,6 +26,15 @@ type Transport struct {
 
 // New validates the endpoint and permits plain HTTP for local fixtures only.
 func New(base string, timeout time.Duration, client httpclient.Client) (Transport, error) {
+	return newTransport(base, timeout, client, false)
+}
+
+// NewWithoutRedirects prevents the default client from sending credentials to redirected endpoints.
+func NewWithoutRedirects(base string, timeout time.Duration, client httpclient.Client) (Transport, error) {
+	return newTransport(base, timeout, client, true)
+}
+
+func newTransport(base string, timeout time.Duration, client httpclient.Client, rejectRedirects bool) (Transport, error) {
 	base = strings.TrimRight(base, "/")
 	target, err := url.Parse(base)
 	if err != nil || target.Hostname() == "" || target.User != nil || target.RawQuery != "" || target.ForceQuery || target.Fragment != "" || timeout < 0 {
@@ -41,7 +50,7 @@ func New(base string, timeout time.Duration, client httpclient.Client) (Transpor
 		timeout = 10 * time.Second
 	}
 	if client == nil {
-		client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: timeout, MaxResponseBytes: 16 << 20})
+		client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: timeout, MaxResponseBytes: 16 << 20, RejectRedirects: rejectRedirects})
 		if err != nil {
 			return Transport{}, err
 		}

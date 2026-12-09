@@ -71,6 +71,16 @@ func TestOpenExchangeContract(t *testing.T) {
 	if rate, err := second.GetRate(t.Context(), "USD", "EUR", fxrates.Options{}); err != nil || rate != 0.9 || latest.Load() != 1 {
 		t.Fatal("distributed/in-process cache did not safely reuse the latest rate")
 	}
+	if amount, err := second.Convert(t.Context(), 123, "USD", "JPY", fxrates.Options{}); err != nil || amount != 18450 {
+		t.Fatal("the conversion changed the caller's chosen unit scale")
+	}
+	snapshot, err := SnapshotFromBody(Response{Timestamp: date.Unix(), Pivot: "USD", Rates: map[string]float64{"USD": 4, "JPY": 150, "CAD": -1}})
+	if err != nil || snapshot.Rates["USD"] != 1 || len(snapshot.Rates) != 2 {
+		t.Fatal("snapshot parsing must force its pivot and reject an invalid quote")
+	}
+	if result, err := ComputeRate(snapshot, "USD", "JPY"); err != nil || result != 150 {
+		t.Fatal("the public rate helper lost the upstream ratio")
+	}
 	if rate, err := second.GetRate(t.Context(), "USD", "EUR", fxrates.Options{AsOf: date}); err != nil || rate != 0.8 || historical.Load() != 1 {
 		t.Fatal("historical date selection did not match the requested UTC day")
 	}
@@ -81,6 +91,72 @@ func TestOpenExchangeContract(t *testing.T) {
 	}
 	if _, err := second.Daily(t.Context(), fxrates.Options{AsOf: date.AddDate(0, 0, -1)}); !errors.Is(err, fxrates.ErrRateLimit) {
 		t.Fatal("provider did not classify a rate limit")
+	}
+}
+
+func TestOpenExchangeCredentialScopeAndRedirects(t *testing.T) {
+	var hits, redirects atomic.Int32
+	tripwire := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		redirects.Add(1)
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	t.Cleanup(tripwire.Close)
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		hits.Add(1)
+		var eur float64
+		switch r.URL.Query().Get("app_id") {
+		case "go-account-one":
+			eur = 0.75
+		case "go-account-two":
+			eur = 0.95
+		case "go-redirect-attempt":
+			http.Redirect(w, r, tripwire.URL+"/go-redirect", http.StatusTemporaryRedirect)
+			return
+		default:
+			t.Error("an unexpected credential reached the consented fixture")
+			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		fmt.Fprintf(w, `{"timestamp":1796760000,"base":"USD","rates":{"EUR":%f}}`, eur)
+	}))
+	t.Cleanup(server.Close)
+	t.Setenv("OPENEXCHANGE_FX_BASE_URL", server.URL)
+	t.Setenv("OPENEXCHANGE_APP_ID", "")
+	shared, err := memory.New(memory.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = shared.Close() })
+	provider, err := NewFromEnv(Config{Cache: shared})
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := t.Context()
+	if _, err := provider.Daily(ctx, fxrates.Options{}); !errors.Is(err, fxrates.ErrMissingKey) || hits.Load() != 0 {
+		t.Fatal("the provider sent a request with a missing app ID")
+	}
+	for _, test := range []struct {
+		account string
+		quote   float64
+	}{{"go-account-one", 0.75}, {"go-account-two", 0.95}, {"go-account-one", 0.75}} {
+		t.Setenv("OPENEXCHANGE_APP_ID", test.account)
+		if rate, err := provider.GetRate(ctx, "USD", "EUR", fxrates.Options{}); err != nil || rate != test.quote {
+			t.Fatal("a credential switch reused another account's cached snapshot")
+		}
+	}
+	if hits.Load() != 2 {
+		t.Fatal("the credential-scoped cache did not reuse its own snapshot")
+	}
+	redirect, err := NewFromEnv(Config{AppID: "go-redirect-attempt", DisableLocalCache: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := redirect.Daily(ctx, fxrates.Options{}); !errors.Is(err, fxrates.ErrUpstream) || redirects.Load() != 0 {
+		t.Fatal("an authentication query could be forwarded to a redirected endpoint")
+	}
+	definitions := SecretDefinitions()
+	if len(definitions) != 1 || definitions[0].Key != "OPENEXCHANGE_APP_ID" || definitions[0].Required == nil || !*definitions[0].Required {
+		t.Fatal("the provider did not declare its app ID binding")
 	}
 }
 
