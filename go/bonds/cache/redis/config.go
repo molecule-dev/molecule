@@ -14,15 +14,18 @@ import (
 
 // Config selects the Redis connection and an explicit application namespace.
 type Config struct {
-	URL            string `json:"-"`
-	Host           string
-	Port           int
-	Password       string `json:"-"`
-	Database       int
-	Namespace      string
-	DefaultTTL     time.Duration
-	CommandTimeout time.Duration
-	MaxRetries     *int
+	URL       string `json:"-"`
+	Host      string
+	Port      int
+	Password  string `json:"-"`
+	Database  int
+	Namespace string
+	// TypeScriptPrefix explicitly shares raw Redis keys with a TypeScript cache.
+	// Use its application-specific prefix including the final colon.
+	TypeScriptPrefix string
+	DefaultTTL       time.Duration
+	CommandTimeout   time.Duration
+	MaxRetries       *int
 }
 
 func (Config) String() string     { return "Redis cache configuration" }

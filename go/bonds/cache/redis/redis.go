@@ -32,7 +32,12 @@ func New(cfg Config) (cache.Provider, error) {
 	if err != nil {
 		return nil, err
 	}
-	provider, err := versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
+	var provider cache.Provider
+	if cfg.TypeScriptPrefix == "" {
+		provider, err = versioned.New(backend{client}, cfg.Namespace, cfg.DefaultTTL)
+	} else {
+		provider, err = newTypeScriptStore(client, cfg.TypeScriptPrefix, cfg.DefaultTTL)
+	}
 	if err != nil {
 		return nil, errors.Join(err, client.Close())
 	}
