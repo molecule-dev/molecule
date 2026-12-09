@@ -50,7 +50,9 @@ func activityFeedHTTP(t *testing.T, pool database.Pool) {
 	for _, test := range []struct{ endpoint, body, reason string }{
 		{path, `[]`, ": Invalid input: expected object, received array"},
 		{path, `{"action":7,"resourceType":"","metadata":null,"actorId":"ignored"}`, "action: Invalid input: expected string, received number, resourceType: Too small: expected string to have >=1 characters, resourceId: Invalid input: expected string, received undefined, metadata: Invalid input: expected record, received null"},
+		{path, `{"action":[],"resourceType":"go-article","resourceId":"go-one"}`, "action: Invalid input: expected string, received array, action: Too small: expected array to have >=1 items"},
 		{path + "/seen", `{"upToId":null}`, "upToId: Invalid input: expected string, received null"},
+		{path + "/seen", `{"upToId":[]}`, "upToId: Invalid input: expected string, received array, upToId: Too small: expected array to have >=1 items"},
 		{path + "/seen", fmt.Sprintf(`{"upToId":%q}`, strings.Repeat("🧪", 256)), "upToId: Too big: expected string to have <=255 characters"},
 	} {
 		response := f.call(400, "POST", test.endpoint, author, test.body)
