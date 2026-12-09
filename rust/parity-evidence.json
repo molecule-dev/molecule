@@ -3174,7 +3174,7 @@
         "case": "mysql_bindings_session_modes_errors_and_rollback",
         "mode": "local-live",
         "path": "rust/crates/sqlx/tests/database_contract.rs",
-        "receipt": "rust/evidence/docker-live.json"
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "mysql_migrator_translates_constraints_and_resumes_after_a_known_failure",
@@ -3203,7 +3203,8 @@
       {
         "case": "mysql_environment_opens_the_configured_isolated_database",
         "mode": "local-live",
-        "path": "rust/crates/sqlx/tests/database_contract.rs"
+        "path": "rust/crates/sqlx/tests/database_contract.rs",
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       }
     ],
     "implementation": [
@@ -9129,7 +9130,8 @@
       {
         "case": "postgres_address_routes_and_owner_isolation",
         "mode": "local-live",
-        "path": "rust/crates/address/tests/address_contract.rs"
+        "path": "rust/crates/address/tests/address_contract.rs",
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Injected saved-address creation, shipping default, listing and deletion on both scaffold shapes and databases",
@@ -9597,7 +9599,7 @@
         "case": "postgres_event_catalog_and_atomic_availability",
         "mode": "local-live",
         "path": "rust/crates/event-type/tests/event_type_contract.rs",
-        "receipt": "rust/evidence/docker-postgres-event-type-live.json"
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Live event-type scaffold preflight for owner-scoped CRUD, buffered weekly availability and publication on both generated scaffold shapes and both databases",
@@ -9627,7 +9629,8 @@
       {
         "case": "postgres_flag_resource_owner_rules_and_wire_contract",
         "mode": "local-live",
-        "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs"
+        "path": "rust/crates/feature-flag-resource/tests/feature_flag_resource_contract.rs",
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Injected flag creation, ownership, default state, rule creation, listing and flag deletion in all four scaffold cases",
@@ -9867,7 +9870,8 @@
       {
         "case": "postgres_medications_preserve_schedules_dose_history_ownership_and_adherence",
         "mode": "local-live",
-        "path": "rust/crates/medication/tests/medication_contract.rs"
+        "path": "rust/crates/medication/tests/medication_contract.rs",
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Scaffold injection passes owner-isolated medication and dose history CRUD with adherence on SQLite and PostgreSQL",
@@ -9896,7 +9900,7 @@
         "case": "postgres_meetings_scope_records_and_action_items",
         "mode": "local-live",
         "path": "rust/crates/meeting/tests/meeting_contract.rs",
-        "receipt": "rust/evidence/docker-postgres-booking-meeting-entitlements-live.json"
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Live meeting scaffold preflight covers owner-scoped CRUD, nested action items and duration totals on both scaffold shapes and both databases",
@@ -10196,7 +10200,8 @@
       {
         "case": "postgres_reaction_policy_counts_and_owner_contract",
         "mode": "local-live",
-        "path": "rust/crates/reaction/tests/reaction_contract.rs"
+        "path": "rust/crates/reaction/tests/reaction_contract.rs",
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Injected reaction creation, counts, caller reactions and removal in all four scaffold cases",
@@ -10431,7 +10436,8 @@
       {
         "case": "postgres_tasks_scope_ordering_filters_completion_and_reorder",
         "mode": "local-live",
-        "path": "rust/crates/task/tests/task_contract.rs"
+        "path": "rust/crates/task/tests/task_contract.rs",
+        "receipt": "rust/evidence/postgres-resource-and-mysql-config-hosted-live.json"
       },
       {
         "case": "Scaffold injection passes owner-isolated task CRUD, completion, filters, and reordering on SQLite and PostgreSQL",
