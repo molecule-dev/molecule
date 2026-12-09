@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, python-backend]
+    branches: [main]
   # Daily full-fleet backstop. Push/PR runs are scoped to affected packages
   # (scripts/affected-projects.mjs), so this guarantees every package's tests
   # still run regularly even when nothing touches them — the scoping never
@@ -24,7 +24,7 @@ on:
 # cancel the in-flight push run of the same commit (2026-11-06: the release's
 # version commit lost its 11-minute-old push run and waited on a full-suite run).
 concurrency:
-  group: ${{ github.workflow }}-${{ (github.ref == 'refs/heads/python-backend' || (github.head_ref == 'python-backend' && github.event.pull_request.head.repo.full_name == github.repository)) && 'python-backend' || github.ref }}-${{ github.event_name == 'schedule' && 'daily' || 'change' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name == 'schedule' && 'daily' || 'change' }}
   cancel-in-progress: true
 
 # onnxruntime-node (a transitive dependency of @huggingface/transformers, used
