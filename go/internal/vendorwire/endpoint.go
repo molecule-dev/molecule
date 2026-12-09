@@ -18,6 +18,15 @@ type Endpoint struct {
 }
 
 func NewEndpoint(raw string, timeout time.Duration, client httpclient.Client) (Endpoint, error) {
+	return newEndpoint(raw, timeout, client, false)
+}
+
+// NewEndpointWithoutRedirects keeps signed bodies at the configured recipient.
+func NewEndpointWithoutRedirects(raw string, timeout time.Duration, client httpclient.Client) (Endpoint, error) {
+	return newEndpoint(raw, timeout, client, true)
+}
+
+func newEndpoint(raw string, timeout time.Duration, client httpclient.Client, rejectRedirects bool) (Endpoint, error) {
 	target, err := url.Parse(raw)
 	if err != nil || target.User != nil || target.Fragment != "" {
 		return Endpoint{}, errors.New("provider HTTP: invalid endpoint")
@@ -26,7 +35,7 @@ func NewEndpoint(raw string, timeout time.Duration, client httpclient.Client) (E
 	if err != nil {
 		return Endpoint{}, errors.New("provider HTTP: invalid endpoint query")
 	}
-	wire, err := New(target.Scheme+"://"+target.Host, timeout, client)
+	wire, err := newTransport(target.Scheme+"://"+target.Host, timeout, client, rejectRedirects)
 	if err != nil {
 		return Endpoint{}, err
 	}

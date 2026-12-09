@@ -7970,16 +7970,23 @@
     ]
   },
   "@molecule/api-notifications-webhook": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/notifications/webhook/webhook.go",
-      "go/core/webhook/signature.go"
+      "go/core/webhook/signature.go",
+      "go/internal/vendorwire/endpoint.go",
+      "go/bonds/notifications/webhook/browser_js.go"
     ],
     "checks": [
       {
         "mode": "stub-server",
         "path": "go/bonds/notifications/conformance/notifications_test.go",
         "case": "TestNotificationWebhookProtocol"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/notifications/conformance/notifications_test.go",
+        "case": "TestNotificationWebhookSecretBootstrapAndRedirectScope"
       }
     ]
   },

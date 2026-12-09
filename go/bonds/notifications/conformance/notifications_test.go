@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -52,6 +53,59 @@ func TestNotificationWebhookProtocol(t *testing.T) {
 	result := provider.Send(t.Context(), notifications.Notification{Subject: "go-fixture", Body: "go-body", Metadata: map[string]any{"subject": "go-extra"}})
 	if result.Success || result.Error != "Webhook returned HTTP 429" {
 		t.Fatal("notification webhook hid the rejection or included the provider body")
+	}
+}
+
+func TestNotificationWebhookSecretBootstrapAndRedirectScope(t *testing.T) {
+	t.Setenv("NOTIFICATIONS_WEBHOOK_URL", "")
+	t.Setenv("NOTIFICATIONS_WEBHOOK_SECRET", "")
+	disabled, err := notifywebhook.NewFromSecrets(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := disabled.Send(t.Context(), notifications.Notification{}); result.Success || result.Error != "Webhook URL not configured." {
+		t.Fatal("the unconfigured provider did not reject the notification")
+	}
+	definitions := notifywebhook.SecretDefinitions()
+	if len(definitions) != 2 || definitions[0].Key != "NOTIFICATIONS_WEBHOOK_URL" ||
+		definitions[1].Key != "NOTIFICATIONS_WEBHOOK_SECRET" || definitions[1].Required == nil || *definitions[1].Required {
+		t.Fatal("bootstrap metadata does not describe the URL and optional signing key")
+	}
+	var redirects atomic.Int32
+	destination := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { redirects.Add(1) }))
+	defer destination.Close()
+	relay := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		payload, err := io.ReadAll(r.Body)
+		if err != nil || !strings.HasPrefix(string(payload), `{"subject":"go-<subject>","body":"body & text","timestamp":"`) ||
+			strings.Contains(string(payload), `"metadata"`) || !json.Valid(payload) {
+			t.Error("unsigned envelope did not preserve its wire fields")
+		}
+		if r.Header.Get("X-Signature-256") != "" {
+			t.Error("an unsigned notification unexpectedly had a signature")
+		}
+		if r.URL.Path == "/go-redirect" {
+			http.Redirect(w, r, destination.URL+"/go-no-delivery", http.StatusTemporaryRedirect)
+			return
+		}
+		w.WriteHeader(http.StatusNoContent)
+	}))
+	defer relay.Close()
+	event := notifications.Notification{Subject: "go-<subject>", Body: "body & text"}
+	t.Setenv("NOTIFICATIONS_WEBHOOK_URL", relay.URL+"/go-success")
+	success, err := notifywebhook.NewFromSecrets(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := success.Send(t.Context(), event); !result.Success {
+		t.Fatal(result.Error)
+	}
+	t.Setenv("NOTIFICATIONS_WEBHOOK_URL", relay.URL+"/go-redirect")
+	rejected, err := notifywebhook.NewFromSecrets(t.Context(), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if result := rejected.Send(t.Context(), event); result.Success || result.Error != "Webhook returned HTTP 307" || redirects.Load() != 0 {
+		t.Fatal("a notification escaped its configured endpoint")
 	}
 }
 
@@ -141,11 +195,10 @@ func TestNotificationsVendorsLive(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 12*time.Second)
 	defer cancel()
 	t.Run("webhook", func(t *testing.T) {
-		destination := os.Getenv("NOTIFICATIONS_WEBHOOK_URL")
-		if destination == "" {
+		if os.Getenv("NOTIFICATIONS_WEBHOOK_URL") == "" {
 			t.Skip("configured sandbox webhook is absent")
 		}
-		provider, err := notifywebhook.New(notifywebhook.Config{URL: destination, Secret: os.Getenv("NOTIFICATIONS_WEBHOOK_SECRET")})
+		provider, err := notifywebhook.NewFromSecrets(ctx, nil)
 		if err != nil {
 			t.Fatal(err)
 		}
