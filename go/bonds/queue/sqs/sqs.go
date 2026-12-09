@@ -291,6 +291,7 @@ type handle struct {
 }
 
 var _ queue.Queue = (*handle)(nil)
+var _ queue.Subscriber = (*handle)(nil)
 
 func (h *handle) Name() string { return h.name }
 
@@ -417,23 +418,12 @@ func (h *handle) SendBatch(ctx context.Context, messages []queue.Message) ([]str
 }
 
 func (h *handle) Receive(ctx context.Context, options queue.ReceiveOptions) ([]queue.Delivery, error) {
-	limit := options.Limit
-	if limit == 0 {
-		limit = 1
-	}
-	if limit < 1 || limit > 10 {
-		return nil, errors.New("sqs: receive count must be between 1 and 10")
-	}
-	wait, err := seconds(options.Wait, 20*time.Second)
-	if err != nil {
-		return nil, err
-	}
-	visibility, err := seconds(options.Visibility, 12*time.Hour)
+	limit, wait, visibility, err := receiveOptions(options)
 	if err != nil {
 		return nil, err
 	}
 	out, err := h.client.ReceiveMessage(ctx, &sqs.ReceiveMessageInput{
-		QueueUrl: aws.String(h.url), MaxNumberOfMessages: int32(limit), WaitTimeSeconds: wait,
+		QueueUrl: aws.String(h.url), MaxNumberOfMessages: limit, WaitTimeSeconds: wait,
 		VisibilityTimeout: visibility, MessageAttributeNames: []string{"All"},
 		MessageSystemAttributeNames: []types.MessageSystemAttributeName{types.MessageSystemAttributeNameAll},
 	})
@@ -442,35 +432,58 @@ func (h *handle) Receive(ctx context.Context, options queue.ReceiveOptions) ([]q
 	}
 	result := make([]queue.Delivery, 0, len(out.Messages))
 	for _, item := range out.Messages {
-		payload := json.RawMessage(aws.ToString(item.Body))
-		if !json.Valid(payload) {
-			payload, _ = json.Marshal(aws.ToString(item.Body))
-		}
-		message := queue.Message{Body: payload, ID: aws.ToString(item.MessageId), Attributes: make(map[string]any),
-			GroupID: item.Attributes["MessageGroupId"], DeduplicationID: item.Attributes["MessageDeduplicationId"]}
-		for key, value := range item.MessageAttributes {
-			text := aws.ToString(value.StringValue)
-			switch aws.ToString(value.DataType) {
-			case "Number":
-				message.Attributes[key] = json.Number(text)
-			case "String.Boolean":
-				message.Attributes[key] = text == "true"
-			default:
-				message.Attributes[key] = text
-			}
-		}
-		if id, ok := message.Attributes["moleculeMessageId"].(string); ok {
-			message.ID = id
-			delete(message.Attributes, "moleculeMessageId")
-		}
-		count, _ := strconv.Atoi(item.Attributes["ApproximateReceiveCount"])
-		var sent time.Time
-		if millis, err := strconv.ParseInt(item.Attributes["SentTimestamp"], 10, 64); err == nil {
-			sent = time.UnixMilli(millis).UTC()
-		}
-		result = append(result, &delivery{handle: h, message: message, receipt: aws.ToString(item.ReceiptHandle), count: max(1, count), sent: sent})
+		result = append(result, h.delivery(item))
 	}
 	return result, nil
+}
+
+func receiveOptions(options queue.ReceiveOptions) (int32, int32, int32, error) {
+	limit := options.Limit
+	if limit == 0 {
+		limit = 1
+	}
+	if limit < 1 || limit > 10 {
+		return 0, 0, 0, errors.New("sqs: receive count must be between 1 and 10")
+	}
+	wait, err := seconds(options.Wait, 20*time.Second)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	visibility, err := seconds(options.Visibility, 12*time.Hour)
+	if err != nil {
+		return 0, 0, 0, err
+	}
+	return int32(limit), wait, visibility, nil
+}
+
+func (h *handle) delivery(item types.Message) *delivery {
+	payload := json.RawMessage(aws.ToString(item.Body))
+	if !json.Valid(payload) {
+		payload, _ = json.Marshal(aws.ToString(item.Body))
+	}
+	message := queue.Message{Body: payload, ID: aws.ToString(item.MessageId), Attributes: make(map[string]any),
+		GroupID: item.Attributes["MessageGroupId"], DeduplicationID: item.Attributes["MessageDeduplicationId"]}
+	for key, value := range item.MessageAttributes {
+		text := aws.ToString(value.StringValue)
+		switch aws.ToString(value.DataType) {
+		case "Number":
+			message.Attributes[key] = json.Number(text)
+		case "String.Boolean":
+			message.Attributes[key] = text == "true"
+		default:
+			message.Attributes[key] = text
+		}
+	}
+	if id, ok := message.Attributes["moleculeMessageId"].(string); ok {
+		message.ID = id
+		delete(message.Attributes, "moleculeMessageId")
+	}
+	count, _ := strconv.Atoi(item.Attributes["ApproximateReceiveCount"])
+	var sent time.Time
+	if millis, err := strconv.ParseInt(item.Attributes["SentTimestamp"], 10, 64); err == nil {
+		sent = time.UnixMilli(millis).UTC()
+	}
+	return &delivery{handle: h, message: message, receipt: aws.ToString(item.ReceiptHandle), count: max(1, count), sent: sent}
 }
 
 func (h *handle) Size(ctx context.Context) (int64, error) {

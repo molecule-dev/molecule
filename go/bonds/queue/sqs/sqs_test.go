@@ -228,6 +228,82 @@ func TestSQSFIFODeduplicationDefaults(t *testing.T) {
 	}
 }
 
+func TestSQSSubscriptionPreservesFailedLease(t *testing.T) {
+	const prefix = "codex-test-go-"
+	const name = prefix + "subscriber-stub"
+	var serverHost atomic.Value
+	var acks, polls atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		var request map[string]any
+		if json.NewDecoder(r.Body).Decode(&request) != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		url := serverHost.Load().(string) + "/000000000000/" + name
+		out := map[string]any{}
+		switch r.Header.Get("X-Amz-Target") {
+		case "AmazonSQS.GetQueueUrl":
+			out["QueueUrl"] = url
+		case "AmazonSQS.ReceiveMessage":
+			if request["QueueUrl"] != url || request["WaitTimeSeconds"] != float64(20) || request["MaxNumberOfMessages"] != float64(10) || polls.Add(1) != 1 {
+				t.Error("subscriber did not use one scoped long poll with the expected defaults")
+			}
+			out["Messages"] = []map[string]string{
+				{"MessageId": "go-failed", "Body": `{"fixture":true}`, "ReceiptHandle": "go-failed-receipt"},
+				{"MessageId": "go-succeeded", "Body": `{"fixture":true}`, "ReceiptHandle": "go-succeeded-receipt"},
+			}
+		case "AmazonSQS.DeleteMessage":
+			if request["QueueUrl"] != url || request["ReceiptHandle"] != "go-succeeded-receipt" {
+				t.Error("subscriber acknowledged the wrong lease")
+			}
+			acks.Add(1)
+		default:
+			t.Error("subscriber released a failed lease or used an unexpected SQS action")
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		w.Header().Set("Content-Type", "application/x-amz-json-1.0")
+		_ = json.NewEncoder(w).Encode(out)
+	}))
+	defer server.Close()
+	serverHost.Store(server.URL)
+	client := native.NewFromConfig(aws.Config{
+		Region:      "us-east-1",
+		Credentials: credentials.NewStaticCredentialsProvider("go-example", "local-fixture-signing-key", ""),
+	}, func(o *native.Options) { o.BaseEndpoint = aws.String(server.URL) })
+	ctx, cancel := context.WithTimeout(t.Context(), 5*time.Second)
+	defer cancel()
+	provider := sqs.New(client, prefix)
+	q, err := provider.Queue(ctx, name)
+	if err != nil {
+		t.Fatal("subscriber could not resolve its scoped queue")
+	}
+	subscriber, ok := q.(queue.Subscriber)
+	if !ok {
+		t.Fatal("SQS left visibility lease behavior to generic polling")
+	}
+	if _, err := subscriber.Subscribe(ctx, queue.ReceiveOptions{Wait: 21 * time.Second}, func(context.Context, queue.Delivery) error { return nil }); err == nil {
+		t.Fatal("subscriber accepted an invalid long-poll duration")
+	}
+	worker, err := subscriber.Subscribe(ctx, queue.ReceiveOptions{}, func(_ context.Context, value queue.Delivery) error {
+		if value.ReceiveCount() != 1 || !value.SentAt().IsZero() {
+			t.Error("delivery did not preserve defaults for absent SQS metadata")
+		}
+		if value.Message().ID == "go-failed" {
+			return errors.New("go-test handler failed")
+		}
+		cancel()
+		return nil
+	})
+	if err != nil {
+		t.Fatal("could not subscribe to the scoped SQS fixture")
+	}
+	defer worker.Stop()
+	if err := <-worker.Done; !errors.Is(err, context.Canceled) || acks.Load() != 1 || polls.Load() != 1 {
+		t.Fatal("subscriber did not leave failed work leased while acknowledging completed work during shutdown")
+	}
+}
+
 func TestSQSExplicitAutoCreationAndAccountScope(t *testing.T) {
 	const prefix = "codex-test-go-"
 	const account = "111122223333"
@@ -369,6 +445,25 @@ func TestSQSLive(t *testing.T) {
 	}
 	if err = again.Ack(ctx); err != nil {
 		t.Fatalf("live acknowledgement failed (%s)", serviceError(err))
+	}
+	if _, err = q.Send(ctx, message); err != nil {
+		t.Fatalf("isolated SQS subscriber fixture failed to send (%s)", serviceError(err))
+	}
+	workerCtx, stop := context.WithCancel(ctx)
+	defer stop()
+	worker, err := q.(queue.Subscriber).Subscribe(workerCtx, queue.ReceiveOptions{Limit: 1, Visibility: 7 * time.Second, Wait: 5 * time.Second}, func(_ context.Context, live queue.Delivery) error {
+		if string(live.Message().Body) != string(message.Body) {
+			t.Error("the scoped live worker received an unexpected fixture")
+		}
+		stop()
+		return nil
+	})
+	if err != nil {
+		t.Fatal("could not start a subscriber on the isolated SQS queue")
+	}
+	defer worker.Stop()
+	if err = <-worker.Done; !errors.Is(err, context.Canceled) {
+		t.Fatal("the live SQS subscriber did not handle and settle the scoped delivery")
 	}
 }
 
