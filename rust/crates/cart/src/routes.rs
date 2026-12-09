@@ -47,7 +47,7 @@ impl Carts {
                         .get::<ResourceUser>()
                         .map(|actor| actor.0.to_string())
                         .unwrap_or_default();
-                    format!("cart:coupon:{actor}")
+                    format!("resource:cart:coupon:actor:{actor}")
                 }),
                 throttle,
             ));
@@ -198,7 +198,15 @@ async fn add(
     Extension(ResourceUser(user)): Extension<ResourceUser>,
     JsonBody { value, .. }: JsonBody<Value>,
 ) -> Result<(StatusCode, Json<Cart>), Error> {
-    let product = text(&value, "productId");
+    let invalid_text = ["variantId", "image"].into_iter().any(|key| {
+        value
+            .get(key)
+            .is_some_and(|field| !field.is_null() && !field.is_string())
+    });
+    let invalid_metadata = value
+        .get("metadata")
+        .is_some_and(|field| !field.is_null() && !field.is_object());
+    let product = text(&value, "productId").filter(|_| !invalid_text && !invalid_metadata);
     let name = text(&value, "name");
     let price = value.get("price").filter(|value| !value.is_null());
     let quantity = value.get("quantity").filter(|value| !value.is_null());

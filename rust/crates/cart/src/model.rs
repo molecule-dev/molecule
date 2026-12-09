@@ -1,4 +1,6 @@
-use serde::{Deserialize, Serialize};
+use bigdecimal::{BigDecimal, RoundingMode, ToPrimitive};
+use molecule_api::middleware::validation::coerce_numeric_text;
+use serde::{Deserialize, Deserializer, Serialize, de::Error as _};
 use serde_json::{Map, Value};
 use uuid::Uuid;
 
@@ -10,11 +12,13 @@ impl DisplayPrice {
     pub const MAX_CENTS: u64 = 9_999_999_999;
 
     pub fn from_amount(amount: f64) -> Option<Self> {
-        if !amount.is_finite() || amount < 0.0 {
+        if !(0.0..=Self::MAX_CENTS as f64 / 100.0).contains(&amount) {
             return None;
         }
-        let cents = (amount * 100.0).round();
-        (cents <= Self::MAX_CENTS as f64).then_some(Self(cents as u64))
+        (decimal(amount)? * BigDecimal::from(100))
+            .with_scale_round(0, RoundingMode::HalfUp)
+            .to_u64()
+            .map(Self)
     }
 
     pub fn amount(self) -> f64 {
@@ -89,16 +93,25 @@ pub struct Coupon {
     pub code: String,
     #[serde(rename = "type")]
     pub discount_type: DiscountType,
+    #[serde(deserialize_with = "coupon_amount")]
     pub value: f64,
 }
 
 impl Coupon {
     pub(crate) fn valid(&self) -> bool {
-        !self.code.is_empty()
-            && self.value.is_finite()
-            && self.value >= 0.0
-            && (self.discount_type != DiscountType::Percentage || self.value <= 100.0)
+        !self.code.is_empty() && valid_discount(self.value)
     }
+}
+
+fn coupon_amount<'de, D: Deserializer<'de>>(deserializer: D) -> Result<f64, D::Error> {
+    let value = Value::deserialize(deserializer)?;
+    match value {
+        Value::Number(number) => number.as_f64(),
+        Value::String(text) => Some(coerce_numeric_text(&text)),
+        _ => None,
+    }
+    .filter(|value| value.is_finite())
+    .ok_or_else(|| D::Error::custom("coupon value must be a finite number"))
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -133,19 +146,20 @@ impl Cart {
         coupon: Option<Coupon>,
         updated_at: String,
     ) -> Self {
-        let subtotal = compute_subtotal(&items);
-        let discount = compute_discount(coupon.as_ref(), subtotal);
-        let tax = compute_tax(subtotal - discount);
-        let total = ((subtotal - discount + tax) * 100.0).round() / 100.0;
+        let subtotal = subtotal_decimal(&items);
+        let discount = discount_decimal(coupon.as_ref(), &subtotal);
+        let taxable = &subtotal - &discount;
+        let tax = compute_tax(as_amount(&taxable));
+        let total = taxable + decimal(tax).unwrap_or_default();
         Self {
             id,
             user_id,
             items,
             coupon,
-            subtotal,
-            discount,
+            subtotal: as_amount(&subtotal),
+            discount: as_amount(&discount),
             tax,
-            total,
+            total: as_amount(&total),
             updated_at,
         }
     }
@@ -165,22 +179,48 @@ impl Cart {
 }
 
 pub fn compute_subtotal(items: &[Item]) -> f64 {
+    as_amount(&subtotal_decimal(items))
+}
+
+fn subtotal_decimal(items: &[Item]) -> BigDecimal {
     let cents: u128 = items
         .iter()
         .map(|item| u128::from(item.price.0) * u128::from(item.quantity.get()))
         .sum();
-    cents as f64 / 100.0
+    BigDecimal::new(cents.into(), 2)
 }
 
 pub fn compute_discount(coupon: Option<&Coupon>, subtotal: f64) -> f64 {
-    let Some(coupon) = coupon.filter(|coupon| coupon.valid()) else {
-        return 0.0;
+    decimal(subtotal).map_or(0.0, |subtotal| {
+        as_amount(&discount_decimal(coupon, &subtotal))
+    })
+}
+
+fn valid_discount(value: f64) -> bool {
+    value.is_finite() && value >= 0.0
+}
+
+fn discount_decimal(coupon: Option<&Coupon>, subtotal: &BigDecimal) -> BigDecimal {
+    let Some(coupon) = coupon.filter(|coupon| valid_discount(coupon.value)) else {
+        return BigDecimal::default();
+    };
+    let Some(value) = decimal(coupon.value) else {
+        return BigDecimal::default();
     };
     let discount = match coupon.discount_type {
-        DiscountType::Percentage => (subtotal * coupon.value).round() / 100.0,
-        DiscountType::Fixed => (coupon.value * 100.0).round() / 100.0,
+        DiscountType::Percentage => (subtotal * value * BigDecimal::new(1.into(), 2))
+            .with_scale_round(2, RoundingMode::HalfUp),
+        DiscountType::Fixed => value,
     };
-    discount.min(subtotal)
+    discount.min(subtotal.clone())
+}
+
+fn decimal(value: f64) -> Option<BigDecimal> {
+    value.to_string().parse().ok()
+}
+
+fn as_amount(value: &BigDecimal) -> f64 {
+    value.to_f64().unwrap_or(f64::INFINITY)
 }
 
 pub fn compute_tax(_taxable: f64) -> f64 {

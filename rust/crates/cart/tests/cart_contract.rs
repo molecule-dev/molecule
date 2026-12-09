@@ -11,7 +11,7 @@ use molecule_api::{
     rate_limit::{Limit, Limiter, Options, RATE_LIMIT},
 };
 use molecule_api_auth::{Auth, AuthConfig};
-use molecule_api_cart::{CartStore, Carts};
+use molecule_api_cart::{CartStore, Carts, Coupon, DiscountType, DisplayPrice, compute_discount};
 use molecule_api_rate_limit::Memory;
 use molecule_api_sqlx::{FailureReporter, Postgres, Sqlite};
 use serde_json::{Value, json};
@@ -131,6 +131,7 @@ async fn contract(database: Arc<dyn Database>, prefix: &str) {
 
     let cart_id = verify_items(&f, prefix).await;
     verify_coupons(&f, database.as_ref(), prefix, &cart_id).await;
+    verify_decimal_cart(&f, database.as_ref(), prefix).await;
     let children = database
         .query(
             r#"SELECT id FROM cart_items WHERE "cartId"=$1"#,
@@ -139,6 +140,55 @@ async fn contract(database: Arc<dyn Database>, prefix: &str) {
         .await
         .unwrap();
     assert!(children.rows.is_empty());
+}
+
+#[test]
+fn decimal_cart_rounds_half_up_and_clamps_legacy_discounts() {
+    for (input, expected) in [
+        (1.005, 1.01),
+        (2.675, 2.68),
+        (3.335, 3.34),
+        (99_999_999.99, 99_999_999.99),
+    ] {
+        assert_eq!(DisplayPrice::from_amount(input).unwrap().amount(), expected);
+    }
+    assert!(DisplayPrice::from_amount(99_999_999.991).is_none());
+    let mut coupon = Coupon {
+        code: "rust-decimal".to_owned(),
+        discount_type: DiscountType::Percentage,
+        value: 50.0,
+    };
+    assert_eq!(compute_discount(Some(&coupon), 2.01), 1.01);
+    coupon.value = 125.0;
+    assert_eq!(compute_discount(Some(&coupon), 2.01), 2.01);
+    coupon.discount_type = DiscountType::Fixed;
+    coupon.value = 0.005;
+    assert_eq!(compute_discount(Some(&coupon), 2.01), 0.005);
+}
+
+async fn verify_decimal_cart(f: &Fixture, database: &dyn Database, prefix: &str) {
+    let legacy_price = request(&f.app, "POST", "/cart/items", Some(&f.stranger), json!({
+        "productId":format!("{prefix}-decimal"), "name":"Rust half-cent fixture", "price":1.005, "quantity":1,
+    })).await.status(StatusCode::CREATED);
+    assert_eq!(legacy_price["items"][0]["price"], 1.01);
+    let cart_id: Uuid = legacy_price["id"].as_str().unwrap().parse().unwrap();
+    let coupon = json!({"code":"rust-legacy-precision","type":"fixed","value":"0.005"});
+    database
+        .query(
+            "UPDATE carts SET coupon=$2 WHERE id=$1",
+            &[Parameter::Uuid(cart_id), Parameter::Json(&coupon)],
+        )
+        .await
+        .unwrap();
+    let decoded = request(&f.app, "GET", "/cart", Some(&f.stranger), Value::Null)
+        .await
+        .status(StatusCode::OK);
+    assert_eq!(decoded["subtotal"], 1.01);
+    assert_eq!(decoded["discount"], 0.005);
+    assert_eq!(decoded["total"], 1.005);
+    request(&f.app, "DELETE", "/cart", Some(&f.stranger), Value::Null)
+        .await
+        .status(StatusCode::NO_CONTENT);
 }
 
 async fn verify_items(f: &Fixture, prefix: &str) -> String {
@@ -151,6 +201,22 @@ async fn verify_items(f: &Fixture, prefix: &str) -> String {
         (
             json!({"productId":prefix,"name":"Fixture","price":10,"quantity":1.5}),
             "cart.error.invalidQuantity",
+        ),
+        (
+            json!({"productId":prefix,"name":"Fixture","price":99_999_999.991,"quantity":1}),
+            "cart.error.invalidPrice",
+        ),
+        (
+            json!({"productId":prefix,"name":"Fixture","price":10,"quantity":1,"variantId":true}),
+            "cart.error.itemRequired",
+        ),
+        (
+            json!({"productId":prefix,"name":"Fixture","price":10,"quantity":1,"image":5}),
+            "cart.error.itemRequired",
+        ),
+        (
+            json!({"productId":prefix,"name":"Fixture","price":10,"quantity":1,"metadata":[]}),
+            "cart.error.itemRequired",
         ),
     ] {
         request(&f.app, "POST", "/cart/items", Some(&f.owner), input)
@@ -310,7 +376,7 @@ async fn verify_coupons(f: &Fixture, database: &dyn Database, prefix: &str, cart
         "rateLimit.error.tooManyRequests",
     );
     f.limiter
-        .reset(&format!("cart:coupon:{}", f.owner.id))
+        .reset(&format!("resource:cart:coupon:actor:{}", f.owner.id))
         .await
         .unwrap();
     let removed = request(

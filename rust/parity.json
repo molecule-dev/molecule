@@ -13182,6 +13182,11 @@
           "runtimeCommit": "5bcbd014eafdd36164983da08069ddb041cffffa",
           "url": "https://github.com/molecule-dev/mlcl/blob/8ac0d67e1aa419b32d0e78cbf65e92242547b84d/scripts/verify-rust-backend.mjs",
           "receipt": "rust/evidence/playwright-article-thread-cart-live.json"
+        },
+        {
+          "case": "decimal_cart_rounds_half_up_and_clamps_legacy_discounts",
+          "mode": "contract",
+          "path": "rust/crates/cart/tests/cart_contract.rs"
         }
       ],
       "implementation": [
