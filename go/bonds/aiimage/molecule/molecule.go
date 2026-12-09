@@ -4,19 +4,18 @@ package molecule
 import (
 	"context"
 	"encoding/base64"
+	"errors"
 	"fmt"
 	"net/http"
-	"os"
 	"strings"
 	"time"
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/molecule-dev/molecule/go/bonds/http/nethttp"
 	"github.com/molecule-dev/molecule/go/core/aiimage"
-	"github.com/molecule-dev/molecule/go/core/httpclient"
 	"github.com/molecule-dev/molecule/go/core/secrets"
 	"github.com/molecule-dev/molecule/go/internal/hostedwire"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 const (
@@ -30,14 +29,15 @@ type Config = hostedwire.Config
 // SecretDefinitions describes the hosted image generation project key.
 func SecretDefinitions() []secrets.Definition { return hostedwire.ProjectSecretDefinitions() }
 
-type Provider struct{ config Config }
+type Provider struct{ client hostedwire.Client }
 
 var _ aiimage.Provider = (*Provider)(nil)
 
 type ServiceError struct {
-	Status int
-	Key    string
-	Cause  error
+	Status     int
+	Key        string
+	Cause      error
+	RetryAfter *time.Duration
 }
 
 func (e *ServiceError) Error() string {
@@ -49,32 +49,33 @@ func (e *ServiceError) Error() string {
 
 func (e *ServiceError) Unwrap() error { return e.Cause }
 
+var publicErrorKeys = []string{
+	"hostedServices.error.contentFlagged",
+	"hostedServices.error.invalidInput",
+	"hostedServices.error.inputTooLarge",
+	"hostedServices.error.tokenInvalid",
+	"hostedServices.error.invalidResponse",
+	"hostedServices.error.upstreamFailed",
+	"hostedServices.error.allowance",
+	"broker.error.capacityPaused",
+	"broker.error.budgetExceeded",
+	"broker.error.rateLimited",
+	"broker.error.disabled",
+	"broker.error.scopeInsufficient",
+}
+
 func New(cfg Config) (*Provider, error) {
-	if cfg.ServicesURL == "" {
-		cfg.ServicesURL = os.Getenv("MOLECULE_SERVICES_URL")
-	}
-	if cfg.ServicesURL == "" {
-		cfg.ServicesURL = DefaultServicesURL
-	}
 	if cfg.Timeout == 0 {
 		cfg.Timeout = 2 * time.Minute
 	}
 	if cfg.Timeout < 0 {
 		return nil, aiimage.ErrInput
 	}
-	base, err := hostedwire.BaseURL(cfg.ServicesURL)
+	client, err := hostedwire.NewClient(cfg, 64<<20)
 	if err != nil {
 		return nil, err
 	}
-	cfg.ServicesURL = base
-	cfg.APIKey = hostedwire.ProjectKey(cfg.APIKey, base)
-	if cfg.Client == nil {
-		cfg.Client, err = nethttp.New(nethttp.Config{BaseURL: base, Timeout: cfg.Timeout, MaxResponseBytes: 64 << 20, RejectRedirects: true})
-		if err != nil {
-			return nil, err
-		}
-	}
-	return &Provider{cfg}, nil
+	return &Provider{client}, nil
 }
 
 func (*Provider) Name() string { return "molecule" }
@@ -83,7 +84,7 @@ func (p *Provider) Generate(ctx context.Context, input aiimage.Generate) (aiimag
 	if err := validate(input); err != nil {
 		return aiimage.Result{}, err
 	}
-	if p.config.APIKey == "" {
+	if !p.client.HasProjectKey() {
 		return aiimage.Result{}, &ServiceError{Status: http.StatusUnauthorized, Key: "hostedServices.error.tokenInvalid", Cause: aiimage.ErrCredentials}
 	}
 	body := struct {
@@ -93,17 +94,15 @@ func (p *Provider) Generate(ctx context.Context, input aiimage.Generate) (aiimag
 		Size    string `json:"size,omitempty"`
 		Quality string `json:"quality,omitempty"`
 	}{input.Prompt, input.Model, input.N, input.Size, input.Quality}
-	value, response, err := httpclient.JSON[aiimage.Result](ctx, p.config.Client, httpclient.Request{
-		Method: http.MethodPost, URL: p.config.ServicesURL + "/image-generation/generate", Timeout: p.config.Timeout,
-		Header: http.Header{"Authorization": {"Bearer " + p.config.APIKey}, "Accept": {"application/json"}}, Body: body,
-	})
-	if ctx.Err() != nil {
-		return aiimage.Result{}, ctx.Err()
+	value, err := hostedwire.PostWithKnownErrors[aiimage.Result](ctx, p.client, "/image-generation/generate", body, publicErrorKeys...)
+	if err != nil {
+		var failure *hostedwire.ServiceError
+		if errors.As(err, &failure) {
+			err = &ServiceError{Status: failure.Status, Key: failure.Key, RetryAfter: failure.RetryAfter, Cause: aiimage.ErrUpstream}
+		}
+		return aiimage.Result{}, err
 	}
-	if response.Status < 200 || response.Status > 299 {
-		return aiimage.Result{}, &ServiceError{Status: response.Status, Key: hostedwire.ErrorKey(response.Body), Cause: aiimage.ErrUpstream}
-	}
-	if err != nil || len(value.Images) == 0 || len(value.Images) > MaxImages || value.Model == "" {
+	if len(value.Images) == 0 || len(value.Images) > MaxImages || value.Model == "" {
 		return aiimage.Result{}, &ServiceError{Status: http.StatusBadGateway, Cause: aiimage.ErrNoImages}
 	}
 	for i, img := range value.Images {
@@ -123,7 +122,7 @@ func validate(input aiimage.Generate) error {
 			return &ServiceError{Status: http.StatusRequestEntityTooLarge, Key: "hostedServices.error.inputTooLarge", Cause: aiimage.ErrInput}
 		}
 	}
-	if !utf8.ValidString(input.Prompt) || strings.TrimSpace(input.Prompt) == "" || input.N < 0 || input.N > MaxImages ||
+	if !utf8.ValidString(input.Prompt) || strings.TrimFunc(input.Prompt, validation.JavaScriptWhitespace) == "" || input.N < 0 || input.N > MaxImages ||
 		!allowed(input.Model, "gpt-image-1.5", "gpt-image-1", "gpt-image-1-mini") ||
 		!allowed(input.Size, "1024x1024", "1024x1536", "1536x1024") || !allowed(input.Quality, "low", "medium", "high") {
 		return &ServiceError{Status: http.StatusBadRequest, Key: "hostedServices.error.invalidInput", Cause: aiimage.ErrInput}
