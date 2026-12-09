@@ -156,14 +156,7 @@ func textField(raw json.RawMessage, field string, limit int, required bool) (*st
 	if kind == "undefined" && !required {
 		return nil, nil
 	}
-	if kind != "string" {
-		return nil, []validation.Issue{typeIssue(field, "string", kind)}
-	}
-	value, issues := validation.OptionalString(raw, field, limit)
-	if len(issues) == 0 && *value == "" {
-		issues = []validation.Issue{{Field: field, Code: "too_small", Message: "Too small: expected string to have >=1 characters"}}
-	}
-	return value, issues
+	return validation.StringField(raw, field, 1, limit)
 }
 
 func uuidField(raw json.RawMessage, field string) (*string, []validation.Issue) {

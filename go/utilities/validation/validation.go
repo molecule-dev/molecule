@@ -8,6 +8,7 @@ import (
 	"regexp"
 	"strings"
 	"unicode/utf16"
+	"unicode/utf8"
 )
 
 // Issue is a public validation diagnostic with a field path and stable code.
@@ -40,6 +41,42 @@ func JSONType(value json.RawMessage) string {
 	default:
 		return "number"
 	}
+}
+
+// StringField applies a required string schema with separate minimum and maximum
+// lengths. It measures Unicode code points and also reports size errors on an
+// array supplied where a string is required. A negative maximum has no limit.
+func StringField(value json.RawMessage, field string, minimum, maximum int) (*string, []Issue) {
+	kind := JSONType(value)
+	issue := Issue{Field: field, Code: "invalid_type", Message: "Invalid input: expected string, received " + kind}
+	var issues []Issue
+	var result *string
+	var size int
+	unit := "characters"
+	switch kind {
+	case "string":
+		var text string
+		if json.Unmarshal(value, &text) != nil {
+			return nil, []Issue{issue}
+		}
+		result, size = &text, utf8.RuneCountInString(text)
+	case "array":
+		issues = append(issues, issue)
+		var items []json.RawMessage
+		if json.Unmarshal(value, &items) != nil {
+			return nil, issues
+		}
+		size, unit = len(items), "items"
+	default:
+		return nil, []Issue{issue}
+	}
+	if size < minimum {
+		issues = append(issues, Issue{Field: field, Code: "too_small", Message: fmt.Sprintf("Too small: expected %s to have >=%d %s", kind, minimum, unit)})
+	}
+	if maximum >= 0 && size > maximum {
+		issues = append(issues, Issue{Field: field, Code: "too_big", Message: fmt.Sprintf("Too big: expected %s to have <=%d %s", kind, maximum, unit)})
+	}
+	return result, issues
 }
 
 // OptionalString accepts an omitted or null string and measures length in UTF-16 units.

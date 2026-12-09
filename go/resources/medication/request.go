@@ -2,11 +2,9 @@ package medication
 
 import (
 	"encoding/json"
-	"fmt"
 	"regexp"
 	"strconv"
 	"strings"
-	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
@@ -87,32 +85,11 @@ func stringField(fields requestFields, name string, maximum int, required, nulla
 	if kind == "undefined" && !required || kind == "null" && nullable {
 		return nil
 	}
-	var issues []validation.Issue
-	var size int
-	unit := "characters"
-	switch kind {
-	case "string":
-		var text string
-		if json.Unmarshal(value, &text) != nil {
-			return []validation.Issue{typeIssue(name, "string", value)}
-		}
-		size = utf8.RuneCountInString(text)
-	case "array":
-		issues = append(issues, typeIssue(name, "string", value))
-		var items []json.RawMessage
-		if json.Unmarshal(value, &items) != nil {
-			return issues
-		}
-		size, unit = len(items), "items"
-	default:
-		return []validation.Issue{typeIssue(name, "string", value)}
+	minimum := 0
+	if nonempty {
+		minimum = 1
 	}
-	if nonempty && size == 0 {
-		issues = append(issues, validation.Issue{Field: name, Code: "too_small", Message: fmt.Sprintf("Too small: expected %s to have >=1 %s", kind, unit)})
-	}
-	if maximum >= 0 && size > maximum {
-		issues = append(issues, validation.Issue{Field: name, Code: "too_big", Message: fmt.Sprintf("Too big: expected %s to have <=%d %s", kind, maximum, unit)})
-	}
+	_, issues := validation.StringField(value, name, minimum, maximum)
 	return issues
 }
 

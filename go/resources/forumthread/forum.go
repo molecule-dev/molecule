@@ -5,7 +5,7 @@ import (
 	"errors"
 	"strings"
 	"time"
-	"unicode/utf16"
+	"unicode/utf8"
 
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/core/permissions"
@@ -257,7 +257,7 @@ func validStatus(status Status) bool {
 	return status == Open || status == Closed || status == Locked || status == Archived
 }
 func valid(body string, maximum int) bool {
-	return strings.TrimSpace(body) != "" && !strings.ContainsRune(body, 0) && len(utf16.Encode([]rune(body))) <= maximum
+	return strings.TrimSpace(body) != "" && !strings.ContainsRune(body, 0) && utf8.RuneCountInString(body) <= maximum
 }
 
 func decodeThread(row database.Record) Thread {

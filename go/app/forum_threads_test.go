@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"path/filepath"
+	"strings"
 	"sync"
 	"testing"
 
@@ -98,6 +99,11 @@ func forumThreadsHTTP(t *testing.T, pool database.Pool) {
 		validation.Issue{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
 		validation.Issue{Field: "body", Code: "invalid_type", Message: "Invalid input: expected string, received null"},
 		validation.Issue{Field: "category_id", Code: "invalid_type", Message: "Invalid input: expected string, received boolean"})
+	checkIssues("POST", api, "", `{"title":[],"body":[]}`,
+		validation.Issue{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "title", Code: "too_small", Message: "Too small: expected array to have >=1 items"},
+		validation.Issue{Field: "body", Code: "invalid_type", Message: "Invalid input: expected string, received array"},
+		validation.Issue{Field: "body", Code: "too_small", Message: "Too small: expected array to have >=1 items"})
 	f.call(401, "POST", api, "", `{"title":"Go invalid","body":"Go unauthorized"}`)
 	first := read(f.call(201, "POST", api, authorToken, `{"title":"Go Café","body":"Go forum fixture","author_id":"go-forged","is_pinned":true,"status":"locked"}`).Body.Bytes())
 	if first.AuthorID != author || first.Slug != "go-cafe" || first.Pinned || first.Status != forumthread.Open {
@@ -117,6 +123,11 @@ func forumThreadsHTTP(t *testing.T, pool database.Pool) {
 	f.call(404, "PUT", path, authorToken, `{"status":"locked"}`)
 	f.call(404, "DELETE", path, otherToken, "")
 	f.call(200, "PUT", path, authorToken, `{"title":"Go edited overview"}`)
+	body := strings.Repeat("🐱", 26000)
+	updated := read(f.call(200, "PUT", path, authorToken, `{"body":"`+body+`"}`).Body.Bytes())
+	if updated.Body != body {
+		t.Fatal("the saved thread did not preserve its Unicode code points")
+	}
 	if viewed := read(f.call(200, "GET", path, "", "").Body.Bytes()); viewed.ViewCount != 0 || viewed.Slug != first.Slug {
 		t.Fatal("read returned an unexpected view count or changed the existing slug")
 	}
