@@ -114,6 +114,10 @@ describe('@molecule/api-resource-payment-method handlers', () => {
         remaining: 0,
         resetAt: new Date(),
       })
+      // The workspace runner can inline api-resource and route its bond lookup through this mock.
+      const { get } =
+        await vi.importActual<typeof import('@molecule/api-bond')>('@molecule/api-bond')
+      mockGet.mockImplementation(get)
       bond('rate-limit', { consume })
       const res = mockRes()
       const next = vi.fn()
