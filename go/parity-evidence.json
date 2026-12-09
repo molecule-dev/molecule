@@ -4987,10 +4987,11 @@
     ]
   },
   "@molecule/api-emails-inbound-agentmail": {
-    "status": "partial",
+    "status": "verified",
     "implementation": [
       "go/bonds/emailsinbound/agentmail/agentmail.go",
-      "go/bonds/emailsinbound/agentmail/messages.go"
+      "go/bonds/emailsinbound/agentmail/messages.go",
+      "go/bonds/emailsinbound/agentmail/browser_js.go"
     ],
     "checks": [
       {
@@ -5007,6 +5008,16 @@
         "mode": "stub-server",
         "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
         "case": "TestAgentMailScopedErrors"
+      },
+      {
+        "mode": "stub-server",
+        "path": "go/bonds/emailsinbound/agentmail/agentmail_test.go",
+        "case": "TestAgentMailCredentialsAreScopedToVendorEndpoints"
+      },
+      {
+        "mode": "contract",
+        "path": "go/internal/serveronly/guard_test.go",
+        "case": "TestBrowserImportGuard/emails-inbound-agentmail"
       }
     ]
   },
