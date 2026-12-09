@@ -7830,12 +7830,13 @@
       "dependencies": [
         "@molecule/api-jwt"
       ],
-      "status": "partial",
+      "status": "verified",
       "evidence": [
         {
           "case": "webcrypto_hs256_and_rust_verify_each_others_tokens",
           "mode": "contract",
-          "path": "rust/crates/jwt/tests/jwt_contract.rs"
+          "path": "rust/crates/jwt/tests/jwt_contract.rs",
+          "receipt": "rust/evidence/webcrypto-session-contract.json"
         },
         {
           "case": "webcrypto_requires_the_hs256_type_issued_at_and_expiry",
@@ -7846,6 +7847,18 @@
           "case": "webcrypto_payload_inspection_never_authenticates_an_unsigned_token",
           "mode": "contract",
           "path": "rust/crates/jwt/tests/jwt_contract.rs"
+        },
+        {
+          "case": "webcrypto_defaults_to_seven_days_and_measures_signing_keys_as_utf8_bytes",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs",
+          "receipt": "rust/evidence/webcrypto-session-contract.json"
+        },
+        {
+          "case": "webcrypto_preserves_fractional_numeric_dates_and_checks_time_restrictions",
+          "mode": "contract",
+          "path": "rust/crates/jwt/tests/jwt_contract.rs",
+          "receipt": "rust/evidence/webcrypto-session-contract.json"
         },
         {
           "case": "runtime_profiles_use_scoped_hmac_expiry",

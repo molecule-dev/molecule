@@ -107,6 +107,10 @@ def validate_evidence(name: str, port: dict) -> None:
             validate_service_receipt(name, check)
         if check["mode"] == "stub-server" and "receipt" in check:
             validate_stub_receipt(name, check)
+        if check["mode"] == "contract" and "receipt" in check:
+            receipt = load_json(evidence_path(name, check["receipt"]))
+            if receipt.get("result") != "passed" or check["case"] not in receipt.get("cases", []):
+                raise ValueError(f"Missing passing contract receipt for {name}")
 
 
 def evidence_path(name: str, relative: str) -> Path:
