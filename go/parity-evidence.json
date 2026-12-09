@@ -12663,6 +12663,12 @@
         "path": "go/bonds/realtime/conformance/realtime_test.go",
         "case": "TestSSEProtocol",
         "receipt": "go/evidence/local-live-realtime-room-boundaries-f9d7373ae1.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/bonds/realtime/conformance/realtime_test.go",
+        "case": "TestSSEVerifiesHandshakeCredentialsAndBodyLimit",
+        "receipt": "go/evidence/local-live-sse-lifecycle-6605c92be5.json"
       }
     ]
   },
@@ -17224,6 +17230,18 @@
         "path": "go/infrastructure/defaulthttp/process_test.go",
         "case": "TestStandardProcessServesLiveReadinessAndDrains/https",
         "receipt": "go/evidence/local-live-firmware-server-tls-32d8635ba6.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/process_test.go",
+        "case": "TestStandardProcessCanLeaveLifecycleWithCaller",
+        "receipt": "go/evidence/local-live-sse-lifecycle-6605c92be5.json"
+      },
+      {
+        "mode": "local-live",
+        "path": "go/infrastructure/defaulthttp/process_test.go",
+        "case": "TestStandardProcessServesLiveReadinessAndDrains/https",
+        "receipt": "go/evidence/local-live-sse-lifecycle-6605c92be5.json"
       }
     ]
   },
