@@ -1,4 +1,4 @@
-use std::{path::PathBuf, sync::Arc};
+use std::{path::PathBuf, sync::Arc, time::Duration};
 
 use chrono::{TimeDelta, Utc};
 use molecule_api::{
@@ -7,6 +7,7 @@ use molecule_api::{
 };
 use molecule_api_paracrine_file::{ClaimOptions, FileStore};
 use serde_json::json;
+use sqlx::{Connection, SqliteConnection, sqlite::SqliteConnectOptions};
 use uuid::Uuid;
 
 #[tokio::test]
@@ -102,6 +103,39 @@ async fn file_mailboxes_keep_explicit_non_destructive_receipts_and_retention() {
     store.close().await;
     let reopened = FileStore::open(&temp.0).await.unwrap();
     assert_eq!(reopened.reads(&direct.id).await.unwrap().len(), 1);
+}
+
+#[tokio::test]
+async fn file_waits_for_a_fresh_sqlite_write_lock_before_enabling_wal() {
+    let temp = TestRoot::new();
+    std::fs::create_dir(&temp.0).unwrap();
+    let options = SqliteConnectOptions::new()
+        .filename(temp.0.join("paracrine.sqlite"))
+        .create_if_missing(true);
+    let mut existing = SqliteConnection::connect_with(&options).await.unwrap();
+    let initial: String = sqlx::query_scalar("PRAGMA journal_mode")
+        .fetch_one(&mut existing)
+        .await
+        .unwrap();
+    assert_eq!(initial, "delete");
+    let blocker = existing.begin_with("BEGIN IMMEDIATE").await.unwrap();
+    let open = FileStore::open(&temp.0);
+    tokio::pin!(open);
+    assert!(
+        tokio::time::timeout(Duration::from_millis(150), &mut open)
+            .await
+            .is_err()
+    );
+    blocker.commit().await.unwrap();
+    let store = open.await.unwrap();
+    existing.close().await.unwrap();
+    let mut reopened = SqliteConnection::connect_with(&options).await.unwrap();
+    let current: String = sqlx::query_scalar("PRAGMA journal_mode")
+        .fetch_one(&mut reopened)
+        .await
+        .unwrap();
+    assert_eq!(current, "wal");
+    store.close().await;
 }
 
 #[tokio::test]

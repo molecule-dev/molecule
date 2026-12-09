@@ -16,12 +16,18 @@ use sqlx::{
         SqliteConnectOptions, SqliteJournalMode, SqlitePoolOptions, SqliteRow, SqliteSynchronous,
     },
 };
+use tokio::time::{Instant, sleep_until, timeout_at};
 use uuid::Uuid;
 
 pub use delivery::{Claim, ClaimOptions, ClaimPage, ClaimRef};
 
 const MAX_MESSAGE_BYTES: usize = 1024 * 1024;
 const MAX_RECEIVE_LIMIT: usize = 10_000;
+const SQLITE_BUSY: u32 = 5;
+const SQLITE_LOCKED: u32 = 6;
+const SQLITE_BUSY_TIMEOUT: Duration = Duration::from_secs(5);
+const WAL_FIRST_RETRY_MS: u64 = 10;
+const WAL_MAX_RETRY_MS: u64 = 200;
 
 pub struct FileStore {
     pool: SqlitePool,
@@ -40,12 +46,8 @@ impl FileStore {
             .journal_mode(SqliteJournalMode::Wal)
             .synchronous(SqliteSynchronous::Full)
             .foreign_keys(true)
-            .busy_timeout(Duration::from_secs(5));
-        let pool = SqlitePoolOptions::new()
-            .max_connections(4)
-            .connect_with(options)
-            .await
-            .map_err(unavailable)?;
+            .busy_timeout(SQLITE_BUSY_TIMEOUT);
+        let pool = open_pool(options).await?;
         let store = Self { pool };
         let mut tx = store.write().await?;
         let version: i64 = sqlx::query_scalar("PRAGMA user_version")
@@ -73,6 +75,38 @@ impl FileStore {
             .await
             .map_err(unavailable)
     }
+}
+
+async fn open_pool(options: SqliteConnectOptions) -> Result<SqlitePool, Error> {
+    let deadline = Instant::now() + SQLITE_BUSY_TIMEOUT;
+    let mut delay_ms = WAL_FIRST_RETRY_MS;
+    loop {
+        let connecting = SqlitePoolOptions::new()
+            .max_connections(4)
+            .connect_with(options.clone());
+        match timeout_at(deadline, connecting).await {
+            Ok(Ok(pool)) => return Ok(pool),
+            Ok(Err(error)) if sqlite_lock_conflict(&error) && Instant::now() < deadline => {
+                // SQLite can skip its busy handler when WAL activation needs to upgrade a lock.
+                let jitter_ms = u64::from(Uuid::new_v4().as_bytes()[0]) % delay_ms;
+                sleep_until(
+                    (Instant::now() + Duration::from_millis(delay_ms + jitter_ms)).min(deadline),
+                )
+                .await;
+                delay_ms = (delay_ms * 2).min(WAL_MAX_RETRY_MS);
+            }
+            Ok(Err(error)) => return Err(unavailable(error)),
+            Err(_) => return Err(Error::Unavailable),
+        }
+    }
+}
+
+fn sqlite_lock_conflict(error: &sqlx::Error) -> bool {
+    error
+        .as_database_error()
+        .and_then(|database| database.code())
+        .and_then(|code| code.parse::<u32>().ok())
+        .is_some_and(|code| matches!(code & 0xff, SQLITE_BUSY | SQLITE_LOCKED))
 }
 
 #[async_trait]

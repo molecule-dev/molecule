@@ -8280,6 +8280,11 @@
         "case": "file_claims_are_exclusive_across_connections_and_preserve_generation_ownership",
         "mode": "contract",
         "path": "rust/crates/paracrine-file/tests/file_contract.rs"
+      },
+      {
+        "case": "file_waits_for_a_fresh_sqlite_write_lock_before_enabling_wal",
+        "mode": "contract",
+        "path": "rust/crates/paracrine-file/tests/file_contract.rs"
       }
     ],
     "implementation": [
