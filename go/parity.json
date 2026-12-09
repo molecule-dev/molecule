@@ -19380,6 +19380,18 @@
           "mode": "contract",
           "path": "go/internal/serveronly/guard_test.go",
           "case": "TestBrowserImportGuard/resource-firmware"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestSQLiteFirmwareHTTP",
+          "receipt": "go/evidence/local-live-firmware-server-tls-32d8635ba6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/app/firmware_test.go",
+          "case": "TestPostgreSQLFirmwareHTTP",
+          "receipt": "go/evidence/local-live-firmware-server-tls-32d8635ba6.json"
         }
       ],
       "implementation": [
@@ -23451,13 +23463,26 @@
           "path": "go/infrastructure/defaulthttp/process_test.go",
           "case": "TestStandardProcessServesLiveReadinessAndDrains",
           "receipt": "go/evidence/local-live-server-config-d29a31fa14.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessServesLiveReadinessAndDrains/http",
+          "receipt": "go/evidence/local-live-firmware-server-tls-32d8635ba6.json"
+        },
+        {
+          "mode": "local-live",
+          "path": "go/infrastructure/defaulthttp/process_test.go",
+          "case": "TestStandardProcessServesLiveReadinessAndDrains/https",
+          "receipt": "go/evidence/local-live-firmware-server-tls-32d8635ba6.json"
         }
       ],
       "implementation": [
         "go/bonds/server/chi/chi.go",
         "go/app/app.go",
         "go/infrastructure/defaulthttp/server.go",
-        "go/infrastructure/defaulthttp/process.go"
+        "go/infrastructure/defaulthttp/process.go",
+        "go/infrastructure/defaulthttp/development_tls.go"
       ]
     },
     "@molecule/api-server-default-hono": {
