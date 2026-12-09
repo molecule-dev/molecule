@@ -9149,6 +9149,11 @@
           "mode": "vendor-live",
           "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs",
           "receipt": "rust/evidence/axiom-logger-shutdown-live.json"
+        },
+        {
+          "case": "axiom_logger_configuration_and_stamps_are_application_scoped",
+          "mode": "stub-server",
+          "path": "rust/crates/analytics-axiom/tests/axiom_contract.rs"
         }
       ],
       "implementation": [
