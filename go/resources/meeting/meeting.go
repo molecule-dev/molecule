@@ -33,8 +33,11 @@ func scope(owner, id string) []database.Condition {
 }
 
 func (s *Service) List(ctx context.Context, owner string, status Status, page, limit int) (Page, error) {
-	if !uuid.Valid(owner) || status != "" && !status.Valid() || page < 1 || limit < 1 || limit > 1000 || page-1 > math.MaxInt/limit {
+	if !uuid.Valid(owner) || page < 1 || limit < 1 || limit > 1000 || page-1 > math.MaxInt/limit {
 		return Page{}, ErrInput
+	}
+	if status != "" && !status.Valid() {
+		return Page{Data: []Meeting{}}, nil
 	}
 	where := []database.Condition{field("owner_id", owner)}
 	if status != "" {

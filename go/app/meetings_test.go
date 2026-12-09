@@ -14,6 +14,7 @@ import (
 	"github.com/molecule-dev/molecule/go/core/database"
 	"github.com/molecule-dev/molecule/go/internal/dbtest"
 	"github.com/molecule-dev/molecule/go/resources/meeting"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 func TestSQLiteMeetingHTTP(t *testing.T) {
@@ -40,6 +41,31 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 	if response := f.call(401, "GET", root, "", ""); !strings.Contains(response.Body.String(), `"error":"Unauthorized.`) {
 		t.Fatal("unauthenticated meeting list changed its response shape")
 	}
+	checkIssues := func(method, path, token, body string, want ...validation.Issue) {
+		t.Helper()
+		type problem struct {
+			Error  string             `json:"error"`
+			Errors []validation.Issue `json:"errors"`
+		}
+		var got problem
+		response := f.call(400, method, path, token, body)
+		if err := json.Unmarshal(response.Body.Bytes(), &got); err != nil || got.Error != "Validation failed" || len(got.Errors) != len(want) {
+			t.Fatalf("invalid meeting validation response: %s", response.Body.String())
+		}
+		for i, issue := range want {
+			if got.Errors[i] != issue {
+				t.Fatalf("meeting validation issue %d = %+v, want %+v", i, got.Errors[i], issue)
+			}
+		}
+	}
+	checkIssues("POST", root, "", `{"Title":"go-unknown","description":false,"attendees":[null,{"name":"","email":""}]}`,
+		validation.Issue{Field: "title", Code: "invalid_type", Message: "Invalid input: expected string, received undefined"},
+		validation.Issue{Field: "description", Code: "invalid_type", Message: "Invalid input: expected string, received boolean"},
+		validation.Issue{Field: "attendees.0", Code: "invalid_type", Message: "Invalid input: expected object, received null"},
+		validation.Issue{Field: "attendees.1.name", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		validation.Issue{Field: "attendees.1.email", Code: "invalid_format", Message: "Invalid email address"})
+	checkIssues("POST", root, owner, `{"title":"go-meeting","attendees":null}`,
+		validation.Issue{Field: "attendees", Code: "invalid_type", Message: "Invalid input: expected array, received null"})
 	f.call(400, "POST", root, owner, `{"title":"go-invalid","attendees":[{"name":"go-guest","email":"invalid"}]}`)
 	f.call(400, "POST", root, owner, `{"title":"go-invalid","scheduled_at":"invalid date"}`)
 	read := func(response *httptest.ResponseRecorder) meeting.Meeting {
@@ -63,12 +89,21 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 		page.Total != 2 || len(page.Data) != 1 || page.Data[0].ID != second.ID {
 		t.Fatal("meeting list did not retain status, pagination, or time order")
 	}
+	if got := f.call(200, "GET", root+"?status=unknown", owner, "").Body.String(); got != `{"data":[],"total":0}` {
+		t.Fatalf("unknown status changed the empty result shape: %s", got)
+	}
+	if json.Unmarshal(f.call(200, "GET", root+"?page=1.0&limit=1&status=unknown&status=scheduled", owner, "").Body.Bytes(), &page) != nil || page.Total != 2 || len(page.Data) != 1 {
+		t.Fatal("numeric coercion or repeated status semantics changed")
+	}
 	f.call(400, "GET", root+"?page=-1", owner, "")
 	path := root + "/" + first.ID
 	f.call(404, "GET", path, other, "")
 	f.call(404, "PUT", path, other, `{"title":"go-forged"}`)
 	f.call(404, "DELETE", path, other, "")
 	f.call(400, "PUT", path, owner, `{"title":null}`)
+	checkIssues("PUT", path, owner, `{"status":"missing","recording_url":"go-invalid"}`,
+		validation.Issue{Field: "status", Code: "invalid_value", Message: `Invalid option: expected one of "scheduled"|"in_progress"|"completed"|"cancelled"`},
+		validation.Issue{Field: "recording_url", Code: "invalid_format", Message: "Invalid URL"})
 	f.call(400, "PUT", path, owner, `{"recording_url":"javascript:void(0)"}`)
 	var callers sync.WaitGroup
 	for _, patch := range []string{`{"started_at":"2026-12-08T08:03:00Z"}`, `{"ended_at":"2026-12-08T08:17:30.750Z"}`} {
@@ -110,6 +145,9 @@ func meetingHTTP(t *testing.T, pool database.Pool) {
 		t.Fatal("created action item did not appear under its parent")
 	}
 	target := items + "/" + item.ID
+	checkIssues("PUT", target, owner, `{"description":"","is_completed":null}`,
+		validation.Issue{Field: "description", Code: "too_small", Message: "Too small: expected string to have >=1 characters"},
+		validation.Issue{Field: "is_completed", Code: "invalid_type", Message: "Invalid input: expected boolean, received null"})
 	f.call(404, "PUT", target, other, `{"is_completed":true}`)
 	f.call(404, "DELETE", root+"/"+second.ID+"/action-items/"+item.ID, owner, "")
 	if json.Unmarshal(f.call(200, "PUT", target, owner, `{"is_completed":true,"due_date":null}`).Body.Bytes(), &item) != nil ||

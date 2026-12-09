@@ -3,12 +3,12 @@ package app
 import (
 	"errors"
 	"net/http"
-	"strconv"
 
 	"github.com/go-chi/chi/v5"
 
 	"github.com/molecule-dev/molecule/go/middleware/httpmiddleware"
 	"github.com/molecule-dev/molecule/go/resources/meeting"
+	"github.com/molecule-dev/molecule/go/utilities/validation"
 )
 
 var meetingSchema = []string{
@@ -42,43 +42,42 @@ func (h handlers) mountMeetings(r chi.Router) {
 		})
 	}
 	r.Get("/meetings", require(h.listMeetings))
-	r.Post("/meetings", require(h.createMeeting))
+	r.Post("/meetings", validatedResourceBody(require, meeting.DecodeCreate, h.createMeeting))
 	r.Get("/meetings/{id}", require(h.readMeeting))
-	r.Put("/meetings/{id}", require(h.updateMeeting))
+	r.Put("/meetings/{id}", validatedResourceBody(require, meeting.DecodeUpdate, h.updateMeeting))
 	r.Delete("/meetings/{id}", require(h.deleteMeeting))
 	r.Get("/meetings/{id}/action-items", require(h.listMeetingActions))
-	r.Post("/meetings/{id}/action-items", require(h.createMeetingAction))
-	r.Put("/meetings/{id}/action-items/{itemId}", require(h.updateMeetingAction))
+	r.Post("/meetings/{id}/action-items", validatedResourceBody(require, meeting.DecodeCreateAction, h.createMeetingAction))
+	r.Put("/meetings/{id}/action-items/{itemId}", validatedResourceBody(require, meeting.DecodeUpdateAction, h.updateMeetingAction))
 	r.Delete("/meetings/{id}/action-items/{itemId}", require(h.deleteMeetingAction))
 }
 
 func (h handlers) listMeetings(w http.ResponseWriter, r *http.Request, viewer identity) {
 	query := r.URL.Query()
 	page, limit := 1, 50
-	var err error
-	if query.Has("page") {
-		page, err = strconv.Atoi(query.Get("page"))
-		if err != nil {
+	for _, field := range []struct {
+		key    string
+		target *int
+	}{{"page", &page}, {"limit", &limit}} {
+		if len(query[field.key]) != 1 {
+			continue
+		}
+		value, issues := validation.BoundedInteger(field.key, validation.QueryNumber(query.Get(field.key)), validation.IntegerBounds{ExclusiveMin: true})
+		if len(issues) != 0 {
 			meetingResponse(w, 0, nil, meeting.ErrInput)
 			return
 		}
+		*field.target = value
 	}
-	if query.Has("limit") {
-		limit, err = strconv.Atoi(query.Get("limit"))
-		if err != nil {
-			meetingResponse(w, 0, nil, meeting.ErrInput)
-			return
-		}
+	var status meeting.Status
+	if len(query["status"]) == 1 {
+		status = meeting.Status(query.Get("status"))
 	}
-	result, err := h.meetings.List(r.Context(), viewer.UserID, meeting.Status(query.Get("status")), page, limit)
+	result, err := h.meetings.List(r.Context(), viewer.UserID, status, page, limit)
 	meetingResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) createMeeting(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input meeting.Create
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) createMeeting(w http.ResponseWriter, r *http.Request, viewer identity, input meeting.Create) {
 	result, err := h.meetings.Create(r.Context(), viewer.UserID, input)
 	meetingResponse(w, http.StatusCreated, result, err)
 }
@@ -88,11 +87,7 @@ func (h handlers) readMeeting(w http.ResponseWriter, r *http.Request, viewer ide
 	meetingResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) updateMeeting(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input meeting.Update
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) updateMeeting(w http.ResponseWriter, r *http.Request, viewer identity, input meeting.Update) {
 	result, err := h.meetings.Update(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	meetingResponse(w, http.StatusOK, result, err)
 }
@@ -107,20 +102,12 @@ func (h handlers) listMeetingActions(w http.ResponseWriter, r *http.Request, vie
 	meetingResponse(w, http.StatusOK, result, err)
 }
 
-func (h handlers) createMeetingAction(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input meeting.ActionUpdate
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) createMeetingAction(w http.ResponseWriter, r *http.Request, viewer identity, input meeting.ActionUpdate) {
 	result, err := h.meetings.CreateAction(r.Context(), viewer.UserID, chi.URLParam(r, "id"), input)
 	meetingResponse(w, http.StatusCreated, result, err)
 }
 
-func (h handlers) updateMeetingAction(w http.ResponseWriter, r *http.Request, viewer identity) {
-	var input meeting.ActionUpdate
-	if !httpmiddleware.ParseJSON(r, w, &input) {
-		return
-	}
+func (h handlers) updateMeetingAction(w http.ResponseWriter, r *http.Request, viewer identity, input meeting.ActionUpdate) {
 	result, err := h.meetings.UpdateAction(r.Context(), viewer.UserID, chi.URLParam(r, "id"), chi.URLParam(r, "itemId"), input)
 	if errors.Is(err, meeting.ErrNotFound) {
 		err = meeting.ErrItem
