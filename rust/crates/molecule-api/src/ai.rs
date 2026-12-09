@@ -302,6 +302,13 @@ pub struct RateLimitEvent {
 type Observer<T> = Arc<dyn Fn(&T) + Send + Sync>;
 pub type RateLimitCallback = Observer<RateLimitEvent>;
 
+impl RateLimitEvent {
+    /// Notify a provider observer without letting observer failure interrupt the request.
+    pub fn report(&self, callback: &RateLimitCallback) {
+        notify(Some(callback), self);
+    }
+}
+
 /// A final upstream rejection. The untrusted response excerpt requires
 /// explicit exposure by the observer and has redacted debug output.
 #[derive(Clone, Debug)]

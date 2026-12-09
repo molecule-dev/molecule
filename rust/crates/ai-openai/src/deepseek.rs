@@ -3,7 +3,8 @@ use std::collections::BTreeMap;
 use std::time::Duration;
 
 use molecule_api::ai::{
-    AiProvider, Chat, ChatStream, ImageInputSize, ImageInputTokenEstimate, StreamStallCallback,
+    AiProvider, Chat, ChatStream, ImageInputSize, ImageInputTokenEstimate, RateLimitCallback,
+    StreamStallCallback,
 };
 use molecule_api::http::HttpError;
 use molecule_api::middleware::validation::coerce_numeric_text;
@@ -21,7 +22,9 @@ pub struct DeepSeekOptions {
     pub timeout: Duration,
     pub first_token_timeout: Duration,
     pub stream_silence_timeout: Duration,
+    pub on_rate_limit: Option<RateLimitCallback>,
     pub on_stream_stall: Option<StreamStallCallback>,
+    pub wait_for_credit: bool,
 }
 
 impl Default for DeepSeekOptions {
@@ -35,7 +38,9 @@ impl Default for DeepSeekOptions {
             timeout: Duration::from_secs(300),
             first_token_timeout: Duration::from_secs(45),
             stream_silence_timeout: Duration::from_secs(60),
+            on_rate_limit: None,
             on_stream_stall: None,
+            wait_for_credit: false,
         }
     }
 }
@@ -43,7 +48,9 @@ impl Default for DeepSeekOptions {
 pub(crate) struct Transport {
     pub(crate) first_token_timeout: Duration,
     pub(crate) stream_silence_timeout: Duration,
+    pub(crate) on_rate_limit: Option<RateLimitCallback>,
     pub(crate) on_stream_stall: Option<StreamStallCallback>,
+    pub(crate) wait_for_credit: bool,
 }
 
 /// DeepSeek Chat Completions with native reasoning and usage projection.
@@ -88,7 +95,9 @@ impl DeepSeek {
         provider.deepseek = Some(Transport {
             first_token_timeout: options.first_token_timeout,
             stream_silence_timeout: options.stream_silence_timeout,
+            on_rate_limit: options.on_rate_limit,
             on_stream_stall: options.on_stream_stall,
+            wait_for_credit: options.wait_for_credit,
         });
         Ok(Self {
             provider,

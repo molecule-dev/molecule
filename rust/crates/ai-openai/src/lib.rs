@@ -455,7 +455,13 @@ impl OpenAi {
         params: &Chat,
         model: &str,
     ) -> Result<(Incoming, Instant), RequestError> {
-        for attempt in 0..=self.max_retries {
+        let mut attempt = 0_u64;
+        let mut credit_attempt = 0_u64;
+        let provider_observer = self
+            .deepseek
+            .as_ref()
+            .and_then(|settings| settings.on_rate_limit.as_ref());
+        loop {
             let request = self
                 .http
                 .request(Method::POST, path)
@@ -480,19 +486,48 @@ impl OpenAi {
             let quota = self.native_quota
                 && status == 429
                 && quota_exhausted(&detail["error"], self.vendor);
-            if attempt < self.max_retries && matches!(status, 429 | 503) && !quota {
-                let delay = retry_delay(retry_after, attempt);
-                if params.on_provider_wait.is_some() {
-                    params.report_provider_wait(&RateLimitEvent {
-                        provider: self.name().to_owned(),
-                        model: model.to_owned(),
-                        status,
-                        attempt: attempt + 1,
-                        will_retry: true,
-                        retry_in_ms: u64::try_from(delay.as_millis())
-                            .expect("provider backoff fits in milliseconds"),
-                        retry_after_seconds: retry_after,
-                    });
+            let credit_wait = status == 402
+                && self
+                    .deepseek
+                    .as_ref()
+                    .is_some_and(|settings| settings.wait_for_credit);
+            let rate_limited = matches!(status, 429 | 503);
+            let will_retry = credit_wait || rate_limited && attempt < self.max_retries && !quota;
+            let retry_attempt = if credit_wait { credit_attempt } else { attempt };
+            let delay = if will_retry {
+                let requested = retry_after.or_else(|| {
+                    (self.vendor == Vendor::DeepSeek)
+                        .then(|| (1_u64 << retry_attempt.min(5)).min(30))
+                });
+                retry_delay(requested, retry_attempt)
+            } else {
+                Duration::ZERO
+            };
+            if (rate_limited || credit_wait)
+                && (provider_observer.is_some() || will_retry && params.on_provider_wait.is_some())
+            {
+                let event = RateLimitEvent {
+                    provider: self.name().to_owned(),
+                    model: model.to_owned(),
+                    status,
+                    attempt: retry_attempt.saturating_add(1),
+                    will_retry,
+                    retry_in_ms: u64::try_from(delay.as_millis())
+                        .expect("provider backoff fits in milliseconds"),
+                    retry_after_seconds: retry_after,
+                };
+                if let Some(observer) = provider_observer {
+                    event.report(observer);
+                }
+                if will_retry {
+                    params.report_provider_wait(&event);
+                }
+            }
+            if will_retry {
+                if credit_wait {
+                    credit_attempt = credit_attempt.saturating_add(1);
+                } else {
+                    attempt += 1;
                 }
                 tokio::time::sleep(delay).await;
                 continue;
@@ -525,7 +560,6 @@ impl OpenAi {
             };
             return Err(RequestError::Rejected(message));
         }
-        Err(RequestError::Rejected(GENERAL_ERROR))
     }
 }
 

@@ -122,6 +122,23 @@ async fn reply(
             Json(json!({"error":{"type":"rate_limited","message":"rust-wire-private-fixture"}})),
         )
             .into_response(),
+        "rust-credit-wait" if fixture.attempts.fetch_add(1, Ordering::Relaxed) == 0 => (
+            StatusCode::PAYMENT_REQUIRED,
+            [(header::RETRY_AFTER, "0")],
+            Json(json!({"error":{"message":"no credit"}})),
+        )
+            .into_response(),
+        "rust-credit-disabled" => (
+            StatusCode::PAYMENT_REQUIRED,
+            Json(json!({"error":{"message":"no credit"}})),
+        )
+            .into_response(),
+        "rust-always-rate-limits" => (
+            StatusCode::TOO_MANY_REQUESTS,
+            [(header::RETRY_AFTER, "0")],
+            Json(json!({"error":{"message":"rate limit"}})),
+        )
+            .into_response(),
         "rust-provider-rejection" => (
             StatusCode::UNPROCESSABLE_ENTITY,
             Json(json!({"error":{"message":format!("rust-wire-private-fixture {}", "x".repeat(700))}})),
@@ -268,17 +285,23 @@ fn provider_with_observer(
     DeepSeek::new(
         Some("rust-deepseek-fixture"),
         DeepSeekOptions {
-            base_url,
-            completions_path: "/chat/completions".to_owned(),
-            model_map: BTreeMap::from([("rust-canonical".to_owned(), "rust-upstream".to_owned())]),
-            first_token_timeout: Duration::from_millis(200),
-            stream_silence_timeout: Duration::from_millis(200),
             on_stream_stall,
-            timeout: Duration::from_secs(8),
-            ..DeepSeekOptions::default()
+            ..fixture_options(base_url)
         },
     )
     .unwrap()
+}
+
+fn fixture_options(base_url: String) -> DeepSeekOptions {
+    DeepSeekOptions {
+        base_url,
+        completions_path: "/chat/completions".to_owned(),
+        model_map: BTreeMap::from([("rust-canonical".to_owned(), "rust-upstream".to_owned())]),
+        first_token_timeout: Duration::from_millis(200),
+        stream_silence_timeout: Duration::from_millis(200),
+        timeout: Duration::from_secs(8),
+        ..DeepSeekOptions::default()
+    }
 }
 
 fn input(model: &str) -> Chat {
@@ -291,6 +314,81 @@ fn input(model: &str) -> Chat {
         }],
         ..Chat::default()
     }
+}
+
+#[tokio::test]
+async fn deepseek_observes_retry_exhaustion_and_waits_for_credit_only_when_enabled() {
+    let (url, mut requests, server) = serve().await;
+    let default_provider = provider(url.clone());
+    let denied: Vec<_> = default_provider
+        .chat(input("rust-credit-disabled"))
+        .collect()
+        .await;
+    assert!(
+        matches!(denied.as_slice(), [Ok(Event::Error { message, .. })] if message.contains("credit balance"))
+    );
+    assert_eq!(
+        requests.try_recv().unwrap()["model"],
+        "rust-credit-disabled"
+    );
+    assert!(requests.try_recv().is_err());
+
+    let (observe_rate, mut rates) = mpsc::unbounded_channel();
+    let (observe_wait, mut waits) = mpsc::unbounded_channel();
+    let waiting_provider = DeepSeek::new(
+        Some("rust-deepseek-fixture"),
+        DeepSeekOptions {
+            on_rate_limit: Some(Arc::new(move |event| {
+                observe_rate.send(event.clone()).unwrap()
+            })),
+            wait_for_credit: true,
+            ..fixture_options(url)
+        },
+    )
+    .unwrap();
+    for model in ["rust-credit-wait", "rust-always-rate-limits"] {
+        let observed = observe_wait.clone();
+        let events: Vec<_> = waiting_provider
+            .chat(Chat {
+                on_provider_wait: Some(Arc::new(move |event| {
+                    observed.send(event.clone()).unwrap()
+                })),
+                ..input(model)
+            })
+            .collect()
+            .await;
+        let first = requests.try_recv().unwrap();
+        assert_eq!(first["model"], model);
+        assert_eq!(requests.try_recv().unwrap(), first);
+        if model == "rust-credit-wait" {
+            assert!(matches!(events.last(), Some(Ok(Event::Done { .. }))));
+            assert!(requests.try_recv().is_err());
+            let rate = rates.try_recv().unwrap();
+            assert_eq!((rate.status, rate.attempt, rate.will_retry), (402, 1, true));
+            assert_eq!(waits.try_recv().unwrap(), rate);
+        } else {
+            assert!(
+                matches!(events.as_slice(), [Ok(Event::Error { message, .. })] if message.contains("rate limit"))
+            );
+            assert_eq!(requests.try_recv().unwrap(), first);
+            assert_eq!(requests.try_recv().unwrap(), first);
+            assert!(requests.try_recv().is_err());
+            for attempt in 1..=4 {
+                let rate = rates.try_recv().unwrap();
+                assert_eq!(
+                    (rate.status, rate.attempt, rate.will_retry),
+                    (429, attempt, attempt < 4)
+                );
+                if rate.will_retry {
+                    assert_eq!(waits.try_recv().unwrap(), rate);
+                } else {
+                    assert_eq!(rate.retry_in_ms, 0);
+                }
+            }
+        }
+        assert!(rates.try_recv().is_err() && waits.try_recv().is_err());
+    }
+    server.abort();
 }
 
 #[tokio::test]
