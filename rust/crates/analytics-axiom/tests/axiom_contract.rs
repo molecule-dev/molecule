@@ -12,7 +12,10 @@ use molecule_api::config::{CONFIG, ConfigProvider, Values};
 use molecule_api::http::HttpError;
 use molecule_api::logger::{Entry, Level, Logger};
 use molecule_api::secrets::SecretValue;
-use molecule_api_analytics_axiom::{Axiom, AxiomLogger, LogFieldsMode, LoggerOptions, Options};
+use molecule_api_analytics_axiom::{
+    Axiom, AxiomLogger, ByteLimits, LogArgument, LogFieldsMode, LoggerOptions, Options,
+    split_log_args,
+};
 use serde_json::{Value, json};
 use tokio::net::TcpListener;
 use tokio::sync::mpsc;
@@ -34,6 +37,49 @@ impl Logger for LocalLogs {
             .unwrap()
             .push((entry.level, entry.message.to_owned()));
     }
+}
+
+#[test]
+fn axiom_logger_splits_words_fields_errors_and_extra_values() {
+    let failure = Properties::from_iter([("name".to_owned(), "FixtureError".into())]);
+    let (message, fields) = split_log_args([
+        LogArgument::Value(&json!("Rust fixture")),
+        LogArgument::Value(&json!(2)),
+        LogArgument::Value(&json!(true)),
+        LogArgument::Value(&json!({"scope":"old","attempt":1})),
+        LogArgument::Value(&json!({"scope":"current"})),
+        LogArgument::Value(&json!(["fixture", null])),
+        LogArgument::Value(&json!(null)),
+        LogArgument::Error {
+            message: "rust-fixture-failure",
+            fields: &failure,
+        },
+    ]);
+    assert_eq!(message, "Rust fixture 2 true");
+    assert_eq!(
+        json!(fields),
+        json!({
+            "scope":"current", "attempt":1, "args":[["fixture",null],null],
+            "error":{"name":"FixtureError","message":"rust-fixture-failure"}
+        })
+    );
+    let (message, _) = split_log_args([LogArgument::Error {
+        message: "rust-only-error",
+        fields: &failure,
+    }]);
+    assert_eq!(message, "rust-only-error");
+    let (message, fields) = split_log_args([
+        LogArgument::Error {
+            message: "rust-first-error",
+            fields: &failure,
+        },
+        LogArgument::Error {
+            message: "rust-second-error",
+            fields: &failure,
+        },
+    ]);
+    assert!(message.is_empty() && !fields.contains_key("error"));
+    assert_eq!(fields["errors"][1]["message"], "rust-second-error");
 }
 
 #[tokio::test]
@@ -297,6 +343,79 @@ async fn axiom_logger_shutdown_drains_once_and_keeps_the_inner_logger_open() {
     logger.shutdown(Duration::from_secs(2)).await.unwrap();
     assert!(reports.try_recv().is_err());
     assert_eq!(inner.0.lock().unwrap().len(), 2);
+    server.abort();
+}
+
+#[tokio::test]
+async fn axiom_logger_preserves_oldest_lines_when_the_remote_byte_budget_fills() {
+    let (received, mut batches) = mpsc::unbounded_channel();
+    let app = Router::new().route(
+        "/v1/datasets/rust-dataset/ingest",
+        post(move |payload: String| {
+            let received = received.clone();
+            async move {
+                assert!(payload.len() < 2_000);
+                let values = payload
+                    .lines()
+                    .map(|line| serde_json::from_str::<Value>(line).unwrap())
+                    .collect::<Vec<_>>();
+                let count = values.len();
+                received.send(values).unwrap();
+                Json(json!({"ingested":count,"failed":0}))
+            }
+        }),
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let endpoint = format!("http://{}", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (provider, worker) = Axiom::start_with_byte_limits(
+        Options {
+            token: "rust-fixture-token".into(),
+            dataset: "rust-dataset".into(),
+            api_endpoint: endpoint,
+            flush_interval: Duration::from_secs(60),
+            ..Options::default()
+        },
+        ByteLimits {
+            batch: NonZeroUsize::new(2_000).unwrap(),
+            queued: NonZeroUsize::new(3_500).unwrap(),
+        },
+    )
+    .unwrap();
+    let inner = Arc::new(LocalLogs::default());
+    let logger = AxiomLogger::new(
+        Arc::new(provider),
+        LoggerOptions {
+            inner: Some(inner.clone()),
+            ..LoggerOptions::default()
+        },
+    );
+    let fields = Properties::from_iter([("fixture".to_owned(), "x".repeat(1400).into())]);
+    let emit = |message| {
+        logger.emit(Entry {
+            level: Level::Info,
+            message,
+            fields: &fields,
+        })
+    };
+    for message in ["rust-first", "rust-second", "rust-third", "rust-fourth"] {
+        emit(message);
+    }
+    logger.flush().await.unwrap();
+    for expected in ["rust-first", "rust-second"] {
+        let records = batches.try_recv().unwrap();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0]["message"], expected);
+    }
+    assert!(batches.try_recv().is_err());
+    assert_eq!(inner.0.lock().unwrap().len(), 4);
+    emit("rust-after-drain");
+    logger.shutdown(Duration::from_secs(2)).await.unwrap();
+    assert_eq!(
+        batches.try_recv().unwrap()[0]["message"],
+        "rust-after-drain"
+    );
+    worker.unwrap().await.unwrap().unwrap();
     server.abort();
 }
 

@@ -2,6 +2,7 @@
 
 use std::num::NonZeroUsize;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::Duration;
 
 use async_trait::async_trait;
@@ -23,6 +24,24 @@ mod ingest;
 const MAX_EVENT_BYTES: usize = 32 * 1024;
 const MAX_QUEUE_EVENTS: usize = 1024;
 const MAX_BATCH_EVENTS: usize = 200;
+const DEFAULT_BATCH_BYTES: usize = 1_000_000;
+const DEFAULT_QUEUE_BYTES: usize = 32_000_000;
+
+/// Upper bounds for serialized lines in one HTTP request and pending ingestion.
+#[derive(Clone, Copy)]
+pub struct ByteLimits {
+    pub batch: NonZeroUsize,
+    pub queued: NonZeroUsize,
+}
+
+impl Default for ByteLimits {
+    fn default() -> Self {
+        Self {
+            batch: NonZeroUsize::new(DEFAULT_BATCH_BYTES).expect("positive ingestion batch"),
+            queued: NonZeroUsize::new(DEFAULT_QUEUE_BYTES).expect("positive ingestion queue"),
+        }
+    }
+}
 
 /// Axiom credentials, target, request settings, and common event attributes.
 pub struct Options {
@@ -91,6 +110,7 @@ pub struct Axiom {
     records: Option<mpsc::Sender<Command>>,
     stamp: Properties,
     lifecycle: Option<IngestLifecycle>,
+    bytes: Arc<ByteBudget>,
 }
 
 struct IngestLifecycle {
@@ -100,8 +120,46 @@ struct IngestLifecycle {
 }
 
 enum Command {
-    Event(String),
+    Event(QueuedLine),
     Flush(oneshot::Sender<Result<(), HttpError>>),
+}
+
+struct ByteBudget {
+    limits: ByteLimits,
+    pending: AtomicUsize,
+}
+
+impl ByteBudget {
+    fn reserve(&self, bytes: usize) -> Result<(), AnalyticsError> {
+        let mut pending = self.pending.load(Ordering::Relaxed);
+        loop {
+            let next = pending
+                .checked_add(bytes)
+                .filter(|total| *total <= self.limits.queued.get())
+                .ok_or(AnalyticsError::Transport(HttpError::Unavailable))?;
+            match self.pending.compare_exchange_weak(
+                pending,
+                next,
+                Ordering::Relaxed,
+                Ordering::Relaxed,
+            ) {
+                Ok(_) => return Ok(()),
+                Err(current) => pending = current,
+            }
+        }
+    }
+}
+
+struct QueuedLine {
+    bytes: usize,
+    text: String,
+    budget: Arc<ByteBudget>,
+}
+
+impl Drop for QueuedLine {
+    fn drop(&mut self) {
+        self.budget.pending.fetch_sub(self.bytes, Ordering::Relaxed);
+    }
 }
 
 /// Worker handle that resolves after queued events are delivered and the provider closes.
@@ -111,12 +169,28 @@ impl Axiom {
     /// Start a bounded ingestion worker. Check its return value after dropping all handles.
     /// A missing token or dataset leaves ingestion disabled.
     pub fn start(options: Options) -> Result<(Self, Option<Worker>), HttpError> {
+        Self::start_with_byte_limits(options, ByteLimits::default())
+    }
+
+    /// Start with explicit limits for pending bytes and each outgoing batch.
+    pub fn start_with_byte_limits(
+        options: Options,
+        limits: ByteLimits,
+    ) -> Result<(Self, Option<Worker>), HttpError> {
+        if limits.batch > limits.queued || limits.queued.get() > DEFAULT_QUEUE_BYTES {
+            return Err(HttpError::InvalidConfiguration);
+        }
+        let bytes = Arc::new(ByteBudget {
+            limits,
+            pending: AtomicUsize::new(0),
+        });
         if options.token.trim().is_empty() || options.dataset.trim().is_empty() {
             return Ok((
                 Self {
                     records: None,
                     stamp: options.stamp,
                     lifecycle: None,
+                    bytes,
                 },
                 None,
             ));
@@ -138,6 +212,7 @@ impl Axiom {
                 stopping,
                 options.batch_size,
                 options.flush_interval,
+                limits.batch.get(),
             )
             .await;
             report.send_replace(Some(result));
@@ -153,6 +228,7 @@ impl Axiom {
                 records: Some(records),
                 stamp: options.stamp,
                 lifecycle: Some(lifecycle),
+                bytes,
             },
             Some(worker),
         ))
@@ -208,11 +284,17 @@ impl Axiom {
         );
         let event = serde_json::to_string(&record)
             .map_err(|_| AnalyticsError::Transport(HttpError::InvalidRequest))?;
-        if event.len() > MAX_EVENT_BYTES {
+        let bytes = event.len() + 1;
+        if event.len() > MAX_EVENT_BYTES || bytes > self.bytes.limits.batch.get() {
             return Err(AnalyticsError::Transport(HttpError::InvalidRequest));
         }
+        self.bytes.reserve(bytes)?;
         records
-            .try_send(Command::Event(event))
+            .try_send(Command::Event(QueuedLine {
+                bytes,
+                text: event,
+                budget: self.bytes.clone(),
+            }))
             .map_err(|_| AnalyticsError::Transport(HttpError::Unavailable))
     }
 
@@ -240,43 +322,58 @@ async fn run(
     mut stopping: watch::Receiver<bool>,
     size: NonZeroUsize,
     interval: Duration,
+    max_batch_bytes: usize,
 ) -> Result<(), HttpError> {
     let mut timer = tokio::time::interval(interval);
     timer.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     timer.tick().await;
     let mut batch = Vec::with_capacity(size.get());
+    let mut batch_bytes = 0;
     let mut failure = None;
     loop {
         tokio::select! {
             _ = stopping.changed(), if !commands.is_closed() => commands.close(),
             command = commands.recv() => match command {
                 Some(Command::Event(event)) => {
+                    if batch_bytes + event.bytes > max_batch_bytes {
+                        deliver(&ingest, &mut batch, &mut failure).await;
+                        batch_bytes = 0;
+                    }
+                    batch_bytes += event.bytes;
                     batch.push(event);
                     if batch.len() >= size.get() {
                         deliver(&ingest, &mut batch, &mut failure).await;
+                        batch_bytes = 0;
                     }
                 }
                 Some(Command::Flush(reply)) => {
                     deliver(&ingest, &mut batch, &mut failure).await;
+                    batch_bytes = 0;
                     let _ = reply.send(failure.take().map_or(Ok(()), Err));
                 }
                 None => break,
             },
-            _ = timer.tick() => deliver(&ingest, &mut batch, &mut failure).await,
+            _ = timer.tick() => {
+                deliver(&ingest, &mut batch, &mut failure).await;
+                batch_bytes = 0;
+            },
         }
     }
     deliver(&ingest, &mut batch, &mut failure).await;
     failure.map_or(Ok(()), Err)
 }
 
-async fn deliver(ingest: &Ingest, batch: &mut Vec<String>, failure: &mut Option<HttpError>) {
+async fn deliver(ingest: &Ingest, batch: &mut Vec<QueuedLine>, failure: &mut Option<HttpError>) {
     if batch.is_empty() {
         return;
     }
-    if let Err(error) = ingest.send(batch).await {
+    let lines = batch
+        .drain(..)
+        .map(|mut event| std::mem::take(&mut event.text))
+        .collect::<Vec<_>>();
+    if let Err(error) = ingest.send(&lines).await {
         *failure = Some(error);
     }
-    batch.clear();
 }
 
 fn now() -> String {
@@ -363,6 +460,58 @@ pub enum LogFieldsMode {
     Object,
 }
 
+/// A structured log argument. Errors carry an application-approved message and fields.
+pub enum LogArgument<'a> {
+    Value(&'a Value),
+    Error {
+        message: &'a str,
+        fields: &'a Properties,
+    },
+}
+
+/// Split words, structured fields, errors, and extra values into one log entry.
+pub fn split_log_args<'a>(
+    arguments: impl IntoIterator<Item = LogArgument<'a>>,
+) -> (String, Properties) {
+    let mut words = Vec::new();
+    let mut fields = Properties::new();
+    let mut errors = Vec::new();
+    let mut extra = Vec::new();
+    for argument in arguments {
+        match argument {
+            LogArgument::Value(Value::String(value)) => words.push(value.clone()),
+            LogArgument::Value(Value::Number(value)) => words.push(value.to_string()),
+            LogArgument::Value(Value::Bool(value)) => words.push(value.to_string()),
+            LogArgument::Value(Value::Object(values)) => fields.extend(values.clone()),
+            LogArgument::Value(value) => extra.push(value.clone()),
+            LogArgument::Error { message, fields } => {
+                let mut error = fields.clone();
+                error.insert("message".to_owned(), message.into());
+                errors.push(Value::Object(error));
+            }
+        }
+    }
+    match errors.len() {
+        0 => {}
+        1 => {
+            let error = errors.pop().expect("one log error");
+            if words.is_empty()
+                && let Some(message) = error["message"].as_str()
+            {
+                words.push(message.to_owned());
+            }
+            fields.insert("error".to_owned(), error);
+        }
+        _ => {
+            fields.insert("errors".to_owned(), Value::Array(errors));
+        }
+    }
+    if !extra.is_empty() {
+        fields.insert("args".to_owned(), Value::Array(extra));
+    }
+    (words.join(" "), fields)
+}
+
 pub struct LoggerOptions {
     pub inner: Option<Arc<dyn Logger>>,
     pub level: Level,
@@ -392,6 +541,19 @@ impl AxiomLogger {
 
     pub fn is_enabled(&self) -> bool {
         self.provider.is_enabled()
+    }
+
+    pub fn emit_args<'a>(
+        &self,
+        level: Level,
+        arguments: impl IntoIterator<Item = LogArgument<'a>>,
+    ) {
+        let (message, fields) = split_log_args(arguments);
+        self.emit(Entry {
+            level,
+            message: &message,
+            fields: &fields,
+        });
     }
 
     pub async fn flush(&self) -> Result<(), AnalyticsError> {
