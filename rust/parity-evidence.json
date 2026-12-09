@@ -5556,6 +5556,11 @@
         "case": "runtime_profiles_use_scoped_hmac_expiry",
         "mode": "contract",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "portable_session_expiry_overrides_the_bonded_jwt_default",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }
     ],
     "implementation": [
@@ -5630,6 +5635,11 @@
       },
       {
         "case": "runtime_profiles_use_scoped_hmac_expiry",
+        "mode": "contract",
+        "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
+      },
+      {
+        "case": "portable_session_expiry_overrides_the_bonded_jwt_default",
         "mode": "contract",
         "path": "rust/crates/runtime-defaults/tests/defaults_contract.rs"
       }

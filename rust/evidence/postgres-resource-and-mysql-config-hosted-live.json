@@ -79,6 +79,7 @@
     "rust/evidence/resource-zod-unicode-local-live.json",
     "rust/evidence/mysql-configured-database-local.json",
     "rust/evidence/auth-async-jwt-native-local.json",
-    "rust/evidence/configured-rsa-native-sessions-live.json"
+    "rust/evidence/configured-rsa-native-sessions-live.json",
+    "rust/evidence/jwt-session-lifetime-native-live.json"
   ]
 }
